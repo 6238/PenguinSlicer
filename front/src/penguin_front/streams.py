@@ -136,6 +136,18 @@ class Streams:
         with self._lock:
             return sum(len(held) for held in self._held.values())
 
+    def refusal(self, user_key):
+        """The `429` `front.too_many_streams` for a stream `open` gave None, its detail
+        saying why: the user's streams at the limit, or the front server stopping."""
+        with self._lock:
+            stopping = self._stopping
+        if stopping:
+            return FrontError("front.too_many_streams",
+                              "the front server is stopping and opens no more streams")
+        return FrontError("front.too_many_streams",
+                          f"{self.held(user_key)} progress streams held, the most one user "
+                          "may hold")
+
     def stop(self):
         """End every stream, and open no more."""
         with self._lock:
@@ -198,9 +210,7 @@ def delivery_stream(who, delivery_id, call):
         subscription.close()
     elif ctx["streams"].open(who.user_key, stream.job, stream) is None:
         subscription.close()
-        raise FrontError("front.too_many_streams",
-                         f"{ctx['streams'].held(who.user_key)} progress streams held, the "
-                         f"most one user may hold")
+        raise ctx["streams"].refusal(who.user_key)
     lines = {"user_key": who.user_key, "group": who.group, "delivery": delivery_id}
     closing = {"why": "page_gone", "done": False}
     if not final:
@@ -237,9 +247,7 @@ def events(slice):  # noqa: A002 - the contract's name for the path's part
     if first.get("state") not in FINAL_STATES:
         stream = ctx["streams"].open(reckoned.user_key, reckoned.job)
         if stream is None:
-            raise FrontError("front.too_many_streams",
-                             f"{ctx['streams'].held(reckoned.user_key)} progress streams "
-                             f"held, the most one user may hold")
+            raise ctx["streams"].refusal(reckoned.user_key)
         subscription = ctx["follower"].subscribe(reckoned.user_key, reckoned.job,
                                                  stream.deliver)
         latest = subscription.latest if subscription is not None else None

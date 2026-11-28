@@ -174,6 +174,19 @@ def test_unknown_delivery_and_a_failing_store_are_refused_with_ordinary_json(cli
     assert refused(client) == (503, "front.state_bucket_unreachable", "application/json")
 
 
+def test_a_stream_asked_for_once_stopping_says_so_in_its_detail(client, relay, app,
+                                                                 standin):
+    standin.add_job("j1", "dev-user", "p", "s", running("j1", 5), file=b"sliced")
+    streams(app).stop()
+    for path in (PATH, "/api/slices/j1/events"):
+        answer = open_(client, "GET", path, buffered=False)
+        body = answer.get_json()
+        answer.close()
+        assert (answer.status_code, body["code"]) == (429, "front.too_many_streams")
+        assert body["detail"] == "the front server is stopping and opens no more streams"
+    assert all(s.closed for s in subscriptions(relay))
+
+
 def test_a_fifth_stream_across_slice_and_delivery_jobs_is_refused_before_it_starts(
         client, relay, app, standin):
     standin.add_job("j1", "dev-user", "p", "s", running("j1", 5), file=b"sliced")
