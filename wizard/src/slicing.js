@@ -28,7 +28,7 @@ import { SPACING_SUPPORTS_MM } from './geometry/constants.js';
 import {
   MAX_PLATE_CONFIGURATION_BYTES, PART_MISSING_TRIES, RECONNECTED_LINE_S, RETRY_TOTAL_S, SLICED_FILE_KEEP_S,
 } from './page-constants.js';
-import { bodyBytes, fingerprint, plateConfiguration } from './plate-configuration.js';
+import { bodyBytes, fingerprint, laidOut, plateConfiguration } from './plate-configuration.js';
 import { retryWaitS } from './retry.js';
 import { badAnswer } from './sentences.js';
 import * as T from './slicing-sentences.js';
@@ -747,7 +747,7 @@ export function createSlicing({
         checking = false;
         if (view.kind !== 'done' || !current) return;
         const built = make('probe');
-        setSliced(Boolean(built.configuration) && fingerprint(built.configuration) === current.fingerprint);
+        setSliced(laidOut(storage.plate()) && Boolean(built.configuration) && fingerprint(built.configuration) === current.fingerprint);
       });
     },
     enter,

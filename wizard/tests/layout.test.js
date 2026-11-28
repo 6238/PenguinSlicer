@@ -184,6 +184,28 @@ test('a raised quantity adds instances near the others, which stay where they ar
   assert.deepEqual(ids(page), [before[0].id]);
 });
 
+test('catching up from another step makes the instances follow the quantities, and the listeners are told once they are stored', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  page.store.set({ step: 'parts' });
+  page.parts.setQuantity(page.parts.rows()[0].key, 3);
+  await settleAll(page);
+  assert.equal(page.storage.plate().instances.length, 2, 'off the Layout step, nothing is joined by itself');
+  const told = [];
+  page.layout.subscribe(() => told.push(page.storage.plate().instances.length));
+  await page.layout.catchUp();
+  assert.equal(page.storage.plate().instances.length, 3);
+  assert.equal(page.layout.model().instances.length, 3);
+  assert.equal(told.at(-1), 3, 'the last telling comes after the instances are stored');
+  assert.equal(page.store.get().step, 'parts');
+  page.parts.setQuantity(page.parts.rows()[0].key, 1);
+  await page.layout.catchUp();
+  assert.equal(page.storage.plate().instances.length, 1);
+  assert.equal(told.at(-1), 1);
+});
+
 test('a part that arrives while the user is on the Layout step joins the plate at once', async () => {
   const page = await openPage();
   await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);

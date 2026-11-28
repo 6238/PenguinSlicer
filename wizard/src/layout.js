@@ -475,6 +475,9 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       await recheck();
     }
     await persist();
+    // told again once stored: the Preview step reads the stored instances to know whether the
+    // plate is still the sliced plate
+    tell();
   }
 
   function middleOfPlaced() {
@@ -727,6 +730,11 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       loaded = true;
       if (on()) track(inTurn(join));
     },
+    // The instances made to follow the parts' quantities from whatever step the user is on, as
+    // showing the step does: the Preview step asks it before it reads the plate, so that a tab
+    // click from the Parts step past the Layout step slices the plate as its quantities stand.
+    // Resolves once they are joined and stored.
+    catchUp() { return loaded ? track(inTurn(join)) : Promise.resolve(); },
     // The settings changed (supports on or off): the spacing follows, and nothing moves.
     settingsChanged() { if (instances.length) recheck(); },
     // The Preview step did not slice the plate (Turn on Supports and slice again found it too close

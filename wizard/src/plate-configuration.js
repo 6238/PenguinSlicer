@@ -14,6 +14,7 @@
 //   local_time      the browser's clock, YYYYMMDD-HHMM
 // The fingerprint, by which the page knows whether the plate is already sliced as it stands, is a
 // hash of the plate configuration less its two ids and its local time (which moves every minute).
+import { MAX_INSTANCES } from './geometry/constants.js';
 import { instanceTurn } from './geometry/turn.js';
 
 const NAME_CHARS = 200;
@@ -68,6 +69,17 @@ export function plateConfiguration({ plate, configuration, plateId, submissionId
     },
     problem: null,
   };
+}
+
+// Whether the stored plate's instances make up its parts' quantities: each part has as many
+// instances as its quantity (held at MAX_INSTANCES, as the Layout step holds it). The Parts step
+// changes only a part's quantity, and the Layout step places or takes away instances when it
+// next joins them, so a plate whose instances do not make up its quantities is a changed plate
+// even while its plate configuration is still the sliced plate's.
+export function laidOut(plate) {
+  const count = new Map();
+  for (const i of plate.instances ?? []) count.set(i.part, (count.get(i.part) ?? 0) + 1);
+  return plate.parts.every((p) => (count.get(`${p.sha256}.${p.units}`) ?? 0) === Math.min(p.quantity ?? 1, MAX_INSTANCES));
 }
 
 // The body's size as sent, in bytes of UTF-8.
