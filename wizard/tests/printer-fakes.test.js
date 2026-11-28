@@ -19,9 +19,16 @@ const printerExample = (name) => example(`wizard-front/${name}`);
 
 function setUp(setup = {}) {
   const server = new FakeFrontServer();
-  if (setup.printer) server.setPrinter(printerExample(setup.printer));
+  if (setup.printer) {
+    const body = printerExample(setup.printer);
+    server.setPrinter({ printer: { ...body.printer, ...setup.printer_with } });
+  }
   if (setup.mine) server.setMine(printerExample(setup.mine));
-  for (const [id, file] of Object.entries(setup.deliveries ?? {})) server.setDelivery(id, printerExample(file).progress);
+  for (const code of setup.offered ?? []) server.offerCode(code);
+  for (const [id, given] of Object.entries(setup.deliveries ?? {})) {
+    if (typeof given === 'string') server.setDelivery(id, printerExample(given).progress);
+    else server.setDelivery(id, given.report, { slice: given.slice, kept: given.kept });
+  }
   return server;
 }
 
@@ -160,6 +167,34 @@ test('a delivery job\'s stream sends the version and the latest report at once, 
   const asked = await ask(server, OF_KIND.delivery);
   assert.deepEqual(asked.body, { progress: reports.at(-1) });
 });
+
+// The stale printing delivery job of the case "stop following: accepted …", and the case's setup.
+const STALE_CASE = CASES.find((c) => c.name.startsWith('stop following: accepted for a stale'));
+const QUEUED_CASE = CASES.find((c) => c.name.startsWith('cancel: a queued delivery job'));
+
+for (const [what, kase, path, file] of [
+  ['an accepted stop-following', STALE_CASE, '/api/printer/deliveries/j5b20e7c4/stop-following', 'printer-stop-following.json'],
+  ['a cancel at once', QUEUED_CASE, '/api/printer/deliveries/j7d03a9e5/cancel', 'printer-cancel-cancelled.json'],
+]) {
+  test(`${what} sends the final report on the delivery job's open stream, which then ends`, async () => {
+    const server = setUp(kase.setup);
+    const [id, { report }] = Object.entries(kase.setup.deliveries)[0];
+    const { got } = await openStream(server, id);
+    await Promise.resolve();
+    assert.equal(got.text, events.version() + events.progress(report));
+    const answer = await ask(server, { method: 'POST', path });
+    await got.done;
+    assert.equal(got.ended, true);
+    const final = printerExample(file).progress;
+    assert.deepEqual(answer.body, { progress: final });
+    const opening = events.version() + events.progress(report);
+    assert.ok(got.text.startsWith(opening));
+    const last = /^event: progress\nid: (\d+)\ndata: (.*)\n\n$/.exec(got.text.slice(opening.length));
+    assert.ok(last, got.text);
+    assert.equal(Number(last[1]), final.sequence);
+    assert.deepEqual(JSON.parse(last[2]), final);
+  });
+}
 
 test('a stream opened after the final report sends it and closes', async () => {
   const done = printerExample('printer-delivery-done.json').progress;

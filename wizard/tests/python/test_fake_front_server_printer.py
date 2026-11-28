@@ -51,11 +51,17 @@ def ask(server, method, path, body=None, group=True):
 
 def setup(server, given):
     if "printer" in given:
-        server.set_printer(example(given["printer"]))
+        body = example(given["printer"])
+        server.set_printer({"printer": {**body["printer"], **given.get("printer_with", {})}})
     if "mine" in given:
         server.set_mine(example(given["mine"]))
-    for delivery, name in given.get("deliveries", {}).items():
-        server.set_delivery(delivery, example(name)["progress"])
+    for code in given.get("offered", []):
+        server.offer_code(code)
+    for delivery, named in given.get("deliveries", {}).items():
+        if isinstance(named, str):
+            server.set_delivery(delivery, example(named)["progress"])
+        else:
+            server.set_delivery(delivery, named["report"], slice=named.get("slice"), kept=named.get("kept"))
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
@@ -165,6 +171,32 @@ def test_a_delivery_jobs_stream_sends_the_version_and_the_latest_report_then_eac
     finally:
         stream.close()
     assert ask(server, *OF_KIND["delivery"])[2] == {"progress": reports[-1]}
+
+
+FINAL_BY_REQUEST = [
+    ("stop following: accepted for a stale", "/api/printer/deliveries/j5b20e7c4/stop-following", "printer-stop-following.json"),
+    ("cancel: a queued delivery job", "/api/printer/deliveries/j7d03a9e5/cancel", "printer-cancel-cancelled.json"),
+]
+
+
+@pytest.mark.parametrize("prefix, path, file", FINAL_BY_REQUEST, ids=["stop-following", "cancel-at-once"])
+def test_a_final_report_by_request_is_sent_on_the_open_stream_which_then_ends(server, prefix, path, file):
+    case = next(c for c in CASES if c["name"].startswith(prefix))
+    setup(server, case["setup"])
+    delivery_id, given = next(iter(case["setup"]["deliveries"].items()))
+    stream = Events(server, f"/api/printer/deliveries/{delivery_id}/events")
+    try:
+        assert stream.event() == version_event(server.version)
+        assert stream.event() == progress_event(given["report"])
+        status, _, got = ask(server, "POST", path)
+        assert (status, got) == (200, example(file))
+        final = example(file)["progress"]
+        last = re.fullmatch(r"event: progress\nid: (\d+)\ndata: (.*)\n\n", stream.event())
+        assert last, "the final report's event"
+        assert (int(last.group(1)), json.loads(last.group(2))) == (final["sequence"], final)
+        assert stream.event() == ""
+    finally:
+        stream.close()
 
 
 def test_a_restart_cuts_every_stream_and_lowers_the_sequence_leaving_the_figures_out(server):

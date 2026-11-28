@@ -204,11 +204,15 @@ export class FakeFrontServer {
   // The body GET /api/printer/mine answers ({live, last_print}).
   setMine(body) { this.printer.mine = body; return this; }
 
-  // A delivery job known to the fake, with its latest report; `slice` the slice job it uses.
-  setDelivery(id, report, { slice = null, sentAt = '2026-11-28T18:12:30Z' } = {}) {
-    this.printer.deliveries.set(id, { report, slice, sentAt });
+  // A delivery job known to the fake, with its latest report; `slice` the slice job it uses, and
+  // `kept` the sliced_file_kept its final report names (by default, one the fake makes up).
+  setDelivery(id, report, { slice = null, sentAt = '2026-11-28T18:12:30Z', kept } = {}) {
+    this.printer.deliveries.set(id, { report, slice, sentAt, kept });
     return this;
   }
+
+  // A pairing code a daemon offers, besides the example files' B6MQDN77.
+  offerCode(code) { this.printer.offered.add(code); return this; }
 
   // A delivery job's new report, sent on each of its open streams; a final one closes them.
   feedDelivery(id, report) { this.printer.feed(id, report); }

@@ -133,15 +133,19 @@ export class FakePrinter {
     if (!isObject(body) || typeof body.slice !== 'string') return refuse('front.bad_request');
     const live = this.live();
     if (live && live[1].slice === body.slice) return ok(202, { delivery: this.object(live[0], live[1]) });
-    const { state, pairing } = this.printer.printer;
+    const { state, pairing, daemon } = this.printer.printer;
+    // The first refusal of the send's table that the state shows. not_heard_from: never reported
+    // when nothing has been heard from the daemon since the pairing or the front server's start
+    // (`daemon` null), else the printer's status not yet known. sending and starting: a delivery
+    // job of the group in flight while the printer is not (yet) printing.
     const byState = {
       no_printer: 'delivery.not_paired',
-      not_heard_from: pairing === 'awaiting_daemon' ? 'delivery.daemon_never_reported' : 'delivery.no_printer_status',
+      not_heard_from: pairing === 'awaiting_daemon' || daemon === null ? 'delivery.daemon_never_reported' : 'delivery.no_printer_status',
       offline: 'delivery.daemon_silent',
       unreachable: 'delivery.printer_unreachable',
       not_understood: 'delivery.printer_state_unrecognised',
-      sending: 'delivery.printer_busy',
-      starting: 'delivery.printer_busy',
+      sending: 'delivery.job_in_flight',
+      starting: 'delivery.job_in_flight',
       heating: 'delivery.printer_busy',
       printing: 'delivery.printer_busy',
       waiting_for_person: 'delivery.printer_paused',
@@ -213,6 +217,7 @@ export class FakePrinter {
 }
 
 function keptOf(delivery) {
+  if (delivery.kept) return delivery.kept;
   return delivery.slice ? { slice: delivery.slice, expires_at: '2026-11-28T22:00:00Z', expires_in_s: 7200 } : null;
 }
 

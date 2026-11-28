@@ -27,8 +27,9 @@ BY_STATE = {
     "offline": "delivery.daemon_silent",
     "unreachable": "delivery.printer_unreachable",
     "not_understood": "delivery.printer_state_unrecognised",
-    "sending": "delivery.printer_busy",
-    "starting": "delivery.printer_busy",
+    # a delivery job of the group in flight while the printer is not (yet) printing
+    "sending": "delivery.job_in_flight",
+    "starting": "delivery.job_in_flight",
     "heating": "delivery.printer_busy",
     "printing": "delivery.printer_busy",
     "waiting_for_person": "delivery.printer_paused",
@@ -87,6 +88,8 @@ def parse(body):
 
 
 def kept_of(delivery):
+    if delivery.get("kept"):
+        return delivery["kept"]
     return {"slice": delivery["slice"], "expires_at": "2026-11-28T22:00:00Z", "expires_in_s": 7200} if delivery["slice"] else None
 
 
@@ -173,9 +176,13 @@ class FakePrinter:
         live = self.live()
         if live and live[1]["slice"] == body["slice"]:
             return ok(202, {"delivery": self.object(*live)})
-        state, pairing = self.printer["printer"]["state"], self.printer["printer"]["pairing"]
+        printer = self.printer["printer"]
+        state = printer["state"]
         if state == "not_heard_from":
-            return refuse("delivery.daemon_never_reported" if pairing == "awaiting_daemon" else "delivery.no_printer_status")
+            # never reported when nothing has been heard from the daemon since the pairing or the
+            # front server's start (daemon null), else the printer's status not yet known
+            never = printer["pairing"] == "awaiting_daemon" or printer.get("daemon") is None
+            return refuse("delivery.daemon_never_reported" if never else "delivery.no_printer_status")
         if state in BY_STATE:
             return refuse(BY_STATE[state])
         if live:

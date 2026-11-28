@@ -332,10 +332,16 @@ class FakeFrontServer:
         with self.lock:
             self.printer.mine = body
 
-    def set_delivery(self, delivery_id, report, slice=None, sent_at="2026-11-28T18:12:30Z"):
-        """A delivery job known to the fake, with its latest report; `slice` the slice job it uses."""
+    def set_delivery(self, delivery_id, report, slice=None, sent_at="2026-11-28T18:12:30Z", kept=None):
+        """A delivery job known to the fake, with its latest report; `slice` the slice job it uses,
+        and `kept` the sliced_file_kept its final report names (by default, one the fake makes up)."""
         with self.lock:
-            self.printer.deliveries[delivery_id] = {"report": report, "slice": slice, "sent_at": sent_at}
+            self.printer.deliveries[delivery_id] = {"report": report, "slice": slice, "sent_at": sent_at, "kept": kept}
+
+    def offer_code(self, code):
+        """A pairing code a daemon offers, besides the example files' B6MQDN77."""
+        with self.lock:
+            self.printer.offered.add(code)
 
     def feed_delivery(self, delivery_id, report):
         """A delivery job's new report, sent on each of its open streams; a final one ends them."""
