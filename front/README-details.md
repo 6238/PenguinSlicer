@@ -161,6 +161,11 @@ syncs) belongs to one process.
 - Every answer other than a page file carries `Cache-Control: no-store`; the test
   enumerates the front server's requests from the application itself.
 - No part's bytes are in the state bucket or the log bucket after the whole fast suite.
+  Built as a watch on every test (`tests/conftest.py`, `_no_part_stored`): each part body
+  the front server passes to the slice service is noted, and at the test's end every file
+  under every bucket folder the test made, temporary files included, is searched for the
+  part's first and last 64 bytes; `tests/test_project.py` shows the watch finding a part
+  stored whole and one cut short.
 
 ## Rules for every request
 
@@ -875,10 +880,10 @@ units, for two hours after its last use. The front server keeps no copy.
 - **A repeat.** The same bytes under the same units answer the same record and count as a
   use; nothing more is needed of the front server.
 - **How fast.** Uploads are limited for each signed-in user; past the limit, `429`
-  `front.too_many_requests` with `Retry-After`, a quiet retry. The figure is the builder's
-  (*proposed*: 120 uploads a minute for each user, `PART_UPLOADS_PER_MINUTE`, enough for a
-  part set of 25 parts uploaded again after a restart of the slice service with room to
-  spare).
+  `front.too_many_requests` with `Retry-After`, a quiet retry. The figure, the builder's,
+  is settled at 120 uploads a minute for each user (`PART_UPLOADS_PER_MINUTE`), enough for
+  a part set of 25 parts uploaded again after a restart of the slice service with room to
+  spare.
 
 **As built** (`penguin_front.parts`, `penguin_front.ratelimit.RateLimit`): the checks run in
 this order: signed in; the current group; `Content-Length` (none is `400`
@@ -968,8 +973,8 @@ turn or runs in the slice container.
 - **No cancel.** A slice cannot be cancelled by hand; the front server offers no request for
   it. A user who no longer wants a slice changes the plate or leaves it to finish.
 - **How fast.** Submissions are limited for each signed-in user; past the limit, `429`
-  `front.too_many_requests` with `Retry-After`. The figure is the builder's (*proposed*: 30
-  a minute for each user, `SUBMISSIONS_PER_MINUTE`).
+  `front.too_many_requests` with `Retry-After`. The figure, the builder's, is settled at 30
+  a minute for each user (`SUBMISSIONS_PER_MINUTE`).
 
 Once accepted, the front server [follows](#following-slice-jobs-and-storing-sliced-files)
 the slice job.
@@ -1068,14 +1073,16 @@ sequenceDiagram
   the slice job as running.
 - **The slice container restarting before the file is stored** ends the following as
   above; that slice runs again when the page submits again.
-- **At most 50 MB.** A sliced file larger than 50 MB (`MAX_SLICED_FILE_BYTES`, *proposed*,
-  the same name and figure as the slice service's) is not stored: the front server reads
+- **At most 50 MB.** A sliced file larger than 52,428,800 bytes (50 MB of 1,048,576
+  bytes, `MAX_SLICED_FILE_BYTES`: the contract's figure,
+  [At most 50 MB](../contracts/sliced-file.md), and the slice service's name and figure,
+  which the joined suite checks the two against) is not stored: the front server reads
   its `Content-Length`, and counts the bytes as they pass in case it lies, stops at the
   limit, still tells the slice service to delete its copy, writes the slice job's record as
   failed, and passes the `done` report to the pages as `failed`, with the same `sequence`
   and the error `front.sliced_file_too_large`. The slice service ends such a slice first,
-  as `slice.output_too_large`, so this is a second defence. The plates sliced so far gave
-  8.8 to 14.1 MB.
+  as `slice.output_too_large`, so this is a second defence. The plates measured so far gave
+  0.08 to 14.1 MB ([the architecture](../docs/architecture.md#the-sliced-file)).
 
 From then on the state bucket's copy is the one everything uses. The browser never stores a
 sliced file, and no request takes one from a browser, so a printer only ever runs a file
@@ -1117,17 +1124,28 @@ as `follower`):
   its delete went out, and the record's final report then reaches the pages, with the line
   `sliced_file_already_stored` (`state`)), fetching the summary, fetching and writing the
   file, writing the record, telling the slice service. A summary or file the slice service
-  answers `slice.unknown_job` ends the following as unknown; `slice.file_gone` (the copy gone
-  without being stored) ends it with the line `sliced_file_lost`. A delete answered
+  answers `slice.unknown_job` ends the following as unknown. `slice.file_gone` (the copy
+  gone without being stored: deleted, gone from the slice service's disk, or a front server
+  stopped between a delete and its record) writes the line `sliced_file_lost` and the
+  record `lost`, then ends the following; a write of it that fails is tried again from the
+  start of storing. From then on every ask about the slice job answers it unknown (`404`
+  `front.slice_unknown`) without asking the slice service, so the page slices again by
+  itself within its two hours ([Asking](#asking-about-a-slice-job)), rather than being told
+  "running" for as long as the slice service remembers the slice job. A delete answered
   `slice.unknown_job` counts as done, since the slice service then holds no copy.
 - **When the slice ended** (`slice_ended_at`) is the moment, on the front server's clock,
   that the `done` report first reached this following, to the second; a `done` handled
   again after a fault while storing keeps that moment. A stream opened again by a new
-  following (a front server started later) takes it afresh.
-- **Over the limit:** `MAX_SLICED_FILE_BYTES` is in `penguin_front.sliced`; the delete is
-  sent before the `failed` record is written, and sent again with it if that write is tried
-  again. The `failed` report is the `done` report with `state` `failed` and `error` the
-  front server's `front.sliced_file_too_large` report.
+  following (a front server started later) takes it afresh. When the collector at start
+  reaches a slice job a page's asking began following first, its `follow` with the slice
+  service's `ended_at` replaces that moment, so long as the record is not yet written: the
+  two hours count from when the slice really ended.
+- **Over the limit:** `MAX_SLICED_FILE_BYTES` is in `penguin_front.sliced`; the `failed`
+  record is written before the delete is sent, and is not written again when only the
+  delete is tried again, so a front server stopped between the two leaves a `failed` record
+  beside the slice service's copy, which the next one deletes. The `failed` report is the
+  `done` report with `state` `failed` and `error` the front server's
+  `front.sliced_file_too_large` report.
 - **A fault of the front server's** while following or storing writes `following_failed`
   with its trace, and the stream is opened again after a wait; a `done` whose storing failed
   so is handled again when the stream gives it again.
@@ -1148,8 +1166,8 @@ The names and fields, within [the bucket interface](#the-bucket-interface)
 - `sliced/<user_key>/<slice>.gcode.3mf`: the sliced file, byte for byte as the slice
   service gave it.
 - `sliced/<user_key>/<slice>.json`: its record, of the kind `sliced_file`: `format` (1),
-  `slice`, `group`, `state` (`submitted`, `stored`, `failed` or, from the two-hour rule,
-  `expired`), and as the state gives them `submitted_at`, `file` (the sliced file's name, the
+  `slice`, `group`, `state` (`submitted`, `stored`, `failed`, `lost` or, from the two-hour
+  rule, `expired`), and as the state gives them `submitted_at`, `lost_at`, `file` (the sliced file's name, the
   summary's `file`), `size_bytes`, `summary` (the slice service's, unchanged),
   `slice_ended_at`, `stored_at`, `report` (the `done` report as passed to pages, without its
   `sliced_file`, which `sliced.final_report` makes afresh each time it is given, since
@@ -1162,7 +1180,9 @@ slice service has forgotten it. A `submitted` record whose slice job never ended
 ([Two hours](#two-hours-the-sweep-and-the-backstop)) deletes it, once its slice job can no
 longer be known: four hours after `submitted_at` (`SUBMITTED_RECORD_KEPT_S`, 14,400,
 *proposed*: two hours, far longer than a slice job can wait and run, plus the slice
-service's own two hours).
+service's own two hours). A `lost` record is deleted by the sweep two hours after `lost_at`
+(`LOST_RECORD_KEPT_S`, 7,200: by then the slice service, which remembers a slice job two
+hours after it ends, answers it unknown by itself).
 
 ### Tests
 
@@ -1181,8 +1201,12 @@ clock:
   succeeds.
 - The state bucket refusing writes: the front server keeps trying, never sends the delete,
   and a page asking sees the slice job running.
+- A sliced file gone from the stand-in before it was stored writes the `lost` record before
+  the pages' streams close, and a write of it that fails is tried again.
+- An end time the collector gives a slice job already followed, before its record is
+  written, is the one the record keeps.
 - A stand-in giving a sliced file of 50 MB and one byte (the test may lower the limit)
-  leaves nothing stored, sends the delete, and reaches the page as `failed` with
+  leaves nothing stored, writes the `failed` record before it sends the delete, and reaches the page as `failed` with
   `front.sliced_file_too_large` and the `done` report's `sequence`; one at the limit is
   stored. A `Content-Length` that understates the size is caught by the count (tested with
   no `Content-Length`, since an HTTP client reads no further than the length a header
@@ -1212,7 +1236,7 @@ remembers a slice job for two hours after it ends:
 | Expired | `200` | `state` `failed`, with `error` `front.sliced_file_expired` | The sliced file was stored and is now due or gone: the record's `done` report turned `failed`, with `sequence` one more |
 | Replaced | `200` | `state` `cancelled`, `cancel_reason` `replaced` | The slice service says so |
 | Ended because the slice service was asked to stop | `200` | `state` `cancelled`, `cancel_reason` `shutdown` | The slice service says so; the page submits again by itself with a new `submission_id` |
-| Unknown | `404` | none: `front.slice_unknown` | Neither the state bucket nor the slice service knows it, or it is another user's |
+| Unknown | `404` | none: `front.slice_unknown` | Neither the state bucket nor the slice service knows it, or it is another user's; or the record says `lost` (the slice ended but its sliced file was gone before it could be stored), so that the page slices again |
 
 Asking about a sliced file that is due deletes it ([Two hours](#two-hours-the-sweep-and-the-backstop)).
 To answer "expired" after the file is deleted, the record is kept, with `state` `expired`,
@@ -1238,6 +1262,8 @@ and the progress stream start from too):
   `failed`, `sequence` one more and `error` `front.sliced_file_expired`.
 - An `expired` record answers "expired" until `EXPIRED_RECORD_KEPT_S` after its
   `expired_at`, then unknown.
+- A `lost` record answers unknown at once (`why` "its sliced file was lost before it was
+  stored"), without asking the slice service and without starting a following.
 - The slice service's answer: `200` with a report (a JSON object with a text `state` and a
   whole-number `sequence`; anything else is `500` `front.unexpected`) is passed through
   `Follower.as_pages_see`; `slice.unknown_job` is unknown; any other refusal of the slice
@@ -1256,7 +1282,8 @@ and the progress stream start from too):
 One test for each row, the stand-in and the folder form set up for it on a fake clock,
 including "waiting or running" for a slice that has ended and whose sliced file is not yet
 stored, "expired" a day before and unknown a day after the record's extra day, "ended in an
-error" for a record of a file over 50 MB, and unknown for another user's slice job. Also: the
+error" for a record of a file over 50 MB, unknown for another user's slice job, and unknown
+for a done slice job whose sliced file was lost (with its stream, summary and file). Also: the
 state bucket not answering gives `front.state_bucket_unreachable`; the slice service not
 answering with no record gives `front.slice_unreachable`, and with a stored record answers
 "finished" without it. Built: `tests/test_asking.py`, where "finished" is
@@ -1425,14 +1452,15 @@ The front server enforces it itself, in three ways:
 - **It refuses a sliced file that is due** with `front.sliced_file_expired`, and deletes it
   (the file; the record turns `expired`).
 - **It sweeps.** At a regular interval it deletes every sliced file that is due, so a file
-  nobody asks for again is still gone on time. The interval is the builder's (*proposed*:
-  ten minutes, `SWEEP_INTERVAL_S` 600); it bounds only how long past its due time an
+  nobody asks for again is still gone on time. The interval, the builder's, is settled at
+  ten minutes (`SWEEP_INTERVAL_S` 600); it bounds only how long past its due time an
   unasked-for file can exist, since a file somebody asks for is refused exactly on time.
   The sweep lists `sliced/` through [the bucket interface](#the-bucket-interface) and reads
   the records; it also deletes records `expired` for longer than `EXPIRED_RECORD_KEPT_S`
   (a day), `submitted` records older than `SUBMITTED_RECORD_KEPT_S` (four hours), `failed`
   records older than `FAILED_RECORD_KEPT_S` from their slice's end (a day and two hours,
-  *proposed*: as long as a stored file and its `expired` record together), each with any
+  *proposed*: as long as a stored file and its `expired` record together), `lost` records
+  older than `LOST_RECORD_KEPT_S` from their `lost_at` (two hours), each with any
   sliced file beside it, and a sliced file with no record two hours after it was stored. A
   front server stopped between storing a sliced file and writing its `stored` record leaves
   the file beside the `submitted` record its submission wrote, and the sweep deletes the
@@ -1472,6 +1500,17 @@ clock):
 - The running server starts the sweep (`server.serve`): once at start, so a file that fell
   due while the front server was down goes at once, then every `SWEEP_INTERVAL_S`. An
   application built for a test sweeps only when the test calls `sweep()`.
+- **Abandoned writes.** Each sweep, the one at start included, first removes from the
+  state bucket and the log bucket (`remove_abandoned`, [the bucket
+  interface](#the-bucket-interface)) the writes abandoned `ABANDONED_WRITE_S` (600 s,
+  *proposed*: far longer than writing a 50 MB file takes, short beside the two hours) ago or
+  more: a front server stopped or killed while it stored a sliced file leaves part of it in
+  a temporary file no listing shows, which would otherwise stay for ever. The lines:
+  `abandoned_writes_removed` (`bucket` `state` or `log`, `count`, `bytes`, the first twenty
+  `names`), and `abandoned_writes_failed` (`bucket`, `why`) when a bucket cannot be walked;
+  the sweep goes on. So a part of a sliced file cut short is gone within twenty minutes of
+  the next start. The stop also lets a storing under way finish first, for a bounded time
+  ([Stopping](#stopping)).
 - A slice job the front server follows is left alone, since its storing may be under way;
   so is a record this front server cannot read (a newer format, no format, not a JSON
   object), with its `record_unreadable` line at every sweep, and any name it does not
@@ -1707,6 +1746,7 @@ settings `PENGUIN_STATE_DIR` and `PENGUIN_LOG_DIR`; the R2 form's under
 | `delete(name)` | Remove a file; one already gone is not an error |
 | `copy_onto_itself(name)` | Give the file a new store time, its contents unchanged |
 | `list(prefix)` | Every file whose name starts with `prefix`, sorted by name, each an `Entry` of `name`, `size` and `stored_at` |
+| `remove_abandoned(before)` | Remove what writes abandoned at or before that moment left behind, giving each one's name and size: the folder form's temporary files, by their modification time (a process ended in the middle of a write leaves one, which no listing shows); the R2 form's will be its unfinished multipart uploads (phase 3, to be checked when it is built, as is whether a bucket lifecycle rule does it instead) |
 
 A file not there is `NotFound`; a conditional write whose condition does not hold is
 `ConditionFailed` and writes nothing; a store that cannot be read or written is
@@ -1757,7 +1797,8 @@ damaged, or a hand-written document is overwritten, nothing restores them (accep
   because the file exists; eight writers racing on one marker leave one winner; delete;
   copy onto itself, which gives a new store time; a listing under a prefix; a stream larger
   than the tests' memory chunk; a stream that fails halfway leaves the old file; every name
-  of the wrong form refused; a store that cannot be written or read is unavailable.
+  of the wrong form refused; a store that cannot be written or read is unavailable; an
+  abandoned write older than the moment given is removed and a newer one kept.
 - Every record the front server writes carries a format number; a record of the previous
   format is read; a record of a format newer than the front server's is refused and logged
   (built: `tests/test_records.py`).
@@ -1793,8 +1834,10 @@ page's version it concerns; the form of a line is the architecture's
   kernel's `VmRSS`, or `null` where there is no `/proc`; `slices_followed`,
   `slices_running` and `slices_waiting`, by the latest report pages see of each, `queued`
   being waiting; `streams_open` and `connections_open`, the pages' streams and those with
-  the followings' own; `threads`, and `threads_in_use`, waitress's busy request threads
-  and the followings' threads);
+  the followings' own; `threads`, and `threads_in_use`, the requests in flight, each
+  holding one request thread from waitress's call to the close of its answer
+  (`load.InFlight`, counted directly: waitress's own count is all but the idle, which at
+  start counts every thread not yet started), and the followings' threads);
 - each start, with the version that started; each use of the previous cookie key.
 
 Every line about a slice or a send carries the user key and the current group. No line holds
@@ -1849,7 +1892,13 @@ server; `gather_once()` for the tests):
 - a slice service that does not answer, or answers with what is not the log (a slice service
   of a version without `GET /log` answers `404`), writes `slice_log_unavailable` (`why`,
   `after`) once, and again only after an answer that was the log; nothing is gathered
-  meanwhile.
+  meanwhile;
+- the first gathering of each start that the slice service answers with its log writes
+  `slice_log_resumed` (`process`, `after` it went on from, `lines` gathered), once, so that
+  the log shows where each front server took up the gathering
+  (`test_the_first_gathering_that_reaches_the_log_after_a_start_says_where_it_went_on_from`);
+  it is also the joined suite's sign that a new front server has asked for the log, since
+  the slice service writes no line for an answer it gives.
 
 **One file each minute holds the lines of all components.** About once a minute
 (`LOG_FLUSH_S`, 60) the front server writes everything gathered since the
@@ -1952,7 +2001,10 @@ given there (`browser` and the like at 40 characters, `graphics_card` at 120, `d
 1,000), checks each enumerated value against its list, and drops anything else a report
 carries, since a report comes from a browser like any other request. It holds each page to a
 few reports a minute, counted for the signed-in user and the report's `page`; past it, `429`
-`front.too_many_reports` (*proposed*: six a minute, `REPORTS_PER_PAGE_PER_MINUTE`). Answers:
+`front.too_many_reports` (*proposed*: six a minute, `REPORTS_PER_PAGE_PER_MINUTE`); and each
+user, whatever `page` they name, to thirty a minute (`REPORTS_PER_USER_PER_MINUTE`,
+*proposed*: five pages at their six), since the page's id is the browser's to choose and
+the limit for each page alone limits no user. Answers:
 `204`, no body; `429`; or the refusals every request can meet. The group is written when
 sent and never a reason to refuse. A report never holds a part's bytes or geometry, a part's
 name in a drawing summary, or the browser's storage.
@@ -1980,7 +2032,10 @@ nothing taken from the body, and one sent without `Content-Length` is read no fu
 one byte past it. As for every request, waitress has by then received the whole body
 (keeping one over 512 KB in a temporary file, as under "Uploading a part"); what the limit
 bounds is what the front server's code takes into its memory for a report. The limit counts the signed-in user and the report's `page` together on a sliding
-minute (`penguin_front.ratelimit.RateLimit`); a refused report is not counted. A group the
+minute (`penguin_front.ratelimit.RateLimit`); a refused report is not counted, by either
+limit: one the user's limit refuses gives back the use its page's limit had just counted
+(`RateLimit.give_back`;
+`test_a_report_refused_by_the_users_limit_leaves_its_pages_count_untouched`). A group the
 cookie does not list is left out of the line and writes no `refused` line, since the report
 is not refused.
 
@@ -2142,9 +2197,18 @@ repeated submission is answered with the first attempt's slice job. For a repeat
 
 Guide: [Restarts and deploys](README.md#restarts-and-deploys). Phase 3. Built in phase 2:
 when the running server's serving ends, it ends every page's progress stream
-(`stream_closed` `why` `stopping`), then stops following, stops the sweep and the
+(`stream_closed` `why` `stopping`), then stops following and lets each sliced file being
+stored at that moment be stored, waiting for at most `FINISH_STORING_S` (10 s, *proposed*: in
+`together/tests/test_limits.py` a 52,428,800-byte file's stand-in slice, storing and download
+together took 0.89 s on one machine; the stop's own bound `PENGUIN_FRONT_STOP_S` when that is shorter; past it the line
+`stop_storing_cut` (`bound_s`), and what was cut short is removed by a later sweep, as
+[Two hours](#two-hours-the-sweep-and-the-backstop) says), then stops the sweep and the
 once-a-minute line, and writes the `stop` line and what the log has gathered; it does not
-yet let downloads in progress finish. A stream that sees its following's end and the stop
+yet let downloads in progress finish. A progress stream whose answer ends after the web
+server's loop has closed its wake-up pipe makes waitress's wake-up fail with a bad file
+descriptor; once stopping, that writes the line `answer_after_stop` once (`why`), not
+waitress's raw traceback (`server.tolerate_closed_wakeup`; before the stop it is raised as
+before). The joined suite fails a stop whose output holds any raw traceback. A stream that sees its following's end and the stop
 together is closed `why` `stopping`. Tested in `tests/test_server.py`: a page's stream open
 over HTTP on the running server is closed `why` `stopping` before the `stop` line; and in
 `tests/test_streams.py`, a stream given both at once. That the sweep and the
@@ -2217,8 +2281,9 @@ forty and four; build the four as a constant and the test below against fifty an
   with a known number of open progress streams and followings (built: `tests/test_load.py`,
   and in `tests/test_server.py` the running server's line at start and a minute later, and
   its line a minute later with one page's progress stream open over HTTP on a following,
-  which must give `threads_in_use` 2: the stream's request thread, counted from waitress's
-  busy threads, and the following's).
+  which must give `threads_in_use` 2: the stream's request thread, counted as a request in
+  flight, and the following's; and the first line after a start with sixty threads, which
+  must give 0).
 - With every thread held by the tests' streams, a further request waits and is served when
   one closes (event-ordered, no sleep) (built: `tests/test_users_at_once.py`, three threads,
   one the following's, two streams, the request seen waiting in waitress's queue and served
@@ -2528,7 +2593,7 @@ of time is checked by a test with a fake clock.
 | Progress streams one user may hold | Four | One user not taking every thread | The guide's proposal | `MAX_STREAMS_PER_USER` |
 | One part | 7,500,084 bytes (7.5 MB) | The slice service's checks and memory | The plate configuration's contract | `MAX_PART_BYTES` |
 | One plate configuration | 1,048,576 bytes (1 MB) | What one submission makes the slice service read | The plate configuration's contract (*proposed* there) | `MAX_PLATE_CONFIGURATION_BYTES` |
-| A sliced file | 50 MB; 8.8 to 14.1 MB so far | Every fetch inside the 100 MB Cloudflare allows one request | The design's choice | `MAX_SLICED_FILE_BYTES` |
+| A sliced file | 52,428,800 bytes (50 MB); 0.08 to 14.1 MB so far | Every fetch inside the 100 MB Cloudflare allows one request | The design's choice | `MAX_SLICED_FILE_BYTES` |
 | A stream with nothing to report | A comment at least every 15 s | The stream staying open, and the page's 45 s | Cloudflare's 125 s and Railway's five minutes | `PROGRESS_KEEPALIVE_S` |
 | Any one request | Closed by Railway after 15 minutes | Nothing of ours | Railway | |
 | How long a sign-in lasts | Thirty days from its last use | Onshape's allowance | The design's choice | `COOKIE_LIFETIME_S` |
@@ -2542,10 +2607,15 @@ of time is checked by a test with a fake clock.
 | R2's backstop on sliced files | Three days from last stored | A file the front server failed to delete | The design's choice | An R2 lifecycle rule |
 | Log files in the log bucket | Ninety days | A problem reported weeks later | The design's choice | An R2 lifecycle rule |
 | Gathering the log | About once a minute | Lines lost in a crash | The design's choice | `LOG_FLUSH_S` |
-| The page's reports about itself | A few a minute from one page (*proposed*: six) | The log not filling from one page | The design's choice | `REPORTS_PER_PAGE_PER_MINUTE` |
-| Uploads of parts by one user | The builder's (*proposed*: 120 a minute) | The slice service's checks | The builder's | `PART_UPLOADS_PER_MINUTE` |
-| Submissions by one user | The builder's (*proposed*: 30 a minute) | The slice service's places | The builder's | `SUBMISSIONS_PER_MINUTE` |
-| The sweep | The builder's (*proposed*: ten minutes) | How long an unasked-for file outlives its two hours | The builder's | `SWEEP_INTERVAL_S` |
+| The page's reports about itself | A few a minute from one page (*proposed*: six), and thirty from one user (*proposed*) | The log not filling from one page or one user | The design's choice | `REPORTS_PER_PAGE_PER_MINUTE`, `REPORTS_PER_USER_PER_MINUTE` |
+| Uploads of parts by one user | 120 a minute | The slice service's checks | The builder's, settled | `PART_UPLOADS_PER_MINUTE` |
+| Submissions by one user | 30 a minute | The slice service's places | The builder's, settled | `SUBMISSIONS_PER_MINUTE` |
+| The sweep | Every ten minutes, and at each start | How long an unasked-for file outlives its two hours | The builder's, settled | `SWEEP_INTERVAL_S` |
+| A `lost` record kept | Two hours after the loss | Asking about it answering unknown, so the page slices again | The builder's | `LOST_RECORD_KEPT_S` |
+| An abandoned write removed | Ten minutes after it was last written, at the next sweep | Nothing of a sliced file outliving a stop | The builder's | `ABANDONED_WRITE_S` |
+| A stop waiting for storings | At most 10 s, or `PENGUIN_FRONT_STOP_S` if shorter | A sliced file being stored not cut short | The builder's | `FINISH_STORING_S` |
+| Any request's body | Under 7,500,085 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, `422` `front.configuration_invalid` naming rule 1's "larger than 256 KB" for a configuration, else `400` `front.bad_request`; `server.large_body_refusal`). On a chunked body waitress counts the chunks' framing too, so a chunked part a few bytes under the limit of data may be refused; no page sends a body chunked | The disk and time the web server spends on a body: waitress's default is 1 GiB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
+| Connections held open at once | 400 | The process's open files | The builder's: four times the default threads | `CONNECTION_LIMIT` (waitress's `connection_limit`) |
 
 The relay's limits (the held wait of 55 seconds, offers of pairing codes, wrong codes, the
 rate of status requests and sends) are printer delivery's

@@ -11,11 +11,11 @@ def test_the_gathered_log_holds_the_slice_services_lines_in_their_group(page, sl
     # The front server gathers once at start and then once a minute. A front server started
     # now gathers at once, from where the one before it stopped; it is stopped once the
     # slice service has answered its request, and its stop writes what it gathered.
+    # The slice service writes no line for an answer it gives, so the sign is the front
+    # server's own: its first gathering after the start says where it went on from.
     front_server.stop()
-    since = slice_service.running.mark()
     front_server.restart()
-    slice_service.running.wait_for_line(lambda line: '"GET /log?after=' in line.text,
-                                        "the new front server asking for the log", since=since)
+    front_server.running.wait_for_event("slice_log_resumed")
     front_server.stop()
 
     gathered = sorted((line for line in front_server.gathered() if line.get("component") == "slice"),

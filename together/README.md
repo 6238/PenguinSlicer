@@ -26,6 +26,10 @@ importing their code.
   a test says how the next slice goes (sliced, refused by Orca, held until the test lets it
   go) without starting the slice service again; a test marked `keep_sliced` also has the
   wrapper keep a copy of each sliced file the stand-in writes, to compare with a download.
+  A test can also have the wrapper pad each sliced file to an exact size
+  (`joined/pad_sliced.py`, one more member of the archive, stored), so that the limit on a
+  sliced file is tried across the seam: a file of exactly 52,428,800 bytes is done and
+  stored, one byte more is the slice service's own failure (`tests/test_limits.py`).
   The stand-in ends itself 25 seconds after it starts whatever it was asked to do, so a slice
   held for the test is let go by then at the latest: that slice then fails as an Orca that
   died, and the test sees a failed slice, not a held one. No test holds a slice longer than

@@ -19,9 +19,8 @@ CONTRACT = Path(__file__).resolve().parents[2] / "contracts" / "wizard-front-ser
 VERSION = "20261127T221405Z-1a2b3c4"
 REQUIRED = {"code": str, "message": str, "remedy": str, "retryable": bool, "detail": str}
 
-#: The contract's requests the front server offers so far, as (method, path). Each item of
-#: README-details.md's phase 2 list that builds a request adds it here; at the end of
-#: phase 2 this is every phase 2 row of the contract's table.
+#: The contract's requests the front server offers, as (method, path): with phase 2 built,
+#: every phase 2 row of the contract's table, which the test below holds it to.
 BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/<file>"),
          ("GET", "/api/configuration"), ("PUT", "/api/configuration"),
          ("GET", "/api/settings-table"), ("POST", "/api/parts"), ("POST", "/api/slices"),
@@ -105,13 +104,15 @@ def test_the_contracts_table_is_read_whole():
     assert table[("GET", "/signin")] == "2 (development identity), 3"
 
 
-def test_the_requests_offered_are_the_contracts_built_so_far(tmp_path, clock, log):
+def test_the_requests_offered_are_every_phase_2_request_of_the_contract(tmp_path, clock, log):
+    # Phase 2 is built: every phase 2 row of the contract's table is offered, and nothing
+    # else, so a request dropped from both the application and BUILT, or a phase 2 row added
+    # to the contract, fails here.
     application = create_app(Settings.from_environ(environ(tmp_path)),
                              clock=clock, log=log, version=VERSION)
-    assert offered(application) == BUILT
     phase_2 = {request for request, phase in contract_requests().items()
                if phase.startswith("2")}
-    assert BUILT <= phase_2
+    assert offered(application) == BUILT == phase_2
 
 
 @pytest.mark.parametrize("method, path", [
