@@ -11,7 +11,9 @@
 // meanwhile, so the code is no longer offered), the page asks GET /api/printer and shows the
 // success if the group now has a printer.
 import { PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
+import { isPrinter } from './printer-model.js';
 import * as T from './printer-sentences.js';
+import { badAnswer } from './sentences.js';
 
 const PATH = '/api/printer/pairing';
 const WRONG_CODE = 'delivery.pairing_code_unknown';
@@ -53,7 +55,8 @@ export function unpairModel(printer, refused) {
 //   pair(code)     resolves to {ok}: true once the group is paired (a notification says so)
 //   typed()        the field changed: its line goes, unless a rate limit's wait is running
 //   unpair()       resolves to {ok}: true once unpaired; the confirmation is the caller's
-//   detailsClosed() the printer details closed: an unpairing's refusal goes with them
+//   detailsClosed() the printer details closed: an unpairing's refusal goes with them, except a
+//                  rate limit's, which goes when its wait ends
 //   subscribe(listener)
 export function createPairing({ api, clock, store, panel, printerStatus }) {
   const listeners = new Set();
@@ -62,6 +65,7 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
   let waitTimer = null;           // a rate limit's wait
   let unpairBusy = false;
   let unpairRefused = null;
+  let unpairTimer = null;         // a rate limit's wait on unpairing: its refusal stays until it ends
   let group = store.get().group;
 
   const tell = () => { for (const listener of [...listeners]) listener(); };
@@ -89,10 +93,18 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
       const answer = await api.post(PATH, { json: { code: typed }, onAttempt: () => { attempts += 1; } });
       if (answer.ok) {
         const printer = answer.body && answer.body.printer;
-        printerStatus.show(printer);
-        paired(printer && typeof printer.name === 'string' ? printer : { name: T.NO_PRINTER_TITLE });
-        printerStatus.refresh();
-        return { ok: true };
+        if (isPrinter(printer)) {
+          printerStatus.show(printer);
+          paired(printer);
+          printerStatus.refresh();
+          return { ok: true };
+        }
+        // a 201 whose printer the page cannot read: the status says whether the group is paired
+        const shown = await printerStatus.refresh();
+        const now = shown && shown.printer;
+        if (now && now.state !== 'no_printer') { paired(now); return { ok: true }; }
+        error = sentenceOf(badAnswer(PATH, answer.status, JSON.stringify(answer.body ?? null)));
+        return { ok: false };
       }
       const { report } = answer;
       if (answer.stopped || !report) return { ok: false };
@@ -117,7 +129,7 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
   }
 
   async function unpair() {
-    if (unpairBusy) return { ok: false };
+    if (unpairBusy || unpairTimer !== null) return { ok: false };
     unpairBusy = true;
     unpairRefused = null;
     tell();
@@ -129,8 +141,17 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
         return { ok: true };
       }
       if (answer.stopped || !answer.report) return { ok: false };
-      unpairRefused = answer.report;
-      if (answer.report.code === UNPAIR_WHILE_PRINTING) printerStatus.refresh();
+      const report = answer.report;
+      unpairRefused = report;
+      if (report.code === UNPAIR_WHILE_PRINTING) printerStatus.refresh();
+      if (report.code === RATE_LIMITED) {
+        const s = answer.retryAfterS > 0 ? answer.retryAfterS : PAIRING_RATE_LIMIT_FALLBACK_S;
+        unpairTimer = clock.after(s * 1000, () => {
+          unpairTimer = null;
+          if (unpairRefused === report) unpairRefused = null;
+          tell();
+        });
+      }
       return { ok: false };
     } finally {
       unpairBusy = false;
@@ -143,7 +164,7 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
     group = state.group;
     // the sentences were about the other group's printer; a rate limit is the user's, and stays
     if (!waiting()) error = null;
-    unpairRefused = null;
+    if (unpairTimer === null) unpairRefused = null;
     tell();
   });
 
@@ -156,7 +177,7 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
     },
     unpair,
     detailsClosed() {
-      if (unpairRefused) { unpairRefused = null; tell(); }
+      if (unpairRefused && unpairTimer === null) { unpairRefused = null; tell(); }
     },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   };

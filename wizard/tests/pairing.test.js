@@ -197,6 +197,25 @@ test('while a pairing is under way the form is busy and a second press sends not
   assert.equal(server.made('POST', PAIRING).length, 1);
 });
 
+test('a 201 whose printer the page cannot read names the printer the status then shows, never "No printer"', async () => {
+  const { server, notices, store, pairing } = await setUp();
+  server.script('POST', PAIRING, steps.answer(201, { printer: { name: 7 } }));
+  server.setPrinter(file('printer-paired.json'));
+  assert.deepEqual(await pairing.pair('b6mq dn77'), { ok: true });
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].what, `Paired with Shop H2S. Everyone in ${GROUP_NAME} can now send to it.`);
+  assert.equal(store.get().printerStatus.printer.name, 'Shop H2S');
+  assert.equal(pairing.model().error, null);
+});
+
+test('a 201 whose printer the page cannot read, with no printer in the status after it, is the answer the page cannot read', async () => {
+  const { server, notices, pairing } = await setUp();
+  server.script('POST', PAIRING, steps.answer(201, { nothing: true }));
+  assert.deepEqual(await pairing.pair('b6mq dn77'), { ok: false });
+  assert.deepEqual(notices, []);
+  assert.equal(pairing.model().error, 'The server gave an answer this page cannot read. Reload the page to try again.');
+});
+
 test('a group of no known name is named "your group" in the notification', async () => {
   const { store, notices, pairing } = await setUp();
   store.set({ groups: [] });
@@ -249,14 +268,32 @@ test('an unpairing refused during a print shows its sentence under the link, whi
 });
 
 test('an unpairing refused by a rate limit, or by any other code, shows its sentence under the link', async () => {
-  const { server, pairing } = await setUp({ printer: file('printer-free.json') });
+  const { clock, server, pairing } = await setUp({ printer: file('printer-free.json') });
   server.refuse('unpair', 'delivery.rate_limited', { retryAfter: 20 });
   await pairing.unpair();
   assert.equal(pairing.model().unpairRefused.code, 'delivery.rate_limited');
+  await clock.advance(20_000);
   pairing.detailsClosed();
   server.script('DELETE', PAIRING, steps.report(errorReport('delivery.something_new'), { status: 409 }));
   await pairing.unpair();
   assert.equal(pairing.model().unpairRefused.code, 'delivery.something_new');
+});
+
+test('an unpairing refused by a rate limit keeps the link off for the Retry-After seconds, the details closed or the group changed, then lets it go', async () => {
+  const { clock, server, store, pairing } = await setUp({ printer: file('printer-free.json') });
+  server.refuse('unpair', 'delivery.rate_limited', { retryAfter: 20 });
+  await pairing.unpair();
+  pairing.detailsClosed();
+  store.set({ group: '6202bb11c0ffee0098765432' });
+  assert.equal(pairing.model().unpairRefused.code, 'delivery.rate_limited', 'the wait outlives the details and the group');
+  assert.equal(unpairModel(file('printer-free.json').printer, pairing.model().unpairRefused).off, true);
+  assert.deepEqual(await pairing.unpair(), { ok: false }, 'Unpair does nothing during the wait');
+  assert.equal(server.made('DELETE', PAIRING).length, 1);
+  await clock.advance(20_000 - 1);
+  assert.ok(pairing.model().unpairRefused);
+  await clock.advance(1);
+  assert.equal(pairing.model().unpairRefused, null);
+  assert.deepEqual(await pairing.unpair(), { ok: true });
 });
 
 test('while an unpairing is under way a second press sends nothing', async () => {
@@ -279,4 +316,18 @@ test('a change of the current group forgets the form\'s sentence and the unpairi
   store.set({ group: '6202bb11c0ffee0098765432' });
   assert.equal(pairing.model().error, null);
   assert.equal(pairing.model().unpairRefused, null);
+});
+
+test('a change of the current group keeps a rate limit\'s wait and its sentence: the wait is the user\'s', async () => {
+  const { clock, store, server, pairing } = await setUp();
+  server.refuse('pair', 'delivery.rate_limited', { retryAfter: 41 });
+  await pairing.pair('ZZZZ-ZZZZ');
+  const waitSentence = 'Too many wrong codes. Wait a minute, then try again.';
+  assert.equal(pairing.model().error, waitSentence);
+  store.set({ group: '6202bb11c0ffee0098765432' });
+  assert.equal(pairing.model().off, true, 'the wait stays');
+  assert.equal(pairing.model().error, waitSentence, 'its sentence stays');
+  await clock.advance(41_000);
+  assert.equal(pairing.model().off, false);
+  assert.equal(pairing.model().error, null);
 });

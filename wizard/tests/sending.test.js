@@ -460,6 +460,51 @@ test('Send does nothing with no sliced plate, or while the printer cannot take a
   void slicing;
 });
 
+test('a change of the current group takes away the refusal, the red message and Sending…, which were about the other group\'s printer', async () => {
+  const OTHER = '6202bb11c0ffee0098765432';
+  // the refusal
+  {
+    const { clock, server, store, sending } = await setUp();
+    server.refuse('send', 'delivery.printer_busy');
+    await sending.send();
+    await clock.advance(0);
+    assert.ok(sending.model().refusal);
+    store.set({ group: OTHER });
+    assert.equal(sending.model().refusal, null);
+    assert.equal(sending.model().refusalReport, null);
+  }
+  // the red message
+  {
+    const { server, store, sending } = await setUp();
+    server.script('POST', SEND, steps.report(errorReport('front.sliced_file_not_ready'), { status: 409 }));
+    await sending.send();
+    assert.ok(sending.model().error);
+    store.set({ group: OTHER });
+    assert.equal(sending.model().error, null);
+  }
+  // Sending…, the status's answer held
+  {
+    const { clock, server, store, sending } = await setUp();
+    server.script('GET', '/api/printer', steps.hold());
+    assert.equal((await sending.send()).ok, true);
+    await clock.advance(0);
+    assert.equal(sending.model().button.label, 'Sending…');
+    store.set({ group: OTHER });
+    assert.equal(sending.model().sent, null);
+    assert.notEqual(sending.model().button.label, 'Sending…');
+  }
+});
+
+test('a print\'s state with no print the page can show is held: Send off, nothing shown', () => {
+  const printer = { ...file('printer-printing-yours.json').printer, current: null };
+  const v = view({ offered: true, printer, answeredAt: 0 });
+  assert.equal(v.kind, 'held');
+  assert.equal(v.sendOff, true);
+  assert.equal(v.caret, true);
+  assert.equal(v.label, T.SEND_TO(printer.name));
+  for (const key of ['clearLine', 'message', 'busy', 'line']) assert.equal(v[key], null, key);
+});
+
 test('a send whose answer arrives after the plate changed takes nothing of it', async () => {
   const { clock, server, sending, slicing } = await setUp();
   server.script('POST', SEND, steps.hold());

@@ -53,7 +53,8 @@ the module that makes every request (`onAttempt`, `retryAfterS`) and two to the 
 7. **An unpairing's refusal stands under the link, in red, with the link off, until the details
    close**; its sentence takes the place of the line "Shop H2S is printing; …", so the two never
    say the same thing twice. The guide says only "the link, which stays off". To overrule: keep it
-   until a status answer shows no followed print.
+   until a status answer shows no followed print. A rate limit's refusal is the exception
+   (decision 27).
 8. **Unpair is off while `current.from_penguinslicer` is true**, a print PenguinSlicer follows,
    also when the print has gone quiet; a print started at the printer does not hold it, since the
    relay refuses only while a delivery job has not ended. To overrule: `followedPrint` in
@@ -122,6 +123,29 @@ the module that makes every request (`onAttempt`, `retryAfterS`) and two to the 
     button is replaced under the pointer at each answer, every ten seconds. Item 3 settled the same
     for the details.
 
+Decided while fixing the review of pull request #63:
+
+26. **A `201` to a pairing whose `printer` the page cannot read** (`isPrinter` false) is not shown
+    as "Paired with No printer": the page waits for the next status answer, names the printer it
+    shows, and with no printer there shows `wizard.bad_answer`'s sentence under the field, with no
+    notification. The details were silent; a `201` means the relay paired the group, so the status
+    is the better witness than the body, as in the recovery after a lost answer. To overrule:
+    `pair()` in `pairing.js`.
+27. **An unpairing refused by a rate limit keeps the link off, with its sentence, for its
+    `Retry-After`** (or `PAIRING_RATE_LIMIT_FALLBACK_S`), whether or not the details close and
+    across a change of group, and Unpair sends nothing meanwhile; the form and Send already waited
+    theirs out, and the link came back at the details' closing, possibly before the wait had passed.
+    To overrule: `unpairTimer` in `pairing.js`.
+28. **A `202` to a send without a readable `delivery` stays a success, not `wizard.bad_answer`.**
+    The page uses nothing of the delivery job yet but the identity of the answer (item 6's print card
+    will): the button says "Sending…" until the next status answer, which decides what is shown, as
+    for any `202`. Calling it an answer the page cannot read would tell the user a send failed that
+    the relay accepted, inviting a second send that `delivery.job_in_flight` refuses. To overrule:
+    item 6, when the print card needs the delivery job's id.
+29. **The no-printer message puts a full stop after its link** ("… Pair a printer. Meanwhile, …"),
+    outside the link; the guide's wording ran the link into the next sentence. The guide and the
+    details now say so. To overrule: the text node after the link in `send-step.js`.
+
 ### For the other builders
 
 - The page reads the `Retry-After` header of a `429` `delivery.rate_limited` to a pairing, a send
@@ -153,6 +177,15 @@ the module that makes every request (`onAttempt`, `retryAfterS`) and two to the 
   the split button, the menu, the busy card, the amber messages) matches by eye at the four widths.
 - **The recovery after a lost answer is tested in the Node suite only**: the Python fake has no step
   that drops a connection.
+- **Review of pull request #63.** Its two blocking findings (no test held the clearing of a send's
+  refusal, red message and "Sending…" at a change of group, nor the rate limit's wait kept on the
+  form at one) were real; each new test was seen to fail with the rule removed, one assignment at a
+  time. So were the minor findings on the footer's button at any other change of the store (a
+  browser test, seen to fail without `else drawButton()`), the unreadable `201` (decision 26), the
+  unpairing's rate limit (decision 27), the `held` kind (a Node test) and the missing full stop
+  (decision 29). Declined: the `202` without a delivery job (decision 28); the disclosed order of
+  the browser tests and the heredoc and `sed -i` above, which cannot be made good after the fact;
+  and CLAUDE.md's wizard row, outside this batch's `wizard/` and its two documents (Not done).
 
 ## Not done
 

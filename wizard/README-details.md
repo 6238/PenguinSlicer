@@ -2562,7 +2562,8 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   back when the printer is free; nothing queues."
 - **No printer paired:** the amber message, its `.todo` holding "Anyone in 6238 (Popcorn Penguins)
   can pair one: …", the link Pair a printer (a `.linkish` button, `printerIcon.openPairing()`:
-  the details opened, pinned and the field focused) and "Meanwhile, download the file and print it
+  the details opened, pinned and the field focused), a full stop after it outside the link, and
+  "Meanwhile, download the file and print it
   from Orca Slicer or Bambu Studio."; no action button in the message, since the footer's button,
   right under it, is Download the sliced file with no caret. The group's name is the current
   group's from `GET /api/me`, "your group" when none is known (`groupName` in `pairing.js`).
@@ -2974,6 +2975,9 @@ building (each *proposed*):
 - **Each answer:** `201` puts the answer's printer on the icon at once (`printerStatus.show`),
   notifies "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it." and asks
   the status at once (`refresh`); the form goes with the `no_printer` state, its field emptied. A
+  `201` whose `printer` the page cannot read (`isPrinter`) waits for the next status answer
+  instead: a printer there is the success, named as the status names it; none is
+  `wizard.bad_answer`'s line under the field, with no notification. A
   refusal is its `message` and `remedy` as one line under the field; typing takes it away, except
   a rate limit's. `409` `delivery.already_paired` also asks the status. `429`
   `delivery.rate_limited` turns the field and Pair off for its `Retry-After` (`retryAfterS`, from
@@ -2991,9 +2995,11 @@ building (each *proposed*):
   and asks the status. It is off while `current.from_penguinslicer` is true, with the line "Shop
   H2S is printing; unpair it when the print has ended." (a print started at the printer does not
   hold it); a refusal (`delivery.unpair_while_printing`, which also asks the status, a rate limit,
-  any other) is its line under the link, in red, the link off, until the details close.
+  any other) is its line under the link, in red, the link off, until the details close; a rate
+  limit's stays, and the link off, until its `Retry-After` (or `PAIRING_RATE_LIMIT_FALLBACK_S`)
+  has passed, the details closed or not.
 - A change of the current group takes away the form's line and an unpairing's refusal; a rate
-  limit's wait, the user's own, stays.
+  limit's wait, the user's own, stays, on the form and on Unpair.
 
 Tests: `tests/pairing.test.js` (each answer, the code as typed, the busy form, the recovery after a
 lost answer both ways and a resend answered `201`, the rate limit's wait on the fake clock with and

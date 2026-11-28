@@ -163,6 +163,16 @@ def test_a_busy_printer_shows_the_busy_card_and_send_is_off(page, printer_server
     assert no_sideways_scroll(w.page) == []
 
 
+def test_send_stays_off_beside_a_busy_printer_at_any_other_change_of_the_store(page, printer_server):
+    # the panel turns the button on with the sliced plate at each change of the store; the step
+    # puts its own state back after it, so that Send never turns on beside a busy printer
+    w = open_send_with(page, printer_server, example("printer-busy-at-the-printer.json"))
+    assert w.page.locator("#btn-do").is_disabled()
+    w.run("wizard.store.set({ advanced: !wizard.store.get().advanced });")
+    assert w.page.locator("#btn-do").is_disabled()
+    assert text_of(w, "#btn-do") == "Send to Shop H2S"
+
+
 def other(state):
     body = example("printer-free.json")
     body["printer"]["state"] = state
@@ -217,7 +227,7 @@ def test_no_printer_paired_names_no_printer_and_offers_download_and_the_link(pag
     assert box.locator(".what").inner_text() == "No printer is paired with PenguinSlicer, so nothing can be sent."
     assert box.locator(".todo").inner_text() == (
         "Anyone in 6238 (Popcorn Penguins) can pair one: start the PenguinSlicer program on the computer beside the "
-        "printer and type the code it shows. Pair a printer Meanwhile, download the file and print it from Orca Slicer "
+        "printer and type the code it shows. Pair a printer. Meanwhile, download the file and print it from Orca Slicer "
         "or Bambu Studio.")
     assert w.page.locator("#final-action button").all_inner_texts() == ["Download the sliced file"]
     assert w.page.locator("#btn-do-caret").count() == 0

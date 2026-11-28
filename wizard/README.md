@@ -1448,8 +1448,8 @@ The Send step, where a user first finds that a printer is missing, has no form o
 own: its message links to the printer details. It reads "No printer is paired with
 PenguinSlicer, so nothing can be sent. Anyone in 6238 (Popcorn Penguins) can pair one:
 start the PenguinSlicer program on the computer beside the printer and type the code it
-shows.", then the link, **Pair a printer**, which opens the printer details, then
-"Meanwhile, download the file and print it from Orca Slicer or Bambu Studio." That
+shows.", then the link, **Pair a printer**, which opens the printer details, with a
+full stop after it, then "Meanwhile, download the file and print it from Orca Slicer or Bambu Studio." That
 message is the wizard's, since no printer paired is a state and not a failure.
 
 What happens when a code is typed into the form:
@@ -1470,7 +1470,9 @@ line and not a tooltip, because touch shows no tooltip. Whether the relay itself
 an unpairing then, or only the wizard withholds it, is undecided in
 [printer delivery's guide](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended);
 phase 5 builds its recommendation, the relay's refusal, whose sentence a second page that
-asks all the same shows under the link.
+asks all the same shows under the link. When printer delivery refuses an unpairing because
+there have been too many, the link stays off with that sentence until the wait it names has
+passed, as the pairing form does.
 After unpairing, the icon says No printer. Any user of the group may pair and unpair;
 there are no permissions inside a group.
 
@@ -2585,7 +2587,10 @@ contract and its examples say, so that the two meet when they are joined. Built 
   success when the group now has a printer. A code being typed, and the focus in its field, outlive
   the page's asking for the printer's status every ten seconds. Unpair this printer asks in a
   confirmation, is off with its line while a print PenguinSlicer follows is going on, and shows
-  the relay's refusal under it.
+  the relay's refusal under it; after too many unpairings it stays off for the wait printer
+  delivery names, even if the details are closed and opened again. An answer to a pairing that
+  says it worked but whose printer the page cannot read is taken as a success only once the
+  printer's status shows a printer; otherwise the page says it got an answer it cannot read.
 - **The Send step with a printer**, as [The Send step](#the-send-step) and
   [When Send is not offered](#when-send-is-not-offered) describe it: the printer's name on the
   card, the plate-clear line above Send to the printer's name with its caret, whose menu offers

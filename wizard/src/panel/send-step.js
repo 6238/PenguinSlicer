@@ -147,7 +147,8 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       const link = el('button', 'linkish', m.pairLink);
       link.type = 'button';
       link.addEventListener('click', (event) => { event.stopPropagation(); if (printerIcon) printerIcon.openPairing(); });
-      todo.append(section.ownerDocument.createTextNode(' '), link, section.ownerDocument.createTextNode(` ${m.after}`));
+      // the link is a sentence of its own: a full stop after it, outside the link
+      todo.append(section.ownerDocument.createTextNode(' '), link, section.ownerDocument.createTextNode(`. ${m.after}`));
     }
     return box;
   }
