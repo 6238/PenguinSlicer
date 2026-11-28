@@ -14,7 +14,7 @@ import secret_watch
 from front_helpers import RELAY_KEY, Lines, environ, front
 from penguin_front.app import create_app
 from penguin_front.relay_store import RelayStore
-from penguin_front.relaying import SlicedFilesNotBuilt, relay_log
+from penguin_front.relaying import SlicedFiles, relay_log
 from penguin_front.server import serve, stop_server
 from penguin_front.__main__ import parse_args
 from penguin_front.settings import Settings, SettingError
@@ -120,7 +120,8 @@ def test_the_relay_is_made_once_with_what_the_front_server_supplies(tmp_path, cl
     assert given["clock"] is clock
     assert given["secret_keys"] == relay_fake.SecretKeys(
         current=bytes.fromhex(RELAY_KEY), previous=bytes.fromhex(RELAY_KEY_PREVIOUS))
-    assert isinstance(given["sliced_files"], SlicedFilesNotBuilt)
+    assert isinstance(given["sliced_files"], SlicedFiles)
+    assert given["sliced_files"]._bucket is ctx["state_bucket"]
     # Made, not started: the running server starts it.
     assert relay.calls == [] and not relay.started
 
@@ -184,14 +185,6 @@ def test_the_relays_log_never_raises():
 
     relay_log(Broken())("relay", "x", {})
     relay_log(Lines())("relay", "x", None)  # not a dict: still never raises
-
-
-def test_the_sliced_files_say_plainly_they_are_not_built_yet():
-    sliced = SlicedFilesNotBuilt()
-    with pytest.raises(NotImplementedError, match="item 7"):
-        sliced.open("u", "s")
-    with pytest.raises(NotImplementedError, match="item 7"):
-        sliced.expiry("u", "s", print_live=False, last_print_ended_at=None)
 
 
 # The running server: start before serving, stop when asked to stop.

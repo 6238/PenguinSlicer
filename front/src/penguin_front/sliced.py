@@ -22,9 +22,11 @@ from datetime import datetime, timezone
 
 from .buckets import BadName, BucketUnavailable, ConditionFailed, NotFound, check_name
 from .errors import error_report
+from .keeping import NO_USE
 from .records import UnreadableRecord, read_record, write_record
 
-#: How long a sliced file is kept after its slice ended, before phase 5 the whole rule.
+#: How long a sliced file is kept after its slice ended, and from phase 5 after its last
+#: print ended (`keeping`).
 SLICED_FILE_KEPT_S = 7200
 #: How long an `expired` record is kept after its file was deleted, so that asking about its
 #: slice job answers "expired" rather than unknown (*proposed*).
@@ -75,28 +77,42 @@ def moment_of(text):
         tzinfo=timezone.utc).timestamp()
 
 
-def expires(record):
+def expires(record, use=NO_USE):
     """The moment a `stored` record's sliced file falls due: two hours after its slice
-    ended (before phase 5, the whole rule)."""
-    return moment_of(record["slice_ended_at"]) + SLICED_FILE_KEPT_S
+    ended, or two hours after its last print ended (`use.last_ended_at`) if that is later;
+    None while it is kept whatever the two hours say (`use.kept`: a print of it has not
+    ended, or the relay could not say)."""
+    if use.kept:
+        return None
+    ended = moment_of(record["slice_ended_at"])
+    if use.last_ended_at is not None:
+        ended = max(ended, use.last_ended_at)
+    return ended + SLICED_FILE_KEPT_S
 
 
-def due(record, now):
+def due(record, now, use=NO_USE):
     """Whether a `stored` record's sliced file is due at `now`: refused, and deleted."""
-    return now >= expires(record)
+    moment = expires(record, use)
+    return moment is not None and now >= moment
 
 
-def expired_report(record):
+def expired_report(record, use=NO_USE):
     """What pages see of a sliced file that has expired: the `done` report its record keeps,
     turned `failed`, with `sequence` one more and the error `front.sliced_file_expired`."""
     report = dict(record["report"], state="failed",
                   sequence=record["report"].get("sequence", 0) + 1,
-                  error=error_report("front.sliced_file_expired",
-                                     f"slice {record['slice']} ended at "
-                                     f"{record.get('slice_ended_at')}; its sliced file was "
-                                     f"kept {SLICED_FILE_KEPT_S} s"))
+                  error=error_report("front.sliced_file_expired", expired_detail(record, use)))
     report.pop("sliced_file", None)
     return report
+
+
+def expired_detail(record, use=NO_USE):
+    """The `detail` of `front.sliced_file_expired` for a record: when its slice ended, and
+    its last print's end or that it was never printed."""
+    printed = "was never printed" if use.last_ended_at is None else \
+        f"its last print ended at {utc(use.last_ended_at)}"
+    return (f"slice {record['slice']} ended at {record.get('slice_ended_at')} and {printed}; "
+            f"its sliced file was kept {SLICED_FILE_KEPT_S} s")
 
 
 def file_present(bucket, user_key, slice_id):
@@ -105,7 +121,7 @@ def file_present(bucket, user_key, slice_id):
     return any(entry.name == name for entry in bucket.list(name))
 
 
-def expire(bucket, user_key, record, now, log, *, by, why):
+def expire(bucket, user_key, record, now, log, *, by, why, use=NO_USE):
     """Delete a sliced file that is due or gone, then turn its record `expired` (the file
     first, so that a record never says `expired` beside a file still there), writing the
     line `sliced_file_expired`. `BucketUnavailable` passes through, with the record as it
@@ -114,26 +130,31 @@ def expire(bucket, user_key, record, now, log, *, by, why):
     bucket.delete(file_name(user_key, slice_id))
     write_record(bucket, record_name(user_key, slice_id), KIND,
                  dict(record, state="expired", expired_at=utc(now)))
+    moment = expires(record, use)
     log.write("sliced_file_expired", user_key=user_key, group=record.get("group"),
               slice=slice_id, by=by, why=why, slice_ended_at=record.get("slice_ended_at"),
-              late_s=max(0, int(now - expires(record))))
+              last_print_ended_at=None if use.last_ended_at is None else
+              utc(use.last_ended_at),
+              late_s=0 if moment is None else max(0, int(now - moment)))
 
 
-def details(record, now):
-    """The sliced file's details, as the contract gives them, from a `stored` record."""
-    moment = expires(record)
+def details(record, now, use=NO_USE):
+    """The sliced file's details, as the contract gives them, from a `stored` record:
+    `expires_at` and `expires_in_s` `null` while it is kept whatever the two hours say."""
+    moment = expires(record, use)
     return {"slice": record["slice"], "file": record["file"],
             "size_bytes": record["size_bytes"], "summary": record["summary"],
-            "slice_ended_at": record["slice_ended_at"], "expires_at": utc(moment),
-            "expires_in_s": max(0, int(moment - now))}
+            "slice_ended_at": record["slice_ended_at"],
+            "expires_at": None if moment is None else utc(moment),
+            "expires_in_s": None if moment is None else max(0, int(moment - now))}
 
 
-def final_report(record, now):
+def final_report(record, now, use=NO_USE):
     """The final report a record keeps, as pages are given it: a `stored` record's `done`
     report carrying the sliced file's details; a `failed` record's `failed` report."""
     report = dict(record["report"])
     if record["state"] == "stored":
-        report["sliced_file"] = details(record, now)
+        report["sliced_file"] = details(record, now, use)
     return report
 
 
@@ -147,12 +168,15 @@ def read(bucket, user_key, slice_id, log):
     return record
 
 
-def note_submitted(bucket, user_key, slice_id, group, now):
-    """Write the record of a slice job just accepted, holding its group, unless the slice job
-    already has a record (a repeat; a stored file's record is never replaced by this). Gives
-    None, or the reason the record could not be written."""
+def note_submitted(bucket, user_key, slice_id, group, now, description=None):
+    """Write the record of a slice job just accepted, holding its group and the plate's
+    one-line description when there is one, unless the slice job already has a record (a
+    repeat; a stored file's record is never replaced by this). Gives None, or the reason the
+    record could not be written."""
     record = {"slice": slice_id, "group": group, "state": "submitted",
               "submitted_at": utc(now)}
+    if description is not None:
+        record["description"] = description
     try:
         write_record(bucket, record_name(user_key, slice_id), KIND, record, if_absent=True)
     except ConditionFailed:
