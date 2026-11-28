@@ -156,8 +156,11 @@ class TestCreateApp:
         ctx = relay_of(app)
         assert ctx.dev is False
         assert ctx.log is None and ctx.on_event is None
+        # The same defaults, on a fake clock: a refusal with nothing to log does not crash.
+        app = create_app(secret_key='k', identify=lambda request: None,
+                         find_sliced_file=lambda token, team: None, clock=FakeClock())
         client = app.test_client()
-        assert client.get('/printer/status').status_code == 401   # nothing to log, no crash
+        assert client.get('/printer/status').status_code == 401
 
     def test_two_apps_share_no_state(self):
         def make():

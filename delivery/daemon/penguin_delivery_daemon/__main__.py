@@ -348,9 +348,9 @@ def _run(args, *, out, download_dir, clock, sleep):
         return 2
 
     printer = PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
-                          log=log, ports=config.printer_ports())
+                          log=log, ports=config.printer_ports(), clock=clock)
     relay = RelayClient(config.backend_url, token=config.token or None)
-    loop = RunLoop(config, relay, printer, log=log,
+    loop = RunLoop(config, relay, printer, log=log, clock=clock,
                    download_dir=_ensure_download_dir(download_dir),
                    start_record_path=args.start_record)
     log(f"penguincam-printer {VERSION} running against {config.backend_url}; "

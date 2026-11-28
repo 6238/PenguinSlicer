@@ -3,14 +3,14 @@
 The real PrinterLink and the real pinned printer library talk MQTT over TLS and implicit
 FTPS to simulator/printer.py; the relay is the daemon tests' FakeRelay and the clock is
 fake. Every wait is on an event: the library's own message callback says when a status
-document has arrived. This suite doubles as the upstream check of the printer library's
-networking (`make test-upstream` runs it too)."""
-import json
+document has arrived, and the library's MQTT client reconnects after a drop only when the
+test lets it (network_fakes.ReconnectGate, installed for every test by this folder's
+conftest.py). No test waits on the wall clock. This suite doubles as the upstream check of
+the printer library's networking (`make test-upstream` runs it too)."""
 import os
 import shutil
 import tempfile
 import threading
-import time
 import unittest
 
 import pytest
@@ -20,7 +20,8 @@ from penguin_delivery_daemon import run_loop as rl
 from penguin_delivery_daemon.config import DaemonConfig
 from penguin_delivery_relay.relay import PrinterRelay
 
-from daemon_fakes import JOB, SUFFIXED, FakeClock, FakeRelay
+from daemon_fakes import JOB, SUFFIXED, FakeClock, FakeRelay, ThreadClock
+from network_fakes import Arrivals
 from simulator.printer import SimulatedPrinter, load_scenario, read_recording, scenario_names
 
 pytestmark = pytest.mark.simulator
@@ -39,8 +40,7 @@ class SimTestCase(unittest.TestCase):
         self.addCleanup(self.sim.stop)
         self.clock = FakeClock()
         self.logged = []
-        self.arrived = threading.Condition()
-        self.messages = 0
+        self.arrivals = Arrivals()
         self.link = self.connect(self.access_code)
 
     def connect(self, access_code, ports=None):
@@ -49,35 +49,17 @@ class SimTestCase(unittest.TestCase):
                               log=self.logged.append)
         link.connect()
         self.addCleanup(link.disconnect)
-
-        def on_message():
-            with self.arrived:
-                self.messages += 1
-                self.arrived.notify_all()
-
         # PrinterLink's own hook on the library's message callback, which it uses to
         # measure the age of the printer's report.
-        link.on_document = on_message
+        self.arrivals.attach(link)
         if access_code == self.sim.access_code and ports is None:
-            # The answer to the library's pushall. The predicate is checked first, so a
-            # document that arrived before the callback was installed is not missed.
+            # The answer to the library's pushall.
             self.wait_until(lambda: bool(link.raw_report()), 'the first status document')
         return link
 
-    def wait_until(self, predicate, what, timeout=5):
-        """Wait on the library's message callback until `predicate` holds.
-
-        Only a wake from the callback counts (round 3, defect 6): a predicate that turns
-        true while nothing wakes the wait -- the callback never attached, say -- fails
-        here at the ceiling, never passes because it happens to hold by then. The ceiling
-        is far above the milliseconds a document takes over loopback."""
-        deadline = time.monotonic() + timeout
-        with self.arrived:
-            while not predicate():
-                remaining = deadline - time.monotonic()
-                if remaining <= 0 or not self.arrived.wait(remaining):
-                    self.fail(f'{what} never arrived: the library\'s message callback did '
-                              f'not wake the wait within {timeout} s')
+    def wait_until(self, predicate, what):
+        """Wait on the library's message callback until `predicate` holds (Arrivals)."""
+        self.arrivals.wait_until(predicate, what)
 
     def has(self, document):
         report = self.link.raw_report()
@@ -318,13 +300,15 @@ class TestReconnect(SimTestCase):
         pushalls = self.sim.pushalls
         self.sim.answer_pushall = False
         self.sim.drop_mqtt()
-        self.clock.advance(300)
-        # paho reconnects on its own after its one-second delay; the printer hears the
-        # library's pushall and answers nothing.
-        self.assertTrue(self.sim.wait_for(lambda: len(self.sim.logins) > logins
-                                          and self.sim.pushalls > pushalls))
-        self.assertTrue(self.link._printer.mqtt_client_connected()
-                        or self.sim.wait_for(self.link._printer.mqtt_client_connected, 2))
+        self.reconnects.wait_for_pending(1)              # the library noticed the drop
+        self.assertEqual(len(self.sim.logins), logins)   # and has not come back on its own
+        self.clock.advance(300)                          # five minutes off the network
+        self.reconnects.release()                        # then it reconnects: the printer
+        self.assertTrue(self.sim.wait_for(lambda: len(self.sim.logins) > logins   # hears its
+                                          and self.sim.pushalls > pushalls))      # pushall
+        # paho marks itself connected before its on_connect sends the pushall.
+        self.assertTrue(self.link._printer.mqtt_client_connected())
+        self.assertEqual(self.reconnects.reconnects, 1)
         after = self.link.snapshot()
         self.assertEqual(after['state'], pr.RUNNING)
         self.assertEqual(after['percent'], before['percent'])     # the old figure ...
@@ -486,50 +470,69 @@ class TestSlowStart(SimTestCase):
 def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
     """`python -m simulator` (review 4, defect 5): it says where it listens and what to
     give `pair`, a hand-run daemon's PrinterLink reaches it, and a start command plays
-    the scenario's print one document per step."""
+    the scenario's print one document per step.
+
+    Its rounds run on a fake clock (daemon_fakes.ThreadClock): each round the test waits
+    for the simulator to reach its wait, moves the clock one step on, and waits for the
+    document that round sent, if any, to reach the link, so each document is played and
+    received in turn with no wall-clock time between them."""
     import io
     from simulator import __main__ as sim_main
 
     out = io.StringIO()
-    stop = threading.Event()
+    clock = ThreadClock()
+    stop = clock.event()
     ready = threading.Event()
     holder = {}
+    step_seconds = 3.0
 
     def on_ready(printer):
         holder['printer'] = printer
         ready.set()
 
     thread = threading.Thread(target=sim_main.run, args=('whole_print',),
-                              kwargs={'mqtt_port': 0, 'ftps_port': 0, 'step_seconds': 0.05,
-                                      'out': out, 'stop': stop, 'ready': on_ready},
+                              kwargs={'mqtt_port': 0, 'ftps_port': 0,
+                                      'step_seconds': step_seconds, 'out': out, 'stop': stop,
+                                      'ready': on_ready, 'clock': clock},
                               daemon=True)
     thread.start()
     try:
-        assert ready.wait(30)
+        assert ready.wait(10)                                  # a ceiling
         sim = holder['printer']
-        link = pr.PrinterLink('127.0.0.1', sim.serial, sim.access_code, ports=sim.ports)
-        arrived = threading.Condition()
-
-        def on_document():
-            with arrived:
-                arrived.notify_all()
-
-        link.on_document = on_document
+        link = pr.PrinterLink('127.0.0.1', sim.serial, sim.access_code, ports=sim.ports,
+                              clock=clock)
+        arrivals = Arrivals()
+        arrivals.attach(link)
         link.connect()
         try:
             assert sim.wait_for(lambda: bool(sim.logins))
+            arrivals.wait_until(lambda: bool(link.raw_report()), 'the first status document')
             path = tmp_path / SUFFIXED
             path.write_bytes(CONTENT)
             link.upload(str(path), SUFFIXED)
             assert link.start(SUFFIXED)
-            with arrived:      # woken by each status document the steps send
-                assert arrived.wait_for(
-                    lambda: link.raw_report().get('gcode_state') == 'FINISH', 30)
+            # The printer answers the start at once, with the print's first document.
+            arrivals.wait_until(lambda: link.raw_report().get('gcode_state') == 'PREPARE',
+                                'the answer to the start')
+            rounds = 0
+            while link.raw_report().get('gcode_state') != 'FINISH':
+                rounds += 1
+                assert rounds <= len(sim.scenario['print']) + 3, 'the print never finished'
+                clock.wait_for_waiters(1)                       # the simulator waits ...
+                published = len(sim.published)
+                clock.advance(step_seconds)                     # ... a step passes ...
+                clock.wait_for_waiters(1)                       # ... its round is done
+                if len(sim.published) > published:              # and what it sent arrives
+                    sent = sim.published[-1]
+                    arrivals.wait_until(
+                        lambda: all(link.raw_report().get(k) == v for k, v in sent.items()),
+                        f'status document {sent}')
         finally:
             link.disconnect()
     finally:
         stop.set()
-        thread.join(10)
+        thread.join(10)                                         # a ceiling
+    assert not thread.is_alive()
     text = out.getvalue()
     assert f'MQTT {sim.mqtt_port}, FTPS {sim.ftps_port}' in text
     assert '--printer-ports' in text and 'access code 12345678' in text

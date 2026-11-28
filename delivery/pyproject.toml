@@ -34,19 +34,20 @@ penguin-delivery-daemon = { workspace = true }
 # Paths are relative to this file, never to the current directory.
 testpaths = ["relay/tests", "daemon/tests", "tests", "simulator/tests"]
 # "." for the together run; each tests folder for its own helper module (relay_fakes,
-# daemon_fakes), whose names are unique so the folders can share one interpreter.
-pythonpath = [".", "relay/tests", "daemon/tests", "tests"]
+# daemon_fakes, network_fakes, wall_clock), whose names are unique so the folders can share
+# one interpreter.
+pythonpath = [".", "relay/tests", "daemon/tests", "tests", "simulator/tests"]
 addopts = ["-p", "no:cacheprovider", "--strict-markers", "--import-mode=importlib"]
 # The hard limit per test, enforced by pytest-timeout from outside the test: a SIGALRM
 # that fails the test where it stands, whatever the test replaced. The fast suite's slowest
-# test takes under half a second, the simulated printer's and the together run's (real_time)
+# test takes under half a second, the simulated printer's and the together run's (threads)
 # a few seconds; 30 s leaves room for a loaded machine and still ends a hang long before it
 # can fill memory.
 timeout = 30
 timeout_method = "signal"
 markers = [
     "known_fault: pins a known fault's CURRENT wrong behaviour; to be fixed in hardening, which flips the assertion",
-    "real_time: runs the together run on real threads and real (sped-up) time; not in the fast suite",
+    "threads: runs the together run on real threads (and loopback sockets) on a fake clock that moves in turns; not in the fast suite (make test-together)",
     "upstream: pins a behaviour of the installed printer library the daemon relies on (make test-upstream)",
     "simulator: drives the daemon against the simulated printer over loopback sockets (make test-sim)",
     "properties: random sequences of faults, a few seconds each (make test-properties); the fast suite runs one written-out sequence for each fault they are known to catch",
