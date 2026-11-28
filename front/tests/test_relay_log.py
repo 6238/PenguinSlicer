@@ -230,6 +230,72 @@ def test_the_relays_secret_key_is_withheld_in_every_text_the_line_holds(tmp_path
     assert line["withheld"] == expected
 
 
+def _key_texts(key):
+    """Every text the key's bytes are known to be written as."""
+    import base64
+    return [key.hex(), key.hex().upper(), repr(key)[2:-1],
+            base64.b64encode(key).decode().rstrip("="),
+            base64.urlsafe_b64encode(key).decode().rstrip("=")]
+
+
+#: A key whose bytes include both quotes, a backslash and the bytes base64 writes as `+`
+#: and `/`, so that its Python text and its two base64 forms differ from one another.
+ODD_KEY = bytes([0x27, 0x22, 0x5C, 0xFB, 0xFF, 0xBF]) + bytes(range(26))
+
+
+@pytest.mark.parametrize("key", [bytes.fromhex(RELAY_KEY), ODD_KEY], ids=["key", "odd key"])
+@pytest.mark.parametrize("place", ["bytes value", "bytes field name", "bytes in a list",
+                                   "bytearray", "text of the bytes", "base64",
+                                   "url-safe base64", "inside an object's text"])
+def test_the_relays_secret_key_handed_over_as_bytes_or_base64_is_withheld(
+        tmp_path, clock, stdout, place, key):
+    import base64
+    log = a_log(tmp_path, clock, stdout)
+    secret_watch.current.secret(key)
+    fields = {"bytes value": {"k": key}, "bytes field name": {key: 1},
+              "bytes in a list": {"k": [1, key]}, "bytearray": {"k": bytearray(key)},
+              "text of the bytes": {"k": f"key={key!r}"},
+              "base64": {"k": base64.b64encode(key).decode()},
+              "url-safe base64": {"k": base64.urlsafe_b64encode(key).decode()},
+              "inside an object's text": {"k": Shows(f"holder({key!r})")}}[place]
+    relay_log(log, keys=(key, None))("relay", "e", fields)
+    [line] = written(stdout)
+    if place in ("base64", "url-safe base64"):  # the padding goes with the key
+        assert line["k"] == WITHHELD
+    texts = list(_texts(line))
+    for text in _key_texts(key):
+        assert not any(text in held for held in texts), (text, line)
+    assert line["withheld"] == ["k.1" if place == "bytes in a list" else
+                                f"b'{WITHHELD}'" if place == "bytes field name" else "k"]
+
+
+def _texts(value):
+    """Every text a written line holds, its fields' names included."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list):
+        for item in value:
+            yield from _texts(item)
+    elif isinstance(value, dict):
+        for name, item in value.items():
+            yield name
+            yield from _texts(item)
+
+
+def test_two_fields_that_withholding_makes_alike_are_both_written(tmp_path, clock, stdout):
+    log = a_log(tmp_path, clock, stdout)
+    key = bytes.fromhex(RELAY_KEY)
+    secret_watch.current.secret(key)
+    relay_log(log, keys=[key])("relay", "e", {RELAY_KEY: 1, WITHHELD: 2,
+                                              "a": {RELAY_KEY.upper(): 3, WITHHELD: 4}})
+    [line] = written(stdout)
+    kept = {k: v for k, v in line.items() if k not in ("time", "component", "event",
+                                                         "withheld")}
+    assert sorted(kept.values(), key=str) == [1, 2, {WITHHELD: 4, f"{WITHHELD} 2": 3}]
+    assert kept[WITHHELD] == 2 and kept[f"{WITHHELD} 2"] == 1
+    assert line["withheld"] == [f"{WITHHELD} 2", f"a.{WITHHELD} 2"]
+
+
 def test_a_line_holding_itself_twice_is_written_with_its_notes_without_blocking(
         tmp_path, clock, stdout):
     looped = {"a": 1}

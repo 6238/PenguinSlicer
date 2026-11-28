@@ -2489,14 +2489,23 @@ The front server:
   of any class), and a container met again inside itself, one at the log's `MAX_DEPTH` and
   one whose items cannot be read are the log's notes, so nothing inside them is written and
   no line takes long to write. Only then are secrets withheld, so that no text escapes the
-  search: the relay's secret keys in hexadecimal, either case, in every text the line holds
-  (its event, `component_named`, the name of every field at any depth and every value), and
+  search: the relay's secret keys in every text the line holds (its event,
+  `component_named`, the name of every field at any depth and every value), in each form
+  `relaying.key_texts` gives (hexadecimal in either case; standard and url-safe base64,
+  with their padding and without; and the text Python gives the key's bytes between the
+  quotes, which is what a `bytes` or `bytearray` of the key handed over as it is, as a
+  value, a field's name or an item of a list, becomes in the line), longest first, and
   the value of a field whose name is, in any case, one of `WITHHELD_NAMES` (`token`,
   `access_code`, `pairing_code`, `secret_key`, `download`, `authorization`, `cookie`,
   `password`), at any depth of objects and lists, are written as `WITHHELD` ("<withheld by
   the front server>"), and the line's `withheld` lists where, as dotted paths (`event`,
   `component_named`, `request.headers.Authorization`, `tries.0.token`), a path naming a
-  field by its name as written; a line with nothing withheld has no such field. The guard
+  field by its name as written; a line with nothing withheld has no such field. A field's
+  name that withholding changes into the name of another field of the same object takes
+  the first free name of `<name> 2`, `<name> 3`, ..., so no value is lost and no field
+  whose name was not changed moves. A path does not mark a dot inside a field's name
+  (`{"a.b": {"token": …}}` and `{"a": {"b": {"token": …}}}` both give `a.b.token`): the
+  field is withheld either way and the path only points a reader at it. The guard
   is no wider than that: a secret of any other form, such as a daemon's token in a field of
   another name (`daemon_token`) or inside a sentence (`"Authorization: Bearer …"`), is
   written as given, and keeping it out is the relay's own duty (the contract's "The log").
@@ -2644,7 +2653,8 @@ call's request, with the statuses the contract lists for it), `tests/test_relay_
 stopped first, a start that fails and is never stopped), `tests/test_relay_log.py` (the
 relay's `log`: the contract's two example lines field for field, in standard output and the
 minute's file, a component, fields and an event of every other form, the front server's own
-fields, the withheld fields and the keys in every text a line holds, a line holding itself
+fields, the withheld fields and the keys in every text a line holds, handed over as bytes
+or in hexadecimal or base64, two fields that withholding makes alike, a line holding itself
 twice and one nested past the interpreter's limit, lines from
 many threads at once, and a daemon's telemetry over HTTP through the running server),
 `tests/test_daemon_routes.py` (the routing, through the test client and

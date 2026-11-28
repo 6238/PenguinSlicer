@@ -17,6 +17,7 @@ the relay before it serves and stops it first when asked to stop (`server.py`).
 """
 
 import re
+import base64
 import secrets
 import traceback
 
@@ -75,18 +76,22 @@ def relay_log(log, keys=()):
       (`FRONT_FIELDS`).
     - Then, in every text the line holds (its event, `component_named`, every field's name
       at any depth and every text value, the text of any other value included), the relay's
-      secret keys (`keys`, in hexadecimal, either case) are written as `WITHHELD`, and so is
-      the value of a field whose name is one of `WITHHELD_NAMES`, at any depth; the line's
-      `withheld` names where (`event`, `component_named`, `a.b.0.c`). A secret of another
-      form (a token under another name, or inside a sentence) is not recognised.
+      secret keys (`keys`, in each of the texts `key_texts` gives: hexadecimal in either
+      case, base64 and url-safe base64, and the text of the bytes themselves) are written
+      as `WITHHELD`, and so is the value of a field whose name is one of `WITHHELD_NAMES`,
+      at any depth; the line's `withheld` names where (`event`, `component_named`,
+      `a.b.0.c`). A name that withholding makes another field's takes the suffix ` 2`
+      (` 3`, ...). A secret of another form (a token under another name, or inside a
+      sentence) is not recognised.
 
     It never raises, so no failure of the log reaches the relay, and it never calls the
     relay."""
-    forms = [form for key in keys if key for form in (key.hex(), key.hex().upper())]
+    forms = [form for key in keys if key for form in key_texts(key)]
 
     def write(component, event, fields):
         try:
             own = isinstance(component, str) and component in RELAY_COMPONENTS
+            # `jsonable` keeps a number a number; an event is always text.
             line = {"event": event if isinstance(event, str) else as_text(event)}
             if not own:
                 line["component_named"] = component if component is None else \
@@ -116,6 +121,19 @@ def _items(fields):
         return {"fields_unreadable": type(fields).__name__}
 
 
+def key_texts(key):
+    """The texts a secret key's bytes are written as, longest first, so that a longer form
+    is withheld whole: its hexadecimal in either case, its standard and url-safe base64
+    with their padding and without, and the text Python gives its bytes between the quotes
+    (what `str` of the bytes, or of a `bytearray` of them, holds), which is what the log
+    writes for bytes handed over as they are."""
+    standard = base64.b64encode(key).decode()
+    url_safe = base64.urlsafe_b64encode(key).decode()
+    forms = {key.hex(), key.hex().upper(), standard, standard.rstrip("="), url_safe,
+             url_safe.rstrip("="), repr(bytes(key))[2:-1]}
+    return sorted(forms, key=len, reverse=True)
+
+
 def _cleaned(text, forms):
     for form in forms:
         text = text.replace(form, WITHHELD)
@@ -136,8 +154,16 @@ def _withhold(value, forms, where, withheld):
     if not isinstance(value, dict):
         return value
     out = {}
+    # A name that withholding changes may come out as another field's: it then takes the
+    # first free name of `<name> 2`, `<name> 3`, ..., and no field's own name moves.
+    taken = {key for key in value if _cleaned(key, forms) == key}
     for key, item in value.items():
         name = _cleaned(key, forms)
+        if name != key:
+            base, n = name, 2
+            while name in taken:
+                name, n = f"{base} {n}", n + 1
+            taken.add(name)
         path = f"{where}.{name}" if where else name
         if name != key:
             withheld.append(path)

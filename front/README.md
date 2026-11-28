@@ -1052,9 +1052,11 @@ size, and who is using it.
 Every line about a slice or a send carries the user key and the current group. No line
 holds a secret, a token, a pairing code, the cookie or a part's shape. Lines do hold
 users' names and parts' names, which is why the log bucket is private. From phase 5 the
-relay's lines and the daemons' reports are written the same way; the relay is trusted to
-leave secrets out, and the front server still withholds anything in them that only a secret
-could fill, so that a fault of the relay cannot put one in the log.
+relay's lines and the daemons' reports are written the same way. Keeping secrets out of
+those lines is the relay's duty. The front server adds a narrow guard behind it: it
+withholds a field that only a secret could fill and the relay's own secret key, but a
+secret in any other form, such as a daemon's token in a field of another name or inside a
+sentence, is written as given, so a fault of the relay can still put one in the log.
 
 ### What the wizard's guide asks of the front server
 
@@ -1601,7 +1603,9 @@ delivery's relay is being built at the same time and is not yet joined to the fr
   the slice service or the page; and whatever the relay hands over, a field that only a
   secret could fill (a token, a pairing code, an access code, a download address, a key) is
   written as withheld, and so is the relay's own secret key wherever it appears in the line,
-  in its event, a field's name or any value, with the line saying where. That guard is
+  in its event, a field's name or any value, whether handed over as its bytes or written
+  in hexadecimal or base64, with the line saying where; two fields that withholding would
+  give one name are both kept, the changed one under a numbered name. That guard is
   narrow on purpose: a secret in any other form, such as a daemon's token in a field of
   another name or inside a sentence, is written as given, so keeping secrets out of its
   lines stays the relay's own duty. The everyday tests' search for secrets

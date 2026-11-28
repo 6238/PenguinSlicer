@@ -26,7 +26,7 @@ The details file's body says what is built (the "As built" of
 says it in plain words, with what waits for the real relay and the real printer. The root
 `CLAUDE.md` table's `front/` row and the plan's "Where things stand" now name the phase 5
 work as built against a stand-in only, with item 10 not built. The fast suite went from 1,510
-tests to 1,555, with branch coverage still 100%.
+tests to 1,582 by the end of the third round of review, with branch coverage still 100%.
 
 ## Decisions made
 
@@ -66,8 +66,10 @@ would change.
    its unguessable part. To overrule: remove it from `WITHHELD_NAMES`.
 6. **The withholding walks at most the log's `MAX_DEPTH` (64) levels and notes a container
    met inside itself,** as the log's own writing does, so a hostile or broken value cannot
-   make writing a line slow or deep, and nothing past the note is written. To overrule:
-   `relaying._withhold`.
+   make writing a line slow or deep, and nothing past the note is written. Since the second
+   round (decision 11) both limits live only in the log's writer, `log._jsonable`: the line
+   is first made what the log writes, and `relaying._withhold` then walks a tree that is
+   already plain and bounded. To overrule: `log._jsonable` (for every component's lines).
 7. **The stand-in relay notes secrets for the watch.** The details said "the relay's secret
    key, a daemon's token and a pairing code join it in phase 5" without saying how. Each code
    given to `pair` is noted as typed, normalised (letters and digits, upper case) and in the
@@ -135,6 +137,39 @@ would change.
     left, so that this pull request changes only what it is about. Minor finding 3 is fixed:
     the log's `_text` is now the public `as_text`, beside `jsonable`.
 
+15. **Third round: the relay's keys are withheld in each text their bytes are written as.**
+    The reviewer showed the 32 bytes of `secret_keys.current`, handed over as they are (a
+    value, a field's name, an item of a list), written in full as Python's text of the bytes,
+    since only the hexadecimal was searched; the guide said "wherever it appears". The
+    details call the forms "in hexadecimal" and are silent on others. I chose to widen the
+    search rather than narrow the documents: `relaying.key_texts` gives the hexadecimal in
+    either case, standard and url-safe base64 with their padding and without, and the text
+    Python gives the bytes between the quotes (which a `bytes` or a `bytearray` of the key
+    becomes in the line, and which any object whose text holds the bytes' text holds),
+    replaced longest first so that a padded base64 is withheld whole. Reason: these are the
+    forms in which a key is handed over by mistake, the everyday secret watch already looks
+    for the hexadecimal and both base64 forms, and each is a fixed text the front server
+    knows, so the cost is a few more searches per line. A key in another encoding (base32,
+    a list of its byte values, Latin-1 text of the bytes) is still written as given. To
+    overrule: shorten `key_texts`, and say so in both files.
+16. **Third round: a field name that withholding makes another field's is numbered.** The
+    documents were silent; minor finding 2 showed `{<key hex>: 1, WITHHELD: 2}` losing the
+    value 1. A name that withholding changes and that would then match a name of the same
+    object takes the first free name of `<name> 2`, `<name> 3`, ...; names that withholding
+    did not change never move. Reason: no value is lost, and a field the relay named
+    honestly keeps its name. To overrule: `relaying._withhold`.
+17. **Third round, findings declined.** Minor finding 1 is wrong: removing
+    `event if isinstance(event, str) else as_text(event)` (writing `{"event": event}`) was
+    run as a mutant and `test_an_event_that_is_not_text_is_written_as_its_text` fails
+    (`42 == '42'`), because `log.jsonable` keeps a number a number while an event must be
+    text; a comment now says so. Minor finding 3 (a dotted field name makes a path in
+    `withheld` ambiguous) is left as it is and stated in the details file: the field is
+    withheld either way, the path only points a reader at it, and escaping dots would make
+    every path harder to read for a case no honest line meets. Minor finding 5 (a field
+    named `time`, `component` or `event` dropped with no note) is decision 3, the log's rule
+    for every line, already disclosed. Minor finding 4 (base64) was fixed by decision 15
+    rather than recorded as missed.
+
 ### For the other builders
 
 - **Printer delivery: the `log` the front server supplies** writes `fields` after `time`,
@@ -143,9 +178,10 @@ would change.
   any component but `relay` and `daemon` as `relay` with `component_named`, withholds the
   fields named in decision 4 at any depth (so a line with a field `download` or `token`
   will show "<withheld by the front server>" and a `withheld` field: the relay's tests on a
-  list as its log will not see this), and replaces the relay's secret keys in hexadecimal
-  anywhere in a line: its event, a field's name or any value, the text of any object
-  included (decision 11). A field of the relay's named `component_named` or `withheld` is not
+  list as its log will not see this), and replaces the relay's secret keys, as bytes or in
+  hexadecimal or base64 (decision 15), anywhere in a line: its event, a field's name or
+  any value, the text of any object included (decision 11); a field's name so changed that
+  would match another's is numbered (decision 16). A field of the relay's named `component_named` or `withheld` is not
   written (decision 12). A token in any other form is written as given: the relay's lines
   must not hold one.
 - **Printer delivery: `relay.start()` raising** stops the front server's start
@@ -170,7 +206,11 @@ No contract name or shape was found that could not be built as written.
   by name and its own keys by value in every text of a line, but cannot recognise a token or
   a pairing code written under another name (`daemon_token`) or inside free text
   (`"Authorization: Bearer …"`); the relay's own tests must hold that (decisions 4 and 11),
-  and both component documents now say so.
+  and both component documents now say so. Its own keys are recognised in hexadecimal,
+  base64 and as their bytes' text (decision 15), not in any other encoding (base32, a list
+  of byte values).
+- **A path in `withheld` does not mark a dot inside a field's name:** `{"a.b": {"token": …}}`
+  and `{"a": {"b": {"token": …}}}` both give `a.b.token` (decision 17).
 - **A line holding one container many times over is not bounded in size:** the log's writer
   notes a container met inside itself, but one shared at every level of a 64-level tree
   (no loop) is written out each time it is met, 2 to the 64th times at worst. This is the
@@ -215,9 +255,9 @@ Each item of the list was read against the code and the records of the three bat
 | 9. Lines and telemetry | `relaying.relay_log`, the watch's new secrets | The real relay's lines (item 10) |
 
 The fast suite, three times in random order on one worker (`make -C front test`), Sat
-2026-11-28, Pacific time: 1,555 passed each time, in 10.45 s (seed 1944984623), 10.23 s
-(seed 1401159409) and 11.25 s (seed 597379381). Branch coverage (`make -C front coverage`):
-100% of 3,336 statements and 850 branches.
+2026-11-28, Pacific time, at the end of the third round of review: 1,582 passed each time,
+in 13.57 s, 12.76 s (seed 4142566294) and RUN3. Branch coverage (`make -C front coverage`):
+100% of 3,348 statements and 852 branches.
 
 ## For the owner to look at
 
