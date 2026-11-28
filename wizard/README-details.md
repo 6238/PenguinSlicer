@@ -2473,7 +2473,8 @@ and the footer's `#btn-do`, "Download the sliced file", alone in `#final-action`
   the panel's notification says "Downloaded the sliced file of 2 instances (1.8 MB)." (`DOWNLOADED`;
   `sizeText`: megabytes of a million bytes to one decimal, as a part's row and the refusal of a
   part over 7.5 MB count them, so that "MB" means one size on the panel (the contracts' 50 MB cap
-  alone counts 1,048,576), whole kilobytes of a thousand bytes under what would read 1000 KB, else
+  alone counts 1,048,576: a file at the cap reads 52.4 MB, and `slice.output_too_large` and
+  `front.sliced_file_too_large` give the cap as 52.4 MB), whole kilobytes of a thousand bytes under what would read 1000 KB, else
   bytes; a `size_bytes` below 0 is left out, as `null`
   is, with `DOWNLOADED_NO_SIZE`). Details that arrive once the view is no longer this sliced
   plate's `done` (it expired, or a new slice ended) are set aside: `{ok: false}`, nothing saved,

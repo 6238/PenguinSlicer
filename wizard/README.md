@@ -2496,7 +2496,10 @@ sliced file. Download first asks the front server about the sliced file, so that
 expired is told to the user on the step rather than in the browser's downloads, and then lets the
 browser save the file straight from the front server, so that the page never holds it; a
 notification then names the plate by its instances and gives the file's true size, in megabytes
-of a million bytes, as a part's row counts them, so that a megabyte is one size on the panel. While
+of a million bytes, as a part's row counts them, so that a megabyte is one size on the panel
+(a file at the 50 MB limit, which the contracts count in megabytes of 1,048,576 bytes, reads
+52.4 MB, and the slice service's and the front server's sentences about a file too large give
+the limit as 52.4 MB too). While
 Download is asking, its button looks busy (a lighter blue and the waiting pointer) and a second
 press does nothing. An answer that arrives after the plate has expired or been sliced again is
 set aside: nothing is saved from it. The whole path

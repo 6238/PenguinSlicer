@@ -448,7 +448,7 @@ EXPECTED = {
         "Slice again in a few minutes; if it fails again, the server needs fixing.",
         "File exists"),
     "slice.output_too_large": Expected(
-        output_too_large, "The sliced file of this plate is larger than the 50 MB a sliced file may be.", "saving",
+        output_too_large, "The sliced file of this plate is larger than the 52.4 MB a sliced file may be.", "saving",
         False, None, "Remove some instances, or move some of them to a new plate, and slice again.",
         "bytes, over the limit of 1 bytes"),
     "slice.unknown_job": Expected(

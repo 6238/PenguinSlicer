@@ -1391,8 +1391,9 @@ After the two guards of a good slice (every instance in the sliced file's list o
 every entry passing its checksum), `plate_configuration._check_size` fails a sliced file
 larger than `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes) with
 `slice.output_too_large` (stage `saving`, retryable false, no action): the slice service's
-own sentence ("The sliced file of this plate is larger than the 50 MB a sliced file may
-be."), the remedy "Remove some instances, or move some of them to a new plate, and slice
+own sentence ("The sliced file of this plate is larger than the 52.4 MB a sliced file may
+be.", the limit counted in megabytes of a million bytes, as the wizard shows every file
+size, so that it agrees with the size Download reads for a file at the limit), the remedy "Remove some instances, or move some of them to a new plate, and slice
 again." (on a plate of one instance, "Split the part in CAD into smaller pieces, or
 simplify it, and slice again.", since removing instances cannot help), and the file's size
 and the limit in the detail. The file is removed with the scratch folder. The front server
@@ -2132,7 +2133,7 @@ sentence, remedy, action, retryable flag and evidence its report must carry.
 | `slice.no_gcode` | slicing | The sliced file has no `Metadata/plate_1.gcode`. |
 | `slice.left_off_plate` | slicing | Orca left an instance out of the sliced file. |
 | `slice.output_unwritable` | saving | The slice job's folder for its sliced file (`out/` in its folder under the work folder) cannot be made or written, or a folder there already has the sliced file's name. |
-| `slice.output_too_large` | saving | The sliced file is over `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes), the third guard after a good slice: a `failed` report, retryable false, no action, the slice service's own sentence ("The sliced file of this plate is larger than the 50 MB a sliced file may be."), the remedy fewer instances or a new plate (on a plate of one instance, to split or simplify the part); the detail holds the file's size and the limit. |
+| `slice.output_too_large` | saving | The sliced file is over `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes), the third guard after a good slice: a `failed` report, retryable false, no action, the slice service's own sentence ("The sliced file of this plate is larger than the 52.4 MB a sliced file may be."), the remedy fewer instances or a new plate (on a plate of one instance, to split or simplify the part); the detail holds the file's size and the limit. |
 | `slice.unknown_job` | fetching | The HTTP interface does not know the slice job (never, or expired, or accepted by another slice service process), or it is another user key's (answered exactly alike, and logged as a refusal). |
 | `slice.not_ready` | fetching | The sliced file or summary of a slice job that has not finished, or `DELETE /slices/<job>/file` on one (HTTP 409). |
 | `slice.file_gone` | fetching | The sliced file of a done slice job is no longer on the disk, or was deleted by `DELETE /slices/<job>/file` once the front server stored it (HTTP 410), for the file and the summary alike. |

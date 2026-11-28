@@ -61,7 +61,9 @@ FRONT_REPORTS = {
     "front.sliced_file_too_large": {
         # Never an answer's status: it reaches a page as the `error` of a `failed` report.
         "status": None, "retryable": False,
-        "message": "This plate's sliced file is larger than 50 MB, too large to keep.",
+        # 52.4 MB: the limit (52,428,800 bytes) in the megabytes of a million bytes in which
+        # the wizard shows every file size, as the slice service's own sentence gives it.
+        "message": "This plate's sliced file is larger than 52.4 MB, too large to keep.",
         "remedy": "Put fewer instances on the plate, or split its parts over two plates, and "
                   "slice again.",
     },

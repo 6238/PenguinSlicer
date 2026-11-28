@@ -877,7 +877,10 @@ of the archive must pass its checksum.
 
 A third guard follows them: **a sliced file is at most 50 MB.** A slice whose file is
 larger ends as a failed slice, with a sentence of the slice service's own, and the file is
-removed.
+removed. The limit is 50 MB as the contracts count a megabyte, 1,048,576 bytes; the
+sentence gives it as 52.4 MB, in the megabytes of a million bytes in which the panel shows
+every file size, so that a user who has downloaded a file at the limit and read "52.4 MB"
+is told the same figure.
 The largest sliced file measured is 14.1 MB. The limit bounds what every preview,
 download and print moves, and keeps each fetch of a sliced file well inside the 100 MB
 that Cloudflare allows one request. The front server refuses to store a larger file all
