@@ -146,10 +146,19 @@ def test_the_plate_clear_line_goes_while_sending_shows_and_comes_back_when_the_p
     assert text_of(w, "#btn-do") == "Sending…"
     assert w.page.locator("#btn-do").is_disabled()
     assert w.page.locator("#send-printer .clear-plate").count() == 0
-    # the status answers that the printer is still free (the delivery job ended at once): the line
-    # and Send come back
+    # the status answers that the printer is still free: the line stays away while the user's own
+    # plate is on its way (the print card follows it), and comes back with Send once it has ended
     gate.release()
     w.until("return wizard.sending.model().sent === null;")
+    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert text_of(w, "#btn-do") == "Sending…"
+    accepted = example("printer-send-accepted.json")["delivery"]
+    printer_server.feed_delivery(accepted["id"], {
+        **accepted["progress"], "state": "cancelled", "sequence": 2,
+        "sliced_file_kept": {"slice": accepted["slice"], "expires_at": "2026-11-28T22:00:00Z", "expires_in_s": 7200},
+    })
+    w.until("return wizard.printing.live() === null;")
+    w.until("return document.querySelector('#send-printer .clear-plate') !== null;")
     assert text_of(w, "#send-printer .clear-plate").replace("\n", "") == CLEAR
     assert text_of(w, "#btn-do") == "Send to Shop H2S"
     assert w.problems == []
