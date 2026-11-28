@@ -1823,8 +1823,13 @@ nothing beyond one plate configuration: a key may come to point at another part 
 another key, or at a part read again in other units), so a check never answers from the
 footprint of a part the key pointed at before; pairs are
 compared only when their bounds come within the spacing, and two outlines are measured exactly
-only when their 32-corner outlines are closer than the spacing. Instances are named as the slice
-service names them (`instanceLabels`).
+only when their 32-corner outlines are closer than the spacing. Whether two outlines overlap is
+decided by separating axes with both outlines projected on each edge's normal, so that an edge
+between two corners a rounding apart, which points any way at all, never sets one outline apart
+from another that lies inside it (tests in `tests/geometry/placement.test.js`: such an outline
+by hand, and a pulley laid over the middle of an elevator block, the plate the slice service
+refused on the walk with the real Orca). Instances are named as the slice service names them
+(`instanceLabels`).
 
 **The worker's messages** (`geometry/messages.js`, run by `geometry.worker.js`; the tests run the
 same messages in their own thread): `read` (`key`, `buffer`, `units`; answers the triangles, the
