@@ -30,10 +30,18 @@ import threading
 import time
 import types
 
+import _pytest
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _EXCLUDED = (os.path.join(ROOT, '.venv') + os.sep, os.path.abspath(__file__))
 
 #: The real functions, as they were before the guard replaced them.
+#: Where the test tools live, whose own sleeps (between workers, say) are no test's.
+_SITE = os.path.dirname(os.path.dirname(os.path.abspath(_pytest.__file__)))
+_TOOLS = tuple(os.path.join(_SITE, name) + os.sep
+               for name in ('_pytest', 'pytest', 'pluggy', 'xdist', 'execnet', 'hypothesis',
+                            'coverage', 'pytest_randomly', 'pytest_timeout'))
+
 REAL = {'time.sleep': time.sleep, 'time.monotonic': time.monotonic, 'time.time': time.time}
 
 #: The reads of the wall clock that are stamps for people, never compared with any clock
@@ -106,6 +114,13 @@ class Guard:
         def stand_in(*args):
             frame = sys._getframe(1)
             filename = frame.f_code.co_filename
+            if is_sleep and not ours(filename):
+                # A library a test drove into a sleep (paho's own reconnect delay, say)
+                # waits on the wall clock too: recorded, and slept, so the library runs on
+                # as written. pytest's own machinery is not a test's.
+                if not filename.startswith(_TOOLS) and args and args[0] > 0:
+                    self._record(name, frame)
+                return real(*args)
             if not ours(filename) or STAMPS.get(
                     (os.path.basename(filename), frame.f_code.co_name)) == name:
                 return real(*args)

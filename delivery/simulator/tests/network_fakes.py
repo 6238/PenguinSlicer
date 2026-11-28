@@ -1,0 +1,149 @@
+"""Fakes that put the network events between the daemon and the simulated printer in an
+order the test writes down.
+
+The suite against the simulated printer passes real messages over loopback sockets. Each
+status document is already in order: the simulated printer sends it when the test steps it,
+and the test waits on the printer library's message callback for its arrival
+(`Arrivals`). What ran on its own was the printer library's MQTT client (paho) reconnecting
+after a drop, after its own delay of a second and more on the wall clock. `ReconnectGate`
+takes that delay over: a client that lost its connection waits at the gate until the test
+lets one reconnect through, so "the connection drops, five minutes pass on the fake clock,
+the client reconnects, the printer says nothing" is a sequence, not a race with paho's
+timer. A client being stopped or disconnected leaves the gate at once, as it leaves paho's
+own delay.
+
+Every wait here ends on an event; each real timeout is a ceiling (`CEILING`), reached only
+by a test that is already failing."""
+import threading
+
+from paho.mqtt import client as paho
+
+CEILING = 10.0
+
+
+class ReconnectGate:
+    """paho's reconnect delay, replaced by a wait the test ends with `release()`."""
+
+    def __init__(self, ceiling=CEILING):
+        self.ceiling = ceiling
+        self._cond = threading.Condition()
+        self._waiting = []           # clients waiting to reconnect
+        self._released = 0           # reconnects the test let through ...
+        self._used = 0               # ... and those taken
+        self.reconnects = 0          # reconnects let through and taken, in all
+        self._saved = {}
+
+    # -- the test's side ------------------------------------------------------------------
+
+    def wait_for_pending(self, count=1):
+        """Block until `count` clients wait to reconnect: the event "the library noticed
+        the drop"."""
+        with self._cond:
+            if not self._cond.wait_for(lambda: len(self._waiting) >= count, self.ceiling):
+                raise AssertionError(
+                    f'{count} MQTT client(s) never came to reconnect within '
+                    f'{self.ceiling:g} s ({len(self._waiting)} did): the drop was not noticed')
+
+    def pending(self):
+        with self._cond:
+            return len(self._waiting)
+
+    def release(self):
+        """Let one waiting client reconnect now."""
+        with self._cond:
+            self._released += 1
+            self._cond.notify_all()
+
+    # -- paho's side ----------------------------------------------------------------------
+
+    def _ends(self, client):
+        return (client._thread_terminate
+                or client._state in (paho._ConnectionState.MQTT_CS_DISCONNECTING,
+                                     paho._ConnectionState.MQTT_CS_DISCONNECTED))
+
+    def _reconnect_wait(self, client):
+        with self._cond:
+            self._waiting.append(client)
+            self._cond.notify_all()
+            try:
+                self._cond.wait_for(
+                    lambda: self._released > self._used or self._ends(client), self.ceiling)
+            finally:
+                self._waiting.remove(client)
+            if self._released > self._used and not self._ends(client):
+                self._used += 1
+                self.reconnects += 1
+            # At the ceiling the client simply goes on, as after paho's own delay; the
+            # test, waiting on the reconnect's effects, has already failed by then.
+
+    def _wake(self):
+        with self._cond:
+            self._cond.notify_all()
+
+    # -- installing -----------------------------------------------------------------------
+
+    def install(self):
+        gate = self
+        original_stop = paho.Client.loop_stop
+        original_disconnect = paho.Client.disconnect
+
+        def _reconnect_wait(client):
+            gate._reconnect_wait(client)
+
+        def loop_stop(client):
+            if client._thread is not None:
+                client._thread_terminate = True        # what loop_stop does first ...
+                gate._wake()                            # ... seen by a waiting client
+            return original_stop(client)
+
+        def disconnect(client, *args, **kwargs):
+            result = original_disconnect(client, *args, **kwargs)
+            gate._wake()
+            return result
+
+        for name, replacement in (('_reconnect_wait', _reconnect_wait),
+                                  ('loop_stop', loop_stop), ('disconnect', disconnect)):
+            self._saved[name] = paho.Client.__dict__[name]
+            setattr(paho.Client, name, replacement)
+        return self
+
+    def uninstall(self):
+        for name, original in self._saved.items():
+            setattr(paho.Client, name, original)
+        self._saved.clear()
+        self._wake()
+
+
+class Arrivals:
+    """The status documents a PrinterLink received, counted on the printer library's own
+    message callback (PrinterLink's `on_document` hook)."""
+
+    def __init__(self, ceiling=CEILING):
+        self.ceiling = ceiling
+        self._cond = threading.Condition()
+        self.count = 0
+
+    def attach(self, link):
+        link.on_document = self._arrived
+        return link
+
+    def _arrived(self):
+        with self._cond:
+            self.count += 1
+            self._cond.notify_all()
+
+    def wait_until(self, predicate, what):
+        """Wait on the callback until `predicate` holds. The predicate is checked first, so
+        a document that arrived before the callback was installed is not missed; after
+        that only a wake from the callback counts (round 3, defect 6): a predicate that
+        turns true while nothing wakes the wait -- the callback never attached, say --
+        fails here at the ceiling, never passes because it happens to hold by then."""
+        with self._cond:
+            if predicate():
+                return
+            start = self.count
+            if not self._cond.wait_for(lambda: self.count > start and predicate(),
+                                       self.ceiling):
+                raise AssertionError(f'{what} never arrived: the library\'s message '
+                                     f'callback did not wake the wait within '
+                                     f'{self.ceiling:g} s')

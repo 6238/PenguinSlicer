@@ -98,6 +98,16 @@ def test_a_library_reading_the_clock_is_left_alone():
     assert GUARD.take() == []
 
 
+def test_a_library_driven_into_a_sleep_is_caught_and_still_sleeps():
+    """paho's own reconnect delay is a `time.sleep` in paho: a test that waits it out waits
+    on the wall clock. The library still sleeps, so it runs as written."""
+    code = compile('import time\ntime.sleep(0.001)\n', '/usr/lib/python3/paho_like.py', 'exec')
+    exec(code, {})
+    taken = GUARD.take()
+    assert [(v.what, v.where) for v in taken] == [('time.sleep',
+                                                   '/usr/lib/python3/paho_like.py:2')]
+
+
 def test_a_run_loop_left_to_sleep_on_a_real_event_is_caught(tmp_path):
     """The run loop's own default sleep, a wait on a real threading.Event, waits on the
     wall clock; a test gives it the fake clock's event instead."""
