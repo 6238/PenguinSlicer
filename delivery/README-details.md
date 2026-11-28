@@ -40,8 +40,11 @@ cancellation up to the start command, the rules for deciding a start, the hold a
 start command, restarts of either half, the log lines, and `make upgrade-printer-library`
 with the upstream check. They are tested by the fast suite, by the property tests' random
 sequences of faults on both links, and against the simulated printer over real sockets.
-Since phase 5's first item, no test of any suite waits on or reads the wall clock, and a
-check fails any test that does ([No test waits on the wall clock](#no-test-waits-on-the-wall-clock)).
+Since phase 5's first item, no test of any suite sleeps or waits a number of seconds, and
+a check fails any test that sleeps or reads one of `time`'s clocks, and any read of the
+time of day in the source outside three stamps for people; timed waits on an event or a
+socket are outside the check
+([No test waits on the wall clock](#no-test-waits-on-the-wall-clock)).
 
 **Not done:**
 
@@ -162,7 +165,8 @@ while the front server's builder builds against the same contract with a stand-i
 the two meet when both are done.
 
 1. **Built:** the six tests that waited on the real clock, rewritten on fakes, with the
-   check that fails any test that waits on or reads the wall clock; its text is in the
+   check that fails any test that sleeps on or reads the wall clock (with the limits that
+   section names); its text is in the
    body, under [Tests](#tests) ([No test waits on the wall clock](#no-test-waits-on-the-wall-clock),
    [The fakes for threads and the network](#the-fakes-for-threads-and-the-network)), and in
    [the guide](README.md#no-test-waits-on-the-wall-clock).
@@ -1397,7 +1401,7 @@ The session at the H2S, or the hosted front server, settles them
 | `together/` | The together run: both halves and a stand-in printer in one process, on one clock (sped-up real time by hand, a fake one in its tests); `relay_server.py`, the relay on its own for [Try it on one machine](#try-it-on-one-machine) |
 | `tests/` | Tests that need both halves at once, the fault-injecting link among them |
 | `scripts/` | `upgrade_printer_library.py`, behind `make upgrade-printer-library` |
-| `conftest.py` | Bounds every sleep a test injects into the daemon, and fails any test that waits on or reads the wall clock (see [Tests](#tests)) |
+| `conftest.py` | Bounds every sleep a test injects into the daemon, and fails any test that sleeps on or reads the wall clock, within the limits [No test waits on the wall clock](#no-test-waits-on-the-wall-clock) names |
 | `pyproject.toml` | The uv workspace that holds both projects and the dev tools |
 
 **Why two projects in one workspace.** The daemon must install alone with only its three
@@ -2472,7 +2476,8 @@ checked after every test of every suite (the fast suite, `test-properties`, `tes
 clock`, naming each call, the line of printer delivery that made it, the test's own line
 that led to it and the thread:
 
-- `time.sleep`, `time.monotonic` and `time.time` are replaced by stand-ins. A call from
+- `time.sleep` and `time`'s clocks (`monotonic`, `time`, `perf_counter` and the `_ns`
+  form of each) are replaced by stand-ins. A call from
   printer delivery's code or its tests (any file under `delivery/` outside `.venv`) is
   recorded, on any thread; such a sleep returns at once rather than waiting. A default
   argument bound to a real clock when its module was imported (`clock=time.monotonic`,
@@ -2487,12 +2492,30 @@ that led to it and the thread:
 - Two reads of the wall clock are stamps for people and decide nothing (`STAMPS`): a
   token's issue time (`issue_token`, "for logging only") and the start note's
   `written_at` (`start_record.save`). They are left alone.
+- What a thread left running records after its test's check fails the next test's start
+  (`GUARD.start`, from the `no_wall_clock` fixture) with `A thread left running after
+  <the earlier test> ended waited on or read the wall clock`; what one records after the
+  last test fails the session's teardown the same way.
+
+The time of day is read through methods of built-in types (`datetime.now`, `utcnow`,
+`today`, `date.today`) that no stand-in can replace, and through `time.localtime()`,
+`gmtime()`, `ctime()`, `asctime()` and `strftime(format)` given no time. So the source is
+checked instead: `wall_clock.time_of_day_reads` parses every `.py` file under `delivery/`
+(outside `.venv`, `__pycache__`, `dist` and `build`), and
+`test_printer_delivery_reads_the_time_of_day_only_in_its_stamps_for_people`, in the fast
+suite, fails on any such call that is not in `TIME_OF_DAY_STAMPS`: the simulated printer's
+printed lines (`simulator/__main__.py`, `say`), the relay's by hand
+(`together/relay_server.py`, `log`) and the name of a recordings file (`cmd_record`). An
+entry whose call has gone fails `test_each_listed_stamp_for_people_still_exists`.
 
 `tests/test_wall_clock_guard.py` makes each kind of call on purpose and takes the record
 back. What the guard cannot see is a wait on a real event, condition or socket with a
-timeout (`Event.wait(10)`, `Condition.wait_for(..., 10)`, `join(10)`): each of those in the
-suites is a ceiling, ended by its event long before, and reached only by a test that is
-already failing. A test that hung on one would fail at its ceiling, not pass.
+timeout (`Event.wait(10)`, `Condition.wait_for(..., 10)`, `join(10)`, a socket's timeout,
+`select.select(..., 0.2)`), and code outside `delivery/`. Each such wait in the suites is a
+ceiling, ended by its event long before, and reached only by a test that is already
+failing; a test that hung on one would fail at its ceiling, not pass. But one used as a
+sleep, a timed wait on an event that nothing sets (`threading.Event().wait(0.3)`), passes
+the guard: that rule is kept by review.
 
 ### The fakes for threads and the network
 
@@ -2519,7 +2542,12 @@ threads:
   stopped or disconnected leaves the gate at once. **`Arrivals`** waits on the printer
   library's message callback (PrinterLink's `on_document`): only a wake from the callback
   counts. With `drop_mqtt()` and `step()` of the simulated printer, a test writes down
-  messages, drops and reconnects in the order it wants.
+  messages, drops and reconnects in the order it wants. The gate replaces paho internals
+  (`Client._reconnect_wait`, `loop_stop`, `disconnect`, and reads `_thread_terminate`,
+  `_state` and `_ConnectionState`); `ReconnectGate.check_paho()`, run by `install()`, fails
+  with a `RuntimeError` naming each one a paho release no longer has.
+  `simulator/tests/test_network_fakes.py`, in the fast suite, tests the gate's check and
+  `Arrivals`' rule that a predicate turning true with no callback does not count.
 
 The six rewritten tests:
 
@@ -2528,7 +2556,7 @@ The six rewritten tests:
 | Fast | `TestStoppingWithAJobInFlight`'s two tests (`test_daemon_run_loop.py`) | The job thread runs on a real worker thread with the loop's default sleep on a `ThreadClock` event; the test waits for it to reach its wait, then calls `stop()`, and checks the fake clock never moved |
 | `test-sim` | `test_a_reconnect_with_no_new_document_keeps_the_old_age` | Drop, wait for the client at the gate, five minutes on the fake clock, release one reconnect, then the printer hears the pushall and answers nothing |
 | `test-sim` | `test_the_simulated_printer_runs_on_its_own_and_plays_a_print` | `simulator.__main__.run` takes a `clock`; each round the test waits for the simulator to reach its wait, moves the clock a step (3 s), and waits for that round's document to arrive |
-| `test-together` | The two tests of the together run, marker `threads` | `together.__main__.run` takes one `clock` for the relay, the daemon and the caller: `RealTime(speed)` by hand, a `ThreadClock` in turns in the tests, with the daemon's job thread taking part through `TakingPart`; the loopback server stops on an event (`Serving`), not on socketserver's half-second poll. A third test reaches the run's deadline on the fake clock |
+| `test-together` | The two tests of the together run, marker `threads` | `together.__main__.run` takes one `clock` for the relay, the daemon and the caller: `RealTime(speed)` by hand, a `ThreadClock` in turns in the tests, with the daemon's job thread taking part through `TakingPart`; the loopback server stops on an event (`Serving`), not on socketserver's half-second poll. A third test reaches the run's deadline on the fake clock. A fourth, `test_a_job_thread_busy_on_the_printer_holds_the_run_still`, holds the job thread in an upload on an event it controls and checks that the caller and the daemon's loop both wait, that three threads take part (`ThreadClock.taking_part()`) and that the clock has not moved; and that none takes part once the run ends. It fails when any of the three parties does not join or the job thread does not leave |
 
 Each of the six still fails when what it pins is broken by hand: a `stop()` that does not
 set its event (the two fast-suite tests fail at the fake clock's ceiling), a reconnect that

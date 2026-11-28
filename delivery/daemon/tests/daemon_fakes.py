@@ -241,6 +241,11 @@ class ThreadClock:
 
     # -- taking part, in turns ------------------------------------------------------------
 
+    def taking_part(self):
+        """How many threads take part now, in turns."""
+        with self._cond:
+            return self._taking_part
+
     def join(self):
         """One more thread takes part; call it before the thread starts."""
         with self._cond:

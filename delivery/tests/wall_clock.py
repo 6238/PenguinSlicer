@@ -4,7 +4,8 @@ Time in printer delivery's tests passes through a fake clock the test moves, and
 waits on an event, never on a duration. `GUARD` enforces it for every test of every suite
 (`conftest.py` installs it for the session and checks it after each test):
 
-- `time.sleep`, `time.monotonic` and `time.time` are replaced by stand-ins. A call made from
+- `time.sleep` and time's clocks (`monotonic`, `time`, `perf_counter` and the `_ns` form of
+  each) are replaced by stand-ins. A call made from
   printer delivery's own code or its tests (any file under `delivery/` outside its `.venv`)
   is recorded with where it was made, on whichever thread made it; a sleep then returns at
   once rather than waiting. Calls from anywhere else go to the real functions: their
@@ -22,12 +23,24 @@ waits on an event, never on a duration. `GUARD` enforces it for every test of ev
 - `note()` records any other wall-clock wait a fixture finds: `conftest.py` notes a run loop
   left to sleep on a real `threading.Event`.
 
-After each test, `check()` fails the test with every call recorded. A test of the guard
-itself makes such calls on purpose and takes the record back with `take()`.
+- The time of day (datetime's `now`, `utcnow` and `today`, and `time.localtime()`,
+  `gmtime()`, `ctime()`, `asctime()` and `strftime(format)` given no time) is read through
+  built-in methods no stand-in can replace, so the source is checked instead:
+  `time_of_day_reads` finds every such call in printer delivery's code and tests, and the
+  fast suite fails on any that is not one of TIME_OF_DAY_STAMPS.
 
-Waits that end on an event (`Event.wait`, `Condition.wait`, `Thread.join`, a socket) keep
-their real timeouts: each is a ceiling, reached only by a test that is already failing.
+After each test, `check()` fails the test with every call recorded; at the start of the
+next, `start()` fails it with whatever a thread the earlier test left running recorded
+after that check, naming the earlier test. A test of the guard itself makes such calls on
+purpose and takes the record back with `take()`.
+
+Not checked: waits that end on an event (`Event.wait`, `Condition.wait`, `Thread.join`, a
+socket's timeout, `select.select`) keep their real timeouts. Each is meant as a ceiling,
+reached only by a test that is already failing; but a test that waits with one on an event
+nothing sets (`threading.Event().wait(0.3)`) sleeps on the wall clock and is not caught.
+Code outside printer delivery's files is not checked either.
 """
+import ast
 import dataclasses
 import os
 import sys
@@ -50,7 +63,9 @@ _TOOLS = tuple(os.path.join(_SITE, name) + os.sep
                             'coverage', 'pytest_randomly', 'pytest_timeout')) + (
     os.path.dirname(os.path.abspath(os.__file__)) + os.sep,)
 
-REAL = {'time.sleep': time.sleep, 'time.monotonic': time.monotonic, 'time.time': time.time}
+REAL = {name: getattr(time, name.split('.')[1]) for name in (
+    'time.sleep', 'time.monotonic', 'time.monotonic_ns', 'time.time', 'time.time_ns',
+    'time.perf_counter', 'time.perf_counter_ns')}
 
 #: The reads of the wall clock that are stamps for people, never compared with any clock
 #: and never deciding anything: (file name, function) of the read. Each is said so where it
@@ -68,7 +83,7 @@ MAX_KEPT = 100
 
 @dataclasses.dataclass(frozen=True)
 class Violation:
-    what: str          # 'time.sleep', 'time.monotonic', 'time.time' or a fixture's note
+    what: str          # 'time.sleep', one of time's clocks ('time.monotonic') or a note
     where: str         # 'path/to/file.py:line' of the call
     function: str
     thread: str
@@ -95,6 +110,7 @@ class Guard:
         self._kept = []
         self._more = 0
         self._installed = False
+        self.current = None          # the test running now, by its pytest node id
         self._swapped = []           # (holder, key) whose default the guard replaced
         self._scanned = set()        # names of the modules already scanned
         self.stand_ins = {name: self._stand_in(name, real) for name, real in REAL.items()}
@@ -156,6 +172,19 @@ class Guard:
         if more:
             taken.append(Violation(f'{more} more calls', '', '', ''))
         return taken
+
+    def start(self, test):
+        """A test named `test` starts. Anything recorded since the last check was done by a
+        thread an earlier test left running, after that test's own check: it fails this
+        test, naming the test that left the thread."""
+        import pytest
+        taken = self.take()
+        earlier, self.current = self.current, test
+        if taken:
+            pytest.fail(f'A thread left running after {earlier or "an earlier test"} ended '
+                        'waited on or read the wall clock; a test stops every thread it '
+                        'starts (see tests/wall_clock.py):\n  '
+                        + '\n  '.join(str(v) for v in taken), pytrace=False)
 
     def check(self):
         """Fail the current test if anything was recorded since the last take."""
@@ -244,3 +273,103 @@ class Guard:
 
 
 GUARD = Guard()
+
+
+# -- the time of day, in the source -------------------------------------------------------
+#
+# datetime's `now`, `utcnow` and `today` are methods of built-in types, which no stand-in
+# can replace, and `time.localtime()` and its kin read the time of day only when given no
+# time. So the source of printer delivery and its tests is checked instead: every call that
+# reads the time of day is found, and the fast suite fails on any that is not one of the
+# stamps for people below.
+
+#: The reads of the time of day that only label a line or a file for a person to read, and
+#: decide nothing: (path under delivery/, the function that makes it, the call).
+TIME_OF_DAY_STAMPS = {
+    ('simulator/__main__.py', 'say', 'time.strftime'):
+        "the simulated printer's printed lines, by hand",
+    ('together/relay_server.py', 'log', 'time.strftime'):
+        "the relay's printed lines, by hand",
+    ('daemon/penguin_delivery_daemon/__main__.py', 'cmd_record', 'time.strftime'):
+        "the name of a recordings file, at the printer",
+}
+
+_NOW_METHODS = {'now', 'utcnow', 'today'}
+_NOW_TYPES = {'datetime', 'date'}
+#: time's functions that read the time of day when given no time, with how many positional
+#: arguments that takes.
+_TIME_OF_DAY = {'localtime': 0, 'gmtime': 0, 'ctime': 0, 'asctime': 0, 'strftime': 1}
+_SKIPPED_FOLDERS = {'.venv', '__pycache__', 'dist', 'build', '.git'}
+
+
+@dataclasses.dataclass(frozen=True)
+class TimeOfDayRead:
+    where: str         # 'path/under/delivery.py:line'
+    function: str      # the innermost function around the call, '' at module level
+    call: str          # the call as written, without its arguments: 'datetime.now'
+
+
+def _reads_time_of_day(call):
+    func = call.func
+    if isinstance(func, ast.Attribute) and func.attr in _NOW_METHODS:
+        receiver = func.value
+        name = receiver.attr if isinstance(receiver, ast.Attribute) else getattr(
+            receiver, 'id', None)
+        return name in _NOW_TYPES
+    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) \
+            and func.value.id == 'time':
+        name = func.attr
+    elif isinstance(func, ast.Name):
+        name = func.id
+    else:
+        return False
+    if name not in _TIME_OF_DAY:
+        return False
+    return len(call.args) <= _TIME_OF_DAY[name] and not call.keywords
+
+
+class _Finder(ast.NodeVisitor):
+    def __init__(self, path):
+        self.path = path
+        self.stack = []
+        self.found = []
+
+    def _function(self, node):
+        self.stack.append(node.name)
+        self.generic_visit(node)
+        self.stack.pop()
+
+    visit_FunctionDef = visit_AsyncFunctionDef = _function
+
+    def visit_Call(self, node):
+        if _reads_time_of_day(node):
+            self.found.append(TimeOfDayRead(f'{self.path}:{node.lineno}',
+                                            self.stack[-1] if self.stack else '',
+                                            ast.unparse(node.func)))
+        self.generic_visit(node)
+
+
+def time_of_day_reads(root):
+    """Every call in the Python files under `root` (outside its environments and builds)
+    that reads the time of day, in file order."""
+    found = []
+    for folder, folders, files in os.walk(root):
+        folders[:] = sorted(f for f in folders if f not in _SKIPPED_FOLDERS)
+        for name in sorted(files):
+            if not name.endswith('.py'):
+                continue
+            path = os.path.join(folder, name)
+            with open(path, encoding='utf-8') as fh:
+                tree = ast.parse(fh.read(), filename=path)
+            finder = _Finder(os.path.relpath(path, root))
+            finder.visit(tree)
+            found.extend(finder.found)
+    return found
+
+
+def stamp_key(read):
+    return (read.where.rsplit(':', 1)[0], read.function, read.call)
+
+
+def is_time_of_day_stamp(read):
+    return stamp_key(read) in TIME_OF_DAY_STAMPS

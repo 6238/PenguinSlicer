@@ -1311,15 +1311,25 @@ library reconnects only when the test lets it, so "the connection drops, five mi
 pass, the library reconnects, the printer says nothing" is a sequence, not a race with
 the library's own timer.
 
-A check runs after every test of every suite and fails any test that slept, measured
-time on the real clock or read the time of day, whether in the test or in printer
-delivery's code it ran, on any thread, or that drove a library, such as the printer
-library, into sleeping.
-Two readings of the time of day are allowed, because they only label something for a
-person to read and decide nothing: the time a daemon's credential was issued, and the
-time written on the daemon's note of a start command. What the check cannot see is a wait
-for an event with a limit on how long it may take; each such limit in the suites is far
-above the time the event takes, and is reached only by a test that is already failing.
+A check runs after every test of every suite and fails any test that slept or read any of
+the real clocks, whether in the test or in printer delivery's code it ran, on any thread,
+or that drove a library, such as the printer library, into sleeping. A thread a test left
+running that does so after the test has ended fails the next test, which names the test
+that left it. Two readings of the real clock are allowed, because they only label
+something for a person to read and decide nothing: the time a daemon's credential was
+issued, and the time written on the daemon's note of a start command.
+
+Reading the time of day as a date and an hour cannot be caught as it happens, so the
+fast suite reads printer delivery's code and tests instead and fails on any place that
+does it. Three are allowed, again because they only label something for a person: the
+time printed on each line of the simulated printer and of the relay run by hand, and the
+name of a file of recordings made at the printer.
+
+What the check cannot see is a wait for an event, or for a network connection, with a
+limit on how long it may take. Each such limit in the suites is far above the time the
+event takes, and is reached only by a test that is already failing. But a test that waited
+with one on an event that nothing ever sends would be waiting a number of seconds, and
+the check would not catch it: that rule is kept by review, not by the check.
 
 Everything else phase 5 builds (the held wait, the rhythms, the records, the restarts of
 the front server, the key replacement) is built on these fakes, so that "a send arrives

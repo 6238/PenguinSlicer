@@ -411,6 +411,48 @@ def test_the_together_run_says_so_when_no_result_comes_in_time():
     assert clock() >= 3 * 20                     # the deadline: 3 s at twenty times speed
 
 
+@pytest.mark.threads
+def test_a_job_thread_busy_on_the_printer_holds_the_run_still():
+    """In turns, the caller, the daemon's loop and its job thread each take part in the
+    clock. While the job thread is busy in an upload (here: held on an event the test
+    controls), the caller and the daemon's loop both wait on the clock and it must not move;
+    a party that did not take part would let it jump to the run's deadline. When the run
+    ends, every party has left."""
+    import threading
+
+    entered, release = threading.Event(), threading.Event()
+
+    class HeldUpload(StandInPrinter):
+        def upload(self, *args, **kwargs):
+            entered.set()
+            assert release.wait(daemon_fakes.THREAD_CLOCK_CEILING), 'never released'  # ceiling
+            return super().upload(*args, **kwargs)
+
+    clock = in_turns()
+    out = io.StringIO()
+    result = {}
+
+    def runs():
+        result['status'] = together_main.run(in_process=True, out=out, clock=clock,
+                                             printer=HeldUpload())
+
+    runner = threading.Thread(target=runs, daemon=True)
+    runner.start()
+    try:
+        assert entered.wait(daemon_fakes.THREAD_CLOCK_CEILING), out.getvalue()   # ceiling
+        held_at = clock()
+        clock.wait_for_waiters(2)                # the caller and the daemon's loop wait ...
+        assert clock.taking_part() == 3, out.getvalue()
+        assert clock() == held_at, out.getvalue()     # ... and time stands still
+        assert 'no result within' not in out.getvalue()
+    finally:
+        release.set()
+        runner.join(daemon_fakes.THREAD_CLOCK_CEILING)                           # ceiling
+    assert not runner.is_alive()
+    assert result['status'] == 0, out.getvalue()
+    assert clock.taking_part() == 0              # every party left when it ended
+
+
 class RecordingEvent:
     def __init__(self):
         self.waited = []

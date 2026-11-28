@@ -15,10 +15,12 @@ daemon_fakes.CLOCK_STEP_LIMIT (so a spinning loop cannot grow without limit), an
 pytest-timeout ends any test that runs past the limit set in pyproject.toml.
 
 No test waits on the wall clock: tests/wall_clock.py's GUARD, installed here for the whole
-session, fails any test that reaches `time.sleep`, `time.monotonic` or `time.time` from
-printer delivery's code or its tests, and any test that leaves a run loop to sleep on a real
-`threading.Event` (its default sleep); such a test is given daemon_fakes.ThreadClock's event
-instead.
+session, fails any test that reaches `time.sleep` or one of time's clocks (`monotonic`,
+`time`, `perf_counter` and their `_ns` forms) from printer delivery's code or its tests,
+and any test that leaves a run loop to sleep on a real `threading.Event` (its default
+sleep); such a test is given daemon_fakes.ThreadClock's event instead. Reads of the time of
+day are found in the source instead (tests/test_wall_clock_guard.py). A timed wait on an
+event, a condition, a join, a socket or `select` is not checked: see tests/wall_clock.py.
 """
 
 import functools
@@ -66,15 +68,17 @@ def wall_clock_guard():
     GUARD.install()
     yield GUARD
     GUARD.uninstall()
+    GUARD.start('the end of the session')   # what a thread did after the last test's check
 
 
 @pytest.fixture(autouse=True)
-def no_wall_clock(wall_clock_guard):
+def no_wall_clock(wall_clock_guard, request):
     """Fails the test if it, or printer delivery's code on any thread, reached the wall
     clock (tests/wall_clock.py). Modules imported since the last test have their real-clock
-    defaults swapped first."""
+    defaults swapped first. What a thread left over from an earlier test did after that
+    test's check fails this test's start, naming the earlier test."""
     wall_clock_guard.refresh()
-    wall_clock_guard.take()          # what a thread left over from an earlier test did
+    wall_clock_guard.start(request.node.nodeid)
     yield
     wall_clock_guard.check()
 

@@ -637,6 +637,7 @@ class PrinterLink:
         with the main state arrives, the merged picture is the last connection's, so it
         is not whole."""
         self._whole_since_connect = False
+
     def _make(self):
         if self._factory is not None:
             printer = self._factory(self.ip, self.access_code, self.serial)

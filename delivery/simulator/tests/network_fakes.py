@@ -82,7 +82,32 @@ class ReconnectGate:
 
     # -- installing -----------------------------------------------------------------------
 
+    #: paho's internals the gate relies on: the methods it replaces, and the states that
+    #: say a client is being stopped. `_thread_terminate` and `_state` are a client's own
+    #: attributes, set in its constructor.
+    PAHO_METHODS = ('_reconnect_wait', 'loop_stop', 'disconnect')
+    PAHO_STATES = ('MQTT_CS_DISCONNECTING', 'MQTT_CS_DISCONNECTED')
+
+    @classmethod
+    def check_paho(cls):
+        """Raise, naming it, if this paho lacks an internal the gate relies on: a paho
+        release that renamed one would otherwise fail with a bare KeyError."""
+        missing = [f'paho.mqtt.client.Client.{name}' for name in cls.PAHO_METHODS
+                   if name not in paho.Client.__dict__]
+        states = getattr(paho, '_ConnectionState', None)
+        if states is None:
+            missing.append('paho.mqtt.client._ConnectionState')
+        else:
+            missing += [f'paho.mqtt.client._ConnectionState.{name}'
+                        for name in cls.PAHO_STATES if not hasattr(states, name)]
+        if missing:
+            raise RuntimeError(
+                'ReconnectGate replaces paho internals this paho does not have: '
+                + ', '.join(missing) + '. A paho upgrade renamed them; bring '
+                'simulator/tests/network_fakes.py into line with the new paho.')
+
     def install(self):
+        self.check_paho()
         gate = self
         original_stop = paho.Client.loop_stop
         original_disconnect = paho.Client.disconnect

@@ -1,10 +1,12 @@
 """The check that no test of printer delivery waits on the wall clock.
 
 `conftest.py` puts `wall_clock.GUARD` in front of every test of every suite (the fast
-suite, the suite against the simulated printer, the together run): a call of `time.sleep`,
-`time.monotonic` or `time.time` reached from printer delivery's own code or its tests, and
-a run loop left to sleep on a real event, fail the test that made it. These tests make each
-kind of call on purpose and take the record back, so that the test itself passes."""
+suite, the suite against the simulated printer, the together run): a call of `time.sleep`
+or of one of time's clocks reached from printer delivery's own code or its tests, and a run
+loop left to sleep on a real event, fail the test that made it. These tests make each kind
+of call on purpose and take the record back, so that the test itself passes. Reads of the
+time of day are found in the source, and the fast suite fails on any that is not a stamp
+for people."""
 import threading
 import time
 
@@ -33,19 +35,77 @@ def make_loop(tmp_path, **overrides):
 
 
 def test_a_real_sleep_in_a_test_is_caught_and_does_not_sleep():
-    began = time.perf_counter()
-    time.sleep(30)
-    assert time.perf_counter() - began < 5               # the guard did not sleep
+    # An hour: were it slept, pytest-timeout's limit (pyproject.toml) would fail the test,
+    # so the test needs no clock of its own to see that the guard did not sleep.
+    assert time.sleep(3600) is None
     taken = GUARD.take()
     assert [v.what for v in taken] == ['time.sleep']
     assert taken[0].where.endswith('test_wall_clock_guard.py:' + str(
-        test_a_real_sleep_in_a_test_is_caught_and_does_not_sleep.__code__.co_firstlineno + 2))
+        test_a_real_sleep_in_a_test_is_caught_and_does_not_sleep.__code__.co_firstlineno + 3))
 
 
 def test_reading_the_real_clocks_from_a_test_is_caught():
     time.monotonic()
     time.time()
-    assert sorted(v.what for v in GUARD.take()) == ['time.monotonic', 'time.time']
+    time.monotonic_ns()
+    time.time_ns()
+    time.perf_counter()
+    time.perf_counter_ns()
+    assert sorted(v.what for v in GUARD.take()) == [
+        'time.monotonic', 'time.monotonic_ns', 'time.perf_counter', 'time.perf_counter_ns',
+        'time.time', 'time.time_ns']
+
+
+def test_a_busy_wait_on_the_performance_counter_is_caught():
+    """A test that spins on a clock instead of sleeping waits on the wall clock too."""
+    began = time.perf_counter()
+    while time.perf_counter() - began < 0:              # one read is enough to be caught
+        pass
+    assert {v.what for v in GUARD.take()} == {'time.perf_counter'}
+
+
+def test_a_clock_imported_by_name_is_caught():
+    """`from time import monotonic_ns` binds the guard's stand-in, since the guard is in
+    place before any test module is imported."""
+    from time import monotonic_ns, perf_counter
+    monotonic_ns()
+    perf_counter()
+    assert sorted(v.what for v in GUARD.take()) == ['time.monotonic_ns', 'time.perf_counter']
+
+
+@pytest.mark.parametrize('call', [
+    'datetime.datetime.now()', 'datetime.now()', 'datetime.utcnow()', 'datetime.today()',
+    'date.today()', 'dt.datetime.now(tz=None)', 'time.localtime()', 'time.gmtime()',
+    'time.ctime()', 'time.asctime()', "time.strftime('%H')", 'localtime()',
+    "strftime('%H')"])
+def test_a_read_of_the_time_of_day_in_the_source_is_found(tmp_path, call):
+    """The time of day is read by functions the guard cannot replace (datetime's are
+    methods of a built-in type), so the source is checked instead."""
+    (tmp_path / 'hostile.py').write_text(f'def stamp():\n    return {call}\n')
+    found = wall_clock.time_of_day_reads(str(tmp_path))
+    assert [(r.where.rsplit(':', 1)[1], r.call) for r in found] == [('2', call.split('(')[0])]
+
+
+@pytest.mark.parametrize('call', [
+    'time.localtime(0)', 'time.gmtime(seconds)', "time.strftime('%H', parts)",
+    'datetime.fromtimestamp(0)', 'clock.now()', 'self.today()'])
+def test_a_conversion_of_a_given_time_is_no_read_of_the_time_of_day(tmp_path, call):
+    (tmp_path / 'fine.py').write_text(f'def stamp():\n    return {call}\n')
+    assert wall_clock.time_of_day_reads(str(tmp_path)) == []
+
+
+def test_printer_delivery_reads_the_time_of_day_only_in_its_stamps_for_people():
+    """Every read of the time of day in printer delivery's code and tests, outside the
+    stamps for people listed in wall_clock.TIME_OF_DAY_STAMPS."""
+    found = [r for r in wall_clock.time_of_day_reads(wall_clock.ROOT)
+             if not wall_clock.is_time_of_day_stamp(r)]
+    assert found == []
+
+
+def test_each_listed_stamp_for_people_still_exists():
+    """A stamp moved or removed leaves its entry behind: the list is kept exact."""
+    found = {wall_clock.stamp_key(r) for r in wall_clock.time_of_day_reads(wall_clock.ROOT)}
+    assert set(wall_clock.TIME_OF_DAY_STAMPS) <= found
 
 
 def test_a_real_clock_taken_as_a_default_by_printer_delivery_is_caught(tmp_path):
@@ -135,6 +195,22 @@ def test_the_failure_names_each_call_and_where_it_was_made():
     assert 'waited on or read the wall clock' in message
     assert 'time.sleep' in message and 'test_wall_clock_guard.py' in message
     assert GUARD.take() == []                             # check() took the record
+
+
+def test_a_call_made_after_a_test_ended_fails_the_next_test_and_names_the_first():
+    """A thread a test left running that reaches the wall clock after the test's own check
+    is not forgotten: the next test's start fails, naming the test that left it."""
+    this_test = GUARD.current
+    assert this_test.endswith('test_a_call_made_after_a_test_ended_fails_the_next_test_'
+                              'and_names_the_first')
+    time.sleep(1)                                # stands in for the left-over thread
+    with pytest.raises(pytest.fail.Exception) as failed:
+        GUARD.start('the next test')
+    message = str(failed.value)
+    assert f'after {this_test} ended' in message
+    assert 'time.sleep' in message and 'test_wall_clock_guard.py' in message
+    GUARD.start(this_test)                       # nothing left over: no failure
+    assert GUARD.current == this_test
 
 
 def test_the_guard_puts_back_what_it_replaced():

@@ -110,6 +110,81 @@ and in [the guide](../../../../delivery/README.md#no-test-waits-on-the-wall-cloc
     Chosen: the subsection under "To be built" moved into the body under Tests, and item 1
     of "By phase" stays, marked **Built:**, with links, so items 2 to 17 keep the numbers
     other builders and records use. To overrule: delete the line and renumber.
+15. **The relay run by hand takes a clock.** `together/relay_server.build` gained
+    `clock=` (default `time.time`, what the relay used before), handed to `create_app`, so
+    that `test_by_hand.py` can give it a fake and pass the guard. By hand nothing changes.
+    To overrule: drop the argument and list the relay's default clock as a stamp; but the
+    relay's clock decides deadlines, so it is no stamp.
+
+### Decisions of the fixes after review
+
+The reviewer of pull request #60 found two blocking faults and six minor ones. These
+decisions answer them.
+
+16. **The guard covers every clock in `time`, and the time of day is checked in the
+    source.** The guide promised a check that fails a test that "measured time on the real
+    clock or read the time of day", while the guard replaced only `sleep`, `monotonic` and
+    `time`. Chosen: extend the guard rather than narrow the guide. `REAL` now holds
+    `monotonic_ns`, `time_ns`, `perf_counter` and `perf_counter_ns` as well, with the same
+    stand-ins and the same default swapping. datetime's `now`, `utcnow` and `today` are
+    methods of a built-in type that no stand-in can replace, and `time.localtime()`,
+    `gmtime()`, `ctime()`, `asctime()` and `strftime(format)` read the time of day only
+    when given no time; so `wall_clock.time_of_day_reads` parses every `.py` file of
+    `delivery/` and a fast-suite test fails on any such call outside `TIME_OF_DAY_STAMPS`
+    (three printed stamps for people: the simulated printer's lines, the relay's lines by
+    hand, a recordings file's name). A second test fails when an entry's call is gone.
+    Reason: a runtime replacement is the stronger check where it is possible, and a source
+    check is exact for calls written in printer delivery's files, which is all the guard
+    covers anyway. `test_wall_clock_guard.py` no longer reads `perf_counter` itself: it
+    sleeps an hour through the stand-in, which pytest-timeout's 30 s limit would fail had
+    it slept. To overrule: drop names from `REAL`, or the source test, and narrow the
+    guide's sentence to match.
+17. **A timed wait used as a sleep stays outside the check, and the guide now says so.**
+    `threading.Event().wait(0.3)` on an event nothing sets, and `select.select(..., 0.3)`,
+    are waits on the wall clock that end on a duration. They cannot be told by any check
+    from the same calls used as ceilings, which every wait on a real thread needs. Chosen:
+    the guide and the details file say the check does not see them and the rule is kept by
+    review; listed under Targets missed. To overrule: wrap `threading.Event.wait`,
+    `Condition.wait` and `select.select` to record any timed wait that runs out in a
+    test, and see which ceilings that catches.
+18. **What a left-over thread does after its test fails the next test.** The fixture used
+    to throw away anything recorded between one test's check and the next one's start.
+    Chosen: `Guard.start(nodeid)`, called by the `no_wall_clock` fixture, fails the next
+    test with "A thread left running after <the earlier test> ended waited on or read the
+    wall clock", and the session's teardown does the same after the last test. Reason: the
+    fault belongs to the test that left the thread, which the message names; the test that
+    fails is only the one that noticed. To overrule: go back to `take()` at the start, and
+    list the gap under Targets missed.
+19. **The together run's taking part is pinned.** Nothing failed when a party of the run
+    did not `join()` or `leave()` the clock. Chosen: a test with marker `threads`,
+    `test_a_job_thread_busy_on_the_printer_holds_the_run_still`, holds the job thread in
+    the stand-in printer's upload on a `threading.Event` the test controls, waits for the
+    caller and the daemon's loop both to wait on the clock, and checks that three threads
+    take part (a new reader, `ThreadClock.taking_part()`) and that the clock has not moved;
+    after the run, none takes part. Each of the reviewer's three mutations (no `join()` in
+    `TakingPart.submit`, no `leave()` in its job, no `clock.join()` before the daemon's
+    thread starts) fails it. A mutant fails at the clock's 10 s ceiling, so a mutated run
+    takes 10 s, not a fraction of one. To overrule: delete the test and `taking_part()`.
+20. **`Arrivals`' rule is pinned, without waiting.** Chosen: a fast-suite test,
+    `simulator/tests/test_network_fakes.py`, gives `Arrivals` a ceiling of nothing and a
+    predicate that holds from its second asking with no document arrived: the wait must
+    fail. Dropping `self.count > start and` makes it pass. The positive case, a document
+    that wakes the wait, needs a callback from another thread and is every step of the
+    suite against the simulated printer.
+21. **`ReconnectGate` names the paho internal it cannot find.** Chosen:
+    `ReconnectGate.check_paho()`, run by `install()`, raises a `RuntimeError` naming each
+    of `Client._reconnect_wait`, `loop_stop`, `disconnect`, `_ConnectionState` and its two
+    states that this paho lacks, instead of a bare `KeyError`. Tested by deleting each in
+    a test. `_thread_terminate` and `_state` are a client's own attributes, set in its
+    constructor, and are not checked: a rename of those fails at the first reconnect.
+22. **The blank line in `printer.py` is put back** (between `_connected` and `_make`);
+    the batch had removed it by accident.
+23. **Declined: the two stale documents outside `delivery/`.** The plan's phase 5 sentence
+    "Six tests run on the wall clock today" and the decision map's link to
+    `#first-the-tests-on-a-fake-clock` stay as they are in this pull request. Reason: the
+    lane's brief keeps this batch to `delivery/` and printer delivery's two documents, and
+    the plan and the decision map are edited by whoever owns them; both are listed under
+    Not done for that follow-up.
 
 ## For the other builders
 
@@ -122,10 +197,24 @@ function that takes `clock=time.time` as a default must be given a fake in its t
 ## Targets missed
 
 1. **The guard does not see a wait on an event with a real timeout.** `Event.wait(10)`,
-   `Condition.wait_for(..., 10)`, `Thread.join(10)` and socket timeouts are left alone as
-   ceilings. A test that relied on such a timeout running out to pass would not be caught.
-   None in the suites does today, as far as the audit and this batch's reading go.
-2. **The three suites did not get faster in the simulator.** The suite against the
+   `Condition.wait_for(..., 10)`, `Thread.join(10)`, socket timeouts and
+   `select.select(..., timeout)` are left alone as ceilings. Two kinds pass it unseen: a
+   test that relies on such a timeout running out, and a test that uses one as a plain
+   sleep (`threading.Event().wait(0.3)` on an event nothing sets, `select.select([], [],
+   [], 0.3)`). None in the suites does today, as far as the audit, the review and this
+   batch's reading go. The simulated printer's own serving loop waits on `select` with a
+   0.2 s timeout (`simulator/printer.py`), a ceiling between its checks for a stop that
+   decides no test's outcome.
+2. **Reads of the time of day are caught only as written in printer delivery's files.** A
+   read made through a name the source check does not know (an alias, `from datetime
+   import datetime as D; D.now()`, or `getattr(datetime, 'now')()`), or made by a library
+   a test drives, passes. `datetime.now()`, `dt.datetime.now()`, `date.today()` and a bare
+   `localtime()` or `strftime(format)` are caught. Reads of `time`'s clocks by libraries are left alone
+   by design (decision 4).
+3. **A mutant of the together run's taking part fails at the ceiling.** It fails, but
+   only after the fake clock's 10 s ceiling of real time, so a mutated run of
+   `test-together` takes 10 s to 30 s instead of under one.
+4. **The three suites did not get faster in the simulator.** The suite against the
    simulated printer takes 13.5 s to 14.5 s for 57 tests (with the upstream check), most of
    it the library's MQTT connections and certificate making, as before; the reconnect test
    itself takes 0.5 s and the played print 0.6 s. The together run's three tests take
