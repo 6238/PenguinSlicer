@@ -454,6 +454,83 @@ def test_a_second_stop_during_the_stop_still_writes_what_the_log_gathered(tmp_pa
     assert written[-1] == "stop"
 
 
+def head_only(port, method, path, length):
+    """Send a request's head stating `length` bytes of body and none of the body; give the
+    answer's status, headers (lower-cased) and JSON body, once the server has closed."""
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+        connection.sendall(f"{method} {path} HTTP/1.1\r\nHost: h\r\nContent-Length: {length}\r\n"
+                           "Content-Type: application/octet-stream\r\n\r\n".encode("latin-1"))
+        answer = b""
+        while chunk := connection.recv(65536):
+            answer += chunk
+    head, _, body = answer.partition(b"\r\n\r\n")
+    lines = head.decode("latin-1").split("\r\n")
+    headers = dict(line.split(": ", 1) for line in lines[1:])
+    return int(lines[0].split()[1]), {k.lower(): v for k, v in headers.items()}, json.loads(body)
+
+
+@pytest.mark.parametrize("method, path, status, code", [
+    ("POST", "/api/parts", 413, "slice.part_too_detailed"),
+    ("POST", "/api/slices", 413, "slice.bad_plate_configuration"),
+    ("PUT", "/api/configuration", 400, "front.bad_request"),
+    ("GET", "/nothing", 400, "front.bad_request"),
+])
+def test_a_body_larger_than_any_request_may_hold_is_refused_before_it_is_read(
+        tmp_path, clock, method, path, status, code):
+    # Anyone, signed in or not, could otherwise make the web server spool up to its default
+    # of 1 GiB to disk for each request before the front server's own checks see it.
+    from penguin_front import parts
+
+    seen = []
+
+    def use(port):
+        seen.append(head_only(port, method, path, parts.MAX_PART_BYTES + 1))
+        seen.append(head_only(port, method, path, 1_000_000_000))
+
+    lines, result, _port = run_served(tmp_path, clock,
+                                      environ(tmp_path, PENGUIN_FRONT_THREADS="2"), use)
+    assert result == [0]
+    for answered_status, headers, report in seen:
+        assert (answered_status, report["code"]) == (status, code)
+        assert {"message", "remedy", "retryable", "detail"} <= set(report)
+        assert headers["content-type"] == "application/json"
+        assert headers["x-penguinslicer-version"] == VERSION
+        assert headers["cache-control"] == "no-store"
+    errors = [line for line in lines if line["event"] == "error"]
+    assert [(e["code"], e["status"], e["method"], e["path"]) for e in errors] == \
+        [(code, status, method, path)] * 2
+
+
+def test_a_request_the_web_server_cannot_parse_keeps_its_own_refusal(tmp_path, clock):
+    answers = []
+
+    def use(port):
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+            connection.sendall(b"GET / HTTP/1.1\r\nHost: h\r\nContent-Length: x\r\n\r\n")
+            answer = b""
+            while chunk := connection.recv(65536):
+                answer += chunk
+        answers.append(answer)
+
+    _lines, result, _port = run_served(tmp_path, clock,
+                                       environ(tmp_path, PENGUIN_FRONT_THREADS="2"), use)
+    assert result == [0] and answers[0].startswith(b"HTTP/1.1 400 Bad Request")
+
+
+def test_the_web_server_holds_a_body_bound_and_a_connection_limit_set_on_purpose(
+        tmp_path, clock):
+    from penguin_front import parts, server as served_module
+
+    def use(_port, server):
+        assert server.adj.max_request_body_size == parts.MAX_PART_BYTES + 1
+        assert server.adj.connection_limit == served_module.CONNECTION_LIMIT == 400
+
+    _lines, result, _port = run_served(tmp_path, clock,
+                                       environ(tmp_path, PENGUIN_FRONT_THREADS="2"), use,
+                                       with_server=True)
+    assert result == [0]
+
+
 @pytest.fixture
 def served(tmp_path, clock):
     """The application, with a planted `GET /t/x`, served by waitress on a port the system

@@ -7,13 +7,20 @@ deploy) ends the serving, writes the `stop` line, and writes what the log has ga
 Finishing work in flight when asked to stop is phase 3's (README-details.md, "Stopping").
 """
 
+import json
 import signal
 import threading
 
 import waitress
 from waitress import wasyncore
+from waitress.channel import HTTPChannel
+from waitress.task import ErrorTask
+from waitress.utilities import RequestEntityTooLarge
 
-from .app import EXTENSION, create_app
+from . import parts, slices
+from .app import EXTENSION, VERSION_HEADER, create_app
+from .errors import error_report
+from .parts import MAX_PART_BYTES
 from .buckets import FolderBucket
 from .clock import RealClock
 from .every import Every
@@ -21,6 +28,18 @@ from .load import LOAD_LINE_S, Load
 from .log import Log, line_text, utc_milliseconds
 from .settings import Settings, SettingError
 from .version import version_at
+
+#: The largest body the web server reads for any request, before the front server's code
+#: sees it: the largest any request may hold, a part (`parts.MAX_PART_BYTES`), so every
+#: request's own limit is still met by its own refusal. Waitress refuses a body of this
+#: many bytes or more, so the setting is one more.
+MAX_BODY_BYTES = MAX_PART_BYTES
+#: The most connections the web server holds open at once (*proposed*): four times the
+#: threads of the default, since an idle connection costs no thread and each user may hold
+#: four progress streams, and well under a process's usual 1,024 open files. Past it the
+#: web server accepts no more until one closes, so a client holding many idle connections
+#: open can still stop it accepting more: limits on one client belong to the host (phase 3).
+CONNECTION_LIMIT = 400
 
 #: The longest a stop waits for the sliced files being stored to be stored (*proposed*), or
 #: the stop's own bound (`PENGUIN_FRONT_STOP_S`) when that is shorter: a 50 MB file takes
@@ -52,7 +71,11 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None):
         print(f"penguin_front serve: {exc}", file=stderr, flush=True)
         return 2
     server = waitress.create_server(app, host=args.host, port=args.port,
-                                    threads=settings.threads, ident="")
+                                    threads=settings.threads, ident="",
+                                    max_request_body_size=MAX_BODY_BYTES + 1,
+                                    connection_limit=CONNECTION_LIMIT)
+    server.channel_class = _channel_refusing_large_bodies(
+        log, app.extensions[EXTENSION]["version"])
     # Each following of a slice job runs on a thread of its own, counted among the
     # `threads`: while n slice jobs are followed, the web server serves with n fewer (at
     # least one), so the front server holds one set of threads to size and to watch.
@@ -124,6 +147,50 @@ def _end(follower, ctx, server, log, settings):
     server.task_dispatcher.shutdown()
     log.write("stop")
     log.stop()
+
+
+def large_body_refusal(method, path, length):
+    """(status, report) for a request whose body is `MAX_BODY_BYTES` or more, refused before
+    it is read: what the request's own check would answer for a body over its limit, so a
+    caller sees the same refusal at any size; `front.bad_request` for any other request."""
+    if (method, path) == ("POST", "/api/parts"):
+        return 413, parts.over_size(length)
+    if (method, path) == ("POST", "/api/slices"):
+        return 413, slices.over_size(f"plate configuration Content-Length {length:,} bytes, "
+                                     f"cap {slices.MAX_PLATE_CONFIGURATION_BYTES:,}")
+    return 400, error_report("front.bad_request",
+                             f"a body of {length:,} bytes or more, over the "
+                             f"{MAX_BODY_BYTES:,} any request may hold; it was not read")
+
+
+def _channel_refusing_large_bodies(log, version):
+    """The web server's connection, whose refusal of a body too large to read is an error
+    report with the front server's headers and its `error` line, not the web server's plain
+    text; every other refusal of the web server's is its own, as before."""
+
+    class RefusingTask(ErrorTask):
+        def execute(self):
+            error = self.request.error
+            if not isinstance(error, RequestEntityTooLarge):
+                return super().execute()
+            method, path = self.request.command, self.request.path
+            length = max(self.request.content_length, self.request.body_bytes_received)
+            status, report = large_body_refusal(method, path, length)
+            body = json.dumps(report).encode()
+            self.status = f"{status} {'Request Entity Too Large' if status == 413 else 'Bad Request'}"
+            self.response_headers.extend([("Content-Type", "application/json"),
+                                          (VERSION_HEADER, version),
+                                          ("Cache-Control", "no-store")])
+            self.set_close_on_finish()
+            self.content_length = len(body)
+            self.write(body)
+            log.write("error", code=report["code"], status=status, method=method,
+                      path=path[:200], detail=report.get("detail"))
+
+    class Channel(HTTPChannel):
+        error_task_class = RefusingTask
+
+    return Channel
 
 
 def _nothing(_server):

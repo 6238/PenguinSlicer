@@ -880,10 +880,10 @@ units, for two hours after its last use. The front server keeps no copy.
 - **A repeat.** The same bytes under the same units answer the same record and count as a
   use; nothing more is needed of the front server.
 - **How fast.** Uploads are limited for each signed-in user; past the limit, `429`
-  `front.too_many_requests` with `Retry-After`, a quiet retry. The figure is the builder's
-  (*proposed*: 120 uploads a minute for each user, `PART_UPLOADS_PER_MINUTE`, enough for a
-  part set of 25 parts uploaded again after a restart of the slice service with room to
-  spare).
+  `front.too_many_requests` with `Retry-After`, a quiet retry. The figure, the builder's,
+  is settled at 120 uploads a minute for each user (`PART_UPLOADS_PER_MINUTE`), enough for
+  a part set of 25 parts uploaded again after a restart of the slice service with room to
+  spare.
 
 **As built** (`penguin_front.parts`, `penguin_front.ratelimit.RateLimit`): the checks run in
 this order: signed in; the current group; `Content-Length` (none is `400`
@@ -973,8 +973,8 @@ turn or runs in the slice container.
 - **No cancel.** A slice cannot be cancelled by hand; the front server offers no request for
   it. A user who no longer wants a slice changes the plate or leaves it to finish.
 - **How fast.** Submissions are limited for each signed-in user; past the limit, `429`
-  `front.too_many_requests` with `Retry-After`. The figure is the builder's (*proposed*: 30
-  a minute for each user, `SUBMISSIONS_PER_MINUTE`).
+  `front.too_many_requests` with `Retry-After`. The figure, the builder's, is settled at 30
+  a minute for each user (`SUBMISSIONS_PER_MINUTE`).
 
 Once accepted, the front server [follows](#following-slice-jobs-and-storing-sliced-files)
 the slice job.
@@ -1452,8 +1452,8 @@ The front server enforces it itself, in three ways:
 - **It refuses a sliced file that is due** with `front.sliced_file_expired`, and deletes it
   (the file; the record turns `expired`).
 - **It sweeps.** At a regular interval it deletes every sliced file that is due, so a file
-  nobody asks for again is still gone on time. The interval is the builder's (*proposed*:
-  ten minutes, `SWEEP_INTERVAL_S` 600); it bounds only how long past its due time an
+  nobody asks for again is still gone on time. The interval, the builder's, is settled at
+  ten minutes (`SWEEP_INTERVAL_S` 600); it bounds only how long past its due time an
   unasked-for file can exist, since a file somebody asks for is refused exactly on time.
   The sweep lists `sliced/` through [the bucket interface](#the-bucket-interface) and reads
   the records; it also deletes records `expired` for longer than `EXPIRED_RECORD_KEPT_S`
@@ -2588,9 +2588,14 @@ of time is checked by a test with a fake clock.
 | Log files in the log bucket | Ninety days | A problem reported weeks later | The design's choice | An R2 lifecycle rule |
 | Gathering the log | About once a minute | Lines lost in a crash | The design's choice | `LOG_FLUSH_S` |
 | The page's reports about itself | A few a minute from one page (*proposed*: six) | The log not filling from one page | The design's choice | `REPORTS_PER_PAGE_PER_MINUTE` |
-| Uploads of parts by one user | The builder's (*proposed*: 120 a minute) | The slice service's checks | The builder's | `PART_UPLOADS_PER_MINUTE` |
-| Submissions by one user | The builder's (*proposed*: 30 a minute) | The slice service's places | The builder's | `SUBMISSIONS_PER_MINUTE` |
-| The sweep | The builder's (*proposed*: ten minutes) | How long an unasked-for file outlives its two hours | The builder's | `SWEEP_INTERVAL_S` |
+| Uploads of parts by one user | 120 a minute | The slice service's checks | The builder's, settled | `PART_UPLOADS_PER_MINUTE` |
+| Submissions by one user | 30 a minute | The slice service's places | The builder's, settled | `SUBMISSIONS_PER_MINUTE` |
+| The sweep | Every ten minutes, and at each start | How long an unasked-for file outlives its two hours | The builder's, settled | `SWEEP_INTERVAL_S` |
+| A `lost` record kept | Two hours after the loss | Asking about it answering unknown, so the page slices again | The builder's | `LOST_RECORD_KEPT_S` |
+| An abandoned write removed | Ten minutes after it was last written, at the next sweep | Nothing of a sliced file outliving a stop | The builder's | `ABANDONED_WRITE_S` |
+| A stop waiting for storings | At most 10 s, or `PENGUIN_FRONT_STOP_S` if shorter | A sliced file being stored not cut short | The builder's | `FINISH_STORING_S` |
+| Any request's body | Under 7,500,085 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, else `400` `front.bad_request`) | The disk and time the web server spends on a body: waitress's default is 1 GiB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
+| Connections held open at once | 400 | The process's open files | The builder's: four times the default threads | `CONNECTION_LIMIT` (waitress's `connection_limit`) |
 
 The relay's limits (the held wait of 55 seconds, offers of pairing codes, wrong codes, the
 rate of status requests and sends) are printer delivery's

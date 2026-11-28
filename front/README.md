@@ -1138,6 +1138,11 @@ the page keeps retrying is in
 | Log lines in the log bucket | Ninety days | A problem reported weeks later | The design's choice | Set at R2 |
 | Gathering the log | About once a minute | Lines lost in a crash | The design's choice | |
 | The page's reports about itself | Six a minute from one page, at most 16 KB each | The log not filling from one page | The design's choice; the figures are the builder's | A test that reports faster than the limit, and one that sends too large a report |
+| Parts one user may upload | 120 a minute | The slice service's part store and checks | The builder's: a set of 25 parts uploaded again after a restart, with room to spare | A test past the limit |
+| Plate configurations one user may submit | 30 a minute | The slice service's queue | The builder's | A test past the limit |
+| The sweep of expired sliced files | Every ten minutes, and at each start | How long past its two hours a sliced file nobody asks for can exist | The builder's | |
+| Any request's body | At most 7.5 MB, the size of the largest part, refused before it is read | The front server's disk and time: without it, anyone could make it take in up to a gigabyte for each request before any check | The builder's, from the part's limit | A test that states a gigabyte and sends none of it |
+| Connections held open at once | 400 | The process's open files | The builder's: four times the threads | |
 
 A sentence more on each row that needs one.
 
@@ -1153,10 +1158,15 @@ answer, nor for the time between a slice ending and the page being told it is fi
 nor for a fetch of a sliced file by a browser or a daemon. A target is set from what
 the first slices on the hosted service show.
 
-**The builder settles three figures:** how fast one user may upload parts, how fast one
-user may submit plate configurations, and how often the sweep of expired sliced files
-runs. The sweep's interval bounds only how long past its two hours a sliced file nobody
-asks for can exist; a file somebody does ask for is refused exactly on time. The limits
+**The sweep's interval** bounds only how long past its two hours a sliced file nobody
+asks for can exist; a file somebody does ask for is refused exactly on time.
+
+**Connections held open at once** are not threads: an idle connection costs none. Past
+400 the front server accepts no more until one closes, so a client that opens hundreds of
+idle connections can still keep others out for a while. A limit on what one client may
+open belongs in front of the service, at the host, and is phase 3's to set.
+
+**The limits** on how fast one user may upload or submit count each signed-in user. The limits
 on how fast one user or one daemon may send the relay requests, from phase 5, are
 printer delivery's
 ([its guide](../delivery/README.md#the-rate-limits-of-phase-5)).
