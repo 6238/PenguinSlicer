@@ -1,0 +1,261 @@
+# Record: delivery-2-relay-and-calls
+
+Batch delivery-2-relay-and-calls, built on Sat 2026-11-28, branch
+`printer/delivery-2-relay-and-calls`. It builds items 2 and 3 of the phase 5 list in
+[printer delivery's details](../../../../delivery/README-details.md#by-phase):
+
+2. the relay as the contract's `Relay` of
+   [the relay and its caller](../../../../contracts/relay-caller.md), with the store, the
+   sliced files, the clock, the log and the secret keys its caller supplies, `daemon_app`,
+   `start`, `stop` and `tick`, and the delivery job's record in the store;
+3. the calls for the page's printer requests, each answering the bodies of
+   [the page's contract](../../../../contracts/wizard-front-server.md#the-printer-from-phase-5),
+   checked against its example files.
+
+What was built is described in the details file under
+[The contract's Relay](../../../../delivery/README-details.md#the-contracts-relay), and in
+plain words in [the guide](../../../../delivery/README.md#in-phase-5-records-in-a-store-the-front-server-supplies).
+The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_app.py`,
+`records.py`, `contract.py`, `store.py`, `testing.py`) and its tests in
+`delivery/relay/tests/test_relay_service.py` on the fakes of
+`delivery/relay/tests/service_fakes.py`. The fast suite went from 1,209 tests to 1,355.
+
+## Decisions made
+
+1. **The engine as built is the `Relay`'s working memory.** The documents say what the
+   `Relay` must do, not how. Chosen: `PrinterRelay` and `Delivery` keep the snapshots, the
+   job slots and the reports as before, keyed by daemon id through a new `key=` argument
+   (`create_app` still keys by pairing code), and the `Relay` adds the records, the page's
+   answers and the log around them. Reason: the engine's rules (the start gate, the hold,
+   staleness, the endings) are tested by some 1,200 tests and the property tests; a rewrite
+   would lose that. To overrule: a new engine for the `Relay`, with the tests of the code as
+   built moved onto it.
+2. **`create_app` and its routes for pages are kept as built, not rebuilt on the new
+   calls.** The details' item 3 said they are "kept only for the stand-in caller of Try it
+   on one machine, rebuilt on the new calls, and for the tests". Chosen: kept as they are;
+   see Not done. Reason: rebuilding them moves several hundred tests, the together run and
+   the simulator suite onto a pairing the daemon's side (item 4) does not yet make. To
+   overrule: rebuild `create_app` on `Relay` once item 4 gives the daemon its id.
+3. **The as-built caller's `SlicedFile` is renamed `CallerFile`.** The contract fixes
+   `from penguin_delivery_relay import SlicedFile` as its own six-field object; two
+   different things may not share a name. To overrule: another name for the old one.
+4. **The relay's half of pairing is built now** (part of item 4), because `pair`'s four
+   answers and the printer object's `pairing` cannot be made without it: offers kept in
+   memory, the paired-printer record written at the typing, the token collected at the next
+   offer, and a record not collected within fifteen minutes removed by `tick`. The daemon's
+   half is left to item 4. To overrule: nothing; item 4 builds on it.
+5. **An offer counts as made now for 90 seconds** (`RelaySettings.offer_fresh_s`). The
+   documents say "a daemon is offering the code now" and that a daemon offers every thirty
+   seconds, and are silent on how long one offer lasts. Three rounds lets one lost offer
+   pass. To overrule: the field.
+6. **A daemon that offers no daemon id gets one made from its code**
+   (`d` and the first sixteen hexadecimal digits of a SHA-256 of the code). The daemon as
+   built sends only its code; the contract's record needs a daemon id. Its code lasts, so
+   the id is the same at every offer. To overrule: refuse offers without a daemon id once
+   item 4's daemon is the only one.
+7. **A printer that sends no name is named `Bambu Lab <model>`, or `Bambu Lab printer`
+   with no model.** The contract says a printer with no name is named by its model ("Bambu
+   Lab H2S") and is silent on neither. To overrule: one constant, `UNNAMED_PRINTER`.
+8. **A code whose token was collected is remembered as used, in memory, and its offer
+   ignored after.** The contract says a used code is wrong; an as-built daemon whose token
+   is lost offers its lasting code again, which would make the used code typeable again.
+   Memory only, since the documents keep nothing about offers in the store. To overrule:
+   drop `_used`; item 4's daemon makes a new code anyway.
+9. **The printer object's `daemon` is `null` until the daemon collects its token.** The
+   contract says `null` "while the relay has heard nothing from the daemon since the front
+   server started", and its example of a fresh pairing (`printer-paired.json`) shows `null`
+   although the daemon has offered. Chosen: the offers before collection are a stranger's;
+   the collecting offer and every request with the token count. To overrule: count offers,
+   and change the example.
+10. **The token is `{"daemon", "group"}` signed with salt `penguinslicer-daemon-token`.**
+    The details say the token names the daemon and its group, and fix no form. A token of
+    the code as built does not verify, so such a daemon is told `repair` and offers its
+    code again. To overrule: another payload in `Relay.issue_token` and `read_token`.
+11. **`403 {"error": "unpaired"}` is built** for a token that verifies while its group's
+    record does not name the daemon, as the details proposed. The daemon as built reads it
+    as a failure and tries again after its wait; its own message is item 5's. To overrule:
+    answer `401 repair`.
+12. **The download address is `/printer/download/<delivery>/<download>`.** The details keep
+    "the token in the path" and put its unguessable part in the record. With the delivery
+    id in the path, a fetch after a restart finds its record (by listing
+    `printer/deliveries/`) before the daemon's next sync loads the group. The id is no
+    secret; the 32 digits remain the whole authority. To overrule: `/printer/download/<download>`
+    with an index of downloads read from every group's records at start.
+13. **A send holds the printer's slot unpublished while its record is written.** The
+    contract says a send that raises `StoreUnavailable` creates no delivery job, and the
+    relay may hold none of its locks while it calls the store. Chosen: `claim_job(published=False)`
+    reserves the slot (so two sends cannot both win), the record is written with
+    `if_absent`, then `publish_job` lets the daemon have it; a failed write takes it back
+    with `forget_job`. To overrule: hold a lock for each group across the write.
+14. **Which moments are written before their answer.** The contract says every moment that
+    must outlast a restart is written before it is answered. Chosen: the send, the cancel
+    (`cancel_asked_at`, before the engine is told) and the gate's yes are written first and
+    refuse on a failing store; `collected_at`, `start_sent_at` and the end are written when
+    the engine moves, before the request is answered, and one the store refuses is written
+    again at each `tick`. Reason: those three come from a daemon's report or the printer,
+    which cannot be refused or rolled back. See Targets missed. To overrule: refuse a
+    daemon's request whose moment could not be written (the daemon then repeats it).
+15. **Two writers of one record are kept apart by the store's marker.** `_update` writes
+    with `if_marker` on the marker last read; on `ConditionFailed` it reads the record
+    again and works the change out again, up to three times, then raises
+    `StoreUnavailable`. This is what makes two processes at the gate give one yes. To
+    overrule: the count of attempts.
+16. **A group's id that is not plain is hashed in a record's name.** The contract writes
+    `printer/paired/<group>.json` and limits names to letters, digits, `-`, `_`, `.` and
+    `/`. Chosen: an id of letters, digits, `-` and `_` (at most 200) is used as it is,
+    any other as `g` and its SHA-256, so that no id can name a path outside its folder;
+    the record holds the id as given. To overrule: `records.group_part`.
+17. **`store_tests` is a dict of name to a function of one new empty store.** The contract
+    names `penguin_delivery_relay.testing.store_tests` and not its form. A dict lets a
+    caller parametrize pytest over the names. Every name used begins `printer/`. To
+    overrule: a class to subclass.
+18. **`FolderStore` keeps its conditions with one lock of its own.** The contract says it
+    "meets the same rules". Its writes are whole (a file beside it and a rename); its
+    conditions hold within one process only. To overrule: a lock file, if a test ever runs
+    two processes on one folder.
+19. **The words of the limits.** The contract's examples give the sentences of three
+    limits; the fourth (sends, cancels, stop-followings and unpairings) has none. Chosen:
+    "Too many sends and other changes to the printer.", with the detail "10 sends, cancels,
+    stop-followings and unpairings from this user in the last minute, the limit; retry
+    after N s". To overrule: one string in `service.py`.
+20. **Wrong codes are counted on a wrong answer only, and looked at before each `pair`.**
+    The contract's `429` comes "when the user's tenth wrong code this minute has been
+    answered". Chosen: `RateLimiter.blocked` (new, counts nothing) is asked first, so that
+    once ten wrong codes are answered even the right code waits out the minute. To
+    overrule: let a right code through while blocked.
+21. **A refusal of a send carries no `where`.** The code as built gives the send's refusals
+    `where: {"stage": "send"}`; the contract's busy example has none (its record's decision
+    44). Chosen: the `Relay` drops that `where`; the routes as built keep it. To overrule:
+    drop the stage from `CODES` and change the tests as built.
+22. **A failed print's final report keeps the figures of the report that failed it.** The
+    contract's `last_print.layer` is "the last layer the printer reported for it", and its
+    example has layer 51 from the failing report; as built the engine kept the figures of
+    the report before. Chosen: `print_report` stores the figures of an `error` report
+    before it fails the job. To overrule: one line in `deliveries.py`.
+23. **The codes' sentences and the stage labels lose "student", "mentor" and "team" now.**
+    That is item 16, but this batch's calls hand those sentences to a page, and the rule of
+    the work forbids them there. Chosen: "an administrator" for "a mentor", "who" or "this
+    group" for "team"; the two stage labels the contract fixes in other words
+    (`waiting_for_daemon`, `downloading`) are now the contract's. The rest of each sentence
+    is item 16's. To overrule: revert `errors.py` and the two labels.
+24. **`stopped_following` and `given_up` are told apart by who ended it.** Both are the
+    engine's `delivery.outcome_unknown`. Chosen: an end made by the sender's
+    `stop_following` call is `stopped_following`; every other (the day without word, a
+    printer's record gone) is `given_up`. To overrule: carry the reason in the engine.
+25. **A token under the previous key is accepted.** That is half of item 11; renewing it is
+    not built. `previous_key_daemons` reads every paired-printer record at each call. To
+    overrule: nothing; item 11 adds the renewal.
+26. **A repeated cancel of a marked delivery job makes no new report.** The engine as built
+    emitted a new report at each cancel. Chosen: the `Relay` answers `202` with the report
+    unchanged, so that the repeat "answers as the first". To overrule: call the engine again.
+27. **A final report whose `sliced_file_kept` cannot be reckoned is no report.** The
+    contract says every final report carries it. Chosen: when `sliced_files.expiry`
+    raises, the listener is told `None` (the stream closes and the page reopens it), with a
+    `listener_closed` line. To overrule: send the report with `null`.
+28. **`stop()` fails when the relay's thread has not ended within 10 s** (`RuntimeError`).
+    The contract says `stop` returns once all is done; the earlier batch's rule is that a
+    ceiling fails rather than carries on. To overrule: carry on and write a line.
+29. **The relay may be made any number of times in one process.** The contract says "it may
+    be made once in a process"; the front server's builder read it as "needs to be made only
+    once" and makes one for each application. Chosen: no check. To overrule: refuse a second.
+30. **The tests compare answers to the example files whole where the examples' story can be
+    played, and by shape elsewhere** (`same_shape`: the same keys at every level, the same
+    kind of each value that is not null). Ids are random and several sentences are item
+    16's, so a whole comparison is not possible for every file. To overrule: give the relay
+    a seeded random source for ids.
+31. **The tests use a daemon id of sixteen digits where the examples have fifteen.** The
+    examples' `d3f8a61c09b27e45` has fifteen hexadecimal digits; the contract says sixteen,
+    and the contract wins. See For the other builders.
+
+## For the other builders
+
+- **The examples' daemon id is one digit short.** `d3f8a61c09b27e45`, in
+  `contracts/examples/relay-caller/*.json` and `printer-already-paired.json`, has fifteen
+  hexadecimal digits; the contract says `d` and sixteen. The real relay refuses fifteen.
+  The contract's examples want a sixteen-digit id (this batch kept to `delivery/` and did
+  not change them).
+- **`relay.daemon_app` is a Flask application**, callable as WSGI; a test can use
+  `relay.daemon_app.test_client()`. It answers JSON for every path under `/printer/`,
+  including `404 {"error": "not found"}` for an unknown one.
+- **`penguin_delivery_relay.testing.store_tests`** is a dict: run
+  `store_tests[name](new_empty_store)` for each name. Every name begins `printer/tests/` or
+  `printer/elsewhere/`. Two of the tests write from eight threads at once.
+- **The `429` of a send, a cancel, a stop-following and an unpairing** has the message "Too
+  many sends and other changes to the printer." (no example file holds it yet).
+- **A listener may be called during `subscribe`**, before it returns, with a report made
+  between the first report and the subscription; and it is called with `None` when the
+  relay cannot reckon `sliced_file_kept` for a final report.
+- **`pair` normalises a code that is an int** as the code as built does; the front server's
+  `400` for a code that is not a string comes first.
+- **The printer object's `daemon` is `null` while `pairing` is `awaiting_daemon`.**
+- **`stop()` may raise `RuntimeError`** when the relay's thread has not ended within 10 s.
+
+## Targets missed
+
+1. **The tests were mostly not written first.** The code of this batch was written before
+   most of its tests; the tests were then run against it and passed. Each was not seen to
+   fail before its code existed. Instead four changed checks were broken by hand and each
+   was caught: the start gate's check of another process's yes (two tests fail), the
+   `silent_at_least` of a restart (one) and the sender's check in `_own` (one). Nine tests
+   did fail at their first run, against the code as it then was (the example's `daemon`
+   field, the used code, the body limit, the failed layer), and the code was changed.
+2. **A print goes quiet after 20 seconds, not the contract's 40.** `current.stale` and a
+   report's `stale` come from the engine's `STALE_AFTER_SECONDS`, which item 7 changes.
+3. **Three moments may be answered before the store has taken them.** `collected_at`,
+   `start_sent_at` and a delivery job's end come from a daemon's report or the printer;
+   when the store refuses the write, the request is answered and the write is tried again
+   at each `tick` (every 5 s). A restart in that window loses the moment: a job collected
+   is restored as waiting (handed out again at the next sync, or failed as not collected
+   once three minutes from its send have passed), one whose start command
+   went is restored as started but not sent, and one that ended is followed again until the
+   printer's next report ends it. The contract asks for each to be written before its
+   answer.
+4. **Several sentences differ from the example files.** The busy refusal names the file
+   with its extension ("…-1625.gcode.3mf" where the example has "…-1625"), and
+   `delivery.outcome_unknown` says "the printer service" where the example says
+   "PenguinSlicer". Those answers are checked in shape only; the words are item 16's.
+5. **What the relay knows of used codes and of other groups' codes is one process's.** A
+   used code is remembered in memory only, and the index of the hashes in other groups'
+   records is read once and then kept by the relay's own writes. After a restart a daemon
+   as built, whose code lasts, can offer its used code again, and a user can type it again
+   for an unpaired group. Item 4's daemon, which makes a new code every fifteen minutes,
+   closes this.
+6. **A code's fifteen minutes are not counted by the relay.** An offer lasts 90 s after its
+   last repeat, however long ago the code was first shown.
+7. **An idle daemon still syncs every five seconds**, about twelve requests a minute where
+   the design wants about one: the held wait is item 7.
+8. **Branch coverage of the new modules is below the rest of the relay's**: `service.py`
+   90 %, `daemon_app.py` 84 %, `store.py` and `records.py` 89 %, against 97 % to 100 % for
+   the modules as built; `relay.py` fell to 97 % with its new methods. The paths left are
+   mostly store failures inside a store failure, the rate limits of the daemon's routes and
+   the relay's own `500`.
+9. **`FolderStore`'s conditions hold within one process only** (decision 18).
+
+## Not done
+
+1. **`create_app`'s routes for pages are not rebuilt on the new calls** (decision 2). The
+   stand-in caller of Try it on one machine, the together run and the suite against the
+   simulated printer still drive the relay as built, keyed by pairing code; none of them
+   runs the contract's `Relay`. Rebuilding them needs item 4's daemon (its daemon id), and
+   moves several hundred tests.
+2. **The rest of items 4 to 17**, as
+   [What the contract's Relay leaves to the later items](../../../../delivery/README-details.md#what-the-contracts-relay-leaves-to-the-later-items)
+   lists: the daemon's half of pairing and its unpaired message; the held wait, the
+   rhythms and staleness at 40 s; writing and clearing `silent_since`; renewing a token
+   under the previous key and its log line; refusing old daemons; daemon telemetry; the
+   rest of the words; the session at the H2S.
+3. **No test runs the real relay inside the front server.** That is the front server's own
+   item 10.
+4. **`RelaySettings` has no fields for daemon telemetry** (item 15 adds them).
+
+## For the owner to look at
+
+- The whole change: `git -C /repos/popcornpenguins/penguin-slicer/.worktrees/delivery diff origin/main --stat`.
+- The new section of the details file,
+  [The contract's Relay](../../../../delivery/README-details.md#the-contracts-relay), and
+  the guide's [In phase 5: records in a store the front server supplies](../../../../delivery/README.md#in-phase-5-records-in-a-store-the-front-server-supplies)
+  and [What is built and what is not](../../../../delivery/README.md#what-is-built-and-what-is-not).
+- The words changed in the codes' sentences (decision 23):
+  `git -C /repos/popcornpenguins/penguin-slicer/.worktrees/delivery diff origin/main -- delivery/relay/penguin_delivery_relay/errors.py`.
+- The tests: `make -C delivery test`, and the new file alone with
+  `delivery/.venv/bin/pytest -q delivery/relay/tests/test_relay_service.py`.
