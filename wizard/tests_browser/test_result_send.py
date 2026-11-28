@@ -15,7 +15,8 @@ import json
 from tests_browser.conftest import Wizard
 from tests_browser.fake_front_server import SLICED, error_report, example, progress_event, stream, version_event
 from tests_browser.test_parts_step import no_sideways_scroll
-from tests_browser.test_preview_step import PARTS, open_preview, running, submissions
+from tests_browser.test_preview_step import (PARTS, no_sideways_scroll_reading_and_drawn, open_preview, running,
+                                             submissions, until_drawn)
 
 JOB = "3f9a1c2b"
 EVENTS = f"/api/slices/{JOB}/events"
@@ -35,15 +36,6 @@ def sliced_stream(server, **details):
     server.script("GET", EVENTS, stream(version_event(server.version), progress_event(done(**details))))
 
 
-def until_drawn(w):
-    """Moves the page's clock a frame at a time until the layer preview has drawn its first layer."""
-    for _ in range(400):
-        if w.run("return !document.getElementById('btn-layer-up').disabled;"):
-            return
-        w.page.clock.run_for(50)
-    raise AssertionError("the layer preview never drew its first layer")
-
-
 def test_the_result_shows_the_figures_and_the_layer_preview_with_its_readout_and_buttons(page, front_server):
     w = open_preview(page, front_server)
     w.until("return wizard.slicing.model().kind === 'done';")
@@ -54,7 +46,12 @@ def test_the_result_shows_the_figures_and_the_layer_preview_with_its_readout_and
     assert [t.split("\n")[-1] for t in w.page.locator("#preview-stats .stat").all_inner_texts()] == ["Print time", "Filament"]
     assert w.page.locator("#preview-stats .stat-line").inner_text() == "3 instances · 200 layers · sliced in 0:52"
     assert not w.page.locator(".result-warnings").is_visible()
+    # while the file is read the view shows its own light background, never an opaque black canvas
+    canvas_seen = "return getComputedStyle(document.querySelector('#viewer-container canvas')).visibility;"
+    assert w.run(canvas_seen) == "hidden"
+    assert w.page.evaluate("getComputedStyle(document.getElementById('viewer-container')).backgroundColor") == "rgb(242, 244, 247)"
     until_drawn(w)
+    assert w.run(canvas_seen) == "visible"
     assert [p for (m, p, _) in front_server.bodies if p.startswith(FILE)] == [FILE]
     assert w.page.locator("#layer-slider").is_visible()
     readout = w.page.locator("#layer-readout")
@@ -117,18 +114,22 @@ def test_the_readout_stays_one_line_at_320_px_with_the_longest_figures(page, fro
     w = open_preview(page, front_server)
     w.until("return wizard.slicing.model().kind === 'done';")
     until_drawn(w)
-    for text in ("132 / 132 · 31.7 mm", "4250 / 4250 · 339.9 mm"):
-        lines = w.page.evaluate("""t => {
+    # the figures once drawn, and the words while the file is read (longer than any figure), each
+    # whole on one line beside Reset view and the "?"
+    for text, busy in (("132 / 132 · 31.7 mm", "false"), ("4250 / 4250 · 339.9 mm", "false"),
+                       ("Reading the sliced file", "true"), ("Reading the sliced file: 100%", "true")):
+        lines = w.page.evaluate("""([t, busy]) => {
             const r = document.getElementById('layer-readout');
             r.textContent = t;
+            r.setAttribute('aria-busy', busy);
             const row = document.querySelector('.layer-row');
             const range = document.createRange();
             range.selectNodeContents(r);
             const lines = new Set([...range.getClientRects()].map((b) => Math.round(b.top)));
             const right = Math.max(...[...row.children].filter((c) => c.offsetParent !== null).map((c) => c.getBoundingClientRect().right));
-            return {lines: lines.size, beyond: right > row.getBoundingClientRect().right + 0.5};
-        }""", text)
-        assert lines == {"lines": 1, "beyond": False}, text
+            return {lines: lines.size, beyond: right > row.getBoundingClientRect().right + 0.5, cut: r.scrollWidth > r.clientWidth};
+        }""", [text, busy])
+        assert lines == {"lines": 1, "beyond": False, "cut": False}, text
     assert no_sideways_scroll(page) == []
 
 
@@ -196,7 +197,7 @@ def test_the_expired_message_replaces_the_result_at_its_moment_and_slice_again_s
     sent = submissions(front_server)
     assert len(sent) == 2
     assert sent[0]["submission_id"] != sent[1]["submission_id"]
-    assert no_sideways_scroll(page) == []
+    assert no_sideways_scroll_reading_and_drawn(w) == {"reading": [], "drawn": []}
 
 
 def open_send(page, server, **details):

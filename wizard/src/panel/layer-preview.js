@@ -49,6 +49,9 @@ export function createLayerPreview(element, {
   canvas.className = 'gl-canvas';
   canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', 'The layer preview of the sliced plate');
+  // An opaque canvas is black until its first frame: it stays out of sight until then, so that the
+  // view shows its own light background (the mockup's --canvas-bg) while the sliced file is read.
+  canvas.style.visibility = 'hidden';
   element.prepend(canvas);
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false });
 
@@ -119,6 +122,7 @@ export function createLayerPreview(element, {
         return;
       }
       stats.frame(frames.now(), moving);
+      canvas.style.visibility = '';
     }
     complete = r.complete;
     more = Boolean(r.again);

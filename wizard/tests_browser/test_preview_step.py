@@ -40,6 +40,25 @@ def open_preview(page, server, width=320):
     return w
 
 
+def until_drawn(w):
+    """Moves the page's clock a frame at a time until the layer preview has drawn its first layer."""
+    for _ in range(400):
+        if w.run("return !document.getElementById('btn-layer-up').disabled;"):
+            return
+        w.page.clock.run_for(50)
+    raise AssertionError("the layer preview never drew its first layer")
+
+
+def no_sideways_scroll_reading_and_drawn(w):
+    """No sideways scroll in both states of a sliced plate's result, each reached on purpose: while
+    the layer preview reads the sliced file (it stays so until the clock moves a frame) and once its
+    first layer is drawn. Returns what reaches past the panel in each."""
+    w.until("return document.getElementById('layer-readout').getAttribute('aria-busy') === 'true';")
+    reading = no_sideways_scroll(w.page)
+    until_drawn(w)
+    return {"reading": reading, "drawn": no_sideways_scroll(w.page)}
+
+
 def submissions(server):
     return [json.loads(body) for (method, path, body) in server.bodies if method == "POST" and path == "/api/slices"]
 
@@ -130,7 +149,7 @@ def test_no_room_to_wait_is_an_amber_message_with_slice_again(page, front_server
     box.locator("button").click()
     w.until("return wizard.slicing.model().kind === 'done';")
     assert len(submissions(front_server)) == 2
-    assert no_sideways_scroll(page) == []
+    assert no_sideways_scroll_reading_and_drawn(w) == {"reading": [], "drawn": []}
 
 
 def test_a_failed_slice_is_a_red_message_with_its_buttons_and_orcas_sentence_under_details(page, front_server):
