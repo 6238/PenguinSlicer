@@ -20,7 +20,12 @@ worker's reading of a part and its picture ([The geometry, in a worker](#the-geo
 [The Preview step](#the-preview-step) with [the layer preview](#the-layer-preview);
 [The Send step](#the-send-step) in its phase 2 form; [When a user comes back](#when-a-user-comes-back)
 but for the printer's row; and [Reloading for a new version](#reloading-for-a-new-version):
-every item of phase 2 in [By phase](#by-phase) but item 19, which needs a second release.
+every item of phase 2 in [By phase](#by-phase) but item 19, which needs a second release. Of
+phase 5, items 1 to 3 are built: the fake front servers' printer requests, following a delivery
+job ([Progress streams](#progress-streams), the exception for the printer's polling in
+[Retrying](#retrying)) and [The printer-status icon](#the-printer-status-icon) with the printer
+details, each as its "As built" paragraph under [The printer, from phase 5](#the-printer-from-phase-5)
+says.
 Everything else here is the design to build in later phases: every screen, state and message of the guide, in
 the builder's terms, with the names the guide leaves out (requests, fields, error codes,
 constants, stored records, tests), the figures, the tests each part needs, and an order in
@@ -154,9 +159,9 @@ file leans on:
 ## Constants
 
 Every figure the page is held to, in one place, read through the fake clock where it is a
-time. Most are names in the page's code. Of the rest, `DETAILS_OPEN_MS`, `DETAILS_CLOSE_MS`,
-`PRINTER_POLL_S`, `LAST_PRINT_NOTE_H`, `STALE_S` and `OFFLINE_S` belong to phase 5 and are not in
-the code yet; `MAX_SLICED_FILE_MB`, `FPS_GRAPHICS_CARD`, `FIRST_LAYER_S` and `POINTER_LINE_PX` are
+time. Most are names in the page's code. Of the rest, `STALE_S` and `OFFLINE_S` are printer
+delivery's figures, which the page reads from the answers and never times itself;
+`MAX_SLICED_FILE_MB`, `FPS_GRAPHICS_CARD`, `FIRST_LAYER_S` and `POINTER_LINE_PX` are
 figures the measurements and the style sheet hold the page to, not names in its code (the pointer
 line's 11 px is the mockup's style sheet's). The names are the builder's (*proposed*) except those the plate configuration's
 contract fixes (`MAX_*`, `MARGIN_MM`, `SPACING_*`). As built, the figures of the panel, of
@@ -164,7 +169,8 @@ retrying and of a part's picture (`PANEL_MIN_PX` to `PANEL_LINE_PASSING_S`, `ROW
 `ATTEMPT_TIMEOUT_S`, `PICTURE_CSS_PX`, `PART_COLOURS`, `MAIN_THREAD_HOLD_MS`), of progress
 streams (`STREAM_REOPEN_FAIL_S`, `STREAM_SILENT_S`, `POLL_S`) and of submitting a plate
 (`MAX_PLATE_CONFIGURATION_BYTES`, `PART_MISSING_TRIES`, `SLICED_FILE_KEEP_S`,
-`RECONNECTED_LINE_S`) and of reloading (`RELOAD_IDLE_S`) are in `wizard/src/page-constants.js`; `MAX_PART_BYTES`, `MAX_PART_TRIANGLES`, `MAX_PARTS` and
+`RECONNECTED_LINE_S`), of reloading (`RELOAD_IDLE_S`) and of the printer (`PRINTER_POLL_S`,
+`DETAILS_OPEN_MS`, `DETAILS_CLOSE_MS`, `LAST_PRINT_NOTE_H`) are in `wizard/src/page-constants.js`; `MAX_PART_BYTES`, `MAX_PART_TRIANGLES`, `MAX_PARTS` and
 `MAX_INSTANCES` in `wizard/src/geometry/constants.js`; `PLATE_UNUSED_H` is in `wizard/src/storage.js`, `REPORTS_PER_MIN`
 in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and the geometry's in
 `wizard/src/geometry/constants.js` and, for the picture, `wizard/src/geometry/picture.js`.
@@ -292,7 +298,8 @@ panel as a whole (`#wiz-header` with `.brand`, `#config-info`, `#stepbar`, `#ste
 `#wiz-body` with `.summary-wrap`, `#wiz-summary`, `#chg-pop`, `#notices` and one
 `section.step` for each step holding only its title; `#wiz-nav` with `#btn-back`, `#btn-next`
 and `#final-action`; and `#advanced`, with the Settings step). The printer-status icon (`#pstat`,
-`#pstat-pop`) waits for phase 5, and each step's body for its step;
+in `.brand-row`, and `#pstat-pop` after `#step-why`) is phase 5's, built
+([The printer-status icon](#the-printer-status-icon)), and each step's body comes with its step;
 `tests/page.test.js` checks every id of the page is one of the mockup's, in the mockup's order,
 apart from the configuration line's three (`#config-status`, `#config-name`,
 `#config-refresh`), which the mockup's script made without ids. `wizard/src/css/panel.css` is
@@ -578,6 +585,11 @@ One exception, from phase 5: a `429` `delivery.rate_limited` to `GET /api/printe
 again once its `Retry-After` has passed, as the contract's table of codes says, since these are
 the page's own polling; it neither counts toward `RETRY_TOTAL_S` nor brings up the panel line.
 The same code to a send, cancel, stop-following, unpairing or pairing is shown, as below.
+As built (`isRateLimitedPoll` in `wizard/src/api.js`): the request leaves the retry board, the
+answer counts as the front server's answer (the panel line goes and every waiting request is sent
+again, as for any answer), and the same request is made again after the `Retry-After`, or after one
+second (`RATE_LIMITED_FALLBACK_S`, *proposed*) when the header is missing or cannot be read; its
+caller's `signal` ends the wait at once. Tested in `tests/printer-following.test.js`.
 `slice.stopping` is resubmitted by its own rule
 ([While the slice service is stopping](#while-the-slice-service-is-stopping)). The page's
 reports about itself are never retried, and a progress stream is reopened, not retried.
@@ -746,7 +758,13 @@ straight away is not asked again with no pause. The `version` event is told thro
 `api.heard`. A `progress` event whose data is not a progress report is left aside. An answer to
 asking that holds no progress report is `wizard.bad_answer`. An opened stream is not counted
 in `api.pending()`; a stream still being reopened is. Tests: `tests/following.test.js`,
-`tests/api-stream.test.js`, and the slicing card's no news in `tests/slicing.test.js`.
+`tests/api-stream.test.js`, and the slicing card's no news in `tests/slicing.test.js`. A delivery
+job (phase 5) is followed by the same `followJob` on `/api/printer/deliveries/<delivery>` with
+`firstIsCurrent` true: the first `progress` event of every opened stream, and every answer to
+asking, is the job's current report whatever its `sequence`, and is told unless its `sequence` is
+the one the page holds (the same report again, which counts as nothing new for the waits of
+reopening); within a stream a report not above the last is still ignored. Tests:
+`tests/printer-following.test.js`, through the Node fake's restart.
 
 Tests (the fake front server closing, silencing and refusing streams at chosen moments): a
 stream closed mid-slice is reopened and the page shows the latest report at once; a repeated
@@ -2644,6 +2662,51 @@ not above the last is ignored, as for a slice job.
 The examples the fake front server answers, one for each state the page must draw, are the
 printer's files in [examples/wizard-front/](../contracts/examples/wizard-front/README.md).
 
+**As built, the fake front servers' printer requests.** Both fakes answer every printer request
+from those files and a small model of the relay: the Node fake's in `wizard/tests/fakes/printer.js`
+(through `FakeFrontServer`'s `setPrinter`, `setMine`, `setDelivery`, `feedDelivery`, `refuse` and
+`restart`), the Python fake's in `wizard/tests_browser/fake_printer.py` (the same methods in
+`snake_case`, on with `FakeFrontServer(dist, printer=True)`; without it the Python fake is a front
+server of phase 2, answering each printer request `404` `front.no_such_request`, which keeps the
+phase 2 browser tests on the page they were written for). The model: `GET /api/printer` and
+`GET /api/printer/mine` answer what the test set (by default `printer-no-printer.json` and
+`printer-mine-nothing.json`); a pairing with the example's code (`B6MQ-DN77`, read as printer
+delivery reads a code) sets the status to `printer-paired.json`, the same code again before the
+status changes answers the same `201`, another code is `delivery.pairing_code_unknown` and a
+paired group `delivery.already_paired`; an unpairing sets `printer-no-printer.json`, or is refused
+while a known delivery job has not ended; a send is answered `202` with the same delivery job when
+it repeats a live send, else refused with the first refusal of the contract's table that the
+status's `state` shows (`not_heard_from` is `delivery.daemon_never_reported` while `pairing` is
+`awaiting_daemon` or `daemon` is `null`, nothing heard since the pairing or the front server's
+start, else `delivery.no_printer_status`; `sending` and `starting` are `delivery.job_in_flight`, a
+delivery job of the group in flight while the printer is not printing; `heating` and `printing`
+are `delivery.printer_busy`), refused `delivery.job_in_flight` beside another live one, else
+accepted as `printer-send-accepted.json` with the request's `slice`; a known delivery job's report, stream, cancel and stop-following follow
+its latest report by the contract's rules (a stream sends the `version` and the latest report at
+once, then each report fed, and ends after a final one); an unknown one is
+`printer-delivery-unknown.json`. A test may offer more pairing codes (`offerCode`) and give a
+delivery job the `sliced_file_kept` its final report names (`setDelivery(id, report, {slice,
+kept})`). A request without the current group is `403`
+`front.group_not_allowed`. `refuse(kind, code)` makes the next request of a kind any code of the
+table, with its example file where the contract gives one (`wizard/tests/fakes/printer-codes.json`,
+which both fakes read, holds each code's status, `retryable` and file). `restart` cuts every
+stream and gives each delivery job's report the lower `sequence` the test names, its print's
+figures left out. `wizard/tests/fakes/printer-cases.json` lists the cases, request by request, that
+both `wizard/tests/printer-fakes.test.js` and `wizard/tests/python/test_fake_front_server_printer.py`
+play against their fake, so that the two answer alike; the Node test also reads the contract's two
+tables of codes and checks the shared table's statuses and `retryable` against them.
+
+**As built, the printer's status.** `createPrinterStatus` in `wizard/src/printer.js` asks
+`GET /api/printer` once the page has opened (`main.js`), `PRINTER_POLL_S` after each answer, and at
+once on `refresh()` (for the later items: after a pairing, an unpairing, a send, a refusal of a
+send and a followed delivery job's end), never two at a time; a change of the current group
+forgets the printer shown and asks at once. It keeps `printerStatus` in the store:
+`{offered, printer, answeredAt}`. `404` `front.no_such_request` (a front server of phase 2) is
+`offered` false: the icon is hidden and the page does not ask again, since the front server's next
+version reloads the page. Any other refusal, and a `200` whose `printer` is not an object with one
+of the twelve states (`isPrinter` in `wizard/src/printer-model.js`), is `printer` null: the grey dot
+and "…", as for a sign-in that could not be made; the asking goes on.
+
 ### The printer-status icon
 
 On every step at the right of the header: a printer, a dot and a word
@@ -2702,6 +2765,70 @@ Tests: each `state` gives its icon and details; the details open at 150 ms of re
 after leaving, on the fake clock; a click pins them; `silent_at_least` gives "at least"; Stop
 following shows only with `sender.you`; the last-print line goes on the user's next send and at 12
 hours.
+
+**As built.** `iconOf` and `detailsOf` in `wizard/src/printer-model.js` turn the printer object
+into the icon's class, word and sentence and the details' rows; `wizard/src/panel/printer-icon.js`
+(`createPrinterIcon`) draws them into the mockup's `#pstat` (its markup, printer glyph included, in
+`index.html`) and `#pstat-pop`, with the mockup's classes; the sentences are in
+`wizard/src/printer-sentences.js`. Settled while building (each *proposed*):
+
+- **The icon's word for each state:** `starting` says Printing (with the percent when the printer
+  gives one), as the table's "Heating, or Printing 61%" row has it; `sending` says Sending with no
+  percent, since the printer object carries no share sent (`current.percent` is `null` while
+  sending); `not_understood` is the class `s-unknown` and `not_heard_from` and no status `s-pending`,
+  both grey by the style sheet's default dot. The percent is rounded down.
+- **What a screen reader hears** is the icon's accessible name (`aria-label`), one sentence: "Shop
+  H2S is free", "Sending to Shop H2S", "Shop H2S is printing", "Shop H2S is getting ready to print",
+  "Shop H2S is waiting for a person: Paused: the filament ran out", "The last print on Shop H2S
+  failed", "Shop H2S has not been heard from for 2 minutes" ("for at least 3 minutes" with
+  `silent_at_least` true, as the details say), "Shop H2S does not answer the computer
+  beside it", "Shop H2S reports something PenguinSlicer does not understand yet", "No printer is
+  paired", "Waiting to hear from Shop H2S", and with no status "The printer's status is not known
+  yet". The icon has no `title`, so no tooltip.
+- **The details' figures** are the mockup's labels (Sending, Sent by, Done, Time left, Expected
+  finish, Stopped), a row left out when its figure is `null`, as the Send step's card does. Time
+  left is the mockup's "1 h 35 min"; Expected finish is the answer's moment plus `remaining_min`
+  (for a print gone quiet, the moment of the last news, `stale_age_s` before the answer); times of
+  day are the mockup's "11:25 am" in the browser's time zone (`timeOfDay`). "Not heard from for 7
+  minutes." counts on from the answer on the page's clock. Waiting for a person joins
+  `waiting_label` and `at_the_printer` with ". ", as the mockup does.
+- **A print followed while the printer is not heard from** (`current` set beside `state`
+  `not_heard_from`, after a restart) shows the print's rows with what is known and then "Waiting to
+  hear from Shop H2S."; beside `offline`, `unreachable` or `not_understood` the print's rows win,
+  with "No news since …" when the print has gone quiet.
+- **`failed` with no failed `last_print`** (a print started at the printer that ended badly) says
+  "The last print ended on a fault at the printer.", naming nobody.
+- **The line of a print no longer followed** stands while `current` is `null`, "until the next
+  print".
+- **"How to pair a printer" and "How to update it"** lead, until phase 5 writes its page on pairing,
+  to printer delivery's guide on GitHub, "Pairing in phase 5" (`PAIRING_GUIDE`), in a new tab.
+- **Hover and click** follow the mockup's script: a touch pointer never opens the details by
+  resting; a click on details the pointer opened pins them; the details are redrawn only when
+  `printerStatus` or advanced mode changes; opening them closes the change details
+  (`panel.closeChangeDetails`). In advanced mode the icon and its details move into `#adv-brand`,
+  as the mockup's `placePrinterIcon` does. Escape closes the details unless it was meant for
+  another box: pressed inside another dialog (`role` `dialog` or `alertdialog`), or stopped on its
+  way by a box that takes it, as a confirmation does (the details listen in the bubbling phase).
+- **An answer the page cannot show** (`isPrinter` false) is the grey dot and "…", with "Waiting to
+  hear from the printer." in the details: a state outside the contract's twelve, or a field the
+  icon or the details read that is not of the contract's type (a `last_print` without its sender
+  or with an `ended_at` that is not a time, a figure of `current` or `silent_for_s` that is not a
+  number, `current` or `daemon` not an object), so that nothing throws or shows "NaN".
+- **A change of the current group while an ask is under way** stops that ask and asks for the new
+  group at once; an answer that arrives for the group asked about after the group has changed is
+  never shown.
+
+Not built yet, with the items that bring them: the pairing form and Unpair this printer (item 4),
+Stop following (item 7), and the last-print line going at the user's own next send (items 6 and 8;
+it goes at 12 hours now). Tests: `tests/printer-status.test.js` (the asking, every `state`'s icon,
+every example's details and the lines under them, on the fake clock with times read in UTC) and
+`tests_browser/test_printer_icon.py` in Chromium (every state drawn, the details of each example,
+150 and 300 ms on the page's fake clock, a touch pointer's rest opening nothing, pinning and each
+way of closing, an Escape meant for another box leaving them open, the details joined to the
+icon and inside a 320 px panel, the asking every 10 s, advanced mode, a hostile name as text, and a
+front server of phase 2). `make -C wizard look-printer` writes the icon and the details beside the
+mockup's, in its eight printer states and the ten it never drew, at 320, 480, 520 and 680 px, with
+the header's height, into `docs/orchestration/printer/look/wizard-p1-fake-following-icon/`.
 
 ### Pairing a printer
 
@@ -3428,6 +3555,7 @@ rewritten nor refused, and the content security policy is what stops it loading.
 | `measure-layout` | After `build`: the Layout view's frame rate while dragging and turning at 150 instances, in Chromium on this machine, into `docs/orchestration/phase-2/look/wizard-5b/frame-rate.json` (`wizard/tests_browser/measure_layout.py`) |
 | `look-preview-step` | After `build`: the mockup's slicing card and failures beside the built ones, the whole panel, at 320, 480, 520 and 680 px, in each state the mockup shows and in those it never drew (waiting behind others, the slicer restarting, the slicer restarted, no room to wait, resting on an edge), into `docs/orchestration/phase-2/look/wizard-6/` with an `index.html` of the pairs (`wizard/tests_browser/look_preview_step.py`) |
 | `look-result-send` | After `build`: the mockup's result and Send step beside the built ones, the whole panel, at 320, 480, 520 and 680 px: the result with the layer preview at rest, the colour key open, the "?" open, the Send step (beside the mockup's with a printer paired and with none), after Download, and in states the mockup never drew (the expired message on both steps, warnings, a file the preview cannot read), the built page drawing the committed `pair-supports` sliced file of the same two real parts, into `docs/orchestration/phase-2/look/wizard-8/` with an `index.html` of the pairs (`wizard/tests_browser/look_result_send.py`) |
+| `look-printer` | After `build`: the printer-status icon and the printer details beside the mockup's, the header alone and with the details open, at 320, 480, 520 and 680 px, in the mockup's eight printer states (its Printer menu) and in ten it never drew, the built page given the same states through the fake front server's printer requests with the mockup's names and figures, with the header's height of each in `header.json`, into `docs/orchestration/printer/look/wizard-p1-fake-following-icon/` with an `index.html` of the pairs (`wizard/tests_browser/look_printer.py`) |
 | `look-settings-step` | After `build`: the mockup's Settings step and advanced mode beside the built ones, the whole panel, at 320, 480, 520 and 680 px, in each state the mockup shows, the built page given a configuration and table of settings made from the mockup's own sample, into `docs/orchestration/phase-2/look/wizard-5a/` with an `index.html` of the pairs (`wizard/tests_browser/look_settings_step.py`) |
 | `offered-faces` | Writes the pose of every face offered on the real parts into `contracts/examples/placement/offered-faces/real-parts.json` ([The faces offered, against the real Orca](#the-faces-offered-against-the-real-orca)) |
 | `trials` | Both opening trials' measurements, as [How the trials and measurements are run](#how-the-trials-and-measurements-are-run) says: runs `trials-preview` and `trials-geometry`, the second even when the first fails, and fails when either does |
@@ -3712,14 +3840,21 @@ its tests and, where it draws something, its pictures beside the mockup's at eac
    example files, a delivery job's stream the test feeds report by report, every code of
    [The codes of the printer requests](../contracts/wizard-front-server.md#the-codes-of-the-printer-requests)
    on demand, and a restart that closes every stream and lowers a delivery job's `sequence`.
+   Built, in both fakes, checked alike by one list of cases
+   ([The printer, from phase 5](#the-printer-from-phase-5), "As built, the fake front servers'
+   printer requests").
 2. **Following a delivery job**: `followJob` for a delivery job, the first report of every opened
    stream taken as current, asking every `POLL_S` on `front.too_many_streams`, and a `429`
    `delivery.rate_limited` to a status request or a delivery job's report asked again after its
    `Retry-After` with nothing shown and no panel line
    ([Progress streams](#progress-streams), [The printer, from phase 5](#the-printer-from-phase-5)).
+   Built ([Progress streams](#progress-streams), "As built"; [Retrying](#retrying)); nothing of
+   the page follows a delivery job yet, which items 6 and 8 do.
 3. **The printer-status icon and the printer details**: every `state` of the contract, the
    lines of a print no longer followed and of an old daemon, `PRINTER_POLL_S`
-   ([The printer-status icon](#the-printer-status-icon)).
+   ([The printer-status icon](#the-printer-status-icon)). Built
+   ([The printer-status icon](#the-printer-status-icon), "As built"), but for what the details
+   hold of items 4 and 7.
 4. **Pairing and unpairing**: the form in the details, each answer, the recovery after a lost
    answer, Unpair with its confirmation and its refusal ([Pairing a printer](#pairing-a-printer)).
 5. **The Send step with a printer**: the plate-clear line, Send with its caret and Download, every

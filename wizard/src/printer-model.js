@@ -1,0 +1,168 @@
+// What the printer-status icon and the printer details show (wizard/README-details.md, "The
+// printer-status icon"), from the printer object of GET /api/printer
+// (contracts/wizard-front-server.md, "The printer object"), as plain data the panel draws
+// (panel/printer-icon.js), so that every state is tested without a browser. Every field of the
+// printer object is present, null where it does not apply; a time is counted on the page's clock
+// from the moment the answer arrived.
+import { LAST_PRINT_NOTE_H } from './page-constants.js';
+import * as T from './printer-sentences.js';
+
+// The contract's twelve states.
+export const PRINTER_STATES = new Set([
+  'no_printer', 'not_heard_from', 'offline', 'sending', 'starting', 'heating', 'printing',
+  'waiting_for_person', 'unreachable', 'not_understood', 'failed', 'free',
+]);
+
+// Where "How to pair a printer" and "How to update it" lead until phase 5 writes its page on how
+// to pair a printer: printer delivery's guide on pairing (proposed; wizard/README-details.md).
+export const PAIRING_GUIDE = 'https://github.com/6238/PenguinSlicer/blob/main/delivery/README.md#pairing-in-phase-5';
+
+// Whether a body of GET /api/printer holds a printer the page can show: a state of the contract,
+// and every field the icon and the details read of the type the contract gives it (null or left
+// out where the contract allows null). Anything else is the grey dot, never a throw or "NaN".
+export function isPrinter(printer) {
+  if (!isObject(printer) || !PRINTER_STATES.has(printer.state)) return false;
+  if (printer.state === 'no_printer') return true;
+  return typeof printer.name === 'string'
+    && optional(printer.silent_for_s, isNumber)
+    && optional(printer.current, isCurrent)
+    && optional(printer.last_print, isLastPrint)
+    && optional(printer.daemon, isObject);
+}
+
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+const isString = (v) => typeof v === 'string';
+const optional = (v, check) => v === null || v === undefined || check(v);
+const isSender = (v) => isObject(v) && isString(v.name);
+const isTime = (v) => isString(v) && Number.isFinite(Date.parse(v));
+
+function isCurrent(c) {
+  return isObject(c)
+    && optional(c.sender, isSender)
+    && optional(c.description, isString)
+    && ['percent', 'layer', 'total_layers', 'remaining_min', 'stale_age_s'].every((f) => optional(c[f], isNumber))
+    && optional(c.waiting_label, isString)
+    && optional(c.at_the_printer, isString);
+}
+
+function isLastPrint(p) {
+  return isObject(p) && isSender(p.sender) && isString(p.ended) && isTime(p.ended_at)
+    && optional(p.layer, isNumber) && optional(p.total_layers, isNumber);
+}
+
+// A time of day as anyone reads a clock ("11:25 am"), at `offsetMin` minutes behind UTC (the
+// browser's own, `Date.getTimezoneOffset()`, unless a test gives one).
+export function timeOfDay(ms, offsetMin = new Date(ms).getTimezoneOffset()) {
+  const d = new Date(ms - offsetMin * 60_000);
+  const h = d.getUTCHours();
+  return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h >= 12 ? 'pm' : 'am'}`;
+}
+
+// A length of time in minutes, as the mockup writes one ("33 min", "1 h 35 min").
+export function hoursMinutes(minutes) {
+  const m = Math.max(0, Math.round(minutes));
+  return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+}
+
+const known = (value) => value !== null && value !== undefined;
+
+// iconOf(printer): {key, text, sentence}: the mockup's class (`s-<key>`), the word on the icon
+// and the one sentence a screen reader hears. `printer` null: no answer yet, or none the page can
+// show (a sign-in that could not be made among them): the grey dot and "…".
+export function iconOf(printer) {
+  if (!isPrinter(printer)) return { key: 'pending', text: T.ICON.pending, sentence: T.HEARD.unknown() };
+  const { state, name, current } = printer;
+  const percent = current && known(current.percent) ? Math.floor(current.percent) : null;
+  switch (state) {
+    case 'free': return { key: 'idle', text: T.ICON.idle, sentence: T.HEARD.free(name) };
+    case 'sending': return { key: 'sending', text: T.ICON.sending, sentence: T.HEARD.sending(name) };
+    case 'heating': return { key: 'printing', text: T.ICON.heating, sentence: T.HEARD.heating(name) };
+    case 'starting':
+    case 'printing':
+      return { key: 'printing', text: percent === null ? T.ICON.printing : `${T.ICON.printing} ${percent}%`, sentence: T.HEARD.printing(name) };
+    case 'waiting_for_person':
+      return { key: 'waiting', text: T.ICON.waiting, sentence: T.HEARD.waiting(name, current ? current.waiting_label : null) };
+    case 'failed': return { key: 'failed', text: T.ICON.failed, sentence: T.HEARD.failed(name) };
+    case 'offline':
+      return { key: 'offline', text: T.ICON.offline, sentence: T.HEARD.offline(name, Math.floor((printer.silent_for_s ?? 0) / 60), printer.silent_at_least === true) };
+    case 'unreachable': return { key: 'offline', text: T.ICON.offline, sentence: T.HEARD.unreachable(name) };
+    case 'not_understood': return { key: 'unknown', text: T.ICON.unknown, sentence: T.HEARD.notUnderstood(name) };
+    case 'no_printer': return { key: 'none', text: T.ICON.none, sentence: T.HEARD.noPrinter() };
+    default: return { key: 'pending', text: T.ICON.pending, sentence: T.HEARD.notHeardFrom(name) };
+  }
+}
+
+// detailsOf(printer, {now, answeredAt, offsetMin}): {title, rows}, the printer details under the
+// printer's name. Each row is one of {note, link?} (a grey line, with a link after it), {late}
+// (the amber line of what to do at the printer) , {grid: [[label, value], …]} (the figures) and
+// {bar} (the share sent, 0 to 1).
+export function detailsOf(printer, { now, answeredAt = now, offsetMin } = {}) {
+  if (!isPrinter(printer)) return { title: null, rows: [{ note: T.STATUS_NOT_KNOWN }] };
+  const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
+  const sinceAnswerS = Math.max(0, (now - answeredAt) / 1000);
+  const { state, name, current, last_print: last, daemon } = printer;
+  if (state === 'no_printer') {
+    return { title: T.NO_PRINTER_TITLE, rows: [{ note: T.NEEDS_PAIRING, link: { text: T.HOW_TO_PAIR, href: PAIRING_GUIDE } }] };
+  }
+  const rows = [];
+  if (current) rows.push(...printRows(printer, { time, answeredAt }));
+  else if (state === 'free') {
+    rows.push({ note: T.NOTHING_PRINTING });
+    if (last && last.ended === 'done' && now - Date.parse(last.ended_at) < LAST_PRINT_NOTE_H * 3_600_000) {
+      rows.push({ note: T.LAST_FINISHED(time(Date.parse(last.ended_at)), last.sender.you ? T.YOU : last.sender.name) });
+    }
+  } else if (state === 'failed') {
+    if (last && last.ended === 'failed') {
+      rows.push({ grid: [[T.LABEL.sentBy, T.WHO(last.sender.name, last.sender.you)],
+        [T.LABEL.stopped, T.STOPPED_AT(time(Date.parse(last.ended_at)), last.layer, last.total_layers)]] });
+    } else rows.push({ note: T.FAILED_AT_PRINTER });
+  } else if (state === 'offline') {
+    const minutes = Math.floor(((printer.silent_for_s ?? 0) + sinceAnswerS) / 60);
+    rows.push({ note: T.NOT_HEARD_FOR(minutes, printer.silent_at_least === true) });
+  } else if (state === 'unreachable') rows.push({ note: T.UNREACHABLE(name) });
+  else if (state === 'not_understood') rows.push({ note: T.NOT_UNDERSTOOD(name) });
+  if (state === 'not_heard_from') {
+    rows.push({ note: printer.pairing === 'awaiting_daemon' ? T.NOT_FINISHED_PAIRING : T.WAITING_TO_HEAR(name) });
+  }
+  // under any row: a print no longer followed, until the next print; and an old daemon
+  if (!current && last && (last.ended === 'stopped_following' || last.ended === 'given_up')) {
+    const whose = T.WHOSE(last.sender.name, last.sender.you);
+    rows.push({ note: last.ended === 'given_up' ? T.GAVE_UP(whose) : T.STOPPED_FOLLOWING(whose, time(Date.parse(last.ended_at))) });
+  }
+  if (daemon && daemon.outdated) rows.push({ note: T.OUTDATED(name), link: { text: T.HOW_TO_UPDATE, href: PAIRING_GUIDE } });
+  return { title: name, rows };
+}
+
+// The rows of the print going on now: sending, printing or heating, waiting for a person, or a
+// print gone quiet (its last figures and when the last news came), whatever the printer's state.
+function printRows(printer, { time, answeredAt }) {
+  const { state, current: c } = printer;
+  const rows = [];
+  // the figures are as of the last fresh word: the answer, or the last news of a print gone quiet
+  const asOf = c.stale && known(c.stale_age_s) ? answeredAt - c.stale_age_s * 1000 : answeredAt;
+  const who = c.sender ? T.WHO(c.sender.name, c.sender.you) : null;
+  const left = known(c.remaining_min) ? [[T.LABEL.timeLeft, hoursMinutes(c.remaining_min)], [T.LABEL.finish, time(asOf + c.remaining_min * 60_000)]] : [];
+  const percent = known(c.percent) ? Math.floor(c.percent) : null;
+  if (!c.from_penguinslicer) rows.push({ note: T.STARTED_AT_PRINTER });
+  const grid = [];
+  if (state === 'sending') {
+    if (c.description) grid.push([T.LABEL.sending, c.description]);
+    if (who) grid.push([T.LABEL.sentBy, who]);
+    if (percent !== null) grid.push([T.LABEL.done, T.DONE_SENDING(percent)]);
+    grid.push(...left);
+    rows.push({ grid });
+    if (percent !== null) rows.push({ bar: percent / 100 });
+    return rows;
+  }
+  if (who) grid.push([T.LABEL.sentBy, who]);
+  if (state === 'heating') grid.push([T.LABEL.done, T.DONE_HEATING]);
+  else if (percent !== null) grid.push([T.LABEL.done, `${percent}%`]);
+  if (state !== 'waiting_for_person') grid.push(...left);
+  if (grid.length) rows.push({ grid });
+  if (state === 'waiting_for_person' && (c.waiting_label || c.at_the_printer)) {
+    rows.push({ late: [c.waiting_label, c.at_the_printer].filter(Boolean).join('. ').replace(/\.\./g, '.') });
+  }
+  if (c.stale) rows.push({ note: T.NO_NEWS_SINCE(time(asOf)) });
+  return rows;
+}

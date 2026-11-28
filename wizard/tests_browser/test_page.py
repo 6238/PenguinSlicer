@@ -34,10 +34,13 @@ def test_the_page_reads_its_version_from_its_meta(page, front_server):
 def test_the_page_asks_only_for_itself_its_assets_and_what_it_opens_with(page, front_server):
     open_page(page, front_server)
     page.wait_for_selector('html[data-opened="true"]', state="attached")
+    # from phase 5 the opened page asks for the printer's status, which a front server of phase 2
+    # answers 404 front.no_such_request, hiding the icon
+    page.wait_for_selector("#pstat", state="hidden")
     assert front_server.requests[0] == "/"
     assert len(front_server.requests) > 1
     others = [path for path in front_server.requests[1:] if not path.startswith("/assets/") and path != "/favicon.ico"]
-    assert sorted(others) == ["/api/configuration", "/api/me", "/api/settings-table"]
+    assert sorted(others) == ["/api/configuration", "/api/me", "/api/printer", "/api/settings-table"]
 
 
 def test_an_opening_that_throws_is_sent_as_a_page_failed_report_and_marks_the_page_failed(page, front_server):

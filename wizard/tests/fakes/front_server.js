@@ -8,6 +8,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { FakePrinter, PRINTER_CODES } from './printer.js';
+
+export { PRINTER_CODES };
 export const EXAMPLES = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'contracts', 'examples');
 export const VERSION = '20261127T221405Z-0000000';
 
@@ -185,6 +188,71 @@ export class FakeFrontServer {
     this.scripts = [];            // [{method, path, steps: []}]
     this.waiters = [];
     this.transport = { send: (request) => this.receive(request) };
+    // The printer's requests (tests/fakes/printer.js), and every progress stream handed out and
+    // not yet over, which a restart cuts; a delivery job's open streams by its id.
+    this.printer = new FakePrinter({ example, errorReport });
+    this.printer.onReport = (id, report) => this.toStreams(id, report);
+    this.feeds = new Set();
+    this.deliveryFeeds = new Map();
+  }
+
+  // ---- the printer (contracts/wizard-front-server.md, "The printer, from phase 5")
+
+  // The body GET /api/printer answers ({printer: …}), until a pairing or an unpairing sets it.
+  setPrinter(body) { this.printer.printer = body; return this; }
+
+  // The body GET /api/printer/mine answers ({live, last_print}).
+  setMine(body) { this.printer.mine = body; return this; }
+
+  // A delivery job known to the fake, with its latest report; `slice` the slice job it uses, and
+  // `kept` the sliced_file_kept its final report names (by default, one the fake makes up).
+  setDelivery(id, report, { slice = null, sentAt = '2026-11-28T18:12:30Z', kept } = {}) {
+    this.printer.deliveries.set(id, { report, slice, sentAt, kept });
+    return this;
+  }
+
+  // A pairing code a daemon offers, besides the example files' B6MQDN77.
+  offerCode(code) { this.printer.offered.add(code); return this; }
+
+  // A delivery job's new report, sent on each of its open streams; a final one closes them.
+  feedDelivery(id, report) { this.printer.feed(id, report); }
+
+  // The next request of `kind` (printer-codes.json's kinds) is refused with `code`, its status
+  // and example file the contract's, with `Retry-After: retryAfter` when given.
+  refuse(kind, code, { retryAfter } = {}) {
+    this.printer.refusals.push({ kind, code, retryAfter });
+    return this;
+  }
+
+  // A restart of the front server: every progress stream is cut, and each delivery job's report
+  // goes on from `sequence`, its print's figures left out until its next report.
+  restart({ sequence }) {
+    for (const feed of [...this.feeds]) feed.cut();
+    this.feeds.clear();
+    this.deliveryFeeds.clear();
+    this.printer.restart(sequence);
+  }
+
+  toStreams(id, report) {
+    const open = this.deliveryFeeds.get(id);
+    if (!open) return;
+    const final = ['done', 'failed', 'cancelled'].includes(report.state);
+    for (const feed of [...open]) {
+      feed.send(events.progress(report));
+      if (final) { feed.end(); open.delete(feed); this.feeds.delete(feed); }
+    }
+  }
+
+  // A delivery job's stream: the version and its latest report at once, then what the test feeds.
+  deliveryStream(id) {
+    const { report } = this.printer.deliveries.get(id);
+    const final = ['done', 'failed', 'cancelled'].includes(report.state);
+    const step = steps.stream([events.version(this.version), events.progress(report)], { end: final });
+    if (!final) {
+      if (!this.deliveryFeeds.has(id)) this.deliveryFeeds.set(id, new Set());
+      this.deliveryFeeds.get(id).add(step.feed);
+    }
+    return step;
   }
 
   // The next requests matching `method` and `path` (a string, or a regular expression) meet
@@ -205,10 +273,19 @@ export class FakeFrontServer {
     return this.requests.filter((r) => r.method === method && matches(path, r.path));
   }
 
-  stepFor(method, path, body) {
+  stepFor(method, path, body, headers = {}) {
     for (const script of this.scripts) {
       if (script.method === method && matches(script.path, path) && script.steps.length) return script.steps.shift();
     }
+    return this.unscripted(method, path, body, headers);
+  }
+
+  // The answer a request meets when no script gives it one: the printer's model, else the
+  // contract's example.
+  unscripted(method, path, body, headers = {}) {
+    const printer = this.printer.answer(method, path, headers, body);
+    if (printer && printer[0] === 'stream') return this.deliveryStream(printer[1]);
+    if (printer) return steps.answer(printer[1], printer[2], printer[3]);
     return defaultStep(method, path, body);
   }
 
@@ -217,15 +294,16 @@ export class FakeFrontServer {
     const record = { method, path, headers: lower, body, at: this.requests.length + 1, held: null };
     this.requests.push(record);
     this.waiters = this.waiters.filter((w) => (this.requests.length >= w.count ? (w.resolve(this.requests[w.count - 1]), false) : true));
-    return this.play(this.stepFor(method, path, body), record, signal);
+    return this.play(this.stepFor(method, path, body, lower), record, signal);
   }
 
   play(step, record, signal) {
     if (signal && signal.aborted) return Promise.reject(abortError());
+    if (step.feed && !step.feed.ended && !step.feed.broken) this.feeds.add(step.feed);
     if (step.kind === 'drop') return Promise.reject(new TypeError('Failed to fetch'));
     if (step.kind === 'hold') {
       return new Promise((resolve, reject) => {
-        record.held = { release: (next) => resolve(this.play(next ?? defaultStep(record.method, record.path, record.body), record, signal)) };
+        record.held = { release: (next) => resolve(this.play(next ?? this.unscripted(record.method, record.path, record.body, record.headers), record, signal)) };
         if (signal) signal.addEventListener('abort', () => reject(abortError()), { once: true });
       });
     }

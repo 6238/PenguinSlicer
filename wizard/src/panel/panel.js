@@ -218,6 +218,8 @@ export function createPanel(root, { api, clock, store }) {
     notify,
     dropNotice,
     onReloadConfiguration(listener) { reloadConfiguration = listener; },
+    // the printer details close the change details when they open (decision 44)
+    closeChangeDetails() { if (changeDetails) changeDetails.close(); },
     tell: {
       message, card, line,
       confirm: (anchor, spec) => confirmation(root, anchor, spec),

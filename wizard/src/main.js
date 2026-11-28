@@ -22,6 +22,8 @@ import { realFrames } from './seams/frames.js';
 import { endOpening, openWizard } from './opening.js';
 import { createPanel } from './panel/panel.js';
 import { createPartsStep } from './panel/parts-step.js';
+import { createPrinterIcon } from './panel/printer-icon.js';
+import { createPrinterStatus } from './printer.js';
 import { createPreviewStep } from './panel/preview-step.js';
 import { createSlicing } from './slicing.js';
 import { createSettingsStep } from './panel/settings-step.js';
@@ -113,6 +115,13 @@ const previewStep = createPreviewStep(document.querySelector('section.step[data-
     report: (what, fields) => reports.failure(what, fields),
   }),
 });
+// The printer (phase 5): its status asked once the page has opened for the current group, and
+// every PRINTER_POLL_S after; the printer-status icon and its details drawn from it.
+const printerStatus = createPrinterStatus({ api, clock: realClock, store });
+const printerIcon = createPrinterIcon(document.getElementById('wizard'), {
+  store, clock: realClock, closeChangeDetails: () => panel.closeChangeDetails(),
+});
+opened.then((outcome) => { if (outcome.opened) printerStatus.start(); });
 const sendStep = createSendStep(document.querySelector('section.step[data-step="send"]'), { slicing, result, store, root: document.getElementById('wizard') });
 // a change to the plate makes a sliced plate unsliced, until it is the sliced plate again
 for (const source of [layout, settings, parts, store]) source.subscribe(() => slicing.plateChanged());
@@ -135,7 +144,7 @@ const opening = endOpening(opened, {
   mark: (how) => { document.documentElement.dataset.opened = how; },
 });
 
-export const wizard = { version, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, opening, reloader };
+export const wizard = { version, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, printerIcon, opening, reloader };
 
 document.documentElement.dataset.version = version;
 document.documentElement.dataset.started = 'true';

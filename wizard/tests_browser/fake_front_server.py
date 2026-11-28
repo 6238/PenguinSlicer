@@ -13,13 +13,22 @@ or with `hold=True` left open until the test calls `release()` or the server sto
 answer of `GET /api/slices/<slice>/events` is the contract's example of a stream, closed). The
 requests are recorded with their headers and their bodies. `files` maps a path to bytes that a
 test's own code fetches (a part's STL file, which in use comes from the user's disk).
+
+The printer's requests of phase 5 are answered only with `printer=True` (tests_browser/fake_printer.py,
+the twin of the Node fake's): without it the fake is a front server of phase 2, which answers each
+of them 404 front.no_such_request, so that the phase 2 tests meet the page as a phase 2 front server
+shows it. With it, `set_printer`, `set_mine`, `set_delivery`, `feed_delivery`, `refuse` and
+`restart` drive the printer's answers as the Node fake's methods of those names do.
 """
 import hashlib
 import json
+import queue
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+from tests_browser.fake_printer import FINAL, PRINTER_CODES, FakePrinter  # noqa: F401 (PRINTER_CODES for the tests)
 
 PLACEHOLDER = "__PENGUINSLICER_VERSION__"
 CONTENT_SECURITY_POLICY = (
@@ -106,7 +115,13 @@ def default_answer(method, path, body=b""):
 
 
 class FakeFrontServer:
-    def __init__(self, dist, version="20261127T221405Z-0000000"):
+    def __init__(self, dist, version="20261127T221405Z-0000000", printer=False):
+        # the printer's requests (phase 5), and each delivery job's open streams: a queue each,
+        # fed the job's reports, ended by the final one, by a restart or by the stop
+        self.printer = FakePrinter(error_report) if printer else None
+        self.delivery_streams = {}
+        if self.printer:
+            self.printer.on_report = self._to_streams
         self.dist = Path(dist)
         self.version = version
         self.page = (self.dist / "index.html").read_text(encoding="utf-8").replace(PLACEHOLDER, version)
@@ -174,6 +189,16 @@ class FakeFrontServer:
                         self.json(404, error_report("front.no_such_request"))
                     return
                 route = self.path.split("?")[0]
+                if scripted is None and server.printer and route.startswith("/api/printer"):
+                    lower = {k.lower(): v for k, v in self.headers.items()}
+                    with server.lock:
+                        printer = server.printer.answer(method, self.path, lower, body)
+                    if printer and printer[0] == "stream":
+                        self.delivery_stream(printer[1])
+                        return
+                    if printer:
+                        self.json(printer[1], printer[2], printer[3])
+                        return
                 if scripted is None and method == "GET" and route.startswith("/api/slices/") and route.endswith("/events"):
                     scripted = stream(EXAMPLE_EVENTS)
                 if isinstance(scripted, stream):
@@ -209,6 +234,42 @@ class FakeFrontServer:
                         answer.released.wait()
                 except (BrokenPipeError, ConnectionResetError):
                     pass
+                self.close_connection = True
+
+            def delivery_stream(self, delivery_id):
+                """A delivery job's stream: the version and its latest report at once, then each
+                report fed, until the final one, a restart or the stop."""
+                with server.lock:
+                    report = server.printer.snapshot(delivery_id)
+                    feed = None
+                    if report["state"] not in FINAL and not server.stopping.is_set():
+                        feed = queue.Queue()
+                        server.delivery_streams.setdefault(delivery_id, []).append(feed)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("X-PenguinSlicer-Version", server.version)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                try:
+                    self.wfile.write((version_event(server.version) + progress_event(report)).encode("utf-8"))
+                    self.wfile.flush()
+                    while feed is not None:
+                        item = feed.get()
+                        if item[0] != "report":
+                            break
+                        self.wfile.write(progress_event(item[1]).encode("utf-8"))
+                        self.wfile.flush()
+                        if item[1]["state"] in FINAL:
+                            break
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                finally:
+                    if feed is not None:
+                        with server.lock:
+                            open_ = server.delivery_streams.get(delivery_id, [])
+                            if feed in open_:
+                                open_.remove(feed)
                 self.close_connection = True
 
             def do_GET(self):
@@ -259,6 +320,62 @@ class FakeFrontServer:
         with self.lock:
             self.scripts.setdefault((method, path), []).extend(answers)
 
+    # ---- the printer (with printer=True)
+
+    def set_printer(self, body):
+        """The body GET /api/printer answers ({"printer": …}), until a pairing or an unpairing sets it."""
+        with self.lock:
+            self.printer.printer = body
+
+    def set_mine(self, body):
+        """The body GET /api/printer/mine answers ({"live", "last_print"})."""
+        with self.lock:
+            self.printer.mine = body
+
+    def set_delivery(self, delivery_id, report, slice=None, sent_at="2026-11-28T18:12:30Z", kept=None):
+        """A delivery job known to the fake, with its latest report; `slice` the slice job it uses,
+        and `kept` the sliced_file_kept its final report names (by default, one the fake makes up)."""
+        with self.lock:
+            self.printer.deliveries[delivery_id] = {"report": report, "slice": slice, "sent_at": sent_at, "kept": kept}
+
+    def offer_code(self, code):
+        """A pairing code a daemon offers, besides the example files' B6MQDN77."""
+        with self.lock:
+            self.printer.offered.add(code)
+
+    def feed_delivery(self, delivery_id, report):
+        """A delivery job's new report, sent on each of its open streams; a final one ends them."""
+        with self.lock:
+            self.printer.feed(delivery_id, report)
+
+    def refuse(self, kind, code, retry_after=None):
+        """The next request of `kind` (printer-codes.json's kinds) is refused with `code`."""
+        with self.lock:
+            self.printer.refusals.append((kind, code, retry_after))
+
+    @property
+    def refusals(self):
+        with self.lock:
+            return list(self.printer.refusals)
+
+    def restart(self, sequence):
+        """A restart of the front server: every progress stream held open is ended, and each
+        delivery job's report goes on from `sequence`, its print's figures left out."""
+        with self.lock:
+            for feeds in self.delivery_streams.values():
+                for feed in feeds:
+                    feed.put(("cut",))
+            self.delivery_streams = {}
+            for answer in self.held:
+                answer.release()
+            self.held = []
+            self.printer.restart(sequence)
+
+    def _to_streams(self, delivery_id, report):
+        # told under the lock, by the model, of each new report
+        for feed in self.delivery_streams.get(delivery_id, []):
+            feed.put(("report", report))
+
     def __enter__(self):
         self.thread.start()
         return self
@@ -266,6 +383,9 @@ class FakeFrontServer:
     def __exit__(self, *exc):
         with self.lock:
             self.stopping.set()
+            for feeds in self.delivery_streams.values():
+                for feed in feeds:
+                    feed.put(("end",))
             for answer in self.held:
                 answer.release()
         self.httpd.shutdown()
