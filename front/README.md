@@ -617,7 +617,12 @@ The summary is kept beside the file, and for as long, because the Preview step n
 after the slice container's copy is gone. If the state bucket does not answer, the front
 server keeps trying; the slice container keeps its copy until it is told the file is
 stored, and the page goes on showing the slice job as running. If the slice container
-restarts before the file is stored, that slice runs again.
+restarts before the file is stored, that slice runs again. The same holds when the slice
+service still knows the slice as finished but its sliced file is gone before the front
+server could store it (taken off its disk, or a front server stopped at the wrong moment):
+the front server notes that the file was lost, and from then on tells the page it does not
+know that slice, so the page slices the plate again by itself, as it does after a restart,
+rather than showing it as running until the slice service forgets it two hours later.
 
 **A sliced file is at most 50 MB**, counted as the contracts count a megabyte, 1,048,576
 bytes, so 52,428,800 bytes; the slice service and the front server hold the same figure,

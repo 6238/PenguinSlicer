@@ -9,7 +9,8 @@ Once at start and then every `SWEEP_INTERVAL_S` on the front server's clock, the
   still gone on time; a file somebody asks for is refused exactly on time by the request;
 - deletes a record `expired` for longer than `EXPIRED_RECORD_KEPT_S`, a `submitted` one
   older than `SUBMITTED_RECORD_KEPT_S` (its slice job never ended `done` and can no longer
-  be known), and a `failed` one older than `FAILED_RECORD_KEPT_S` from its slice's end, each
+  be known), a `failed` one older than `FAILED_RECORD_KEPT_S` from its slice's end, and a
+  `lost` one older than `LOST_RECORD_KEPT_S` from its loss, each
   with any sliced file beside it (a front server stopped between storing the file and
   writing its `stored` record leaves the file beside the `submitted` record), with the line
   `sliced_record_deleted` (`state`, `age_s`);
@@ -113,7 +114,8 @@ class Sweeper:
             return None
         since = {"expired": ("expired_at", sliced.EXPIRED_RECORD_KEPT_S),
                  "submitted": ("submitted_at", sliced.SUBMITTED_RECORD_KEPT_S),
-                 "failed": ("slice_ended_at", sliced.FAILED_RECORD_KEPT_S)}.get(state)
+                 "failed": ("slice_ended_at", sliced.FAILED_RECORD_KEPT_S),
+                 "lost": ("lost_at", sliced.LOST_RECORD_KEPT_S)}.get(state)
         if since is None:
             return None
         field, kept_s = since

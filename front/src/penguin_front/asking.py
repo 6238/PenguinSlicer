@@ -17,6 +17,8 @@ looks in the state bucket, and only then asks the slice service:
 - an `expired` record: the expired report for `EXPIRED_RECORD_KEPT_S` after it expired,
   then unknown;
 - a `failed` record (a sliced file over 50 MB): its `failed` report;
+- a `lost` record (the slice service's copy gone before it was stored): unknown, `404`
+  `front.slice_unknown`, so that the page slices again, without asking the slice service;
 - otherwise the slice service's latest report (`GET /slices/<job>`), as pages see it: a
   `done` held back until its file is stored. A slice job not yet final that the front
   server does not follow (a front server started since it was submitted) is followed from
@@ -99,6 +101,9 @@ def reckon(job):
         return Reckoned(user_key, group, job, sliced.expired_report(record))
     if state == "failed":
         return Reckoned(user_key, group, job, record["report"])
+    if state == "lost":
+        raise _unknown(ctx, user_key, group, job,
+                       "its sliced file was lost before it was stored")
     report = _ask_slice_service(ctx, user_key, group, job)
     follower = ctx["follower"]
     seen = follower.as_pages_see(user_key, job, report)

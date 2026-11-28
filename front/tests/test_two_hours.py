@@ -135,6 +135,21 @@ def test_a_failed_record_is_deleted_a_day_and_two_hours_after_its_slice_ended(ap
     assert sweeper(app).sweep()["records_deleted"] == 1
 
 
+def test_a_lost_record_is_deleted_two_hours_after_the_loss(app, bucket, clock, log):
+    # By then the slice service, which remembers a slice job two hours after it ends, has
+    # forgotten the slice job too, and asking answers it unknown without the record.
+    from penguin_front.records import write_record
+
+    write_record(bucket, sliced.record_name(USER, "j1"), sliced.KIND,
+                 {"slice": "j1", "group": GROUP, "state": "lost", "lost_at": sliced.utc(START)})
+    at(clock, START + 7199)
+    assert sweeper(app).sweep()["records_deleted"] == 0
+    at(clock, START + 7200)
+    assert sweeper(app).sweep()["records_deleted"] == 1
+    assert names(bucket) == []
+    assert log.events("sliced_record_deleted")[-1]["state"] == "lost"
+
+
 def test_a_file_with_no_record_is_deleted_two_hours_after_it_was_stored(app, bucket, clock):
     bucket.put(sliced.file_name(USER, "j1"), FILE)
     at(clock, START + 7199)

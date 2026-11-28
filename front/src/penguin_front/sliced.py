@@ -13,7 +13,8 @@ Under `sliced/<user_key>/`, for each slice job:
 
 `state` is `submitted` (the slice job was accepted; the record holds the current group),
 `stored` (the file and its summary are stored), `failed` (the sliced file was over the limit
-and was not stored) or, from the two-hour rule, `expired`. The file is always written before
+and was not stored), `lost` (the slice service's copy was gone before it was stored: `lost_at`,
+and `slice_ended_at` when known) or, from the two-hour rule, `expired`. The file is always written before
 the record that names it, so a `stored` record always names a whole file.
 """
 
@@ -35,6 +36,10 @@ SUBMITTED_RECORD_KEPT_S = 2 * 7200
 #: How long a `failed` record (a sliced file over the limit) is kept after its slice ended
 #: (*proposed*): as long as a stored file and its `expired` record together.
 FAILED_RECORD_KEPT_S = SLICED_FILE_KEPT_S + EXPIRED_RECORD_KEPT_S
+#: How long a `lost` record (the slice service's copy gone before it was stored) is kept
+#: after `lost_at`: the two hours the slice service remembers a slice job after it ends,
+#: past which the slice service answers it unknown by itself.
+LOST_RECORD_KEPT_S = 7200
 #: The largest sliced file the front server stores: the contract's 50 MB of 1,048,576 bytes
 #: each (contracts/sliced-file.md, "At most 50 MB"), the slice service's name and figure.
 MAX_SLICED_FILE_BYTES = 52_428_800

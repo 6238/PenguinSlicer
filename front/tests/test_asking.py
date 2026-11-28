@@ -7,6 +7,7 @@ import json
 import pytest
 
 from penguin_front import sliced
+from penguin_front.records import write_record
 from sliced_helpers import (DONE, ENDED, GROUP, JOB, OTHER, SLICE_DONE, USER, Told,  # noqa: F401
                             app, at, bucket, client, context, done, get, log, queued,
                             read_state, requests_to, running, write_failed, write_stored,
@@ -210,6 +211,40 @@ def test_another_users_slice_job_followed_here_is_logged_as_another_users(app, c
     assert_report(ask(client, "j1"), "front.slice_unknown", 404)
     [line] = log.events("refused")
     assert line["why"] == "another user's slice job"
+
+
+def test_a_done_slice_job_whose_file_was_lost_before_it_was_stored_is_unknown(
+        app, client, standin, bucket, log):
+    # The slice service holds the slice job as done, but its sliced file is gone (deleted, or
+    # gone from its disk) and no record says it was stored: no answer can ever be finished,
+    # so the page is told it is unknown, and slices again within its two hours. Without
+    # this it would be told "running" for as long as the slice service remembers the job.
+    standin.add_job("j1", USER, "p", "s", done("j1", 9), file=None)
+    first = ask(client, "j1").get_json()["progress"]
+    assert first["state"] == "running"  # held back while the following finds out
+    follower = context(app)["follower"]
+    told = Told()
+    if follower.subscribe(USER, "j1", told) is not None:  # else it has ended already
+        told.wait_for(lambda: None in told.items, "the following ending")
+    assert read_state(bucket, "j1") == "lost"
+    before = len(standin.requests)
+    report = assert_report(ask(client, "j1"), "front.slice_unknown", 404)
+    assert report["retryable"] is False
+    assert len(standin.requests) == before  # answered from the record, nobody asked
+    assert "j1" not in follower.followed()  # and no new following started
+    assert log.events("refused")[-1]["why"] == "its sliced file was lost before it was stored"
+
+
+def test_a_lost_record_answers_the_progress_stream_unknown_before_it_starts(client, bucket,
+                                                                           standin):
+    standin.add_job("j1", USER, "p", "s", done("j1", 9), file=None)
+    write_record(bucket, sliced.record_name(USER, "j1"), sliced.KIND,
+                 {"slice": "j1", "group": GROUP, "state": "lost",
+                  "lost_at": "2026-11-27T22:14:05Z"})
+    assert_report(get(client, "/api/slices/j1/events"), "front.slice_unknown", 404)
+    assert_report(get(client, "/api/slices/j1/summary"), "front.slice_unknown", 404)
+    assert_report(get(client, "/api/slices/j1/file"), "front.slice_unknown", 404)
+    assert standin.requests == []
 
 
 def test_a_submitted_record_whose_slice_job_the_slice_service_forgot_is_unknown(

@@ -1119,17 +1119,28 @@ as `follower`):
   its delete went out, and the record's final report then reaches the pages, with the line
   `sliced_file_already_stored` (`state`)), fetching the summary, fetching and writing the
   file, writing the record, telling the slice service. A summary or file the slice service
-  answers `slice.unknown_job` ends the following as unknown; `slice.file_gone` (the copy gone
-  without being stored) ends it with the line `sliced_file_lost`. A delete answered
+  answers `slice.unknown_job` ends the following as unknown. `slice.file_gone` (the copy
+  gone without being stored: deleted, gone from the slice service's disk, or a front server
+  stopped between a delete and its record) writes the line `sliced_file_lost` and the
+  record `lost`, then ends the following; a write of it that fails is tried again from the
+  start of storing. From then on every ask about the slice job answers it unknown (`404`
+  `front.slice_unknown`) without asking the slice service, so the page slices again by
+  itself within its two hours ([Asking](#asking-about-a-slice-job)), rather than being told
+  "running" for as long as the slice service remembers the slice job. A delete answered
   `slice.unknown_job` counts as done, since the slice service then holds no copy.
 - **When the slice ended** (`slice_ended_at`) is the moment, on the front server's clock,
   that the `done` report first reached this following, to the second; a `done` handled
   again after a fault while storing keeps that moment. A stream opened again by a new
-  following (a front server started later) takes it afresh.
-- **Over the limit:** `MAX_SLICED_FILE_BYTES` is in `penguin_front.sliced`; the delete is
-  sent before the `failed` record is written, and sent again with it if that write is tried
-  again. The `failed` report is the `done` report with `state` `failed` and `error` the
-  front server's `front.sliced_file_too_large` report.
+  following (a front server started later) takes it afresh. When the collector at start
+  reaches a slice job a page's asking began following first, its `follow` with the slice
+  service's `ended_at` replaces that moment, so long as the record is not yet written: the
+  two hours count from when the slice really ended.
+- **Over the limit:** `MAX_SLICED_FILE_BYTES` is in `penguin_front.sliced`; the `failed`
+  record is written before the delete is sent, and is not written again when only the
+  delete is tried again, so a front server stopped between the two leaves a `failed` record
+  beside the slice service's copy, which the next one deletes. The `failed` report is the
+  `done` report with `state` `failed` and `error` the front server's
+  `front.sliced_file_too_large` report.
 - **A fault of the front server's** while following or storing writes `following_failed`
   with its trace, and the stream is opened again after a wait; a `done` whose storing failed
   so is handled again when the stream gives it again.
@@ -1150,8 +1161,8 @@ The names and fields, within [the bucket interface](#the-bucket-interface)
 - `sliced/<user_key>/<slice>.gcode.3mf`: the sliced file, byte for byte as the slice
   service gave it.
 - `sliced/<user_key>/<slice>.json`: its record, of the kind `sliced_file`: `format` (1),
-  `slice`, `group`, `state` (`submitted`, `stored`, `failed` or, from the two-hour rule,
-  `expired`), and as the state gives them `submitted_at`, `file` (the sliced file's name, the
+  `slice`, `group`, `state` (`submitted`, `stored`, `failed`, `lost` or, from the two-hour
+  rule, `expired`), and as the state gives them `submitted_at`, `lost_at`, `file` (the sliced file's name, the
   summary's `file`), `size_bytes`, `summary` (the slice service's, unchanged),
   `slice_ended_at`, `stored_at`, `report` (the `done` report as passed to pages, without its
   `sliced_file`, which `sliced.final_report` makes afresh each time it is given, since
@@ -1164,7 +1175,9 @@ slice service has forgotten it. A `submitted` record whose slice job never ended
 ([Two hours](#two-hours-the-sweep-and-the-backstop)) deletes it, once its slice job can no
 longer be known: four hours after `submitted_at` (`SUBMITTED_RECORD_KEPT_S`, 14,400,
 *proposed*: two hours, far longer than a slice job can wait and run, plus the slice
-service's own two hours).
+service's own two hours). A `lost` record is deleted by the sweep two hours after `lost_at`
+(`LOST_RECORD_KEPT_S`, 7,200: by then the slice service, which remembers a slice job two
+hours after it ends, answers it unknown by itself).
 
 ### Tests
 
@@ -1183,8 +1196,12 @@ clock:
   succeeds.
 - The state bucket refusing writes: the front server keeps trying, never sends the delete,
   and a page asking sees the slice job running.
+- A sliced file gone from the stand-in before it was stored writes the `lost` record before
+  the pages' streams close, and a write of it that fails is tried again.
+- An end time the collector gives a slice job already followed, before its record is
+  written, is the one the record keeps.
 - A stand-in giving a sliced file of 50 MB and one byte (the test may lower the limit)
-  leaves nothing stored, sends the delete, and reaches the page as `failed` with
+  leaves nothing stored, writes the `failed` record before it sends the delete, and reaches the page as `failed` with
   `front.sliced_file_too_large` and the `done` report's `sequence`; one at the limit is
   stored. A `Content-Length` that understates the size is caught by the count (tested with
   no `Content-Length`, since an HTTP client reads no further than the length a header
@@ -1214,7 +1231,7 @@ remembers a slice job for two hours after it ends:
 | Expired | `200` | `state` `failed`, with `error` `front.sliced_file_expired` | The sliced file was stored and is now due or gone: the record's `done` report turned `failed`, with `sequence` one more |
 | Replaced | `200` | `state` `cancelled`, `cancel_reason` `replaced` | The slice service says so |
 | Ended because the slice service was asked to stop | `200` | `state` `cancelled`, `cancel_reason` `shutdown` | The slice service says so; the page submits again by itself with a new `submission_id` |
-| Unknown | `404` | none: `front.slice_unknown` | Neither the state bucket nor the slice service knows it, or it is another user's |
+| Unknown | `404` | none: `front.slice_unknown` | Neither the state bucket nor the slice service knows it, or it is another user's; or the record says `lost` (the slice ended but its sliced file was gone before it could be stored), so that the page slices again |
 
 Asking about a sliced file that is due deletes it ([Two hours](#two-hours-the-sweep-and-the-backstop)).
 To answer "expired" after the file is deleted, the record is kept, with `state` `expired`,
@@ -1240,6 +1257,8 @@ and the progress stream start from too):
   `failed`, `sequence` one more and `error` `front.sliced_file_expired`.
 - An `expired` record answers "expired" until `EXPIRED_RECORD_KEPT_S` after its
   `expired_at`, then unknown.
+- A `lost` record answers unknown at once (`why` "its sliced file was lost before it was
+  stored"), without asking the slice service and without starting a following.
 - The slice service's answer: `200` with a report (a JSON object with a text `state` and a
   whole-number `sequence`; anything else is `500` `front.unexpected`) is passed through
   `Follower.as_pages_see`; `slice.unknown_job` is unknown; any other refusal of the slice
@@ -1258,7 +1277,8 @@ and the progress stream start from too):
 One test for each row, the stand-in and the folder form set up for it on a fake clock,
 including "waiting or running" for a slice that has ended and whose sliced file is not yet
 stored, "expired" a day before and unknown a day after the record's extra day, "ended in an
-error" for a record of a file over 50 MB, and unknown for another user's slice job. Also: the
+error" for a record of a file over 50 MB, unknown for another user's slice job, and unknown
+for a done slice job whose sliced file was lost (with its stream, summary and file). Also: the
 state bucket not answering gives `front.state_bucket_unreachable`; the slice service not
 answering with no record gives `front.slice_unreachable`, and with a stored record answers
 "finished" without it. Built: `tests/test_asking.py`, where "finished" is
@@ -1434,7 +1454,8 @@ The front server enforces it itself, in three ways:
   the records; it also deletes records `expired` for longer than `EXPIRED_RECORD_KEPT_S`
   (a day), `submitted` records older than `SUBMITTED_RECORD_KEPT_S` (four hours), `failed`
   records older than `FAILED_RECORD_KEPT_S` from their slice's end (a day and two hours,
-  *proposed*: as long as a stored file and its `expired` record together), each with any
+  *proposed*: as long as a stored file and its `expired` record together), `lost` records
+  older than `LOST_RECORD_KEPT_S` from their `lost_at` (two hours), each with any
   sliced file beside it, and a sliced file with no record two hours after it was stored. A
   front server stopped between storing a sliced file and writing its `stored` record leaves
   the file beside the `submitted` record its submission wrote, and the sweep deletes the
