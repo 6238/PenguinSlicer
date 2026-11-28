@@ -1080,7 +1080,9 @@ sequenceDiagram
   its `Content-Length`, and counts the bytes as they pass in case it lies, stops at the
   limit, still tells the slice service to delete its copy, writes the slice job's record as
   failed, and passes the `done` report to the pages as `failed`, with the same `sequence`
-  and the error `front.sliced_file_too_large`. The slice service ends such a slice first,
+  and the error `front.sliced_file_too_large` ("This plate's sliced file is larger than
+  52.4 MB, too large to keep.": the limit in the megabytes of a million bytes in which the
+  wizard shows every file size). The slice service ends such a slice first,
   as `slice.output_too_large`, so this is a second defence. The plates measured so far gave
   0.08 to 14.1 MB ([the architecture](../docs/architecture.md#the-sliced-file)).
 

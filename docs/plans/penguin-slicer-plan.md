@@ -532,8 +532,8 @@ because it has the three things the design needs of its object store
     refusal to start with the development identity on Railway.
   - The wizard, as [its guide](../../wizard/README.md#what-is-to-be-built-by-phase) lists:
     signing in with Onshape by the page's own trip, a page that comes back from a trip
-    still not signed in, Sign out, the stored work tied to its user, and choosing a group
-    for a user in several.
+    still not signed in, Sign out, and choosing a group for a user in several (the stored
+    work tied to its user is built in phase 2).
   - The slice service, as [its guide](../../slice/README.md) lists for this phase: its
     limits as settings; the memory ceiling set for the slice container; the measurements
     below; the comment line on its progress stream; Orca as a Unix user of its own; and

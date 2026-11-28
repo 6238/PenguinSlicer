@@ -9,8 +9,9 @@ import { join } from 'node:path';
 
 import { checkPlate, expectedAnswer, footprint, instanceLabels, plateOf, supportsOn } from '../../src/geometry/placement.js';
 import { convexHull } from '../../src/geometry/hull.js';
-import { CONTRACT_PARTS, PLACEMENT_PLATES, readContractPart } from './helpers.js';
-import { containsPoint, simplified } from '../../src/geometry/outline.js';
+import { CONTRACT_PARTS, PLACEMENT_PLATES, REAL_PARTS, fileBuffer, readContractPart } from './helpers.js';
+import { containsPoint, distance, simplified } from '../../src/geometry/outline.js';
+import { readBinaryStl } from '../../src/geometry/stl.js';
 import { box, prism, regularPolygon } from './shapes.js';
 
 // The H2S of the default set of profiles, which every shared plate is over.
@@ -211,6 +212,36 @@ test('a footprint is the turned part\'s outline seen from above, centred on its 
   assert.deepEqual(fp.centre, [20, 10]);
   assert.equal(fp.height, 10);
   assert.equal(fp.hull.length, 4);
+});
+
+test('an outline with a corner doubled to within rounding still holds an outline inside it', () => {
+  // A coarse outline can carry two corners a billionth of a millimetre apart; the edge between
+  // them points any way at all, and taken as a separating axis it set a small outline wholly
+  // inside the large one 20 mm away from it.
+  const large = [[0, 0], [100, 0], [100, 60], [100 - 1e-9, 60 - 1e-9], [0, 60]];
+  const small = [[40, 20], [55, 20], [55, 40], [40, 40]];
+  assert.equal(distance(large, small), 0);
+  assert.equal(distance(small, large), 0);
+  // Apart, the distance is still the gap between them.
+  assert.equal(distance(large, small.map(([x, y]) => [x + 70, y])), 10);
+});
+
+test('an instance laid in the middle of a larger one is too close, though their coarse outlines double corners', () => {
+  // Found walking the wizard with the real Orca: a pulley placed over the middle of an elevator
+  // block passed the page's check, and the slice service refused it as too close.
+  const real = (file) => convexHull(readBinaryStl(fileBuffer(join(REAL_PARTS, file)), 'mm').positions).points;
+  const points = { b: real('elevator-block-bottom-inner.stl'), p: real('pulley-v3.stl') };
+  const pc = {
+    parts: { b: { name: 'elevator-block-bottom-inner' }, p: { name: 'pulley-v3' } },
+    instances: [
+      { ref: 'b', orientation: '-z', angle: 0, x: 164.463, y: 158.113 },
+      { ref: 'p', orientation: '+x', angle: 0, x: 210.463, y: 184.113 },
+      { ref: 'p', orientation: '+x', angle: 0, x: 170.0005, y: 160.0005 },
+    ],
+  };
+  const problems = checkPlate(pc, points, plateOf(H2S, false));
+  assert.deepEqual(problems.map((p) => [p.rule, p.instances]), [['too_close', [0, 2]]]);
+  assert.equal(problems[0].distance, 0);
 });
 
 test('a plate of 150 instances is checked in one pass', () => {

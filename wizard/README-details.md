@@ -515,10 +515,11 @@ Settings). The page acts on a report's `code` and `retryable`, never on the stat
 States that are not failures are the wizard's to put into words, from the figures it is
 sent: a slice waiting behind others or waiting while the slicer restarts, a busy printer, a
 printer not heard from, a print gone quiet, no printer paired, a sliced plate that expired
-while the page was open. A sentence written on a server says "your CAD program", never
-"Onshape"; only the Onshape integration's name Onshape. Some sentences of the slice service
-and of printer delivery still say "the print server" or use old role words; the wizard shows
-them as written until those components change them.
+while the page was open. A sentence written on a server says "your CAD program" or "in CAD",
+never "Onshape"; only the Onshape integration's name Onshape. The slice service's sentences
+call it "the slicer" and its machine "the server", and name no person to ask; printer
+delivery's still use old role words, and the wizard shows them as written until that
+component changes them (by phase 5).
 
 Tests: for each kind of error report, the fake front server answers with sentences the test
 made up, and the test checks that exactly those sentences appear, as text and not markup,
@@ -731,8 +732,11 @@ by `createEventParser`. Reopening is that request's retrying, so failing to reop
 panel line at `RETRY_QUIET_S`, which is `STREAM_REOPEN_FAIL_S`; a stream silent for
 `STREAM_SILENT_S` is aborted and reopened with the request's `failingSince` set
 `RETRY_QUIET_S` back, so that the panel line shows from that moment and the 300 seconds count
-from 20 seconds before it. A stream that closes having carried no event at all is reopened
-after the waits of retrying rather than at once, so that a front server closing every stream
+from 20 seconds before it. A stream that closes is reopened at once only when it brought a
+progress report above the last one the page holds; one that closes having brought nothing new
+(no event at all, or only the `version` and the report the page already holds, as a following
+that has ended on the front server sends) is reopened after the waits of retrying, counted
+from the last stream that brought a new report, so that a front server closing every stream
 straight away is not asked again with no pause. The `version` event is told through
 `api.heard`. A `progress` event whose data is not a progress report is left aside. An answer to
 asking that holds no progress report is `wizard.bad_answer`. An opened stream is not counted
@@ -741,7 +745,10 @@ in `api.pending()`; a stream still being reopened is. Tests: `tests/following.te
 
 Tests (the fake front server closing, silencing and refusing streams at chosen moments): a
 stream closed mid-slice is reopened and the page shows the latest report at once; a repeated
-`sequence` is ignored; the close is never shown; failing to reopen for 19.9 s shows nothing
+`sequence` is ignored; the close is never shown; a stream that keeps closing after repeating the
+report the page holds is reopened after 1 s, 2 s, 4 s, 8 s and 16 s, then every
+`RETRY_MAX_WAIT_S` (30 s), each reopening coming at its wait and not before, and a new report
+starts the waits afresh; failing to reopen for 19.9 s shows nothing
 and 20 s shows the panel line; an open stream silent for 44.9 s shows nothing and 45 s counts
 as failed; comment lines every 15 s keep it alive indefinitely; a `version` event newer than
 the page's sets the reload going; `front.too_many_streams` falls back to asking.
@@ -1817,8 +1824,13 @@ nothing beyond one plate configuration: a key may come to point at another part 
 another key, or at a part read again in other units), so a check never answers from the
 footprint of a part the key pointed at before; pairs are
 compared only when their bounds come within the spacing, and two outlines are measured exactly
-only when their 32-corner outlines are closer than the spacing. Instances are named as the slice
-service names them (`instanceLabels`).
+only when their 32-corner outlines are closer than the spacing. Whether two outlines overlap is
+decided by separating axes with both outlines projected on each edge's normal, so that an edge
+between two corners a rounding apart, which points any way at all, never sets one outline apart
+from another that lies inside it (tests in `tests/geometry/placement.test.js`: such an outline
+by hand, and a pulley laid over the middle of an elevator block, the plate the slice service
+refused on the walk with the real Orca). Instances are named as the slice service names them
+(`instanceLabels`).
 
 **The worker's messages** (`geometry/messages.js`, run by `geometry.worker.js`; the tests run the
 same messages in their own thread): `read` (`key`, `buffer`, `units`; answers the triangles, the
@@ -1998,7 +2010,7 @@ which the page acts on by name, are fixed and never renamed
 
 The sentences are the slice service's ([its list](../slice/README.md#when-things-go-wrong)); for
 example, out of memory reads today "This plate is too large to slice: the slicer needed more than
-the 2,000 MB of memory the print server allows.", with its remedy of fewer instances or a new
+the 2,000 MB of memory it may use.", with its remedy of fewer instances or a new
 plate, or for a single instance to split or simplify the part. There is no "plate too large"
 refusal before slicing (fake 9): a plate too heavy to slice ends as out of memory or too slow.
 
@@ -2467,7 +2479,8 @@ and the footer's `#btn-do`, "Download the sliced file", alone in `#final-action`
   the panel's notification says "Downloaded the sliced file of 2 instances (1.8 MB)." (`DOWNLOADED`;
   `sizeText`: megabytes of a million bytes to one decimal, as a part's row and the refusal of a
   part over 7.5 MB count them, so that "MB" means one size on the panel (the contracts' 50 MB cap
-  alone counts 1,048,576), whole kilobytes of a thousand bytes under what would read 1000 KB, else
+  alone counts 1,048,576: a file at the cap reads 52.4 MB, and `slice.output_too_large` and
+  `front.sliced_file_too_large` give the cap as 52.4 MB), whole kilobytes of a thousand bytes under what would read 1000 KB, else
   bytes; a `size_bytes` below 0 is left out, as `null`
   is, with `DOWNLOADED_NO_SIZE`). Details that arrive once the view is no longer this sliced
   plate's `done` (it expired, or a new slice ended) are set aside: `{ok: false}`, nothing saved,
@@ -3206,7 +3219,7 @@ the other components, by phase or as known future work:
 | Signing in with Onshape outside Onshape; Connect and the sign-in that follows Onshape's inside the panel | The front server, phases 3 and 4 | [Signing in and signing out](#signing-in-and-signing-out) |
 | `POST /api/signout` and `GET /signed-out`: signing out, outside Onshape | The front server, phase 3 | [Sign-out](#sign-out) |
 | The groups read again from Onshape: at every sign-in with Onshape, and inside the panel for a request whose current group the cookie does not list | The front server, phases 3 and 4 | [The current group](#the-current-group) |
-| Sentences that say "your CAD program" and never a role word or "the print server" | The slice service and printer delivery, as known work | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
+| Sentences that say "your CAD program" or "in CAD" and never a role word or "the print server" (the slice service's do since phase 2) | Printer delivery, as known work, by phase 5 | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
 | The printer's name sent by the daemon; Stop following accepted from the sender only; who sent a print, its description, the last print and its layer; the user's own live and last delivery job; the time a daemon went silent across a restart; a print started at the printer reported with no sender | Printer delivery, phase 5 | The printer-status icon, the printer details, the busy card, coming back |
 | An ending of a print no longer followed told apart from a fault at the printer in the printer's `state` (open) | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 | Whether Onshape tells a panel the user and the company | The Onshape integration, phase 4 | [Inside Onshape's panel](#inside-onshapes-panel-phase-4) |
@@ -3234,7 +3247,7 @@ the other components, by phase or as known future work:
 | The page's memory | Under 1 GB at the largest plate with the preview of a 14.1 MB sliced file | The first trial, method C: 839 MiB at that plate (the page's and the graphics process's peaks, `VmHWM` in KiB divided by 1,024); the view as built, in the wizard's page: 992 to 1,016 MiB over five runs on Sat 2026-11-28, under `PAGE_MEMORY_MB`'s 1,024 MiB by 8 to 32 MiB, so met with almost no margin; counted in decimal megabytes the same runs are 1,040 to 1,065 MB, over a decimal gigabyte | Measured in Chrome at that plate |
 | Before a self-reload | 120 s since the user last interacted, or a step change | Met | Fake clock (`tests/reloading.test.js`) |
 | Reports about itself | A few a minute from one page | Met: 4 in any 60 s, failures and drawing summaries together; the front server holds a page to 6 | Fake clock (`tests/reports.test.js`) |
-| A sliced file | At most 50 MB; 8.8 to 14.1 MB on the plates measured | The slice service's and the front server's | A slice whose file would be larger ends with the slice service's sentence |
+| A sliced file | At most 50 MB; 0.08 to 14.1 MB on the plates measured ([the architecture](../docs/architecture.md#the-sliced-file)) | The slice service's and the front server's | A slice whose file would be larger ends with the slice service's sentence |
 
 The **machine without a graphics card** is the container the project's agents work in, an aarch64
 Linux machine on which Chrome draws 3D in software; the **machine with a graphics card** is the
@@ -3593,7 +3606,7 @@ The page opened directly in a browser, with the development identity and no sign
     the same interface. Built ([Submitting, following and failing, as built](#submitting-following-and-failing-as-built),
     [Progress streams](#progress-streams); [Slicing](README.md#slicing);
     [Slice jobs](../contracts/wizard-front-server.md#slice-jobs),
-    [the plate configuration](../contracts/plate-configuration.md#to-be-built),
+    [the plate configuration](../contracts/plate-configuration.md#the-plate-and-the-submission),
     [the progress report](../contracts/progress-report.md)).
 12. **Every slice failure,** with Orca's sentence under Details. Built
     ([When a slice fails](#when-a-slice-fails); [When a slice fails](README.md#when-a-slice-fails);

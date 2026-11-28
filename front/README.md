@@ -634,7 +634,10 @@ what each preview, download and print moves. The slice service ends a slice whos
 would be larger, as a failed slice with its own sentences
 ([the slice service's guide](../slice/README.md#when-things-go-wrong)), so that is what
 a user meets. The front server refuses to store a larger one all the same, as a second
-defence, and reports that slice job as failed with a sentence of its own.
+defence, and reports that slice job as failed with a sentence of its own. That sentence,
+like the slice service's, gives the limit as 52.4 MB, in the megabytes of a million bytes in
+which the panel shows every file size, so that it agrees with the size a user reads for a
+file at the limit.
 
 From then on the state bucket's copy is the one everything uses. The page fetches it
 through the front server to draw the Preview step and to offer the download, and from
@@ -1596,7 +1599,7 @@ reading a signed-in user's groups once a day.
 ## What is undecided or unmeasured
 
 What remains is what only the real host, real Onshape or real Chrome can show, and
-five points that the design leaves open, one of which is three figures this guide
+six points that the design leaves open, one of which is three figures this guide
 proposes. Each item says what is to be learned or settled, why it matters and what
 decision depends on it.
 
@@ -1758,6 +1761,19 @@ them, which removes most of its size; any design that keeps part of the sign-in 
 server instead would give up "no sessions" for that part.
 
 ### Left open by the design
+
+#### The slice service's last lines at a deploy
+
+At a deploy of the slice container, up to the last minute of the slice service's lines can
+be missing from the log: the front server gathers them once a minute, and the slice service
+exits without waiting for the next gathering. A deploy of the front server itself loses
+none. Whether to accept that, or to change the slice service or the front server so that
+those lines are gathered before the slice service exits, is the owner's choice; it spans
+the two components, so it is set out in full, with each option's cost and what a reader
+of the log sees, in
+[the architecture](../docs/architecture.md#the-slice-services-lines-at-a-deploy). The slice
+service's guide carries
+[the same item](../slice/README.md#the-slice-services-last-lines-at-a-deploy).
 
 #### The figures for users at once
 

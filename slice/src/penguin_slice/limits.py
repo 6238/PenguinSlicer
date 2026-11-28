@@ -79,8 +79,10 @@ TOO_MANY_INSTANCES_MESSAGE = ("This plate has {count:,} instances; the slicer ta
                               f"{MAX_INSTANCES} on one plate, so print the rest on a new plate.")
 TOO_MANY_PARTS_MESSAGE = ("This plate uses {count:,} different parts; the slicer takes up to "
                           f"{MAX_PARTS} on one plate, so print the rest on a new plate.")
+# The limit in the megabytes a user reads on the panel (a million bytes, to one decimal, as the
+# wizard shows every file size), not the contracts' 50 MB of 1,048,576 bytes: "52.4 MB".
 OUTPUT_TOO_LARGE_MESSAGE = ("The sliced file of this plate is larger than the "
-                            f"{MAX_SLICED_FILE_BYTES // (1024 * 1024)} MB a sliced file may be.")
+                            f"{MAX_SLICED_FILE_BYTES / 1_000_000:.1f} MB a sliced file may be.")
 TOO_SMALL_MESSAGE ="{name} is too small to print ({x} x {y} x {z} mm)."
 TOO_THIN_MESSAGE = "{name} is flat: it is {thickness} mm thick, too thin to print."
 MIN_PART_EXTENT_MM = 0.1                          # a part must be more than this in every direction

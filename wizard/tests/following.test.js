@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { createApi } from '../src/api.js';
 import { createEventParser, followJob } from '../src/following.js';
 import { POLL_S, STREAM_REOPEN_FAIL_S, STREAM_SILENT_S } from '../src/page-constants.js';
-import { RETRY_QUIET_S } from '../src/page-constants.js';
+import { RETRY_MAX_WAIT_S, RETRY_QUIET_S } from '../src/page-constants.js';
 import { FakeClock } from './fakes/clock.js';
 import { FakeFrontServer, errorReport, events, example, steps } from './fakes/front_server.js';
 
@@ -174,6 +174,47 @@ test('a stream that closes before saying anything is reopened with the waits of 
   assert.equal(server.made('GET', EVENTS).length, 2);
   await clock.advance(2_000);
   assert.equal(server.made('GET', EVENTS).length, 3);
+});
+
+test('a stream that keeps closing after repeating the report the page holds is reopened with the waits of retrying', async () => {
+  // A following that has ended on the front server sends the latest report and closes, every
+  // time: reopened at once, the page would ask again dozens of times a second.
+  const { clock, server, got, follow } = setUp();
+  server.script('GET', EVENTS, ...Array.from({ length: 12 }, () => steps.stream([events.version(), events.progress(report(17))], { end: true })));
+  follow('stream');
+  await clock.advance(0);
+  // the first stream brought a report new to the page: reopened at once
+  assert.equal(server.made('GET', EVENTS).length, 2);
+  // then the waits of retrying grow, 1, 2, 4, 8, 16 s, and stop at RETRY_MAX_WAIT_S (random 0.5
+  // leaves each without spread): each reopening comes at its wait and not a millisecond before
+  const waitsS = [1, 2, 4, 8, 16, RETRY_MAX_WAIT_S, RETRY_MAX_WAIT_S, RETRY_MAX_WAIT_S];
+  assert.equal(RETRY_MAX_WAIT_S, 30);
+  let made = 2;
+  for (const waitS of waitsS) {
+    await clock.advance(waitS * 1000 - 1);
+    assert.equal(server.made('GET', EVENTS).length, made, `not before the ${waitS} s wait`);
+    await clock.advance(1);
+    made += 1;
+    assert.equal(server.made('GET', EVENTS).length, made, `at the ${waitS} s wait`);
+  }
+  assert.deepEqual(got.map((r) => r.sequence), [17]);
+});
+
+test('a stream that brings a new report after repeated closes is reopened at once again, the waits started afresh', async () => {
+  const { clock, server, got, follow } = setUp();
+  const same = () => steps.stream([events.version(), events.progress(report(17))], { end: true });
+  server.script('GET', EVENTS, same(), same(), same(), steps.stream([events.version(), events.progress(report(18))], { end: true }), same(), same());
+  follow('stream');
+  await clock.advance(0); // 1 (new), 2 at once (same)
+  await clock.advance(1_000); // 3 (same)
+  await clock.advance(2_000); // 4 (new: 18)
+  assert.equal(server.made('GET', EVENTS).length, 5);
+  assert.deepEqual(got.map((r) => r.sequence), [17, 18]);
+  // the fifth repeated 18: the waits begin again at their first
+  await clock.advance(999);
+  assert.equal(server.made('GET', EVENTS).length, 5);
+  await clock.advance(1);
+  assert.equal(server.made('GET', EVENTS).length, 6);
 });
 
 test('a fifth stream, refused, is followed by asking every POLL_S, and nothing of the refusal shows', async () => {

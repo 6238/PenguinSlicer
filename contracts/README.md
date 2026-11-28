@@ -15,8 +15,9 @@ outside its own folder.
 | Error report | Every component | Its caller | [error-report.md](error-report.md) |
 | Progress report | Every component | Its caller | [progress-report.md](progress-report.md) |
 
-A contract describes the code as built unless it says otherwise; what phase 2 builds is
-marked in each contract as to be built, with the phase. Each name and shape here is fixed
+A contract describes the code as built unless it says otherwise; what a later phase adds
+(hosting, signing in with Onshape and signing out in phase 3, the Onshape panel in phase 4,
+printers in phase 5) is marked where it appears, with its phase. Each name and shape here is fixed
 for the builders of both sides: no contract leaves a name for one builder to settle alone.
 
 ## Rules

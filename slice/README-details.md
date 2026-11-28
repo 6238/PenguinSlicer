@@ -10,9 +10,10 @@ which win over this file for those. Everything in this file outside the section
 [To be built](#to-be-built) is true of the code as built; a difference there between this
 file and the guide is reported to the owner, not corrected in either file.
 
-Takes a [plate configuration](../contracts/plate-configuration.md) (the parts as STL files,
-where each instance of a part sits on the plate and how it is turned, the printer, filament
-and process profiles with setting overrides), runs Orca Slicer headless, and returns a
+Takes a [plate configuration](../contracts/plate-configuration.md) (the parts, each named by
+the hash of an STL file uploaded before it into the part store, where each instance of a
+part sits on the plate and how it is turned, the printer, filament and process profiles
+with setting overrides), runs Orca Slicer headless, and returns a
 [sliced file](../contracts/sliced-file.md) (`.gcode.3mf`) with its summary. Slicing one
 plate configuration is one slice job. Every failure becomes an
 [error report](../contracts/error-report.md); a running slice job sends
@@ -23,8 +24,8 @@ web sessions or printers.
 
 The phases named here are those of [the plan](../docs/plans/penguin-slicer-plan.md).
 
-**Built and tested** (on `main` after pull request 12): the HTTP interface, the checks on
-every part before Orca runs, slicing with the pinned Orca 2.4.2, Orca's own stages and
+**Built and tested** (on `main` on Sat 2026-11-28, at the end of phase 2): the HTTP
+interface, the checks on every part before Orca runs, slicing with the pinned Orca 2.4.2, Orca's own stages and
 percentage as progress, ending a slice job early and cleanup that leave no Orca and no
 files, the memory watchdog at a 2,000 MB memory ceiling, Orca's reasons read from its
 `result.json` and its debug log, one log line per slice job transition, and
@@ -90,7 +91,7 @@ sentence of its error reports names a role or "the print server" (see "Plain wor
 
 This section holds what [the guide](README.md) requires of the slice service that the code
 as built does not yet do, by the phase of [the plan](../docs/plans/penguin-slicer-plan.md)
-that builds it: phase 2 runs everything on one machine, phase 3 hosts it on Railway.
+that builds it: phase 2 ran everything on one machine and is built, phase 3 hosts it on Railway.
 Phases 4 (inside Onshape) and 5 (the real printer) change nothing here: parts from Onshape
 arrive as any part does, and printing does not pass through the slice service. Each item
 links the guide's section and the contract's request or shape it implements, and says what
@@ -214,89 +215,9 @@ These are decided and explained elsewhere; the slice service is built to fit the
 
 ### Phase 2: one machine
 
-The front server and one slice service process run on the one machine
-([Running phase 2 on one machine](../front/README-details.md#running-phase-2-on-one-machine)).
-The items are in the order to build them; each rests on those before it, except item 17,
-the shared plates, which was written first of all, before item 1, since the wizard's builder
-runs it from the start and it needs only the placement check as built; it is built. Items 1
-to 4, which replace the way parts arrive, are built too, and so are 5 and 6, which replace
-the settings; 7 to 13 replace the life of a slice job, and are built; 14 to 18 finish the
-phase, and are built.
-
-**1 to 4. The user key, the part store, units and the plate configuration.** Built: see
-[The user key, the part store, units and the plate configuration](#the-user-key-the-part-store-units-and-the-plate-configuration).
-What they leave to later items: the three
-routes that answer for the whole slice service and are not scoped to a user key (the table
-of settings, item 5, built; the list of slice jobs, item 11, built; the log, item 16, built)
-ignore the header. A plate's id and a submission's value are compared among the slice jobs of one user
-key (item 7) and the first progress report carries `ahead` (item 8), both built.
-
-**5 and 6. The table of settings, and every setting that is a parameter.** Built: see
-[The table of settings](#the-table-of-settings). What they leave to later items: nothing.
-
-**7. A plate's later slice replaces its earlier one, and a repeat is recognised**
-([Run one slice at a time, and let a few wait](README.md#run-one-slice-at-a-time-and-let-a-few-wait),
-[A plate configuration submitted twice](README.md#a-plate-configuration-submitted-twice);
-[The plate and the submission](../contracts/plate-configuration.md#the-plate-and-the-submission)).
-Built: see
-[A plate's slice jobs: repeats, replacement and the places](#a-plates-slice-jobs-repeats-replacement-and-the-places).
-What it leaves to later items: a repeat is recognised for as long as the slice job's record
-lasts, two hours after it ends (item 10, built); a stopping slice service answers
-`slice.stopping` (item 14, built), the repeat being looked for first. [D97, D98, D295]
-
-**8. Progress reports say how many are ahead, and why a slice job ended early**
-([Report progress](README.md#report-progress), [End a slice job early](README.md#end-a-slice-job-early);
-[A slice job's reports](../contracts/progress-report.md#a-slice-jobs-reports)). Built: see
-"How many are ahead" and "Ending a slice job early" under
-[Progress, cancellation and cleanup](#progress-cancellation-and-cleanup) (tests:
-`tests/test_jobs.py` `TestAhead`, `TestCancelReason`). What it leaves to later items:
-nothing; the `shutdown` reason is given to the waiting slice jobs at a stop and to the running
-one at a second stop (item 14, built).
-
-**9. A slice job goes on without its page** ([Go on without the page](README.md#go-on-without-the-page)).
-Built: see "Going on without its page" under
-[Progress, cancellation and cleanup](#progress-cancellation-and-cleanup) (tests:
-`tests/test_jobs.py` `TestGoesOnWithoutItsPage`, `tests/test_web.py`
-`TestGoesOnWithoutItsPage`). What it leaves to later items: nothing. [D95, D96, D297]
-
-**10. Slice jobs remembered for two hours; the sliced file deleted once stored.** Built:
-see "Remembered for two hours; the sliced file deleted once stored" under
-[Progress, cancellation and cleanup](#progress-cancellation-and-cleanup). What it leaves to
-later items: nothing; the stop of item 14 (built) waits until no done slice job holds a
-sliced file the front server has not collected, the running one's and those done before
-the stop alike, or until each such file's record expires. [D90, D100, D298, D299]
-
-**11. A route lists the slice jobs.** Built: see "The list of slice jobs" under
-[Progress, cancellation and cleanup](#progress-cancellation-and-cleanup). What it leaves to
-later items: nothing. [D296]
-
-**12. A sliced file is at most 50 MB.** Built: see "A sliced file is at most 50 MB" under
-[Plate limits](#plate-limits). What it leaves to later items: nothing.
-
-**13. Orca's own sentence on the two failures about a gap.** Built: see "Orca's own
-sentence in an error report" under [Orca Slicer](#orca-slicer). What it leaves to later
-items: nothing.
-
-**14. Asked to stop, it finishes the running slice**
-([What a user sees while the slice service stops](README.md#what-a-user-sees-while-the-slice-service-stops);
-the stopping answer of [Submitting a plate configuration](../contracts/wizard-front-server.md#submitting-a-plate-configuration)).
-Built: see [Asked to stop](#asked-to-stop). What it leaves to later items: nothing. [D230, D306]
-
-**15. "A new plate" in the sentences.** Built: see "A new plate" under
-[Error codes](#error-codes). What it leaves to later items: nothing.
-
-**16. The log collected by the front server.** Built: see "The log the front server
-collects" under [Progress, cancellation and cleanup](#progress-cancellation-and-cleanup).
-What it leaves to later items: nothing.
-
-**17. One shared set of plates for the two placement checks.** Built: see
-[Shared plates for the placement checks](#shared-plates-for-the-placement-checks), each
-plate now through `POST /slices` after its parts are uploaded, exactly as it is, its
-`enable_support` under Orca's own name.
-
-**18. The slice service's half of each row of the restart table.** Built: see
-[The slice service's half of each row of the restart table](#the-slice-services-half-of-each-row-of-the-restart-table).
-What it leaves to later items: nothing.
+Nothing is left to build in phase 2. Its eighteen items are built, and each is described in
+the body of this file, where [Where it stands](#where-it-stands) says which section holds
+it.
 
 ### Phase 3: hosted on Railway
 
@@ -534,7 +455,7 @@ that the main thread is free to take the stop signals.
 
 ### Asked to stop
 
-Item 14 of [Phase 2](#phase-2-one-machine), built
+Built in phase 2
 ([What a user sees while the slice service stops](README.md#what-a-user-sees-while-the-slice-service-stops);
 the stopping answer of [Submitting a plate configuration](../contracts/wizard-front-server.md#submitting-a-plate-configuration)).
 [D230, D306] When `serve` receives SIGTERM or Ctrl-C (its handler only puts a stop into a
@@ -604,7 +525,7 @@ a done slice job's sliced file is uncollected makes `serve` exit at once.
 
 ### The slice service's half of each row of the restart table
 
-Item 18 of [Phase 2](#phase-2-one-machine), built
+Built in phase 2
 ([What a restart does](README.md#what-a-restart-does),
 [the architecture](../docs/architecture.md#keeping-it-true)). `tests/test_restarts.py` holds a
 test for each row of the table "The slice container restarts" of
@@ -687,7 +608,7 @@ process that is gone and its part store are removed alike at the next start.
 
 ### The user key, the part store, units and the plate configuration
 
-Items 1 to 4 of [Phase 2](#phase-2-one-machine), built: what follows is the code. [D72,
+Built in phase 2: what follows is the code. [D72,
 D73, D74, D76, D77, D78, D80, D81, D82, D83, D291, D292, D293, D294, D295]
 
 #### The part store
@@ -999,8 +920,8 @@ for example "Object can't be printed for empty layer between 9.9 and 11.34.\nObj
 #1\nMaybe parts of the object at these height are too thin, or the object has faulty
 mesh". Both are read before the scratch folder is removed and kept in the detail.
 
-**Orca's own sentence in an error report.** Item 13 of [Phase 2](#phase-2-one-machine),
-built ([Orca's own sentence in an error report](README.md#orcas-own-sentence-in-an-error-report);
+**Orca's own sentence in an error report.** Built in phase 2
+([Orca's own sentence in an error report](README.md#orcas-own-sentence-in-an-error-report);
 [the error report's `orca_sentence`](../contracts/error-report.md#fields)). The reports of
 `slice.empty_layers` and `slice.empty_layers_with_supports` (`errors.ORCA_SENTENCE_CODES`)
 carry `orca_sentence`: the line of Orca's `warning_message` that names the empty layer
@@ -1120,7 +1041,7 @@ uv run --project slice python slice/scripts/flatten_orca_profiles.py --audit-onl
 
 ## The table of settings
 
-Items 5 and 6 of [Phase 2](#phase-2-one-machine), built
+Built in phase 2
 ([How the list of accepted settings is made](README.md#how-the-list-of-accepted-settings-is-made),
 [Where the wizard gets the list of settings and the profile catalog's names](README.md#where-the-wizard-gets-the-list-of-settings-and-the-profile-catalogs-names),
 [Accept settings](README.md#accept-settings),
@@ -1465,16 +1386,18 @@ bytes of one part (`MAX_PART_TRIANGLES`, 150,000; `MAX_PART_BYTES`, 7,500,084 by
 nothing before slicing, and neither do the triangles of the whole plate: the memory
 watchdog, not the instance count, is what protects the machine.
 
-**A sliced file is at most 50 MB.** Item 12 of [Phase 2](#phase-2-one-machine), built
+**A sliced file is at most 50 MB.** Built in phase 2
 ([Reading what Orca says](README.md#reading-what-orca-says), [The limits](README.md#the-limits)).
 After the two guards of a good slice (every instance in the sliced file's list of objects,
 every entry passing its checksum), `plate_configuration._check_size` fails a sliced file
 larger than `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes) with
 `slice.output_too_large` (stage `saving`, retryable false, no action): the slice service's
-own sentence ("The sliced file of this plate is larger than the 50 MB a sliced file may
-be."), the remedy "Remove some instances, or move some of them to a new plate, and slice
-again." (on a plate of one instance, "Split the part in CAD into smaller pieces, or
-simplify it, and slice again.", since removing instances cannot help), and the file's size
+own sentence ("The sliced file of this plate is larger than the 52.4 MB a sliced file may
+be.", the limit counted in megabytes of a million bytes, as the wizard shows every file
+size, so that it agrees with the size Download reads for a file at the limit), the remedy
+"Remove some instances, or move some of them to a new plate, and slice again." (on a plate
+of one instance, "Split the part in CAD into smaller pieces, or simplify it, and slice
+again.", since removing instances cannot help), and the file's size
 and the limit in the detail. The file is removed with the scratch folder. The front server
 refuses a larger one too, as `front.sliced_file_too_large`. The largest measured is 14.1 MB
 (twelve Elevator Block Bottom Inner with supports on, below). Tests: `tests/test_service.py`
@@ -1956,6 +1879,7 @@ anything follows its progress stream: following one, or ceasing to, changes noth
 it (`JobPool.follow` counts no followers), and the sweep only drops expired records. A slice
 whose user never returns holds the one Orca until it ends, which the time limit bounds; the
 front server follows every unfinished slice job itself and collects its sliced file.
+[D95, D96, D297]
 
 **Cleanup.** Scratch folders are removed on every way out (success,
 failure, timeout, cancel); at start the HTTP interface removes the scratch of any process
@@ -1963,8 +1887,8 @@ that is no longer running (`service.clean_stale_scratch`: the folder name carrie
 process id and its start time, so a reused process id is not mistaken for the living one).
 A running slice job's record never expires.
 
-**Remembered for two hours; the sliced file deleted once stored.** Item 10 of
-[Phase 2](#phase-2-one-machine), built ([Go on without the page](README.md#go-on-without-the-page)).
+**Remembered for two hours; the sliced file deleted once stored.** Built in phase 2
+([Go on without the page](README.md#go-on-without-the-page)).
 A final slice job's record, with its `plate_id` and `submission_id`, is kept for two hours
 (`jobs.RECORD_TTL_S`, 7,200 s) after its final report, with the moment it ended on the wall
 clock (`ended_at`, see "The list of slice jobs" below); the sweeper
@@ -1987,12 +1911,14 @@ still answers `200`. A sliced file never collected goes with its record. The fak
 the tests moves both the pool's clock and the sweeper's intervals (`helpers.ManualTicks`),
 so no test waits a duration (tests: `tests/test_jobs.py` `TestRememberedForTwoHours`,
 `TestSweeperAndShutdown`; `tests/test_web.py` `TestTheSlicedFileOnceStored`).
+[D90, D100, D298, D299]
 
 A stop (`JobPool.stop`) ends every waiting slice job and refuses new ones; shutdown
 (`JobPool.shutdown`, a second stop and the end of `serve`) cancels every slice job and waits
 for every worker (see [Asked to stop](#asked-to-stop)).
 
-**The list of slice jobs.** Item 11 of [Phase 2](#phase-2-one-machine), built ([Go on without the page](README.md#go-on-without-the-page)).
+**The list of slice jobs.** Built in phase 2
+([Go on without the page](README.md#go-on-without-the-page)).
 [`GET /slices`](../contracts/slice-http-interface.md#get-slices--every-slice-job) answers
 `200` `{"slices": [...]}` (`JobPool.listing`): every slice job the slice service process
 remembers, waiting, running or ended, of every user key, in the order accepted, each entry
@@ -2009,7 +1935,7 @@ failed and a cancelled slice job, the three ended with the fake clock's moments;
 pool; a deleted file not on disk; an expired slice job gone) and `tests/test_web.py`
 `TestTheListOfSliceJobs` (the shape of
 [the contract's example](../contracts/examples/slice-http/slices-list.json), a new process's
-empty list).
+empty list). [D296]
 
 **The log.** One JSON line per slice job transition (`queued`, `running`, `cancelling`,
 `done`, `failed`, `cancelled`, `file_deleted`, `expired`), `{"event": "slice_job", ...}`, carrying the job
@@ -2053,7 +1979,7 @@ leaves one line `{"event": "slice_repeat", ...}` with the `job` it was answered 
 `user_key`, `plate_id`, `submission_id`, `http_status` 202 and that slice job's `state`. No
 payload, path of the caller or environment variable is logged.
 
-**The log the front server collects.** Item 16 of [Phase 2](#phase-2-one-machine), built
+**The log the front server collects.** Built in phase 2
 ([The log](README.md#the-log)). The slice service holds no credential to store its log, so
 every line goes into a buffer in memory (`log_buffer.LogBuffer`, the log sink `create_app`
 gives the pool and the routes, through `jobs.SafeLog`) from which the front server fetches
@@ -2087,7 +2013,8 @@ uploads, submissions, a repeat, refusals and a slice job's transitions; a new pr
 
 ### A plate's slice jobs: repeats, replacement and the places
 
-Item 7 of [Phase 2](#phase-2-one-machine), built ([Run one slice at a time, and let a few wait](README.md#run-one-slice-at-a-time-and-let-a-few-wait),
+Built in phase 2
+([Run one slice at a time, and let a few wait](README.md#run-one-slice-at-a-time-and-let-a-few-wait),
 [A plate configuration submitted twice](README.md#a-plate-configuration-submitted-twice);
 [The plate and the submission](../contracts/plate-configuration.md#the-plate-and-the-submission)).
 [D97, D98, D295]
@@ -2212,14 +2139,14 @@ sentence, remedy, action, retryable flag and evidence its report must carry.
 | `slice.no_gcode` | slicing | The sliced file has no `Metadata/plate_1.gcode`. |
 | `slice.left_off_plate` | slicing | Orca left an instance out of the sliced file. |
 | `slice.output_unwritable` | saving | The slice job's folder for its sliced file (`out/` in its folder under the work folder) cannot be made or written, or a folder there already has the sliced file's name. |
-| `slice.output_too_large` | saving | The sliced file is over `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes), the third guard after a good slice: a `failed` report, retryable false, no action, the slice service's own sentence ("The sliced file of this plate is larger than the 50 MB a sliced file may be."), the remedy fewer instances or a new plate (on a plate of one instance, to split or simplify the part); the detail holds the file's size and the limit. |
+| `slice.output_too_large` | saving | The sliced file is over `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes), the third guard after a good slice: a `failed` report, retryable false, no action, the slice service's own sentence ("The sliced file of this plate is larger than the 52.4 MB a sliced file may be."), the remedy fewer instances or a new plate (on a plate of one instance, to split or simplify the part); the detail holds the file's size and the limit. |
 | `slice.unknown_job` | fetching | The HTTP interface does not know the slice job (never, or expired, or accepted by another slice service process), or it is another user key's (answered exactly alike, and logged as a refusal). |
 | `slice.not_ready` | fetching | The sliced file or summary of a slice job that has not finished, or `DELETE /slices/<job>/file` on one (HTTP 409). |
 | `slice.file_gone` | fetching | The sliced file of a done slice job is no longer on the disk, or was deleted by `DELETE /slices/<job>/file` once the front server stored it (HTTP 410), for the file and the summary alike. |
 | `slice.bad_request` | fetching | The HTTP interface does not offer that path (404) or that method on it (405), or an upload has no Content-Length (400), or an upload's body ends before its Content-Length (400, "This part did not arrive whole."). The upload's report has its own sentence (`web.NO_LENGTH_MESSAGE`) and remedy (add the part again, or the server needs fixing), a fault of the front server's. |
 | `slice.unexpected` | slicing | Anything else: a bug in the slice service; the detail keeps the traceback. |
 
-**A new plate.** Item 15 of [Phase 2](#phase-2-one-machine), built
+**A new plate.** Built in phase 2
 ([When things go wrong](README.md#when-things-go-wrong)). Every sentence whose remedy is
 another plate says "a new plate", the words of the wizard's panel, never "a second plate":
 the sentences and remedies of `slice.too_many_instances` and `slice.too_many_parts`

@@ -87,7 +87,7 @@ whatever its size), a body over the size cap (`413`) or one that is not JSON, ne
 deep to read included (`400`), looked at in that order — which is refused
 `slice.bad_plate_configuration` as at any other time, since the body is read before the
 repeat is looked for); every other request is answered as usual until the process exits
-([the slice service's details, item 14](../slice/README-details.md#phase-2-one-machine)).
+([the slice service's details, "Asked to stop"](../slice/README-details.md#asked-to-stop)).
 
 **Old and new versions together.** From phase 3 the front server and the slice service are
 deployed apart, so a change to this contract may only add: a new request, a new optional query

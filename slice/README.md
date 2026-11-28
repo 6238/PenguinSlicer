@@ -877,7 +877,10 @@ of the archive must pass its checksum.
 
 A third guard follows them: **a sliced file is at most 50 MB.** A slice whose file is
 larger ends as a failed slice, with a sentence of the slice service's own, and the file is
-removed.
+removed. The limit is 50 MB as the contracts count a megabyte, 1,048,576 bytes; the
+sentence gives it as 52.4 MB, in the megabytes of a million bytes in which the panel shows
+every file size, so that a user who has downloaded a file at the limit and read "52.4 MB"
+is told the same figure.
 The largest sliced file measured is 14.1 MB. The limit bounds what every preview,
 download and print moves, and keeps each fetch of a sliced file well inside the 100 MB
 that Cloudflare allows one request. The front server refuses to store a larger file all
@@ -1079,8 +1082,8 @@ the same sign-in as anyone else.
   one user with a plate in each of three tabs can hold all three places, each for up to
   the time limit, while everyone else is told the slicer is busy. Capacity is added if
   that proves too little. How fast one user may submit plates is limited by the front
-  server, at a figure its builder settles
-  ([its guide](../front/README.md#how-many-users-at-once-and-what-happens-when-the-threads-run-out)).
+  server, to 30 submissions a minute for each user
+  ([its guide](../front/README.md#the-limits-that-matter)).
 - No user can fill the disk: the part store's overall limit on disk bounds all users'
   parts together, each part is at most 7.5 MB and leaves two hours after its last use.
   Nothing counts the parts of one user, so one user with many plates can push other
@@ -1568,6 +1571,17 @@ comparison.
 user meets it, or by a user. It is to be settled the first time Orca is upgraded, and
 nothing built before then depends on the answer. The front server's guide carries
 [the same item](../front/README.md#a-configuration-that-names-a-profile-the-catalog-has-lost).
+
+#### The slice service's last lines at a deploy
+
+*What it is.* At a deploy of the slice container, the lines the slice service wrote in the
+last minute before it stopped can be lost from the log: it exits without waiting for the
+front server's next gathering, which comes once a minute. The choice spans the slice
+service and the front server, so it is set out in full, with its options, their costs and a
+recommendation, in
+[the architecture](../docs/architecture.md#the-slice-services-lines-at-a-deploy). The front
+server's guide carries
+[the same item](../front/README.md#the-slice-services-last-lines-at-a-deploy).
 
 #### Proposals nobody has ruled on
 
