@@ -18,6 +18,8 @@ Modes:
     empty_layers  refuse with -100 and the empty-layer warning Orca writes into result.json;
     general       refuse with -100 and only Orca's general error_string;
     general_warned  the same, with a floating-regions warning in the debug log (--logfile);
+    refuse_settings refuse with -51, the settings refused before slicing: Orca's general
+                  error_string in result.json, its own reason printed and in the debug log;
     no_layers     refuse with -100, printing Orca's "No layers were detected." first;
     print_empty   refuse with -100, printing Orca's "The print is empty." first;
     exit_127      exit 127 with the loader's words, as Orca with a library missing does;
@@ -72,6 +74,11 @@ PRINT_EMPTY = "The print is empty. The model is not printable with current print
 # A warning in Orca's debug log, as the pinned Orca writes it at --debug 3 (tests_orca pins it).
 LOG_WARNING = ("cli_status_callback: percent=-1, warning_step=7, message=It seems object {name} has floating "
                "regions. Please re-orient the object or enable support generation., message_type=2, flag=32")
+# A -51, settings Orca refuses before it slices, as the pinned Orca words it (tests_orca pins it).
+SETTINGS_GENERAL = ("There are some incorrect slicing parameters in the 3mf. Please verify the slicing of all plates "
+                    "in Orca Slicer before uploading.")
+SETTINGS_REASON = "Layer height cannot exceed nozzle diameter."
+VALIDATE = "got error when validate: {}"
 # The debug log's line for a -101, as the pinned Orca writes it (tests_orca pins it).
 CONFLICT = "gcode path conflicts found between {} and {}"
 LOADER = ("orca-slicer: error while loading shared libraries: libpangoft2-1.0.so.0: cannot open shared object file: "
@@ -199,6 +206,11 @@ def main(argv):
                        + "found slicing or export error for partplate 1\n")
         print("Errors", flush=True)
         return refuse(out, -100, GENERAL)
+    if mode == "refuse_settings":
+        log = Path(argv[argv.index("--logfile") + 1])
+        log.write_text("set no_check to 0:\n" + VALIDATE.format(SETTINGS_REASON) + "\nrecord_exit_reson:459\n")
+        print(SETTINGS_REASON, flush=True)
+        return refuse(out, -51, SETTINGS_GENERAL)
     if mode in ("no_layers", "print_empty"):
         print(NO_LAYERS if mode == "no_layers" else PRINT_EMPTY, flush=True)
         return refuse(out, -100, GENERAL)

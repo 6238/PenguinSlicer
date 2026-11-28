@@ -2,7 +2,7 @@
 refuse them. Imports only os and re.
 
 One source for every cap the plate configuration reader, the mesh reader and the plate
-slice enforce, and for the sentence a student sees when one is reached; each sentence that
+slice enforce, and for the sentence a user sees when one is reached; each sentence that
 names a number is formatted from the cap, so the two cannot differ. The caps were set from
 slices measured on an aarch64 Linux machine (slice/README-details.md, "Plate limits").
 """
@@ -48,7 +48,7 @@ MEMORY_PER_CM3_MB = 0.985
 MEMORY_SUPPORTS_FACTOR = 1.4
 # The memory ceiling: a setting (environment variable), 2,000 MB by default. The slice
 # service's memory watchdog (slicer.run_process) stops an Orca whose processes pass it. The
-# team's real plates set it (slice/README-details.md, "The Popcorn Penguins' real parts", where each figure is
+# Popcorn Penguins' real plates set it (slice/README-details.md, "The Popcorn Penguins' real parts", where each figure is
 # given with its plate): the mechanical mentor's target plates peak at up to 1,415 MB with
 # supports on, a full plate of one block at up to 1,410 MB with supports off, all over the
 # old 900 MB. Orca can pass the ceiling by one watchdog interval's rise before it is stopped

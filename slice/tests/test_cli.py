@@ -6,6 +6,7 @@ sends itself; tests/test_serve_stop.py runs the real server on a loopback port t
 chooses."""
 import io
 import json
+import logging
 import os
 import queue
 import runpy
@@ -214,6 +215,41 @@ def test_serve_logs_one_json_line_per_transition(tmp_path, monkeypatch, servers)
     main(["serve", "--work", str(tmp_path / "work")], stderr=err)
     captured["log"]({"event": "slice_job", "state": "failed", "path": tmp_path})
     assert json.loads(err.getvalue().splitlines()[-1])["state"] == "failed"
+
+
+class TestTheWebServersOwnMessages:
+    """werkzeug's messages while serve runs (cli._ToTheLog): access lines dropped, louder ones
+    a JSON line of the slice service's log, a message that cannot be formatted still one."""
+
+    @staticmethod
+    def record(level, msg, *args):
+        return logging.LogRecord("werkzeug", level, __file__, 1, msg, args, None)
+
+    def test_an_access_line_is_dropped(self):
+        lines = []
+        cli._ToTheLog(lines.append).emit(self.record(logging.INFO, '"%s" %s', "GET / HTTP/1.1", 200))
+        assert lines == []
+
+    def test_a_warning_is_a_line(self):
+        lines = []
+        cli._ToTheLog(lines.append).emit(self.record(logging.WARNING, "a %s", "warning"))
+        assert lines == [{"event": "http_server_message", "level": "warning", "message": "a warning"}]
+
+    def test_a_message_that_cannot_be_formatted_is_still_a_line(self):
+        lines = []
+        cli._ToTheLog(lines.append).emit(self.record(logging.ERROR, "%d", "not a number"))
+        assert lines[0]["level"] == "error" and lines[0]["message"].startswith("(unformattable: ")
+
+    def test_a_logger_with_a_level_of_its_own_keeps_it(self):
+        logger = logging.getLogger("werkzeug")
+        before = logger.level
+        logger.setLevel(logging.ERROR)
+        try:
+            with cli._werkzeug_to_the_log(lambda line: None):
+                assert logger.level == logging.ERROR
+            assert logger.level == logging.ERROR
+        finally:
+            logger.setLevel(before)
 
 
 class FakePool:

@@ -131,7 +131,7 @@ as a use of the part.
 
 ### `POST /slices` — submit a plate configuration
 
-**Request.** The body is a [plate configuration](plate-configuration.md#to-be-built) in its
+**Request.** The body is a [plate configuration](plate-configuration.md#the-form-built-in-phase-2) in its
 phase 2 form, `Content-Type: application/json`, at most 1,048,576 bytes, with no files. See
 [examples/plate-configuration-phase-2.json](examples/plate-configuration-phase-2.json).
 
@@ -292,7 +292,15 @@ RFC 3339, to the millisecond), `component` (`"slice"`) and `event`, and whicheve
 `user_key` and `job` it concerns; the group is added by the front server
 ([Reading what happened](../docs/architecture.md#reading-what-happened)). A line never holds a
 part's bytes, a payload, a path of the caller's or an environment variable. A failing buffer
-never changes any other answer. See [examples/slice-http/log.json](examples/slice-http/log.json).
+never changes any other answer. A line about the slice service process itself
+(`slice_service_started`, with its `host`, `port` and `pid`; `slice_service_stopping`;
+`slice_service_stopped`; `http_server_message`, a message of the web server's own) carries no
+`job` and no `user_key`. Once the process listens, its standard error holds these lines and
+no access line for a request: every answer of 400 or more leaves a line of its own
+(`slice_http_refused` when nothing else wrote one). Text Python writes itself, such as a
+traceback of a thread outside any request or a warning of its `warnings` module, would still
+reach standard error as plain text, outside the log the front server collects. See [examples/slice-http/log.json](examples/slice-http/log.json): two lines of a
+slice job, then one of the process stopping.
 
 ## Error codes
 

@@ -8,27 +8,25 @@ is shortened (an ellipsis, a placeholder in angle brackets), the file completes 
 taken from the other contracts' examples, so that every file is a complete request or answer.
 The contract wins over a file wherever the two differ.
 
-Four files hold values that break a rule of the contract, because the contract's own examples
-hold them:
+One file holds values that break a rule of the contract, because the contract's own example
+holds them: [part-record.json](part-record.json) carries a `slice.part_not_watertight`
+warning beside `volume_mm3` 9910.4, as the inline record does, while the contract says
+`volume_mm3` is `null` for a surface that is not closed. A check of the part's record should
+not take that pair as the rule.
 
-- [part-record.json](part-record.json) carries a `slice.part_not_watertight` warning beside
-  `volume_mm3` 9910.4, as the inline record does, while the contract says `volume_mm3` is
-  `null` for a surface that is not closed. A check of the part's record should not take that
-  pair as the rule.
-- The slice service's reports and summary, passed unchanged, carry lengths of time not
-  written as whole numbers (`elapsed_s` 31.5 and 52.8 in [slice-done.json](slice-done.json)
-  and [slice-events.txt](slice-events.txt), `print_time_s` 2145.0 in the summary of both and
-  of [slice-summary.json](slice-summary.json)), while the contract says a length of time is a
-  number of whole seconds. The values the front server reckons itself (`expires_in_s`, and
-  the files' invented printer delivery figures) are whole.
+The slice service's reports and summary, passed unchanged, carry lengths of time with a
+fraction or written as a decimal (`elapsed_s` 31.5 and 52.8 in [slice-done.json](slice-done.json)
+and [slice-events.txt](slice-events.txt), `print_time_s` 2145.0 in the summary of both and of
+[slice-summary.json](slice-summary.json)), as the contract allows for those two; the values
+the front server reckons itself (`expires_in_s`, and the files' invented printer delivery
+figures) are whole.
 
-Two reports differ from what the slice service sends, which the front server passes unchanged
+The `done` report of [slice-done.json](slice-done.json) and [slice-events.txt](slice-events.txt)
+carries no `stage`, `stage_label` or `fraction`, as the real one does not. One report differs
+from what the slice service sends, which the front server passes unchanged
 ([the record of the seam](../../../docs/orchestration/phase-2/seam-wizard-front.md#mismatches)):
-the `done` report of [slice-done.json](slice-done.json) and [slice-events.txt](slice-events.txt)
-carries `stage` `reading_result`, its `stage_label` and `fraction` 1.0, where the real `done`
-and `failed` reports carry none of the three; and the real first `running` report, which the
-`202` of [slice-accepted.json](slice-accepted.json) often carries in place of its `queued` one,
-has no `stage`. A reader acts on neither.
+the real first `running` report, which the `202` of [slice-accepted.json](slice-accepted.json)
+often carries in place of its `queued` one, has no `stage`. A reader acts on it either way.
 
 The files show shapes, not one story: [slice-accepted.json](slice-accepted.json) names
 [the phase 2 plate configuration](../plate-configuration-phase-2.json), of 4 instances, while

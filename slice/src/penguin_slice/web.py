@@ -63,7 +63,7 @@ import tempfile
 import traceback
 from pathlib import Path
 
-from flask import Flask, Response, jsonify, request, send_file
+from flask import Flask, Response, g, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 
 from . import limits, part_store, settings_table
@@ -76,10 +76,10 @@ from .service import (BAD_CONFIGURATION_MESSAGE, UPLOAD_REMEDIES, clean_stale_sc
 from .slicer import CANCELLED_MESSAGE, SCRATCH_UNWRITABLE_MESSAGE
 
 USER_KEY_HEADER = "X-Penguin-User-Key"
-UNKNOWN_JOB_MESSAGE = "The print server does not know this slice; it may have expired."
+UNKNOWN_JOB_MESSAGE = "The slicer does not know this slice; it may have expired."
 NOT_READY_MESSAGE = "The sliced file is not ready yet."
-NOT_OFFERED_MESSAGE = "The print server does not offer {method} {path}."
-FILE_GONE_MESSAGE = "The sliced file is no longer on the print server."
+NOT_OFFERED_MESSAGE = "The slicer does not offer {method} {path}."
+FILE_GONE_MESSAGE = "The slicer no longer has the sliced file."
 NO_USER_KEY_MESSAGE = "The slicer was not told whose request this is."
 BAD_UNITS_MESSAGE = "The slicer was not told whether this part is in millimetres or inches."
 NO_LENGTH_MESSAGE = "The slicer was not told how large this part is."
@@ -193,11 +193,30 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     app.extensions["penguin_slice_store"] = store
     app.extensions["penguin_slice_log"] = log
     app.extensions["penguin_slice_log_buffer"] = buffer
+    every_line = log
+
+    def log(entry):
+        """A line about the request being answered (the routes' only log; the pool and the
+        process write through `every_line`): noted, so that `no_store` writes no second."""
+        g.penguin_line_written = True
+        every_line(entry)
 
     @app.after_request
     def no_store(answer):
         answer.headers["Cache-Control"] = "no-store"         # every answer (the contract's rules)
+        if answer.status_code >= 400 and not g.get("penguin_line_written"):
+            refused_line(answer)
         return answer
+
+    def refused_line(answer):
+        """The line of a refusal that wrote none of its own (a path or method not offered, a
+        slice job that does not exist, a sliced file not ready or gone, a bad `after`): with
+        no access line in the output, it is the refusal's only trace."""
+        body = answer.get_json(silent=True) or {}
+        log({"event": "slice_http_refused", "method": request.method, "path": request.path[:80],
+             "job": (request.view_args or {}).get("job_id", "")[:40] or None,
+             "user_key": _logged(asked_key()), "http_status": answer.status_code,
+             "error_code": body.get("code"), "error_detail": body.get("detail")})
 
     def submitting():
         return request.method == "POST" and request.path == "/slices"
