@@ -165,6 +165,45 @@ def test_the_running_server_sweeps_and_writes_how_full_it_is_once_a_minute(tmp_p
     assert lines[-1]["event"] == "stop"
 
 
+def test_the_first_load_line_counts_no_thread_in_use_with_nothing_connected(tmp_path, clock,
+                                                                            monkeypatch):
+    # The web server's threads report themselves idle only once each has started and waited;
+    # a count of "all but the idle" written at start said 71 of 100 with nothing connected.
+    built = keep_built(monkeypatch)
+
+    def use(_port):
+        built[0][0].extensions["penguin_front"]["load_loop"].wait_for_runs(1)
+
+    lines, result, _port = run_served(tmp_path, clock,
+                                      environ(tmp_path, PENGUIN_FRONT_THREADS="60"), use)
+    [first] = [line for line in lines if line["event"] == "load"][:1]
+    assert result == [0] and (first["threads"], first["threads_in_use"]) == (60, 0)
+
+
+def test_requests_in_flight_are_counted_from_their_call_to_their_answers_close():
+    from penguin_front.load import InFlight
+
+    seen = []
+
+    def app(environ, start_response):
+        seen.append(counted.count())
+        if environ.get("fail"):
+            raise RuntimeError("a fault of the application's, by the test")
+        start_response("200 OK", [])
+        return iter([b"a", b"b"])
+
+    counted = InFlight(app)
+    answer = counted({}, lambda *a: None)
+    assert counted.count() == 1 and b"".join(answer) == b"ab"
+    assert counted.count() == 1  # until the web server closes it
+    answer.close()
+    answer.close()  # twice, as some servers do: counted once
+    assert counted.count() == 0 and seen == [1]
+    with pytest.raises(RuntimeError):
+        counted({"fail": True}, lambda *a: None)
+    assert counted.count() == 0
+
+
 class _IdleTold:
     """The web server's condition its idle request threads wait on, announcing on `idle`
     each time a thread goes idle (waitress lowers its count of busy threads just before), so

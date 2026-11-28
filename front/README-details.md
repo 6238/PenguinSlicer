@@ -1834,8 +1834,10 @@ page's version it concerns; the form of a line is the architecture's
   kernel's `VmRSS`, or `null` where there is no `/proc`; `slices_followed`,
   `slices_running` and `slices_waiting`, by the latest report pages see of each, `queued`
   being waiting; `streams_open` and `connections_open`, the pages' streams and those with
-  the followings' own; `threads`, and `threads_in_use`, waitress's busy request threads
-  and the followings' threads);
+  the followings' own; `threads`, and `threads_in_use`, the requests in flight, each
+  holding one request thread from waitress's call to the close of its answer
+  (`load.InFlight`, counted directly: waitress's own count is all but the idle, which at
+  start counts every thread not yet started), and the followings' threads);
 - each start, with the version that started; each use of the previous cookie key.
 
 Every line about a slice or a send carries the user key and the current group. No line holds
@@ -2266,8 +2268,9 @@ forty and four; build the four as a constant and the test below against fifty an
   with a known number of open progress streams and followings (built: `tests/test_load.py`,
   and in `tests/test_server.py` the running server's line at start and a minute later, and
   its line a minute later with one page's progress stream open over HTTP on a following,
-  which must give `threads_in_use` 2: the stream's request thread, counted from waitress's
-  busy threads, and the following's).
+  which must give `threads_in_use` 2: the stream's request thread, counted as a request in
+  flight, and the following's; and the first line after a start with sixty threads, which
+  must give 0).
 - With every thread held by the tests' streams, a further request waits and is served when
   one closes (event-ordered, no sleep) (built: `tests/test_users_at_once.py`, three threads,
   one the following's, two streams, the request seen waiting in waitress's queue and served

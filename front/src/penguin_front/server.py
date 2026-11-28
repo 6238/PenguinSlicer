@@ -24,7 +24,7 @@ from .parts import MAX_PART_BYTES
 from .buckets import FolderBucket
 from .clock import RealClock
 from .every import Every
-from .load import LOAD_LINE_S, Load
+from .load import LOAD_LINE_S, InFlight, Load
 from .log import Log, line_text, utc_milliseconds
 from .settings import Settings, SettingError
 from .version import version_at
@@ -70,7 +70,8 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None):
                          "detail": str(exc)}), file=stdout, flush=True)
         print(f"penguin_front serve: {exc}", file=stderr, flush=True)
         return 2
-    server = waitress.create_server(app, host=args.host, port=args.port,
+    in_flight = InFlight(app)
+    server = waitress.create_server(in_flight, host=args.host, port=args.port,
                                     threads=settings.threads, ident="",
                                     max_request_body_size=MAX_BODY_BYTES + 1,
                                     connection_limit=CONNECTION_LIMIT)
@@ -85,9 +86,8 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None):
     follower.on_count = lambda followed: server.task_dispatcher.set_thread_count(
         max(1, settings.threads - followed))
     ctx = app.extensions[EXTENSION]
-    dispatcher = server.task_dispatcher
     load = Load(follower=follower, streams=ctx["streams"], threads=settings.threads,
-                busy=lambda: dispatcher.active_count, log=log)
+                busy=in_flight.count, log=log)
     ctx["load_loop"] = Every(clock, LOAD_LINE_S, load.write, log, "load")
     # The signals are taken before the start line, which is what tells a watcher the front
     # server listens: a stop sent at that moment ends the serving as every stop does, with
