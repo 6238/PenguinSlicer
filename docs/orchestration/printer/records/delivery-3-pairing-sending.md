@@ -176,9 +176,11 @@ The decisions below were made by the fixer of pull request #66, after its review
 22. **A used code is remembered in memory** (`RunLoop.used_code`) and never offered again;
     a file still holding it, because it could not be removed when the token was
     collected, is removed when found. A restart of `run` forgets it, so after a restart
-    and an unpairing such a file's code is offered again and refused by the relay as used
-    (while that relay process lives); the daemon then shows a new code after fifteen
-    minutes. To overrule: write the used code's hash to the settings file.
+    and an unpairing such a file's code is offered again and refused by the relay: as used
+    while that relay process lives, and after a restart of the relay because it matches no
+    paired-printer record (the record's code hash is blanked when its token is collected).
+    Either way the daemon shows a new code only after fifteen minutes. To overrule: write
+    the used code's hash to the settings file.
 23. **The relay counts a code's fifteen minutes from the first offer of that code by that
     daemon, kept apart for each code** (`Relay._first_offers`, keyed by daemon id and the
     code's hash, forgotten once not repeated for fifteen minutes). As first built, an offer
@@ -255,6 +257,14 @@ The decisions below were made by the fixer of pull request #66, after its review
    takes up a file's code only when none is in memory; one CLI test fails when
    `_settle_daemon_id` does not write the code's file). The tests for the minor findings
    were written first and each failed for its finding's reason (ten tests) before the fix.
+9. **The fixes after the second review: four tests pass against code that was already
+   right.** Its findings were behaviours that were built but untested, so each new or
+   strengthened test passed at its first run. Each was then seen to fail under the
+   reviewer's own mutation of `run_loop.py`, one test for each: the removal of the file in
+   the start gate's answer to `Unpaired`; `_relay_still_holds` without its `Unpaired`
+   branch (the wait ran on, ten asks of the gate where two are expected); the clear of
+   queued acknowledgements when a token is collected (an old acknowledgement was sent
+   after a `401 repair` and a new pairing); the clear in `_on_unpaired` alone.
 
 ## Not done
 
@@ -293,6 +303,39 @@ Declined:
 - Minor 8 (a send printed against the simulated printer after the week off): it needs
   `run_job`'s start and report hand-off ported onto the in-process session, which is not
   cheap; decision 19 and Not done 2 stand. The details file no longer claims the test.
+
+## The second review of pull request #66
+
+Fixed, each test seen to fail under the reviewer's mutation (Targets missed 9), all in
+`delivery/daemon/tests/test_daemon_pairing.py`:
+
+- Blocking 1(a): the test of an unpairing at the start gate now checks that the uploaded
+  file is removed from the printer.
+- Blocking 1(b): a new test answers `Unpaired` to the gate asked while a start settles and
+  checks that the wait ends well inside the settling time, the token is blanked, the line
+  is written once, nothing is acknowledged and the file stays on the printer. The details
+  file now says this case in its paragraph on the daemon after an unpairing.
+- Blocking 1(c): a new test queues an acknowledgement, answers the sync `401 repair`,
+  collects the new code's token and checks that the old acknowledgement is never sent.
+- Minor 1: a new test checks that `_on_unpaired` itself empties the queued
+  acknowledgements, so the two clears are pinned apart.
+- Minor 2: decision 22 now says both ways the relay refuses such a code, before and after
+  a restart of the relay, and that the daemon shows a new code after fifteen minutes in
+  each.
+
+Declined:
+
+- Minor 3 (`Relay._first_offers` forgets a code not offered for fifteen minutes, so a
+  client holding the code and the daemon id gets a fresh fifteen minutes for it). The
+  fifteen minutes are a rule of freshness for the honest daemon, not a guard against a
+  client that holds both: such a client can already collect the token in the first
+  fifteen minutes, the moment the code is typed, and gains nothing it could not have had
+  by offering at once; and the real daemon shows a new code at fifteen minutes, so an
+  administrator reading its screen is not given the old code to type later. Closing it would mean keeping every first offer for as long as its
+  code could still be typed into a record, which the offers' memory bound does not allow,
+  and a relay restart forgets them anyway (Targets missed 3). To overrule: keep a code's
+  first offer until the paired-printer record holding its hash is removed or its token
+  collected.
 
 ## For the owner to look at
 

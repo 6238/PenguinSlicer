@@ -2476,7 +2476,9 @@ screen: that the daemon has been unpaired in PenguinSlicer and sends nothing mor
 relay, and that to pair it again `pair` is run on its computer and the code it shows
 typed into PenguinSlicer. An acknowledgement so answered is not queued again; a delivery
 job so answered at the start gate is never started, its file is removed from the printer,
-and the job ends there. Its line that it is not paired first comes ten minutes after that
+and the job ends there. The start gate asked while a start settles, so answered, is taken
+as the relay no longer holding the job: the wait ends with no acknowledgement, and the
+file, which may be printing, stays on the printer. Its line that it is not paired first comes ten minutes after that
 one. It then sends nothing (no sync, no offer, no acknowledgement) until a pairing code is
 in its file, which `pair` writes; it offers that code, and once typed the same daemon id
 is paired again. Acknowledgements queued before an unpairing are never sent under the new

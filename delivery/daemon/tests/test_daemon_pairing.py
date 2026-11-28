@@ -438,12 +438,66 @@ class TestUnpaired(LoopCase):
         loop.tick()
         self.assertEqual(len(self.relay.gates), 1)
         self.assertEqual(self.printer.starts, [])
+        # The file it uploaded is removed from the printer: the job ends there.
+        self.assertEqual(len(self.printer.uploads), 1)
+        self.assertEqual(self.printer.deleted, [self.printer.uploads[0][0]])
         self.assertIsNone(self.relay.token)
         self.assertEqual(cfg.load_config(self.path).token, '')
         self.assertEqual(len(self.lines('has been unpaired')), 1)
         self.assertEqual(self.relay.acks, [])
         self.assertEqual(loop.pending_acks, {})
         self.assertIsNone(loop.running_job_id)
+
+    def test_an_unpairing_answered_to_the_gate_asked_while_a_start_settles_ends_the_wait(self):
+        """Decision 20: the start gate asked while a start settles takes `403 unpaired` as
+        "the relay no longer holds this job": the wait ends, the token is blanked, the line
+        is written once, nothing is acknowledged and the file (which may be printing) stays
+        on the printer."""
+        loop = self.paired()
+        self.relay.gate_outcomes = ['start', Unpaired('unpaired')]
+        self.relay.sync_job = dict(JOB)
+        started_at = self.clock()
+        loop.tick()
+        self.assertEqual(len(self.printer.starts), 1)
+        self.assertEqual(len(self.relay.gates), 2)
+        self.assertLess(self.clock() - started_at, rl.START_SETTLE_SECONDS)
+        self.assertIsNone(self.relay.token)
+        self.assertEqual(cfg.load_config(self.path).token, '')
+        self.assertEqual(len(self.lines('has been unpaired')), 1)
+        self.assertEqual(len(self.lines('the relay no longer holds this job; no longer '
+                                        'waiting')), 1)
+        self.assertEqual(self.relay.acks, [])
+        self.assertEqual(self.printer.deleted, [])
+        self.assertIsNone(loop.running_job_id)
+
+    def test_an_unpairing_drops_the_queued_acknowledgements_at_once(self):
+        """`_on_unpaired` itself forgets every queued acknowledgement, not only the next
+        collection of a token."""
+        loop = self.paired()
+        loop.pending_acks['j1234abcd'] = dict(ok=True, reason=None, code=None, detail=None,
+                                              due=self.clock() + 60, wait=5.0)
+        self.relay.sync_error = Unpaired('unpaired')
+        loop.tick()
+        self.assertEqual(loop.pending_acks, {})
+
+    def test_queued_acknowledgements_are_never_sent_after_a_repair_and_pairing_again(self):
+        """Decision 21: after `401 repair` the daemon shows a new code; once that code's
+        token is collected, no acknowledgement queued under the old pairing is sent."""
+        loop = self.paired()
+        loop.pending_acks['j1234abcd'] = dict(ok=True, reason=None, code=None, detail=None,
+                                              due=self.clock() + 60, wait=5.0)
+        self.relay.sync_error = TokenRejected('repair')
+        loop.tick()
+        self.assertEqual(pairing.load_code(self.code_path), 'NEWC0DE1')
+        self.relay.sync_error = None
+        self.relay.exchange_result = 'signed'
+        self.clock.advance(120)
+        for _ in range(5):
+            loop.tick()
+            self.clock.advance(10)
+        self.assertEqual(self.relay.exchanges, ['NEWC0DE1'])
+        self.assertTrue(self.relay.syncs)
+        self.assertEqual(self.relay.acks, [])
 
 
 class TestTokenRejected(LoopCase):
