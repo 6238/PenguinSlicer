@@ -60,6 +60,18 @@ export const OUTDATED = (name) => `The PenguinSlicer program on the computer bes
 export const HOW_TO_UPDATE = 'How to update it';
 export const CLOSE_DETAILS = 'Close the printer details';
 
+// Pairing and unpairing, in the printer details (wizard/README.md, "Pairing a printer"). A group
+// is named by its name from GET /api/me, "your group" when none is known.
+export const PAIRING_CODE = 'Pairing code';
+export const PAIR = 'Pair';
+export const YOUR_GROUP = 'your group';
+export const PAIRED = (name, group) => `Paired with ${name}. Everyone in ${group} can now send to it.`;
+export const UNPAIR_LINK = 'Unpair this printer';
+export const UNPAIR_QUESTION = (name, group) => `Unpair ${name}? Nobody in ${group} can send to it until it is paired again.`;
+export const UNPAIR = 'Unpair';
+export const KEEP = 'Keep';
+export const UNPAIR_WHILE_PRINTING = (name) => `${name} is printing; unpair it when the print has ended.`;
+
 // The labels of the details' figures (the mockup's).
 export const LABEL = {
   sending: 'Sending',
