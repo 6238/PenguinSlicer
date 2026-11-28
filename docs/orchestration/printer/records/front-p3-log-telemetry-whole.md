@@ -256,7 +256,8 @@ Each item of the list was read against the code and the records of the three bat
 
 The fast suite, three times in random order on one worker (`make -C front test`), Sat
 2026-11-28, Pacific time, at the end of the third round of review: 1,582 passed each time,
-in 13.57 s, 12.76 s (seed 4142566294) and RUN3. Branch coverage (`make -C front coverage`):
+in 13.57 s, 12.76 s (seed 4142566294) and, with `origin/main` merged (already up to
+date), 12.87 s (seed 1835947009). Branch coverage (`make -C front coverage`):
 100% of 3,348 statements and 852 branches.
 
 ## For the owner to look at
