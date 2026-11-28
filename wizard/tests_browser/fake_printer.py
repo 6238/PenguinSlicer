@@ -1,0 +1,244 @@
+"""The fake front server's printer requests (contracts/wizard-front-server.md, "The printer, from
+phase 5"), the Python twin of tests/fakes/printer.js: answered from the contract's example files
+and a small model of the relay, with the same table of codes (tests/fakes/printer-codes.json), and
+checked against the same cases (tests/fakes/printer-cases.json), so that the two fakes answer alike.
+
+The printer's status is what the test sets (`set_printer`), but for a pairing and an unpairing,
+which set it as the real one would; the user's own delivery jobs (`set_mine`) are what the test
+sets; each delivery job known to the fake has its latest report (`set_delivery`, `feed_delivery`),
+from which its report, its stream, a cancel and a stop-following are answered by the contract's
+rules; a send is accepted or refused by the printer's status, in the order of the contract's
+table. A test makes any code of the table the answer to the next request of a kind (`refuse`).
+"""
+import copy
+import json
+import re
+import urllib.parse
+from pathlib import Path
+
+EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+PRINTER_CODES = json.loads((Path(__file__).resolve().parents[1] / "tests" / "fakes" / "printer-codes.json").read_text(encoding="utf-8"))
+FINAL = {"done", "failed", "cancelled"}
+NOT_STARTED = {"waiting_for_daemon", "waiting_for_printer", "waiting_for_earlier_print", "downloading", "uploading"}
+PRINT_FIGURES = ("percent", "layer", "total_layers", "remaining_min", "expected_s", "fraction")
+OFFERED_CODE = "B6MQDN77"
+BY_STATE = {
+    "no_printer": "delivery.not_paired",
+    "offline": "delivery.daemon_silent",
+    "unreachable": "delivery.printer_unreachable",
+    "not_understood": "delivery.printer_state_unrecognised",
+    "sending": "delivery.printer_busy",
+    "starting": "delivery.printer_busy",
+    "heating": "delivery.printer_busy",
+    "printing": "delivery.printer_busy",
+    "waiting_for_person": "delivery.printer_paused",
+}
+
+
+def example(name):
+    return json.loads((EXAMPLES / "wizard-front" / name).read_text(encoding="utf-8"))
+
+
+def printer_kind(method, route):
+    """The kind of a printer request, as printer-codes.json names them, or None."""
+    if route == "/api/printer":
+        return "status" if method == "GET" else None
+    if route == "/api/printer/mine":
+        return "mine" if method == "GET" else None
+    if route == "/api/printer/pairing":
+        return {"POST": "pair", "DELETE": "unpair"}.get(method)
+    if route == "/api/printer/deliveries":
+        return "send" if method == "POST" else None
+    m = re.fullmatch(r"/api/printer/deliveries/[\w-]+(/events|/cancel|/stop-following)?", route)
+    if not m:
+        return None
+    if not m.group(1):
+        return "delivery" if method == "GET" else None
+    if m.group(1) == "/events":
+        return "events" if method == "GET" else None
+    return {"/cancel": "cancel", "/stop-following": "stop_following"}[m.group(1)] if method == "POST" else None
+
+
+def read_code(code):
+    """A pairing code as printer delivery reads it."""
+    return re.sub(r"[\s-]", "", code).upper().replace("O", "0").replace("I", "1").replace("L", "1")
+
+
+def refusal(kind, code, retry_after, error_report):
+    """(status, body, headers) of `code` to a request of `kind`."""
+    known = PRINTER_CODES["codes"][code]
+    entry = next((e for e in PRINTER_CODES["examples"] if e["code"] == code and kind in e["kinds"]), None)
+    if entry:
+        body = example(entry["file"])
+    else:
+        body = error_report(code, retryable=known["retryable"], **({"action": known["action"]} if "action" in known else {}))
+    wait = retry_after if retry_after is not None else (entry or {}).get("retry_after")
+    if wait is None and code == "delivery.rate_limited":
+        wait = 30
+    return known["status"], body, ({} if wait is None else {"Retry-After": str(wait)})
+
+
+def parse(body):
+    try:
+        value = json.loads(body) if body else None
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def kept_of(delivery):
+    return {"slice": delivery["slice"], "expires_at": "2026-11-28T22:00:00Z", "expires_in_s": 7200} if delivery["slice"] else None
+
+
+class FakePrinter:
+    def __init__(self, error_report):
+        self.error_report = error_report
+        self.printer = example("printer-no-printer.json")    # the body GET /api/printer answers
+        self.mine = example("printer-mine-nothing.json")
+        self.deliveries = {}                                 # id: {report, slice, sent_at}
+        self.refusals = []                                   # [(kind, code, retry_after)], each met once
+        self.offered = {OFFERED_CODE}
+        self.paired_code = None
+        self.accepted = 0
+        self.on_report = None
+
+    def live(self):
+        return next(((i, d) for i, d in self.deliveries.items() if d["report"]["state"] not in FINAL), None)
+
+    def answer(self, method, path, headers, body):
+        """("answer", status, body, headers), ("stream", id), or None when not a printer request."""
+        route, _, query = path.partition("?")
+        kind = printer_kind(method, route)
+        if not kind:
+            return None
+
+        def refuse(code, retry_after=None):
+            return ("answer", *refusal(kind, code, retry_after, self.error_report))
+
+        def ok(status, content):
+            return ("answer", status, content, {})
+
+        group = headers.get("x-penguinslicer-group")
+        if not group and not (method == "GET" and urllib.parse.parse_qs(query).get("group")):
+            return refuse("front.group_not_allowed")
+        for i, (k, code, wait) in enumerate(self.refusals):
+            if k == kind:
+                del self.refusals[i]
+                return refuse(code, wait)
+        m = re.match(r"/api/printer/deliveries/([\w-]+)", route)
+        delivery_id = m.group(1) if m else None
+        delivery = self.deliveries.get(delivery_id) if delivery_id else None
+        if delivery_id and not delivery:
+            return refuse("front.delivery_unknown")
+        if kind == "status":
+            return ok(200, self.printer)
+        if kind == "mine":
+            return ok(200, self.mine)
+        if kind == "pair":
+            return self.pair(parse(body), ok, refuse)
+        if kind == "unpair":
+            if self.live():
+                return refuse("delivery.unpair_while_printing")
+            self.printer = example("printer-no-printer.json")
+            self.paired_code = None
+            return ok(200, example("printer-unpaired.json"))
+        if kind == "send":
+            return self.send(parse(body), ok, refuse)
+        if kind == "delivery":
+            return ok(200, {"progress": delivery["report"]})
+        if kind == "events":
+            return ("stream", delivery_id)
+        if kind == "cancel":
+            return self.cancel(delivery_id, delivery, ok, refuse)
+        return self.stop_following(delivery_id, delivery, ok, refuse)
+
+    def pair(self, body, ok, refuse):
+        if body is None or not isinstance(body.get("code"), str):
+            return refuse("front.bad_request")
+        code = read_code(body["code"])
+        if code == self.paired_code and self.printer["printer"]["pairing"] == "awaiting_daemon":
+            return ok(201, self.printer)
+        if code not in self.offered:
+            return refuse("delivery.pairing_code_unknown")
+        if self.printer["printer"]["state"] != "no_printer":
+            return refuse("delivery.already_paired")
+        self.offered.discard(code)
+        self.paired_code = code
+        self.printer = example("printer-paired.json")
+        return ok(201, self.printer)
+
+    def send(self, body, ok, refuse):
+        if body is None or not isinstance(body.get("slice"), str):
+            return refuse("front.bad_request")
+        live = self.live()
+        if live and live[1]["slice"] == body["slice"]:
+            return ok(202, {"delivery": self.object(*live)})
+        state, pairing = self.printer["printer"]["state"], self.printer["printer"]["pairing"]
+        if state == "not_heard_from":
+            return refuse("delivery.daemon_never_reported" if pairing == "awaiting_daemon" else "delivery.no_printer_status")
+        if state in BY_STATE:
+            return refuse(BY_STATE[state])
+        if live:
+            return refuse("delivery.job_in_flight")
+        accepted = example("printer-send-accepted.json")["delivery"]
+        self.accepted += 1
+        if self.accepted == 1 and accepted["id"] not in self.deliveries:
+            delivery_id = accepted["id"]
+        else:
+            delivery_id = "j" + format(0x10000000 + self.accepted, "x")[-8:]
+        self.deliveries[delivery_id] = {"report": {**accepted["progress"], "job": delivery_id}, "slice": body["slice"],
+                                        "sent_at": accepted["sent_at"]}
+        return ok(202, {"delivery": self.object(delivery_id, self.deliveries[delivery_id])})
+
+    def object(self, delivery_id, d):
+        ended = d["report"]["state"] in FINAL
+        return {"id": delivery_id, "slice": d["slice"], "sent_at": d["sent_at"],
+                "ended_at": d.get("ended_at", d["sent_at"]) if ended else None, "progress": d["report"]}
+
+    def cancel(self, delivery_id, delivery, ok, refuse):
+        report = delivery["report"]
+        if report["state"] == "cancelled":
+            return ok(200, {"progress": report})
+        if report["state"] in FINAL:
+            return refuse("delivery.already_finished")
+        if report["state"] == "queued":
+            final = {"job": delivery_id, "state": "cancelled", "stage": report["stage"], "stage_label": report["stage_label"],
+                     "elapsed_s": report["elapsed_s"], "sequence": report["sequence"] + 1, "file": report["file"],
+                     "sliced_file_kept": kept_of(delivery)}
+            self.feed(delivery_id, final)
+            return ok(200, {"progress": final})
+        if report["stage"] in NOT_STARTED:
+            if not report.get("cancel_requested"):
+                self.feed(delivery_id, {**report, "cancel_requested": True, "sequence": report["sequence"] + 1})
+            return ok(202, {"progress": delivery["report"]})
+        return refuse("delivery.cancel_too_late")
+
+    def stop_following(self, delivery_id, delivery, ok, refuse):
+        report = delivery["report"]
+        if report["state"] == "failed" and (report.get("error") or {}).get("code") == "delivery.outcome_unknown":
+            return ok(200, {"progress": report})
+        if report["state"] in FINAL:
+            return refuse("delivery.already_finished")
+        if report["state"] == "queued" or report["stage"] in NOT_STARTED:
+            return refuse("delivery.not_started")
+        if not report.get("stale"):
+            return refuse("delivery.still_reporting" if report["stage"] in ("printing", "waiting_for_person") else "delivery.start_not_shown_yet")
+        outcome = example("printer-stop-following.json")["progress"]["error"]
+        rest = {k: v for k, v in report.items() if k not in ("stale", "stale_age_s", "cancel_requested", "fraction", "expected_s")}
+        final = {**rest, "state": "failed", "sequence": report["sequence"] + 1, "error": outcome, "sliced_file_kept": kept_of(delivery)}
+        self.feed(delivery_id, final)
+        return ok(200, {"progress": final})
+
+    def feed(self, delivery_id, report):
+        self.deliveries[delivery_id]["report"] = report
+        if self.on_report:
+            self.on_report(delivery_id, report)
+
+    def restart(self, sequence):
+        for d in self.deliveries.values():
+            report = {k: v for k, v in d["report"].items() if k not in PRINT_FIGURES}
+            report["sequence"] = sequence
+            d["report"] = report
+
+    def snapshot(self, delivery_id):
+        return copy.deepcopy(self.deliveries[delivery_id]["report"])
