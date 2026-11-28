@@ -40,25 +40,30 @@ def _instances(count):
 
 def describe(plate_configuration):
     """The description of a plate configuration (a dict), or None when it is of another
-    form: no instance, an instance naming no part, a part with no name."""
+    form: no instance, an instance naming no part, a part an instance names with no name."""
     if not isinstance(plate_configuration, dict):
         return None
     parts, instances = plate_configuration.get("parts"), plate_configuration.get("instances")
     if not isinstance(parts, dict) or not isinstance(instances, list) or not instances:
         return None
-    names = {}
+    refs = []
+    for instance in instances:
+        ref = instance.get("ref") if isinstance(instance, dict) else None
+        if not isinstance(ref, str) or ref not in parts:
+            return None
+        refs.append(ref)
+    # Only the parts an instance names are read (contracts/plate-configuration.md), in the
+    # order the plate configuration lists them, which breaks a tie.
+    named, names, counts = set(refs), {}, {}
     for ref, part in parts.items():
+        if ref not in named:
+            continue
         name = part.get("name") if isinstance(part, dict) else None
         if not isinstance(name, str) or not name:
             return None
         names[ref] = name
-    counts = {}
-    for name in names.values():  # the order the plate configuration lists its parts
         counts.setdefault(name, 0)
-    for instance in instances:
-        ref = instance.get("ref") if isinstance(instance, dict) else None
-        if not isinstance(ref, str) or ref not in names:
-            return None
+    for ref in refs:
         counts[names[ref]] += 1
     ordered = sorted((name for name in counts if counts[name]), key=lambda n: -counts[n])
     text = f"{_instances(len(instances))} of {_name(ordered[0])}"
@@ -82,6 +87,6 @@ def from_summary(summary):
     """The description of a sliced file whose record holds none (a slice submitted before
     phase 5): `<n> instances`, from its summary."""
     count = summary.get("instances") if isinstance(summary, dict) else None
-    if not isinstance(count, int) or isinstance(count, bool):
+    if not isinstance(count, int) or isinstance(count, bool) or count < 1:
         return NO_COUNT
     return _instances(count)

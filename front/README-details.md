@@ -2507,13 +2507,15 @@ The front server:
 - **The one-line description** (`penguin_front.description`): `describe_bytes` of the body
   the submission passes to the slice service, by the contract's rule, at most 200
   characters; a body the front server cannot describe (not JSON, no instance, an instance
-  naming no part, a part with no name) has none, and is passed on all the same for the slice
-  service to judge. It is written into the `submitted` record and given to the following
+  naming no part, a part an instance names with no name) has none, and is passed on all the
+  same for the slice service to judge; a part no instance names is not read, as the plate
+  configuration's contract says. It is written into the `submitted` record and given to the following
   (`Follower.follow(..., description=)`), and the following keeps it in the `stored` record;
   a following started without one (collecting at start, a page's asking) takes the
   `submitted` record's when it stores the file. A record without one is described at the
   send as `<n> instances` (`1 instance` for one) from its summary's `instances`, or
-  `A plate` when that is missing (`description.from_summary`).
+  `A plate` when that is missing or not a whole number of at least one
+  (`description.from_summary`).
 - **The SHA-256** is counted as the sliced file's pieces pass to the state bucket
   (`following._Counted`) and kept in the `stored` record as `sha256`. A record without one
   has it computed at its first send, by reading the file from the state bucket in pieces,

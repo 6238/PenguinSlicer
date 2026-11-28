@@ -60,6 +60,14 @@ def test_a_part_no_instance_names_is_not_counted():
     assert describe(configuration) == "2 instances of Gusset Plate"
 
 
+@pytest.mark.parametrize("unused", [{"sha256": "1" * 64}, {"name": 7}, {"name": ""}, "x"])
+def test_a_part_no_instance_names_is_not_read_so_its_form_does_not_matter(unused):
+    # The plate configuration's rule: only the parts an instance names are read.
+    configuration = plate(("Gusset Plate", 1))
+    configuration["parts"]["unused"] = unused
+    assert describe(configuration) == "1 instance of Gusset Plate"
+
+
 def test_a_name_of_61_characters_is_cut_to_59_and_an_ellipsis():
     name = "N" * 61
     assert describe(plate((name, 2))) == f"2 instances of {'N' * 59}…"
@@ -108,7 +116,7 @@ def test_bytes_of_a_plate_configuration_are_described():
 @pytest.mark.parametrize("summary, expected", [
     ({"instances": 3}, "3 instances"), ({"instances": 1}, "1 instance"),
     ({}, "A plate"), ({"instances": "3"}, "A plate"), ({"instances": True}, "A plate"),
-    (None, "A plate"),
+    (None, "A plate"), ({"instances": 0}, "A plate"), ({"instances": -2}, "A plate"),
 ])
 def test_without_a_description_the_summarys_count_of_instances_is_one(summary, expected):
     assert from_summary(summary) == expected
