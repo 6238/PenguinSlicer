@@ -13,6 +13,8 @@ from penguin_front.settings import Settings
 VERSION = "20261127T221405Z-1a2b3c4"
 #: A cookie key only the tests use; never a real one.
 KEY = "a-cookie-key-only-the-tests-use-7f3a"
+#: A relay secret key only the tests use (64 hexadecimal digits); never a real one.
+RELAY_KEY = "5a" * 32
 #: The placeholder the wizard's build leaves in its page (contracts/wizard-front-server.md,
 #: "The wizard's built files").
 PLACEHOLDER = '<meta name="penguinslicer-version" content="__PENGUINSLICER_VERSION__">'

@@ -26,6 +26,7 @@ from .clock import RealClock
 from .every import Every
 from .load import LOAD_LINE_S, InFlight, Load
 from .log import Log, line_text, utc_milliseconds
+from .relaying import stop_relay
 from .settings import Settings, SettingError
 from .version import version_at
 
@@ -50,21 +51,25 @@ CONNECTION_LIMIT = 400
 FINISH_STORING_S = 10
 
 
-def build(settings, *, clock, stdout):
-    """The application and its log, on the folders that stand for the two buckets."""
+def build(settings, *, clock, stdout, relay_package=None):
+    """The application and its log, on the folders that stand for the two buckets, with the
+    relay of `relay_package` when one is given (none until printer delivery's package joins
+    the front server, item 10 of the details' phase 5 list)."""
     log = Log(clock, stdout, FolderBucket(settings.log_dir, clock))
     version = settings.version or version_at(clock.now())
     app = create_app(settings, clock=clock, log=log, version=version,
-                     state_bucket=FolderBucket(settings.state_dir, clock))
+                     state_bucket=FolderBucket(settings.state_dir, clock),
+                     relay_package=relay_package)
     return app, log
 
 
-def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None):
+def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
+          relay_package=None):
     """Serve until stopped; 0 on a stop, 2 when a setting is refused."""
     clock = clock or RealClock()
     try:
         settings = Settings.from_environ(environ)
-        app, log = build(settings, clock=clock, stdout=stdout)
+        app, log = build(settings, clock=clock, stdout=stdout, relay_package=relay_package)
     except SettingError as exc:  # a setting refused, or page files that cannot be served
         # The log's line, on standard output as every line is (the log bucket is not known
         # yet: its folder is a setting), and the same words for whoever typed the command.
@@ -121,6 +126,13 @@ def _begin(args, settings, app, log, ctx, server, on_listening):
         log.write("cookie_key_made", detail="no cookie key given: one was made and is kept "
                   "in memory only, so after a restart the development identity signs in "
                   "again")
+    if ctx["relay"] is not None:
+        if ctx["relay_key_made"]:
+            log.write("relay_key_made", detail="no relay secret key given: one was made and "
+                      "is kept in memory only, so after a restart every daemon's token fails "
+                      "and each daemon is paired again")
+        # Before the web server serves its first request, as the relay's contract asks.
+        ctx["relay"].start()
     log.start()
     ctx["collector"].start()
     ctx["gatherer"].start()
@@ -137,6 +149,10 @@ def _end(follower, ctx, server, log, settings):
     # opens its stream again on the front server started next; they end first, so that each
     # is closed as `stopping`, not as its following's end.
     follower.on_count = None
+    # The relay first: it answers its held syncs at once and calls each delivery job's
+    # listener with None, so its progress streams end with the pages' others below.
+    if ctx["relay"] is not None:
+        stop_relay(ctx["relay"], log)
     ctx["collector"].stop()
     ctx["streams"].stop()
     follower.stop()

@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from front_helpers import KEY, Lines, front, sign_in
+from front_helpers import KEY, RELAY_KEY, Lines, front, sign_in
 from onshape_standin import OnshapeStandIn
 from penguin_front.cookie import (COOKIE_EXTEND_AFTER_S, COOKIE_FORMAT, COOKIE_LIFETIME_S,
                                   COOKIE_NAME, COOKIE_SIZE_LINE_BYTES, CookieKey, Identity)
@@ -121,7 +121,8 @@ def test_a_signed_in_browser_makes_the_trip_as_well_and_gets_a_fresh_cookie(clie
 
 
 def test_with_the_development_identity_off_signin_is_not_offered(tmp_path, clock, log):
-    app = front(tmp_path, clock, log, PENGUIN_DEV_IDENTITY=None)
+    app = front(tmp_path, clock, log, PENGUIN_DEV_IDENTITY=None,
+                PENGUIN_RELAY_SECRET_KEY=RELAY_KEY)
     answer = app.test_client().get("/signin")
     assert answer.status_code == 404
     report = answer.get_json()

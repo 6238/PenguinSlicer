@@ -53,6 +53,11 @@ class Settings:
     threads: int
     #: None: no bound of the front server's own on a stop.
     stop_s: int | None
+    #: The relay's current secret key, 32 bytes (from phase 5); None only with the
+    #: development identity on: a key is then made at start.
+    relay_key: bytes | None = field(default=None, repr=False)
+    #: The relay's previous secret key, during a replacement only.
+    relay_key_previous: bytes | None = field(default=None, repr=False)
 
     @classmethod
     def from_environ(cls, environ=None):
@@ -62,6 +67,16 @@ class Settings:
         if cookie_key is None and not dev_identity:
             raise SettingError("PENGUIN_COOKIE_KEY", "the cookie key is required unless the "
                                                      "development identity is on")
+        relay_key = _relay_key(env, "PENGUIN_RELAY_SECRET_KEY")
+        if relay_key is None and not dev_identity:
+            raise SettingError("PENGUIN_RELAY_SECRET_KEY", "the relay's secret key is "
+                                                           "required unless the development "
+                                                           "identity is on")
+        relay_key_previous = _relay_key(env, "PENGUIN_RELAY_SECRET_KEY_PREVIOUS")
+        if relay_key_previous is not None and relay_key is None:
+            raise SettingError("PENGUIN_RELAY_SECRET_KEY_PREVIOUS",
+                               "a previous key is set without PENGUIN_RELAY_SECRET_KEY, the "
+                               "current one it is replaced by")
         version = env.get("PENGUIN_VERSION") or None
         if version is not None and not _real_version(version):
             raise SettingError("PENGUIN_VERSION", f"{version!r} is not of the form "
@@ -79,6 +94,8 @@ class Settings:
             groups_reread_s=_seconds_or_never(env, "PENGUIN_GROUPS_REREAD"),
             threads=_whole(env, "PENGUIN_FRONT_THREADS", DEFAULT_THREADS, 1, MAX_THREADS),
             stop_s=_whole(env, "PENGUIN_FRONT_STOP_S", None, 1, None),
+            relay_key=relay_key,
+            relay_key_previous=relay_key_previous,
         )
 
 
@@ -89,6 +106,22 @@ def _flag(env, name):
     if value == "1":
         return True
     raise SettingError(name, f"{value!r} is neither 1 (on) nor unset (off)")
+
+
+#: A relay secret key's form: 64 hexadecimal digits, which decode to 32 bytes.
+_RELAY_KEY = re.compile(r"[0-9a-fA-F]{64}")
+
+
+def _relay_key(env, name):
+    """A relay secret key's 32 bytes, or None when unset or empty. A value of another form
+    is refused without quoting it: it is a secret."""
+    value = env.get(name) or None
+    if value is None:
+        return None
+    if not _RELAY_KEY.fullmatch(value):
+        raise SettingError(name, f"a value of {len(value)} characters that is not 64 "
+                                 "hexadecimal digits")
+    return bytes.fromhex(value)
 
 
 def _real_version(text):

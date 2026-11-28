@@ -38,6 +38,7 @@ from .errors import FrontError, PassedReport, error_report
 from .following import Follower
 from .gathering import Gatherer
 from .ratelimit import RateLimit
+from .relaying import make_relay
 from .slice_client import SliceClient
 from .version import is_version, version_at
 
@@ -47,11 +48,15 @@ PAGE_HEADER = "X-PenguinSlicer-Page"
 MADE_KEY_BYTES = 32
 
 
-def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_client=None):
+def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_client=None,
+               relay_package=None):
     """The front server's application. `log` takes `write(event, **fields)`; `version` is
     the release's, or else the settings', or else the one made from this moment;
     `state_bucket` is the state bucket, or else the folder of the settings; `slice_client`
-    the client for the slice service, or else one for the settings' address.
+    the client for the slice service, or else one for the settings' address;
+    `relay_package` printer delivery's relay package (from phase 5), of which one relay is
+    made here (`relaying.make_relay`), or else none, and then no path under `/printer/` is
+    served.
 
     The wizard's page files are read here, once; a folder that cannot be served raises
     `pages.PagesUnusable`, which stops the start. With no cookie key given (allowed only with
@@ -90,6 +95,10 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     # And the gathering of the slice service's log lines, once a minute.
     ctx["gatherer"] = Gatherer(clock=clock, slice_client=ctx["slice"],
                                bucket=ctx["state_bucket"], follower=ctx["follower"], log=log)
+    # The relay, made here and started by the running server before it serves.
+    ctx["relay"], ctx["relay_key_made"] = (None, False) if relay_package is None else \
+        make_relay(relay_package, settings=settings, bucket=ctx["state_bucket"], clock=clock,
+                   log=log)
     for part in (pages, identity, configuration, settings_table, parts, slices, asking,
                  streams, reports):
         part.register(app)
