@@ -1081,8 +1081,8 @@ sequenceDiagram
   limit, still tells the slice service to delete its copy, writes the slice job's record as
   failed, and passes the `done` report to the pages as `failed`, with the same `sequence`
   and the error `front.sliced_file_too_large`. The slice service ends such a slice first,
-  as `slice.output_too_large`, so this is a second defence. The plates sliced so far gave
-  8.8 to 14.1 MB.
+  as `slice.output_too_large`, so this is a second defence. The plates measured so far gave
+  0.08 to 14.1 MB ([the architecture](../docs/architecture.md#the-sliced-file)).
 
 From then on the state bucket's copy is the one everything uses. The browser never stores a
 sliced file, and no request takes one from a browser, so a printer only ever runs a file
@@ -2583,7 +2583,7 @@ of time is checked by a test with a fake clock.
 | Progress streams one user may hold | Four | One user not taking every thread | The guide's proposal | `MAX_STREAMS_PER_USER` |
 | One part | 7,500,084 bytes (7.5 MB) | The slice service's checks and memory | The plate configuration's contract | `MAX_PART_BYTES` |
 | One plate configuration | 1,048,576 bytes (1 MB) | What one submission makes the slice service read | The plate configuration's contract (*proposed* there) | `MAX_PLATE_CONFIGURATION_BYTES` |
-| A sliced file | 52,428,800 bytes (50 MB); 8.8 to 14.1 MB so far | Every fetch inside the 100 MB Cloudflare allows one request | The design's choice | `MAX_SLICED_FILE_BYTES` |
+| A sliced file | 52,428,800 bytes (50 MB); 0.08 to 14.1 MB so far | Every fetch inside the 100 MB Cloudflare allows one request | The design's choice | `MAX_SLICED_FILE_BYTES` |
 | A stream with nothing to report | A comment at least every 15 s | The stream staying open, and the page's 45 s | Cloudflare's 125 s and Railway's five minutes | `PROGRESS_KEEPALIVE_S` |
 | Any one request | Closed by Railway after 15 minutes | Nothing of ours | Railway | |
 | How long a sign-in lasts | Thirty days from its last use | Onshape's allowance | The design's choice | `COOKIE_LIFETIME_S` |

@@ -626,7 +626,9 @@ rather than showing it as running until the slice service forgets it two hours l
 
 **A sliced file is at most 50 MB**, counted as the contracts count a megabyte, 1,048,576
 bytes, so 52,428,800 bytes; the slice service and the front server hold the same figure,
-and a test of the two together checks it. The plates sliced so far gave 8.8 to 14.1 MB. The
+and a test of the two together checks it. The plates measured so far gave 0.08 to 14.1 MB
+([the architecture](../docs/architecture.md#the-sliced-file) says which run gave the 14.1 MB,
+and that the largest under today's memory ceiling is 10.8 MB). The
 limit keeps every fetch well inside the 100 MB Cloudflare allows one request and bounds
 what each preview, download and print moves. The slice service ends a slice whose file
 would be larger, as a failed slice with its own sentences
@@ -1127,7 +1129,7 @@ the page keeps retrying is in
 | Pages following a slice job or a print at once | Forty | A user's request finding a free thread | This guide's proposal, within the 100 threads | The same test and log line |
 | Progress streams one user may hold | Four | One user not taking every thread | This guide's proposal | A test with a fifth stream |
 | One part | At most 7.5 MB | The slice service's checks and memory | The plate configuration's contract | A test at the limit; one real upload |
-| A sliced file | At most 50 MB; 8.8 to 14.1 MB so far | Every fetch staying inside the 100 MB Cloudflare allows one request | The design's choice; the range is measured on the plates sliced so far | A test with a larger file; the log line that records each stored file's size |
+| A sliced file | At most 50 MB; 0.08 to 14.1 MB so far | Every fetch staying inside the 100 MB Cloudflare allows one request | The design's choice; the range is measured on the plates sliced so far | A test with a larger file; the log line that records each stored file's size |
 | A progress stream with nothing to report | A line at least every 15 seconds | The stream staying open, and the page's 45 seconds | Cloudflare's and Railway's limits | |
 | Any one request | Closed by Railway after 15 minutes | Nothing of ours | Railway's limit | Tried on the hosted service |
 | How long a sign-in lasts | Thirty days from its last use | Onshape's allowance | The design's choice | |
