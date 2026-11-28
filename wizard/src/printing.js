@@ -103,7 +103,8 @@ export function printCard(job, { name, offsetMin } = {}) {
   // the stage in printer delivery's words, under the track; left out where it says what the head says
   let stage = typeof r.stage_label === 'string' && r.stage_label ? r.stage_label : null;
   if (stage && typeof r.printer_stage_label === 'string' && r.printer_stage_label && r.printer_stage_label !== stage) stage = `${stage}: ${r.printer_stage_label}`;
-  if (stage && stage.toLowerCase() === head.toLowerCase()) stage = null;
+  // (a failure's stage is the one it stopped in, which its red step on the track already shows)
+  if (stage && (kind === 'failed' || stage.toLowerCase() === head.toLowerCase())) stage = null;
   const live = !FINAL.has(r.state);
   const beforeStart = r.state === 'queued' || (r.state === 'running' && BEFORE_START.has(r.stage));
   const cancelling = r.cancel_requested === true;

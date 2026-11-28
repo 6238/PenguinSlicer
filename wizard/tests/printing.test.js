@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { createApi } from '../src/api.js';
 import { LAST_PRINT_NOTE_H } from '../src/page-constants.js';
 import { createPrinterStatus } from '../src/printer.js';
-import { stopFollowingOf } from '../src/printer-model.js';
+import { detailsOf, iconOf, stopFollowingOf } from '../src/printer-model.js';
 import * as T from '../src/printer-sentences.js';
 import { createPrinting, trackOf } from '../src/printing.js';
 import { createSending } from '../src/sending.js';
@@ -216,6 +216,7 @@ test('failed: the card says so in printer delivery\'s sentences, the track red w
   assert.equal(c.failure.what, 'The print stopped at layer 51 of 134 (38%): the printer reported a filament tangle or a clogged nozzle.');
   assert.equal(c.failure.todo, 'Clear the plate and check the filament path at the printer, then send the plate again from here. The sliced file is still here.');
   assert.equal(c.failure.sliceAgain, false);
+  assert.equal(c.stage, null, 'the stage it stopped in is the track\'s red step');
   assert.deepEqual(c.cells, [['51 of 134', 'layer reached'], ['8:00 pm', 'stopped at']]);
   assert.equal(c.cancel.offered, false);
   assert.deepEqual(t.slicing.calls.filter((x) => x[0] === 'kept'), [['kept', SLICE, KEPT]]);
@@ -512,6 +513,34 @@ test('Stop following is offered only once a print that had started has gone quie
   assert.equal(card(t).cancel.offered, true);
   await feed(t, stage(9, 'starting', { stale: true, stale_age_s: 41 }));
   assert.equal(card(t).stop.offered, true);
+});
+
+test('a print gone quiet at a printer that is Offline: the print\'s rows win, the card kept with its greyed figures while the icon says Offline', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, report(57));
+  t.server.setPrinter(file('printer-gone-quiet.json'));
+  await feed(t, report(58, { stale: true, stale_age_s: 154 }));
+  await t.printerStatus.refresh();
+  assert.equal(iconOf(t.store.get().printerStatus.printer).text, 'Offline');
+  assert.ok(card(t).stale);
+  assert.equal(card(t).pct, '38%');
+  const s = t.sending.model();
+  assert.equal(s.view.kind, 'mine', 'not the Offline message');
+  assert.equal(s.view.message, null);
+  assert.deepEqual(s.button, { label: 'Printing…', disabled: true, caret: true });
+});
+
+test('the printer details\' "Last print finished" line goes when the user sends another plate: the status then shows that print, and after it the next one\'s end', () => {
+  const free = file('printer-free.json').printer;
+  const mineDone = { ...free, last_print: { ...free.last_print, sender: { name: 'Alex Chen', you: true }, delivery: ID, ended_at: '2026-11-28T19:25:00Z' } };
+  const now = Date.UTC(2026, 10, 28, 20, 0);
+  const notes = (p) => detailsOf(p, { now, offsetMin: UTC }).rows.map((r) => r.note).filter(Boolean);
+  assert.ok(notes(mineDone).includes('Last print finished 7:25 pm (you)'));
+  const sending = yours({ state: 'sending', current: { percent: null } }).printer;
+  assert.ok(!notes({ ...sending, last_print: mineDone.last_print }).some((n) => n.startsWith('Last print finished')));
+  const cancelled = { ...mineDone, last_print: { ...mineDone.last_print, delivery: 'j00000002', ended: 'cancelled', ended_at: '2026-11-28T19:59:00Z' } };
+  assert.ok(!notes(cancelled).some((n) => n.startsWith('Last print finished')));
 });
 
 test('Stop following in the printer details is for the sender of the print only, and only for a print gone quiet', () => {
