@@ -348,10 +348,10 @@ that wrote it, and in its tests. Two consequences:
 States that are not failures are the wizard's to put into words, from the figures it is
 sent: a slice waiting behind others, a busy printer, a printer not heard from, a print
 that has gone quiet. From phase 2 the slice service's sentences say "a new plate", as the
-panel does, where a remedy is another plate. Some sentences of the slice service and of
-printer delivery still say "the print server" and use the old words for people; changing
-them is known work in those components, and until it is done the wizard shows what they
-write.
+panel does, where a remedy is another plate, and they call the slice service "the slicer"
+and the machine it runs on "the server", never naming a person to ask. Printer delivery's
+sentences still use the old words for people; changing them is known work in that
+component, needed by phase 5, and until it is done the wizard shows what they write.
 
 ### Units
 
@@ -681,10 +681,9 @@ failure of the same part replaces its notification.
 
 A part the slice service copes with but warns about is added, and the warning stays on its
 row, in amber, without holding Next. The warning's sentences are the slice service's. The
-commonest is a part that is not watertight, for which the sentence expected is of this
-kind: "Gusset Plate is not watertight: its mesh has 14 open edges in 2 places. It may
-still slice and print. If the slice fails, look in your CAD program for faces that do not
-meet, then add the repaired part again." Another is a part with every side under 5 mm,
+commonest is a part that is not watertight, for which the slice service writes, for
+example: "Gusset Plate has holes in its surface (14 open edges, 2 separate pieces); if the
+slice fails or looks wrong, repair it in CAD." Another is a part with every side under 5 mm,
 which the slice service warns may be a file in inches read as millimetres.
 
 The page also reads each file itself, to draw it. A file the page cannot read is, in
@@ -1115,7 +1114,7 @@ is a fault in the part's mesh
 | Nothing printable was found | That no layers were found, or that the print is empty, naming the part when the plate has one; to repair the part in CAD or check its size | Back to Parts |
 | Too slow: the slice passed the slice service's time limit, today 240 seconds | "The slicer took too long on this plate.", and the remedies: fewer instances or a new plate | **Slice again**, since the slice service may only have been busy; Back to Parts |
 | The sliced file would be larger than 50 MB, the most that is kept for one plate | The slice service's own sentence: that the sliced file would be too large, and the remedy, fewer instances or a new plate. The slice service ends the slice | Back to Parts. Slice again is not offered, because the same plate would give the same file |
-| Out of memory: the slice passed the most memory the slice service allows one plate | "This plate is too large to slice: the slicer needed more than the 2,000 MB of memory the print server allows." ("the print server" is the slice service's old word for itself.) The remedy is the slice service's: fewer instances or a new plate; for a single instance, to split or simplify the part | Back to Parts. Slice again is not offered, because the same plate would run out of memory the same way |
+| Out of memory: the slice passed the most memory the slice service allows one plate | "This plate is too large to slice: the slicer needed more than the 2,000 MB of memory it may use." The remedy is the slice service's: fewer instances or a new plate; for a single instance, to split or simplify the part | Back to Parts. Slice again is not offered, because the same plate would run out of memory the same way |
 | Orca failed with only a general reason | "The slicer could not slice this plate.", with Orca's warnings added and labelled as possibly unrelated | **Slice again**; Back to Layout |
 | Orca crashed or was stopped, its sliced file is missing or damaged, or the slice service itself failed | That the slicer crashed, was stopped, or failed unexpectedly, or that the sliced file is damaged or missing | **Slice again**; Back to Layout |
 
@@ -1960,7 +1959,7 @@ to.
 | Outside Onshape, a sign-in with Onshape that lasts thirty days from its last use; inside the panel, the Connect button with its small window and a sign-in that lasts as long as Onshape's | The front server, phases 3 and 4 | [Signing in](#signing-in) |
 | Signing out, outside Onshape | The front server, phase 3 | [Sign-out](#sign-out) |
 | A user's groups read again from Onshape by the front server itself: at every sign-in with Onshape, and inside the panel when a document's company is one the sign-in does not list | The front server, phases 3 and 4 | [The current group](#the-current-group) |
-| Sentences in the slice service's and printer delivery's error reports that say "your CAD program", and never a role word or "the print server" | The slice service and printer delivery, as their known future work | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
+| Sentences in printer delivery's error reports that say "your CAD program" or "in CAD", and never a role word or "the print server" (the slice service's have said so since phase 2) | Printer delivery, as its known future work, by phase 5 | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
 | The printer's own name, sent by the daemon when the printer is paired | Printer delivery, phase 5 | [The printer-status icon](#the-printer-status-icon) |
 | A request to stop following accepted only from the sender of the print | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 | Whether Onshape tells a panel the user and the company | The Onshape integration, phase 4 | [To be confirmed inside Onshape, in phase 4](#to-be-confirmed-inside-onshape-in-phase-4) |

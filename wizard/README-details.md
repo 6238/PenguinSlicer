@@ -515,10 +515,11 @@ Settings). The page acts on a report's `code` and `retryable`, never on the stat
 States that are not failures are the wizard's to put into words, from the figures it is
 sent: a slice waiting behind others or waiting while the slicer restarts, a busy printer, a
 printer not heard from, a print gone quiet, no printer paired, a sliced plate that expired
-while the page was open. A sentence written on a server says "your CAD program", never
-"Onshape"; only the Onshape integration's name Onshape. Some sentences of the slice service
-and of printer delivery still say "the print server" or use old role words; the wizard shows
-them as written until those components change them.
+while the page was open. A sentence written on a server says "your CAD program" or "in CAD",
+never "Onshape"; only the Onshape integration's name Onshape. The slice service's sentences
+call it "the slicer" and its machine "the server", and name no person to ask; printer
+delivery's still use old role words, and the wizard shows them as written until that
+component changes them (by phase 5).
 
 Tests: for each kind of error report, the fake front server answers with sentences the test
 made up, and the test checks that exactly those sentences appear, as text and not markup,
@@ -2003,7 +2004,7 @@ which the page acts on by name, are fixed and never renamed
 
 The sentences are the slice service's ([its list](../slice/README.md#when-things-go-wrong)); for
 example, out of memory reads today "This plate is too large to slice: the slicer needed more than
-the 2,000 MB of memory the print server allows.", with its remedy of fewer instances or a new
+the 2,000 MB of memory it may use.", with its remedy of fewer instances or a new
 plate, or for a single instance to split or simplify the part. There is no "plate too large"
 refusal before slicing (fake 9): a plate too heavy to slice ends as out of memory or too slow.
 
@@ -3211,7 +3212,7 @@ the other components, by phase or as known future work:
 | Signing in with Onshape outside Onshape; Connect and the sign-in that follows Onshape's inside the panel | The front server, phases 3 and 4 | [Signing in and signing out](#signing-in-and-signing-out) |
 | `POST /api/signout` and `GET /signed-out`: signing out, outside Onshape | The front server, phase 3 | [Sign-out](#sign-out) |
 | The groups read again from Onshape: at every sign-in with Onshape, and inside the panel for a request whose current group the cookie does not list | The front server, phases 3 and 4 | [The current group](#the-current-group) |
-| Sentences that say "your CAD program" and never a role word or "the print server" | The slice service and printer delivery, as known work | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
+| Sentences that say "your CAD program" or "in CAD" and never a role word or "the print server" (the slice service's do since phase 2) | Printer delivery, as known work, by phase 5 | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
 | The printer's name sent by the daemon; Stop following accepted from the sender only; who sent a print, its description, the last print and its layer; the user's own live and last delivery job; the time a daemon went silent across a restart; a print started at the printer reported with no sender | Printer delivery, phase 5 | The printer-status icon, the printer details, the busy card, coming back |
 | An ending of a print no longer followed told apart from a fault at the printer in the printer's `state` (open) | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 | Whether Onshape tells a panel the user and the company | The Onshape integration, phase 4 | [Inside Onshape's panel](#inside-onshapes-panel-phase-4) |

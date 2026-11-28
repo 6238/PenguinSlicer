@@ -245,13 +245,13 @@ def test_a_part_kept_under_another_hash_is_a_failure(tmp_path):
 
 
 def test_a_sliced_file_that_is_not_there_is_a_failure_and_nothing_is_saved(tmp_path):
-    gone = {"code": "slice.file_gone", "message": "The sliced file is no longer on the print server.",
+    gone = {"code": "slice.file_gone", "message": "The slicer no longer has the sliced file.",
             "retryable": False, "detail": ""}
     with FakeSliceService(file_status=410, file_body=gone) as service:
         with pytest.raises(msf.SliceFailed) as failed:
             msf.slice_plate(service.url, "spacers-150", tmp_path)
     assert str(failed.value) == ("spacers-150: /slices/j1/file answered HTTP 410 (slice.file_gone): "
-                                 "The sliced file is no longer on the print server.")
+                                 "The slicer no longer has the sliced file.")
     assert not list(tmp_path.iterdir())
 
 
