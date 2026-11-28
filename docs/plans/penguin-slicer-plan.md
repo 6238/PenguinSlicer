@@ -319,7 +319,7 @@ As of Sat 2026-11-28:
   [the architecture](../architecture.md). What of it runs on one machine is built in
   phase 2: the front server and the slice service with a folder for each bucket, the
   browser's storage, coming back, restarts of either server and the log gathered into
-  the log folder. Hosting, Onshape and printers are not built; each component's guide
+  the folder that stands in for the log bucket. Hosting, Onshape and printers are not built; each component's guide
   says what the design asks of that component and which phase builds it.
 - **The four guides** (the slice service's, printer delivery's, the front server's and
   the wizard's) were reviewed by the owner on Fri 2026-11-27, except printer delivery's,
@@ -418,7 +418,7 @@ in the wizard; the rest of it waits for phase 5.
     following slice jobs and storing sliced files; refusing and deleting expired sliced
     files; the configuration, never served invalid, and the table of settings passed on
     from the slice service; a folder for each bucket; the log, gathered into the folder
-    for the log bucket, with the page's reports and the slice service's lines; the version
+    that stands in for the log bucket, with the page's reports and the slice service's lines; the version
     on every answer, for the wizard's reloading; the format number on the configuration and
     on every record the front server writes. The development identity and the folders
     exercise all of these on one machine.

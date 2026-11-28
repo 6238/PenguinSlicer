@@ -86,11 +86,49 @@ The findings are the reviewers' six sections, numbered here in their order.
      work cleared for a different user under phase 3: left; the wizard batch's document.
 
 Beyond the findings, a throwaway script outside the repository checked every link and
-anchor of every Markdown file changed since commit 329ef5a (56 files on this branch). Before
-the batch it found exactly the three broken links of finding 4 (its first form also flagged
-six anchors to headings that hold a code span with angle brackets, which was the script's
-fault: inside a code span the text is kept in the anchor; it was corrected). After the batch
-it finds none.
+anchor of every Markdown file changed since commit 329ef5a. Before the batch it found
+exactly the three broken links of finding 4 (its first form also flagged six anchors to
+headings that hold a code span with angle brackets, which was the script's fault: inside a
+code span the text is kept in the anchor; it was corrected). After the batch it found none
+in the 56 files then changed; after the fixes of the pull request's review (below), a
+second script of the same kind finds none in the 58 files changed now, this record and the
+map of decisions among them.
+
+## The review of the pull request
+
+A reviewer who did not write the batch read the pull request and found one blocking
+finding and five minor ones.
+
+1. **Three decisions of the approved design are changed, and neither the pull request's
+   description nor this record names them** (blocking): fixed. The description names D89,
+   D214 and D228; decision 8 below says what the design decided, what changed, why and how
+   to overrule it; and [the map of decisions](../../hosted-architecture/decision-map.md#decided-after-the-spec)
+   gains three rows, D370 to D372, each saying which decision it corrects, with a pointer
+   from each corrected row.
+2. **The record says 56 files where there are 57** (minor): fixed above; the count is now
+   58, since the fixes add the map of decisions.
+3. **Two names for the folder of the log** (minor): fixed. The plan said "the log folder"
+   and "the folder for the log bucket"; both now say "the folder that stands in for the log
+   bucket", the architecture's words.
+4. **Option D gives neither what a user sees nor its cost in figures** (minor): fixed. It
+   now gives B's and C's costs, a deploy of the slice container up to about 5 seconds
+   longer, what a user sees (nothing) and what a reader of the log sees.
+5. **The 14.1 MB comes from a run with the ceiling raised** (minor): fixed. The
+   architecture says the 14.1 MB is from a measuring run with the memory ceiling raised to
+   3,000 MB, that today's ceiling of 2,000 MB stops that plate, and that the largest file of
+   a plate it lets through is 10.8 MB.
+6. **Left to other batches and still on `main`** (minor): left, as the reviewer asks, and
+   listed under "Not done": the range 8.8 to 14.1 MB in
+   [front/README.md](../../../../front/README.md) (two places),
+   [front/README-details.md](../../../../front/README-details.md) (two),
+   [wizard/README.md](../../../../wizard/README.md),
+   [wizard/README-details.md](../../../../wizard/README-details.md) and
+   [delivery/README.md](../../../../delivery/README.md) (two), which no finding named; and
+   [contracts/README.md](../../../../contracts/README.md) lines 18 and 19, "marked in each
+   contract as to be built". Each is in another batch's folder. The range in
+   [the wizard's notes on its sliced test files](../../../../wizard/tests/sliced/README.md)
+   is right as it stands: it is the range of the three plates of the first trial, which is
+   what it names.
 
 ## Decisions made
 
@@ -134,6 +172,34 @@ it finds none.
 7. **What is the batch's to fix.** Findings in the contracts, in the slice service's,
    wizard's and front server's own documents were left to the batches fixing those folders
    at the same moment, as the task's scope set. Each is listed above as left.
+8. **Three decisions of the approved design changed in the architecture.** CLAUDE.md says a
+   change to something decided in
+   [the approved design](../../../specs/2026-11-25-hosted-architecture-design.md) is made in
+   the living documents, in a pull request whose description names the decision; the
+   design is not edited. The batch changes three:
+   - **D228** (the design's lines 670 to 672): a crash, "not a deploy", loses the last
+     minute of log lines. The code as built loses, at a deploy of the slice container, up
+     to the last minute of the slice service's lines: it exits without waiting for them to
+     be gathered, and the front server gathers them every 60 seconds and starts afresh with
+     a new slice service process
+     ([the seam record](../seam-front-slice.md#a-choice-for-the-owner-the-slice-services-lines-at-a-deploy)).
+     The architecture now says so, and its section
+     [The slice service's lines at a deploy](../../../architecture.md#the-slice-services-lines-at-a-deploy)
+     holds the owner's choice whether to accept it. Map row D370.
+   - **D214** (line 631): the log row of the table of state excepted only the minute before
+     a crash. The row now also excepts the slice service's minute before a deploy of the
+     slice container, for the same reason. Map row D371.
+   - **D89** (lines 273 and 274): a sliced file is 8.8 to 14.1 MB. Measurement gives 0.08 to
+     14.1 MB (decision 4), the lower end from one real part alone. Map row D372.
+
+   Reason: the documents must state what is true of the code and the measurements; the
+   design's sentences were written before either existed. Neither D228 nor D214 is changed
+   as a choice: what the code does is stated, and whether it is accepted is left to the
+   owner with its backing. To overrule D228 and D214: choose option B, C or D of that
+   section, change the slice service or the front server to match, and the architecture's
+   sentence and table row return to the design's words (B or D) or to a loss of 5 seconds
+   (C). To overrule D89: there is nothing to choose, only a figure; state the range of a
+   named set of plates instead.
 
 ## Targets missed
 
@@ -144,8 +210,9 @@ None.
 - The findings left to other batches' folders, each listed above: contracts/README.md's
   sentence on what is marked as to be built, settings-table.md line 3, plate-configuration.md's
   "To be built", the slice service's details file (the stubs, the STL files of line 13, the
-  date of line 26), the sliced file's range in front/README.md, front/README-details.md and
-  wizard/README.md, wizard/README-details.md's phase 3 item already built, and the choice
+  date of line 26), the sliced file's range of 8.8 to 14.1 MB in front/README.md,
+  front/README-details.md, wizard/README.md, wizard/README-details.md and
+  delivery/README.md, wizard/README-details.md's phase 3 item already built, and the choice
   about the log in the slice service's and the front server's guides. If those batches did
   not fix them, a later batch must.
 - No component's fast suite was run: the batch changes only Markdown, and no test reads any

@@ -224,9 +224,11 @@ When a slice ends, the front server fetches the sliced file from the slice conta
 stores it in the state bucket, whether or not a page is open. That copy is the one the
 browser previews and downloads and the one the relay hands to the daemon; the browser
 never stores or uploads a sliced file, so a printer only ever receives a file the slice
-service made. A sliced file is 0.08 to 14.1 MB on the plates measured so far, the
-largest from twelve of the robot's largest block with supports
-([What was measured](../slice/README.md#what-was-measured)), and at most 50 MB: the slice service ends a slice whose file would be larger, and the front server
+service made. A sliced file is 0.08 to 14.1 MB on the plates measured so far
+([What was measured](../slice/README.md#what-was-measured)). The 14.1 MB is from twelve
+of the robot's largest block with supports, in a measuring run with the memory ceiling
+raised to 3,000 MB: today's ceiling of 2,000 MB stops that plate, and the largest file of
+a plate it lets through is 10.8 MB. A sliced file is at most 50 MB: the slice service ends a slice whose file would be larger, and the front server
 refuses to store a larger one. So each fetch by a browser or a daemon stays well inside
 the 100 MB Cloudflare allows one request.
 
@@ -830,8 +832,12 @@ loses up to a minute of lines whatever is chosen here, except as option C says.
   a user sees: nothing. What a reader of the log sees: at most 5 seconds of the slice
   service's lines missing at a deploy of the slice container, and at a crash of it; a crash
   of the front server still loses up to a minute, since it writes its file once a minute.
-- **D. B and C together:** C makes B's wait at most about 5 seconds, so every line is kept
-  at little cost in deploy time.
+- **D. B and C together.** Cost: B's change to the slice service's stop and its tests, and
+  C's figure with its 17,280 requests a day; with gathering every 5 seconds, B's wait at a
+  stop is at most about 5 seconds instead of up to 60, so each deploy of the slice
+  container takes up to about 5 seconds longer. What a user sees: nothing, as under B.
+  What a reader of the log sees: every line of the slice service in the log bucket at a
+  deploy of the slice container, and at most 5 seconds of them missing at a crash of it.
 
 **Recommendation** (of
 [the record of the seam between the front server and the slice service](orchestration/phase-2/seam-front-slice.md#a-choice-for-the-owner-the-slice-services-lines-at-a-deploy)):
