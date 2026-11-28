@@ -1,0 +1,103 @@
+"""Routing the daemon's requests to the relay, from phase 5 (README-details.md, "Running the
+relay, from phase 5"; contracts/relay-caller.md, "The daemon's requests").
+
+A request whose path begins `/printer/` goes to the relay's WSGI application,
+`relay.daemon_app`, before the front server's own application sees it: its method, path,
+query, headers and body unchanged, and none of the rules of a page's request (no sign-in,
+current group, wizard's mark, origin check or limit of the front server's own but one: the web
+server's bound on any request's body, refused from 7,500,085 bytes by
+`server.large_body_refusal` before the relay sees the request, far above the relay's own
+65,536). Its answer is
+sent back unchanged but for the two headers every answer of the front server carries,
+`X-PenguinSlicer-Version` and `Cache-Control: no-store`, which replace any of the relay's of
+those names.
+
+The path must begin `/printer/` as sent (the request's target, still percent-encoded, as the
+rules for every request read it), so that a target such as `//printer/x` (whose leading
+slashes waitress drops) or `/printer%2Fx` (which it decodes into a slash) is the front
+server's to refuse, never the relay's to serve; a path that begins so as sent begins so as
+decoded too.
+
+The front server sets `REMOTE_ADDR` to the client's address as it reckons it and
+`wsgi.url_scheme` to the scheme the client used. On one machine those are the socket's
+address and plain HTTP, as the web server gives them; a header the client sends claiming
+another (`X-Forwarded-For`) is passed on as a header and never believed. Hosted, the address
+Cloudflare reports and whether the request reached the public address over HTTPS are phase
+3's, and are reckoned in `client_of` alone.
+
+An exception escaping `daemon_app` before it began its answer is answered `500`
+`front.unexpected`, with its trace in the log under an incident id, as any fault of the front
+server's; the relay answers its own faults itself, so this is a backstop. One after it began
+its answer is raised to the web server, which ends the connection.
+"""
+
+import json
+import secrets
+import traceback
+
+from .answers import target_path_of
+from .errors import error_report
+
+#: The start of every path the relay serves.
+PREFIX = "/printer/"
+#: The headers the front server puts on every answer, the relay's own of these names
+#: replaced.
+OWN_HEADERS = ("X-PenguinSlicer-Version", "Cache-Control")
+
+
+def is_daemon_request(environ):
+    """Whether the request is the relay's: its path, as sent, begins `/printer/`."""
+    return target_path_of(environ).startswith(PREFIX)
+
+
+def client_of(environ):
+    """(the client's address, the scheme it used), as the front server reckons them: on one
+    machine, the socket's address and the web server's scheme."""
+    scheme = "https" if environ.get("wsgi.url_scheme") == "https" else "http"
+    return environ.get("REMOTE_ADDR"), scheme
+
+
+def routing(front_app, ctx):
+    """The front server's WSGI application, with the relay's paths routed to the relay."""
+
+    def application(environ, start_response):
+        relay = ctx["relay"]
+        if relay is None or not is_daemon_request(environ):
+            return front_app(environ, start_response)
+        return _to_relay(relay, environ, start_response, ctx["version"], ctx["log"])
+
+    return application
+
+
+def _to_relay(relay, environ, start_response, version, log):
+    address, scheme = client_of(environ)
+    environ = dict(environ, REMOTE_ADDR=address)
+    environ["wsgi.url_scheme"] = scheme
+    began = []
+
+    def start(status, headers, exc_info=None):
+        began.append(True)
+        kept = [(name, value) for name, value in headers
+                if name.lower() not in {h.lower() for h in OWN_HEADERS}]
+        kept += [("X-PenguinSlicer-Version", version), ("Cache-Control", "no-store")]
+        if exc_info is not None:
+            return start_response(status, kept, exc_info)
+        return start_response(status, kept)
+
+    try:
+        return relay.daemon_app(environ, start)
+    except Exception as exc:
+        if began:
+            raise
+        incident = secrets.token_hex(6)
+        log.write("error", code="front.unexpected", status=500,
+                  method=environ.get("REQUEST_METHOD"), path=target_path_of(environ)[:200],
+                  incident=incident, trace="".join(traceback.format_exception(exc)))
+        body = json.dumps(error_report(
+            "front.unexpected", f"unexpected failure, incident {incident}; its trace is in "
+                                "the server log")).encode()
+        start_response("500 Internal Server Error",
+                       [("Content-Type", "application/json"),
+                        ("Content-Length", str(len(body))),
+                        ("X-PenguinSlicer-Version", version), ("Cache-Control", "no-store")])
+        return [body]
