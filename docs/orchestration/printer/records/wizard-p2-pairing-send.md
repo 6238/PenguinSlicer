@@ -146,15 +146,35 @@ Decided while fixing the review of pull request #63:
     outside the link; the guide's wording ran the link into the next sentence. The guide and the
     details now say so. To overrule: the text node after the link in `send-step.js`.
 
+Decided while fixing the second review of pull request #63:
+
+30. **A send's rate-limit sentence lasts exactly as long as Send's wait**, across a new sliced plate
+    and a change of the current group; every other red message and refusal still goes with the
+    plate and the group. The details said "then both gone" and were silent on a change meanwhile;
+    the contract counts the limit of sends per user, and the pairing form already kept its wait
+    across a change of group for that reason. Clearing the sentence and keeping the wait left Send
+    off with nothing saying why for up to 60 s. To overrule: the `limit` mark on `error` in
+    `sending.js` (dropping it there must also end `rateTimer`, so that both still end together).
+31. **An answer to a pairing or an unpairing that arrives after the current group changed is
+    taken as nothing**: no notification, no `printerStatus.show`, no line under the field or the
+    link, `{ok: false}`, and the current group's status asked at once. A `429`
+    `delivery.rate_limited` is the exception: its wait is the user's and is kept, as decision 27
+    and the form's wait already were. The details were silent; nothing in today's page changes the
+    group after it opens, but the group details will, and showing the old group's printer on the new
+    group's icon would be wrong. The relay did pair (or unpair) the old group, which that group's
+    status shows when the user goes back to it. To overrule: `moved()` in `pairing.js`.
+
 ### For the other builders
 
 - The page reads the `Retry-After` header of a `429` `delivery.rate_limited` to a pairing, a send
   and an unpairing (the contract always sends one); without it the page waits 60 seconds.
 - The recovery after a lost answer relies on the contract as written: a resent pairing whose code
   was collected meanwhile is answered `404` `delivery.pairing_code_unknown`, and `GET /api/printer`
-  then shows the printer; a resent send of a live delivery job is answered `202` with it (or, once
-  ended, `409` `delivery.job_in_flight` and `GET /api/printer/mine`). Nothing was found that cannot
-  be built as written.
+  then shows the printer; a resent send of a live delivery job is answered `202` with it (rule 3 of
+  the send). `409` `delivery.job_in_flight` means another delivery job of the group has not ended;
+  should a resent send meet it all the same, the page asks `GET /api/printer/mine` and follows
+  `live` when it uses the same slice job, which costs one request and covers a relay whose repeat
+  check missed. Nothing was found that cannot be built as written.
 
 ## Targets missed
 
@@ -186,6 +206,20 @@ Decided while fixing the review of pull request #63:
   (decision 29). Declined: the `202` without a delivery job (decision 28); the disclosed order of
   the browser tests and the heredoc and `sed -i` above, which cannot be made good after the fact;
   and CLAUDE.md's wizard row, outside this batch's `wizard/` and its two documents (Not done).
+- **Second review of pull request #63.** Both blocking findings were real. The rate-limit sentence
+  cleared by a new sliced plate or a change of group while Send's wait ran (decision 30): two Node
+  tests, each seen to fail on `error` null before the fix. The busy card's "receiving a plate from"
+  title in the `starting` stage: the title test now covers `starting`, and the reviewer's mutation
+  (`state === 'sending'` alone) fails it. Minor findings fixed: answers to a pairing or an unpairing
+  after a change of group (decision 31, a Node test seen to fail with `{ok: true}`, and the rate
+  limit's exception seen to fail with it removed); an unpairing's refusal in red (a browser
+  assertion, seen to fail with the `pp-error` toggle removed, and its opposite on the line of a
+  print going on); the eight stale `*-pair-form-wizard.png` and `*-pair-wrong-wizard.png` pictures
+  rendered again with the full stop (the other pictures, which changed only by rendering noise,
+  were left as they were); the record's sentence on `delivery.job_in_flight` to a resent send, now
+  as the contract has it (the details file did not carry the wrong wording). Declined: mutation 7
+  ("Sending…" over the user's own print), close to equivalent as the reviewer says, since `sent`
+  clears on the same status answer that shows `mine`.
 
 ## Not done
 

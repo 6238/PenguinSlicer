@@ -2592,7 +2592,9 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   this sliced plate, when the current group changes, and once a status answer shows the printer
   able to take a plate (`ready`) after one that showed it unable, so that it never vanishes under
   the busy card it explains. `429` `delivery.rate_limited` is a red message in `#send-errors`, Send
-  off for its `Retry-After` (`retryAfterS`, or `PAIRING_RATE_LIMIT_FALLBACK_S`), then both gone.
+  off for its `Retry-After` (`retryAfterS`, or `PAIRING_RATE_LIMIT_FALLBACK_S`), then both gone;
+  the limit is the user's, so the red message stays with Send's wait across a new sliced plate and
+  a change of the current group, and never goes before it.
   `front.sliced_file_not_ready` and any other code are a red message in `#send-errors`, the button
   kept. After every refusal the status is asked at once; nothing is sent again by itself.
 - The printer's part of the step is drawn afresh only when what it says changes, so that no button
@@ -2999,11 +3001,15 @@ building (each *proposed*):
   limit's stays, and the link off, until its `Retry-After` (or `PAIRING_RATE_LIMIT_FALLBACK_S`)
   has passed, the details closed or not.
 - A change of the current group takes away the form's line and an unpairing's refusal; a rate
-  limit's wait, the user's own, stays, on the form and on Unpair.
+  limit's wait, the user's own, stays, on the form and on Unpair. An answer to a pairing or an
+  unpairing that arrives after the current group changed is about the other group's printer: the
+  page takes nothing of it (no notification, nothing put on the icon, no line) and asks the current
+  group's status; a rate limit's answer is the exception, its wait kept as the user's.
 
 Tests: `tests/pairing.test.js` (each answer, the code as typed, the busy form, the recovery after a
 lost answer both ways and a resend answered `201`, the rate limit's wait on the fake clock with and
-without a `Retry-After`, the group's name, Unpair's answers and when it is off, a change of group)
+without a `Retry-After`, the group's name, Unpair's answers and when it is off, a change of group,
+and an answer arriving after one)
 and `tests_browser/test_pairing.py` in Chromium (the form at each width, pairing in small letters
 and in capitals, a wrong code with the focus kept, already paired, the rate limit's wait, a code
 and its focus outliving a status answer, the Send step's link opening the details on the field,

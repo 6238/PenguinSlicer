@@ -159,6 +159,8 @@ test('busy with another user\'s plate: the busy card with whose, what, the figur
   const sending = { ...s, printer: { ...s.printer, state: 'sending', current: { ...s.printer.current, percent: null, layer: null, remaining_min: null } } };
   assert.equal(view(sending).busy.title, 'Shop H2S is busy: receiving a plate from Sam Rivera.');
   assert.deepEqual(view(sending).busy.cells, [], 'a figure not known leaves its cell out');
+  const starting = { ...sending, printer: { ...sending.printer, state: 'starting' } };
+  assert.equal(view(starting).busy.title, 'Shop H2S is busy: receiving a plate from Sam Rivera.');
 });
 
 test('busy with a print started at the printer: the busy card with no sender or description', () => {
@@ -449,6 +451,30 @@ test('a send refused by the rate limit: its sentence where the button is, Send o
   assert.equal(m.error, null);
   assert.equal(m.button.disabled, false);
 });
+
+// The limit of sends is the user's, not the plate's or the group's: its sentence stays as long as
+// Send is off for it, whatever changes meanwhile, and both end together.
+for (const [what, change] of [
+  ['a new sliced plate', ({ slicing }) => slicing.set({ kind: 'done', slice: 'other', body: { instances: [{}], parts: {} }, details: {} })],
+  ['a change of the current group', ({ store }) => store.set({ group: '6202bb11c0ffee0098765432' })],
+]) {
+  test(`the rate limit's sentence stays while Send is off for it, after ${what}, and both end together`, async () => {
+    const ctx = await setUp();
+    const { clock, server, sending } = ctx;
+    server.refuse('send', 'delivery.rate_limited', { retryAfter: 50 });
+    await sending.send();
+    await clock.advance(0);
+    change(ctx);
+    await clock.advance(0);
+    let m = sending.model();
+    assert.equal(m.button.disabled, true);
+    assert.equal(m.error && m.error.code, 'delivery.rate_limited', 'Send off says why');
+    await clock.advance(50_000);
+    m = sending.model();
+    assert.equal(m.error, null);
+    assert.equal(m.button.disabled, false);
+  });
+}
 
 test('Send does nothing with no sliced plate, or while the printer cannot take a plate', async () => {
   const { server, sending, slicing } = await setUp({ printer: 'printer-offline-at-least.json' });

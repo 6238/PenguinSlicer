@@ -318,6 +318,42 @@ test('a change of the current group forgets the form\'s sentence and the unpairi
   assert.equal(pairing.model().unpairRefused, null);
 });
 
+test('a pairing or an unpairing answered after a change of the current group takes nothing of the answer: no notification, nothing shown, the new group\'s status asked', async () => {
+  const OTHER = '6202bb11c0ffee0098765432';
+  for (const [method, act, printer] of [['POST', (p) => p.pair('b6mq dn77'), file('printer-no-printer.json')], ['DELETE', (p) => p.unpair(), file('printer-free.json')]]) {
+    const { clock, server, store, notices, status, pairing } = await setUp({ printer });
+    server.script(method, PAIRING, steps.hold());
+    const outcome = act(pairing);
+    await clock.advance(0);
+    store.set({ group: OTHER });
+    const shown = [];
+    const realShow = status.show;
+    status.show = (p) => { shown.push(p); return realShow(p); };
+    const before = asks(server);
+    server.made(method, PAIRING)[0].held.release();
+    assert.deepEqual(await outcome, { ok: false }, method);
+    assert.deepEqual(notices, [], method);
+    assert.deepEqual(shown, [], `${method}: the other group's printer is never put on the icon`);
+    await clock.advance(0);
+    assert.ok(asks(server) > before, `${method}: the current group's status is asked`);
+    assert.equal(pairing.model().error, null);
+    assert.equal(pairing.model().unpairRefused, null);
+  }
+  // a rate limit answered after the change is the user's, and its wait is kept
+  const { clock, server, store, pairing } = await setUp();
+  server.script('POST', PAIRING, steps.hold());
+  const outcome = pairing.pair('ZZZZ-ZZZZ');
+  await clock.advance(0);
+  store.set({ group: OTHER });
+  server.refuse('pair', 'delivery.rate_limited', { retryAfter: 30 });
+  server.made('POST', PAIRING)[0].held.release();
+  assert.deepEqual(await outcome, { ok: false });
+  assert.equal(pairing.model().off, true, 'the wait is kept');
+  assert.equal(pairing.model().error, 'Too many wrong codes. Wait a minute, then try again.');
+  await clock.advance(30_000);
+  assert.equal(pairing.model().off, false);
+});
+
 test('a change of the current group keeps a rate limit\'s wait and its sentence: the wait is the user\'s', async () => {
   const { clock, store, server, pairing } = await setUp();
   server.refuse('pair', 'delivery.rate_limited', { retryAfter: 41 });

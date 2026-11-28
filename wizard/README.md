@@ -2590,7 +2590,10 @@ contract and its examples say, so that the two meet when they are joined. Built 
   the relay's refusal under it; after too many unpairings it stays off for the wait printer
   delivery names, even if the details are closed and opened again. An answer to a pairing that
   says it worked but whose printer the page cannot read is taken as a success only once the
-  printer's status shows a printer; otherwise the page says it got an answer it cannot read.
+  printer's status shows a printer; otherwise the page says it got an answer it cannot read. An
+  answer that arrives after the user changed group is about the other group's printer, so the page
+  shows nothing of it and asks for the current group's printer instead; only a wait for too many
+  tries is kept, since that limit is the user's own.
 - **The Send step with a printer**, as [The Send step](#the-send-step) and
   [When Send is not offered](#when-send-is-not-offered) describe it: the printer's name on the
   card, the plate-clear line above Send to the printer's name with its caret, whose menu offers
@@ -2598,7 +2601,10 @@ contract and its examples say, so that the two meet when they are joined. Built 
   card, the three amber messages with Download, the line of a printer not heard from yet, and with
   no printer paired the message whose link Pair a printer opens the printer details on the field,
   Download alone and nothing naming a printer. A send refused is shown in printer delivery's
-  sentences above what the printer's status then shows, and the page never sends again by itself;
+  sentences above what the printer's status then shows, and the page never sends again by itself.
+  After too many sends, Send is off for the wait printer delivery names, with its sentence in red,
+  and the two end together, even if the sliced plate or the group changes meanwhile, since the
+  limit is the user's own;
   a send whose answer was lost and whose second sending met the answer that a print is already on
   its way follows that print when it is the same sliced plate. Until the print card is built, an
   accepted send leaves the button off, following the plate's stage. Pictures of the step beside

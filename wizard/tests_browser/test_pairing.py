@@ -72,6 +72,13 @@ def test_the_field_takes_the_code_in_capitals_with_its_hyphen(page, printer_serv
     assert pairings(printer_server) == [{"code": "B6MQ-DN77"}]
 
 
+def is_danger_red(w, selector):
+    """Whether the element's colour is the panel's red, its --danger."""
+    return w.page.evaluate("""(selector) => { const probe = document.createElement('span'); probe.style.color = 'var(--danger)';
+        document.getElementById('wizard').append(probe); const red = getComputedStyle(probe).color; probe.remove();
+        return getComputedStyle(document.querySelector(selector)).color === red; }""", selector)
+
+
 def test_a_wrong_code_is_the_sentence_in_red_under_the_field_which_typing_takes_away(page, printer_server):
     w = open_with(page, printer_server, example("printer-no-printer.json"))
     open_details(w)
@@ -192,6 +199,7 @@ def test_unpair_is_off_with_its_line_while_a_followed_print_goes_on(page, printe
     link = w.page.locator("#pstat-pop .pp-unpair-link")
     assert link.is_disabled()
     assert w.page.locator("#pstat-pop .pp-unpair-line").inner_text() == "Shop H2S is printing; unpair it when the print has ended."
+    assert not is_danger_red(w, "#pstat-pop .pp-unpair-line"), "the line of a print going on is not a refusal"
     # a print started at the printer is not PenguinSlicer's to follow
     printer_server.set_printer(example("printer-busy-at-the-printer.json"))
     w.page.clock.run_for(10_000)
@@ -211,6 +219,7 @@ def test_an_unpairing_refused_shows_its_sentence_under_the_link_which_stays_off(
     assert line.inner_text() == ("Shop H2S is printing a plate that PenguinSlicer is following, so it cannot be unpaired now. "
                                  "Unpair it when the print has ended.")
     assert w.page.locator("#pstat-pop .pp-unpair-link").is_disabled()
+    assert is_danger_red(w, "#pstat-pop .pp-unpair-line"), "a refusal is in the panel's red"
     # closed and opened again, the details offer it as the printer's status allows
     w.page.click("#pstat-pop .pp-close")
     open_details(w)

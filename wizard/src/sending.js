@@ -186,7 +186,8 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     if (doneSlice() === slice) {
       if (AGAIN_FROM_PREVIEW.has(report.code)) slicing.expire(report, slice);
       else if (report.code === 'delivery.rate_limited') {
-        error = { slice, report };
+        // the limit is the user's: its sentence outlives the plate and the group, and ends with the wait
+        error = { slice, report, limit: true };
         const s = answer.retryAfterS > 0 ? answer.retryAfterS : PAIRING_RATE_LIMIT_FALLBACK_S;
         rateTimer = clock.after(s * 1000, () => {
           rateTimer = null;
@@ -207,7 +208,7 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     let changed = false;
     for (const held of ['refusal', 'error', 'sent']) {
       const value = { refusal, error, sent }[held];
-      if (value && value.slice !== slice) {
+      if (value && value.slice !== slice && !value.limit) {
         if (held === 'refusal') refusal = null;
         if (held === 'error') error = null;
         if (held === 'sent') sent = null;
@@ -221,7 +222,7 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     if (state.group !== group) {
       group = state.group;
       refusal = null;
-      error = null;
+      if (error && !error.limit) error = null;
       sent = null;
       tell();
       return;

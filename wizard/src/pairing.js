@@ -70,6 +70,15 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
 
   const tell = () => { for (const listener of [...listeners]) listener(); };
   const waiting = () => waitTimer !== null;
+  // An answer about the group that was current when it was asked, after a change of group: it is
+  // not about the printer on the icon now, so the page takes nothing of it and asks the current
+  // group's status instead. A rate limit is the user's, not the group's, so its wait is kept.
+  const limited = (answer) => !answer.ok && Boolean(answer.report) && answer.report.code === RATE_LIMITED;
+  function moved(asked) {
+    if (store.get().group === asked) return false;
+    printerStatus.refresh();
+    return true;
+  }
 
   function paired(printer) {
     panel.notify({ kind: 'ok', what: T.PAIRED(printer.name, groupName(store.get())), key: 'paired' });
@@ -89,8 +98,10 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
     error = null;
     tell();
     let attempts = 0;
+    const asked = group;
     try {
       const answer = await api.post(PATH, { json: { code: typed }, onAttempt: () => { attempts += 1; } });
+      if (!limited(answer) && moved(asked)) return { ok: false };
       if (answer.ok) {
         const printer = answer.body && answer.body.printer;
         if (isPrinter(printer)) {
@@ -133,8 +144,10 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
     unpairBusy = true;
     unpairRefused = null;
     tell();
+    const asked = group;
     try {
       const answer = await api.request('DELETE', PATH);
+      if (!limited(answer) && moved(asked)) return { ok: false };
       if (answer.ok) {
         printerStatus.show(answer.body && answer.body.printer);
         printerStatus.refresh();
