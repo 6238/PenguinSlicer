@@ -118,6 +118,18 @@ def test_files_dropped_on_the_upload_area_are_added(wizard):
     assert w.page.locator("#parts-list .name").all_inner_texts() == ["a", "b"]
 
 
+def test_the_upload_area_takes_the_mockups_drag_look_while_a_file_is_over_it(wizard):
+    w = wizard(320)
+    drag = "document.getElementById('dropzone').dispatchEvent(new DragEvent(arg, {dataTransfer: new DataTransfer(), bubbles: true, cancelable: true}));"
+    looks = "return document.getElementById('dropzone').classList.contains('drag');"
+    assert w.run(looks) is False
+    for over, gone in (("dragenter", "dragleave"), ("dragover", "drop")):
+        w.run(drag, over)
+        assert w.run(looks) is True, over
+        w.run(drag, gone)
+        assert w.run(looks) is False, gone
+
+
 def test_the_same_file_twice_is_one_row_with_quantity_2_and_the_other_units_another_row(wizard):
     w = wizard(320)
     data = box_stl(b"twice")
