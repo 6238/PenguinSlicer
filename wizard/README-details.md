@@ -153,8 +153,12 @@ file leans on:
 
 ## Constants
 
-Every figure the page's code uses, in one place, read through the fake clock where it is a
-time. The names are the builder's (*proposed*) except those the plate configuration's
+Every figure the page is held to, in one place, read through the fake clock where it is a
+time. Most are names in the page's code. Of the rest, `DETAILS_OPEN_MS`, `DETAILS_CLOSE_MS`,
+`PRINTER_POLL_S`, `LAST_PRINT_NOTE_H`, `STALE_S` and `OFFLINE_S` belong to phase 5 and are not in
+the code yet; `MAX_SLICED_FILE_MB`, `FPS_GRAPHICS_CARD`, `FIRST_LAYER_S` and `POINTER_LINE_PX` are
+figures the measurements and the style sheet hold the page to, not names in its code (the pointer
+line's 11 px is the mockup's style sheet's). The names are the builder's (*proposed*) except those the plate configuration's
 contract fixes (`MAX_*`, `MARGIN_MM`, `SPACING_*`). As built, the figures of the panel, of
 retrying and of a part's picture (`PANEL_MIN_PX` to `PANEL_LINE_PASSING_S`, `ROW_SLOW_S` to
 `ATTEMPT_TIMEOUT_S`, `PICTURE_CSS_PX`, `PART_COLOURS`, `MAIN_THREAD_HOLD_MS`), of progress
@@ -194,7 +198,7 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `MAX_PARTS`, `MAX_INSTANCES` | 25, 150 | Different parts, and instances, on one plate | The same |
 | `MAX_PLATE_CONFIGURATION_BYTES` | 1,048,576 | One submission's body | [Limits in phase 2](../contracts/plate-configuration.md#limits-in-phase-2) |
 | `MARGIN_MM`, `SPACING_MM`, `SPACING_SUPPORTS_MM` | 3, 5, 12 | The placement rules | [The plate configuration's limits](../contracts/plate-configuration.md#limits) |
-| `MAX_SLICED_FILE_MB` | 50 | The largest sliced file kept; the page fetches nothing larger | The slice service's and the front server's figure |
+| `MAX_SLICED_FILE_MB` | 50 | The largest sliced file kept: the slice service ends a slice whose file would be larger and the front server never returns one, so the page does not check it again | The slice service's and the front server's figure |
 | `MAIN_THREAD_HOLD_MS` | 250 | The longest the main thread may be held | The guide |
 | `PATCHES_MS` | 100 | Patches appear after selecting one instance | The guide |
 | `AUTO_ORIENT_MS` | 1,000 | A new part lies its best way after it arrives | The guide |
@@ -483,7 +487,10 @@ size wraps and is never cut short. Millimetres drop a trailing zero, as the mock
 
 Tests: the 6.35 mm Gusset Plate reads 0.250 in on every step; a part in millimetres shows
 millimetres; a too-tall instance of an inch part shows both units; the layer readout is in
-millimetres on an inch plate.
+millimetres on an inch plate. As built: the formatting in `tests/units.test.js`, the too-tall
+message in `tests/layout.test.js`, and a Gusset Plate of 76.2 × 50.8 × 6.35 mm read in inches
+through the Parts step's row, the Layout step's selection line and the Preview step's readout in
+millimetres in `tests_browser/test_result_send.py`.
 
 ## Who writes the sentences of a failure
 
@@ -637,8 +644,7 @@ recovered as [Pairing a printer](#pairing-a-printer) and [After Send](#after-sen
 As built: the waits, the quiet-retry codes and the retry board that gives the panel line its
 state are `wizard/src/retry.js`; the board is `api.board` (`state()`, `subscribe`,
 `retryNow()`, `tryAgain()`), and `panel/panel-line.js` draws it. A caller's `onSlow` is told
-once, `ROW_SLOW_S` after its request first failed, for the part's row (the row comes with the
-Parts step). `api.pending()` counts the requests not yet answered, for reloading for a new
+once, `ROW_SLOW_S` after its request first failed, for the part's row. `api.pending()` counts the requests not yet answered, for reloading for a new
 version, and `api.waiting()` those waiting between attempts.
 
 Tests (fake clock; the fake front server dropping, holding or refusing answers), in
@@ -646,8 +652,8 @@ Tests (fake clock; the fake front server dropping, holding or refusing answers),
 `tests_browser/test_panel.py`; the row's text at 4 s, the part kept after 300 s and Try again
 adding it, and a repeated upload's one row in `tests/parts.test.js` and
 `tests_browser/test_parts_step.py`; a repeated submission's one slice job in
-`tests/slicing.test.js`; all built except what needs the Layout step (the layout and settings
-unchanged after 300 s, the Layout step working throughout). A request its caller stops (`signal`) ends at once as
+`tests/slicing.test.js`; and the layout and settings unchanged after 300 s with the Layout step
+working throughout, in `tests/layout.test.js`. A request its caller stops (`signal`) ends at once as
 `{ok: false, stopped: true}` wherever it stands, between attempts, during one or waiting for Try
 again, and leaves the panel line (`board.stop`); tested in `tests/retry.test.js`:
 
@@ -1120,7 +1126,8 @@ each refusal and each way a record can be unusable on purpose, its files handed 
 browser hands them (a name, a size and a read that can fail); `tests/parts-step.test.js` for
 how a warning is split into its two lines; `tests/units.test.js` for the
 sizes; and `tests_browser/test_parts_step.py` in Chromium for the upload area by a chosen
-file, a drop and the keyboard, a file Chromium cannot read (its read made to fail as
+file, a drop and the keyboard, the mockup's `drag` look while a file is over it (on
+`dragenter` and `dragover`, gone on `dragleave` and `drop`), a file Chromium cannot read (its read made to fail as
 Chromium's does) beside one it can, an over-size file never read, the switch kept through a refresh, a row with its picture, the
 quantity held at 150 as it is typed, the red message and Next, each kind of notification, a
 warning on its row, the amber line of a part the browser could not save (its write refused on
@@ -1490,7 +1497,10 @@ worker is asked about names each part `p1`, `p2`, … in the order of the plate'
 each instance by `instanceTurn(lay, angle)`; the worker's answers carry the contract's `angle`,
 of which only the change from the one sent is taken, since an orientation may hold a quarter turn
 of the lay. Instances follow the arrived parts' quantities when the step is shown and, while it is
-shown, whenever the parts change; the first instances of a plate are arranged without a message,
+shown, whenever the parts change, and when the Preview step is entered (`layout.catchUp()`, asked
+by the Preview step before it reads the plate, so that a tab click from the Parts step past the
+Layout step slices the quantities as they stand); the Layout step tells its listeners once more
+after the joined instances are stored; the first instances of a plate are arranged without a message,
 and those that join a plate already laid out are put at the middle of the instances on the plate
 and settled (the worker's `settle`), every other instance where it stands. Each time the step
 is shown, every part on the plate has its best way asked of the worker once (`orient`), those
@@ -2034,7 +2044,14 @@ into the mockup's `#slice-card` (without `#btn-cancel`), `#preview-errors` and
   fingerprint of the stored slice on a page that has none in hand, the stored slice is
   followed and nothing is submitted; a stored slice of another fingerprint is never followed.
   Otherwise a new submission. The store's `sliced` follows the fingerprint after every change of the plate
-  (`plateChanged`, told by the Layout step, the Settings step, the Parts step and the store).
+  (`plateChanged`, told by the Layout step, the Settings step, the Parts step and the store), and
+  is false while the stored instances do not make up the parts' quantities (`laidOut` in
+  `plate-configuration.js`): the Parts step changes only a part's quantity, and the Layout step
+  places or takes away instances only when it next joins them, so a quantity changed after
+  slicing holds a tab click to the Send step at once. Tested in `tests/slicing.test.js` (a
+  quantity raised, lowered and put back; a part added) and
+  `tests_browser/test_preview_step.py` (the Send tab held, then the Preview tab slicing the new
+  quantity past the Layout step).
 - **Before sending,** a plate whose filament or profile the configuration does not hold is the
   wizard's `wizard.plate_not_ready` ("This plate cannot be sliced: its filament or profile is
   not one the configuration offers.", Back to Settings), and a body over
@@ -2119,7 +2136,10 @@ mockup's `#preview-result`:
   The mockup's "of 0.3 mm" layer height is not shown: no field the page is given holds it.
 - **The warnings** are a list in the panel's amber (`--warn`) under the quiet line
   (`.result-warnings` in `css/wizard.css`), each sentence as text: the summary's `warnings`, then
-  the `part_warnings`' `message`s.
+  the `part_warnings`' `message`s. The first `WARNINGS_SHOWN` (3, *proposed*, in
+  `result-sentences.js`) show; the rest are folded in a closed `details` under "8 more warnings"
+  (`MORE_WARNINGS`), since Orca warns once for each instance and eleven lines pushed the view below
+  the first screen. A list drawn again keeps the fold open when the user opened it.
 - **The layer preview** is made by the step through its `createView` option (`createLayerPreview`
   with the frame and clock seams, `startPreviewWorker`, software drawing as the browser says, the
   printer's plate from `printerOf`, and the page's reports) in `#viewer-container`, only when the
@@ -2133,7 +2153,9 @@ mockup's `#preview-result`:
   is timed from the moment the step opened. While the file is fetched and read, the readout's place
   says "Reading the sliced file", with the worker's percentage while it reads the G-code; the
   readout is a polite live region (`aria-live`) for the layer, and is `aria-busy` while the file is
-  read, so that a screen reader is not told each percent.
+  read, so that a screen reader is not told each percent. The view's opaque canvas is hidden
+  (`visibility: hidden`) until its first frame is drawn, so that the view shows its own light
+  background (`--canvas-bg`) while the file is read, never a black rectangle.
 - **The preview's own failure** (`wizard.preview_unreadable`, `wizard.preview_failed`,
   `wizard.preview_not_drawable`, and a refusal of the file other than as expired) is an amber
   message in place of the view and its row (`.preview-view-message`), since the plate is sliced and
@@ -2142,7 +2164,10 @@ mockup's `#preview-result`:
 - **The readout** is `readout()` of `preview/layer-bar.js` in `#layer-readout`, which never wraps;
   below 480 px of panel the row's gaps narrow to 4 px, the spacer gives way to Reset view's own
   margin and the two small buttons are 24 px wide, so that "4250 / 4250 · 339.9 mm" fits on one
-  line at 320 px beside Reset view and the "?" (`css/wizard.css`). The two small buttons
+  line at 320 px beside Reset view and the "?" (`css/wizard.css`). While the file is read (the
+  readout `aria-busy`), "Reading the sliced file: 37%" is longer than any figure, so below 480 px
+  the two small buttons, which can do nothing yet, are hidden and give it their room; the readout
+  has `min-width: 0` and is cut with an ellipsis rather than push the row past the panel. The two small buttons
   (`#btn-layer-down`, `#btn-layer-up`, labelled "One layer down" and "One layer up") call
   `stepLayer(∓1)`, **Reset view** `resetView()`; the three are off until the first layer is drawn.
 - **The colour key** is the mockup's `#btn-key` and `#pv-key` at the view's top left: four rows,
@@ -2159,8 +2184,11 @@ own failures, and the ghost with and without a part's corners; `tests_browser/te
 draws the result in Chromium at 320 px on a real sliced file: the figures, the readout busy while
 the file is read, the view drawn with its bar, the readout moved by the two buttons and by the
 keys, Reset view, the colour key's four rows, closed by Escape, by its icon and by a click
-elsewhere, a press on it never reaching the view, the "?" opening and closing, the readout on one
-line at 320 px with the longest figures, the view found drawn on coming back without a second
+elsewhere, a press on it never reaching the view, the "?" opening and closing, the canvas hidden
+while the file is read and shown once drawn, the readout whole on one line at 320 px with the
+longest figures and with the reading words, no sideways scroll after Slice again both while the
+new file is read and once its first layer is drawn (`no_sideways_scroll_reading_and_drawn`), the
+warnings past three folded, the view found drawn on coming back without a second
 fetch, a slice that ends on the Layout step fetching nothing until the Preview step is in sight,
 the warnings in amber as text, and a file the preview cannot read in place of the view; `make -C wizard look-result-send` puts each state beside the mockup's at
 four widths ([the pictures](../docs/orchestration/phase-2/look/wizard-8/index.html)).
@@ -2432,8 +2460,10 @@ and the footer's `#btn-do`, "Download the sliced file", alone in `#final-action`
   (`?group=<id>`) under the details' `file`, through the download seam `wizard/src/seams/download.js`
   (`saveLink`: a hidden link with `download`, clicked), so that the page never holds the file, and
   the panel's notification says "Downloaded the sliced file of 2 instances (1.8 MB)." (`DOWNLOADED`;
-  `sizeText`: megabytes of 1,048,576 bytes to one decimal, as the contracts count the 50 MB cap,
-  whole kilobytes under a megabyte, else bytes; a `size_bytes` below 0 is left out, as `null`
+  `sizeText`: megabytes of a million bytes to one decimal, as a part's row and the refusal of a
+  part over 7.5 MB count them, so that "MB" means one size on the panel (the contracts' 50 MB cap
+  alone counts 1,048,576), whole kilobytes of a thousand bytes under what would read 1000 KB, else
+  bytes; a `size_bytes` below 0 is left out, as `null`
   is, with `DOWNLOADED_NO_SIZE`). Details that arrive once the view is no longer this sliced
   plate's `done` (it expired, or a new slice ended) are set aside: `{ok: false}`, nothing saved,
   no notification, nothing taken. While one is under way `#btn-do` is `aria-busy="true"`, with
@@ -3012,7 +3042,14 @@ preview beyond the layer bar; conformance to a published standard.
 
 Tests: the step circles, advanced mode, the icon and the Send menu reached and worked by keyboard
 with visible focus; the icon's sentence and the layer bar's layer in the accessibility tree; a plate
-taken from Parts to Send by keyboard alone.
+taken from Parts to Send by keyboard alone. As built: a tab worked by Enter in
+`tests_browser/test_panel.py`, advanced mode's focus in `test_settings_step.py`, the layer bar's
+keys and `aria-valuetext` in `test_layer_preview.py`, and the walk in `test_keyboard.py`: a file
+added through the chooser the upload area opens on Enter, then only Tab, Shift+Tab, Enter and
+Space (and typing the quantity) through the Parts, Settings, Layout and Preview steps to Download
+the sliced file and back to the Parts step's circle, every element the focus reaches on the way
+checked to match `:focus-visible` with an outline, its `::before`'s outline or the layer bar's
+ring. It found nothing to change. The icon and the Send menu are phase 5's.
 
 ## Security
 
@@ -3150,20 +3187,20 @@ one-second long task, made on purpose, from its longest hold).
 
 ## What the other components must still provide
 
-The contracts now hold most of what the wizard needs: the moment of expiry, the page's reports,
-signing out, the sign-in trip, the groups read again by the front server, the default served in place
-of an invalid configuration, no request to cancel a slice, no limit of one slice job for each user,
-`cancel_reason`, the `plate_id` and `submission_id`, `slice.stopping`, units for each part, the table
-of settings with Orca's words, and `orca_sentence`. What is still to be built in the other components,
-or is not yet in a contract:
+Every ask of phase 2 is in the contracts and built by the component it was asked of: the moment of
+expiry, the page's reports, signing out, the sign-in trip, the groups read again by the front server,
+the default served in place of an invalid configuration, no request to cancel a slice, no limit of
+one slice job for each user, `cancel_reason`, the `plate_id` and `submission_id`, `slice.stopping`,
+`ahead`, units for each part, parts uploaded alone and named by hash, the general rotation of an
+instance, the table of settings with Orca's words and every setting it accepts as a change,
+`orca_sentence`, a slice ended when its file would be over 50 MB, the shared plates of the two
+placement checks and "a new plate" in the slice service's sentences. What is still to be built in
+the other components, by phase or as known future work:
 
 | Needed | From | For |
 |---|---|---|
-| A general rotation for an instance, so that a part laid on any hull face can be sliced; in [the contract](../contracts/plate-configuration.md#an-instance-in-phase-2) | The slice service, phase 2 | [Laying an instance on a face](#laying-an-instance-on-a-face) |
-| Parts uploaded alone and kept in the part store by user key, hash and units; plate configurations naming parts by hash; `plate_id` and `submission_id`; `slice.stopping`; `cancel_reason`; `ahead`; `orca_sentence`; a slice ended when its file would be over 50 MB; as built, a plate configuration arrives with its STL files | The slice service, phase 2 | Parts, the Preview step, coming back |
-| The shared set of plates for the two placement checks, kept with the contracts | The slice service, with the wizard | [Arrange and the placement check](#arrange-and-the-placement-check) |
-| Sentences that say "a new plate" and never "a second plate" | The slice service, phase 2 | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
-| Sentences that say "your CAD program" and never a role word or "the print server" | The slice service and printer delivery, as known work | The same |
+| Signing in with Onshape outside Onshape; Connect and the sign-in that follows Onshape's inside the panel | The front server, phases 3 and 4 | [Signing in and signing out](#signing-in-and-signing-out) |
+| Sentences that say "your CAD program" and never a role word or "the print server" | The slice service and printer delivery, as known work | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
 | The printer's name sent by the daemon; Stop following accepted from the sender only; who sent a print, its description, the last print and its layer; the user's own live and last delivery job; the time a daemon went silent across a restart; a print started at the printer reported with no sender | Printer delivery, phase 5 | The printer-status icon, the printer details, the busy card, coming back |
 | An ending of a print no longer followed told apart from a fault at the printer in the printer's `state` (open) | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 | Whether Onshape tells a panel the user and the company | The Onshape integration, phase 4 | [Inside Onshape's panel](#inside-onshapes-panel-phase-4) |
@@ -3187,7 +3224,7 @@ or is not yet in a contract:
 | The placement check | Keeps up with a drag at 150 instances | Met: at most 4.1 ms for each check of a drag at 150 instances, against one frame of 100 ms at 10 frames a second | The same |
 | The Layout view | 30 frames a second with a graphics card, 10 without, while dragging or turning, at 150 instances of parts up to 150,000 triangles | Met without a graphics card, with the coarse copies while moving: 150 instances of the real mix dragged at 16 to 19 and turned at 17 to 20, 150 of `hub-150k.stl` dragged at 14 to 42, 150 of `hex-spacer.stl` at 34 to 47, over seven runs on a shared machine (19 to 20, 41 to 42 and 46 to 47 in the three runs of Sat 2026-11-28); the main thread held 0.28 to 0.29 s at the start of a drag on the real mix, 0.21 to 0.23 s on the spacers and 0.07 to 0.09 s on `hub-150k.stl` (missed on the real mix; The main thread held, above). With a graphics card, unmeasured | `make -C wizard measure-layout`, in Chromium; on the Mac, Chrome; reported in real use |
 | The layer preview | 30 with a graphics card, 10 without, while turning or dragging the layer bar, on a 14.1 MB sliced file and at 150 instances; a simpler look while moving | Without a graphics card, method C of the first trial: 10 to 20 typical on the three plates (10.0 turning at `blocks-12-supports`); the view as built, in the page (`make -C wizard measure-preview`): 15 to 20 typical turning and dragging the bar on the three plates, 8.6 to 12 worst, the main thread held at most 205 ms (heartbeat) and 197 ms (longest task) in the first run, and on `blocks-12-supports` up to 340 ms by the heartbeat over five runs (The main thread held, above); with one, unmeasured | Timed in Chrome on both machines; reported in real use; test renders |
-| The first layer drawn | Within 5 s, print time and filament at once | The first trial, method C: 1.5 to 2.7 s from fetching the sliced file to the first frame with toolpaths (the look while moving; the full look 2.4 to 8.5 s); the view as built: 0.8 to 1.7 s (the full look 1.5 to 6.5 s) | The same |
+| The first layer drawn | Within 5 s, print time and filament at once | The first trial, method C: 1.5 to 2.7 s from fetching the sliced file to the first frame with toolpaths (the look while moving; the full look 2.4 to 8.5 s); the view as built: 0.8 to 1.7 s (the full look 1.5 to 6.5 s), both timed from the fetch by `make -C wizard measure-preview`, which shows the view alone; from the opening of the Preview step with the result around the view, unmeasured, as are the frame rates and the memory in the step | The same |
 | The page's memory | Under 1 GB at the largest plate with the preview of a 14.1 MB sliced file | The first trial, method C: 839 MiB at that plate (the page's and the graphics process's peaks, `VmHWM` in KiB divided by 1,024); the view as built, in the wizard's page: 992 to 1,016 MiB over five runs on Sat 2026-11-28, under `PAGE_MEMORY_MB`'s 1,024 MiB by 8 to 32 MiB, so met with almost no margin; counted in decimal megabytes the same runs are 1,040 to 1,065 MB, over a decimal gigabyte | Measured in Chrome at that plate |
 | Before a self-reload | 120 s since the user last interacted, or a step change | Met | Fake clock (`tests/reloading.test.js`) |
 | Reports about itself | A few a minute from one page | Met: 4 in any 60 s, failures and drawing summaries together; the front server holds a page to 6 | Fake clock (`tests/reports.test.js`) |
@@ -3592,7 +3629,7 @@ The page opened directly in a browser, with the development identity and no sign
 ### Phase 3, hosted
 
 Signing in with Onshape by the page's own trip, and a trip that fails; Sign out and the signed-out
-page; the stored work cleared for a different user; the group details for a user in several groups,
+page; the group details for a user in several groups,
 changing the current group, and a group the user no longer belongs to; the front server's check of the
 mark, which the page has sent since phase 2; the measurement of progress through the hosts
 ([Signing in](#signing-in-and-signing-out), [The current group](#the-current-group);
