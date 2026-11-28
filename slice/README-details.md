@@ -82,10 +82,9 @@ pinned Orca unless supports and a raft are on, and the slice service says so
   from aarch64 Linux machines: almost all from one with 4 CPUs, and nine plates of the
   memory model's fit from another.
 
-**What the phases still need from it** is in [To be built](#to-be-built), by phase.
-Some sentences of its error reports and some code comments
-still name the user with the old words; changing them is a change of its own, with its
-tests.
+**What the phases still need from it** is in [To be built](#to-be-built), by phase. No
+sentence of its error reports names a role or "the print server" (see "Plain words" under
+[Error codes](#error-codes)).
 
 ## To be built
 
@@ -102,7 +101,7 @@ in brackets name decisions in
 [the map of the hosted architecture's decisions](../docs/orchestration/hosted-architecture/decision-map.md).
 
 **Names.** A name a contract fixes is written here as the contract writes it, with no
-mark: the fields of [the plate configuration](../contracts/plate-configuration.md#to-be-built),
+mark: the fields of [the plate configuration](../contracts/plate-configuration.md#the-form-built-in-phase-2),
 [the table of settings](../contracts/settings-table.md#fields),
 [the error report](../contracts/error-report.md#fields) and
 [the progress report](../contracts/progress-report.md#fields); the constant
@@ -184,7 +183,7 @@ These are decided and explained elsewhere; the slice service is built to fit the
 - **Parts named by hash, with their units.** A plate configuration names each part by the
   SHA-256 hash of its bytes and its units label and carries no files; an error report lists
   the parts missing from the part store.
-  See [the plate configuration contract](../contracts/plate-configuration.md#to-be-built). [D25, D73, D293]
+  See [the plate configuration contract](../contracts/plate-configuration.md#the-form-built-in-phase-2). [D25, D73, D293]
 - **The front server follows and collects.** It follows every unfinished slice job's
   progress stream itself, whether or not a page is open; when it starts it asks the slice
   service for its slice jobs, follows the unfinished ones and collects each finished one it
@@ -505,7 +504,17 @@ instances the plate slices.
 `serve` writes one JSON log line per slice job transition, and one for each of its own
 (`slice_service_started` with the host, the port it listens on, which with `--port 0` the
 system chooses, and its process id; `slice_service_stopping`; `slice_service_stopped`), on
-stderr. Ctrl-C and SIGTERM (what a container host sends) ask it to stop, as
+stderr, and no access line once it listens: werkzeug's access line for each request is
+dropped, since every refusal writes a line of its own (an answer of 400 or more that wrote
+none, such as a path not offered or a slice job that does not exist, gets
+`slice_http_refused` from the HTTP interface, see [The log](#progress-cancellation-and-cleanup)), and any louder message of
+the web server's own (a failure inside the server itself) becomes a JSON line
+`http_server_message` with its `level` and its `message`, cut to
+`HTTP_SERVER_MESSAGE_CHARS` (2,000; *proposed*), through the same log, so the front server
+gathers it too (`__main__._ToTheLog`; tests: `tests/test_serve_stop.py`
+`test_the_output_is_json_lines_only_with_no_access_lines`, `tests/test_cli.py`
+`TestTheWebServersOwnMessages`). The two lines it writes when it refuses to start, below,
+are plain text, before any JSON line. Ctrl-C and SIGTERM (what a container host sends) ask it to stop, as
 [Asked to stop](#asked-to-stop) says: the first lets the running slice job finish and waits
 for its sliced file to be collected, the second ends it too. By hand, with no front server
 to collect a sliced file, a slice service that has sliced anything waits for the second
@@ -891,7 +900,12 @@ the contract's examples), `tests/test_service.py` (`TestRead`, `TestCheckPart`: 
 fields, rotations, missing parts, units), `tests/test_mesh.py`, `tests/test_plate.py` and
 `tests/test_plate_3mf.py` (the scale, the rotation's matrix and its transform in the plate
 written for Orca), `tests/test_errors.py` (`slice.no_user_key` and `slice.bad_units`
-produced on purpose), and in the upstream check the test above.
+produced on purpose), `tests/test_contracts.py`
+`test_every_current_plate_configuration_example_is_read_by_the_real_reader` (every plate
+configuration under `contracts/examples/` presented as current, 14 files, every one but the
+file named for the form before phase 2, read by `service.read_plate_configuration` once its
+parts are uploaded: accepted, or a shared plate refused with the code its `expected` names),
+and in the upstream check the test above.
 
 Underneath, the interface calls `service.slice_plate_configuration`, and that calls
 `slicer.slice_plate`; they are code the HTTP interface and the tests call, not ways in.
@@ -1005,6 +1019,18 @@ without one leaves it out, and
 [the error report's example](../contracts/examples/error-report-orca-sentence.json) equals
 what the code produces), and the upstream check `test_orcas_empty_layer_sentence_is_pinned`,
 which pins the wording with supports off and on.
+
+A setting Orca refuses before it slices, one the table of settings accepts (the table
+gives `initial_layer_print_height` a least value and no greatest, so a 9 mm first layer
+passes it), makes Orca return -51 with the general `error_string` "There are some incorrect
+slicing parameters in the 3mf. Please verify the slicing of all plates in Orca Slicer before
+uploading."; its reason is on stdout and in its debug log, "got error when validate: Layer
+height cannot exceed nozzle diameter." (`slicer.LOG_VALIDATE_RE`,
+`slicer.orca_log_validate_error`). The slice service answers `slice.bad_overrides` with its
+own sentence naming the settings the plate changes (see [Error codes](#error-codes)); the
+upstream check `test_a_setting_orca_refuses_before_slicing_names_the_changed_settings` pins
+the code and the log's line, and `tests/test_errors.py` `TestSettingsOrcaRefuses` the report
+from the fake Orca's `refuse_settings`.
 
 For a
 plate with nothing to slice Orca returns -100 with only the general `error_string`, and
@@ -1688,7 +1714,7 @@ written, about 30 ms before Orca exits) reads it. When a sample's peak passes th
 ceiling, the setting `PENGUIN_SLICE_MAX_PEAK_MB` (2,000 MB by default), the watchdog stops
 Orca as a cancel does (SIGTERM to the group, SIGKILL after the grace time) and the slice
 fails with `slice.out_of_memory`: "This plate is too large to slice: the slicer needed
-more than the 2,000 MB of memory the print server allows.", with the peak, where it was read
+more than the 2,000 MB of memory it may use.", with the peak, where it was read
 and the ceiling in the detail. A slice is reported out of memory only on that stop, on a
 kill with the kernel's `oom_kill` count (cgroup `memory.events`) risen, or when Orca
 prints `bad_alloc`; a kill with neither is `slice.orca_killed`.
@@ -2010,7 +2036,19 @@ Every upload of a part leaves one line, `{"event": "part_upload", ...}`, with `s
 `bytes`, `http_status`, and the `sha256`, triangles, size and warning codes of a part kept
 or the `error_code` and `error_detail` of a refusal. A request without the user key, and a
 request about another user key's slice job, leave a line `{"event": "slice_http_refused",
-...}` with the path, the job, the user key, the status and the code. A repeated submission
+...}` with the path, the job, the user key, the status and the code. So does every other
+answer of 400 or more that wrote no line of its own (`web.create_app`'s `refused_line`,
+from its `after_request`): a path or method not offered (`slice.bad_request`), a slice job
+that does not exist (`slice.unknown_job`), a sliced file or summary not ready, cancelled,
+failed or gone, and `GET /log` with a bad `after`, each with `method`, `path`, `job` (the
+path's, or `null`), `user_key`, `http_status`, `error_code` and `error_detail`. With
+werkzeug's access lines dropped under `serve`, this line is such a refusal's only trace.
+Tests: `tests/test_web.py` `TestEveryAnswerIsAnErrorReport`
+(`test_a_path_or_method_not_offered_leaves_a_line`,
+`test_a_slice_job_that_does_not_exist_leaves_a_line`,
+`test_every_other_refusal_leaves_one_line`,
+`test_an_answer_that_wrote_its_own_line_writes_no_second`) and `tests/test_serve_stop.py`
+`test_the_output_is_json_lines_only_with_no_access_lines`. A repeated submission
 leaves one line `{"event": "slice_repeat", ...}` with the `job` it was answered with, the
 `user_key`, `plate_id`, `submission_id`, `http_status` 202 and that slice job's `state`. No
 payload, path of the caller or environment variable is logged.
@@ -2137,7 +2175,7 @@ sentence, remedy, action, retryable flag and evidence its report must carry.
 | `slice.too_many_parts` | checking | The instances use more than `MAX_PARTS` different parts. |
 | `slice.unknown_printer` | checking | The printer is not in the catalog. |
 | `slice.profiles_not_offered` | checking | The filament or process is not in the catalog, does not fit the printer, or is not the default set's. |
-| `slice.bad_overrides` | checking | `overrides` is not an object, or names a setting the table of settings does not hold (programmatic, not offered, a filament or printer setting, a misspelling), or gives a value that does not fit its entry (see [Settings a plate configuration may replace](#settings-a-plate-configuration-may-replace)); the sentence names the first, the detail every one. |
+| `slice.bad_overrides` | checking | `overrides` is not an object, or names a setting the table of settings does not hold (programmatic, not offered, a filament or printer setting, a misspelling), or gives a value that does not fit its entry (see [Settings a plate configuration may replace](#settings-a-plate-configuration-may-replace)); the sentence names the first, the detail every one. Also Orca's return code -51, settings the table accepts that Orca refuses before it slices (a first layer higher than the nozzle is wide, for one): "The slicer cannot use these print settings together on this printer.", then "This plate changes First layer height and Sparse infill density from the profile." naming by their labels the settings whose values differ from what the process profile slices with (the table of settings' `process_values` for that profile, which holds Orca's default where the profile file holds none, then the profile file; the same number written otherwise, "0.240" for "0.24", is no change; `plate_configuration._same_value`; tests: `tests/test_errors.py` `TestSettingsOrcaRefuses`, exactly five named and a value in other words) (at most `plate_configuration.CHANGED_SETTINGS_NAMED`, 5, *proposed*, then "and N more"), with the remedy "Put that setting back to the profile's value, and slice again." (or "one of those settings"; with none changed, "Choose other print settings, and slice again."); `action` `choose_profiles`, so the wizard offers Back to Settings. Orca's own reason, which its debug log alone holds ("got error when validate: Layer height cannot exceed nozzle diameter.", `slicer.LOG_VALIDATE_RE`), goes into the detail ("orca validate error: ...") and the log's `orca_reason`, never into the sentence: the contract lets Orca's words reach a user on the two failures about a gap only. |
 | `slice.profile_unreadable` | checking | A profile file of the server's own (the catalog, a printer or process profile) is missing or not a profile; or its table of settings is ("The slicer could not read its table of settings.", HTTP 500 at `GET /settings-table`). |
 | `slice.part_missing` | checking | Parts the plate configuration names are not in the part store under the request's user key, their `sha256` and their `units` (HTTP 422): one report lists every one in `where.missing_parts` (`key`, `sha256`, `units`, in the order of `parts`), with `action` `refresh_parts`, the remedy "Add the parts again and slice again." and the hashes and units in the detail. Also, without `missing_parts`: an instance names a part the plate configuration does not list; or a part's file goes away after the checks, before the plate is written. |
 | `slice.bad_units` | checking | An upload whose `units` is missing or is neither `mm` nor `in` (HTTP 400). |
@@ -2188,11 +2226,24 @@ the sentences and remedies of `slice.too_many_instances` and `slice.too_many_par
 (`limits.TOO_MANY_INSTANCES_MESSAGE`, `limits.TOO_MANY_PARTS_MESSAGE`, `errors.CODES`), the
 remedy of `slice.out_of_memory`, those of `slice.placement_too_close` and
 `slice.orca_too_close` with supports off and on (`plate.TOO_CLOSE_REMEDY`,
-`plate.TOO_CLOSE_SUPPORTS_REMEDY`), and that of `slice.output_too_large`. The old words for
-people and "the print server" in other sentences stay: changing them is known future work
-([Known future work](README.md#known-future-work)). Tests: no report of
+`plate.TOO_CLOSE_SUPPORTS_REMEDY`), and that of `slice.output_too_large`. Tests: no report of
 `tests/test_errors.py` says "second plate", and exactly those six codes' remedies say "a new
 plate" (`test_no_report_says_a_second_plate_and_another_plate_is_a_new_plate`).
+
+**Plain words.** The plan's standing requirement "Words", built in
+the final fixes of phase 2, since the wizard shows every sentence as it is. No sentence or
+remedy names a role ("student", "mentor", "team"), sends the user to a person, calls the
+slice service "the print server" or by its own name, or quotes a command of the code's:
+the slice service is "the slicer" and the machine it runs on "the server"
+([When things go wrong](README.md#when-things-go-wrong)). Where no change to the plate can
+help, the remedy says what the user can still do and then that the server needs fixing,
+the words of the upload's remedies: `errors.SERVER_REMEDY` ("Slice again; if it fails again,
+the server needs fixing.", on `slice.orca_killed`, `slice.no_output`,
+`slice.unreadable_output`, `slice.no_gcode` and `slice.unexpected`) and
+`errors.SERVER_BROKEN_REMEDY` ("Nothing on the plate can fix this: the server needs fixing
+before anything can be sliced.", on `slice.orca_missing` and `slice.orca_unstartable`).
+Test: `test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name`, over every
+code of `tests/test_errors.py`.
 
 **The remedies of an upload.** A part refused when it arrives (`POST /parts`) was never
 added, and its report reaches the wizard's Parts step: its remedy is about adding the part

@@ -1,7 +1,7 @@
 # Table of settings
 
-*Built in phase 2 in the slice service, which supplies it; the front server's passing it on
-and the wizard's advanced mode are their builders'.*
+*Built in phase 2: the slice service supplies it, the front server passes it on and the
+wizard's advanced mode offers its settings.*
 
 The **table of settings** describes every setting a plate configuration may change: each
 setting of Orca's that is a parameter with a value, with what Orca allows for it, Orca's own

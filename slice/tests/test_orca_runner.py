@@ -179,7 +179,7 @@ class TestSignals:
         oom_counts(monkeypatch, before, after)
         _exc, report = failure(tmp_path, monkeypatch, plate, "sigkill")
         assert report["code"] == "slice.orca_killed"
-        assert report["message"] == "Something on the print server stopped the slicer before it finished."
+        assert report["message"] == "Something on the server stopped the slicer before it finished."
         assert report["retryable"] is True
         assert report["detail"].startswith(f"ended by signal 9 (SIGKILL), not sent by the slice service; {words}")
 
@@ -194,7 +194,7 @@ class TestSignals:
     def test_stopped_by_someone_else(self, tmp_path, monkeypatch, plate):
         _exc, report = failure(tmp_path, monkeypatch, plate, "sigterm")
         assert report["code"] == "slice.orca_killed"
-        assert report["message"] == "Something on the print server stopped the slicer before it finished."
+        assert report["message"] == "Something on the server stopped the slicer before it finished."
         assert report["retryable"] is True
 
     def test_the_three_are_distinct(self, tmp_path, monkeypatch, plate):
@@ -329,7 +329,7 @@ class TestMemoryWatchdog:
                                            on_progress=on_progress)
         assert report["code"] == "slice.out_of_memory"
         assert report["message"] == ("This plate is too large to slice: the slicer needed more than the 900 MB of "
-                                     "memory the print server allows.")
+                                     "memory it may use.")
         assert report["retryable"] is False and report["action"] == "lower_quantities"
         assert report["detail"].startswith("stopped by the slice service (memory) with SIGTERM after ")
         assert ("Orca's processes reached a peak of 950,000 kB (the watchdog's high-water reading of Orca's "
@@ -981,7 +981,8 @@ class TestOrcaExits:
     def test_an_orca_that_cannot_load_is_not_the_plates_fault(self, tmp_path, monkeypatch, plate):
         _exc, report = failure(tmp_path, monkeypatch, plate, "exit_127")
         assert report["message"] == "The slicer could not be started."
-        assert report["remedy"] == "Ask a mentor to check the print server; the slicer will not start on it."
+        assert report["remedy"] == ("Nothing on the plate can fix this: the server needs fixing before anything can be "
+                                    "sliced.")
         assert "error while loading shared libraries" in report["detail"]
 
     def test_general_failure_no_longer_claims_a_missing_flat_face(self, tmp_path, monkeypatch, plate):

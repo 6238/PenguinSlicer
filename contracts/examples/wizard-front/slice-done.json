@@ -3,9 +3,6 @@
     "job": "3f9a1c2b",
     "state": "done",
     "sequence": 41,
-    "stage": "reading_result",
-    "stage_label": "Reading the sliced file",
-    "fraction": 1.0,
     "elapsed_s": 52.8,
     "expected_s": 75,
     "sliced_file": {

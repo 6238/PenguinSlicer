@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import limits
+from . import limits, settings_table
 from .mesh import contact_area_mm2, first_layer_section, read_binary_stl
 from .plate import turn_matrix, turn_of
 from .plate_3mf import check_plate_names, write_plate_3mf
@@ -97,6 +97,12 @@ REST_MESSAGE = ("{label} touches the plate only along an edge or at a point, so 
                 "layer.")
 REST_REMEDY = "Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again."
 REST_REMEDY_SUPPORTS = "Lay the part on one of its own flat faces, or add a raft, and slice again."
+# Orca's -51, settings it refuses before slicing (slicer.SETTINGS_REFUSED_MESSAGE first).
+CHANGED_SETTINGS_NAMED = 5    # settings the sentence names, at most (*proposed*)
+SETTINGS_CHANGED_MESSAGE = "This plate changes {settings} from the profile."
+SETTING_BACK_REMEDY = "Put that setting back to the profile's value, and slice again."
+SETTINGS_BACK_REMEDY = "Put one of those settings back to the profile's value, and slice again."
+SETTINGS_OTHER_REMEDY = "Choose other print settings, and slice again."
 
 
 def _fit_to_plate(exc, configuration):
@@ -113,17 +119,61 @@ def _fit_to_plate(exc, configuration):
         exc.where = dict(exc.where, part=next(iter(configuration.parts.values())).name)
     if exc.error_code == "slice.orca_failed" and exc.code == -100:
         _explain_an_edge(exc, configuration)
+    if exc.error_code == "slice.bad_overrides":
+        _name_the_changed_settings(exc, configuration)
+
+
+def _process_values(configuration):
+    """The slice job's process profile as a dict; {} when it cannot be read."""
+    try:
+        process = json.loads(Path(configuration.profiles.process).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        process = {}
+    return process if isinstance(process, dict) else {}
+
+
+def _same_value(profile_value, value):
+    """Whether an override says what the profile says: the same text, or the same number
+    written otherwise ("0.240" and "0.24")."""
+    if profile_value == value:
+        return True
+    try:
+        return float(str(profile_value)) == float(str(value))
+    except ValueError:
+        return False
+
+
+def _name_the_changed_settings(exc, configuration):
+    """Orca's -51, settings it refuses before slicing: the sentence names, by Orca's labels
+    (the table of settings), the settings this plate changes from its process profile, the
+    first CHANGED_SETTINGS_NAMED of them in the order of `overrides`, and the remedy puts one
+    back; with none changed, the remedy is to choose other settings."""
+    process = _process_values(configuration)
+    table = settings_table.load()               # read already: the overrides were checked against it
+    # What Orca slices with when nothing replaces it (Orca's default for a setting the
+    # profile file leaves out), by the table of settings; the profile file for the rest.
+    process = {**process, **table.data["process_values"].get(process.get("name"), {})}
+    changed = [table.entries.get(name, {"label": name})["label"]
+               for name, value in configuration.overrides.items() if not _same_value(process.get(name), value)]
+    if not changed:
+        exc.remedy = SETTINGS_OTHER_REMEDY
+        return
+    named = changed[:CHANGED_SETTINGS_NAMED]
+    if len(changed) > CHANGED_SETTINGS_NAMED:
+        listed = f"{', '.join(named)} and {len(changed) - CHANGED_SETTINGS_NAMED} more"
+    elif len(named) > 1:
+        listed = f"{', '.join(named[:-1])} and {named[-1]}"
+    else:
+        listed = named[0]
+    exc.message = f"{exc.message} " + SETTINGS_CHANGED_MESSAGE.format(settings=listed)
+    exc.remedy = SETTINGS_BACK_REMEDY if len(changed) > 1 else SETTING_BACK_REMEDY
 
 
 def _first_layer(configuration):
     """The first layer's height and line width, in mm, from the slice job's process profile
     with its overrides; the default process's (FIRST_LAYER_MM, FIRST_LINE_MM) for a value
     that is missing or not a length in millimetres (Orca's 0 for "automatic", a percentage)."""
-    try:
-        process = json.loads(Path(configuration.profiles.process).read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError):
-        process = {}
-    values = {**(process if isinstance(process, dict) else {}), **configuration.overrides}
+    values = {**_process_values(configuration), **configuration.overrides}
 
     def length(key, default):
         try:

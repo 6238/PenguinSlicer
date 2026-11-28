@@ -8,31 +8,40 @@ slice job of the slice service. An instance is one placement of a part on the pl
 part printed once has one instance.
 
 A plate configuration is a JSON object, sent to the slice service's HTTP interface
-([The HTTP interface](../slice/README-details.md#the-http-interface) in the slice service's
-details file, as built; from phase 2 [its contract](slice-http-interface.md#post-slices--submit-a-plate-configuration)).
-The wizard makes it, on the Preview step, and the front server passes it
-on with the user key of the signed-in user.
+([its contract](slice-http-interface.md#post-slices--submit-a-plate-configuration)). The
+wizard makes it, on the Preview step, and the front server passes it on with the user key
+of the signed-in user.
 
-This file holds two things, kept apart. [To be built](#to-be-built) is the design built in
-phase 2: parts named by hash with their units, no files sent with the plate configuration,
-the plate's id and the submission's value, and every setting that is a parameter. Every
-section after it, from [Fields](#fields) to [Example](#example), is true of the code as
-built today, in which a plate configuration arrives with the STL files it names; where
-phase 2 changes one of those sections, the section says so in its first line, and the
-design under To be built wins.
+**What is built.** The slice service reads one form, the one built in phase 2, which
+[The form built in phase 2](#the-form-built-in-phase-2) describes with every one of its
+subsections, from [Fields in phase 2](#fields-in-phase-2) to
+[Shared plates for the placement checks](#shared-plates-for-the-placement-checks): parts named by hash with their units, no files sent with the
+plate configuration, the plate's id and the submission's value, an instance turned by a
+rotation, and every setting of the table of settings under Orca's own name. Its example is
+[examples/plate-configuration-phase-2.json](examples/plate-configuration-phase-2.json),
+which the slice service accepts once its two parts are uploaded.
+[Instance](#instance), [Coordinates](#coordinates), [Profiles](#profiles), [Limits](#limits)
+and [Checks](#checks) hold for that form too, with the changes each names in its first line. [Fields](#fields), [Part](#part),
+[Overrides](#overrides) and [Example](#example) describe the form before phase 2, which the
+slice service no longer reads; they are kept because the sliced file's example was made
+from that plate, and their example file is named for it,
+[examples/plate-configuration-before-phase-2.json](examples/plate-configuration-before-phase-2.json).
+Sent as it is, the slice service refuses it (`slice.bad_plate_configuration`).
 
-## To be built
+<a id="to-be-built"></a>
 
-*Partly built in phase 2.* Built in the slice service: parts named by hash with their
-units, no files sent, `plate_id` and `submission_id` required and logged, an instance's
-`rotation`, the parts missing from the part store listed in one report, the limits of
+## The form built in phase 2
+
+Built in the slice service in phase 2, all of it: parts named by hash with their units, no
+files sent, `plate_id` and `submission_id` required and logged, an instance's `rotation`,
+the parts missing from the part store listed in one report, the limits of
 [Limits in phase 2](#limits-in-phase-2), every setting of the table of settings under
-Orca's own name ([Settings in phase 2](#settings-in-phase-2)), and the repeat and the
-replacement of [The plate and the submission](#the-plate-and-the-submission); the slice
-service no longer reads the form of [Fields](#fields), [Part](#part),
-[Instance](#instance) and [Overrides](#overrides) below.
+Orca's own name ([Settings in phase 2](#settings-in-phase-2)), the repeat and the
+replacement of [The plate and the submission](#the-plate-and-the-submission), and the shared
+plates of [Shared plates for the placement checks](#shared-plates-for-the-placement-checks).
+The wizard makes this form and the front server passes it on.
 
-What changes, in short:
+How it differs from the form before phase 2, in short:
 
 - **A part is named by the SHA-256 hash of its bytes and its units label,** and no file is
   sent with the plate configuration. Each part is uploaded once, by itself, when the user
@@ -577,12 +586,12 @@ Orca may still refuse a plate that passes these checks; the slice service's deta
 
 ## Example
 
-*In the form before phase 2; the slice service's tests send it with each part named by the
-hash of its file. For the form the slice service reads, see
-[Example in phase 2](#example-in-phase-2).*
+*In the form before phase 2, which the slice service refuses as it is; its tests send it
+with each part named by the hash of its file and its four overrides under Orca's own names.
+For the form the slice service reads, see [Example in phase 2](#example-in-phase-2).*
 
-See [examples/plate-configuration.json](examples/plate-configuration.json), which places
-two instances of [examples/parts/bracket.stl](examples/parts/bracket.stl) and one of
-[examples/parts/spacer.stl](examples/parts/spacer.stl). Each `stl` names one of those
-files ([Use](../slice/README-details.md#use), in the slice service's details file, shows
-how a plate is sent with `curl`).
+See [examples/plate-configuration-before-phase-2.json](examples/plate-configuration-before-phase-2.json),
+which places two instances of [examples/parts/bracket.stl](examples/parts/bracket.stl) and
+one of [examples/parts/spacer.stl](examples/parts/spacer.stl). Each `stl` names one of
+those files. [Use](../slice/README-details.md#use), in the slice service's details file,
+shows how the phase 2 example is sent with `curl`.

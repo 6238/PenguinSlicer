@@ -91,4 +91,7 @@ good.
 ## Example
 
 See [examples/sliced-file.json](examples/sliced-file.json), the summary the slice service
-gave for [examples/plate-configuration.json](examples/plate-configuration.json).
+gave for the first three instances of
+[examples/plate-configuration-phase-2.json](examples/plate-configuration-phase-2.json): the
+plate of [examples/plate-configuration-before-phase-2.json](examples/plate-configuration-before-phase-2.json),
+the same plate in the form before phase 2, from which this example was made.
