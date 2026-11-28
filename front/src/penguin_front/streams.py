@@ -100,20 +100,23 @@ class Streams:
         self._held = {}
         self._stopping = False
 
-    def open(self, user_key, job):
-        """A new stream of `user_key` on `job`, counted; None past the limit, or once
-        stopping. At the limit, the user's oldest stream on `job` is ended first."""
+    def open(self, user_key, job, stream=None):
+        """A new stream of `user_key` on `job` (or `stream`, made already, on its own job),
+        counted; None past the limit, or once stopping. At the limit, the user's oldest
+        stream on `job` is ended first. A slice job's streams and a delivery job's count
+        together; a delivery job's `job` is `("delivery", <its id>)`, so that no slice job's
+        id can name it."""
         with self._lock:
             if self._stopping:
                 return None
             held = self._held.setdefault(user_key, [])
             if len(held) >= self._limit:
-                same = [stream for stream in held if stream.job == job]
+                same = [s for s in held if s.job == job]
                 if not same:
                     return None
                 held.remove(same[0])
                 same[0].end("replaced")
-            stream = Stream(user_key, job, self._clock)
+            stream = stream if stream is not None else Stream(user_key, job, self._clock)
             held.append(stream)
             return stream
 
@@ -133,6 +136,18 @@ class Streams:
         with self._lock:
             return sum(len(held) for held in self._held.values())
 
+    def refusal(self, user_key):
+        """The `429` `front.too_many_streams` for a stream `open` gave None, its detail
+        saying why: the user's streams at the limit, or the front server stopping."""
+        with self._lock:
+            stopping = self._stopping
+        if stopping:
+            return FrontError("front.too_many_streams",
+                              "the front server is stopping and opens no more streams")
+        return FrontError("front.too_many_streams",
+                          f"{self.held(user_key)} progress streams held, the most one user "
+                          "may hold")
+
     def stop(self):
         """End every stream, and open no more."""
         with self._lock:
@@ -140,6 +155,85 @@ class Streams:
             every = [stream for held in self._held.values() for stream in held]
         for stream in every:
             stream.end("stopping")
+
+
+def follow(clock, stream, last, closing, ended_why):
+    """The events of a stream after its first report, whose `sequence` is `last`: each new
+    report given to `stream`, once and in rising `sequence`, a comment line after
+    `PROGRESS_KEEPALIVE_S` of quiet, until a final report (`closing["why"]` `final`), a None
+    (`ended_why`, or the why the stream was ended with from outside), or the stream ended
+    from outside."""
+    # The fifteen seconds count from the last thing sent, so that a wake that sends nothing
+    # (a report already sent) does not put the comment line off.
+    sent_at = clock.now()
+    while True:
+        stream.wakeup.clear()
+        for report in stream.take():
+            if report is None:  # ended from outside too (a stop ends both): that why
+                closing["why"] = stream.ended or ended_why
+                return
+            if report.get("sequence", 0) <= last:
+                continue
+            last = report.get("sequence", 0)
+            yield event("progress", report, last)
+            sent_at = clock.now()
+            if report.get("state") in FINAL_STATES:
+                closing["why"] = "final"
+                return
+        if stream.ended is not None:
+            closing["why"] = stream.ended
+            return
+        quiet = max(0, sent_at + PROGRESS_KEEPALIVE_S - clock.now())
+        if not clock.sleep(quiet, stream.wakeup):
+            yield KEEPALIVE
+            sent_at = clock.now()
+
+
+def delivery_stream(who, delivery_id, call):
+    """`GET /api/printer/deliveries/<delivery>/events` for the asker `who`: the relay's
+    subscription (`call("subscribe", ...)`, which turns its exceptions into the page's
+    reports), its `first` report after `version`, then each report its listener is given,
+    closed after a final report or when the listener is given None (the relay stopped, or
+    the delivery job's record has gone: `why` `relay_ended`). Counted with the user's slice
+    streams toward the four, from its acceptance to its close; a stream whose first report
+    is final is sent at once, closed and never counted, as a slice job's is."""
+    ctx = context()
+    clock, log = ctx["clock"], ctx["log"]
+    stream = Stream(who.user_key, ("delivery", delivery_id), clock)
+    subscription = call("subscribe", who, delivery_id, stream.deliver, delivery_id=delivery_id)
+    first = subscription.first
+    if request.method == "HEAD":
+        subscription.close()
+        return Response(b"", 200, content_type="text/event-stream")
+    final = first.get("state") in FINAL_STATES
+    if final:
+        subscription.close()
+    elif ctx["streams"].open(who.user_key, stream.job, stream) is None:
+        subscription.close()
+        raise ctx["streams"].refusal(who.user_key)
+    lines = {"user_key": who.user_key, "group": who.group, "delivery": delivery_id}
+    closing = {"why": "page_gone", "done": False}
+    if not final:
+        log.write("stream_opened", **lines, streams_held=ctx["streams"].held(who.user_key))
+
+    def body():
+        yield event("version", {"version": ctx["version"]})
+        yield event("progress", first, first.get("sequence"))
+        if not final:
+            yield from follow(clock, stream, first.get("sequence", 0), closing, "relay_ended")
+
+    def closed():
+        if final or closing["done"]:
+            return
+        closing["done"] = True
+        subscription.close()
+        ctx["streams"].close(stream)
+        log.write("stream_closed", **lines, why=closing["why"],
+                  open_s=int(clock.now() - stream.opened_at))
+
+    response = Response(body(), 200, content_type="text/event-stream")
+    response.call_on_close(closed)
+    return response
 
 
 @acts_for_group
@@ -153,9 +247,7 @@ def events(slice):  # noqa: A002 - the contract's name for the path's part
     if first.get("state") not in FINAL_STATES:
         stream = ctx["streams"].open(reckoned.user_key, reckoned.job)
         if stream is None:
-            raise FrontError("front.too_many_streams",
-                             f"{ctx['streams'].held(reckoned.user_key)} progress streams "
-                             f"held, the most one user may hold")
+            raise ctx["streams"].refusal(reckoned.user_key)
         subscription = ctx["follower"].subscribe(reckoned.user_key, reckoned.job,
                                                  stream.deliver)
         latest = subscription.latest if subscription is not None else None
@@ -174,34 +266,10 @@ def events(slice):  # noqa: A002 - the contract's name for the path's part
         yield event("progress", first, first.get("sequence"))
         if stream is None or subscription is None:
             return
-        last = first.get("sequence", 0)
         if first.get("state") in FINAL_STATES:
             closing["why"] = "final"
             return
-        # The fifteen seconds count from the last thing sent, so that a wake that sends
-        # nothing (a report already sent) does not put the comment line off.
-        sent_at = clock.now()
-        while True:
-            stream.wakeup.clear()
-            for report in stream.take():
-                if report is None:  # ended from outside too (a stop ends both): that why
-                    closing["why"] = stream.ended or "following_ended"
-                    return
-                if report.get("sequence", 0) <= last:
-                    continue
-                last = report.get("sequence", 0)
-                yield event("progress", report, last)
-                sent_at = clock.now()
-                if report.get("state") in FINAL_STATES:
-                    closing["why"] = "final"
-                    return
-            if stream.ended is not None:
-                closing["why"] = stream.ended
-                return
-            quiet = max(0, sent_at + PROGRESS_KEEPALIVE_S - clock.now())
-            if not clock.sleep(quiet, stream.wakeup):
-                yield KEEPALIVE
-                sent_at = clock.now()
+        yield from follow(clock, stream, first.get("sequence", 0), closing, "following_ended")
 
     def closed():
         if stream is None or closing["done"]:

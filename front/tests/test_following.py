@@ -5,11 +5,13 @@ Every test puts the stand-in's events in an exact order and waits on events: a r
 reaching a page, a request reaching the stand-in, the following parking on the fake clock.
 None waits a number of seconds."""
 
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
 
+import relay_fake
 from front_fakes import BACKSTOP_S, START, Announcer, FakeClock
 from front_helpers import Lines, environ, shut
 from penguin_front import following, sliced
@@ -17,6 +19,7 @@ from penguin_front.app import create_app
 from penguin_front.buckets import BucketUnavailable, FolderBucket, NotFound
 from penguin_front.errors import FRONT_REPORTS
 from penguin_front.following import Follower, held_back, reports_of
+from penguin_front.keeping import Keeping
 from penguin_front.records import read_record, write_record
 from penguin_front.settings import Settings
 from penguin_front.slice_client import SliceUnreachable, json_object
@@ -199,12 +202,50 @@ def test_a_slice_job_ending_with_no_page_following_is_stored_then_deleted(standi
     assert record == {"format": 1, "slice": "j1", "group": GROUP, "state": "stored",
                       "file": SUMMARY["file"], "size_bytes": len(FILE), "summary": SUMMARY,
                       "slice_ended_at": sliced.utc(START), "stored_at": sliced.utc(START),
-                      "report": done("j1", 3)}
+                      "report": done("j1", 3), "sha256": hashlib.sha256(FILE).hexdigest()}
     [delete] = requests_of(standin, "DELETE", "/slices/j1/file")
     names = [name for name, _seen in bucket.writes]
     assert names == [sliced.file_name(USER, "j1"), sliced.record_name(USER, "j1")]
     assert all(seen <= delete for _name, seen in bucket.writes)
     assert all(standin.requests[n].user_key == USER for n in range(len(standin.requests)))
+
+
+def test_the_sha256_is_counted_as_the_file_passes_never_by_reading_it_back(
+        standin, follower, bucket):
+    # Every read of the state bucket's sliced file is noted: storing makes none.
+    opened = []
+    real_open = bucket.open
+    bucket.open = lambda name: opened.append(name) or real_open(name)
+    start(standin, follower, file=FILE * 300)  # 3,072,000 bytes: several pieces
+    standin.report("j1", done("j1", 2))
+    wait_for_delete(standin, "j1")
+    assert record_of(bucket, "j1")["sha256"] == hashlib.sha256(FILE * 300).hexdigest()
+    assert sliced.file_name(USER, "j1") not in opened
+
+
+def test_the_description_given_to_the_following_reaches_the_stored_record(
+        standin, follower, bucket):
+    standin.add_job("j1", USER, "plate-1", "submission-j1", queued("j1"), file=FILE,
+                    summary=SUMMARY)
+    follower.follow(USER, "j1", GROUP, description="3 instances of Bracket")
+    standin.changes.wait_for(lambda: standin.open_streams("j1") == 1, "the stream")
+    standin.report("j1", done("j1", 2))
+    wait_for_delete(standin, "j1")
+    assert record_of(bucket, "j1")["description"] == "3 instances of Bracket"
+
+
+def test_a_following_started_after_a_restart_takes_the_description_of_the_submitted_record(
+        standin, follower, bucket):
+    # Collecting at start or a page's asking follows a slice job with no description in
+    # hand: the submission's record holds it.
+    write_record(bucket, sliced.record_name(USER, "j1"), sliced.KIND,
+                 {"slice": "j1", "group": GROUP, "state": "submitted",
+                  "submitted_at": sliced.utc(START), "description": "2 instances of Spacer"})
+    start(standin, follower)
+    standin.report("j1", done("j1", 2))
+    wait_for_delete(standin, "j1")
+    record = record_of(bucket, "j1")
+    assert record["description"] == "2 instances of Spacer" and record["state"] == "stored"
 
 
 def test_a_page_gets_done_only_after_the_delete_and_it_carries_the_sliced_file(
@@ -1010,6 +1051,44 @@ def test_a_done_report_seen_as_the_final_report_is_delivered_is_that_final_repor
     standin.report("j1", done("j1", 3))
     page.wait(lambda p: p.closed, "the following's end")
     assert seen == [page.reports[-1]] and "sliced_file" in seen[0]
+
+
+# A record stored before this following began, while a print uses its sliced file (phase 5):
+# the following asks the relay, so a page is never told the file expires while it prints.
+
+def kept_by_a_print(app, bucket):
+    """Give `app` a following that asks a stand-in relay, which says a print of `j1` is live;
+    write `j1`'s record `stored` three hours ago, past its slice's two hours."""
+    ctx = app.extensions["penguin_front"]
+    relay = relay_fake.Relay(None, None, None, None, relay_fake.SecretKeys(b"k" * 32), None)
+    relay.uses[(GROUP, "j1")] = relay_fake.SliceUse(live=True, last_ended_at=None)
+    ctx["follower"] = Follower(clock=ctx["clock"], slice_client=ctx["slice"],
+                               bucket=ctx["state_bucket"], log=ctx["log"],
+                               keeping=Keeping(relay, relay_fake, ctx["log"]))
+    write_record(bucket, sliced.record_name(USER, "j1"), "sliced_file", {
+        "slice": "j1", "group": GROUP, "state": "stored", "file": "x.gcode.3mf",
+        "size_bytes": 3, "summary": SUMMARY, "slice_ended_at": sliced.utc(START - 3 * 3600),
+        "report": done("j1", 2)})
+    return ctx["follower"], relay
+
+
+def test_a_file_stored_before_the_following_and_used_by_a_print_reaches_pages_kept(
+        app, standin, bucket):
+    follower, relay = kept_by_a_print(app, bucket)
+    page = start(standin, follower)
+    watch(follower, "j1", page)
+    standin.report("j1", done("j1", 2))
+    page.wait(lambda p: p.closed, "done")
+    kept = page.reports[-1]["sliced_file"]
+    assert kept["expires_at"] is None and kept["expires_in_s"] is None
+    assert ("slice_use", {"group": GROUP, "slice": "j1"}) in relay.calls
+
+
+def test_a_done_report_of_a_stored_file_a_print_uses_is_seen_kept(app, bucket):
+    follower, relay = kept_by_a_print(app, bucket)
+    kept = follower.as_pages_see(USER, "j1", done("j1", 2))["sliced_file"]
+    assert kept["expires_at"] is None and kept["expires_in_s"] is None
+    assert relay.calls == [("slice_use", {"group": GROUP, "slice": "j1"})]
 
 
 def test_a_done_report_is_held_back_when_the_state_bucket_cannot_be_read(follower, bucket):

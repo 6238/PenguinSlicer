@@ -6,7 +6,10 @@ Once at start and then every `SWEEP_INTERVAL_S` on the front server's clock, the
 
 - deletes a sliced file that is due, turning its record `expired` (`sliced.expire`, the
   line `sliced_file_expired` with `by` `sweep`), so that a file nobody asks for again is
-  still gone on time; a file somebody asks for is refused exactly on time by the request;
+  still gone on time; a file somebody asks for is refused exactly on time by the request.
+  From phase 5 a file its slice's two hours make due is first asked of the relay
+  (`keeping.Keeping.use`): one a print still uses is kept, and one printed since is due two
+  hours after its last print ended;
 - deletes a record `expired` for longer than `EXPIRED_RECORD_KEPT_S`, a `submitted` one
   older than `SUBMITTED_RECORD_KEPT_S` (its slice job never ended `done` and can no longer
   be known), a `failed` one older than `FAILED_RECORD_KEPT_S` from its slice's end, and a
@@ -36,6 +39,7 @@ counts.
 from . import sliced
 from .buckets import BucketUnavailable
 from .every import Every
+from .keeping import Keeping
 
 #: How often the sweep runs (*proposed*): it bounds only how long past its two hours an
 #: unasked-for sliced file can exist.
@@ -52,11 +56,13 @@ _FILE = ".gcode.3mf"
 
 class Sweeper:
     def __init__(self, *, clock, bucket, follower, log, log_bucket=None,
-                 interval_s=SWEEP_INTERVAL_S):
+                 interval_s=SWEEP_INTERVAL_S, keeping=None):
         self._clock = clock
         self._bucket = bucket
         self._follower = follower
         self._log = log
+        #: The relay's word on a sliced file's prints (from phase 5); without one, none.
+        self._keeping = keeping if keeping is not None else Keeping(None, None, log)
         #: The buckets whose abandoned writes each sweep removes, by the name its line gives.
         self._buckets = {"state": bucket}
         if log_bucket is not None:
@@ -137,9 +143,14 @@ class Sweeper:
         state = record.get("state") if record is not None else None
         seen["group"] = record.get("group") if record is not None else None
         if state == "stored":
-            if sliced.due(record, now):
+            # The relay is asked only of a file its slice's two hours would make due: a print
+            # can only keep a file longer.
+            if not sliced.due(record, now):
+                return None
+            use = self._keeping.use(record)
+            if sliced.due(record, now, use):
                 sliced.expire(self._bucket, user_key, record, now, self._log, by="sweep",
-                              why="due")
+                              why="due", use=use)
                 return "files_expired"
             return None
         since = {"expired": ("expired_at", sliced.EXPIRED_RECORD_KEPT_S),
