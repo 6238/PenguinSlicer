@@ -31,7 +31,7 @@ The findings are numbered in the order of the file.
 | 7 | [minor] Small differences between the guide, the details file and the code | Fixed: the slow row's "comes with the Parts step", the phase table's "no sign-in", the stored work tied to its user listed for phase 3 in both files, the four constants that are not names in the code, the rounding of Arrange's and the placement check's figures. One part declined: the guide's section "What is to be built, by phase" keeps its heading (decision 10) |
 | 8 | [blocking] The guide and the details file listed built things as still to be built by other components | Fixed: both tables keep only the phase 3 to 5 rows and the known future work on words, and say in one sentence what was built |
 | 9 | [blocking] The required test of a plate taken from Parts to Send by keyboard alone was never written | Fixed: `tests_browser/test_keyboard.py`. It found nothing to change. A broken focus ring (an inline `outline: none` on Next) made it fail, so it checks what it says |
-| 10 | [blocking] The browser suite was not repeatable on a busy machine | Fixed at its cause, which is finding 2's: both tests measured the row right after the slice ended, inside the reading window, and with the reading words the "?" reached 7 px past the panel. Without the CSS fix the reworked check fails with `{'reading': ['btn-preview-help']}`. Both tests now measure on purpose in both states. Runs: see "Targets missed", none |
+| 10 | [blocking] The browser suite was not repeatable on a busy machine | Fixed at its cause, which is finding 2's: both tests measured the row right after the slice ended, inside the reading window, and with the reading words the "?" reached 7 px past the panel. Without the CSS fix the reworked check fails with `{'reading': ['btn-preview-help']}`. Both tests now measure on purpose in both states, and passed in all six runs. Another flake of the suite remains, the file chooser on Enter (Targets missed 1) |
 | 11 | [minor] The retrying test left for the Layout step was never written | Fixed: one fake-clock test in `tests/layout.test.js`: an upload never answered for 330 s, the Layout step dragged and checked throughout, the board unreachable at the end, the layout and settings kept, Arrange working |
 | 12 | [minor] The first layer within 5 s is reported met on a figure timed from the fetch | Left: unmeasured; both files now say so (Targets missed 3) |
 | 13 | [minor] One unit name, two sizes: a megabyte of 1,000,000 and of 1,048,576 bytes | Fixed: Download's notification counts a million bytes (decision 6) |
@@ -109,7 +109,20 @@ The findings are numbered in the order of the file.
 
 ## Targets missed
 
-1. **Six runs of `make -C wizard test-browser`** after the last change of code: RUNS_RESULT.
+1. **The browser suite, any number of times** (finding 10's requirement): six runs of
+   `make -C wizard test-browser` on the final code (198 tests), runs 1 to 3 alone on a machine
+   shared with other builders (load average 2.7, 4.1 and 10.0 at their start) and runs 4 to 6 with
+   four more processes each burning a processor (load 7.8 to 9): five passed whole; run 5 (seed
+   92687527) failed two tests, both waiting 10 s for the file chooser that the upload area opens on
+   Enter: `test_parts_step.py::test_the_upload_area_opens_the_file_chooser_on_a_click_and_on_enter`
+   (the second of its two choosers) and the new `test_keyboard.py` walk. The two tests that failed
+   for the reviewer passed in all six. The same seed failed once more in three runs (the first
+   test, at its 38th place), then passed twice; that test alone passed 20 of 20 under load, and the
+   three files around it 6 of 6 under load. Cause not found: the click's chooser always opens, the
+   Enter's sometimes does not. One guess acted on: the first test now answers its first chooser
+   before asking for the second, in case the browser refuses a chooser while another is open; it
+   does not explain the keyboard walk's single chooser. Not retried and not given a longer wait.
+   The suite was not run six more times after that change.
 2. **A slice service that dies mid-slice** (finding 6): the card keeps its last figure for about
    30 s (22 s down and 10 s after it was back, in the reviewer's walk), with no line. The cause is
    the front server's: it reopens the slice service's stream with waits of 1, 2, 4, 8 and 16 s,

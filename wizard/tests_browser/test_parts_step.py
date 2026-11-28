@@ -102,6 +102,10 @@ def test_the_upload_area_opens_the_file_chooser_on_a_click_and_on_enter(wizard):
     with w.page.expect_file_chooser() as chooser:
         w.page.click("#dropzone")
     assert chooser.value.is_multiple()
+    # answered, as a user closes the dialog, so that no chooser is still open when Enter asks for
+    # the next one (believed, not shown: on a loaded machine the Enter's chooser once never came,
+    # and a browser may refuse a chooser while another is open)
+    chooser.value.set_files([])
     w.page.focus("#dropzone")
     with w.page.expect_file_chooser():
         w.page.keyboard.press("Enter")
