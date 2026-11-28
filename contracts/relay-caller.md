@@ -122,7 +122,7 @@ An object with two methods. The relay reads a sliced file only through it and ke
 | Method | Does | Raises |
 |---|---|---|
 | `open(user_key, slice) -> reader` | Opens the sliced file of that user's slice job: `reader.size_bytes` (int), `reader.chunks()` (its bytes in pieces of at most 1 MB, never held whole), `reader.close()`; usable as a context manager | `SlicedFileGone` (expired or gone from the state bucket), `StoreUnavailable` |
-| `expiry(user_key, slice, *, print_live: bool, last_print_ended_at: float \| None) -> dict \| None` | The value of the `sliced_file` field of a delivery job's final report: `{"slice", "expires_at", "expires_in_s"}`, reckoned at this moment by the front server's rule for how long a sliced file is kept, given whether a delivery job that uses it has not ended and when the last one that used it ended (seconds since the epoch); `None` when the sliced file is no longer kept | `StoreUnavailable` |
+| `expiry(user_key, slice, *, print_live: bool, last_print_ended_at: float \| None) -> dict \| None` | The value of the `sliced_file_kept` field of a delivery job's final report: `{"slice", "expires_at", "expires_in_s"}`, reckoned at this moment by the front server's rule for how long a sliced file is kept, given whether a delivery job that uses it has not ended and when the last one that used it ended (seconds since the epoch); `None` when the sliced file is no longer kept | `StoreUnavailable` |
 
 Neither method calls the relay.
 
@@ -164,14 +164,14 @@ answers a status or a body other than those the page's contract lists for its re
 
 | Call | For the page's request | Its answers |
 |---|---|---|
-| `printer(asker)` | `GET /api/printer` | `200` `{"printer": …}` |
+| `printer(asker)` | `GET /api/printer` | `200` `{"printer": …}`; `429` `delivery.rate_limited` (counted with `mine`) |
 | `pair(asker, code: str)` | `POST /api/printer/pairing` | `201` `{"printer": …}`; `404` `delivery.pairing_code_unknown`; `409` `delivery.already_paired`; `429` `delivery.rate_limited` |
 | `unpair(asker)` | `DELETE /api/printer/pairing` | `200` `{"printer": …}`; `409` `delivery.unpair_while_printing`; `429` |
-| `send(asker, sliced_file: SlicedFile)` | `POST /api/printer/deliveries`, after the front server's own checks | `202` `{"delivery": …}`; `409` with the refusals of the send; `429` |
+| `send(asker, sliced_file: SlicedFile)` | `POST /api/printer/deliveries`, after the front server's own checks | `202` `{"delivery": …}` (a repeat is found first, before the limit and the refusals); `429`; `409` with the refusals of the send, in the contract's order |
 | `delivery(asker, delivery_id: str)` | `GET /api/printer/deliveries/<delivery>` | `200` `{"progress": …}`; `429` |
 | `cancel(asker, delivery_id: str)` | `POST /api/printer/deliveries/<delivery>/cancel` | `200` or `202` `{"progress": …}`; `409` with its refusals; `429` |
 | `stop_following(asker, delivery_id: str)` | `POST /api/printer/deliveries/<delivery>/stop-following` | `200` `{"progress": …}`; `409` with its refusals; `429` |
-| `mine(asker)` | `GET /api/printer/mine` | `200` `{"live": …, "last_print": …}`; `429` |
+| `mine(asker)` | `GET /api/printer/mine` | `200` `{"live": …, "last_print": …}`; `429` (counted with `printer`) |
 | `subscribe(asker, delivery_id: str, listener)` | `GET /api/printer/deliveries/<delivery>/events` | A `Subscription` ([Following a delivery job](#following-a-delivery-job)) |
 
 What each answer holds, field by field, and which refusal comes first, are the page's
@@ -209,7 +209,14 @@ most 200 characters, which the front server wrote at the submission
 ([the rule](wizard-front-server.md#the-one-line-description-of-a-plate)). The front server
 has already found the sliced file the asker's and not expired, and has stored it afresh,
 before it calls `send`. Every final report the relay hands back, by any call or to any
-listener, already carries `sliced_file`, from `sliced_files.expiry`.
+listener, already carries `sliced_file_kept`, from `sliced_files.expiry`, which the relay
+calls with `print_live` and `last_print_ended_at` it reckons from its own records; the front
+server adds nothing to it.
+
+The front server finds the sliced file among those the asker submitted under `asker.group`
+and refuses one of another group with `404` `front.slice_unknown` before it calls `send`, so a
+delivery job is always filed under the group its sliced file was submitted under, and
+`slice_use(<the sliced file record's group>, slice)` sees every delivery job that uses it.
 
 ## Following a delivery job
 
@@ -223,7 +230,7 @@ subscription.close()   # the page has gone, or the stream is closed by the front
 - `listener(report)` is called once for each new report of the delivery job after `first`,
   in rising `sequence`; a report made and replaced before the relay could call the listener
   may be skipped. A report whose only change is a larger `stale_age_s` is not a new report.
-- After a final report (`done`, `failed`, `cancelled`, carrying `sliced_file`) the listener
+- After a final report (`done`, `failed`, `cancelled`, carrying `sliced_file_kept`) the listener
   is not called again and the subscription is closed.
 - `listener(None)` is called once when the relay stops ([Start, restart and stop](#start-restart-and-stop)),
   or when the delivery job's record has gone; the front server then closes the stream
@@ -262,7 +269,7 @@ The daemon reaches the relay at the front server's public address, under paths t
 - **No sign-in.** These requests carry no cookie. The front server applies to them none of its
   rules for a page's requests: no sign-in, no current group, no wizard's mark, no origin
   check, no limit of its own. The relay checks the daemon's token, applies the daemon's
-  limits and refuses a body over 64 kB itself.
+  limits and refuses a body over 65,536 bytes itself.
 - **Who sent it.** The front server sets, in the request's WSGI environment, `REMOTE_ADDR` to
   the client's address as the front server reckons it (hosted, the address Cloudflare
   reports; on one machine, the socket's) and `wsgi.url_scheme` to `https` when the request
@@ -352,7 +359,7 @@ print going on) and
 | `sequence` | integer | The `sequence` of the delivery job's last report when the record was written; after a restart the relay's reports go on from one more |
 | `ended_at` | string or null | When it ended |
 | `ended` | string or null | How it ended: `done`, `failed`, `cancelled`, `stopped_following` or `given_up`, as `last_print.ended` of the page's contract; `null` while it has not |
-| `final_report` | object or null | Its final progress report, without `sliced_file`, which is added afresh whenever it is handed out; `null` while it has not ended |
+| `final_report` | object or null | Its final progress report, without `sliced_file_kept`, which is added afresh whenever it is handed out; `null` while it has not ended |
 
 Nothing in either record is enough to start a print or to pose as a daemon: the paired-printer
 record holds a hash of the pairing code only until the daemon has its token, and no record
@@ -394,7 +401,7 @@ code. A line names a printer by its daemon id and group.
   store, fake sliced files, a fake clock and a list as its log: each call's answers equal the
   example files of the page's contract in shape; `UnknownDelivery` for a delivery job of
   another user and of another group and one not known, alike; `StoreUnavailable` from every
-  call on a failing store, with nothing changed; every final report carrying `sliced_file`;
+  call on a failing store, with nothing changed; every final report carrying `sliced_file_kept`;
   the listener's order, its `None` at a stop, and its silence after a final report; a record
   of an unknown `format` refused with its line; the records written equal the example files
   in shape.

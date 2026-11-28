@@ -21,6 +21,6 @@
       "detail": "the sender stopped following it; last stage printing; no fresh word for 712 s",
       "where": {"stage": "printing"}
     },
-    "sliced_file": {"slice": "5e2b8c19", "expires_at": "2026-11-28T20:58:12Z", "expires_in_s": 7200}
+    "sliced_file_kept": {"slice": "5e2b8c19", "expires_at": "2026-11-28T20:58:12Z", "expires_in_s": 7200}
   }
 }

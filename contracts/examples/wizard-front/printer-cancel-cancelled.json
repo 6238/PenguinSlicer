@@ -7,6 +7,6 @@
     "elapsed_s": 0.0,
     "sequence": 2,
     "file": "Motor_Mount-20261128-1402.gcode.3mf",
-    "sliced_file": {"slice": "a3c0f5d1", "expires_at": "2026-11-28T16:20:02Z", "expires_in_s": 7200}
+    "sliced_file_kept": {"slice": "a3c0f5d1", "expires_at": "2026-11-28T16:20:02Z", "expires_in_s": 7200}
   }
 }

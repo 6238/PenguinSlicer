@@ -968,7 +968,7 @@ size is a measurement.
 | The time of a daemon's last sync, written once when the daemon goes offline and kept in the paired-printer record (phase 5) | That the wizard can say how long a printer has been silent, also after a restart of the front server | The design |
 | A pairing code, fifteen minutes, used once (phase 5) | How long a code on a screen is worth anything | The design |
 | The previous secret key, one week (phase 5) | How long a daemon may be off across a planned key replacement | The design |
-| 64 kB for any request the relay reads (built) | Memory a single request can take | A proposal |
+| 64 kilobytes (65,536 bytes) for any request the relay reads (built) | Memory a single request can take | A proposal |
 | Text from a daemon or the printer cut to fixed lengths: an error's evidence to 2,000 characters, a log value to 200 (built) | Nothing in a progress report, an answer or a log line grows with what a daemon or a caller sends | A proposal |
 | A sliced file of 0.08 to 14.1 MB on the plates measured ([the architecture](../docs/architecture.md#the-sliced-file)) | The usual size of a fetch and an upload | Measured on the slice service's target plates |
 
@@ -994,8 +994,10 @@ from the sender of the print only. The second is whose a sliced file is. The rel
 cannot tell that, so its caller must refuse a send that names a sliced file the
 signed-in user may not use. In
 phase 5 that check is the front server's, by user key (the signed-in user's Onshape
-id): it is the front server, not the relay, that keeps one user from sending another
-user's or another group's sliced file. As built the same duty lies on whichever caller
+id) and by the group the plate was sliced under: it is the front server, not the relay,
+that keeps one user from sending another user's sliced file, and keeps a user who belongs
+to two groups from sending a plate sliced under one group to the other group's printer,
+so that a sliced file is never removed while a print of it is under way. As built the same duty lies on whichever caller
 the relay runs inside, which decides for each send whether the request may use the
 sliced file it names.
 
@@ -1179,18 +1181,31 @@ Without a token, which is the case before pairing and after an unpairing, when t
 most needed, the daemon still sends, and the relay keeps the reports marked as unproven:
 nothing shows which daemon sent them, so they are never put with a group, and they are
 counted against the address they came from, as an unpaired daemon's offers of a pairing
-code are, so that a stranger can at worst add a limited number of marked lines to the log.
+code are, and against a daily figure for the whole relay, so that a stranger can at worst
+add a limited number of marked lines to the log (the figures are below). A report without a
+token never changes what the relay takes from the paired daemon whose id it claims: the
+relay keeps the two apart.
 
 **Limits.** A daemon sends at most one request every ten seconds, of at most fifty reports
-and 32 kilobytes; a report is at most two kilobytes, a message in it at most 300 characters
-and an error's trace at most 2,000. A paired daemon may have 60 reports a minute kept and
-5,000 a day; past the minute's figure the relay keeps the first sixty and the daemon sends
-the rest later, and past the day's the relay keeps nothing more from that daemon until the
-day is out, saying so in one line. Reports without a token are kept at most 30 a minute and
-1,000 a day for each address, and 300 a minute for the whole relay. An honest daemon is far
-inside these: a delivery job makes about a dozen reports, and a printer that keeps
-refusing a connection makes at most one a few seconds. At the most a broken daemon is let
-send, its reports take about two megabytes of the log a day.
+and 32 kilobytes; a report is at most two kilobytes, a message in it at most 300 characters,
+the longer description of a failure at most 1,000 and an error's trace at most 2,000. When
+an error's report would be over two kilobytes, the daemon shortens its trace first, so that
+an error is never lost for its size. The relay lets a paired daemon make twelve requests a
+minute, twice what an honest one makes, so that a daemon keeping to its pace is never
+refused. A paired daemon may have 60 reports a minute kept and 5,000 a day; past the
+minute's figure the relay keeps the first sixty and the daemon sends the rest later, and
+past the day's the relay keeps nothing more from that daemon until the day is out, saying so
+in one line. Reports without a token are kept at most 30 a minute and 1,000 a day for each
+address, and, for the whole relay, 300 a minute and 10,000 a day, past which the relay keeps
+no report without a token until the day is out. An honest daemon is far inside these: a
+delivery job makes about a dozen reports, and a printer that keeps refusing a connection
+makes at most one a few seconds.
+
+What the limits let into the log, at the most: a line is at most about two and a half
+kilobytes, so a broken paired daemon can add about 12.5 megabytes a day; one address
+without a token about 2.5 megabytes a day; and every report without a token together,
+from however many addresses, about 25 megabytes a day, which is the most a stranger can add,
+on top of every paired daemon's own share.
 
 **While the relay cannot be reached,** the daemon keeps its reports in its memory, at most
 500, and sends them once the relay answers, oldest first. Past 500 it drops the oldest and

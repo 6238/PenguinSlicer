@@ -13,7 +13,7 @@ What the batch wrote:
    a delivery job's progress report each defined once, every request with its answers,
    statuses and codes, the page's action for every code, the order of a stream's events,
    what a restart does to each request, and the trace of what the wizard needs to a request and
-   a field; 31 example files in
+   a field; 33 example files (two added after the review) in
    [examples/wizard-front/](../../../../contracts/examples/wizard-front/README.md).
 2. A new contract, [the relay and its caller](../../../../contracts/relay-caller.md), with
    five example files in [examples/relay-caller/](../../../../contracts/examples/relay-caller/README.md),
@@ -53,11 +53,13 @@ would change.
    `no_printer`" for some fields and "each absent when not reported" for others. Always-present
    keys leave nothing for two builders to read differently. To overrule: the contract and the
    example files list absences instead.
-4. **The relay hands every final report with `sliced_file` already in it**, computed through the
-   caller's `sliced_files.expiry`, and the front server reckons expiry elsewhere through
-   `relay.slice_use(group, slice)`. The contract said the front server adds `sliced_file`; that
-   would need the relay to give it the slice and end time beside every report. To overrule: the
-   relay's answers carry the facts and the front server adds the field.
+4. **The relay hands every final report with `sliced_file_kept` already in it** (named
+   `sliced_file` until the review, decision 37), computed through the caller's
+   `sliced_files.expiry`, which takes the relay's `print_live` and `last_print_ended_at` and
+   never calls the relay; the front server reckons expiry elsewhere (the details, the send,
+   the sweep) through `relay.slice_use(group, slice)`. Having the front server add the field
+   would need the relay to give it the slice and end time beside every report. To overrule:
+   the relay's answers carry the facts and the front server adds the field.
 5. **The daemon's requests are every path under `/printer/`, served by `relay.daemon_app`, a WSGI
    application the front server routes to unchanged,** with `REMOTE_ADDR` and `wsgi.url_scheme`
    set by the front server. The documents said only that the daemon's routes are printer
@@ -75,7 +77,9 @@ would change.
    only the format rule in the contract.
 8. **The relay runs one thread of its own, ticking every five seconds,** for its deadlines, the
    offline time and the sweeps; `tick()` is public for tests. The documents were silent on who
-   drives the lazy rules when nobody asks; the offline time must be written even then.
+   drives the lazy rules when nobody asks; the offline time must be written even then. To
+   overrule: the contract's Threads section names another driver (a call the front server
+   makes on its own timer, say) and `start()` starts no thread.
 9. **The relay's log components are `relay` and `daemon`.** Printer delivery's details proposed
    `delivery`, the front server's `relay`; the term is "relay". To overrule: one word in the
    contract.
@@ -83,7 +87,8 @@ would change.
     `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`, 64 hexadecimal digits,** after the cookie's
     `PENGUIN_COOKIE_KEY_PREVIOUS`; with the development identity on and none given, the front
     server makes one at start, as for the cookie key. The front server's details had the first
-    name *proposed* and no second.
+    name *proposed* and no second. To overrule: new names in the relay's contract and the front
+    server's Secrets and settings, before any is set on the host.
 
 ### The page's printer requests
 
@@ -99,46 +104,60 @@ would change.
 12. **`state` `failed` comes from the printer's own report (its last print ended badly),** not
     from the group's last delivery job; a delivery job ended by Stop following or given up after
     a day never makes it `failed`. The contract left open whether a print no longer followed
-    counts; the wizard's guide recommends reporting it apart.
+    counts; the wizard's guide recommends reporting it apart. To overrule: rule 9 of the
+    printer object's `state` also holds for the group's last delivery job ended `failed`, and
+    the paragraph after the stage table changes with it.
 13. **`last_print.ended` gains `stopped_following` and `given_up`** beside `done`, `failed` and
     `cancelled`, so that the wizard can say how it ended is not known. The wizard's
     recommendation for [After a print is no longer followed](../../../../wizard/README.md#after-a-print-is-no-longer-followed).
+    To overrule: both fold into `failed` with `delivery.outcome_unknown`, and the wizard's
+    lines for a print no longer followed read the error's code instead.
 14. **The send's body is `{"slice"}` only; the front server writes the one-line description at
     submission** by a fixed rule (one part: "8 instances of Gusset Plate"; two: "… of A and B";
     three or more: "… of A and 2 other parts"; names over 60 characters cut). The recommendation
     of [Who writes the one-line description](../../../../wizard/README.md#who-writes-the-one-line-description-of-a-plate);
     the rule's wording is mine. To overrule: the page writes it and the field returns.
 15. **All of printer delivery's refusals of a send are `409`, tried in a fixed order;** the
-    contract said "`409`, `503`". As built every refusal is `409`.
+    contract said "`409`, `503`". As built every refusal is `409`. To overrule: the contract's
+    send table gives another status to the rows concerned, and the wizard's code table follows.
 16. **New codes, fixed by the contract:** `delivery.pairing_code_unknown` (`404`, retryable),
     `delivery.already_paired` (`409`), `delivery.unpair_while_printing` (`409`, retryable). The
     first was *proposed* in the details; the other two follow from the recommendations below.
     `delivery.not_sender` is dropped: a delivery job of another user is `UnknownDelivery`, the
-    same as one not known, which gives the "identical answer" rule with one code.
+    same as one not known, which gives the "identical answer" rule with one code. To overrule:
+    the codes' table of the contract and printer delivery's error table change together, and
+    for `not_sender` the identical-answer rule is given up.
 17. **The page takes the first report of every opened delivery job stream, and every asked
     answer, as current whatever its `sequence`.** The documents were silent; the relay writes its
     sequence only with each record write, so after a restart it can go on from a number lower
     than one a page saw, and the wizard as built ignores a lower sequence. To overrule: the relay
     writes the sequence on every report (many writes) or jumps it at each restart.
 18. **A stream may skip a report replaced before it was sent;** the contract said each report is
-    sent. As built the relay's stream sends the latest; every report is whole.
+    sent. As built the relay's stream sends the latest; every report is whole. To overrule: the
+    relay keeps a queue of reports for each subscription and the stream's rule 3 says each is
+    sent.
 19. **The nine stage labels are fixed in the contract, in new words** ("Waiting for the computer
     beside the printer", "Fetching the file", …), and the error sentences the example files
     carry are the ones printer delivery writes for those codes. The plan names "the words printer
     delivery writes" as known future work needed by phase 5; it becomes item 16 of printer
-    delivery's list.
+    delivery's list. To overrule: new words in the contract's stage table and the examples;
+    the page shows `stage_label` as given, so only printer delivery's code changes.
 20. **`GET /api/printer` is asked every 10 seconds** (`PRINTER_POLL_S`), at once after a
     pairing, unpairing, send, refused send, and a followed delivery job's end. The wizard's
-    details had 10 *proposed*.
+    details had 10 *proposed*. To overrule: one figure in the wizard's details and the
+    contract's "For" line, kept well under the 120 a minute of four tabs.
 21. **A printer's `name` is never empty:** a printer that reports none is named by its model.
+    To overrule: `name` may be `null` beside `state` other than `no_printer`, and the wizard's
+    details say what it shows then.
 22. **The front server's sentence of `front.sliced_file_expired` from phase 5 names both rules**
     ("after its slice ends, or after its last print ends"), since the phase 2 sentence would be
-    false after a print.
+    false after a print. To overrule: new words in its example and the front server's details.
 23. **The front server computes a sliced file's SHA-256 when it stores it** and keeps it beside
     the record, computing it once at the first send for a file stored before; the daemon checks
-    its fetch against it, as built.
+    its fetch against it, as built. To overrule: `SlicedFile.sha256` is computed at each send
+    by reading the file, at the cost of reading up to 50 MB before every send is answered.
 24. **`front.delivery_unknown`'s sentence** ("The server knows of no such print.") is written in
-    its example; no document wrote one.
+    its example; no document wrote one. To overrule: new words in the example file.
 
 ### The open items, each classified
 
@@ -189,12 +208,18 @@ added at the head of printer delivery's list says phase 5 builds the recommendat
     contents, the settings file's text, the environment, a path on the daemon's computer; the
     daemon replaces the three secrets wherever they appear and its home's path. The guide's
     recommendation named the first three; the rest are mine, the paths because they can name a
-    person.
-28. **Limits:** one request every ten seconds, 50 reports and 32 KB a request, 2 KB a report;
-    60 reports a minute and 5,000 a day kept for a paired daemon; 30 a minute and 1,000 a day for
-    an address without a token, 300 a minute for the whole relay. My figures, chosen so an honest
-    daemon (about a dozen reports a delivery job) is far inside them and a broken one costs at
-    most about 2 MB of the log a day. To overrule: change `RelaySettings`.
+    person. To overrule: the guide's "What a report never holds" and the cleaning function's
+    rules in the details change together.
+28. **Limits:** the daemon sends one request every ten seconds at most, 50 reports and 32 KB a
+    request, 2 KB a report; the relay lets a paired daemon make 12 requests a minute and keeps
+    60 reports a minute and 5,000 a day; without a token, 30 requests, 30 reports a minute and
+    1,000 a day for an address, and 300 a minute and 10,000 a day for the whole relay. My
+    figures, chosen so an honest daemon (about a dozen reports a delivery job) is far inside
+    them. At most a line is about 2.5 KB, so a broken paired daemon adds at most about 12.5 MB
+    of the log a day, one address without a token about 2.5 MB, and every unproven report
+    together about 25 MB (corrected after review: the first version said 2 MB, which was wrong
+    by a factor of five, and had no daily cap for the whole relay). To overrule: change the
+    fields of `RelaySettings` and the figures in the guide's "Limits".
 29. **Unsent reports are kept in the daemon's memory, at most 500, not on its disk;** a cut-off
     previous run is reported at the next start from a marker file. Memory only keeps the
     daemon's disk free of anything new to clean up and is enough for outages (one
@@ -202,18 +227,79 @@ added at the head of printer delivery's list says phase 5 builds the recommendat
 30. **The first set of events** is the task's (connecting to the printer, each stage of a
     delivery job, errors and exceptions) plus five for what the plan lists as hard to foresee:
     the relay out of reach, the computer slept, the daemon running late, pairing offered,
-    reports dropped. Each with fixed fields and levels in the details' table.
+    reports dropped. Each with fixed fields and levels in the details' table. To overrule: rows
+    added to or removed from the details' table of events; the relay drops any event not in it,
+    so a daemon and a relay of different lists still work together.
 31. **The platform is reported as `os`, `os_version`, `machine` and `runtime`** (`CPython
     3.12.7`), not a Python-only field, so that a daemon in Rust or Go fills the same fields.
+    To overrule: the request's `platform` object and the line's four fields change together.
 
 ### Smaller ones
 
 32. **Printer delivery's list has seventeen items, not sixteen:** "the words" becomes item 16,
-    the session at the H2S stays last (17) and is marked as not buildable by an agent.
+    the session at the H2S stays last (17) and is marked as not buildable by an agent. To
+    overrule: fold item 16 into the items whose sentences it writes.
 33. **The unpaired daemon's answer is `403 {"error": "unpaired"}`** (*proposed*, printer
-    delivery's alone), distinct from `401 repair`.
+    delivery's alone), distinct from `401 repair`. To overrule: answer `401 repair` for both,
+    and the daemon loses the way to say plainly that it was unpaired.
 34. **The examples are one group's afternoon, moments of their own**, ids and names reused from
-    the phase 2 files (Alex Chen, 6238 (Popcorn Penguins)), with a second user Sam Rivera.
+    the phase 2 files (Alex Chen, 6238 (Popcorn Penguins)), with a second user Sam Rivera. To
+    overrule: new example files; no rule depends on the story.
+
+### Fixes after the review of pull request #58
+
+35. **A send of a sliced file submitted under another group is refused `404`
+    `front.slice_unknown`, alike to another user's and one not known.** The reviewer found
+    that a user of two groups could send a group-A plate to group B's printer, after which the
+    sweep, asking `slice_use(A, slice)`, would not see B's live print and could remove the file
+    while it printed or before the daemon fetched it. The documents said the front server keeps
+    a user from sending "another group's sliced file" without saying how. Refusing is the
+    simplest fix: `slice_use` stays read from one group's records, and nothing in the wizard
+    sends another group's plate in honest use (a plate is sliced under the current group). To
+    overrule: key `slice_use` by the slice alone (the relay then indexes its delivery jobs by
+    slice across groups) and let such a send through.
+36. **The repeat of a send is checked first, before the user's limit and every refusal, and
+    is not counted toward the limit.** The contract put it after the refusals; printer
+    delivery's details before them. Before the refusals is the only order in which a lost
+    answer's resend gets `202` while the print runs; before the limit, so that a page's
+    resends never lock the user out. To overrule: the contract's step order and printer
+    delivery's details change together.
+37. **The `sliced_file` of a delivery job's final report is renamed `sliced_file_kept`,** and
+    printer delivery puts it in (through `sliced_files.expiry`), the front server passing it on
+    unchanged. One name was used for two shapes (a slice job's `done` carries the sliced file's
+    details as `sliced_file`, built in phase 2), and the contract's table said the front server
+    adds it while the relay's contract said the relay does. Nothing of phase 5 is built, so the
+    rename costs only documents. To overrule: another name, in the contract, its examples and
+    the three details files.
+38. **A rate-limit sentence names the wait in seconds up to 30 and as "a minute" from 31 to
+    60,** so "Wait a minute" with `Retry-After: 41` is right by rule, and the wizard's guide's
+    quoted sentence stands. To overrule: the sentence always names the seconds, and the
+    wizard's guide's quotation changes with it.
+39. **`GET /api/printer`, `GET /api/printer/mine` and a delivery job's report each list their
+    `429`,** with two new example files (`printer-rate-limited.json`,
+    `printer-delivery-rate-limited.json`), and the relay's `printer` call lists it. The limit was
+    already in the contract's rules; only the answers lacked it.
+40. **Telemetry's de-duplication keys an unverified request apart from every verified one**
+    (the address with the claimed daemon id and `boot`), so that an unproven request cannot
+    make the relay skip a paired daemon's reports. To overrule: drop de-duplication for
+    unverified requests and accept double lines after a lost answer.
+41. **A paired daemon may make twelve telemetry requests a minute, an address without a token
+    thirty,** twice an honest daemon's pace and five unpaired daemons behind one address, so
+    that a sliding window and the request sent at once after a start never refuse an honest
+    daemon. To overrule: the two fields of `RelaySettings`.
+42. **An error's report is fitted to its 2,048 bytes by the daemon,** dropping the trace's
+    outermost frames first, then shortening `detail` and `message`: a trace of 2,000 characters
+    and a message of 300 could not fit, so the first design would have dropped exactly the
+    reports most needed. To overrule: raise the report's limit (and the log figures with it).
+43. **The relay's body limit is written 65,536 bytes,** as the code as built has it
+    (`MAX_REQUEST_BYTES = 64 * 1024`).
+44. **`where` is left out of the busy refusal of a send** (`printer-send-refused-busy.json`),
+    since no delivery job exists and `send` is not a stage; and the `starting` report of the
+    events example carries `fraction` 0.08, the contract's figure for `starting` and
+    `start_not_shown`, now stated as one figure rather than a range.
+
+Declined: none of the review's findings. Each was checked against the documents and found
+real.
 
 ## Targets missed
 

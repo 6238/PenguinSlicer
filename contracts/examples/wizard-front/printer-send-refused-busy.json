@@ -3,6 +3,5 @@
   "message": "The printer is busy printing L_Bracket-20261128-1625, 38 percent done.",
   "remedy": "Wait for that print to finish, then send this one.",
   "retryable": true,
-  "detail": "printer state running; file L_Bracket-20261128-1625-j3c91f0a2.gcode.3mf; 38 percent",
-  "where": {"stage": "send"}
+  "detail": "printer state running; file L_Bracket-20261128-1625-j3c91f0a2.gcode.3mf; 38 percent"
 }

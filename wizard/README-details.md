@@ -2521,7 +2521,7 @@ with its example file; the fake front server answers those files.
 | `202` with `delivery` (the delivery job object: `id`, `slice`, `sent_at`, `ended_at`, `progress`) | Keeps nothing of it in the browser's storage (a returning page asks `GET /api/printer/mine`), shows the print card and opens the delivery job's progress stream. A send the page sent again because its answer was lost is answered so too, with the same delivery job |
 | `404` `front.slice_unknown`, `410` `front.sliced_file_expired` | Shown in place of Send with Slice again; for `410`, the expired message |
 | `409` printer delivery's refusal (`delivery.not_paired`, `delivery.daemon_never_reported`, `delivery.daemon_silent`, `delivery.no_printer_status`, `delivery.printer_unreachable`, `delivery.printer_state_unrecognised`, `delivery.printer_busy`, `delivery.printer_paused`, `delivery.job_in_flight`) | Its sentences in place of Send; never retried by itself; asks `GET /api/printer` at once |
-| `409` `delivery.job_in_flight` to a send the page had sent before | Asks `GET /api/printer/mine` and follows `live` when it uses the same slice job, as if its first answer had arrived (a second defence: the front server answers such a repeat `202`) |
+| `409` `delivery.job_in_flight` to a send the page had sent before | Asks `GET /api/printer/mine` and follows `live` when it uses the same slice job, as if its first answer had arrived, else as the row above (a second defence only: the relay checks a repeat first and answers it `202`, before its limit and every refusal, so this comes to a resent send only once the earlier delivery job has ended) |
 | `429` `delivery.rate_limited` | Its sentence where the button is |
 
 The **print card** at the top: the plate in words ("16 instances, on Shop H2S"), its stage on a
@@ -2551,7 +2551,7 @@ printer delivery's nine stages stands under which word of the track
 | Finished | No card; the last-print note at the top of the step: "Your print finished at 11:25 am." | [decision 40](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7) |
 
 After a print that finished or failed, Send is enabled again for the same sliced plate, under the
-plate-clear line, for as long as the sliced file is kept; the final report's `sliced_file` gives
+plate-clear line, for as long as the sliced file is kept; the final report's `sliced_file_kept` (not a slice job's `sliced_file`, the sliced file's details) gives
 the new moment of expiry. Nothing says "late" or "behind its estimate" (M24). What the printer
 really reports while waiting and on failing is unknown until recorded in phase 5; the quoted
 sentences are examples.

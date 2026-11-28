@@ -65,6 +65,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-offline-at-least.json](printer-offline-at-least.json) | The `200` answer to `GET /api/printer`: offline since before a restart of the front server | 5 |
 | [printer-failed.json](printer-failed.json) | The `200` answer to `GET /api/printer`: the user's last print failed at layer 51 | 5 |
 | [printer-not-followed.json](printer-not-followed.json) | The `200` answer to `GET /api/printer`: offline, after the user stopped following a print | 5 |
+| [printer-rate-limited.json](printer-rate-limited.json) | The `429` answer to `GET /api/printer` and `GET /api/printer/mine` past their 120 a minute, sent with `Retry-After: 12` | 5 |
 | [printer-pairing-request.json](printer-pairing-request.json) | The body of `POST /api/printer/pairing` | 5 |
 | [printer-paired.json](printer-paired.json) | The `201` answer to `POST /api/printer/pairing` | 5 |
 | [printer-pairing-code-unknown.json](printer-pairing-code-unknown.json) | The `404` answer to `POST /api/printer/pairing`: a wrong code | 5 |
@@ -78,6 +79,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-send-refused-busy.json](printer-send-refused-busy.json) | The `409` answer to `POST /api/printer/deliveries`: the printer is busy | 5 |
 | [printer-delivery-printing.json](printer-delivery-printing.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: printing | 5 |
 | [printer-delivery-done.json](printer-delivery-done.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: done, with `sliced_file` | 5 |
+| [printer-delivery-rate-limited.json](printer-delivery-rate-limited.json) | The `429` answer to `GET /api/printer/deliveries/<delivery>` past its 120 a minute, sent with `Retry-After: 45` | 5 |
 | [printer-delivery-unknown.json](printer-delivery-unknown.json) | The `404` answer to any request naming a delivery job not the user's | 5 |
 | [printer-delivery-events.txt](printer-delivery-events.txt) | `GET /api/printer/deliveries/<delivery>/events`: the `version` event, reports from the send to the end (some skipped), a comment line and the final `done` | 5 |
 | [printer-cancel-cancelled.json](printer-cancel-cancelled.json) | The `200` answer to `POST …/cancel`: cancelled before the daemon collected it | 5 |

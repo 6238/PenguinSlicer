@@ -1,0 +1,7 @@
+{
+  "code": "delivery.rate_limited",
+  "message": "Too many requests about the printer.",
+  "remedy": "Wait 12 seconds, then try again.",
+  "retryable": true,
+  "detail": "120 status requests from this user in the last minute, the limit; retry after 12 s"
+}

@@ -15,7 +15,7 @@ data: {"job": "j5b20e7c4", "state": "running", "stage": "uploading", "stage_labe
 
 event: progress
 id: 9
-data: {"job": "j5b20e7c4", "state": "running", "stage": "starting", "stage_label": "Starting the print", "elapsed_s": 13.4, "sequence": 9, "file": "Gusset_Plate-20261128-1205.gcode.3mf"}
+data: {"job": "j5b20e7c4", "state": "running", "stage": "starting", "stage_label": "Starting the print", "fraction": 0.08, "elapsed_s": 13.4, "sequence": 9, "file": "Gusset_Plate-20261128-1205.gcode.3mf"}
 
 event: progress
 id: 11
@@ -29,5 +29,5 @@ data: {"job": "j5b20e7c4", "state": "running", "stage": "printing", "stage_label
 
 event: progress
 id: 141
-data: {"job": "j5b20e7c4", "state": "done", "stage": "printing", "stage_label": "Printing", "fraction": 1.0, "elapsed_s": 3569.5, "sequence": 141, "file": "Gusset_Plate-20261128-1205.gcode.3mf", "printer_stage": "printing", "printer_stage_label": "Printing", "percent": 100, "layer": 200, "total_layers": 200, "remaining_min": 0, "sliced_file": {"slice": "5e2b8c19", "expires_at": "2026-11-28T21:12:01Z", "expires_in_s": 7200}}
+data: {"job": "j5b20e7c4", "state": "done", "stage": "printing", "stage_label": "Printing", "fraction": 1.0, "elapsed_s": 3569.5, "sequence": 141, "file": "Gusset_Plate-20261128-1205.gcode.3mf", "printer_stage": "printing", "printer_stage_label": "Printing", "percent": 100, "layer": 200, "total_layers": 200, "remaining_min": 0, "sliced_file_kept": {"slice": "5e2b8c19", "expires_at": "2026-11-28T21:12:01Z", "expires_in_s": 7200}}
 

@@ -973,8 +973,11 @@ names it.
   one not known, the three answers alike in status and body. Other users of the group see the
   print through `GET /api/printer` only.
 - **Limits,** counted by printer delivery for the signed-in user, each refused `429`
-  `delivery.rate_limited` with a `Retry-After` header in whole seconds, whose sentence names
-  the wait:
+  `delivery.rate_limited` with a `Retry-After` header in whole seconds, 1 to 60, whose
+  sentence names the wait: in seconds when `Retry-After` is 30 or less ("Wait 12 seconds,
+  then try again."), and as a minute when it is 31 to 60 ("Wait a minute, then try again.",
+  as the wizard's guide quotes it), so that the sentence never promises less than the header
+  asks. Each of the limited requests below lists this `429` among its answers:
 
   | Requests | Each minute, for one user |
   |---|---|
@@ -1110,6 +1113,11 @@ layer 51) and
 [printer-not-followed.json](examples/wizard-front/printer-not-followed.json) (offline, after
 the user stopped following a print).
 
+`429` `delivery.rate_limited`, with `Retry-After`, when the user has made 120 of this request
+and `GET /api/printer/mine` together in the minute
+([printer-rate-limited.json](examples/wizard-front/printer-rate-limited.json), sent with
+`Retry-After: 12`); the page asks again after the wait and shows nothing.
+
 **Repeat:** safe. **Limit:** with `GET /api/printer/mine`, 120 a minute for each user.
 
 ### `POST /api/printer/pairing` — pair
@@ -1188,28 +1196,34 @@ field is ignored; a page of phase 5 sends no other. A body that is not a JSON ob
 **What the front server does, then the relay.**
 
 1. The front server finds the slice job's sliced file among the signed-in user's, by user
-   key: one of another user, or not known, is `404` `front.slice_unknown`; one whose slice has
-   not finished, or that is not yet stored, is `409` `front.sliced_file_not_ready`; one past
-   its keeping, or gone from the state bucket, is `410` `front.sliced_file_expired`, whose
-   remedy is to slice the plate again.
+   key, and submitted under the current group: one of another user, one the user submitted
+   under another group, and one not known are `404` `front.slice_unknown`, the three alike in
+   status and body; one whose slice has not finished, or that is not yet stored, is `409`
+   `front.sliced_file_not_ready`; one past its keeping, or gone from the state bucket, is
+   `410` `front.sliced_file_expired`, whose remedy is to slice the plate again. So a delivery
+   job always belongs to the group its sliced file was sliced under.
 2. It stores the sliced file afresh, which restarts the backstop's three days at Cloudflare
    R2, and hands the relay the slice job's id, the sliced file's name, size and SHA-256, and
    the plate's one-line description.
-3. The relay accepts the send when the current group has a paired-printer record, the daemon
-   has synced within two minutes, its printer's status is known, the printer is free (rules 9
-   and 10 of `state`) and no delivery job of the group has not ended; the delivery job goes to
-   the daemon the record names. Otherwise it refuses, `409`, with the report of the first
-   thing in the way, in the order of the table below. Nothing queues.
-4. **A send repeated while its delivery job is live:** a send of the same slice job by the
-   same user, while the delivery job that slice job's earlier send created has not ended, is
-   answered `202` with that delivery job, and starts nothing.
+3. **A send repeated while its delivery job is live,** checked by the relay first, before
+   the user's limit and before any refusal of the table: a send of the same slice job by the
+   same user in the same group, while the delivery job that slice job's earlier send created
+   has not ended, is answered `202` with that delivery job, and starts nothing. It is not
+   counted toward the user's limit. So a repeat of a user's own send while it prints is
+   `202`, never `delivery.printer_busy` or `delivery.job_in_flight`.
+4. Otherwise the user's limit is counted (`429` past it), and the relay accepts the send when
+   the current group has a paired-printer record, the daemon has synced within two minutes,
+   its printer's status is known, the printer is free (rules 9 and 10 of `state`) and no
+   delivery job of the group has not ended; the delivery job goes to the daemon the record
+   names. Otherwise it refuses, `409`, with the report of the first thing in the way, in the
+   order of the table below. Nothing queues.
 
 **Answers.**
 
 | Status | When | Body | Example |
 |---|---|---|---|
-| `202` | Accepted (3), or a repeat (4) | `{"delivery": <the delivery job object>}` | [printer-send-accepted.json](examples/wizard-front/printer-send-accepted.json) |
-| `404` | No such slice job of this user (1) | `front.slice_unknown` | |
+| `202` | A repeat (3), or accepted (4) | `{"delivery": <the delivery job object>}` | [printer-send-accepted.json](examples/wizard-front/printer-send-accepted.json) |
+| `404` | No such slice job of this user in the current group (1) | `front.slice_unknown` | |
 | `409` | The slice is not finished or its file not stored (1) | `front.sliced_file_not_ready` | |
 | `410` | The sliced file has expired or gone (1) | `front.sliced_file_expired` | [printer-send-expired.json](examples/wizard-front/printer-send-expired.json) |
 | `409` | No paired-printer record | `delivery.not_paired`, `retryable` false | |
@@ -1220,10 +1234,14 @@ field is ignored; a page of phase 5 sends no other. A body that is not a JSON ob
 | `409` | The printer reports a state printer delivery does not know | `delivery.printer_state_unrecognised`, `retryable` true | |
 | `409` | The printer is printing (whoever started it) | `delivery.printer_busy`, `retryable` true, naming the file and its percent when known | [printer-send-refused-busy.json](examples/wizard-front/printer-send-refused-busy.json) |
 | `409` | The printer has a paused print | `delivery.printer_paused`, `retryable` true | |
-| `409` | Another delivery job of the group has not ended (and this is not a repeat, 4) | `delivery.job_in_flight`, `retryable` true | |
-| `429` | The user's limit | `delivery.rate_limited`, with `Retry-After` | |
+| `409` | Another delivery job of the group has not ended (never a repeat, 3) | `delivery.job_in_flight`, `retryable` true | |
+| `429` | The user's limit (4) | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | |
 
-**Mark:** yes. **Repeat:** rule 4. **Limit:** with cancels, stop-followings and unpairing, 10
+The order, whole: the front server's `400`, `404`, `409` and `410` (step 1); then the
+repeat, `202` (step 3); then the user's limit, `429`; then the relay's `409` refusals in the
+order the table lists them, from `delivery.not_paired` to `delivery.job_in_flight` (step 4).
+
+**Mark:** yes. **Repeat:** step 3. **Limit:** with cancels, stop-followings and unpairing, 10
 a minute for each user.
 
 #### The one-line description of a plate
@@ -1270,7 +1288,7 @@ contract's. A field the report does not carry is left out, never `null`.
 | `state` | always | `queued` (the daemon has not collected it), `running`, or one of the final `done`, `failed`, `cancelled` |
 | `stage` | always | One of the nine stages below; a final report keeps the stage it ended in |
 | `stage_label` | always | The stage in words, printer delivery's own; the page shows it under the print card's track and never acts on it |
-| `fraction` | when known | How far through the whole delivery job, 0 to 1: the stages before the print take its first tenth (fetching 0 to 0.02, uploading 0.02 to 0.08, starting 0.08 to 0.10) and the print's percent the rest; `1.0` on `done`; left out while waiting, when the printer reports no percent, and on `failed` and `cancelled` |
+| `fraction` | when known | How far through the whole delivery job, 0 to 1: the stages before the print take its first tenth (fetching 0 to 0.02, uploading 0.02 to 0.08, `starting` and `start_not_shown` 0.08 throughout, and `printing` at 0 percent 0.10) and the print's percent the rest; `1.0` on `done`; left out while waiting, when the printer reports no percent, and on `failed` and `cancelled` |
 | `elapsed_s` | always | Seconds, to one decimal place, since the daemon collected it; `0.0` while `queued` |
 | `expected_s` | while `printing` with `remaining_min` | `elapsed_s` plus the printer's minutes left, to one decimal place |
 | `sequence` | always | Rises by one with every report of the delivery job, within one front server process (see the stream's rule below) |
@@ -1285,7 +1303,7 @@ contract's. A field the report does not carry is left out, never `null`.
 | `unrecognised` | when the printer reported a value printer delivery does not know | The value, for the log; the page never shows it |
 | `stale`, `stale_age_s` | while nothing fresh has been heard for 40 seconds | `true`, and the seconds since the last fresh word, as of this report or answer |
 | `error` | with `failed` | The [error report](error-report.md); `delivery.outcome_unknown` when the sender stopped following it or the relay gave it up |
-| `sliced_file` | on a final report only, added by the front server | `{"slice", "expires_at", "expires_in_s"}`: the slice job's id, the sliced file's new moment of expiry (two hours after this delivery job ended, or two hours after the slice ended if that is later) and the seconds from this answer to it, which the page counts on its own clock; `null` when the sliced file is no longer kept |
+| `sliced_file_kept` | on a final report only, always present there | Named apart from a slice job's `sliced_file`, which is the sliced file's details and a different shape. Put in by printer delivery, from the front server's reckoning of the sliced file's keeping (the relay asks it through `sliced_files.expiry` of [the relay and its caller](relay-caller.md#the-sliced-files)), so the front server passes it on unchanged. `{"slice", "expires_at", "expires_in_s"}`: the slice job's id, the sliced file's new moment of expiry (two hours after this delivery job ended, or two hours after the slice ended if that is later) and the seconds from this answer to it, which the page counts on its own clock; `null` when the sliced file is no longer kept |
 
 The nine stages, in the order a delivery job meets them; a delivery job may skip a stage, and
 returns from `waiting_for_person` to `printing`:
@@ -1309,7 +1327,7 @@ stage a page does not know is shown by its `stage_label` alone, under Sending.
 Examples: [printer-delivery-printing.json](examples/wizard-front/printer-delivery-printing.json)
 (printing, at layer 76 of 200),
 [printer-delivery-done.json](examples/wizard-front/printer-delivery-done.json) (done, with
-`sliced_file`), and the reports in
+`sliced_file_kept`), and the reports in
 [printer-delivery-events.txt](examples/wizard-front/printer-delivery-events.txt).
 
 #### `GET /api/printer/deliveries/<delivery>`
@@ -1317,11 +1335,15 @@ Examples: [printer-delivery-printing.json](examples/wizard-front/printer-deliver
 **For:** a page coming back to a delivery job whose id it holds, and a page that follows by
 asking every two seconds where a stream cannot be had.
 
-**Answers.** `200` `{"progress": <the delivery job's progress report>}`, with `sliced_file`
+**Answers.** `200` `{"progress": <the delivery job's progress report>}`, with `sliced_file_kept`
 when it is final ([printer-delivery-printing.json](examples/wizard-front/printer-delivery-printing.json),
 [printer-delivery-done.json](examples/wizard-front/printer-delivery-done.json)). `404`
 `front.delivery_unknown` for a delivery job of another user or group, or not known
 ([printer-delivery-unknown.json](examples/wizard-front/printer-delivery-unknown.json)).
+`429` `delivery.rate_limited`, with `Retry-After`, past 120 of these in the user's minute,
+the page asking again after the wait and showing nothing
+([printer-delivery-rate-limited.json](examples/wizard-front/printer-delivery-rate-limited.json),
+sent with `Retry-After: 45`).
 
 **Repeat:** safe. **Limit:** 120 a minute for each user, counted apart from the status
 requests.
@@ -1340,7 +1362,7 @@ The delivery job's progress stream, a [progress stream](#progress-streams) like 
    stream could send it is skipped, which is harmless since every report is whole; a report
    whose only change is a larger `stale_age_s` is not a new report;
 4. a comment line (`: keep-alive`) whenever fifteen seconds pass without an event;
-5. after a final report, which carries `sliced_file`, the front server closes the stream.
+5. after a final report, which carries `sliced_file_kept`, the front server closes the stream.
 
 The stream sends no other kind of event. It closes without a final report when the front
 server stops or restarts, and when Railway's fifteen minutes for one request run out; the page
@@ -1366,7 +1388,7 @@ progress streams, on which the page follows the delivery job by asking
 
 | Status | When | Body | Example |
 |---|---|---|---|
-| `200` | Cancelled at once (the daemon had not collected it), or already cancelled | `{"progress": <its final report, cancelled, with sliced_file>}` | [printer-cancel-cancelled.json](examples/wizard-front/printer-cancel-cancelled.json) |
+| `200` | Cancelled at once (the daemon had not collected it), or already cancelled | `{"progress": <its final report, cancelled, with sliced_file_kept>}` | [printer-cancel-cancelled.json](examples/wizard-front/printer-cancel-cancelled.json) |
 | `202` | The daemon holds it: the cancel is marked; the report says `cancel_requested`, and a later report is `cancelled` once the work has stopped | `{"progress": <its latest report>}` | [printer-cancel-marked.json](examples/wizard-front/printer-cancel-marked.json) |
 | `409` | The relay has allowed the start, and the daemon has not said the start command went | `delivery.start_being_sent`, `retryable` false | |
 | `409` | The daemon said the start command went, or the printer showed the print | `delivery.cancel_too_late`, `retryable` false | [printer-cancel-too-late.json](examples/wizard-front/printer-cancel-too-late.json) |
@@ -1388,7 +1410,7 @@ delivery job past the start whose report is stale ([Stop following](../delivery/
 
 | Status | When | Body | Example |
 |---|---|---|---|
-| `200` | Accepted: it ends `failed`, with `delivery.outcome_unknown`; or it had already ended so | `{"progress": <its final report, with sliced_file>}` | [printer-stop-following.json](examples/wizard-front/printer-stop-following.json) |
+| `200` | Accepted: it ends `failed`, with `delivery.outcome_unknown`; or it had already ended so | `{"progress": <its final report, with sliced_file_kept>}` | [printer-stop-following.json](examples/wizard-front/printer-stop-following.json) |
 | `409` | The printer still reports the print | `delivery.still_reporting`, `retryable` false | [printer-stop-following-refused.json](examples/wizard-front/printer-stop-following-refused.json) |
 | `409` | Past the start, the printer answers and has not shown the print yet | `delivery.start_not_shown_yet`, `retryable` false | |
 | `409` | The start was not yet allowed | `delivery.not_started`, `retryable` false, `action` `cancel` | |
@@ -1414,11 +1436,15 @@ job object> or null}`:
   `null`; there is at most one, since the group has at most one;
 - `last_print` is the signed-in user's latest delivery job in the current group that has
   ended, however it ended, kept until a day after it ended, or `null`; its `progress` is final
-  and carries `sliced_file`.
+  and carries `sliced_file_kept`.
 
 Each is found by the sender's user key in the delivery job's record, never by name. See
 [printer-mine.json](examples/wizard-front/printer-mine.json) (one printing, one done) and
 [printer-mine-nothing.json](examples/wizard-front/printer-mine-nothing.json).
+
+`429` `delivery.rate_limited`, with `Retry-After`, counted with `GET /api/printer`: the same
+answer as there ([printer-rate-limited.json](examples/wizard-front/printer-rate-limited.json));
+the page asks again after the wait and shows nothing.
 
 **Repeat:** safe. **Limit:** with `GET /api/printer`, 120 a minute for each user.
 
@@ -1447,7 +1473,7 @@ delivery's and the page shows them as they are; a code not listed is shown and n
 | `delivery.still_reporting`, `delivery.start_not_shown_yet` | `409` | stop-following | false | Stopping is refused; asks the delivery job's report and shows its figures |
 | `delivery.not_started` | `409` | stop-following | false | Its `action` `cancel`: offers Cancel sending |
 | `delivery.outcome_unknown` | (in a report) | a final `failed` report | false | The card goes; "Stopped following your print on Shop H2S. How it ended is not known." after the user's own Stop following, else the report's sentences; never shown as a failed print |
-| Any other `delivery.*` | (in a report) | a final `failed` report | as given | The failure on the print card in its sentences; with `action` `slice_again`, Slice again; Send comes back for the same sliced plate while `sliced_file` is not `null` |
+| Any other `delivery.*` | (in a report) | a final `failed` report | as given | The failure on the print card in its sentences; with `action` `slice_again`, Slice again; Send comes back for the same sliced plate while `sliced_file_kept` is not `null` |
 
 ### What a restart of the front server does
 
@@ -1479,13 +1505,13 @@ after which the relay gives a print up starts again at a restart.
 | When a print ended and, for a failure, its layer | `GET /api/printer`: `last_print.ended_at`, `last_print.ended`, `last_print.layer`, `last_print.total_layers`; the final report's `layer` and `total_layers`; `GET /api/printer/mine`: `last_print.ended_at` |
 | Stop following accepted from the sender only | `POST /api/printer/deliveries/<delivery>/stop-following`, a delivery job's request and so its sender's only; the link offered when `current.delivery` is not `null` and `current.stale` is true |
 | The printer's name as the printer reports it | `GET /api/printer`: `name` |
-| The sliced file each delivery job used | The delivery job object's `slice`; the final report's `sliced_file.slice` |
+| The sliced file each delivery job used | The delivery job object's `slice`; the final report's `sliced_file_kept.slice` |
 | The user's live delivery job and last print | `GET /api/printer/mine`: `live`, `last_print` |
 | The time of a daemon's last sync before it went offline | `GET /api/printer`: `silent_for_s`, `silent_at_least` |
 | A print started at the printer's screen | `GET /api/printer`: `current.from_penguinslicer` false |
 | How a print that is no longer followed ended | `GET /api/printer`: `last_print.ended` `stopped_following` or `given_up` |
 | A daemon too old | `GET /api/printer`: `daemon.outdated` |
-| When the sliced file expires after a print | The final report's `sliced_file` |
+| When the sliced file expires after a print | The final report's `sliced_file_kept` |
 
 ## The front server's error reports
 

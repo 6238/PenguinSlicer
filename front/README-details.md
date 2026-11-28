@@ -2341,8 +2341,11 @@ The front server:
   record without it means a slice submitted before phase 5, whose description is then
   `"<n> instances"` from its summary).
 - **Supplies the sliced file.** On a send it checks that the slice job's sliced file is the
-  signed-in user's and not due (`404` `front.slice_unknown`, `409`
-  `front.sliced_file_not_ready`, `410` `front.sliced_file_expired`), stores it afresh, and
+  signed-in user's, that its record's `group` is the request's current group, and that it
+  is not due (`404` `front.slice_unknown` for another user's, another group's or one not
+  known, alike; `409` `front.sliced_file_not_ready`; `410` `front.sliced_file_expired`), so
+  that a delivery job is always filed under the same group as the sliced file it uses and
+  `slice_use(<the record's group>, slice)` sees it. It then stores it afresh, and
   calls `send` with `SlicedFile(slice, user_key, file, size_bytes, sha256, description)`. The
   SHA-256 is computed as the sliced file is stored and kept in its record (`sha256`, added
   the same way); a record without one has it computed once, by reading the file from the
@@ -2350,10 +2353,14 @@ The front server:
   for the daemon's fetch, in pieces, and answers `expiry` by the rule below.
 - **Applies the second half of the sliced file's rule.** A sliced file is kept until two
   hours after its slice ended or two hours after its last print ended, whichever is later,
-  and never while a delivery job that uses it has not ended: the front server asks
-  `relay.slice_use(group, slice)` wherever it reckons a sliced file's expiry (the details,
-  the sweep, `sliced_files.expiry`), and a `StoreUnavailable` there counts as "not due"
-  ([Two hours](#two-hours-the-sweep-and-the-backstop)). Its sentence of
+  and never while a delivery job that uses it has not ended: where the front server reckons
+  a sliced file's expiry for itself (the details, the send's own check, the sweep) it asks
+  `relay.slice_use(<the record's group>, slice)` first, and a `StoreUnavailable` there counts
+  as "not due" ([Two hours](#two-hours-the-sweep-and-the-backstop)). Its
+  `sliced_files.expiry` is the one place that never asks: the relay calls it from inside its
+  own calls and passes `print_live` and `last_print_ended_at` as arguments, so `expiry`
+  reckons from those and the record alone and never calls the relay
+  ([the contract](../contracts/relay-caller.md#the-sliced-files)). Its sentence of
   `front.sliced_file_expired` from phase 5 says "kept for two hours after its slice ends, or
   after its last print ends" ([its example](../contracts/examples/wizard-front/printer-send-expired.json)).
 - **Gives the relay a store**: an adapter (*proposed* `RelayStore`) over the state bucket
@@ -2407,8 +2414,11 @@ fakes for the daemons and a fake clock:
   with the version header; `UnknownDelivery` answers `404` `front.delivery_unknown` and
   `StoreUnavailable` `503` `front.state_bucket_unreachable`; a malformed body is `400` and
   never reaches the relay.
-- A send of another user's slice job is `404`, of an unfinished one `409`, of an expired one
-  `410`, none reaching the relay; an accepted send stored the file afresh and passed its
+- A send of another user's slice job is `404`, of the user's own slice job submitted under
+  another of the user's groups `404` with the same body, of an unfinished one `409`, of an
+  expired one `410`, none reaching the relay; `sliced_files.expiry` called with
+  `print_live` true answers `expires_at` `null` and calls nothing of the relay (a stand-in
+  relay that fails any call made during it); an accepted send stored the file afresh and passed its
   size, SHA-256 and description.
 - The description of a plate of one, two and three parts, and of one instance, is the
   contract's; a name of 61 characters is cut.
@@ -3041,7 +3051,9 @@ time; the last item joins the two. Build in this order, each item with its tests
    exceptions mapped to their answers; malformed bodies refused before the relay.
 6. **The one-line description and the SHA-256** written beside each slice job's sliced
    file, and the send's own checks (`404`, `409`, `410`), storing afresh, and `send`.
-7. **The sliced file's second rule**: `slice_use` wherever expiry is reckoned, the details'
+7. **The sliced file's second rule**: `slice_use` wherever the front server reckons expiry
+   for itself (never inside `sliced_files.expiry`, which takes the relay's arguments), the
+   send refusing a slice job of another group, the details'
    `expires_at` `null` while a print is live, the sweep keeping a printing file,
    `sliced_files.open` and `sliced_files.expiry` for the relay, and the phase 5 sentence of
    `front.sliced_file_expired`.
