@@ -52,11 +52,13 @@ def until_drawn(w):
 def no_sideways_scroll_reading_and_drawn(w):
     """No sideways scroll in both states of a sliced plate's result, each reached on purpose: while
     the layer preview reads the sliced file (it stays so until the clock moves a frame) and once its
-    first layer is drawn. Returns what reaches past the panel in each."""
+    first layer is drawn. Returns what reaches past the panel in each, and the readout when its
+    words are cut rather than whole."""
+    cut = "() => { const r = document.getElementById('layer-readout'); return r.scrollWidth > r.clientWidth ? ['layer-readout cut'] : []; }"
     w.until("return document.getElementById('layer-readout').getAttribute('aria-busy') === 'true';")
-    reading = no_sideways_scroll(w.page)
+    reading = no_sideways_scroll(w.page) + w.page.evaluate(cut)
     until_drawn(w)
-    return {"reading": reading, "drawn": no_sideways_scroll(w.page)}
+    return {"reading": reading, "drawn": no_sideways_scroll(w.page) + w.page.evaluate(cut)}
 
 
 def submissions(server):

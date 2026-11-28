@@ -177,6 +177,13 @@ def test_past_three_warnings_the_rest_are_folded_so_the_layer_preview_stays_near
     more.locator("summary").click()
     assert more.locator("li").all_inner_texts() == lines[3:]
     assert no_sideways_scroll(page) == []
+    # the list drawn again (a step left and come back to) keeps the fold the user opened
+    w.page.click("#btn-back")
+    w.until("return wizard.store.get().step === 'layout';")
+    w.page.click("#btn-next")
+    w.until("return wizard.store.get().step === 'preview';")
+    assert more.get_attribute("open") is not None
+    assert more.locator("li").first.is_visible()
 
 
 def test_a_sliced_file_the_preview_cannot_read_is_an_amber_message_in_place_of_the_view(page, front_server):

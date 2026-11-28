@@ -102,13 +102,27 @@ def test_the_upload_area_opens_the_file_chooser_on_a_click_and_on_enter(wizard):
     with w.page.expect_file_chooser() as chooser:
         w.page.click("#dropzone")
     assert chooser.value.is_multiple()
-    # answered, as a user closes the dialog, so that no chooser is still open when Enter asks for
-    # the next one (believed, not shown: on a loaded machine the Enter's chooser once never came,
-    # and a browser may refuse a chooser while another is open)
-    chooser.value.set_files([])
+    chooser.value.set_files([])                 # answered, as a user closes the dialog
+    # The Enter's chooser is seen because the page fixture keeps file-chooser interception on
+    # (see the test below and conftest.py's `page`).
     w.page.focus("#dropzone")
     with w.page.expect_file_chooser():
         w.page.keyboard.press("Enter")
+
+
+def test_file_chooser_interception_stays_on_between_two_choosers(wizard):
+    """Playwright for Python turns file-chooser interception on when the page's first
+    'filechooser' listener is added and off when the last one goes, at the end of each
+    `expect_file_chooser`, without waiting for the browser to hear it. A key pressed right after
+    can then reach Chromium while interception is off, and its chooser opens unseen: the flake of
+    the Enter's chooser on a busy machine. The page fixture holds a listener for the page's whole
+    life, so interception never goes off."""
+    w = wizard(320)
+    with w.page.expect_file_chooser() as chooser:
+        w.page.click("#dropzone")
+    chooser.value.set_files([])
+    # the count Playwright itself reads to decide (ChannelOwner.on and .remove_listener)
+    assert w.page._impl_obj.listener_count("filechooser") >= 1
 
 
 def test_files_dropped_on_the_upload_area_are_added(wizard):

@@ -41,6 +41,12 @@ def front_server():
 def page(browser):
     context = browser.new_context()
     page = context.new_page()
+    # File-chooser interception on for the page's whole life. Playwright for Python turns it on
+    # at the first 'filechooser' listener and off at the last one's removal (the end of every
+    # `expect_file_chooser`), each time without waiting for the browser; a key pressed just after
+    # could reach Chromium with interception off, and its chooser then opened unseen. A chooser
+    # no test asks for is left unanswered, as a user leaves a dialog open.
+    page.on("filechooser", lambda chooser: None)
     page.set_default_timeout(10_000)            # a bound on each wait for an event, so a broken test fails soon
     try:
         yield page
