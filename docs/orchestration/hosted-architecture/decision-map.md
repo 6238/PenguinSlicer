@@ -159,7 +159,7 @@ phrased it.
 | D86 | The browser does not store the sliced file and never uploads one, so a printer only ever receives a file the slice service made. | 265-266 | `wizard/README.md` | `front/README.md` |
 | D87 | The front server learns that a slice has ended by following every unfinished slice job's progress stream itself, whether or not a page is open. | 268-269 | `front/README.md` | |
 | D88 | When the front server starts, it asks the slice service for its slice jobs, follows the unfinished ones and collects each finished one it has not yet stored. | 269-271 | `front/README.md` | `slice/README.md` |
-| D89 | A sliced file is 8.8 to 14.1 MB on the plates measured so far, small against the 100 MB Cloudflare allows. | 273-274 | `docs/architecture.md` | |
+| D89 | A sliced file is 8.8 to 14.1 MB on the plates measured so far, small against the 100 MB Cloudflare allows. Corrected by [D372](#decided-after-the-spec). | 273-274 | `docs/architecture.md` | |
 | D90 | Once the front server has stored a sliced file, the slice container deletes its own copy. | 275 | `slice/README.md` | `front/README.md` |
 | D91 | A sliced file can be previewed, downloaded, sent, and sent again after a print, for two hours after its slice ended. | 277-278 | `front/README.md` | `wizard/README.md` |
 | D92 | The front server refuses a sliced file older than two hours and deletes it. | 278-279 | `front/README.md` | |
@@ -366,7 +366,7 @@ phrased it.
 | D211 | Delivery jobs live in the state bucket, one record each, until a day after the delivery job ends, and are kept across restarts. | 628 | `docs/architecture.md` | |
 | D212 | Printer status and the progress of a print live in the relay's memory until the next sync replaces them; a restart loses them and the daemon's next sync brings them back within seconds. | 629 | `docs/architecture.md` | |
 | D213 | Pairing codes that daemons are offering live in the relay's memory for fifteen minutes at most; a restart loses them and they come back within half a minute as each daemon offers again. | 630 | `docs/architecture.md` | |
-| D214 | Log lines and daemon telemetry live in the log bucket for ninety days and are kept across restarts, except the last minute before a crash, which stays only in Railway's log view (seven days). | 631 | `docs/architecture.md` | |
+| D214 | Log lines and daemon telemetry live in the log bucket for ninety days and are kept across restarts, except the last minute before a crash, which stays only in Railway's log view (seven days). Corrected by [D371](#decided-after-the-spec). | 631 | `docs/architecture.md` | |
 
 ## Restarts and deploys
 
@@ -390,7 +390,7 @@ phrased it.
 | D225 | Front server restart, a pairing code typed in the half minute after: the user is told, as for any wrong code, that no daemon is showing that code and to try again in a moment. | 662 | `docs/architecture.md` | |
 | D226 | The records of delivery jobs are in the state bucket, not the relay's memory, because a daemon told the relay no longer knows its delivery job treats it as finished and drops it. | 664-666 | `delivery/README.md` | `docs/architecture.md` |
 | D227 | Before a daemon sends the printer the start command it asks the relay, which allows it once for each delivery job, and the record holds whether that was allowed, which keeps a print from starting twice. | 666-668 | `delivery/README.md` | |
-| D228 | A crash (not a deploy) also loses the last minute of log lines, which stays only in Railway's log view, and a slice whose sliced file was not yet stored, which runs again. | 670-672 | `docs/architecture.md` | |
+| D228 | A crash (not a deploy) also loses the last minute of log lines, which stays only in Railway's log view, and a slice whose sliced file was not yet stored, which runs again. Corrected by [D370](#decided-after-the-spec). | 670-672 | `docs/architecture.md` | |
 
 ### What makes a deploy cheap
 
@@ -595,6 +595,9 @@ phrased it.
 | D367 | Added: the front server stores a sliced file's summary beside it in the state bucket and serves both, because the Preview step needs the summary after the slice container has deleted its copy. | none | `front/README.md` | `contracts/wizard-front-server.md` |
 | D368 | Added, as a proposal: a send repeated with the same sliced file by the same user while its delivery job is live answers with that delivery job, since the page retries every request. | none | `delivery/README.md` | `front/README.md`, `contracts/wizard-front-server.md` |
 | D369 | Added: a slice service that is stopping refuses a new slice job with an answer that is tried again without telling the user, never `slice.busy`. | none | `slice/README.md` | `contracts/wizard-front-server.md`, `wizard/README.md` |
+| D370 | Correction by the code, replacing D228's "a crash (not a deploy)": a deploy of the slice container also loses, from the log bucket, up to the last minute of the slice service's lines, which stay only in Railway's log view; whether that is accepted is the owner's to decide. | 670-672 | `docs/architecture.md` | |
+| D371 | Correction by the code, replacing D214's exception: the log bucket keeps every line except the last minute before a crash of either container and the slice service's last minute before a deploy of the slice container (D370). | 631 | `docs/architecture.md` | |
+| D372 | Correction by measurement, replacing D89's "8.8 to 14.1 MB": a sliced file is 0.08 to 14.1 MB on the plates measured, the 14.1 MB from a run with the memory ceiling raised to 3,000 MB. | 273-274 | `docs/architecture.md` | `slice/README.md` |
 
 ### Decided by the owner on Fri 2026-11-27
 
