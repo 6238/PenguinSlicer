@@ -1892,7 +1892,13 @@ server; `gather_once()` for the tests):
 - a slice service that does not answer, or answers with what is not the log (a slice service
   of a version without `GET /log` answers `404`), writes `slice_log_unavailable` (`why`,
   `after`) once, and again only after an answer that was the log; nothing is gathered
-  meanwhile.
+  meanwhile;
+- the first gathering of each start that the slice service answers with its log writes
+  `slice_log_resumed` (`process`, `after` it went on from, `lines` gathered), once, so that
+  the log shows where each front server took up the gathering
+  (`test_the_first_gathering_that_reaches_the_log_after_a_start_says_where_it_went_on_from`);
+  it is also the joined suite's sign that a new front server has asked for the log, since
+  the slice service writes no line for an answer it gives.
 
 **One file each minute holds the lines of all components.** About once a minute
 (`LOG_FLUSH_S`, 60) the front server writes everything gathered since the

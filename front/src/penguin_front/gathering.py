@@ -62,6 +62,8 @@ class Gatherer:
         self._cursor_read = False
         self._saved = None
         self._unavailable = False
+        self._resumed = False   # the line `slice_log_resumed` written, once for each start
+        self._gathered = 0
         self._groups = OrderedDict()
         self.loop = Every(clock, LOG_GATHER_S, self.gather_once, log, "gather")
 
@@ -82,7 +84,17 @@ class Gatherer:
                 self._save_cursor()
 
     def _gather(self):
-        lookups = {}
+        lookups, began = {}, self._after
+        try:
+            self._gather_from(lookups)
+        finally:
+            if not self._resumed and not self._unavailable:
+                self._resumed = True
+                self._log.write("slice_log_resumed", process=self._process, after=began,
+                                lines=self._gathered)
+
+    def _gather_from(self, lookups):
+        self._gathered = 0
         for _ask in range(MAX_ASKS):
             try:
                 process, lines, dropped, more = self._ask(self._after)
@@ -119,6 +131,7 @@ class Gatherer:
                 self._log.write("slice_log_lines_unreadable", process=process,
                                 count=unreadable)
             self._log.gather(kept)
+            self._gathered += len(kept)
             # An answer that kept no line leaves `after` where it was: asked again, the slice
             # service would answer the same, so the rest waits for the next minute.
             if not more or not kept:

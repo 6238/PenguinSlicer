@@ -131,6 +131,14 @@ against the code first.
 6. **A chunked body's framing counts toward the bound** (minor): fixed in the details
    file's row of limits. No page sends a body chunked, so the code is unchanged.
 
+Beyond the second review: merging `origin/main` brought the slice service's fix that drops
+werkzeug's access lines, after which the joined suite's
+`test_the_gathered_log_holds_the_slice_services_lines_in_their_group` waited for a
+`GET /log?after=` access line that no longer comes, and failed every run. The front server
+now writes `slice_log_resumed` (`process`, `after`, `lines`) once for each start, at its
+first gathering the slice service answers, and the test waits on that line. The joined
+suite then passed whole (37).
+
 Beyond the findings: the range "8.8 to 14.1 MB" of a sliced file in the front server's two
 documents, which [the documents batch](final-fixes-documents.md) left to this one, now
 reads 0.08 to 14.1 MB with a link to the architecture.
@@ -181,6 +189,11 @@ reads 0.08 to 14.1 MB with a link to the architecture.
   limit and one byte more) rather than reading both components' constants, since the joined
   suite reaches the components only through their commands and interfaces. To overrule:
   `together/tests/test_limits.py`.
+- **What the joined suite waits on for a gathering.** Silent. A line of the front server's
+  own, once for each start (`slice_log_resumed`), rather than one each minute, which would
+  add a line a minute to the log for nothing, or a poll of the cursor record, which is a
+  wait on a file rather than on an event. To overrule: `gathering.Gatherer._gather` and
+  `together/tests/test_log.py`.
 - **How the fixed-port guard knows the ports.** It takes them from the front server's code
   (`DEFAULT_PORT`, `DEFAULT_SLICE_URL`), so a changed default moves the guard with it.
 - **How the part watch looks for a part.** Its first and last 64 bytes, in every file under
@@ -226,4 +239,4 @@ reads 0.08 to 14.1 MB with a link to the architecture.
 - The joined suite, the two new tests of the limit among them:
   `make -C together test` (about two and a half minutes; 37 passed here).
 - The fast suite with its new guards: `make -C front test` and `make -C front coverage`
-  (1,119 passed after the second review, coverage 100 %).
+  (1,120 passed after the second review, coverage 100 %).

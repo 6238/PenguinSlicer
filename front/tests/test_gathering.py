@@ -233,6 +233,25 @@ def test_a_restarted_front_server_goes_on_from_where_the_last_one_stopped(
     assert record == {"format": 1, "process": standin.process, "after": 4}
 
 
+def test_the_first_gathering_that_reaches_the_log_after_a_start_says_where_it_went_on_from(
+        clock, state, log, standin):
+    # One line for each start, not for each minute: where the gathering went on from, which
+    # is also what tells a watcher that the front server has asked the slice service.
+    for n in range(3):
+        standin.log_line("slice_job", job=f"j{n}", user_key=USER)
+    gatherer(clock, SliceClient(standin.url), state, log).gather_once()
+    standin.log_line("slice_job", job="j3", user_key=USER)
+    found = gatherer(clock, SliceClient(nobody_listens()), state, log)
+    found.gather_once()
+    found._slice = SliceClient(standin.url)
+    found.gather_once()
+    standin.log_line("slice_job", job="j4", user_key=USER)
+    found.gather_once()
+    resumed = log.own("slice_log_resumed")
+    assert [(line["process"], line["after"], line["lines"]) for line in resumed] == \
+        [(standin.process, 0, 3), (standin.process, 3, 1)]
+
+
 def test_a_restarted_front_server_beside_a_new_slice_service_starts_from_zero(
         clock, client, state, log, standin):
     standin.log_line("slice_job", job="j0", user_key=USER)
@@ -437,7 +456,8 @@ def test_a_minutes_lines_of_every_component_are_one_file_and_none_is_printed_aga
     assert str(path.relative_to(tmp_path / "log")) == name
     written = [json.loads(text) for text in path.read_text().splitlines()]
     assert [(line["component"], line["event"]) for line in written] == [
-        ("front", "sign_in"), ("wizard", "failure_report"), ("slice", "slice_job")]
+        ("front", "sign_in"), ("wizard", "failure_report"), ("slice", "slice_job"),
+        ("front", "slice_log_resumed")]
     assert written[2]["group"] == "group-of-rec"
     assert '"slice_job"' not in log.out.getvalue()
 
