@@ -1,6 +1,6 @@
 """Error reports (contracts/error-report.md) for every failure printer delivery can report.
 
-Every failure has a stable code in CODES, with the sentence a student reads, the remedy,
+Every failure has a stable code in CODES, with the sentence a user reads, the remedy,
 whether the same request may succeed if sent again, and where it happened. A failure is
 reported from where it happens, by its code:
 
@@ -42,18 +42,18 @@ class Code:
 CODES = {
     # -- refused before any delivery job exists ------------------------------------------
     'delivery.no_session': Code(
-        'The printer service could not tell which team this request came from.',
+        'The printer service could not tell who sent this request.',
         'Sign in again, then send the print once more.', False, 'send'),
     'delivery.identity_unreadable': Code(
-        'The printer service could not read which team sent this print.',
+        'The printer service could not read who sent this print.',
         'Sign in again, then send the print once more.', False, 'send'),
     'delivery.sliced_file_unreadable': Code(
         'The printer service could not read the sliced file for this print.',
         'Send the print again in a moment, and slice the plate again if it fails twice.',
         True, 'send'),
     'delivery.not_paired': Code(
-        'No printer is paired with this team yet.',
-        'Ask a mentor to pair the shop printer, then send the print again.', False, 'send'),
+        'No printer is paired with this group yet.',
+        'Pair a printer in the printer details, then send the print again.', False, 'send'),
     'delivery.sliced_file_missing': Code(
         'The sliced file for this print is no longer available.',
         'Slice the plate again and send the new file.', False, 'send', 'slice_again'),
@@ -62,7 +62,7 @@ CODES = {
         'Slice the plate again and send the new file.', False, 'send', 'slice_again'),
     'delivery.daemon_never_reported': Code(
         'The daemon\'s computer has not checked in since the printer service started.',
-        'Ask a mentor to check that the daemon\'s computer is switched on and online.',
+        'Ask an administrator to check that the daemon\'s computer is switched on and online.',
         True, 'send'),
     'delivery.no_printer_status': Code(
         'The printer has not reported its status yet.',
@@ -94,7 +94,7 @@ CODES = {
         'Wait a minute, then try again.', True),
     'delivery.relay_failed': Code(
         'The printer service failed while handling this request.',
-        'Try again in a moment, and tell a mentor if it keeps happening.', True),
+        'Try again in a moment, and tell an administrator if it keeps happening.', True),
     'delivery.job_unknown': Code(
         'The printer service has no record of this print, perhaps because it restarted.',
         'Look at the printer to see whether the part is printing before sending it again.',
@@ -130,11 +130,22 @@ CODES = {
     'delivery.start_without_instance': Code(
         'The daemon\'s computer asked to start a print without naming itself, so '
         'the printer service did not let it start.',
-        'Ask a mentor to update the daemon\'s computer\'s software to the current version.',
+        'Ask an administrator to update the daemon\'s computer\'s software to the current version.',
         False, 'starting'),
+    # -- the page's printer requests through the contract's Relay (service.py) ---------
+    'delivery.pairing_code_unknown': Code(
+        'No computer beside a printer is showing that code right now.',
+        'Check the code and try again in a moment.', True),
+    'delivery.already_paired': Code(
+        'This group already has a printer paired[, {name}].',
+        'Unpair[ {name}| it] in the printer details first, then type the new code.', False),
+    'delivery.unpair_while_printing': Code(
+        '[{name}|The printer] is printing a plate that PenguinSlicer is following, so it '
+        'cannot be unpaired now.',
+        'Unpair it when the print has ended.', True),
     'delivery.request_too_large': Code(
         'The request was too large for the printer service.',
-        'Tell a mentor: the daemon\'s computer or the page sent far more than it '
+        'Tell an administrator: the daemon\'s computer or the page sent far more than it '
         'should.', False),
     # -- a delivery job that ended before the print started -----------------------------
     'delivery.job_not_picked_up': Code(
@@ -171,7 +182,7 @@ CODES = {
     'delivery.start_not_recorded': Code(
         'The daemon\'s computer could not save its note of the start on its own '
         'disk, so it did not start the print.',
-        'Ask a mentor to check that the daemon\'s computer\'s disk has space and its '
+        'Ask an administrator to check that the daemon\'s computer\'s disk has space and its '
         'printer delivery folder can be written, then send the print again.', True,
         'starting'),
     'delivery.printer_error_at_start': Code(
@@ -180,11 +191,11 @@ CODES = {
         'again.', True, 'starting'),
     'delivery.download_failed': Code(
         'The daemon\'s computer could not fetch the sliced file.',
-        'Send the print again, and ask a mentor to check the daemon\'s computer\'s network '
+        'Send the print again, and ask an administrator to check the daemon\'s computer\'s network '
         'if it fails twice.', True, 'downloading'),
     'delivery.download_corrupt': Code(
         'The sliced file arrived damaged at the daemon\'s computer.',
-        'Send the print again, and ask a mentor to check the daemon\'s computer\'s network '
+        'Send the print again, and ask an administrator to check the daemon\'s computer\'s network '
         'if it fails twice.', True, 'downloading'),
     'delivery.upload_failed': Code(
         'The file could not be sent to the printer.',
@@ -205,7 +216,7 @@ CODES = {
         'this one again.', False, 'starting'),
     'delivery.job_failed': Code(
         'The daemon\'s computer could not pass the print on to the printer.',
-        'Send the print again, and ask a mentor to check the daemon\'s computer if it fails '
+        'Send the print again, and ask an administrator to check the daemon\'s computer if it fails '
         'twice.', True),
     # -- a print that started -----------------------------------------------------------
     'delivery.print_failed': Code(
@@ -385,7 +396,7 @@ def report_for_code(code, *, detail='', **fields):
     report = {
         'code': code,
         'message': fill(definition.message, values),
-        'remedy': definition.remedy,
+        'remedy': fill(definition.remedy, values),
         'retryable': definition.retryable,
         # Cut before the redaction runs, so a huge text costs nothing; cut again after.
         'detail': capped(redact(detail[:MAX_DETAIL_CHARS * 2])),

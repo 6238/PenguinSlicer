@@ -28,7 +28,7 @@ from werkzeug.exceptions import HTTPException
 
 from . import deliveries as dl
 from . import relay as relay_module
-from .caller import SlicedFile, Team
+from .caller import CallerFile, Team
 from .errors import (MAX_DETAIL_CHARS, error_report, exception_text, reason_text,
                      report_for_code)
 from .limits import Limit, RateLimiter
@@ -37,7 +37,7 @@ from .sliced_files import SlicedFileStore
 # A sliced file older than this is refused with "slice again". In the application the relay
 # was ported from, the file was deleted an hour after it was made, and forty minutes keeps
 # both job deadlines (3 min to pick up, 15 to confirm) clear of that deletion. Applied only
-# when the caller says when the file was made (SlicedFile.sliced_at).
+# when the caller says when the file was made (CallerFile.sliced_at).
 SLICE_MAX_AGE_SECONDS = 40 * 60
 
 STATUS_LIMIT = Limit(120, 60.0)        # ten open status lines per team, polling every 5 s
@@ -181,16 +181,16 @@ def register_routes(app, ctx):
         """The caller's answer, or a TypeError naming what is wrong with it."""
         if value is None:
             return None
-        if not isinstance(value, SlicedFile):
+        if not isinstance(value, CallerFile):
             raise TypeError(f'find_sliced_file returned {type(value).__name__}, '
-                            'not a SlicedFile')
+                            'not a CallerFile')
         if not isinstance(value.filename, str) or not value.filename:
-            raise TypeError('find_sliced_file returned a SlicedFile with no filename')
+            raise TypeError('find_sliced_file returned a CallerFile with no filename')
         if value.path is not None and not isinstance(value.path, (str, os.PathLike)):
-            raise TypeError(f'SlicedFile.path is {type(value.path).__name__}')
+            raise TypeError(f'CallerFile.path is {type(value.path).__name__}')
         if value.sliced_at is not None and (isinstance(value.sliced_at, bool)
                                             or not isinstance(value.sliced_at, numbers.Real)):
-            raise TypeError(f'SlicedFile.sliced_at is {type(value.sliced_at).__name__}, '
+            raise TypeError(f'CallerFile.sliced_at is {type(value.sliced_at).__name__}, '
                             'not a number')
         return value
 

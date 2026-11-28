@@ -12,7 +12,7 @@ import threading
 
 import pytest
 
-from penguin_delivery_relay import SlicedFile, Team, relay_of
+from penguin_delivery_relay import CallerFile, Team, relay_of
 from penguin_delivery_relay import relay as relay_module
 from penguin_delivery_relay import routes
 
@@ -141,8 +141,7 @@ class TestJobsRoute:
                                  'ValueError: a list where a mapping belongs')
         report = body['error_report']
         assert report['code'] == 'delivery.identity_unreadable'
-        assert report['message'] == ('The printer service could not read which team sent '
-                                     'this print.')
+        assert report['message'] == 'The printer service could not read who sent this print.'
         assert report['remedy'] == 'Sign in again, then send the print once more.'
         assert report['detail'] == body['error']
         assert 'need_verification' not in body
@@ -206,7 +205,7 @@ class TestJobsRoute:
             def readinto(self, buffer):
                 raise OSError('disk went away')
 
-        caller.files['tok'] = SlicedFile(filename='s.gcode.3mf', stream=Broken())
+        caller.files['tok'] = CallerFile(filename='s.gcode.3mf', stream=Broken())
         resp = send(client)
         assert resp.status_code == 500
         report = resp.get_json()['error_report']
@@ -221,7 +220,7 @@ class TestJobsRoute:
                                                               tmp_path):
         """Not accepted and failed seconds later as job_failed, whose remedy "send again"
         could not help: refused now, with "slice again"."""
-        caller.files['tok'] = SlicedFile(filename='s.gcode.3mf',
+        caller.files['tok'] = CallerFile(filename='s.gcode.3mf',
                                          path=str(tmp_path / 'never-written.gcode.3mf'))
         resp = send(client)
         assert resp.status_code == 404
@@ -235,7 +234,7 @@ class TestJobsRoute:
         """Every request ends with housekeeping, which drops held files whose job the relay
         does not hold. A status poll landing after the file is held and before the job is
         claimed must not drop this send's file."""
-        caller.files['tok'] = SlicedFile(filename='s.gcode.3mf', stream=io.BytesIO(b'3mf'))
+        caller.files['tok'] = CallerFile(filename='s.gcode.3mf', stream=io.BytesIO(b'3mf'))
         ctx = relay_of(app)
         real_claim = ctx.relay.claim_job
         polled = []
@@ -254,7 +253,7 @@ class TestJobsRoute:
         assert resp.data == b'3mf'
 
     def test_a_claim_that_raises_leaves_no_file_behind(self, client, caller, app, tmp_path):
-        caller.files['tok'] = SlicedFile(filename='s.gcode.3mf', stream=io.BytesIO(b'3mf'))
+        caller.files['tok'] = CallerFile(filename='s.gcode.3mf', stream=io.BytesIO(b'3mf'))
         ctx = relay_of(app)
 
         def broken_claim(*args, **kwargs):
@@ -310,7 +309,7 @@ class TestJobsRoute:
     def test_a_refused_send_of_a_stream_leaves_no_copy_behind(self, client, caller, relay,
                                                               tmp_path):
         relay.store_status(CODE, running('other.gcode.3mf'))       # busy
-        caller.files['tok'] = SlicedFile(filename='s.gcode.3mf', stream=io.BytesIO(b'3mf'))
+        caller.files['tok'] = CallerFile(filename='s.gcode.3mf', stream=io.BytesIO(b'3mf'))
         assert send(client).status_code == 409
         assert list((tmp_path / 'spool').iterdir()) == []
 
@@ -321,7 +320,7 @@ class TestJobsRoute:
         that fails before it breaks the barrier instead of leaving the others waiting."""
         contents = {f'tok{n}': f'sliced file {n}'.encode() for n in range(8)}
         for token, content in contents.items():
-            caller.files[token] = SlicedFile(filename='s.gcode.3mf',
+            caller.files[token] = CallerFile(filename='s.gcode.3mf',
                                              stream=io.BytesIO(content))
         barrier = threading.Barrier(8, timeout=30)
         answers = []
@@ -375,14 +374,14 @@ class TestDownloadRoute:
         assert 'sample_part.gcode.3mf' in resp.headers['Content-Disposition']
 
     def test_a_stream_is_copied_once_and_served(self, client, caller, relay):
-        caller.files['tok'] = SlicedFile(filename='s.gcode.3mf',
+        caller.files['tok'] = CallerFile(filename='s.gcode.3mf',
                                        stream=io.BytesIO(b'streamed bytes'))
         job = self.handed_out_job(client, relay)
         assert client.get(job['download_path']).data == b'streamed bytes'
 
     def test_after_the_ack_the_download_is_gone_and_the_copy_deleted(
             self, client, caller, relay, auth, tmp_path):
-        caller.files['tok'] = SlicedFile(filename='s.gcode.3mf', stream=io.BytesIO(b'3mf'))
+        caller.files['tok'] = CallerFile(filename='s.gcode.3mf', stream=io.BytesIO(b'3mf'))
         job = self.handed_out_job(client, relay)
         assert len(list((tmp_path / 'spool').iterdir())) == 1
         client.post(f"/printer/daemon/jobs/{job['id']}/ack", json={'ok': True},
