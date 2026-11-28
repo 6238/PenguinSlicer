@@ -97,6 +97,52 @@ test('refresh asks at once, and once only while an ask is under way', async () =
   assert.equal(asks(server), 5, 'asked again once the held answer arrived');
 });
 
+test('refresh resolves once the answer asked for is shown, also when it waited for an ask under way', async () => {
+  const { clock, server, store, status } = setUp();
+  server.setPrinter(file('printer-free.json'));
+  status.start();
+  await clock.advance(0);
+  server.setPrinter(file('printer-printing-yours.json'));
+  const shown = await status.refresh();
+  assert.equal(shown.printer.state, 'printing');
+  assert.equal(store.get().printerStatus, shown);
+  // an ask under way: the refresh is the ask after it, which sees what came after the press
+  server.script('GET', '/api/printer', steps.hold());
+  status.refresh();
+  await clock.advance(0);
+  let told = null;
+  status.refresh().then((s) => { told = s; });
+  server.setPrinter(file('printer-paired.json'));
+  server.made('GET', '/api/printer')[2].held.release();
+  await clock.advance(0);
+  await clock.advance(0);
+  assert.equal(asks(server), 4);
+  assert.equal(told.printer.state, 'not_heard_from');
+});
+
+test('refresh before the page has opened, or against a front server of phase 2, resolves with what is shown', async () => {
+  const { clock, server, store, status } = setUp();
+  assert.equal(await status.refresh(), null);
+  server.script('GET', '/api/printer', steps.report(errorReport('front.no_such_request')));
+  status.start();
+  await clock.advance(0);
+  assert.equal((await status.refresh()).offered, false);
+  assert.equal(asks(server), 1);
+  assert.equal(store.get().printerStatus.offered, false);
+});
+
+test('show puts the printer of a pairing\'s or an unpairing\'s answer on the icon at once', async () => {
+  const { clock, server, store, status } = setUp();
+  status.start();
+  await clock.advance(0);
+  await clock.advance(3000);
+  status.show(printerOf('printer-paired.json'));
+  assert.deepEqual(store.get().printerStatus, { offered: true, printer: printerOf('printer-paired.json'), answeredAt: clock.now() });
+  status.show({ state: 'asleep' });
+  assert.equal(store.get().printerStatus.printer.state, 'not_heard_from', 'a printer the page cannot show changes nothing');
+  assert.equal(asks(server), 1);
+});
+
 test('a change of the current group forgets the printer shown and asks at once', async () => {
   const { clock, server, store, status } = setUp();
   server.setPrinter(file('printer-free.json'));
