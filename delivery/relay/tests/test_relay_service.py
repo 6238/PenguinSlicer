@@ -726,6 +726,31 @@ def test_an_old_daemon_reads_outdated_and_one_naming_no_version_unknown(bench):
                                                                     'outdated': True}
 
 
+def test_a_daemon_silent_since_before_a_restart_is_offline_at_least_as_the_example(bench):
+    bench.paired()
+    bench.clock.advance(30)
+    after = bench.restarted()
+    after.relay._started_at = after.clock.now()
+    after.clock.advance(119)
+    assert after.relay.printer(ALEX).body['printer']['state'] == 'not_heard_from'
+    after.clock.advance(61)
+    assert after.relay.printer(ALEX) == Answer(
+        200, example('wizard-front/printer-offline-at-least.json'), {})
+
+
+def test_a_silence_recorded_before_a_restart_is_counted_from_its_time(bench):
+    bench.paired()
+    record = bench.paired_record()
+    record['silent_since'] = '2026-11-28T18:10:00Z'
+    bench.store.records[f'printer/paired/{GROUP}.json'] = rec.encode(record)
+    after = bench.restarted()
+    after.relay._started_at = after.clock.now()
+    after.clock.advance(121)
+    printer = after.relay.printer(ALEX).body['printer']
+    assert (printer['state'], printer['silent_for_s'], printer['silent_at_least']) == (
+        'offline', 150 + 121, False)
+
+
 # -- following by subscription ----------------------------------------------------------
 
 def test_a_subscription_gets_each_new_report_in_order_then_closes_on_the_final(bench):
@@ -776,6 +801,27 @@ def test_a_stop_calls_every_listener_with_none_and_no_more(bench):
     assert bench.sync().status_code == 200
 
 
+def test_a_subscription_after_the_stop_is_told_none_at_once(bench):
+    bench.paired()
+    job = bench.send()
+    bench.relay.stop()
+    heard = []
+    subscription = bench.relay.subscribe(ALEX, job, heard.append)
+    assert subscription.first['job'] == job
+    assert heard == [None] and subscription.closed
+
+
+def test_a_listener_that_cannot_be_given_sliced_file_kept_is_told_none(bench):
+    bench.paired()
+    job = bench.printing()
+    heard = []
+    bench.relay.subscribe(ALEX, job, heard.append)
+    bench.files.failing = True
+    bench.finish(job)
+    assert heard[-1] is None
+    assert bench.log.events('listener_closed')
+
+
 def test_a_closed_subscription_hears_nothing(bench):
     bench.paired()
     job = bench.send()
@@ -813,6 +859,54 @@ def test_the_gates_yes_is_written_before_it_is_given(bench):
     record = bench.record(job)
     assert record['start_allowed_to'] == bench.instance
     assert record['start_allowed_at'] == '2026-11-28T18:12:30Z'
+
+
+def test_of_two_front_server_processes_at_the_gate_only_one_gives_the_yes(bench):
+    bench.paired()
+    job = bench.collected()
+    other = bench.restarted()                 # the replacement, while the old one stops
+    other.sync()
+    assert other.start(job, instance='shop-pc-4182-2').get_json()['start'] is True
+    # The old process's memory still says nobody has the yes; its record's marker is old.
+    assert bench.start(job).get_json() == {'start': False, 'outcome': 'refused'}
+    assert bench.record(job)['start_allowed_to'] == 'shop-pc-4182-2'
+
+
+def test_a_cancel_that_meets_a_yes_given_by_another_process_is_being_sent(bench):
+    bench.paired()
+    job = bench.collected()
+    other = bench.restarted()
+    other.sync()
+    other.start(job)
+    answer = bench.relay.cancel(ALEX, job)
+    assert (answer.status, answer.body['code']) == (409, 'delivery.start_being_sent')
+    assert bench.record(job)['cancel_asked_at'] is None
+
+
+def test_a_record_gone_under_a_write_is_store_unavailable(bench):
+    bench.paired()
+    job = bench.collected()
+    other = bench.restarted()
+    other.sync()
+    other.start(job)
+    del bench.store.records[f'printer/deliveries/{GROUP}/{job}.json']
+    with pytest.raises(StoreUnavailable):
+        bench.relay.cancel(ALEX, job)
+
+
+def test_a_pairing_written_by_another_process_at_the_same_moment(bench):
+    bench.offer()
+    other = bench.restarted()
+    other.offer()
+    assert other.relay.pair(SAM, CODE).status == 201
+    # The first process had not read the group's record before the other wrote it.
+    bench.relay._groups.pop(GROUP, None)
+    bench.relay._groups[GROUP] = type(bench.relay._group(OTHER_GROUP))()
+    answer = bench.relay.pair(ALEX, CODE)
+    assert answer.status == 201
+    bench.offer(code='ZZZZ2222', daemon=OTHER_DAEMON)
+    bench.relay._groups[GROUP] = type(bench.relay._group(OTHER_GROUP))()
+    assert bench.relay.pair(ALEX, 'ZZZZ2222').status == 409
 
 
 def test_after_a_restart_a_waiting_job_reaches_the_daemon_from_its_record(bench):
