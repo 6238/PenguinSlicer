@@ -252,6 +252,19 @@ def test_no_log_line_holds_a_code_a_token_or_a_download_address(bench):
         assert secret not in text
 
 
+@pytest.mark.parametrize('group', ['../../etc', 'a/b', 'group with spaces', 'é', 'x' * 300])
+def test_a_group_id_of_any_characters_names_a_record_the_store_takes(bench, group):
+    asker = Asker(ALEX.user_key, ALEX.user_name, group)
+    bench.offer()
+    assert bench.relay.pair(asker, CODE).status == 201
+    names = bench.store.list('printer/paired/')
+    assert len(names) == 1 and '..' not in names[0] and names[0].count('/') == 2
+    assert json.loads(bench.store.records[names[0]])['group'] == group
+    bench.offer()
+    assert bench.relay.read_token(bench.token) == (DAEMON, group)
+    assert bench.sync().status_code == 200
+
+
 # -- unpairing -------------------------------------------------------------------------
 
 def test_unpairing_removes_the_record_and_is_the_example(bench):
