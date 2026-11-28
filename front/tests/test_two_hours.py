@@ -185,6 +185,58 @@ def test_names_the_sweep_does_not_make_are_left_alone(app, bucket, clock):
     assert len(names(bucket)) == 3
 
 
+def test_the_sweep_removes_the_writes_a_stop_abandoned_in_the_state_and_log_buckets(
+        tmp_path, clock, standin):
+    # A front server stopped while it stored a sliced file (or wrote a log file) leaves the
+    # write's temporary file, which no listing shows: part of a user's G-code kept forever.
+    import os
+
+    from penguin_front.buckets import FolderBucket
+    from penguin_front.log import Log
+
+    log_bucket = FolderBucket(tmp_path / "log", clock)
+    log = Log(clock, None, log_bucket)
+    lines = []
+    log.write = lambda event, **fields: lines.append({"event": event, **fields})
+    app = create_app(Settings.from_environ(environ(tmp_path, PENGUIN_SLICE_URL=standin.url)),
+                     clock=clock, log=log)
+    try:
+        state = tmp_path / "state" / "sliced" / USER
+        state.mkdir(parents=True)
+        (tmp_path / "log" / "2026").mkdir(parents=True)
+        left = [(state / ".tmp-0123456789abcdef", 1_000_000),
+                (tmp_path / "log" / "2026" / ".tmp-fedcba9876543210", 300)]
+        for path, size in left:
+            path.write_bytes(b"\0" * size)
+            os.utime(path, (START - sweep.ABANDONED_WRITE_S, START - sweep.ABANDONED_WRITE_S))
+        writing = state / ".tmp-00000000000000aa"  # a write under way now: kept
+        writing.write_bytes(b"x")
+        os.utime(writing, (START, START))
+        sweeper(app).sweep()
+        assert [path.exists() for path, _size in left] == [False, False]
+        assert writing.exists()
+        assert sorted((line["bucket"], line["count"], line["bytes"]) for line in lines
+                      if line["event"] == "abandoned_writes_removed") == [
+            ("log", 1, 300), ("state", 1, 1_000_000)]
+    finally:
+        shut(app)
+
+
+def test_an_abandoned_write_that_cannot_be_removed_is_a_line_and_the_sweep_goes_on(
+        app, bucket, clock, log, monkeypatch):
+    from penguin_front.buckets import BucketUnavailable
+
+    def refuse(_before):
+        raise BucketUnavailable("the state bucket cannot be listed, by the test")
+
+    monkeypatch.setattr(bucket, "remove_abandoned", refuse)
+    write_stored(bucket)
+    at(clock, ENDED + 7200)
+    assert sweeper(app).sweep()["files_expired"] == 1
+    [line] = log.events("abandoned_writes_failed")
+    assert line["bucket"] == "state" and "by the test" in line["why"]
+
+
 def test_a_state_bucket_that_cannot_be_listed_fails_the_sweep_with_a_line(app, bucket, log):
     bucket.refuse_reads = True
     assert sweeper(app).sweep() is None

@@ -275,6 +275,39 @@ def test_the_running_servers_stop_ends_each_pages_progress_stream_before_its_sto
     assert events.index("stream_closed") < events.index("stop") == len(events) - 1
 
 
+@pytest.mark.parametrize("stop_s, bound", [(None, 10), ("4", 4), ("60", 10)])
+def test_the_stop_waits_a_bounded_time_for_sliced_files_being_stored(tmp_path, clock,
+                                                                     monkeypatch, stop_s,
+                                                                     bound):
+    # A sliced file cut short by the stop leaves a temporary file (the sweep removes it); so
+    # the stop first lets a storing under way finish, for at most ten seconds, or the stop's
+    # own bound when that is shorter.
+    from penguin_front.following import Follower
+
+    waited = []
+    monkeypatch.setattr(Follower, "finish_storing",
+                        lambda self, bound_s: waited.append((self._stopping.is_set(), bound_s))
+                        or True)
+    extra = {"PENGUIN_FRONT_STOP_S": stop_s} if stop_s else {}
+    lines, result, _port = run_served(
+        tmp_path, clock, environ(tmp_path, PENGUIN_FRONT_THREADS="2", **extra), lambda port: None)
+    assert result == [0] and waited == [(True, bound)]
+    assert lines[-1]["event"] == "stop"
+
+
+def test_a_stop_that_cut_a_storing_short_says_so_before_its_stop_line(tmp_path, clock,
+                                                                      monkeypatch):
+    from penguin_front.following import Follower
+
+    monkeypatch.setattr(Follower, "finish_storing", lambda self, bound_s: False)
+    lines, result, _port = run_served(
+        tmp_path, clock, environ(tmp_path, PENGUIN_FRONT_THREADS="2"), lambda port: None)
+    events = [line["event"] for line in lines]
+    assert result == [0] and events.index("stop_storing_cut") < events.index("stop")
+    [cut] = [line for line in lines if line["event"] == "stop_storing_cut"]
+    assert cut["bound_s"] == 10
+
+
 def test_the_running_server_collects_at_start_and_gathers_the_slice_services_lines(
         tmp_path, clock, standin, monkeypatch):
     from front_fakes import BACKSTOP_S

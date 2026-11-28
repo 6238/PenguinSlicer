@@ -22,6 +22,11 @@ from .log import Log, line_text, utc_milliseconds
 from .settings import Settings, SettingError
 from .version import version_at
 
+#: The longest a stop waits for the sliced files being stored to be stored (*proposed*), or
+#: the stop's own bound (`PENGUIN_FRONT_STOP_S`) when that is shorter: a 50 MB file takes
+#: under a second from a slice service on the same machine or the same private network.
+FINISH_STORING_S = 10
+
 
 def build(settings, *, clock, stdout):
     """The application and its log, on the folders that stand for the two buckets."""
@@ -74,7 +79,7 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None):
             # writing out of what it gathered always happen; a host that will not wait ends
             # the process outright.
             signals.ignore()
-            _end(follower, ctx, server, log)
+            _end(follower, ctx, server, log, settings)
     return 0
 
 
@@ -95,7 +100,7 @@ def _begin(args, settings, app, log, ctx, server, on_listening):
     (on_listening or _nothing)(server)
 
 
-def _end(follower, ctx, server, log):
+def _end(follower, ctx, server, log, settings):
     """The stop: everything beside the web server ended, the stop line, the log written."""
     # The slice jobs being followed are left to run; a front server started later follows
     # them again. The web server's threads are no longer adjusted, so that a following ending
@@ -106,6 +111,13 @@ def _end(follower, ctx, server, log):
     ctx["collector"].stop()
     ctx["streams"].stop()
     follower.stop()
+    # A sliced file being written now is let finish, for a bounded time: a write cut short
+    # leaves a temporary file (the sweep of the next start removes it) and the slice job to be
+    # collected again. The followings are daemon threads, ended with the process.
+    bound = FINISH_STORING_S if settings.stop_s is None else min(FINISH_STORING_S,
+                                                                  settings.stop_s)
+    if not follower.finish_storing(bound):
+        log.write("stop_storing_cut", bound_s=bound)
     ctx["sweeper"].stop()
     ctx["gatherer"].stop()
     ctx["load_loop"].stop()

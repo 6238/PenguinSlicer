@@ -456,6 +456,80 @@ def test_a_lost_files_record_that_fails_is_written_again(standin, follower, buck
     assert len(log.events("sliced_file_lost")) == 2
 
 
+def test_a_stop_waits_for_a_sliced_file_being_stored_to_be_stored(standin, follower, bucket,
+                                                                  clock):
+    page = start(standin, follower)
+    watch(follower, "j1", page)
+    original, writing, release = bucket.put, Announcer(), []
+
+    def held(name, data, **condition):
+        if name.endswith(".gcode.3mf"):
+            writing.announce()
+            writing.wait_for(lambda: release, "the test letting the write go on")
+        return original(name, data, **condition)
+
+    bucket.put = held
+    assert follower.finish_storing(10) is True  # nothing storing: at once
+    standin.report("j1", done("j1", 2))
+    standin.changes.wait_for(lambda: requests_of(standin, "GET", "/slices/j1/file"),
+                             "the file being fetched")
+    follower.stop()
+    finished = []
+    import threading
+    waiter = threading.Thread(target=lambda: finished.append(follower.finish_storing(10)))
+    waiter.start()
+    clock.wait_for_sleepers(1)
+    assert finished == []
+    release.append(True)
+    writing.announce()
+    waiter.join()
+    assert finished == [True]
+    assert record_of(bucket, "j1")["state"] == "stored"
+
+
+def test_a_stop_waits_no_longer_than_its_bound_for_a_sliced_file_being_stored(
+        standin, follower, bucket, clock):
+    page = start(standin, follower)
+    watch(follower, "j1", page)
+    original, writing, release = bucket.put, Announcer(), []
+
+    def held(name, data, **condition):
+        if name.endswith(".gcode.3mf"):
+            writing.announce()
+            writing.wait_for(lambda: release, "the test letting the write go on")
+        return original(name, data, **condition)
+
+    bucket.put = held
+    standin.report("j1", done("j1", 2))
+    standin.changes.wait_for(lambda: requests_of(standin, "GET", "/slices/j1/file"),
+                             "the file being fetched")
+    follower.stop()
+    finished = []
+    import threading
+    waiter = threading.Thread(target=lambda: finished.append(follower.finish_storing(10)))
+    waiter.start()
+    clock.wait_for_sleepers(1)
+    clock.advance(10)
+    waiter.join()
+    assert finished == [False]
+    release.append(True)
+    writing.announce()
+
+
+def test_a_following_that_ended_keeps_no_thread(standin, follower):
+    # One entry for every slice job ever followed would grow for the life of the process.
+    threads = []
+    for job in ("j1", "j2"):
+        page = start(standin, follower, job=job)
+        threads.extend(follower._threads)
+        watch(follower, job, page)
+        standin.report(job, dict(running(job, 2), state="failed", error={"code": "x"}))
+        page.wait(lambda p: p.closed, f"{job}'s following ending")
+    for thread in threads:
+        thread.join()  # each lets itself go before it ends
+    assert len(set(threads)) == 2 and not follower._threads
+
+
 def test_the_slice_services_end_time_given_while_followed_and_not_stored_is_the_one_kept(
         standin, follower, bucket, clock):
     # A page asked about a done slice job before the collector at start reached it: the
@@ -650,6 +724,23 @@ def test_a_too_large_files_record_that_fails_is_written_again(app, standin, buck
     [delete] = requests_of(standin, "DELETE", "/slices/j1/file")
     assert [seen for name, seen in bucket.writes] == [delete]
     assert record_of(bucket, "j1")["state"] == "failed"
+
+
+def test_a_too_large_files_delete_that_fails_is_sent_again_without_writing_the_record_again(
+        app, standin, bucket, clock):
+    follower = limited(app, 10)
+    page = start(standin, follower)
+    watch(follower, "j1", page)
+    standin.answer_next("DELETE", "/slices/j1/file", 503,
+                        {"code": "slice.unexpected", "message": "m", "remedy": "r",
+                         "retryable": True, "detail": "d"})
+    standin.report("j1", done("j1", 2))
+    clock.next_wait()
+    clock.advance(1)
+    page.wait(lambda p: p.closed, "the following ending")
+    assert page.reports[-1]["error"]["code"] == "front.sliced_file_too_large"
+    assert len(requests_of(standin, "DELETE", "/slices/j1/file")) == 2
+    assert [name for name, _seen in bucket.writes] == [sliced.record_name(USER, "j1")]
 
 
 def test_a_too_large_files_record_already_written_is_its_final_report(standin, follower,

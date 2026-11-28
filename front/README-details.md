@@ -1495,6 +1495,17 @@ clock):
 - The running server starts the sweep (`server.serve`): once at start, so a file that fell
   due while the front server was down goes at once, then every `SWEEP_INTERVAL_S`. An
   application built for a test sweeps only when the test calls `sweep()`.
+- **Abandoned writes.** Each sweep, the one at start included, first removes from the
+  state bucket and the log bucket (`remove_abandoned`, [the bucket
+  interface](#the-bucket-interface)) the writes abandoned `ABANDONED_WRITE_S` (600 s,
+  *proposed*: far longer than writing a 50 MB file takes, short beside the two hours) ago or
+  more: a front server stopped or killed while it stored a sliced file leaves part of it in
+  a temporary file no listing shows, which would otherwise stay for ever. The lines:
+  `abandoned_writes_removed` (`bucket` `state` or `log`, `count`, `bytes`, the first twenty
+  `names`), and `abandoned_writes_failed` (`bucket`, `why`) when a bucket cannot be walked;
+  the sweep goes on. So a part of a sliced file cut short is gone within twenty minutes of
+  the next start. The stop also lets a storing under way finish first, for a bounded time
+  ([Stopping](#stopping)).
 - A slice job the front server follows is left alone, since its storing may be under way;
   so is a record this front server cannot read (a newer format, no format, not a JSON
   object), with its `record_unreadable` line at every sweep, and any name it does not
@@ -1730,6 +1741,7 @@ settings `PENGUIN_STATE_DIR` and `PENGUIN_LOG_DIR`; the R2 form's under
 | `delete(name)` | Remove a file; one already gone is not an error |
 | `copy_onto_itself(name)` | Give the file a new store time, its contents unchanged |
 | `list(prefix)` | Every file whose name starts with `prefix`, sorted by name, each an `Entry` of `name`, `size` and `stored_at` |
+| `remove_abandoned(before)` | Remove what writes abandoned at or before that moment left behind, giving each one's name and size: the folder form's temporary files, by their modification time (a process ended in the middle of a write leaves one, which no listing shows); the R2 form's will be its unfinished multipart uploads (phase 3, to be checked when it is built, as is whether a bucket lifecycle rule does it instead) |
 
 A file not there is `NotFound`; a conditional write whose condition does not hold is
 `ConditionFailed` and writes nothing; a store that cannot be read or written is
@@ -1780,7 +1792,8 @@ damaged, or a hand-written document is overwritten, nothing restores them (accep
   because the file exists; eight writers racing on one marker leave one winner; delete;
   copy onto itself, which gives a new store time; a listing under a prefix; a stream larger
   than the tests' memory chunk; a stream that fails halfway leaves the old file; every name
-  of the wrong form refused; a store that cannot be written or read is unavailable.
+  of the wrong form refused; a store that cannot be written or read is unavailable; an
+  abandoned write older than the moment given is removed and a newer one kept.
 - Every record the front server writes carries a format number; a record of the previous
   format is read; a record of a format newer than the front server's is refused and logged
   (built: `tests/test_records.py`).
@@ -2165,7 +2178,11 @@ repeated submission is answered with the first attempt's slice job. For a repeat
 
 Guide: [Restarts and deploys](README.md#restarts-and-deploys). Phase 3. Built in phase 2:
 when the running server's serving ends, it ends every page's progress stream
-(`stream_closed` `why` `stopping`), then stops following, stops the sweep and the
+(`stream_closed` `why` `stopping`), then stops following and lets each sliced file being
+stored at that moment be stored, waiting for at most `FINISH_STORING_S` (10 s, *proposed*;
+the stop's own bound `PENGUIN_FRONT_STOP_S` when that is shorter; past it the line
+`stop_storing_cut` (`bound_s`), and what was cut short is removed by a later sweep, as
+[Two hours](#two-hours-the-sweep-and-the-backstop) says), then stops the sweep and the
 once-a-minute line, and writes the `stop` line and what the log has gathered; it does not
 yet let downloads in progress finish. A stream that sees its following's end and the stop
 together is closed `why` `stopping`. Tested in `tests/test_server.py`: a page's stream open

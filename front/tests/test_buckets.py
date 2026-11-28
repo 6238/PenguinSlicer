@@ -221,6 +221,32 @@ def test_a_listing_never_shows_a_temporary_file_or_folder(bucket, tmp_path):
     assert [e.name for e in bucket.list("")] == ["d/a"]
 
 
+def test_an_abandoned_write_is_removed_once_older_than_the_moment_given(bucket, tmp_path,
+                                                                        clock):
+    # A process ended in the middle of a write (a stop, a kill) leaves its temporary file;
+    # no listing shows it, so only this removes it.
+    bucket.put("sliced/u/j1.json", b"{}")
+    folder = tmp_path / "bucket" / "sliced" / "u"
+    old, new = folder / ".tmp-0123456789abcdef", folder / ".tmp-fedcba9876543210"
+    old.write_bytes(b"x" * 1000)
+    new.write_bytes(b"y" * 10)
+    now = clock.now()
+    os.utime(old, (now - 601, now - 601))
+    os.utime(new, (now - 599, now - 599))
+    (tmp_path / "bucket" / ".hidden-folder").mkdir()
+    (tmp_path / "bucket" / ".hidden-folder" / ".tmp-in-a-hidden-folder").write_bytes(b"z")
+    removed = bucket.remove_abandoned(now - 600)
+    assert removed == [("sliced/u/.tmp-0123456789abcdef", 1000)]
+    assert not old.exists() and new.exists()
+    assert [e.name for e in bucket.list("")] == ["sliced/u/j1.json"]
+    assert bucket.remove_abandoned(now - 600) == []
+
+
+def test_removing_abandoned_writes_of_an_empty_or_missing_bucket_removes_nothing(tmp_path,
+                                                                                 clock):
+    assert FolderBucket(tmp_path / "none", clock).remove_abandoned(clock.now()) == []
+
+
 def test_a_stream_larger_than_the_memory_chunk_passes_in_pieces(bucket):
     pieces = [bytes([n]) * CHUNK for n in range(5)] + [b"tail"]
     bucket.put("sliced/u/j1.gcode.3mf", iter(pieces))
@@ -278,7 +304,8 @@ def test_a_bucket_that_cannot_be_written_is_unavailable(tmp_path, clock):
     broken = FolderBucket(blocker, clock)
     for attempt in (lambda: broken.put("a", b"x"), lambda: broken.get("a"),
                     lambda: broken.list(""), lambda: broken.delete("a"),
-                    lambda: broken.copy_onto_itself("a")):
+                    lambda: broken.copy_onto_itself("a"),
+                    lambda: broken.remove_abandoned(clock.now())):
         with pytest.raises(BucketUnavailable):
             attempt()
 
@@ -296,5 +323,7 @@ def test_a_folder_that_cannot_be_read_is_unavailable(tmp_path, clock):
             bucket.list("d/")
         with pytest.raises(BucketUnavailable):
             bucket.delete("d/a")
+        with pytest.raises(BucketUnavailable):
+            bucket.remove_abandoned(clock.now())
     finally:
         (tmp_path / "b" / "d").chmod(0o755)

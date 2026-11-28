@@ -134,8 +134,14 @@ class Follower:
         self._max_file_bytes = max_file_bytes
         self._lock = threading.Lock()
         self._jobs = {}
-        self._threads = []
+        #: The followings' threads still running: each removes itself as it ends, so the set
+        #: does not grow for the life of the process.
+        self._threads = set()
         self._stopping = threading.Event()
+        #: The followings storing a sliced file now, and an event set while there are none.
+        self._storing = 0
+        self._none_storing = threading.Event()
+        self._none_storing.set()
         #: Told the number of slice jobs followed whenever it changes, so that the web
         #: server can count the followings' threads among its own (`server.serve`).
         self.on_count = None
@@ -162,7 +168,7 @@ class Follower:
             self._jobs[job] = followed
             thread = threading.Thread(target=self._run, args=(followed,),
                                       name=f"follow-{job}", daemon=True)
-            self._threads.append(thread)
+            self._threads.add(thread)
         thread.start()
         self._count_changed()
         return True
@@ -256,6 +262,23 @@ class Follower:
         self._stopping.set()
         self._clock.wake()
 
+    def finish_storing(self, bound_s):
+        """After `stop`: wait, for at most `bound_s` on the front server's clock, until no
+        following is storing a sliced file, so that a stop seldom cuts a write of the state
+        bucket short (the sweep removes what one leaves). Gives whether none is."""
+        if self._none_storing.is_set():
+            return True
+        return self._clock.sleep(bound_s, self._none_storing)
+
+    def _storing_changed(self, by):
+        with self._lock:
+            self._storing += by
+            if self._storing == 0:
+                self._none_storing.set()
+            else:
+                self._none_storing.clear()
+        self._clock.wake()
+
     def join(self):
         """Wait for every following's thread to end (after `stop`)."""
         with self._lock:
@@ -292,6 +315,8 @@ class Follower:
                     return
         finally:
             self._close(followed)
+            with self._lock:
+                self._threads.discard(threading.current_thread())
 
     def _read_stream(self, followed, waits):
         """Read the slice job's progress stream once; True when the following has ended."""
@@ -341,11 +366,10 @@ class Follower:
             # later ask answer it unknown, so the page slices again, and is written before
             # the pages' streams close; a write that fails is tried again from the start.
             self._line("sliced_file_lost", followed, detail=f"{what}: answered {status} {code}")
-            fields = {"lost_at": sliced.utc(self._clock.now())}
-            ended_at = self._ended_at(followed)
-            if ended_at is not None:
-                fields["slice_ended_at"] = ended_at
-            self._write(followed, "lost", fields)
+            # Only the storing of a `done` asks for the summary or the file, so the moment the
+            # slice ended is known.
+            self._write(followed, "lost", {"lost_at": sliced.utc(self._clock.now()),
+                                           "slice_ended_at": self._ended_at(followed)})
             raise _Ended()
         raise _Again(what, f"answered {status} {code or 'with no report of the slice service'}")
 
@@ -357,16 +381,20 @@ class Follower:
                 followed.ended_at = sliced.utc(self._clock.now())
         storing = _Storing(done)
         waits = _Waits()
-        while True:
-            try:
-                self._store_steps(followed, storing)
-                return
-            except _Again as again:
-                wait = waits.take()
-                self._line("sliced_file_retry", followed, step=again.step, why=again.why,
-                           wait_s=wait)
-                if self._sleep(wait):
+        self._storing_changed(+1)
+        try:
+            while True:
+                try:
+                    self._store_steps(followed, storing)
                     return
+                except _Again as again:
+                    wait = waits.take()
+                    self._line("sliced_file_retry", followed, step=again.step, why=again.why,
+                               wait_s=wait)
+                    if self._sleep(wait):
+                        return
+        finally:
+            self._storing_changed(-1)
 
     def _store_steps(self, followed, storing):
         """Each step not yet done, in order; `_Again` from the step that failed."""

@@ -12,7 +12,10 @@ Two forms give the same operations: R2, hosted (phase 3), and a folder, on one m
   otherwise `ConditionFailed`, and nothing is written;
 - `delete(name)`: remove a file; a file already gone is not an error;
 - `copy_onto_itself(name)`: give the file a new store time, keeping its contents;
-- `list(prefix)`: every file whose name starts with `prefix`, by name.
+- `list(prefix)`: every file whose name starts with `prefix`, by name;
+- `remove_abandoned(before)`: remove what writes abandoned before that moment left (the
+  folder form's temporary files; the R2 form's will be its unfinished multipart uploads,
+  phase 3), giving each one's name and size.
 
 A file's **marker** changes whenever its contents change. Reads and writes pass in pieces of
 at most `chunk_bytes`, so a sliced file is never held whole in memory. A file that is not
@@ -254,6 +257,34 @@ class FolderBucket:
         except OSError as exc:
             raise BucketUnavailable(f"listing {prefix!r}: {exc}") from None
         return sorted(entries, key=lambda e: e.name)
+
+    def remove_abandoned(self, before):
+        """Remove the temporary files of writes abandoned at or before `before` (seconds
+        since the epoch, by their modification time): a process ended in the middle of a
+        write leaves one, which no listing shows. Gives [(name, size)] of those removed.
+        Files of hidden folders and files of other names are left alone."""
+        removed = []
+        self._check_root()
+        try:
+            for folder, folders, files in os.walk(self.root, onerror=_raise):
+                folders[:] = [f for f in folders if not f.startswith(".")]
+                for file in files:
+                    if not file.startswith(TEMPORARY):
+                        continue
+                    path = Path(folder, file)
+                    try:
+                        info = path.stat()
+                        if info.st_mtime_ns / 1e9 > before:
+                            continue
+                        path.unlink()
+                    except FileNotFoundError:  # pragma: no cover - a write's rename between
+                        continue  # the listing of the folder and this file's turn
+                    removed.append((path.relative_to(self.root).as_posix(), info.st_size))
+        except FileNotFoundError:
+            return removed  # no folder yet: nothing was ever written
+        except OSError as exc:
+            raise BucketUnavailable(f"removing abandoned writes: {exc}") from None
+        return sorted(removed)
 
 
 def _raise(error):
