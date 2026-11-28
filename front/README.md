@@ -863,14 +863,20 @@ from starting twice across a restart.
 file, the front server reads it from the state bucket, where it is kept under the rule
 above.
 
-**A repeated send must be harmless, and how is open.** A page retries a request whose
-answer it did not receive, so a send can arrive twice from the same user with the same
-sliced file while its delivery job is still live. Printer delivery as built refuses the
-repeat, which shows the user an error for a send that worked. What the repeat is
-answered with is an open item of printer delivery's, to be settled for phase 5. The
-recommendation there is to answer it with that same delivery job, so that it starts no
-second print and is not refused on the grounds that the printer is now busy
+**A repeated send must be harmless.** A page retries a request whose answer it did not
+receive, so a send can arrive twice from the same user with the same sliced file while its
+delivery job is still live. Phase 5 builds printer delivery's recommendation: the repeat is
+answered with that same delivery job, so that it starts no second print and is not refused
+on the grounds that the printer is now busy. Printer delivery's guide keeps the item open
+for the owner to rule on
 ([printer delivery's guide](../delivery/README.md#a-send-repeated-while-its-delivery-job-is-live)).
+
+**It writes the plate's one-line description,** which other users of the group read while
+the plate prints, from the plate configuration at the moment it is submitted, and hands it
+to the relay with the send, so that no panel shows text a page made up. That is the
+recommendation of an item still open for the owner
+([The one-line description of a plate](#the-one-line-description-of-a-plate)), and what
+phase 5 builds.
 
 **It spends a thread on each idle daemon.** A daemon's regular request to the relay is
 the **sync**. While a printer is idle the relay holds its answer to the daemon's sync
@@ -882,16 +888,13 @@ threads; see [The limits that matter](#the-limits-that-matter).
 requests carry a token the relay issued and checks, and a daemon not yet paired offers
 its pairing code with neither.
 
-The front server also holds the relay's secret key, answers the held syncs when
-stopping, and gathers the relay's log lines with its own. The relay's own mechanisms
-are in [printer delivery's guide](../delivery/README.md): the held wait, the limits on
-offers and on wrong pairing codes, and the note it makes in the paired-printer record
-when a daemon goes offline (no sync from it for two minutes), which is the time of that
-daemon's last sync, written once.
-
-Who writes the one-line description of a plate that other users of the group read while
-it prints is still open; see
-[The one-line description of a plate](#the-one-line-description-of-a-plate).
+The front server also holds the relay's secret key, tells the relay to answer its held
+syncs when stopping, and writes the relay's log lines and what the daemons report about
+themselves with its own. The relay's own mechanisms are in
+[printer delivery's guide](../delivery/README.md): the held wait, every limit on how fast
+one user or one daemon may ask it anything, which the relay counts itself, and the note it
+makes in the paired-printer record when a daemon goes offline (no sync from it for two
+minutes), which is the time of that daemon's last sync, written once.
 
 ## Restarts and deploys
 
@@ -1586,10 +1589,10 @@ before anything is built.
 **Phase 5: the real printer.** The relay joins the front server's process. The front
 server gives it who is asking, the place for its records and the sliced file; applies
 the second half of the sliced file's rule (two hours after the last print, and storing
-afresh at each send); serves progress streams for prints; holds the relay's secret key;
-lets the daemons' requests in; applies the limits on how fast one user or one daemon
-may send the relay requests; answers the held syncs when stopping; and gathers the
-relay's log lines and what the daemons report about themselves.
+afresh at each send); writes each plate's one-line description; serves progress streams
+for prints; holds the relay's secret key; lets the daemons' requests in; tells the relay
+to answer its held syncs when stopping; and writes the relay's log lines and what the
+daemons report about themselves.
 
 In no phase: the configuration's edit screens, permissions inside a group, more than
 one printer for a group, the different kind of server for many connections, something

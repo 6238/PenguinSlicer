@@ -85,8 +85,10 @@ relay.stop()                      # when the front server is asked to stop
   current one that signs every new token and the previous one that is still accepted for a
   week after a replacement ([the architecture](../docs/architecture.md#security)). The front
   server reads them from its secrets (`PENGUIN_RELAY_SECRET_KEY`, and
-  `PENGUIN_RELAY_PREVIOUS_SECRET_KEY` when set, each 64 hexadecimal digits, decoded to 32
-  bytes) and never writes them anywhere.
+  `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` when set, each 64 hexadecimal digits, decoded to 32
+  bytes) and never writes them anywhere. With the development identity on and no key given,
+  the front server makes a current key at start, as it does its cookie key; a restart then
+  makes every daemon's token fail, which on one machine is accepted.
 
 ## What the front server supplies
 
