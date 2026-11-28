@@ -1080,6 +1080,25 @@ def test_offers_past_ten_from_one_address_are_refused_while_others_pass(bench):
     assert other.status_code == 404
 
 
+# -- the words ---------------------------------------------------------------------------
+
+def test_no_sentence_a_page_can_meet_uses_the_old_words():
+    from penguin_delivery_relay import deliveries, errors
+    texts = [code.message for code in errors.CODES.values()]
+    texts += [code.remedy for code in errors.CODES.values()]
+    texts += list(deliveries.STAGE_LABELS.values())
+    for text in texts:
+        for word in ('student', 'mentor', 'team'):
+            assert word not in text.lower(), text
+
+
+def test_the_stage_labels_are_the_contracts():
+    from penguin_delivery_relay import deliveries
+    assert deliveries.STAGE_LABELS['waiting_for_daemon'] == (
+        'Waiting for the computer beside the printer')
+    assert deliveries.STAGE_LABELS['downloading'] == 'Fetching the file'
+
+
 # -- the log ---------------------------------------------------------------------------
 
 def test_the_line_that_ends_a_delivery_job_carries_its_figures(bench):

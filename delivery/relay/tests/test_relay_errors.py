@@ -73,7 +73,7 @@ def test_identity_unreadable(client, caller, tmp_path):
     caller.identify_error = RuntimeError('the cookie is from another key')
     report = refused_send(client, caller, tmp_path)
     assert report['code'] == 'delivery.identity_unreadable'
-    assert report['message'] == 'The printer service could not read which team sent this print.'
+    assert report['message'] == 'The printer service could not read who sent this print.'
     assert report['detail'] == ('Could not read who is asking: '
                                 'RuntimeError: the cookie is from another key')
     assert report['retryable'] is False

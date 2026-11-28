@@ -783,6 +783,14 @@ finished and drops it, and because the start gate's "yes, once" must not be forg
 
 ### In phase 5: records in a store the front server supplies
 
+**Built, not yet run by the front server.** The relay of phase 5 exists as the object the
+front server is to run inside its own process, with everything below written to and read
+back from the store it is given, and with an answer for each of the page's printer
+requests in the very shape the page's contract gives. It is tested on a store in memory
+and on a folder, never yet inside the front server, which joins it in a later piece of
+phase 5. The relay as built before phase 5, with everything in memory, still runs beside
+it for trying printer delivery by hand on one machine.
+
 The relay does not choose where its records live. Its caller hands it a store: hosted,
 the state bucket (an object store at Cloudflare R2, which the front server alone can
 write); on one machine, a folder. The relay stays ignorant of buckets and credentials,
@@ -804,7 +812,25 @@ and can be tested with a store that is a plain folder or a fake.
 The record is written only when one of these changes, a handful of writes for each
 delivery job. Whether it also holds the times at which the delivery job was sent and
 collected, so that its deadlines run on across a restart, is undecided
-([A delivery job's deadlines across a restart](#a-delivery-jobs-deadlines-across-a-restart)).
+([A delivery job's deadlines across a restart](#a-delivery-jobs-deadlines-across-a-restart));
+what is built meanwhile is that recommendation: it holds them, and the three minutes to be
+collected and the fifteen to the start count from them across a restart.
+
+Each moment is written before the request that brought it is answered. The yes of the
+start gate and a cancel are written before anything else happens, so that a store that
+cannot be written gives no yes and cancels nothing; a send whose record cannot be written
+sends nothing, and the page is told the server's store could not be reached. The other moments (collected, the start command sent, the
+end) are written as they happen, and one the store refused is written again every five
+seconds until it is taken. When the front server is replaced at a deploy, the old process
+and the new one may both answer for a moment; each writes a record only over the version
+it last read, so only one of them can give the start gate's yes.
+
+After a restart the relay reads a group's records the first time it needs them. A
+delivery job that had not ended goes on: one still waiting is handed to the daemon at its
+next sync, one printing is followed again from the daemon's next report, and its progress
+reports go on counting from the last one written. A record written by a newer version, or
+one that cannot be read, is refused with a line in the log, and the request that needed
+it is answered as when the store cannot be reached, which the page tries again quietly.
 
 The sender in the record is also what Stop following is checked against
 ([Stop following](#stop-following)).
@@ -1414,26 +1440,34 @@ the 40-minute limit on a sliced file's age; the sync every 5 seconds; staleness 
 seconds; one secret key; limits counted for each pairing code; Stop following accepted
 from any page of the caller.
 
+**Built in phase 5, not yet run by the front server.** The relay as the object the front
+server runs, with its records in the store the front server gives it
+([In phase 5: records in a store the front server supplies](#in-phase-5-records-in-a-store-the-front-server-supplies)),
+and an answer for each of the page's printer requests in the page's contract's shapes.
+With it, the relay's half of: pairing with a code typed once into the printer details,
+the paired-printer record, and a pairing whose daemon never collects its token undone
+after fifteen minutes; unpairing, refused while a print is followed, and the daemon
+refused after it; the delivery job's record with the start gate's answer in it, read back
+after a restart; the sliced file read through the front server at the daemon's fetch;
+Stop following accepted from the sender only; the sender, the plate's description, the end
+time and the failed layer; a page finding its user's delivery job; how long a printer has
+been silent, read from the record; a token signed with the previous secret key accepted;
+limits counted for each user and each daemon; progress streams closed when the relay is
+asked to stop; and its lines handed to the front server's log.
+
 **Not built, all phase 5.** Of the wizard, the Send step exists from phase 2 with the
 download as its one button; everything of the printer on it waits for this list.
 
-- The relay inside the front server, with a store supplied by its caller.
-- Pairing with a code typed once into the printer details, the daemon id, the printer's
-  name sent by the daemon, the paired-printer record, unpairing, and whatever is decided
-  for pairing again.
-- The held wait and the three rhythms; the random wait after a restart; the state of a
-  printer not yet heard from.
-- The delivery job's record, with the start gate's answer and the sliced file's name in
-  it; the rule for how long a printer has been silent.
-- The sliced file read from the store, and kept by the front server's rule.
-- Stop following accepted from the sender of the print only.
-- Two secret keys and the replacement procedure.
-- Limits counted for each user and each daemon.
-- Closing progress streams and answering held syncs when asked to stop.
-- Log lines handed to the front server, in the whole service's form, with their new
-  figures.
-- The sender, the plate's description, the end time and the failed layer; a page finding
-  its user's delivery job.
+- The front server running the relay, which is the front server's own later piece.
+- The daemon's half of pairing: its daemon id kept for good, the printer's name read and
+  sent with its code, a new code every fifteen minutes, and the command that starts
+  afresh; the daemon's own words when it has been unpaired.
+- The held wait and the three rhythms; the random wait after a restart; a print gone
+  quiet after 40 seconds rather than the 20 as built.
+- Writing the time a daemon went silent into its record, and clearing it.
+- The replacement of the relay's secret key: a new token for a daemon whose token was
+  signed with the previous key, and a line in the log at each use of it.
+- Refusing daemons older than a stated version.
 - Daemon telemetry, as [designed above](#daemon-telemetry).
 - The words of printer delivery's sentences, without the old words for users.
 - The session at the H2S, and recordings in place of invented scenarios.
@@ -1445,8 +1479,9 @@ daemon on another machine.
 for a group. A queue of prints. Checking the printer's certificate. Starting the daemon
 at boot.
 
-**Known wart.** Some sentences the relay and the daemon write, and some names in the
-relay's interface to its caller, still say "team" for what is now a group or a user;
+**Known wart.** Some sentences the daemon prints on its own screen, and some names in the
+relay's older interface to its caller, still say "team" for what is now a group or a user
+(the sentences of the relay's error reports no longer do);
 changing them is a change of its own with its tests.
 
 ## What is undecided or unmeasured

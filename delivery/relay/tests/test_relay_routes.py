@@ -141,8 +141,7 @@ class TestJobsRoute:
                                  'ValueError: a list where a mapping belongs')
         report = body['error_report']
         assert report['code'] == 'delivery.identity_unreadable'
-        assert report['message'] == ('The printer service could not read which team sent '
-                                     'this print.')
+        assert report['message'] == 'The printer service could not read who sent this print.'
         assert report['remedy'] == 'Sign in again, then send the print once more.'
         assert report['detail'] == body['error']
         assert 'need_verification' not in body
