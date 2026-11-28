@@ -1,0 +1,542 @@
+// After Send (wizard/README-details.md, "After Send", "A print that has gone quiet", "The user's
+// last print", "When a user comes back"): the user's own delivery job, followed on its progress
+// stream from the moment a send is accepted, or from the moment a returning page finds it through
+// GET /api/printer/mine; the print card worked out from its latest report (printCard), Cancel
+// sending and Stop following with each of their answers, and the last-print note. Its drawing is
+// panel/print-card.js.
+//
+// The page follows one delivery job at a time, the user's latest one of the current group: the
+// contract allows a group one delivery job that has not ended. The card stands while the delivery
+// job has not ended, and after it failed for as long as the plate is still the sliced plate it
+// printed; a delivery job that finished, was cancelled or is no longer followed takes the card
+// away. Nothing of it is kept in the browser's storage: a returning page asks GET /api/printer/mine.
+//
+// Every sentence a user reads is the wizard's (printer-sentences.js) or printer delivery's own,
+// from its error report or its progress report's stage_label, shown as they are.
+import { followJob } from './following.js';
+import { LAST_PRINT_NOTE_H, PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
+import { hoursMinutes, isPrinter, timeOfDay } from './printer-model.js';
+import * as T from './printer-sentences.js';
+import { STILL_HERE_NOTICE } from './slicing.js';
+
+const MINE = '/api/printer/mine';
+const DELIVERIES = '/api/printer/deliveries';
+const FINAL = new Set(['done', 'failed', 'cancelled']);
+// The stages before the relay allows the start: Cancel sending is offered while one of them holds.
+const BEFORE_START = new Set(['waiting_for_daemon', 'waiting_for_printer', 'waiting_for_earlier_print', 'downloading', 'uploading']);
+const HEATING = new Set(['heating_bed', 'heating_nozzle']);
+const OUTCOME_UNKNOWN = 'delivery.outcome_unknown';
+const START_REFUSALS = new Set(['delivery.start_being_sent', 'delivery.cancel_too_late']);
+const STOP_REFUSALS = new Set(['delivery.still_reporting', 'delivery.start_not_shown_yet', 'delivery.not_started', 'delivery.already_finished']);
+// The notification "Back where you were … its progress is below", which goes when the print ends.
+export const BACK_PRINT_NOTICE = 'back-printing';
+
+const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// A delivery job's progress report, as far as the page relies on it.
+export const isDeliveryReport = (r) => isObject(r) && typeof r.state === 'string' && Number.isInteger(r.sequence)
+  && typeof r.stage === 'string';
+const isErrorReport = (r) => isObject(r) && typeof r.code === 'string' && typeof r.message === 'string';
+const timeOf = (iso) => {
+  const ms = typeof iso === 'string' ? Date.parse(iso) : NaN;
+  return Number.isFinite(ms) ? ms : null;
+};
+
+// trackOf(report): where the delivery job stands on the print card's track (Sending, Starting,
+// Heating, Printing, Done): {at, mark}, `at` the lit step's place and `mark` its look ('now', 'wait'
+// amber while waiting for a person, 'bad' red where a failed one stopped, 'done' when it finished).
+// The three waits, the fetch and the upload stand under Sending, and so does a stage the page does
+// not know; starting and "start not shown yet" under Starting; printing under Heating while the
+// printer heats its bed or nozzle, else under Printing, with waiting for a person.
+export function trackOf(r) {
+  let at = 0;
+  if (r.stage === 'starting' || r.stage === 'start_not_shown') at = 1;
+  else if (r.stage === 'printing') at = HEATING.has(r.printer_stage) ? 2 : 3;
+  else if (r.stage === 'waiting_for_person') at = 3;
+  if (r.state === 'done') return { at: 4, mark: 'done' };
+  if (r.state === 'failed') return { at, mark: 'bad' };
+  return { at, mark: r.stage === 'waiting_for_person' ? 'wait' : 'now' };
+}
+
+function kindOf(r) {
+  if (r.state === 'failed') return 'failed';
+  if (r.stage === 'waiting_for_person') return 'waiting';
+  return ['sending', 'starting', 'heating', 'printing'][trackOf(r).at] ?? 'printing';
+}
+
+// The share the card's big figure and bar show: of the file moved while it is fetched or
+// uploaded, else the printer's own percent; null when neither is known.
+function shareOf(r, kind) {
+  if ((r.stage === 'downloading' || r.stage === 'uploading') && isNumber(r.bytes_sent) && isNumber(r.bytes_total) && r.bytes_total > 0) {
+    return Math.min(1, Math.max(0, r.bytes_sent / r.bytes_total));
+  }
+  if ((kind === 'printing' || kind === 'waiting' || kind === 'failed') && isNumber(r.percent)) return Math.min(1, Math.max(0, r.percent / 100));
+  return null;
+}
+
+// printCard(job, {name, now, offsetMin}): what the print card shows, as plain data.
+export function printCard(job, { name, offsetMin } = {}) {
+  const r = job.report;
+  const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
+  const printer = name || T.THE_PRINTER;
+  const kind = kindOf(r);
+  const { at, mark } = trackOf(r);
+  const head = {
+    sending: T.CARD_HEAD.sending(printer), starting: T.CARD_HEAD.starting, heating: T.CARD_HEAD.heating,
+    printing: T.CARD_HEAD.printing, waiting: T.CARD_HEAD.waiting(typeof r.waiting_label === 'string' ? r.waiting_label : null), failed: T.CARD_HEAD.failed,
+  }[kind];
+  const share = shareOf(r, kind);
+  // the figures are as of the last fresh word: the report's arrival, or, gone quiet, its last news
+  const asOf = r.stale === true && isNumber(r.stale_age_s) ? job.arrivedAt - r.stale_age_s * 1000 : job.arrivedAt;
+  const cells = [];
+  const layer = isNumber(r.layer) && isNumber(r.total_layers) && r.total_layers > 0 ? T.LAYER_OF(r.layer, r.total_layers) : null;
+  if (kind === 'failed') {
+    if (layer) cells.push([layer, T.CARD_CELL.layerReached]);
+    if (job.endedAt !== null) cells.push([time(job.endedAt), T.CARD_CELL.stoppedAt]);
+  } else {
+    if (layer) cells.push([layer, T.CARD_CELL.layer]);
+    if (isNumber(r.remaining_min)) {
+      cells.push([hoursMinutes(r.remaining_min), T.CARD_CELL.timeLeft], [time(asOf + r.remaining_min * 60_000), T.CARD_CELL.finish]);
+    }
+    if (job.sentAt !== null) cells.push([time(job.sentAt), T.CARD_CELL.sentAt]);
+  }
+  // the stage in printer delivery's words, under the track; left out where it says what the head says
+  let stage = typeof r.stage_label === 'string' && r.stage_label ? r.stage_label : null;
+  if (stage && typeof r.printer_stage_label === 'string' && r.printer_stage_label && r.printer_stage_label !== stage) stage = `${stage}: ${r.printer_stage_label}`;
+  if (stage && stage.toLowerCase() === head.toLowerCase()) stage = null;
+  const live = !FINAL.has(r.state);
+  const beforeStart = r.state === 'queued' || (r.state === 'running' && BEFORE_START.has(r.stage));
+  const cancelling = r.cancel_requested === true;
+  const busy = job.busy !== null || job.limited;
+  let waiting = null;
+  if (kind === 'waiting' && (r.waiting_label || r.at_the_printer)) {
+    const label = typeof r.waiting_label === 'string' && r.waiting_label ? r.waiting_label : null;
+    waiting = label
+      ? { what: /[.!?]$/.test(label) ? label : `${label}.`, todo: typeof r.at_the_printer === 'string' ? r.at_the_printer : null }
+      : { what: r.at_the_printer, todo: null };
+  }
+  let failure = null;
+  if (kind === 'failed') {
+    failure = isErrorReport(r.error)
+      ? { what: r.error.message, todo: typeof r.error.remedy === 'string' ? r.error.remedy : null, sliceAgain: r.error.action === 'slice_again' }
+      : { what: `${T.CARD_HEAD.failed}.`, todo: null, sliceAgain: false };
+  }
+  return {
+    id: job.id,
+    kind,
+    head,
+    pct: kind === 'heating' || share === null ? '' : `${Math.floor(share * 100)}%`,
+    bar: share ?? 0,
+    file: isNumber(job.instances) ? T.PLATE_ON(job.instances, name) : (name || ''),
+    track: T.TRACK.map((label, i) => ({ label, state: i < at ? 'done' : i === at ? mark : '' })),
+    stage,
+    cells,
+    cancel: {
+      offered: live && beforeStart && !job.cancelGone,
+      disabled: busy || cancelling,
+      label: cancelling ? T.CANCELLING : T.CANCEL_SENDING,
+    },
+    stop: { offered: live && !beforeStart && r.stale === true, disabled: busy },
+    stale: live && r.stale === true ? T.NO_NEWS_FROM(printer, time(asOf)) : null,
+    waiting,
+    failure,
+    refusal: job.refusal ? { kind: job.refusal.kind, what: job.refusal.what, todo: job.refusal.todo } : null,
+  };
+}
+
+// createPrinting({api, clock, store, slicing, printerStatus, panel, offsetMin, random, follow}):
+//   slicing   {model, kept(slice, kept), hold(slice), sliceAgain(), cameBack()}: the sliced plate,
+//             whose keeping a delivery job holds and then moves
+//   model()   {card, note, noteShown, button}: the print card (null when there is none), the
+//             last-print note and whether it shows on the step the panel shows, and the words of
+//             Send while the user's own plate is on its way or printing (null otherwise)
+//   follow(delivery, {slice})  a delivery job object (an accepted send's, or `live`): followed
+//   sent(slice, delivery)      a send accepted for `slice`: the note goes, a cancel's notification
+//             goes, the sliced file's expiry held; the delivery job followed (or, without one the
+//             page can read, found through GET /api/printer/mine)
+//   live()    {label} while the followed delivery job has not ended, else null
+//   cancel(), stopFollowing(id?), sliceAgain()
+//   find(slice), resume(found, {quiet}): coming back, through GET /api/printer/mine
+//   start()   at the opening: the user's last print for the note, on the step that opens
+//   forget()  forgets the opening's answer of GET /api/printer/mine
+//   subscribe(listener)
+export function createPrinting({ api, clock, store, slicing, printerStatus, panel, offsetMin, random = Math.random, follow = followJob }) {
+  const listeners = new Set();
+  let job = null;          // the followed delivery job
+  let follower = null;
+  let latest = null;       // the user's latest delivery job known to have ended: {delivery, endedAt, done}
+  const dismissed = new Set();
+  let noteTimer = null;
+  let noteOn = null;       // the step the note shows on besides the Send step, when the user came back
+  let openingLive = false; // the opening's GET /api/printer/mine named a live delivery job
+  let mineAsked = null;
+  let group = store.get().group;
+
+  const tell = () => { for (const listener of [...listeners]) listener(); };
+  const printer = () => {
+    const s = store.get().printerStatus;
+    return s && isPrinter(s.printer) ? s.printer : null;
+  };
+  const printerName = () => {
+    const p = printer();
+    return p && typeof p.name === 'string' && p.name ? p.name : null;
+  };
+  const doneSlice = () => {
+    const m = slicing.model();
+    return m && m.kind === 'done' ? m.slice : null;
+  };
+  const instancesNow = () => {
+    const m = slicing.model();
+    const list = m && m.body && Array.isArray(m.body.instances) ? m.body.instances : null;
+    return list ? list.length : null;
+  };
+  const path = (id, tail = '') => `${DELIVERIES}/${encodeURIComponent(id)}${tail}`;
+
+  // ---- the last-print note
+  function noteEnd() {
+    if (noteTimer !== null) { clock.cancel(noteTimer); noteTimer = null; }
+    if (!latest || !latest.done) return;
+    const left = latest.endedAt + LAST_PRINT_NOTE_H * 3_600_000 - clock.now();
+    if (left > 0) noteTimer = clock.after(left, () => { noteTimer = null; tell(); });
+  }
+  // An end of one of the user's delivery jobs, from any source: the latest is the one the note is about.
+  function ended(delivery, endedAt, done) {
+    if (typeof delivery !== 'string' || !delivery || dismissed.has(delivery) || !isNumber(endedAt)) return;
+    if (latest && latest.delivery === delivery) latest = { delivery, endedAt, done };
+    else if (!latest || endedAt > latest.endedAt) latest = { delivery, endedAt, done };
+    else return;
+    noteEnd();
+  }
+  function ownLive() {
+    if (job && !FINAL.has(job.report.state)) return true;
+    const p = printer();
+    return Boolean(openingLive || (p && p.current && p.current.sender && p.current.sender.you === true));
+  }
+  function note() {
+    if (!latest || !latest.done || ownLive()) return null;
+    if (clock.now() - latest.endedAt >= LAST_PRINT_NOTE_H * 3_600_000) return null;
+    return T.LAST_PRINT_NOTE(timeOfDay(latest.endedAt, offsetMin ?? new Date(latest.endedAt).getTimezoneOffset()));
+  }
+
+  // ---- the followed delivery job
+  function stopFollower() {
+    if (follower) { follower.stop(); follower = null; }
+  }
+  function drop() {
+    stopFollower();
+    if (job && job.limitTimer !== null) clock.cancel(job.limitTimer);
+    job = null;
+  }
+
+  function cardShown() {
+    if (!job) return false;
+    const r = job.report;
+    if (!FINAL.has(r.state)) return true;
+    // a failed print's card stays while the plate is the sliced plate it printed
+    return r.state === 'failed' && !(isErrorReport(r.error) && r.error.code === OUTCOME_UNKNOWN) && doneSlice() === job.slice;
+  }
+
+  function track(delivery, { slice = null } = {}) {
+    drop();
+    job = {
+      id: delivery.id,
+      slice: typeof delivery.slice === 'string' ? delivery.slice : slice,
+      sentAt: timeOf(delivery.sent_at),
+      endedAt: timeOf(delivery.ended_at),
+      report: delivery.progress,
+      arrivedAt: clock.now(),
+      instances: instancesNow(),
+      cancelGone: false,
+      refusal: null,
+      busy: null,
+      limited: false,
+      limitTimer: null,
+      stopped: false,
+    };
+    return job;
+  }
+
+  // A delivery job's final report: the card goes (but for a failure), the sliced file's keeping
+  // moves, the status is asked, and what the user should know of the end is said.
+  function finish(j, { told }) {
+    stopFollower();
+    if (j.endedAt === null) j.endedAt = clock.now();
+    const r = j.report;
+    panel.dropNotice(BACK_PRINT_NOTICE);
+    if (Object.prototype.hasOwnProperty.call(r, 'sliced_file_kept') && j.slice) slicing.kept(j.slice, r.sliced_file_kept ?? null);
+    const unknown = r.state === 'failed' && isErrorReport(r.error) && r.error.code === OUTCOME_UNKNOWN;
+    ended(j.id, j.endedAt, r.state === 'done');
+    if (told && r.state === 'cancelled') {
+      panel.notify({ kind: 'info', what: T.CANCELLED_WHAT(printerName() || T.THE_PRINTER), todo: T.CANCELLED_TODO, key: STILL_HERE_NOTICE });
+    } else if (told && unknown) {
+      if (j.stopped) panel.notify({ kind: 'info', what: T.STOPPED_YOURS_WHAT(printerName() || T.THE_PRINTER), todo: T.STOPPED_YOURS_TODO, key: 'print-not-followed' });
+      else panel.notify({ kind: 'warn', what: r.error.message, todo: r.error.remedy, key: 'print-not-followed' });
+    }
+    if (r.state !== 'failed' || unknown) { if (job === j) drop(); }
+    if (told) printerStatus.refresh();
+    tell();
+  }
+
+  // A report taken as the delivery job's current one: from its stream, or asked.
+  function take(j, r) {
+    if (j !== job || !isDeliveryReport(r)) return;
+    j.report = r;
+    j.arrivedAt = clock.now();
+    if (FINAL.has(r.state)) finish(j, { told: true });
+    else tell();
+  }
+
+  function startFollowing(j) {
+    stopFollower();
+    if (FINAL.has(j.report.state)) return;
+    follower = follow({
+      api, clock, random, path: path(j.id), firstIsCurrent: true,
+      onReport: (r) => take(j, r),
+      onRefused: (report) => {
+        if (j !== job) return;
+        follower = null;
+        if (report.code === 'front.delivery_unknown') { recover(j); return; }
+        j.refusal = { kind: 'error', what: report.message, todo: report.remedy ?? null };
+        tell();
+      },
+    });
+  }
+
+  function followDelivery(delivery, options = {}) {
+    if (!isObject(delivery) || typeof delivery.id !== 'string' || !isDeliveryReport(delivery.progress)) return null;
+    const j = track(delivery, options);
+    if (FINAL.has(j.report.state)) finish(j, { told: false });
+    else { startFollowing(j); tell(); }
+    return j;
+  }
+
+  // The followed delivery job is not known to the front server: the user's own delivery jobs say
+  // what became of it (the contract's front.delivery_unknown).
+  async function recover(j) {
+    mineAsked = null;
+    const answer = await api.get(MINE);
+    if (j !== job) return;
+    const body = answer.ok && isObject(answer.body) ? answer.body : {};
+    // the very delivery job the front server did not know is not followed again, so that two
+    // answers that disagree never make the page ask in a loop
+    if (isObject(body.live) && body.live.slice === j.slice && body.live.id !== j.id && isDeliveryReport(body.live.progress)) {
+      followDelivery(body.live);
+      return;
+    }
+    if (isObject(body.last_print) && body.last_print.slice === j.slice && isDeliveryReport(body.last_print.progress)) {
+      const k = track(body.last_print);
+      finish(k, { told: true });
+      return;
+    }
+    drop();
+    tell();
+  }
+
+  async function askReport(j) {
+    const answer = await api.get(path(j.id));
+    if (j !== job) return;
+    if (answer.ok && answer.body && isDeliveryReport(answer.body.progress)) take(j, answer.body.progress);
+    else if (!answer.ok && answer.report && answer.report.code === 'front.delivery_unknown') recover(j);
+  }
+
+  // A refusal that names a wait (the user's limit): its sentence on the card, Cancel sending and
+  // Stop following off for its Retry-After.
+  function limit(j, answer) {
+    const s = answer.retryAfterS > 0 ? answer.retryAfterS : PAIRING_RATE_LIMIT_FALLBACK_S;
+    j.refusal = { kind: 'error', what: answer.report.message, todo: answer.report.remedy ?? null, limit: true };
+    j.limited = true;
+    if (j.limitTimer !== null) clock.cancel(j.limitTimer);
+    j.limitTimer = clock.after(s * 1000, () => {
+      j.limitTimer = null;
+      j.limited = false;
+      if (j.refusal && j.refusal.limit) j.refusal = null;
+      tell();
+    });
+  }
+
+  async function cancel() {
+    const j = job;
+    if (!j || !cardShown()) return { ok: false };
+    const c = printCard(j, { name: printerName(), offsetMin });
+    if (!c.cancel.offered || c.cancel.disabled) return { ok: false };
+    j.busy = 'cancel';
+    tell();
+    const answer = await api.post(path(j.id, '/cancel'), {});
+    j.busy = null;
+    // the stream may have brought the cancelled report first, which ended the following
+    if (answer.ok) {
+      if (answer.body && isDeliveryReport(answer.body.progress)) take(j, answer.body.progress);
+      tell();
+      return { ok: true };
+    }
+    if (j !== job || answer.stopped) { tell(); return { ok: false }; }
+    const { report } = answer;
+    if (START_REFUSALS.has(report.code)) {
+      // the start may already be under way: Cancel sending goes, the card goes on following
+      j.cancelGone = true;
+      j.refusal = { kind: 'warn', what: report.message, todo: report.remedy ?? null };
+    } else if (report.code === 'delivery.already_finished') askReport(j);
+    else if (report.code === 'front.delivery_unknown') recover(j);
+    else if (report.code === 'delivery.rate_limited') limit(j, answer);
+    else j.refusal = { kind: 'error', what: report.message, todo: report.remedy ?? null };
+    tell();
+    return { ok: false };
+  }
+
+  async function stopFollowing(id = job ? job.id : null) {
+    if (typeof id !== 'string' || !id) return { ok: false };
+    const j = job && job.id === id ? job : null;
+    if (j && (j.busy !== null || j.limited)) return { ok: false };
+    if (j) { j.busy = 'stop'; j.stopped = true; tell(); }
+    const answer = await api.post(path(id, '/stop-following'), {});
+    if (j) j.busy = null;
+    if (answer.ok) {
+      // the stream may have brought the final report first, which ended the following and said so
+      if (j) take(j, answer.body && answer.body.progress);
+      else {
+        panel.notify({ kind: 'info', what: T.STOPPED_YOURS_WHAT(printerName() || T.THE_PRINTER), todo: T.STOPPED_YOURS_TODO, key: 'print-not-followed' });
+        printerStatus.refresh();
+        tell();
+      }
+      tell();
+      return { ok: true };
+    }
+    if (answer.stopped || (j && j !== job)) { tell(); return { ok: false }; }
+    const { report } = answer;
+    if (j) j.stopped = false;
+    if (!j) {
+      printerStatus.refresh();
+    } else if (STOP_REFUSALS.has(report.code)) askReport(j);
+    else if (report.code === 'front.delivery_unknown') recover(j);
+    else if (report.code === 'delivery.rate_limited') limit(j, answer);
+    else j.refusal = { kind: 'error', what: report.message, todo: report.remedy ?? null };
+    tell();
+    return { ok: false };
+  }
+
+  // ---- the user's own delivery jobs, for a returning page
+  function mine() {
+    if (!mineAsked) {
+      mineAsked = api.get(MINE).then((answer) => (answer.ok && isObject(answer.body) ? answer.body : null));
+    }
+    return mineAsked;
+  }
+
+  async function find(slice) {
+    const body = await mine();
+    if (!body) return null;
+    const { live, last_print: last } = body;
+    if (isObject(live) && live.slice === slice && typeof live.id === 'string' && isDeliveryReport(live.progress)) return { kind: 'live', job: live };
+    if (isObject(last) && last.slice === slice && typeof last.id === 'string' && isDeliveryReport(last.progress) && FINAL.has(last.progress.state)) {
+      const kept = last.progress.sliced_file_kept;
+      if (isObject(kept) && isNumber(kept.expires_in_s) && kept.expires_in_s > 0) return { kind: 'ended', job: last };
+    }
+    return null;
+  }
+
+  async function resume(found, { quiet }) {
+    if (!found) return;
+    if (found.kind === 'live') {
+      if (!followDelivery(found.job)) return;
+      if (!quiet) {
+        let name = printerName();
+        if (!name) { await printerStatus.refresh(); name = printerName(); }
+        if (job && !FINAL.has(job.report.state)) {
+          panel.notify({ kind: 'info', what: T.BACK_PRINTING(name || T.THE_PRINTER), todo: '', key: BACK_PRINT_NOTICE });
+        }
+      }
+      return;
+    }
+    const j = track(found.job);
+    finish(j, { told: false });
+  }
+
+  async function start() {
+    if (slicing.cameBack) await slicing.cameBack();
+    const body = await mine();
+    if (body) {
+      if (isObject(body.live)) openingLive = true;
+      const last = body.last_print;
+      if (isObject(last) && isDeliveryReport(last.progress) && FINAL.has(last.progress.state)) {
+        ended(last.id, timeOf(last.ended_at), last.progress.state === 'done');
+      }
+    }
+    noteOn = store.get().step;
+    tell();
+  }
+
+  // ---- what changes around it
+  store.subscribe((state, before) => {
+    if (state.group !== group) {
+      group = state.group;
+      drop();
+      latest = null;
+      noteEnd();
+      openingLive = false;
+      mineAsked = null;
+      tell();
+      return;
+    }
+    if (before && state.step !== before.step && noteOn !== null) { noteOn = null; tell(); }
+    if (before && state.printerStatus !== before.printerStatus) {
+      openingLive = false;
+      const p = printer();
+      const last = p ? p.last_print : null;
+      if (last && last.sender && last.sender.you === true) ended(last.delivery, timeOf(last.ended_at), last.ended === 'done');
+      tell();
+    }
+  });
+  slicing.subscribe(() => tell());
+
+  return {
+    model() {
+      const shown = cardShown();
+      const text = note();
+      const step = store.get().step;
+      const live = job && !FINAL.has(job.report.state);
+      return {
+        card: shown ? printCard(job, { name: printerName(), offsetMin }) : null,
+        note: text,
+        noteShown: Boolean(text) && (step === 'send' || step === noteOn),
+        button: live ? buttonLabel(job.report) : null,
+      };
+    },
+    follow: followDelivery,
+    sent(slice, delivery) {
+      if (latest) { dismissed.add(latest.delivery); latest = null; noteEnd(); }
+      panel.dropNotice(STILL_HERE_NOTICE);
+      panel.dropNotice('print-not-followed');
+      if (slicing.hold) slicing.hold(slice);
+      if (followDelivery(delivery, { slice })) return;
+      // a 202 whose delivery job the page cannot read: the live one of this slice job, if any
+      mineAsked = null;
+      mine().then((body) => {
+        const live = body && body.live;
+        if (isObject(live) && live.slice === slice) followDelivery(live, { slice });
+      });
+    },
+    live() {
+      return job && !FINAL.has(job.report.state) ? { label: buttonLabel(job.report), slice: job.slice } : null;
+    },
+    cancel,
+    stopFollowing,
+    async sliceAgain() {
+      panel.goTo('preview');
+      await slicing.sliceAgain();
+    },
+    find,
+    resume,
+    start,
+    forget() { mineAsked = null; },
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+  };
+}
+
+// The words of Send while the user's own plate is on its way or printing (decision 37).
+function buttonLabel(r) {
+  const kind = kindOf(r);
+  if (kind === 'sending' || kind === 'starting') return T.MINE_BUTTON.sending;
+  if (kind === 'heating') return T.MINE_BUTTON.heating;
+  if (kind === 'waiting') return T.MINE_BUTTON.waiting;
+  return T.MINE_BUTTON.printing;
+}
