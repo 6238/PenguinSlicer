@@ -199,6 +199,13 @@ reads 0.08 to 14.1 MB with a link to the architecture.
 - **Idle connections can still keep others out.** Past 400 connections the front server
   accepts no more until one closes (waitress drops an idle one after 120 seconds). A limit
   for one client belongs at the host, phase 3.
+- **One unexplained failure of the fast suite.** After the second review's fixes, one run
+  of `make -C front test` of about thirty (seed 1027581571, 26.7 s, while the machine was
+  loaded by other builders) had 1 failed and 1,118 passed; its output was not kept, so the
+  test is not known. That seed rerun alone passed, and 29 more runs (random orders, some
+  beside a second suite or `test-parallel` to load the machine) all passed. It points at a
+  test that depends on timing under load; it is not fixed at its cause because it was not
+  caught again.
 - **The traceback at a stop was not reproduced** on this machine (three runs of the two
   joined restart tests with a stream open, old code): the fix is tested directly, not by
   the scenario that showed it.
