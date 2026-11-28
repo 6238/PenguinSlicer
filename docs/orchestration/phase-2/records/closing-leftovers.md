@@ -192,8 +192,9 @@ on the code with every fix; nothing they run changed after them but documents.
 7. **The slice service's details file's phase 2 stubs.** CLAUDE.md says a built item's text
    moves into the body; the stubs only pointed to the body. Chosen: deleted, with the
    subsection "Phase 2: one machine" kept as one paragraph, since the six slice service build
-   records (slice-0 to slice-5) and eleven lines of the details file itself ("Item 14 of
-   Phase 2, built" and the like) link to its anchor to name the phase. Two living documents
+   records (slice-0 to slice-5) link to its anchor to name the phase. The details file's own
+   eleven "Item N of Phase 2, built" links, which led to a paragraph listing no items, now read
+   "Built in phase 2" (decision 15). Two living documents
    linked to it for one item each, which the stubs no longer hold: the HTTP interface's
    contract (item 14, the stop) now links to "Asked to stop", and the decision map's row for
    item 5 (every setting that is a parameter, all in advanced mode) to "The table of
@@ -248,6 +249,24 @@ on the code with every fix; nothing they run changed after them but documents.
     `minQ > maxP` test in `overlap` is an equivalent mutant (two touching outlines are 0
     apart by the edge distances either way), so it gets a comment saying why the strict
     form stays, not a test that cannot tell the two apart. Nothing declined.
+15. **The third review's findings.** The blocking finding was real: no test checked that a
+    stream's reopen waits grow past 2 s, and the reviewer's mutant (`retryWaitS(Math.min(
+    quietCloses, 1), random)`, every wait capped at 2 s) passed all 944 page tests. The test
+    "a stream that keeps closing after repeating the report the page holds..." in
+    `wizard/tests/following.test.js` now follows eight quiet closes on the fixed clock
+    (random 0.5, no spread) and checks each reopening comes at 1, 2, 4, 8, 16, 30, 30 and 30 s
+    and not a millisecond before; with the mutant it fails ("not before the 4 s wait"),
+    without it it passes. The wizard details file's test list under "Progress streams" says
+    so. Of the minor findings, all four fixed: the front server's slice stand-in now answers
+    `slice.unknown_job` with the slice service's sentence ("...; it may have expired."), its
+    remedy ("Send the slice again.") and its stage (`fetching`); the slice details file's
+    lines 13 and 26 are wrapped; the decision tags lost with the stubs are back on the
+    paragraphs that carry them ("Going on without its page" [D95, D96, D297], "Remembered for
+    two hours" [D90, D100, D298, D299], "The list of slice jobs" [D296]); and the eleven
+    "Item N of Phase 2, built" links read "Built in phase 2". The item numbers in "Where it
+    stands" ("Items 5 and 6 ...") are left as plain words: they name the build order of the
+    six build records. To overrule the last: restore the numbered list in "Phase 2: one
+    machine" and the links.
 
 ## Targets missed
 
@@ -258,6 +277,11 @@ on the code with every fix; nothing they run changed after them but documents.
   the restart only when the new slice service process answers the slice job unknown. With the
   slice service down 22 s (the final review's walk) the next try comes at 31 s from the loss,
   9 s after it is back; down 32 s, the try after 31 s fails and the next is at 61 s, 29 s after.
+- **The third review's fixes (decision 15) were merged without a further review.** After them
+  the fast suites passed twice in random order on the branch (slice 1,758 in 16.5 s and
+  16.9 s, front 1,121 in 7.8 s and 7.5 s, wizard 944 page tests and 184 tool tests in about
+  12 s each) and again after merging main; the browser, joined and real-Orca suites were not
+  rerun for them, since they change one page test, one front server fake and documents.
 
 ## Not done
 

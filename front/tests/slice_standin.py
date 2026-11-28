@@ -63,8 +63,10 @@ def _report(code, message, remedy, detail, retryable=False, stage="checking", **
 
 
 def _unknown(job):
-    return Refusal(404, _report("slice.unknown_job", "The slicer does not know this slice.",
-                                "Slice the plate again.", f"no slice job {job} for this user key"))
+    # The slice service's own sentence and remedy (slice/src/penguin_slice/web.py, errors.py).
+    return Refusal(404, _report("slice.unknown_job", "The slicer does not know this slice; it may have expired.",
+                                "Send the slice again.", f"no slice job {job} for this user key",
+                                stage="fetching"))
 
 
 @dataclass

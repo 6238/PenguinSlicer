@@ -746,8 +746,9 @@ in `api.pending()`; a stream still being reopened is. Tests: `tests/following.te
 Tests (the fake front server closing, silencing and refusing streams at chosen moments): a
 stream closed mid-slice is reopened and the page shows the latest report at once; a repeated
 `sequence` is ignored; the close is never shown; a stream that keeps closing after repeating the
-report the page holds is reopened after 1 s, then 2 s, and a new report starts the waits afresh;
-failing to reopen for 19.9 s shows nothing
+report the page holds is reopened after 1 s, 2 s, 4 s, 8 s and 16 s, then every
+`RETRY_MAX_WAIT_S` (30 s), each reopening coming at its wait and not before, and a new report
+starts the waits afresh; failing to reopen for 19.9 s shows nothing
 and 20 s shows the panel line; an open stream silent for 44.9 s shows nothing and 45 s counts
 as failed; comment lines every 15 s keep it alive indefinitely; a `version` event newer than
 the page's sets the reload going; `front.too_many_streams` falls back to asking.
