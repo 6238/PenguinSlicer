@@ -302,7 +302,9 @@ def test_a_relay_whose_start_fails_stops_the_start_with_a_line_and_status_1(
     def fail(self):
         raise RuntimeError("the relay's start failed")
 
+    stopped = []
     monkeypatch.setattr(relay_fake.Relay, "start", fail)
+    monkeypatch.setattr(relay_fake.Relay, "stop", lambda self: stopped.append(self))
     stdout, listening = io.StringIO(), []
     status = serve(parse_args(["serve", "--port", "0"]),
                    environ=environ(tmp_path, PENGUIN_FRONT_THREADS="2"), stdout=stdout,
@@ -315,6 +317,8 @@ def test_a_relay_whose_start_fails_stops_the_start_with_a_line_and_status_1(
     assert "RuntimeError: the relay's start failed" in failed["trace"]
     assert events.index("start") < events.index("relay_start_failed") < events.index("stop")
     assert events[-1] == "stop"
+    # A relay that did not start is never stopped (README-details.md, "Start and stop").
+    assert stopped == [] and "relay_stop_failed" not in events
     written = [json.loads(text) for path in (tmp_path / "log").rglob("*.jsonl")
                for text in path.read_text().splitlines()]
     assert "relay_start_failed" in [line["event"] for line in written]

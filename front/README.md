@@ -1598,10 +1598,13 @@ delivery's relay is being built at the same time and is not yet joined to the fr
   on standard output and in the minute's file, with every other component's lines, exactly
   in the form the written seam gives and with the front server's own time beside the
   daemon's; the relay can write only as itself or as a daemon, never as the front server,
-  the slicer or the page; and whatever the relay hands over, a field that only a secret
-  could fill (a token, a pairing code, an access code, a download address, a key) and the
-  relay's own secret key are written as withheld, with the line saying where, so that a
-  fault of the relay cannot put a secret in the log. The everyday tests' search for secrets
+  the slice service or the page; and whatever the relay hands over, a field that only a
+  secret could fill (a token, a pairing code, an access code, a download address, a key) is
+  written as withheld, and so is the relay's own secret key wherever it appears in the line,
+  in its event, a field's name or any value, with the line saying where. That guard is
+  narrow on purpose: a secret in any other form, such as a daemon's token in a field of
+  another name or inside a sentence, is written as given, so keeping secrets out of its
+  lines stays the relay's own duty. The everyday tests' search for secrets
   now also looks for every pairing code a page typed and every daemon's token that reached
   the relay;
 - the tests of each row of the restart tables that concerns a print, for the front server's

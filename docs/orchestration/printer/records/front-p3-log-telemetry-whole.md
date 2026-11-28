@@ -91,6 +91,49 @@ would change.
 10. **The root `CLAUDE.md` and the plan say the phase 5 work is built against a stand-in
     only.** The task allowed it "only as far as this lane makes true". Both name item 10 as
     not built and say nothing of phase 5 being done.
+11. **After review: the relay's keys are withheld in every text a line holds, and the guard
+    is stated exactly as narrow as it is.** The reviewer showed the key written as given in
+    the event, in `component_named`, in a field's name at any depth, inside a set and in an
+    object whose text is the key, against the details' "inside any text" and the guide's
+    "cannot put one in the log". The reviewer offered two ways; both were taken, since
+    either alone leaves the documents untrue. The line is now first made what the log writes
+    (`log.jsonable`, the log's own writer made public), so every key and value is text, a
+    number or a container of those, then searched: the event, `component_named`, every
+    field's name and every value. A path in `withheld` names a field by its name as written,
+    so the path never holds the key. And both files now say that a secret of any other form
+    (a token under another name, inside a sentence) is written as given and is the relay's
+    to keep out. Reason: making the line plain first means no text can escape the search,
+    and the depth and loop limits are the log's own, so the two can no longer disagree
+    (minor finding 2) and `relaying.py` keeps no copy of them. To overrule: a search for
+    tokens by their form (the contract fixes no form for a token) would widen the guard.
+12. **After review: the fields `component_named` and `withheld` are the front server's.** The
+    documents were silent on a relay that supplies either. A field of the relay's of either
+    name is now not written (`FRONT_FIELDS`), whether or not the front server sets one, so
+    each means only what the front server says: a line can no longer claim a component
+    name it was not given, or a withholding that did not happen. Reason: both fields are
+    evidence the log's reader relies on, and the contract gives the relay neither name. To
+    overrule: write the relay's under another name (`relay_component_named`) instead of
+    dropping it.
+13. **After review: the depth and loop tests now kill their mutants.** The loop and depth
+    checks now live only in the log's writer; the test of a line holding itself uses a
+    container met twice at each level and asserts the log's note at each, and runs on a
+    thread waited on as an event (ten seconds), so a writer without the loop check fails it
+    instead of hanging the suite; the depth test nests past the interpreter's recursion limit
+    and asserts the note at the log's own level. The start-failure test now asserts that the
+    relay is never stopped and no `relay_stop_failed` is written. Each mutant was run by
+    hand: without the loop check in `log._jsonable` the loop test fails (and the run, whose
+    writer thread is then still busy, ends at the suite's 30-second limit); without the depth
+    check the depth test fails; `_end` stopping any made relay fails the start-failure test.
+14. **Review findings declined.** Minor finding 5 (tests of `test_relay_log.py` seen to fail
+    as a file) needs no change: it was disclosed, and the new tests of this round were each
+    seen to fail on their own before the fix (the seven key places and the two
+    front-server-field cases; the loop, depth and start-failure tests, which pass on the
+    code as it was, were instead each shown to fail on the mutant they guard). Minor finding
+    6 states that the waits are bounds on events, as the quality bar allows: no change.
+    Minor finding 4 was fixed in the sentence this batch wrote ("the slice service"); the
+    six older uses of "the slicer" in the guide belong to earlier batches' text and were
+    left, so that this pull request changes only what it is about. Minor finding 3 is fixed:
+    the log's `_text` is now the public `as_text`, beside `jsonable`.
 
 ### For the other builders
 
@@ -101,7 +144,10 @@ would change.
   fields named in decision 4 at any depth (so a line with a field `download` or `token`
   will show "<withheld by the front server>" and a `withheld` field: the relay's tests on a
   list as its log will not see this), and replaces the relay's secret keys in hexadecimal
-  anywhere in a text.
+  anywhere in a line: its event, a field's name or any value, the text of any object
+  included (decision 11). A field of the relay's named `component_named` or `withheld` is not
+  written (decision 12). A token in any other form is written as given: the relay's lines
+  must not hold one.
 - **Printer delivery: `relay.start()` raising** stops the front server's start
   (decision 9). If the real relay can raise from `start()` in honest use, the contract
   should say when.
@@ -121,8 +167,14 @@ No contract name or shape was found that could not be built as written.
   through failed 5; each passed again once restored. The tests in `test_no_secrets.py` (2)
   and `test_relay_start.py` (1) were each seen to fail on their own first.
 - **"No secret in any line" rests in part on the relay.** The front server withholds fields
-  by name and its own keys by value, but cannot recognise a token or a pairing code written
-  under another name inside free text; the relay's own tests must hold that (decision 4).
+  by name and its own keys by value in every text of a line, but cannot recognise a token or
+  a pairing code written under another name (`daemon_token`) or inside free text
+  (`"Authorization: Bearer …"`); the relay's own tests must hold that (decisions 4 and 11),
+  and both component documents now say so.
+- **A line holding one container many times over is not bounded in size:** the log's writer
+  notes a container met inside itself, but one shared at every level of a 64-level tree
+  (no loop) is written out each time it is met, 2 to the 64th times at worst. This is the
+  log's writer, for every component's lines, as it was before this batch.
 - **"It never blocks for long" is not measured:** the `log` takes the log's lock to print
   and to keep the line, as every line does; a standard output that blocks would block the
   relay's thread too.

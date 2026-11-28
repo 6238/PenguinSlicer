@@ -11,6 +11,7 @@ relay."""
 
 import io
 import json
+import sys
 import threading
 
 import pytest
@@ -20,7 +21,7 @@ import secret_watch
 from front_fakes import FakeClock, loopback_client
 from front_helpers import RELAY_KEY, Lines, environ
 from penguin_front.buckets import FolderBucket
-from penguin_front.log import Log
+from penguin_front.log import MAX_DEPTH, Log
 from penguin_front.relaying import RELAY_COMPONENTS, WITHHELD, relay_log
 from penguin_front.server import serve, stop_server
 from penguin_front.__main__ import parse_args
@@ -185,19 +186,100 @@ def test_the_relays_secret_key_in_any_text_of_a_line_is_withheld(tmp_path, clock
     assert line["withheld"] == ["detail", "upper", "nested.0.k"]
 
 
-def test_a_line_holding_itself_or_nested_deep_is_still_written(tmp_path, clock, stdout):
+class Shows:
+    """An object whose text is what it was given."""
+
+    def __init__(self, text):
+        self.text = text
+
+    def __str__(self):
+        return self.text
+
+
+@pytest.mark.parametrize("place", ["event", "component", "field name", "nested field name",
+                                   "set", "object", "tuple key"])
+def test_the_relays_secret_key_is_withheld_in_every_text_the_line_holds(tmp_path, clock,
+                                                                        stdout, place):
+    log = a_log(tmp_path, clock, stdout)
+    key = bytes.fromhex(RELAY_KEY)
+    secret_watch.current.secret(key)
+    component, event, fields = "relay", "oops", {}
+    if place == "event":
+        event = f"oops {RELAY_KEY}"
+    elif place == "component":
+        component = f"r-{RELAY_KEY}"
+    elif place == "field name":
+        fields = {RELAY_KEY: 1}
+    elif place == "nested field name":
+        fields = {"a": {RELAY_KEY.upper(): 1}}
+    elif place == "set":
+        fields = {"a": {RELAY_KEY}}
+    elif place == "object":
+        fields = {"a": Shows(f"it is {RELAY_KEY}")}
+    else:
+        fields = {(RELAY_KEY, 1): "v"}
+    relay_log(log, keys=[key])(component, event, fields)
+    [line] = written(stdout)
+    text = stdout.getvalue()
+    assert RELAY_KEY not in text and RELAY_KEY.upper() not in text
+    assert WITHHELD in text and line["withheld"]
+    assert RELAY_KEY not in " ".join(line["withheld"])
+    expected = {"event": ["event"], "component": ["component_named"],
+                "field name": [WITHHELD], "nested field name": [f"a.{WITHHELD}"],
+                "set": ["a"], "object": ["a"], "tuple key": [f"('{WITHHELD}', 1)"]}[place]
+    assert line["withheld"] == expected
+
+
+def test_a_line_holding_itself_twice_is_written_with_its_notes_without_blocking(
+        tmp_path, clock, stdout):
     looped = {"a": 1}
-    looped["self"] = looped
+    looped["x"] = looped
+    looped["y"] = looped
+    shared = [looped, looped]
+    log = a_log(tmp_path, clock, stdout)
+    done = threading.Event()
+
+    def write():
+        relay_log(log)("relay", "odd", {"looped": looped, "shared": shared})
+        done.set()
+
+    thread = threading.Thread(target=write, daemon=True)
+    thread.start()
+    assert done.wait(10), "the line was never written"
+    [line] = written(stdout)
+    note = "<dict holding itself>"
+    assert line["looped"] == {"a": 1, "x": note, "y": note}
+    assert line["shared"] == [{"a": 1, "x": note, "y": note}] * 2
+
+
+def test_a_line_nested_past_the_interpreters_limit_is_written_with_the_logs_note(
+        tmp_path, clock, stdout):
     deep = cursor = {}
-    for _ in range(200):
+    for _ in range(sys.getrecursionlimit() + 100):
         cursor["d"] = {}
         cursor = cursor["d"]
-    cursor["token"] = "deep-t0k3n-value"
+    cursor["s"] = "deep-s3cr3t-value"
     log = a_log(tmp_path, clock, stdout)
-    relay_log(log)("relay", "odd", {"looped": looped, "deep": deep})
+    relay_log(log)("relay", "odd", {"deep": deep, "n": 1})
     [line] = written(stdout)
-    assert line["looped"]["a"] == 1
-    assert "deep-t0k3n-value" not in stdout.getvalue()
+    assert line["n"] == 1
+    cursor, levels = line["deep"], 1
+    while isinstance(cursor, dict):
+        cursor, levels = cursor["d"], levels + 1
+    assert cursor == f"<dict nested past {MAX_DEPTH} levels>"
+    # The note stands where the log's own writer puts it: the line is level 0.
+    assert levels == MAX_DEPTH
+    assert "deep-s3cr3t-value" not in stdout.getvalue()
+
+
+@pytest.mark.parametrize("component", ["relay", "front"])
+def test_the_relay_cannot_supply_the_front_servers_own_fields(tmp_path, clock, stdout,
+                                                              component):
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log)(component, "e", {"component_named": "relay", "withheld": ["x"], "n": 1})
+    [line] = written(stdout)
+    assert line["n"] == 1 and "withheld" not in line
+    assert line.get("component_named") == (None if component == "relay" else "front")
 
 
 def test_a_line_with_nothing_secret_carries_no_withheld_field(tmp_path, clock, stdout):

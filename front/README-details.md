@@ -2480,19 +2480,28 @@ The front server:
   its type, is written as `relay` with the name it gave in `component_named` (its text), so
   that no line of the relay's passes for the front server's, the slice service's or the
   page's. A field named `time`, `component` or `event` cannot replace them, as for every
-  line. Fields of any form write one line: `None` is no field; a key that is not text is its
-  text; fields that are not a mapping, or whose items cannot be read, are the one field
-  `fields_unreadable` naming their type; an event that is not text is its text. Whatever the
-  relay hands over, no secret is written: a field whose name is, in any case, one of
-  `WITHHELD_NAMES` (`token`, `access_code`, `pairing_code`, `secret_key`, `download`,
-  `authorization`, `cookie`, `password`), at any depth of objects and lists, and the relay's
-  secret keys in hexadecimal, either case, inside any text, are written as `WITHHELD`
-  ("<withheld by the front server>"), and the line's `withheld` lists where, as dotted paths
-  (`request.headers.Authorization`, `tries.0.token`); a line with nothing withheld has no
-  such field. A container met again inside itself, one past the log's `MAX_DEPTH` and one
-  whose items cannot be read are written as the log's notes, so nothing inside them is
-  written. It never raises, takes the log's lock only to print and to keep the line, and
-  never calls the relay. The relay's lines (one for each call and daemon request, each
+  line. The fields `component_named` and `withheld` are the front server's
+  (`FRONT_FIELDS`): a field of the relay's of either name is not written. Fields of any form
+  write one line: `None` is no field; fields that are not a mapping, or whose items cannot
+  be read, are the one field `fields_unreadable` naming their type; an event that is not
+  text is its text. The line is then made what the log writes (`log.jsonable`): a key or a
+  value that is not text, a number, `True`, `False` or `None` is its text (a set, an object
+  of any class), and a container met again inside itself, one at the log's `MAX_DEPTH` and
+  one whose items cannot be read are the log's notes, so nothing inside them is written and
+  no line takes long to write. Only then are secrets withheld, so that no text escapes the
+  search: the relay's secret keys in hexadecimal, either case, in every text the line holds
+  (its event, `component_named`, the name of every field at any depth and every value), and
+  the value of a field whose name is, in any case, one of `WITHHELD_NAMES` (`token`,
+  `access_code`, `pairing_code`, `secret_key`, `download`, `authorization`, `cookie`,
+  `password`), at any depth of objects and lists, are written as `WITHHELD` ("<withheld by
+  the front server>"), and the line's `withheld` lists where, as dotted paths (`event`,
+  `component_named`, `request.headers.Authorization`, `tries.0.token`), a path naming a
+  field by its name as written; a line with nothing withheld has no such field. The guard
+  is no wider than that: a secret of any other form, such as a daemon's token in a field of
+  another name (`daemon_token`) or inside a sentence (`"Authorization: Bearer …"`), is
+  written as given, and keeping it out is the relay's own duty (the contract's "The log").
+  It never raises, takes the log's lock only to print and to keep the line, and never calls
+  the relay. The relay's lines (one for each call and daemon request, each
   refusal, each change of a delivery job, `delivery_ended`) and which telemetry reports it
   accepts are the relay's own (the contract's "The log"); the front server checks only what
   it writes.
@@ -2632,9 +2641,11 @@ fakes for the daemons and a fake clock. Built so far, against the stand-in:
 calls and arguments, and its answers to the example files the examples' README gives each
 call's request, with the statuses the contract lists for it), `tests/test_relay_store.py`,
 `tests/test_relay_start.py` (the two settings, the relay made, started before serving and
-stopped first, a start that fails), `tests/test_relay_log.py` (the relay's `log`: the
-contract's two example lines field for field, in standard output and the minute's file, a
-component, fields and an event of every other form, the withheld fields and keys, lines from
+stopped first, a start that fails and is never stopped), `tests/test_relay_log.py` (the
+relay's `log`: the contract's two example lines field for field, in standard output and the
+minute's file, a component, fields and an event of every other form, the front server's own
+fields, the withheld fields and the keys in every text a line holds, a line holding itself
+twice and one nested past the interpreter's limit, lines from
 many threads at once, and a daemon's telemetry over HTTP through the running server),
 `tests/test_daemon_routes.py` (the routing, through the test client and
 through waitress), `tests/test_printer_requests.py` (each request against every example

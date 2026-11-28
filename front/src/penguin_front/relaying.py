@@ -23,7 +23,7 @@ import traceback
 from . import sliced
 from .buckets import BadName, BucketUnavailable, NotFound
 from .keeping import Use
-from .log import MAX_DEPTH, _text
+from .log import as_text, jsonable
 from .records import UnreadableRecord, read_record
 from .relay_store import RelayStore
 
@@ -54,6 +54,11 @@ WITHHELD_NAMES = frozenset({"token", "access_code", "pairing_code", "secret_key"
 WITHHELD = "<withheld by the front server>"
 
 
+#: The fields the front server adds to a line of the relay's: a field of the relay's of
+#: either name is not written, so that each means only what the front server says.
+FRONT_FIELDS = ("component_named", "withheld")
+
+
 def relay_log(log, keys=()):
     """The relay's `log(component, event, fields)`: one line of that component through the
     front server's log, which adds `time`, `component` and `event` first, prints it and
@@ -62,13 +67,18 @@ def relay_log(log, keys=()):
     - A component other than `relay` and `daemon` is written as `relay`, with the name it
       gave in `component_named`, so that no line of the relay's passes for the front
       server's, the slice service's or the page's.
-    - Fields of any form write one line: keys that are not text are written as their text;
-      fields that are not a mapping, or whose items cannot be read, are the field
-      `fields_unreadable` naming their type.
-    - No secret is written, whatever the relay hands over: a field whose name is one of
-      `WITHHELD_NAMES`, at any depth, and the relay's secret keys (`keys`, in hexadecimal,
-      either case) inside any text, are written as `WITHHELD`, and the line's `withheld`
-      names where (`a.b.0.c`).
+    - Fields of any form write one line: the line is first made what the log would write
+      (`log.jsonable`: keys and values that are not text are their text, a container met
+      again inside itself or past `MAX_DEPTH` is the log's note); fields that are not a
+      mapping, or whose items cannot be read, are the field `fields_unreadable` naming
+      their type. Fields named `component_named` or `withheld` are not written
+      (`FRONT_FIELDS`).
+    - Then, in every text the line holds (its event, `component_named`, every field's name
+      at any depth and every text value, the text of any other value included), the relay's
+      secret keys (`keys`, in hexadecimal, either case) are written as `WITHHELD`, and so is
+      the value of a field whose name is one of `WITHHELD_NAMES`, at any depth; the line's
+      `withheld` names where (`event`, `component_named`, `a.b.0.c`). A secret of another
+      form (a token under another name, or inside a sentence) is not recognised.
 
     It never raises, so no failure of the log reaches the relay, and it never calls the
     relay."""
@@ -76,16 +86,19 @@ def relay_log(log, keys=()):
 
     def write(component, event, fields):
         try:
-            items = _items(fields)
-            named = component if component in RELAY_COMPONENTS else "relay"
+            own = isinstance(component, str) and component in RELAY_COMPONENTS
+            line = {"event": event if isinstance(event, str) else as_text(event)}
+            if not own:
+                line["component_named"] = component if component is None else \
+                    as_text(component)
+            line.update((key, value) for key, value in _items(fields).items()
+                        if key not in line and key not in FRONT_FIELDS)
             withheld = []
-            items = _withhold(items, forms, "", withheld, 0, set())
-            if named != component:
-                items = {"component_named": component if component is None else
-                         _text(component), **items}
+            line = _withhold(jsonable(line), forms, "", withheld)
             if withheld:
-                items["withheld"] = withheld
-            log.write_as(named, event if isinstance(event, str) else _text(event), **items)
+                line["withheld"] = withheld
+            event = line.pop("event")
+            log.write_as(component if own else "relay", event, **line)
         except Exception:  # noqa: BLE001 - the log never fails the relay
             pass
 
@@ -97,48 +110,43 @@ def _items(fields):
     if fields is None:
         return {}
     try:
-        return {key if isinstance(key, str) else _text(key): value
+        return {key if isinstance(key, str) else as_text(key): value
                 for key, value in fields.items()}
     except Exception:  # noqa: BLE001 - fields of any form still write a line
         return {"fields_unreadable": type(fields).__name__}
 
 
-def _withhold(value, forms, where, withheld, depth, holding):
-    """`value` with every secret in it withheld, noting where in `withheld`. A container met
-    again inside itself, one past the log's `MAX_DEPTH`, and one whose items cannot be read
-    are their notes, as the log would write them, so nothing inside them is written."""
+def _cleaned(text, forms):
+    for form in forms:
+        text = text.replace(form, WITHHELD)
+    return text
+
+
+def _withhold(value, forms, where, withheld):
+    """`value`, as `jsonable` made it (text, numbers, objects of text keys and lists, a tree
+    no deeper than `MAX_DEPTH`), with every secret in it withheld, noting where in
+    `withheld`."""
     if isinstance(value, str):
-        cleaned = value
-        for form in forms:
-            cleaned = cleaned.replace(form, WITHHELD)
+        cleaned = _cleaned(value, forms)
         if cleaned != value:
             withheld.append(where)
         return cleaned
-    if not isinstance(value, (dict, list, tuple)):
+    if isinstance(value, list):
+        return [_withhold(item, forms, f"{where}.{n}", withheld) for n, item in enumerate(value)]
+    if not isinstance(value, dict):
         return value
-    kind = type(value).__name__
-    if id(value) in holding:
-        return f"<{kind} holding itself>"
-    if depth > MAX_DEPTH:
-        return f"<{kind} nested past {MAX_DEPTH} levels>"
-    holding.add(id(value))
-    try:
-        if isinstance(value, dict):
-            out = {}
-            for key, item in value.items():
-                path = f"{where}.{_text(key)}" if where else _text(key)
-                if isinstance(key, str) and key.lower() in WITHHELD_NAMES:
-                    out[key] = WITHHELD
-                    withheld.append(path)
-                else:
-                    out[key] = _withhold(item, forms, path, withheld, depth + 1, holding)
-            return out
-        return [_withhold(item, forms, f"{where}.{n}", withheld, depth + 1, holding)
-                for n, item in enumerate(value)]
-    except Exception:  # noqa: BLE001 - a container whose items cannot be read
-        return f"<{kind} that cannot be read>"
-    finally:
-        holding.discard(id(value))
+    out = {}
+    for key, item in value.items():
+        name = _cleaned(key, forms)
+        path = f"{where}.{name}" if where else name
+        if name != key:
+            withheld.append(path)
+        if name.lower() in WITHHELD_NAMES:
+            out[name] = WITHHELD
+            withheld.append(path)
+        else:
+            out[name] = _withhold(item, forms, path, withheld)
+    return out
 
 
 class SlicedFiles:
