@@ -106,7 +106,11 @@ would change.
     any state but `stored`, `expired`, `failed` and `lost` (a `submitted` one), or no record
     and a following of this user's, is `409`; no record and no following is `404`. Only for a
     record of those four states is `asking.reckon` called, which answers them from the state
-    bucket alone, so a send of a due file still deletes it as a `GET` of it would. The cost: a
+    bucket alone, so a send of a due file still deletes it as a `GET` of it would. It is
+    handed the record the send already read (`reckon(job, record)`), so that a record the
+    sweep deletes between two reads can never send it to the slice service. `failed` in the
+    four is redundant (without it the same `409` comes from `_stored_or_refused`) and is kept
+    so that the list names every state answered from the record. The cost: a
     send of a slice job still slicing, whose `submitted` record failed to be written and which
     no following holds (a restart, before collecting at start finds it), is `404` with Slice
     again where the slice service would have said it is running; a page sends only a plate it
@@ -226,7 +230,8 @@ No contract name or shape was found that could not be built as written.
   batch before's first missed target, unchanged): a delivery stream closes at a stop as a
   slice stream does, without a final report, and the page reopens it.
 - **In the review's fix round, two tests were written after their code:** a send of a
-  `lost` sliced file (`404`) and a state bucket failing at the send's second read (`503`),
+  `lost` sliced file (`404`) and a state bucket failing at the send's second read (`503`;
+  since the second fix round, which removed that read, a test that the record is read once),
   added to keep branch coverage at 100% once the send stopped reaching the slice service;
   they cover branches that were there already. Every other test of the round was seen to
   fail first (the two of the following's `slice_use`, by restoring the mutations the
@@ -254,6 +259,35 @@ checked against the code and the documents first.
 
 None was declined. The fast suite after merging `main`: 1,510 tests, in random order on two
 workers twice, with branch coverage 100%.
+
+## The review's second fix round
+
+Done on Sat 2026-11-28, Pacific time, after the second review of pull request #62. Each
+finding was checked against the code first; each new test was seen to fail under the
+reviewer's mutation and to pass without it.
+
+- **Blocking 1, another user's slice job still followed, with no record, untested:** real.
+  `test_another_users_slice_job_still_followed_with_no_record_is_unknown_like_any_other`
+  sends it and expects the `404` `front.slice_unknown` of a job never known, body for body
+  but for the id in the detail; it answers `409` when `== who.user_key` becomes
+  `is not None`.
+- **Blocking 2, a send of an `expired` record untested:** real. Two tests: a second send
+  after a first turned the record `expired`, and a send after the sweep turned it
+  `expired`. Both answer `409` when `expired` is taken out of the states answered from the
+  record.
+- **Minor 1, the count refusal's detail untested:** fixed; the fifth-stream test of
+  `tests/test_printer_streams.py` checks "4 progress streams held, the most one user may
+  hold", and fails when `if stopping` is inverted.
+- **Minor 2, the record read twice:** fixed rather than noted: `asking.reckon` takes the
+  record the send read (decision 11). A test deletes an `expired` record just after the
+  send's read and expects `410` with the slice service never asked (it answered `404`
+  before). The earlier test of a state bucket failing at the second read became a test that
+  the send reads the record once, there being no second read; the `503` it covered is now
+  covered by a state bucket failing when the sliced file is looked for (seen to fail when
+  that `raise` is turned into a `404`).
+- **Minor 3, `failed` redundant:** true; kept, and decision 11 and the code's comment say so.
+
+None was declined.
 
 ## Not done
 

@@ -159,6 +159,17 @@ def test_a_slice_job_followed_under_another_group_with_no_record_is_refused(app,
     assert refused(client, relay, "j-followed")[0] == 404
 
 
+def test_another_users_slice_job_still_followed_with_no_record_is_unknown_like_any_other(
+        app, client, relay, standin):
+    # A 409 here would tell the user that another user's slice job exists.
+    standin.add_job("j-theirs", "another-user", "plate", "sub", queued("j-theirs"))
+    app.extensions["penguin_front"]["follower"].follow("another-user", "j-theirs", GROUP)
+    status, body = refused(client, relay, "j-theirs")
+    assert (status, body["code"]) == (404, "front.slice_unknown")
+    never = refused(client, relay, "s-never")[1]
+    assert body == dict(never, detail=never["detail"].replace("s-never", "j-theirs"))
+
+
 @pytest.mark.parametrize("job", ["../x", "a" * 65, "", "a b"])
 def test_an_id_of_another_form_is_unknown(client, relay, job):
     assert refused(client, relay, job)[1]["code"] == "front.slice_unknown"
@@ -199,6 +210,25 @@ def test_an_expired_slice_is_410_with_the_contracts_example_body(client, relay, 
         {k: v for k, v in expected.items() if k != "detail"}
     assert body["detail"] == (f"slice {JOB} ended at {ENDED_AT} and was never printed; its "
                               "sliced file was kept 7200 s")
+
+
+def test_a_record_an_earlier_send_turned_expired_is_410_again(client, relay, bucket, clock):
+    write_stored(bucket)
+    at(clock, ENDED + 2 * HOUR)
+    assert refused(client, relay)[0] == 410
+    assert sliced.read(bucket, USER, JOB, Lines())["state"] == "expired"
+    status, body = refused(client, relay)
+    assert (status, body["code"]) == (410, "front.sliced_file_expired")
+
+
+def test_a_record_the_sweep_turned_expired_is_410(app, client, relay, bucket, clock):
+    write_stored(bucket)
+    at(clock, ENDED + 2 * HOUR)
+    assert app.extensions["penguin_front"]["sweeper"].sweep()["files_expired"] == 1
+    assert sliced.read(bucket, USER, JOB, Lines())["state"] == "expired"
+    status, body = refused(client, relay)
+    assert (status, body["code"]) == (410, "front.sliced_file_expired")
+    assert body["remedy"] == example("printer-send-expired.json")["remedy"]
 
 
 def test_a_sliced_file_gone_from_the_state_bucket_is_410_and_its_record_expired(
@@ -262,19 +292,44 @@ def test_a_lost_sliced_file_is_unknown(client, relay, bucket, clock):
     assert (status, body["code"]) == (404, "front.slice_unknown")
 
 
-def test_a_state_bucket_failing_after_the_first_read_is_503(client, relay, bucket):
-    write_stored(bucket)
+def test_a_sends_record_is_read_once(client, relay, bucket):
+    with_fields(bucket, sha256="ab" * 32, description="d")
     real_get, reads = bucket.get, []
+    bucket.get = lambda name: reads.append(name) or real_get(name)
+    assert send(client).status_code == 202
+    assert reads.count(sliced.record_name(USER, JOB)) == 1
 
-    def second_fails(name):
-        reads.append(name)
-        if len(reads) > 1:
-            raise sliced.BucketUnavailable("the second read, by the test")
-        return real_get(name)
 
-    bucket.get = second_fails
+def test_a_state_bucket_failing_when_the_file_is_looked_for_is_503(client, relay, bucket):
+    write_stored(bucket)
+
+    def failing(prefix):
+        raise sliced.BucketUnavailable("the listing, by the test")
+
+    bucket.list = failing
     status, body = refused(client, relay)
     assert (status, body["code"]) == (503, "front.state_bucket_unreachable")
+
+
+def test_a_record_deleted_just_after_the_send_read_it_never_asks_the_slice_service(
+        app, client, relay, bucket, clock, standin):
+    # The sweep may delete an `expired` record at any moment: the send decides from the
+    # record it read, so the slice service is never asked.
+    write_stored(bucket)
+    at(clock, ENDED + 2 * HOUR)
+    app.extensions["penguin_front"]["sweeper"].sweep()
+    real_get = bucket.get
+
+    def deleted_after(name):
+        got = real_get(name)
+        if name == sliced.record_name(USER, JOB):
+            bucket.delete(name)
+        return got
+
+    bucket.get = deleted_after
+    status, body = refused(client, relay)
+    assert (status, body["code"]) == (410, "front.sliced_file_expired")
+    assert [r for r in standin.requests if r.path.startswith(f"/slices/{JOB}")] == []
 
 
 @pytest.mark.parametrize("submitted", [False, True])

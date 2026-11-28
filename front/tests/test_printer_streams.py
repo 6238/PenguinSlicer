@@ -197,7 +197,12 @@ def test_a_fifth_stream_across_slice_and_delivery_jobs_is_refused_before_it_star
     for reader in readers:
         reader.wait(lambda r: len(r.progress()) == 1, "a first report")
     assert streams(app).held("dev-user") == 4
-    assert refused(client, "j3ccccccc") == (429, "front.too_many_streams", "application/json")
+    answer = open_(client, "GET", "/api/printer/deliveries/j3ccccccc/events", buffered=False)
+    body = answer.get_json()
+    answer.close()
+    assert (answer.status_code, body["code"], answer.headers["Content-Type"]) == \
+        (429, "front.too_many_streams", "application/json")
+    assert body["detail"] == "4 progress streams held, the most one user may hold"
     # The refused stream's subscription is closed, and nothing more is counted.
     assert [s.closed for s in subscriptions(relay) if s.delivery_id == "j3ccccccc"] == [True]
     # A slice job already followed is let in at the limit, its oldest stream replaced.

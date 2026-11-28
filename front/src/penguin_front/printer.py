@@ -47,7 +47,9 @@ _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 #: The most of an id from the browser a detail or a line holds.
 _ID_CHARS = 64
 #: The states of a slice job's record that `asking.reckon` answers from the state bucket
-#: alone, never asking the slice service.
+#: alone, never asking the slice service. A `failed` one would be refused the same `409`
+#: without it (`asking._stored_or_refused`); it is listed so that the tuple names every such
+#: state, and reckon is handed the record the send read so that it never reads another.
 _ANSWERED_BY_THE_RECORD = ("stored", "expired", "failed", "lost")
 
 
@@ -214,7 +216,7 @@ def _sliced_file_to_send(who, job):
                              f"slice {job}: not finished, no sliced file stored")
         raise unknown("no record of a sliced file of this id for this user, and not followed")
     try:
-        reckoned = asking.reckon(job)
+        reckoned = asking.reckon(job, record)
     except FrontError as exc:
         if exc.code == "front.slice_unknown":
             raise unknown("no slice job of this id for this user") from None

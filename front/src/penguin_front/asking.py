@@ -76,7 +76,15 @@ class Reckoned:
         return isinstance(error, dict) and error.get("code") == "front.sliced_file_expired"
 
 
-def reckon(job):
+#: `reckon`'s `record` when the caller has not read the slice job's record.
+_UNREAD = object()
+
+
+def reckon(job, record=_UNREAD):
+    """What the front server reckons of slice job `job` for the signed-in user. A caller that
+    has just read the slice job's record passes it as `record` (None: there is none), so
+    that the reckoning decides from that one read: a record deleted meanwhile (the sweep
+    deletes old ones) never sends it to the slice service."""
     ctx = context()
     identity = signed_in()
     group = current_group(identity)
@@ -86,7 +94,8 @@ def reckon(job):
     now = ctx["clock"].now()
     bucket = ctx["state_bucket"]
     try:
-        record = sliced.read(bucket, user_key, job, ctx["log"])
+        if record is _UNREAD:
+            record = sliced.read(bucket, user_key, job, ctx["log"])
         state = record.get("state") if record is not None else None
         if state == "stored":
             use = ctx["keeping"].use(record)
