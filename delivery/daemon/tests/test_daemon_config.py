@@ -173,7 +173,8 @@ class TestWaitForConfig(ConfigTempFile):
     def test_returns_at_once_when_the_file_exists(self):
         self.write()
         slept = []
-        got = cfg.wait_for_config(self.path, sleep=slept.append, log=lambda *a: None)
+        got = cfg.wait_for_config(self.path, sleep=slept.append, clock=lambda: 0.0,
+                                  log=lambda *a: None)
         self.assertEqual(slept, [])
         self.assertEqual(got.pairing_code, '7K3MQ9XW')
 

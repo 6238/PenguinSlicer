@@ -10,6 +10,7 @@ import pytest
 from penguin_delivery_daemon import __main__ as cli
 from penguin_delivery_daemon import config as cfg
 
+import relay_fakes
 from together import relay_server
 
 
@@ -17,7 +18,8 @@ def test_the_relay_on_its_own_pairs_signs_in_and_names_the_sample(tmp_path):
     out = io.StringIO()
     sample = tmp_path / 'part.gcode.3mf'
     sample.write_bytes(b'3mf')
-    app, _log = relay_server.build('7K3M-Q9XW', str(sample), out=out)
+    app, _log = relay_server.build('7K3M-Q9XW', str(sample), out=out,
+                                   clock=relay_fakes.FakeClock())
     client = app.test_client()
     status = client.get('/printer/status').get_json()
     assert status['paired'] is True and status['code'] == '7K3M-Q9XW'

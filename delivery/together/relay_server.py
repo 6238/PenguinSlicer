@@ -25,7 +25,8 @@ from penguin_delivery_relay import SlicedFile, Team, create_app
 from together.__main__ import SAMPLE, SEND_TOKEN, QuietRequestHandler
 
 
-def build(code, sliced_path, *, out=sys.stdout):
+def build(code, sliced_path, *, out=sys.stdout, clock=time.time):
+    """The relay app and its log; `clock` is the relay's wall clock (a test's fake)."""
     team = Team(pairing_code=code, team_number=None, user='by-hand')
     sliced = SlicedFile(filename=os.path.basename(sliced_path), path=sliced_path)
 
@@ -36,7 +37,8 @@ def build(code, sliced_path, *, out=sys.stdout):
     app = create_app(secret_key=secrets.token_hex(16), identify=lambda request: team,
                      find_sliced_file=lambda token, team: sliced if token == SEND_TOKEN
                      else None,
-                     log=log, dev=True, dev_pairing_code=code, trusted_proxy_hops=0)
+                     log=log, dev=True, dev_pairing_code=code, trusted_proxy_hops=0,
+                     clock=clock)
     return app, log
 
 
