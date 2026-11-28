@@ -13,13 +13,31 @@ unbounded sleep in its place.
 Two more layers sit outside every test: the fake clocks count their steps and fail past
 daemon_fakes.CLOCK_STEP_LIMIT (so a spinning loop cannot grow without limit), and
 pytest-timeout ends any test that runs past the limit set in pyproject.toml.
+
+No test waits on the wall clock: tests/wall_clock.py's GUARD, installed here as pytest loads
+this file (before it imports any test module, so that a name a test file imports from time
+at its top is the guard's stand-in), fails any test that reaches `time.sleep` or one of
+time's clocks (`monotonic`, `time`, `perf_counter`, `clock_gettime` and their `_ns` forms)
+from printer delivery's code or its tests, and any test that leaves a run loop to sleep on
+a real `threading.Event` (its default sleep); such a test is given daemon_fakes.ThreadClock's
+event instead. A call made while the tests are collected fails the first test, and one
+made after the last test's check fails the session's end. `asyncio.sleep` is guarded the
+same way. Reads of the
+time of day are found in the source instead (tests/test_wall_clock_guard.py). A timed wait
+on an event, a condition, a join, a socket or `select` is not checked: see
+tests/wall_clock.py.
 """
 
 import functools
+import threading
 
 import pytest
 
-from daemon_fakes import SleepBound
+from wall_clock import GUARD
+
+GUARD.install()     # before anything else of printer delivery is imported
+
+from daemon_fakes import SleepBound     # noqa: E402  (after the guard, on purpose)
 
 
 def _bounded(function, what):
@@ -31,14 +49,55 @@ def _bounded(function, what):
     return call
 
 
+def _noted_real_wait(wait):
+    """The run loop's default sleep, a timed wait on a real threading.Event: each call is a
+    wait on the wall clock, noted for the guard, and then made."""
+    def sleep(seconds):
+        GUARD.note('the run loop sleeping on a real threading.Event')
+        return wait(seconds)
+    return sleep
+
+
 def _get_sleep(loop):
     return loop.__dict__['_bounded_sleep']
 
 
 def _set_sleep(loop, value):
+    if (getattr(value, '__name__', None) == 'wait'
+            and isinstance(getattr(value, '__self__', None), threading.Event)):
+        value = _noted_real_wait(value)
     if not isinstance(value, SleepBound):
         value = SleepBound(value, 'the run loop')
     loop.__dict__['_bounded_sleep'] = value
+
+
+def pytest_unconfigure(config):
+    GUARD.uninstall()
+
+
+@pytest.fixture(autouse=True, scope='session')
+def wall_clock_guard():
+    """The first test's start (`no_wall_clock`) fails on what the test modules did while
+    they were imported; the session's end, still under the guard, on what was done after
+    the last test's check."""
+    GUARD.refresh()
+    yield GUARD
+    try:
+        GUARD.start('the end of the session')
+    finally:
+        GUARD.uninstall()
+
+
+@pytest.fixture(autouse=True)
+def no_wall_clock(wall_clock_guard, request):
+    """Fails the test if it, or printer delivery's code on any thread, reached the wall
+    clock (tests/wall_clock.py). Modules imported since the last test have their real-clock
+    defaults swapped first. What a thread left over from an earlier test did after that
+    test's check fails this test's start, naming the earlier test."""
+    wall_clock_guard.refresh()
+    wall_clock_guard.start(request.node.nodeid)
+    yield
+    wall_clock_guard.check()
 
 
 @pytest.fixture(autouse=True)

@@ -1,9 +1,10 @@
-"""Shared stand-ins for the daemon's tests: a clock, the relay client, the printer link and
-bambulabs_api's Printer. None of them touches a socket, the real clock or the home
-directory."""
+"""Shared stand-ins for the daemon's tests: a clock, a clock for code on real threads
+(ThreadClock, with its events), the relay client, the printer link and bambulabs_api's
+Printer. None of them touches a socket, the real clock or the home directory."""
 import json
 import os
 import sys
+import threading
 
 from penguin_delivery_daemon import printer as pr
 
@@ -109,6 +110,176 @@ class FakeClock:
         self.counter.step()
         self.slept.append(seconds)
         self.now += seconds
+
+
+class FakeClockStuck(BaseException):
+    """A wait on ThreadClock was never ended: nothing moved the clock past its deadline or
+    set its event before the ceiling of real time. A BaseException, like
+    SimulatedTimeExceeded, so no `except Exception` in the daemon swallows it."""
+
+
+#: The real seconds a thread may wait on ThreadClock before the test fails: a ceiling, far
+#: above the milliseconds an honest test takes between two of its steps, reached only by a
+#: test that is already failing.
+THREAD_CLOCK_CEILING = 10.0
+
+
+class _Waiter:
+    __slots__ = ('deadline', 'event', 'woken')
+
+    def __init__(self, deadline, event):
+        self.deadline, self.event, self.woken = deadline, event, False
+
+
+class ThreadClock:
+    """A monotonic clock for code on real threads, which moves only when a test moves it.
+
+    `sleep(seconds)` blocks the calling thread until the clock reaches its deadline;
+    `event()` makes an event (set, clear, is_set, wait) whose `wait(seconds)` ends when the
+    event is set or the clock reaches the deadline, whichever comes first, so a run loop's
+    stop event built from it ends every wait at once without any real time passing.
+
+    By hand (the default), the test moves time with `advance`, which wakes every thread
+    then due before it returns, and waits for a thread to reach its wait with
+    `wait_for_waiters(n)`: so "the job thread is waiting, then stop() arrives" is an order
+    the test writes down.
+
+    In turns (`in_turns=True`), the threads that take part (`join()` before each starts,
+    `leave()` when it ends) move time themselves: when every one of them waits on the
+    clock, the clock jumps to the earliest deadline and wakes that thread. A thread busy
+    in anything else, a socket say, holds time still, so the order of events on each
+    thread is kept and no real time is waited for. With nobody taking part, a sleep moves
+    the clock itself.
+
+    Every wait carries a ceiling of real time (FakeClockStuck), which only a broken test
+    reaches."""
+
+    def __init__(self, now=1000.0, *, in_turns=False, ceiling=THREAD_CLOCK_CEILING):
+        self.now = now
+        self.in_turns = in_turns
+        self.ceiling = ceiling
+        self.counter = StepCounter("the threads' fake clock")
+        self._cond = threading.Condition()
+        self._waiters = []
+        self._taking_part = 0
+
+    def __call__(self):
+        return self.now
+
+    # -- moving time ----------------------------------------------------------------------
+
+    def advance(self, seconds):
+        with self._cond:
+            self.counter.step()
+            self.now += seconds
+            self._wake_due()
+
+    def _wake_due(self):
+        """Wake every waiter whose deadline has come or whose event is set. Under the lock;
+        a woken waiter stops counting as waiting at once."""
+        still = []
+        for waiter in self._waiters:
+            if ((waiter.deadline is not None and waiter.deadline <= self.now)
+                    or (waiter.event is not None and waiter.event._flag)):
+                waiter.woken = True
+            else:
+                still.append(waiter)
+        self._waiters = still
+        self._cond.notify_all()
+
+    def _take_turn(self):
+        """In turns: when everyone taking part waits, jump to the earliest deadline."""
+        if not self.in_turns or len(self._waiters) < max(self._taking_part, 1):
+            return
+        deadlines = [w.deadline for w in self._waiters if w.deadline is not None]
+        if not deadlines:
+            return                     # every wait is on an event alone: the ceiling says so
+        self.counter.step()
+        self.now = max(self.now, min(deadlines))
+        self._wake_due()
+
+    # -- waiting --------------------------------------------------------------------------
+
+    def sleep(self, seconds):
+        self._wait(seconds, None)
+
+    def event(self):
+        return FakeEvent(self)
+
+    def _wait(self, seconds, event):
+        with self._cond:
+            if event is not None and event._flag:
+                return True
+            if seconds is not None and seconds <= 0:
+                return False
+            waiter = _Waiter(None if seconds is None else self.now + seconds, event)
+            self._waiters.append(waiter)
+            self._cond.notify_all()
+            self._take_turn()
+            if not self._cond.wait_for(lambda: waiter.woken, self.ceiling):
+                self._waiters.remove(waiter)
+                raise FakeClockStuck(
+                    f'a thread waited {seconds:g} s on the fake clock at {self.now:g} and '
+                    f'nothing moved the clock or set its event within {self.ceiling:g} s '
+                    'of real time')
+            return event is not None and event._flag
+
+    def waiting(self):
+        """How many threads wait on the clock now."""
+        with self._cond:
+            return len(self._waiters)
+
+    def wait_for_waiters(self, count):
+        """Block until `count` threads wait on the clock: the event "they have reached their
+        wait", on which a test moves the clock or stops them next."""
+        with self._cond:
+            if not self._cond.wait_for(lambda: len(self._waiters) >= count, self.ceiling):
+                raise FakeClockStuck(
+                    f'{count} thread{"" if count == 1 else "s"} never reached a wait on the '
+                    f'fake clock within {self.ceiling:g} s of real time '
+                    f'({len(self._waiters)} did)')
+
+    # -- taking part, in turns ------------------------------------------------------------
+
+    def taking_part(self):
+        """How many threads take part now, in turns."""
+        with self._cond:
+            return self._taking_part
+
+    def join(self):
+        """One more thread takes part; call it before the thread starts."""
+        with self._cond:
+            self._taking_part += 1
+
+    def leave(self):
+        """A thread taking part has ended."""
+        with self._cond:
+            self._taking_part -= 1
+            self._take_turn()
+
+
+class FakeEvent:
+    """An event of ThreadClock: like threading.Event, but its timed wait is on the fake
+    clock. The run loop's stop event in a test, so stop() ends its waits at once."""
+
+    def __init__(self, clock):
+        self._clock = clock
+        self._flag = False
+
+    def is_set(self):
+        return self._flag
+
+    def set(self):
+        with self._clock._cond:
+            self._flag = True
+            self._clock._wake_due()
+
+    def clear(self):
+        with self._clock._cond:
+            self._flag = False
+
+    def wait(self, timeout=None):
+        return self._clock._wait(timeout, self)
 
 
 class FakeRelay:

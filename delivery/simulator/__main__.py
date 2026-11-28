@@ -17,9 +17,16 @@ import time
 from simulator.printer import SimulatedPrinter, scenario_names
 
 
+#: How often the simulator looks for what happened, and whether the next step is due.
+ROUND_SECONDS = 0.2
+
+
 def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=None,
-        ready=None):
-    """Serve until `stop` is set (or Ctrl-C). `ready(printer)` is called once listening."""
+        ready=None, clock=time.monotonic):
+    """Serve until `stop` is set (or Ctrl-C). `ready(printer)` is called once listening.
+
+    Each round waits ROUND_SECONDS on `stop` and measures the steps on `clock`: a test
+    passes a fake clock and that clock's event, and moves the rounds on itself."""
     stop = stop or threading.Event()
 
     def say(text):
@@ -53,12 +60,12 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
 
     playing_since = None
     try:
-        while not stop.wait(0.2):
+        while not stop.wait(ROUND_SECONDS):
             tell()
             if printer.steps and playing_since is None:
-                playing_since = time.monotonic()
-            if playing_since is not None and time.monotonic() - playing_since >= step_seconds:
-                playing_since = time.monotonic() if printer.step() else None
+                playing_since = clock()
+            if playing_since is not None and clock() - playing_since >= step_seconds:
+                playing_since = clock() if printer.step() else None
     except KeyboardInterrupt:
         pass
     finally:

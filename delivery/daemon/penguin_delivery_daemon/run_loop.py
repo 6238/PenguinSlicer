@@ -273,14 +273,15 @@ class RunLoop:
     def __init__(self, config, relay, printer, *, clock=time.monotonic, sleep=None,
                  log=print, executor=None, download_dir=None,
                  save_token=config_module.save_token, rand=random.random, instance=None,
-                 start_record_path=None):
+                 start_record_path=None, stopping=None):
         self.config = config
         self.relay = relay
         self.printer = printer
         self.clock = clock
         # Set by stop(). The default sleep is a wait on it, so stopping ends every wait of
-        # the tick loop and of the job thread at once.
-        self.stopping = threading.Event()
+        # the tick loop and of the job thread at once. A test passes an event of its fake
+        # clock (set, is_set, wait), whose timed wait is on that clock.
+        self.stopping = stopping if stopping is not None else threading.Event()
         self.sleep = sleep if sleep is not None else self.stopping.wait
         self.log = log
         self.rand = rand

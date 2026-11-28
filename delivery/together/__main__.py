@@ -10,19 +10,26 @@ status, send the job, and watch it finish. Every state change is printed. The ex
 is 0 when the stand-in printer received the very bytes of the sliced file and the relay
 recorded the job as acknowledged, 1 otherwise.
 
-The daemon's clock runs `--speed` times faster than real time, so its five-second syncs
-take a quarter of a second at the default speed of twenty. Nothing is written outside a
-temporary directory that is removed at the end.
+The relay, the daemon and the caller share one clock. By hand it is RealTime, which runs
+`--speed` times faster than real time, so the daemon's five-second syncs take a quarter
+of a second at the default speed of twenty. The tests pass a fake clock instead
+(daemon_fakes.ThreadClock, in turns): the threads that take part (the caller, the
+daemon's loop and its job thread) move it only when every one of them waits on it, so no
+wall-clock time passes in the tests. Every line printed carries the seconds of that clock
+since the start. Nothing is written outside a temporary directory that is removed at the
+end.
 """
 
 import argparse
 import os
 import secrets
 import shutil
+import socket
 import sys
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 from werkzeug.serving import WSGIRequestHandler, make_server
@@ -49,23 +56,142 @@ class QuietRequestHandler(WSGIRequestHandler):
         pass
 
 
-class Stopped(BaseException):
-    """Ends the daemon's run loop. A BaseException, like KeyboardInterrupt, so neither the
-    loop's nor the job's `except Exception` mistakes it for a failure."""
+#: How long, in real seconds, a thread of the run has to end once it is asked to stop. A
+#: ceiling: each ends in a fraction of a second, and one still running past it fails the
+#: run (`joined`) rather than letting it end as if the thread had stopped.
+STOP_CEILING = 5.0
+
+
+def joined(thread, what, ceiling=STOP_CEILING):
+    """Wait for `thread` to end, and fail, naming it, if it is still running at `ceiling`."""
+    thread.join(timeout=ceiling)
+    if thread.is_alive():
+        raise RuntimeError(f'{what} did not stop within {ceiling:g} s of being asked to')
+
+
+class Serving:
+    """Serves `server` on a thread of its own, one connection at a time as it arrives, and
+    stops on an event: `stop()` asks, then wakes the server with one empty connection of
+    its own. (socketserver's serve_forever looks for a stop only every half second.)"""
+
+    def __init__(self, server, ceiling=STOP_CEILING):
+        self._server = server
+        self._ceiling = ceiling
+        server.timeout = None                     # handle_request waits for a connection
+        self._stopping = False
+        self._thread = threading.Thread(target=self._serve, daemon=True)
+        self._thread.start()
+
+    def _serve(self):
+        while not self._stopping:
+            self._server.handle_request()
+
+    def _wake(self):
+        try:
+            socket.create_connection(self._server.server_address[:2],
+                                     timeout=self._ceiling).close()
+        except OSError:
+            pass                                  # nothing listens: the thread has ended
+
+    def stop(self):
+        self._stopping = True
+        self._wake()
+        joined(self._thread, 'the relay server', self._ceiling)
+
+
+#: How often the caller asks for the status, in the run's seconds: 0.02 s of real time at
+#: the default speed, as often as a page might, under the relay's limit on status requests.
+POLL_SECONDS = 0.4
+#: The wall-clock time the run's clock starts from, for the relay's clock: any fixed
+#: moment would do.
+EPOCH = 1_789_300_000.0
+
+
+class RealTime:
+    """The run's clock by hand: monotonic seconds `speed` times faster than real time, and
+    events whose timed waits shrink to match. `join` and `leave` are for a fake clock that
+    moves in turns, and do nothing here."""
+
+    def __init__(self, speed=20.0, *, monotonic=time.monotonic, make_event=threading.Event):
+        self.speed = speed
+        self._monotonic = monotonic
+        self._make_event = make_event
+        self._idle = None
+
+    def __call__(self):
+        return self._monotonic() * self.speed
+
+    def event(self):
+        return _SpedUpEvent(self._make_event(), self.speed)
+
+    def sleep(self, seconds):
+        if self._idle is None:
+            self._idle = self.event()            # never set: a plain wait
+        self._idle.wait(seconds)
+
+    def join(self):
+        pass
+
+    def leave(self):
+        pass
+
+
+class _SpedUpEvent:
+    def __init__(self, event, speed):
+        self._event = event
+        self._speed = speed
+
+    def set(self):
+        self._event.set()
+
+    def is_set(self):
+        return self._event.is_set()
+
+    def wait(self, seconds=None):
+        return self._event.wait(None if seconds is None else seconds / self._speed)
+
+
+class TakingPart:
+    """The daemon's one worker thread, which takes part in the run's clock while a job runs
+    on it (a fake clock that moves in turns waits for it too)."""
+
+    def __init__(self, clock):
+        self._clock = clock
+        self._pool = ThreadPoolExecutor(max_workers=1)
+
+    def submit(self, fn, *args, **kwargs):
+        self._clock.join()
+
+        def job():
+            try:
+                return fn(*args, **kwargs)
+            finally:
+                self._clock.leave()
+
+        try:
+            return self._pool.submit(job)
+        except BaseException:
+            self._clock.leave()
+            raise
+
+    def shutdown(self, wait=True):
+        self._pool.shutdown(wait=wait)
 
 
 class Printer:
-    """One printed line per event, with the seconds since the start, from any thread."""
+    """One printed line per event, with the run's seconds since the start, from any
+    thread."""
 
-    def __init__(self, out):
+    def __init__(self, out, clock):
         self._out = out
         self._lock = threading.Lock()
-        self._started = time.monotonic()
+        self._clock = clock
+        self._started = clock()
 
     def __call__(self, who, *parts):
         text = ' '.join(str(p) for p in parts)
         with self._lock:
-            print(f"{time.monotonic() - self._started:6.2f}s  {who:<7} {text}",
+            print(f"{self._clock() - self._started:7.2f}s  {who:<7} {text}",
                   file=self._out, flush=True)
 
 
@@ -121,11 +247,17 @@ def describe(status):
     return ', '.join(parts)
 
 
-def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=sys.stdout):
-    say = Printer(out)
-    # Both halves run on the same sped-up time, so the relay's deadlines and rate-limit
-    # windows shrink with the daemon's intervals and the caller can poll often.
-    app = build_relay(sliced_path, say, clock=lambda: time.time() * speed)
+def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=sys.stdout,
+        clock=None, printer=None):
+    """The run; 0 when the sliced file reached the printer whole. `timeout` is in seconds of
+    real time at `speed`, so `timeout * speed` seconds of the run's clock. `clock` is
+    RealTime(speed) unless a test passes a fake; `printer` is the stand-in unless a test
+    passes one of its own."""
+    clock = clock or RealTime(speed)
+    say = Printer(out, clock)
+    # Both halves and the caller run on the one clock, so the relay's deadlines and
+    # rate-limit windows keep step with the daemon's intervals and the caller's polls.
+    app = build_relay(sliced_path, say, clock=lambda: EPOCH + clock())
     server = None
     if in_process:
         base_url = 'http://relay.test'
@@ -133,42 +265,40 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
     else:
         server = make_server('127.0.0.1', 0, app, threaded=True,
                              request_handler=QuietRequestHandler)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        serving = Serving(server)
         base_url = f'http://127.0.0.1:{server.server_port}'
         caller, daemon_session = requests.Session(), requests.Session()
     say('relay', f'listening at {base_url}' if server else 'called in-process')
 
     scratch = tempfile.mkdtemp(prefix='penguin-delivery-together-')
-    stop = threading.Event()
 
-    def daemon_sleep(seconds):
-        if stop.wait(seconds / speed):
-            raise Stopped()
-
-    printer = StandInPrinter(on_change=lambda text: say('printer', text))
+    if printer is None:
+        printer = StandInPrinter(on_change=lambda text: say('printer', text))
     config = DaemonConfig(backend_url=base_url, pairing_code=PAIRING_CODE, dev=True,
                           path=os.path.join(scratch, 'config.toml'))
+    # The loop's own sleep, a wait on its `stopping` event of the run's clock: `loop.stop()`
+    # ends every wait of the loop and of its job thread at once.
     loop = RunLoop(config, WatchedRelayClient(base_url, session=daemon_session, say=say),
-                   printer,
-                   clock=lambda: time.monotonic() * speed, sleep=daemon_sleep,
+                   printer, clock=clock, stopping=clock.event(),
+                   executor=TakingPart(clock),
                    log=lambda *parts: say('daemon', *parts),
                    download_dir=scratch, save_token=lambda token, path: None)
 
     def run_daemon():
         try:
             loop.run_forever()
-        except Stopped:
-            pass
+        finally:
+            clock.leave()
 
     def status():
         return caller.get(f'{base_url}/printer/status').json()
 
-    deadline = time.monotonic() + timeout
+    deadline = clock() + timeout * speed
     seen = [None]
 
     def watch(until):
         """Poll the status as a page would, print each change, until `until(status)`."""
-        while time.monotonic() < deadline:
+        while clock() < deadline:
             current = status()
             text = describe(current)
             if text != seen[0]:
@@ -176,12 +306,14 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
                 seen[0] = text
             if until(current):
                 return current
-            time.sleep(0.02)
+            clock.sleep(POLL_SECONDS)
         return None
 
     daemon_thread = threading.Thread(target=run_daemon, daemon=True)
+    clock.join()                                  # this thread, the caller, takes part
     try:
         watch(lambda s: True)                     # the first poll presents the code
+        clock.join()                              # and the daemon's loop, from its start
         daemon_thread.start()
         if watch(lambda s: s.get('online') and s['status']['state'] == 'idle') is None:
             say('caller', 'the daemon never came online')
@@ -220,14 +352,18 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
             f'({len(expected)} bytes, {"identical" if ok else "not as sent"})')
         return 0 if ok else 1
     finally:
-        stop.set()
-        if daemon_thread.is_alive():
-            daemon_thread.join(timeout=5)
-        loop.executor.shutdown(wait=True)
-        if server is not None:
-            server.shutdown()
-            server.server_close()
-        shutil.rmtree(scratch, ignore_errors=True)
+        clock.leave()                             # the caller is done
+        loop.stop()
+        try:
+            if daemon_thread.is_alive():
+                joined(daemon_thread, "the daemon's loop")   # the stop ends its waits
+            loop.executor.shutdown(wait=True)
+            if server is not None:
+                serving.stop()
+        finally:
+            if server is not None:
+                server.server_close()
+            shutil.rmtree(scratch, ignore_errors=True)
 
 
 def main(argv=None):

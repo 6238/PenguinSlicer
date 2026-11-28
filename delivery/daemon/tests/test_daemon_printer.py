@@ -386,7 +386,7 @@ class TempDirTestCase(unittest.TestCase):
 class TestPrinterLink(TempDirTestCase):
     def link(self, factory=FakeBambuPrinter):
         return pr.PrinterLink('10.0.0.42', '01P00A', '12345678', model='H2S',
-                              name='Shop H2S', printer_factory=factory)
+                              name='Shop H2S', printer_factory=factory, clock=FakeClock())
 
     def test_connect_starts_mqtt_only_with_the_configured_printer(self):
         link = self.link()
@@ -915,6 +915,7 @@ ANNOUNCEMENT = (b'NOTIFY * HTTP/1.1\r\n'
 
 class TestDiscovery(unittest.TestCase):
     def discover_with(self, sock, **kwargs):
+        kwargs.setdefault('clock', FakeClock())      # each socket here ends the loop itself
         return pr.discover(timeout=5.0, sock_factory=lambda: sock, **kwargs)
 
     def test_it_joins_the_ssdp_multicast_group(self):
