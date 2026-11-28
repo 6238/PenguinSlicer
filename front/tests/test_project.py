@@ -42,6 +42,24 @@ def test_a_connection_beyond_loopback_fails_the_test():
         sock.close()
 
 
+@pytest.mark.parametrize("port", [8600, 8640])
+def test_a_connection_to_a_components_default_port_fails_the_test(port):
+    import conftest
+
+    sock = socket.socket()
+    try:
+        with pytest.raises(conftest.FixedPortUsed, match=str(port)):
+            sock.connect(("127.0.0.1", port))
+        with pytest.raises(conftest.FixedPortUsed, match=str(port)):
+            sock.connect_ex(("127.0.0.1", port))
+    finally:
+        sock.close()
+    # Noted too, for a connection made on a thread that swallows the failure; cleared here
+    # so that this test, which made them on purpose, passes.
+    assert conftest.fixed_ports_used == [port, port]
+    conftest.fixed_ports_used.clear()
+
+
 def test_loopback_is_allowed():
     assert socket.getaddrinfo("127.0.0.1", 80)
     assert socket.getaddrinfo("localhost", 80)

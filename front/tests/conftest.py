@@ -3,6 +3,9 @@
 - No network beyond loopback: a connection to, or a name lookup of, anything but the
   loopback address fails the test where it is made, naming the address. So no test can
   reach Onshape, R2 or anything else real, from the first test on.
+- No fixed ports: a connection to the front server's or the slice service's default port
+  fails the test, so no test reaches a slice service or a front server that really runs on
+  this machine.
 - No sleeping: `time.sleep` fails the test. Time passes through the fake clock.
 - No secret written: a log line or an answer of the front server holding a secret the test
   used fails the test (tests/secret_watch.py).
@@ -37,10 +40,37 @@ def _is_loopback(host):
         return False
 
 
+def _fixed_ports():
+    """The ports the components listen on by default on one machine: the front server's and
+    the slice service's. A test reaching one would reach whatever really runs there."""
+    from urllib.parse import urlsplit
+
+    from penguin_front.__main__ import DEFAULT_PORT
+    from penguin_front.settings import DEFAULT_SLICE_URL
+
+    return {DEFAULT_PORT, urlsplit(DEFAULT_SLICE_URL).port}
+
+
+_FIXED_PORTS = _fixed_ports()
+#: The fixed ports the running test has tried to reach, from any thread.
+fixed_ports_used = []
+
+
+class FixedPortUsed(AssertionError):
+    """A test connected to a component's default port: the fast suites use no fixed ports."""
+
+
 def _check_address(address):
     if isinstance(address, tuple) and not _is_loopback(address[0]):
         raise RealNetworkUsed(f"a test connected to {address[0]!r}: the fast suite reaches "
                               "nothing beyond the loopback address")
+    if isinstance(address, tuple) and len(address) > 1 and address[1] in _FIXED_PORTS:
+        # Noted as well as raised: a following of the front server's catches every failure
+        # and tries again, so the test is failed at its end even when nothing shows it.
+        fixed_ports_used.append(address[1])
+        raise FixedPortUsed(f"a test connected to port {address[1]}, a component's default: "
+                            "the fast suite uses only ports the system chooses (give the "
+                            "front server PENGUIN_SLICE_URL=nobody_listens() or a stand-in's)")
 
 
 def _guarded_getaddrinfo(host, *args, **kwargs):
@@ -71,6 +101,11 @@ def _guards(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", _guarded_connect)
     monkeypatch.setattr(socket.socket, "connect_ex", _guarded_connect_ex)
     monkeypatch.setattr(time, "sleep", _no_sleep)
+    fixed_ports_used.clear()
+    yield
+    used, fixed_ports_used[:] = sorted(set(fixed_ports_used)), []
+    assert not used, (f"the test connected to the fixed port(s) {used}: the fast suite uses "
+                      "only ports the system chooses")
 
 
 @pytest.fixture(autouse=True)

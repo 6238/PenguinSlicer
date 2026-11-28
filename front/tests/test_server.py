@@ -12,7 +12,7 @@ import httpx
 import pytest
 import waitress
 
-from front_helpers import make_dist
+from front_helpers import make_dist, nobody_listens
 from penguin_front.__main__ import main, parse_args
 from penguin_front.server import build, serve, stop_server
 
@@ -20,10 +20,13 @@ VERSION = "20261127T221405Z-1a2b3c4"
 
 
 def environ(tmp_path, **extra):
-    """Fresh folders, the development identity on and no cookie key."""
+    """Fresh folders, the development identity on, no cookie key, and a slice service where
+    nobody listens unless the test names one: never the fixed default address, where a
+    slice service another program runs may answer."""
     return {"PENGUIN_DEV_IDENTITY": "1", "PENGUIN_STATE_DIR": str(tmp_path / "state"),
             "PENGUIN_LOG_DIR": str(tmp_path / "log"), "PENGUIN_VERSION": VERSION,
-            "PENGUIN_WIZARD_DIST": str(make_dist(tmp_path / "dist")), **extra}
+            "PENGUIN_WIZARD_DIST": str(make_dist(tmp_path / "dist")),
+            "PENGUIN_SLICE_URL": nobody_listens(), **extra}
 
 
 def test_a_refused_setting_stops_the_start_with_status_2_naming_it(tmp_path):
