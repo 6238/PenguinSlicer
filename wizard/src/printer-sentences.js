@@ -72,6 +72,39 @@ export const UNPAIR = 'Unpair';
 export const KEEP = 'Keep';
 export const UNPAIR_WHILE_PRINTING = (name) => `${name} is printing; unpair it when the print has ended.`;
 
+// The Send step with a printer (wizard/README.md, "The Send step", "When Send is not offered"):
+// the button, the plate-clear line, the busy card and the messages of a printer that cannot take
+// a plate now. These are states, not failures, so the sentences are the wizard's.
+export const SEND_TO = (name) => `Send to ${name}`;
+export const PRINTER_ROW = 'Printer';
+export const CHOOSE_ACTION = 'Choose action';
+export const CLEAR_PLATE = 'Check that the plate is clear';
+export const CLEAR_PLATE_REST = (filament) => ` and ${filament || 'the filament'} is loaded. Send starts the print at once.`;
+export const MINE_BUTTON = {
+  sending: 'Sending…',
+  heating: 'Heating…',
+  printing: 'Printing…',
+  waiting: 'Waiting for a person…',
+};
+export const BUSY_PRINTING_FOR = (name, who) => `${name} is busy: printing for ${who}.`;
+export const BUSY_RECEIVING_FROM = (name, who) => `${name} is busy: receiving a plate from ${who}.`;
+export const BUSY_WAITING_FOR = (name, who) => `${name} is busy: waiting for a person, printing for ${who}.`;
+export const BUSY_AT_PRINTER = (name) => `${name} is busy: printing something that was started at the printer, not from PenguinSlicer.`;
+export const SOMEONE = 'another user';
+export const NOTHING_QUEUES = 'Send comes back when the printer is free; nothing queues.';
+export const CELL = { done: 'done', layer: 'layer', timeLeft: 'time left', finish: 'expected finish' };
+export const LAYER_OF = (layer, total) => `${layer} of ${total}`;
+export const OFFLINE_WHAT = (name, minutes, atLeast) => `${name} has not been heard from for ${atLeast ? 'at least ' : ''}${minutesText(minutes)}, so Send waits.`;
+export const OFFLINE_TODO = 'Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.';
+export const UNREACHABLE_WHAT = (name) => `${name} does not answer the computer beside it, so Send waits.`;
+export const UNREACHABLE_TODO = 'Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.';
+export const NOT_UNDERSTOOD_WHAT = (name) => `${name} reports something PenguinSlicer does not understand yet, so Send waits.`;
+export const NOT_UNDERSTOOD_TODO = 'Look at the printer\'s screen; your sliced plate stays ready. Or download the file.';
+export const NO_PRINTER_WHAT = 'No printer is paired with PenguinSlicer, so nothing can be sent.';
+export const NO_PRINTER_TODO = (group) => `Anyone in ${group} can pair one: start the PenguinSlicer program on the computer beside the printer and type the code it shows.`;
+export const PAIR_A_PRINTER = 'Pair a printer';
+export const MEANWHILE = 'Meanwhile, download the file and print it from Orca Slicer or Bambu Studio.';
+
 // The labels of the details' figures (the mockup's).
 export const LABEL = {
   sending: 'Sending',
