@@ -10,6 +10,10 @@ front server and the plan's documents at the same time; this batch kept to `slic
 [the plan](../../../plans/penguin-slicer-plan.md)'s known future work (with the sentence of
 its standing requirement "Words" that names the same work).
 
+Checked at the end: the slice service's fast suite, 1,744 tests, three times in random order,
+twice of them on two workers; branch coverage 100%; the real-Orca suite once, under the
+shared real-Orca lock, 122 tests passed in 6 minutes 26 seconds.
+
 ## The findings, one by one
 
 From the reviewers' file on the slice service:
