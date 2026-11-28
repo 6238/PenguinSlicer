@@ -1,6 +1,6 @@
 # Printer delivery: the relay and the daemon. Run from anywhere with `make -C delivery <target>`.
 #
-#   make test            the fast suite: no socket, no real waiting, random order
+#   make test            the fast suite: no socket, no wall clock, random order
 #   make test-parallel   the fast suite on two workers (the machine's cap for parallel tests)
 #   make test-repeat     the fast suite ten times in a row, each in a new random order
 #   make slowest         the fast suite with its ten slowest tests listed
@@ -9,7 +9,8 @@
 #   make test-sim       the daemon against the simulated printer, over loopback sockets
 #   make test-upstream   the upstream check: the installed printer library, and test-sim
 #   make upgrade-printer-library VERSION=x.y.z   move the one pin, re-lock, run the check
-#   make test-together   the together run on real threads (in-process and over loopback)
+#   make test-together   the together run on real threads and a fake clock (in-process and
+#                        over loopback)
 #   make together        the together run, printing every state change
 #   make daemon-tarball  the daemon alone, as one archive, in dist/
 #   make hardware-smoke  starts a REAL print on a REAL printer; see daemon/tests/hardware_smoke.py
@@ -19,7 +20,7 @@
         hardware-smoke
 
 UV := uv run --project $(CURDIR)
-FAST := -m "not real_time and not simulator and not properties"
+FAST := -m "not threads and not simulator and not properties"
 REPEATS ?= 10
 
 install:
@@ -63,7 +64,7 @@ upgrade-printer-library:
 	$(UV) python scripts/upgrade_printer_library.py $(VERSION)
 
 test-together:
-	$(UV) pytest -q -m real_time
+	$(UV) pytest -q -m threads
 
 together:
 	$(UV) python -m together $(ARGS)

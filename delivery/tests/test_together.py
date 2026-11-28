@@ -3,8 +3,8 @@ the real relay app through an in-process session, the printer played by the stan
 both clocks fake. No socket, no thread, no real waiting -- each step of a job is driven by
 hand, so every state the caller can see is checked as it happens.
 
-The tests marked real_time run the together run itself on real threads; `make test`
-leaves them out and `make test-together` runs them."""
+The tests marked threads run the together run itself on real threads, on a fake clock that
+moves in turns; `make test` leaves them out and `make test-together` runs them."""
 import io
 import os
 
@@ -367,17 +367,80 @@ def test_describe_names_each_part_of_a_status():
         'last result failed: download answered 404 [delivery.job_failed]')
 
 
-@pytest.mark.real_time
+def in_turns():
+    """The together run's threads on one fake clock that moves only when every one of them
+    waits on it (daemon_fakes.ThreadClock): no wall-clock time passes in the run."""
+    return daemon_fakes.ThreadClock(now=0.0, in_turns=True)
+
+
+@pytest.mark.threads
 def test_the_together_run_in_process():
     out = io.StringIO()
-    assert together_main.run(in_process=True, out=out) == 0, out.getvalue()
+    clock = in_turns()
+    assert together_main.run(in_process=True, out=out, clock=clock) == 0, out.getvalue()
     assert 'PASS' in out.getvalue()
+    assert clock() > 5                           # the daemon's syncs took fake time ...
+    assert clock.waiting() == 0                  # ... and every thread has left it
 
 
-@pytest.mark.real_time
+@pytest.mark.threads
 def test_the_together_run_over_loopback_on_an_ephemeral_port():
     out = io.StringIO()
-    assert together_main.run(in_process=False, out=out) == 0, out.getvalue()
+    assert together_main.run(in_process=False, out=out, clock=in_turns()) == 0, out.getvalue()
     text = out.getvalue()
     assert 'listening at http://127.0.0.1:' in text
     assert '/printer/download/' not in text      # no download token in the output
+
+
+@pytest.mark.threads
+def test_the_together_run_says_so_when_no_result_comes_in_time():
+    """A printer that takes the start and never shows the print: the daemon holds the
+    printer for its settle time, so no result comes; the run gives up at its deadline, on
+    the fake clock, and exits 1."""
+    class NeverShows(StandInPrinter):
+        def start(self, remote_name):
+            self.started.append(remote_name)
+            return True
+
+    out = io.StringIO()
+    clock = in_turns()
+    status = together_main.run(in_process=True, out=out, clock=clock, timeout=3,
+                               printer=NeverShows())
+    assert status == 1, out.getvalue()
+    assert 'no result within 3s' in out.getvalue()
+    assert clock() >= 3 * 20                     # the deadline: 3 s at twenty times speed
+
+
+class RecordingEvent:
+    def __init__(self):
+        self.waited = []
+        self.flag = False
+
+    def wait(self, seconds=None):
+        self.waited.append(seconds)
+        return self.flag
+
+    def set(self):
+        self.flag = True
+
+    def is_set(self):
+        return self.flag
+
+
+def test_real_time_runs_the_daemons_clock_faster_than_the_wall_clock():
+    """`make together` by hand, the one clock of the run that is not fake: checked here
+    against stand-ins of the wall clock and of its events, never waited on."""
+    seconds = iter([10.0, 10.5])
+    made = []
+    clock = together_main.RealTime(speed=20, monotonic=lambda: next(seconds),
+                                   make_event=lambda: made.append(RecordingEvent()) or made[-1])
+    assert (clock(), clock()) == (200.0, 210.0)
+    stop = clock.event()
+    assert stop.wait(5) is False
+    assert stop.wait(None) is False
+    stop.set()
+    assert stop.is_set() and stop.wait(1) is True
+    clock.sleep(2)
+    assert [m.waited for m in made] == [[0.25, None, 0.05], [0.1]]   # at speed 20
+    clock.join()                                 # nothing to take part in by hand
+    clock.leave()

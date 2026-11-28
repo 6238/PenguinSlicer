@@ -37,10 +37,13 @@ _EXCLUDED = (os.path.join(ROOT, '.venv') + os.sep, os.path.abspath(__file__))
 
 #: The real functions, as they were before the guard replaced them.
 #: Where the test tools live, whose own sleeps (between workers, say) are no test's.
+#: The standard library's own sleeps are its ways of waiting for an event (a child
+#: process's exit, polled by subprocess under a timeout), so they are left alone too.
 _SITE = os.path.dirname(os.path.dirname(os.path.abspath(_pytest.__file__)))
 _TOOLS = tuple(os.path.join(_SITE, name) + os.sep
                for name in ('_pytest', 'pytest', 'pluggy', 'xdist', 'execnet', 'hypothesis',
-                            'coverage', 'pytest_randomly', 'pytest_timeout'))
+                            'coverage', 'pytest_randomly', 'pytest_timeout')) + (
+    os.path.dirname(os.path.abspath(os.__file__)) + os.sep,)
 
 REAL = {'time.sleep': time.sleep, 'time.monotonic': time.monotonic, 'time.time': time.time}
 
