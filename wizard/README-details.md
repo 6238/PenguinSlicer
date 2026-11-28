@@ -2674,13 +2674,19 @@ phase 2 browser tests on the page they were written for). The model: `GET /api/p
 delivery reads a code) sets the status to `printer-paired.json`, the same code again before the
 status changes answers the same `201`, another code is `delivery.pairing_code_unknown` and a
 paired group `delivery.already_paired`; an unpairing sets `printer-no-printer.json`, or is refused
-while a known delivery job has not ended; a send is refused by the status's `state` in the
-contract's order, answered `202` with the same delivery job when it repeats a live send, refused
-`delivery.job_in_flight` beside another live one, else accepted as `printer-send-accepted.json`
-with the request's `slice`; a known delivery job's report, stream, cancel and stop-following follow
+while a known delivery job has not ended; a send is answered `202` with the same delivery job when
+it repeats a live send, else refused with the first refusal of the contract's table that the
+status's `state` shows (`not_heard_from` is `delivery.daemon_never_reported` while `pairing` is
+`awaiting_daemon` or `daemon` is `null`, nothing heard since the pairing or the front server's
+start, else `delivery.no_printer_status`; `sending` and `starting` are `delivery.job_in_flight`, a
+delivery job of the group in flight while the printer is not printing; `heating` and `printing`
+are `delivery.printer_busy`), refused `delivery.job_in_flight` beside another live one, else
+accepted as `printer-send-accepted.json` with the request's `slice`; a known delivery job's report, stream, cancel and stop-following follow
 its latest report by the contract's rules (a stream sends the `version` and the latest report at
 once, then each report fed, and ends after a final one); an unknown one is
-`printer-delivery-unknown.json`. A request without the current group is `403`
+`printer-delivery-unknown.json`. A test may offer more pairing codes (`offerCode`) and give a
+delivery job the `sliced_file_kept` its final report names (`setDelivery(id, report, {slice,
+kept})`). A request without the current group is `403`
 `front.group_not_allowed`. `refuse(kind, code)` makes the next request of a kind any code of the
 table, with its example file where the contract gives one (`wizard/tests/fakes/printer-codes.json`,
 which both fakes read, holds each code's status, `retryable` and file). `restart` cuts every
@@ -2774,7 +2780,8 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
 - **What a screen reader hears** is the icon's accessible name (`aria-label`), one sentence: "Shop
   H2S is free", "Sending to Shop H2S", "Shop H2S is printing", "Shop H2S is getting ready to print",
   "Shop H2S is waiting for a person: Paused: the filament ran out", "The last print on Shop H2S
-  failed", "Shop H2S has not been heard from for 2 minutes", "Shop H2S does not answer the computer
+  failed", "Shop H2S has not been heard from for 2 minutes" ("for at least 3 minutes" with
+  `silent_at_least` true, as the details say), "Shop H2S does not answer the computer
   beside it", "Shop H2S reports something PenguinSlicer does not understand yet", "No printer is
   paired", "Waiting to hear from Shop H2S", and with no status "The printer's status is not known
   yet". The icon has no `title`, so no tooltip.
@@ -2799,14 +2806,25 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   resting; a click on details the pointer opened pins them; the details are redrawn only when
   `printerStatus` or advanced mode changes; opening them closes the change details
   (`panel.closeChangeDetails`). In advanced mode the icon and its details move into `#adv-brand`,
-  as the mockup's `placePrinterIcon` does.
+  as the mockup's `placePrinterIcon` does. Escape closes the details unless it was meant for
+  another box: pressed inside another dialog (`role` `dialog` or `alertdialog`), or stopped on its
+  way by a box that takes it, as a confirmation does (the details listen in the bubbling phase).
+- **An answer the page cannot show** (`isPrinter` false) is the grey dot and "…", with "Waiting to
+  hear from the printer." in the details: a state outside the contract's twelve, or a field the
+  icon or the details read that is not of the contract's type (a `last_print` without its sender
+  or with an `ended_at` that is not a time, a figure of `current` or `silent_for_s` that is not a
+  number, `current` or `daemon` not an object), so that nothing throws or shows "NaN".
+- **A change of the current group while an ask is under way** stops that ask and asks for the new
+  group at once; an answer that arrives for the group asked about after the group has changed is
+  never shown.
 
 Not built yet, with the items that bring them: the pairing form and Unpair this printer (item 4),
 Stop following (item 7), and the last-print line going at the user's own next send (items 6 and 8;
 it goes at 12 hours now). Tests: `tests/printer-status.test.js` (the asking, every `state`'s icon,
 every example's details and the lines under them, on the fake clock with times read in UTC) and
 `tests_browser/test_printer_icon.py` in Chromium (every state drawn, the details of each example,
-150 and 300 ms on the page's fake clock, pinning and each way of closing, the details joined to the
+150 and 300 ms on the page's fake clock, a touch pointer's rest opening nothing, pinning and each
+way of closing, an Escape meant for another box leaving them open, the details joined to the
 icon and inside a 320 px panel, the asking every 10 s, advanced mode, a hostile name as text, and a
 front server of phase 2). `make -C wizard look-printer` writes the icon and the details beside the
 mockup's, in its eight printer states and the ten it never drew, at 320, 480, 520 and 680 px, with

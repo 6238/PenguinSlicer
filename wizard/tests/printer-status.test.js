@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { createApi } from '../src/api.js';
 import { PRINTER_POLL_S, DETAILS_OPEN_MS, DETAILS_CLOSE_MS, LAST_PRINT_NOTE_H } from '../src/page-constants.js';
 import { createPrinterStatus } from '../src/printer.js';
-import { PRINTER_STATES, detailsOf, iconOf, timeOfDay } from '../src/printer-model.js';
+import { PRINTER_STATES, detailsOf, iconOf, isPrinter, timeOfDay } from '../src/printer-model.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
 import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
@@ -107,6 +107,42 @@ test('a change of the current group forgets the printer shown and asks at once',
   await clock.advance(0);
   assert.equal(asks(server), 2);
   assert.equal(store.get().printerStatus.printer, null);
+  assert.equal(server.made('GET', '/api/printer')[1].headers['x-penguinslicer-group'], 'h');
+});
+
+test('a change of the current group while an ask is under way stops that ask and asks for the new group at once', async () => {
+  const { clock, server, store, status } = setUp();
+  server.setPrinter(file('printer-free.json'));
+  server.script('GET', '/api/printer', steps.hold(), steps.hold());
+  status.start();
+  await clock.advance(0);
+  assert.equal(asks(server), 1);
+  store.set({ group: 'h' });
+  await clock.advance(0);
+  assert.equal(asks(server), 2, 'asked at once, not after the held answer');
+  assert.equal(server.made('GET', '/api/printer')[1].headers['x-penguinslicer-group'], 'h');
+  assert.equal(store.get().printerStatus.printer, null);
+  server.made('GET', '/api/printer')[1].held.release();
+  await clock.advance(0);
+  assert.deepEqual(store.get().printerStatus.printer, printerOf('printer-free.json'));
+});
+
+test('an answer for the group that was current when it was asked, arriving after a change of group, is never shown, and the new group is asked at once', async () => {
+  const { clock, server, store, api } = setUp();
+  server.setPrinter(file('printer-free.json'));
+  // the group changes after the answer has come and before the page has read it
+  let flip = true;
+  const late = { ...api, get: async (path, options) => {
+    const answer = await api.get(path, options);
+    if (flip) { flip = false; store.set({ group: 'h' }); }
+    return answer;
+  } };
+  const status = createPrinterStatus({ api: late, clock, store });
+  server.script('GET', '/api/printer', steps.answer(200, file('printer-free.json')), steps.hold());
+  status.start();
+  await clock.advance(0);
+  assert.equal(store.get().printerStatus.printer, null, 'group g\'s printer is not shown for group h');
+  assert.equal(asks(server), 2, 'group h asked at once');
   assert.equal(server.made('GET', '/api/printer')[1].headers['x-penguinslicer-group'], 'h');
 });
 
@@ -332,6 +368,54 @@ test('an old daemon: the line and the link, under any row', () => {
   assert.equal(last.note, 'The PenguinSlicer program on the computer beside Shop H2S is out of date.');
   assert.equal(last.link.text, 'How to update it');
   assert.equal(d.rows.length, 3);
+});
+
+test('an old daemon\'s line comes under a print\'s rows too, and under every state but no printer', () => {
+  const outdated = { version: '1.0.3', outdated: true };
+  const line = 'The PenguinSlicer program on the computer beside Shop H2S is out of date.';
+  for (const name of ['printer-printing-yours.json', 'printer-busy-at-the-printer.json', 'printer-waiting-for-person.json',
+    'printer-gone-quiet.json', 'printer-failed.json', 'printer-not-followed.json', 'printer-offline-at-least.json']) {
+    const d = details({ ...printerOf(name), daemon: outdated });
+    assert.equal(d.rows.at(-1).note, line, name);
+    assert.equal(d.rows.at(-1).link.text, 'How to update it', name);
+  }
+});
+
+test('every printer of the contract\'s example files is one the page can show', () => {
+  for (const name of ['printer-no-printer.json', 'printer-free.json', 'printer-printing-yours.json', 'printer-busy-at-the-printer.json',
+    'printer-waiting-for-person.json', 'printer-gone-quiet.json', 'printer-offline-at-least.json', 'printer-failed.json',
+    'printer-not-followed.json', 'printer-paired.json', 'printer-unpaired.json', 'printer-already-paired.json']) {
+    const body = file(name);
+    if (!body.printer) continue;
+    assert.equal(isPrinter(body.printer), true, name);
+  }
+});
+
+test('an answer outside the contract that the page cannot show is the grey dot and the line that the state is not known yet, never a throw or NaN', () => {
+  const failed = printerOf('printer-failed.json');
+  const printing = printerOf('printer-printing-yours.json');
+  const free = printerOf('printer-free.json');
+  const offline = printerOf('printer-offline-at-least.json');
+  const outside = {
+    'last_print without its sender': { ...failed, last_print: { ...failed.last_print, sender: null } },
+    'last_print not an object': { ...free, last_print: 'yesterday' },
+    'last_print with no time it ended': { ...free, last_print: { ...free.last_print, ended_at: 'soon' } },
+    'remaining_min not a number': { ...printing, current: { ...printing.current, remaining_min: 'soon' } },
+    'percent not a number': { ...printing, current: { ...printing.current, percent: '38' } },
+    'current not an object': { ...printing, current: 7 },
+    'a sender without a name': { ...printing, current: { ...printing.current, sender: { you: true } } },
+    'silent_for_s not a number': { ...offline, silent_for_s: 'long' },
+    'daemon not an object': { ...free, daemon: 'old' },
+  };
+  for (const [what, printer] of Object.entries(outside)) {
+    assert.equal(isPrinter(printer), false, what);
+    assert.deepEqual([iconOf(printer).key, iconOf(printer).text], ['pending', '…'], what);
+    assert.deepEqual(text(details(printer)), ['Waiting to hear from the printer.'], what);
+  }
+});
+
+test('the screen reader hears "at least" for an offline time that is a lower bound, as the details say', () => {
+  assert.equal(iconOf(printerOf('printer-offline-at-least.json')).sentence, 'Shop H2S has not been heard from for at least 3 minutes');
 });
 
 test('no answer yet, or a status not known: the line that the state is not known yet', () => {

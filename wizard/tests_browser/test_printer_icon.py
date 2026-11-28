@@ -179,6 +179,40 @@ def test_a_click_pins_them_until_a_click_elsewhere_escape_the_cross_or_a_second_
         w.page.wait_for_selector("#pstat-pop", state="hidden")
 
 
+def test_a_touch_pointer_resting_on_the_icon_never_opens_the_details(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    w.page.evaluate("""() => { const b = document.getElementById('pstat');
+        b.dispatchEvent(new PointerEvent('pointerenter', {pointerType: 'touch'})); }""")
+    w.page.clock.run_for(1000)
+    assert w.page.locator("#pstat-pop").is_hidden()
+    # the same rest by a mouse opens them, so that the test above proves the touch is told apart
+    w.page.evaluate("""() => { const b = document.getElementById('pstat');
+        b.dispatchEvent(new PointerEvent('pointerenter', {pointerType: 'mouse'})); }""")
+    w.page.clock.run_for(150)
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+
+
+def test_escape_meant_for_another_box_leaves_the_details_open(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    w.page.click("#pstat")
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+    # a dialog of its own with the focus in it: its Escape is its own
+    w.page.evaluate("""() => { const d = document.createElement('div'); d.setAttribute('role', 'dialog'); d.id = 'other-box';
+        const b = document.createElement('button'); b.id = 'other-button'; b.textContent = 'x'; d.append(b);
+        document.getElementById('wizard').append(d); b.focus(); }""")
+    w.page.keyboard.press("Escape")
+    assert w.page.locator("#pstat-pop").is_visible()
+    # a box that takes Escape for itself, as a confirmation does, opened after the details
+    w.page.evaluate("""() => { document.getElementById('other-box').remove();
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.stopPropagation(); }, {capture: true, once: true});
+        document.getElementById('pstat').focus(); }""")
+    w.page.keyboard.press("Escape")
+    assert w.page.locator("#pstat-pop").is_visible()
+    # Escape anywhere else closes them
+    w.page.keyboard.press("Escape")
+    w.page.wait_for_selector("#pstat-pop", state="hidden")
+
+
 def test_a_click_on_details_the_pointer_opened_pins_them(page, printer_server):
     w = open_with(page, printer_server, example("printer-free.json"))
     w.page.hover("#pstat")

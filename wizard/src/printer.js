@@ -61,7 +61,9 @@ export function createPrinterStatus({ api, clock, store }) {
     if (!started || !offered) return;
     // the printer shown was another group's: forgotten, and asked for the new group at once
     store.set({ printerStatus: { offered: true, printer: null, answeredAt: clock.now() } });
-    if (controller) controller.abort(); else ask();
+    // an ask under way is stopped; one whose answer has already come is dropped by the check of
+    // its group, and `again` asks for the new group as soon as it is read
+    if (controller) { again = true; controller.abort(); } else ask();
   });
 
   return {

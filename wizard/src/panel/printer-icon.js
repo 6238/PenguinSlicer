@@ -150,9 +150,14 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
   document.addEventListener('click', (event) => {
     if (isOpen() && !pop.contains(event.target) && !icon.contains(event.target)) close();
   }, true);
+  // Escape closes the details, but not one meant for another box: pressed inside another dialog,
+  // or taken by a box that stops it on its way (a confirmation does), as the bubbling phase sees
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && isOpen()) close();
-  }, true);
+    if (event.key !== 'Escape' || !isOpen() || event.defaultPrevented) return;
+    const box = event.target instanceof Element ? event.target.closest('[role="dialog"], [role="alertdialog"]') : null;
+    if (box && !pop.contains(box)) return;
+    close();
+  });
   window.addEventListener('resize', place);
 
   // Advanced mode fills the panel, header included: the icon and its details move into its name line.

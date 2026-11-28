@@ -17,10 +17,38 @@ export const PRINTER_STATES = new Set([
 // to pair a printer: printer delivery's guide on pairing (proposed; wizard/README-details.md).
 export const PAIRING_GUIDE = 'https://github.com/6238/PenguinSlicer/blob/main/delivery/README.md#pairing-in-phase-5';
 
-// Whether a body of GET /api/printer holds a printer the page can show.
+// Whether a body of GET /api/printer holds a printer the page can show: a state of the contract,
+// and every field the icon and the details read of the type the contract gives it (null or left
+// out where the contract allows null). Anything else is the grey dot, never a throw or "NaN".
 export function isPrinter(printer) {
-  return printer !== null && typeof printer === 'object' && PRINTER_STATES.has(printer.state)
-    && (printer.state === 'no_printer' || typeof printer.name === 'string');
+  if (!isObject(printer) || !PRINTER_STATES.has(printer.state)) return false;
+  if (printer.state === 'no_printer') return true;
+  return typeof printer.name === 'string'
+    && optional(printer.silent_for_s, isNumber)
+    && optional(printer.current, isCurrent)
+    && optional(printer.last_print, isLastPrint)
+    && optional(printer.daemon, isObject);
+}
+
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+const isString = (v) => typeof v === 'string';
+const optional = (v, check) => v === null || v === undefined || check(v);
+const isSender = (v) => isObject(v) && isString(v.name);
+const isTime = (v) => isString(v) && Number.isFinite(Date.parse(v));
+
+function isCurrent(c) {
+  return isObject(c)
+    && optional(c.sender, isSender)
+    && optional(c.description, isString)
+    && ['percent', 'layer', 'total_layers', 'remaining_min', 'stale_age_s'].every((f) => optional(c[f], isNumber))
+    && optional(c.waiting_label, isString)
+    && optional(c.at_the_printer, isString);
+}
+
+function isLastPrint(p) {
+  return isObject(p) && isSender(p.sender) && isString(p.ended) && isTime(p.ended_at)
+    && optional(p.layer, isNumber) && optional(p.total_layers, isNumber);
 }
 
 // A time of day as anyone reads a clock ("11:25 am"), at `offsetMin` minutes behind UTC (the
@@ -57,7 +85,7 @@ export function iconOf(printer) {
       return { key: 'waiting', text: T.ICON.waiting, sentence: T.HEARD.waiting(name, current ? current.waiting_label : null) };
     case 'failed': return { key: 'failed', text: T.ICON.failed, sentence: T.HEARD.failed(name) };
     case 'offline':
-      return { key: 'offline', text: T.ICON.offline, sentence: T.HEARD.offline(name, Math.floor((printer.silent_for_s ?? 0) / 60)) };
+      return { key: 'offline', text: T.ICON.offline, sentence: T.HEARD.offline(name, Math.floor((printer.silent_for_s ?? 0) / 60), printer.silent_at_least === true) };
     case 'unreachable': return { key: 'offline', text: T.ICON.offline, sentence: T.HEARD.unreachable(name) };
     case 'not_understood': return { key: 'unknown', text: T.ICON.unknown, sentence: T.HEARD.notUnderstood(name) };
     case 'no_printer': return { key: 'none', text: T.ICON.none, sentence: T.HEARD.noPrinter() };

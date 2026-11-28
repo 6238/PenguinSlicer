@@ -88,11 +88,49 @@ are built in other worktrees.
     and a `refresh()` during an ask asks once more after it; a change of the current group forgets
     the printer shown and asks at once. The contract says "every 10 seconds". To overrule: a fixed
     ten-second beat, overlapping answers allowed.
-15. **The fakes' model of the relay** (by the printer's `state`, in the contract's order of the
-    send's refusals; a cancel by the delivery job's stage; a stop-following by `stale`; a pairing
-    by the example's code) is mine; the documents ask only that the fakes answer the example files
-    and every code on demand. Where a case needs another answer, a test scripts it. To overrule:
-    the case list `wizard/tests/fakes/printer-cases.json` and both models change together.
+15. **The fakes' model of the relay** (a send refused by the first refusal of the contract's
+    table that the printer's `state` shows; a cancel by the delivery job's stage; a stop-following
+    by `stale`; a pairing by the codes on offer) is mine; the documents ask only that the fakes
+    answer the example files and every code on demand. Where a case needs another answer, a test
+    scripts it. The `state` alone does not always name the first refusal, so the model reads it
+    thus (corrected after review: it first answered `sending` and `starting` with
+    `delivery.printer_busy`): `sending` and `starting` are a delivery job of the group in flight
+    while the printer is not printing, so the first refusal is `delivery.job_in_flight`, since
+    `delivery.printer_busy` is "the printer is printing"; `heating` and `printing` are
+    `delivery.printer_busy`; `waiting_for_person` `delivery.printer_paused`. To overrule: the case
+    list `wizard/tests/fakes/printer-cases.json` and both models change together.
+18. **The fakes refuse a send to a `not_heard_from` printer with `delivery.daemon_never_reported`
+    while `pairing` is `awaiting_daemon` or `daemon` is `null`, else `delivery.no_printer_status`.**
+    Rule 4 of the contract's `state` puts two cases under one state: no sync since the token's
+    collection or the front server's start (whose send refusal is `delivery.daemon_never_reported`,
+    the restart table's answer), and a sync without the printer's status
+    (`delivery.no_printer_status`). The printer object tells them apart only by `daemon`, which is
+    `null` "while the relay has heard nothing from the daemon since the front server started". The
+    fakes first answered `delivery.no_printer_status` whenever pairing was complete, unlike the
+    real front server after a restart. To overrule: a field in the printer object that names the
+    case, read by both fakes.
+19. **An answer the page cannot show is checked field by field** (`isPrinter`): besides a state of
+    the twelve and a name, every field the icon and the details read must be of the contract's
+    type, or `null` or left out where the contract allows it (`last_print` with a sender and an
+    `ended_at` that is a time, the figures of `current` and `silent_for_s` numbers, `current` and
+    `daemon` objects). Anything else is decision 3's grey dot and "…"; before review, a
+    `last_print` with a `null` sender threw in the details and a `remaining_min` that was not a
+    number showed "NaN min". To overrule: draw what can be drawn of such an answer instead.
+20. **The icon's sentence for a screen reader says "at least" with `silent_at_least` true**, as the
+    details do ("Shop H2S has not been heard from for at least 3 minutes"). The documents give the
+    words only for the details. To overrule: new words in `wizard/src/printer-sentences.js`.
+21. **Escape closes the printer details unless it was meant for another box:** pressed while the
+    focus is inside another dialog (`role` `dialog` or `alertdialog`), or stopped on its way by a
+    box that takes it, as a confirmation does. The details listen in the bubbling phase for that;
+    they first listened in the capture phase, ahead of every box opened later, so that the Escape
+    that kept things in a confirmation (Unpair, item 4, sits in the details) also closed the
+    details. The documents say only "Escape" closes them. To overrule: Escape closes every box at
+    once.
+22. **A change of the current group while an ask of the printer's status is under way** stops the
+    ask and asks for the new group at once; an answer already arrived for the old group, but not
+    yet read, is dropped and the new group asked as soon as it is. Before review that last case
+    waited the ten seconds of the next regular ask. The documents say only that the page asks
+    every ten seconds. To overrule: nothing to change but `wizard/src/printer.js`.
 16. **The icon's details are redrawn only when the printer's status or advanced mode changes,**
     so that nothing is replaced under the pointer; "Not heard from for 7 minutes." therefore
     advances at each answer (every ten seconds) rather than every second.
@@ -125,7 +163,12 @@ are built in other worktrees.
 - **The browser tests of the icon were written alongside the drawing and run green at their first
   run,** so I saw them fail by mutating the code instead (the open delay at 100 ms, and a click on
   the details no longer pinning them: the two tests that cover those failed); the fast suite's
-  tests were each seen to fail before their code.
+  tests were each seen to fail before their code. This cannot be made good after the fact, so the
+  reviewer's finding on it was answered by mutation only. The review's new test of a touch
+  pointer's rest likewise covers code already written, and was seen to fail with the touch check
+  removed; the review's other new tests failed before their fixes, or, for the fakes' accepted
+  stop-following, cancel at once and reading of O, I and L, with the reviewer's mutations of them
+  (each of which they now catch, in both fakes).
 - None of the header's height: the header with its icon is 98.4 px at 320 px and 97.8 px from 480
   px, the mockup's at every width (`header.json`), where the phase 2 pictures recorded it 2 px
   short.
@@ -154,4 +197,20 @@ are built in other worktrees.
 - The guide's new paragraph on phase 5 in
   [What is to be built, by phase](../../../../wizard/README.md#what-is-to-be-built-by-phase), and
   the decisions above that change what a user sees: 3 to 6, 9 and 11.
-- The suites: `make -C wizard test` and `make -C wizard test-browser`.
+- The suites: `make -C wizard test` and `make -C wizard test-browser`. In the agent container the
+  environment's `PLAYWRIGHT_BROWSERS_PATH` (`/opt/ms-playwright`) held an older Chromium build than
+  the wizard's Playwright wants; the browser tests of the review ran with
+  `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright`, where `make -C wizard install` put it.
+
+## The review, and what was declined
+
+Pull request #61's review found two blocking problems and eight minor ones. Fixed: the fakes'
+accepted stop-following, cancel at once and reading of O, I and L now have shared cases and stream
+tests (the reviewer's mutations of each now fail both suites); `sending` and `starting` refuse a
+send with `delivery.job_in_flight` (decision 15); a change of group during an ask is tested, both
+the stop and the late answer, which also fixed the late answer's ten-second wait (decision 22); the
+old daemon's line is tested under a print's rows; `not_heard_from` refuses by `daemon`
+(decision 18); out-of-contract answers are the grey dot (decision 19); the screen reader hears "at
+least" (decision 20); Escape meant for another box (decision 21); a touch pointer's rest is tested.
+Declined: the finding that item 3's browser tests were not seen failing before their code, which
+was already disclosed under "Targets missed" and cannot be redone after the code exists.
