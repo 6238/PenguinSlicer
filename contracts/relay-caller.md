@@ -291,8 +291,10 @@ The daemon reaches the relay at the front server's public address, under paths t
   ([its details](../delivery/README-details.md#the-interface-the-relay-offers-its-caller)).
 - **No sign-in.** These requests carry no cookie. The front server applies to them none of its
   rules for a page's requests: no sign-in, no current group, no wizard's mark, no origin
-  check, no limit of its own. The relay checks the daemon's token, applies the daemon's
-  limits and refuses a body over 65,536 bytes itself.
+  check, no limit of its own but one: the web server's bound on any request's body, which
+  refuses a body of 7,500,085 bytes or more before it is read (`400` `front.bad_request`), so
+  such a request never reaches the relay. The relay checks the daemon's token, applies the
+  daemon's limits and refuses a body over 65,536 bytes itself.
 - **Who sent it.** The front server sets, in the request's WSGI environment, `REMOTE_ADDR` to
   the client's address as the front server reckons it (hosted, the address Cloudflare
   reports; on one machine, the socket's) and `wsgi.url_scheme` to `https` when the request
