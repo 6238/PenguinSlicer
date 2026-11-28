@@ -1,0 +1,272 @@
+"""A send's own checks, storing afresh, and what the relay is handed (README-details.md,
+"Running the relay, from phase 5", item 6, and "Two hours, the sweep, and the backstop";
+contracts/wizard-front-server.md, "`POST /api/printer/deliveries` — send";
+contracts/relay-caller.md, `send`). All on a fake clock against the stand-in relay and the
+stand-in for the slice service; none waits."""
+
+import hashlib
+import json
+
+import pytest
+
+import relay_fake
+from front_helpers import Lines, nobody_listens, shut, sign_in
+from penguin_front import sliced
+from penguin_front.records import write_record
+from printer_helpers import (app, bucket, calls, client, example, log, open_,  # noqa: F401
+                             printer_app, relay)
+from sliced_helpers import (ENDED, ENDED_AT, FILE, GROUP, JOB, SUMMARY, USER, at, queued,
+                            write_stored)
+
+HOUR = 3600
+
+
+def send(client, job=JOB, **extra):
+    return open_(client, "POST", "/api/printer/deliveries",
+                 data=json.dumps({"slice": job, **extra}))
+
+
+def stored_at(bucket, job=JOB, user=USER):
+    [entry] = [e for e in bucket.list(sliced.file_name(user, job))]
+    return entry.stored_at
+
+
+def with_fields(bucket, **fields):
+    """A stored sliced file whose record has these fields changed (None: left out)."""
+    record = write_stored(bucket)
+    record = {k: v for k, v in {**record, **fields}.items() if v is not None}
+    write_record(bucket, sliced.record_name(USER, JOB), sliced.KIND, record)
+    return record
+
+
+# Accepted.
+
+def test_an_accepted_send_stores_the_file_afresh_and_hands_the_relay_its_sliced_file(
+        client, relay, bucket, clock, log):
+    with_fields(bucket, sha256=hashlib.sha256(FILE).hexdigest(),
+                description="3 instances of Bracket")
+    before = stored_at(bucket)
+    at(clock, ENDED + HOUR)
+    answer = send(client, other="ignored")
+    assert answer.status_code == 202
+    assert answer.get_json() == example("printer-send-accepted.json")
+    assert stored_at(bucket) == clock.now() > before
+    [arguments] = calls(relay, "send")
+    assert arguments["sliced_file"] == relay_fake.SlicedFile(
+        slice=JOB, user_key=USER, file=SUMMARY["file"], size_bytes=1843207,
+        sha256=hashlib.sha256(FILE).hexdigest(), description="3 instances of Bracket")
+    [line] = log.events("sliced_file_sent")
+    assert (line["repeat"], line["stored_afresh"]) == (False, True)
+
+
+def test_a_send_while_its_slice_use_is_live_writes_nothing_and_still_reaches_send(
+        client, relay, bucket, clock):
+    with_fields(bucket, sha256="ab" * 32, description="d")
+    relay.uses[(GROUP, JOB)] = relay_fake.SliceUse(live=True, last_ended_at=None)
+    before = stored_at(bucket)
+    writes = []
+    real_put, real_copy = bucket.put, bucket.copy_onto_itself
+    bucket.put = lambda *a, **k: writes.append(a[0]) or real_put(*a, **k)
+    bucket.copy_onto_itself = lambda name: writes.append(name) or real_copy(name)
+    at(clock, ENDED + 5 * HOUR)  # past the slice's two hours: the live print keeps it
+    assert send(client).status_code == 202
+    assert writes == [] and stored_at(bucket) == before
+    assert len(calls(relay, "send")) == 1
+
+
+def test_a_record_without_a_description_is_described_by_its_summarys_count(client, relay,
+                                                                              bucket):
+    with_fields(bucket, sha256="ab" * 32, description=None)
+    send(client)
+    assert calls(relay, "send")[0]["sliced_file"].description == "3 instances"
+
+
+def test_a_record_without_a_sha256_has_it_computed_once_and_kept(client, relay, bucket):
+    with_fields(bucket, sha256=None, description="d")
+    opened = []
+    real_open = bucket.open
+    bucket.open = lambda name: opened.append(name) or real_open(name)
+    send(client)
+    send(client)
+    file_reads = [n for n in opened if n == sliced.file_name(USER, JOB)]
+    assert len(file_reads) == 1
+    assert sliced.read(bucket, USER, JOB, Lines())["sha256"] == \
+        hashlib.sha256(FILE).hexdigest()
+    assert [c["sliced_file"].sha256 for c in calls(relay, "send")] == \
+        [hashlib.sha256(FILE).hexdigest()] * 2
+
+
+def test_a_sha256_that_cannot_be_kept_is_still_handed_on_with_a_line(client, relay, bucket,
+                                                                     log):
+    with_fields(bucket, sha256=None, description="d")
+    real_put = bucket.put
+
+    def refuse_records(name, data, **condition):
+        if name.endswith(".json"):
+            raise sliced.BucketUnavailable("records, by the test")
+        return real_put(name, data, **condition)
+
+    bucket.put = refuse_records
+    assert send(client).status_code == 202
+    assert calls(relay, "send")[0]["sliced_file"].sha256 == hashlib.sha256(FILE).hexdigest()
+    assert log.events("sliced_sha256_unwritten")
+
+
+def test_the_relays_refusal_of_a_send_is_passed_unchanged(client, relay, bucket):
+    with_fields(bucket, sha256="ab" * 32, description="d")
+    relay.answer("send", "printer-send-refused-busy.json")
+    answer = send(client)
+    assert (answer.status_code, answer.get_json()) == \
+        (409, example("printer-send-refused-busy.json"))
+
+
+def test_store_unavailable_from_send_is_front_state_bucket_unreachable(client, relay, bucket):
+    with_fields(bucket, sha256="ab" * 32, description="d")
+    relay.fail("send", relay_fake.StoreUnavailable("by the test"))
+    assert send(client).get_json()["code"] == "front.state_bucket_unreachable"
+
+
+# The front server's own refusals, none reaching the relay's send.
+
+def refused(client, relay, job=JOB):
+    answer = send(client, job)
+    assert calls(relay, "send") == []
+    return answer.status_code, answer.get_json()
+
+
+def test_another_users_slice_another_groups_and_one_not_known_are_alike(
+        client, relay, bucket, log):
+    write_stored(bucket, user="another-user")
+    write_stored(bucket, "s-other-group")
+    record = sliced.read(bucket, USER, "s-other-group", log)
+    write_record(bucket, sliced.record_name(USER, "s-other-group"), sliced.KIND,
+                 dict(record, group="another-group-of-the-user"))
+    answers = [refused(client, relay, job) for job in (JOB, "s-other-group", "s-never")]
+    for status, body in answers:
+        assert status == 404 and body["code"] == "front.slice_unknown"
+    details = {body["detail"].replace(job, "<slice>")
+               for (_s, body), job in zip(answers, (JOB, "s-other-group", "s-never"))}
+    assert len(details) == 1
+    whys = [line["why"] for line in log.events("refused")
+            if line.get("path") == "/api/printer/deliveries"]
+    assert any("another group" in why for why in whys)
+
+
+def test_a_slice_job_followed_under_another_group_with_no_record_is_refused(app, client,
+                                                                           relay, standin):
+    standin.add_job("j-followed", USER, "plate", "sub", queued("j-followed"))
+    app.extensions["penguin_front"]["follower"].follow(USER, "j-followed", "another-group")
+    assert refused(client, relay, "j-followed")[0] == 404
+
+
+@pytest.mark.parametrize("job", ["../x", "a" * 65, "", "a b"])
+def test_an_id_of_another_form_is_unknown(client, relay, job):
+    assert refused(client, relay, job)[1]["code"] == "front.slice_unknown"
+
+
+def test_an_unfinished_slice_is_front_sliced_file_not_ready(client, relay, standin):
+    standin.add_job("j-running", USER, "plate", "sub", queued("j-running"))
+    status, body = refused(client, relay, "j-running")
+    assert (status, body["code"]) == (409, "front.sliced_file_not_ready")
+
+
+def test_an_expired_slice_is_410_with_the_contracts_example_body(client, relay, bucket,
+                                                                 clock):
+    write_stored(bucket)
+    at(clock, ENDED + 2 * HOUR)
+    status, body = refused(client, relay)
+    expected = example("printer-send-expired.json")
+    assert status == 410
+    assert {k: v for k, v in body.items() if k != "detail"} == \
+        {k: v for k, v in expected.items() if k != "detail"}
+    assert body["detail"] == (f"slice {JOB} ended at {ENDED_AT} and was never printed; its "
+                              "sliced file was kept 7200 s")
+
+
+def test_a_sliced_file_gone_from_the_state_bucket_is_410_and_its_record_expired(
+        client, relay, bucket):
+    write_stored(bucket)
+    bucket.delete(sliced.file_name(USER, JOB))
+    assert refused(client, relay)[0] == 410
+    assert sliced.read(bucket, USER, JOB, Lines())["state"] == "expired"
+
+
+def test_a_sliced_file_removed_between_the_check_and_the_fresh_store_is_410(
+        client, relay, bucket):
+    # The race the contract accepts: the sweep removes the file just after the check.
+    write_stored(bucket)
+    real_copy = bucket.copy_onto_itself
+
+    def removed_first(name):
+        bucket.delete(name)
+        return real_copy(name)
+
+    bucket.copy_onto_itself = removed_first
+    assert refused(client, relay)[0] == 410
+
+
+def test_a_sliced_file_removed_before_its_sha256_is_read_is_410(client, relay, bucket):
+    with_fields(bucket, sha256=None)
+    real_copy = bucket.copy_onto_itself
+
+    def removed_after(name):
+        moment = real_copy(name)
+        bucket.delete(name)
+        return moment
+
+    bucket.copy_onto_itself = removed_after
+    assert refused(client, relay)[0] == 410
+
+
+def test_a_record_the_sweep_expired_while_its_sha256_was_read_is_never_turned_back(
+        client, relay, bucket):
+    record = with_fields(bucket, sha256=None)
+    real_open = bucket.open
+
+    def expired_meanwhile(name):
+        opened = real_open(name)
+        if name.endswith(".gcode.3mf"):
+            write_record(bucket, sliced.record_name(USER, JOB), sliced.KIND,
+                         dict(record, state="expired", expired_at=ENDED_AT))
+        return opened
+
+    bucket.open = expired_meanwhile
+    send(client)
+    assert sliced.read(bucket, USER, JOB, Lines())["state"] == "expired"
+    assert "sha256" not in sliced.read(bucket, USER, JOB, Lines())
+
+
+def test_a_slice_service_that_does_not_answer_is_passed_as_its_own_refusal(
+        tmp_path, clock, log, bucket):
+    class Nobody:
+        url = nobody_listens()
+
+    app = printer_app(tmp_path, clock, log, Nobody(), bucket)
+    try:
+        client = app.test_client()
+        sign_in(client)
+        status, body = refused(client, app.extensions["penguin_front"]["relay"], "j-unknown")
+        assert (status, body["code"]) == (503, "front.slice_unreachable")
+    finally:
+        shut(app)
+
+
+@pytest.mark.parametrize("fails", ["reads", "copy", "sha256 read"])
+def test_a_state_bucket_that_fails_is_503_and_never_reaches_send(client, relay, bucket,
+                                                                fails):
+    with_fields(bucket, sha256=None if fails == "sha256 read" else "ab" * 32)
+    if fails == "reads":
+        bucket.refuse_reads = True
+    elif fails == "copy":
+        def failing(name):
+            raise sliced.BucketUnavailable("by the test")
+        bucket.copy_onto_itself = failing
+    else:
+        real_open = bucket.open
+
+        def failing(name):
+            if name.endswith(".gcode.3mf"):
+                raise sliced.BucketUnavailable("by the test")
+            return real_open(name)
+        bucket.open = failing
+    assert refused(client, relay)[1]["code"] == "front.state_bucket_unreachable"

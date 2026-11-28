@@ -25,7 +25,7 @@ import traceback
 from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
-from . import (asking, configuration, daemon_routes, identity, pages, parts, reports,
+from . import (asking, configuration, daemon_routes, identity, pages, parts, printer, reports,
                settings_table, slices, streams)
 from .streams import Streams
 from .sweep import Sweeper
@@ -104,7 +104,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     ctx["gatherer"] = Gatherer(clock=clock, slice_client=ctx["slice"],
                                bucket=ctx["state_bucket"], follower=ctx["follower"], log=log)
     for part in (pages, identity, configuration, settings_table, parts, slices, asking,
-                 streams, reports):
+                 streams, reports, printer):
         part.register(app)
     # The daemon's requests, every path under /printer/, go to the relay before any rule of
     # a page's request is applied.
@@ -133,7 +133,9 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
 
     @app.errorhandler(PassedReport)
     def passed(error):
-        return _answer_report(log, error.status, error.report, body=error.body)
+        response = _answer_report(log, error.status, error.report, body=error.body)
+        response.headers.update(error.headers)
+        return response
 
     @app.errorhandler(Exception)
     def failed(exc):

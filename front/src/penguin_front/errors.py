@@ -94,8 +94,10 @@ FRONT_REPORTS = {
     },
     "front.too_many_streams": {
         "status": 429, "retryable": True,
-        "message": "You are following more slices at once than the server allows: four.",
-        "remedy": "Close another tab that is slicing, or wait for one of its slices to "
+        # From phase 5 a print's stream counts with the slices' toward the four.
+        "message": "You are following more slices and prints at once than the server "
+                   "allows: four.",
+        "remedy": "Close another tab that is slicing or printing, or wait for one of them to "
                   "finish.",
     },
     "front.too_many_reports": {
@@ -146,8 +148,10 @@ class PassedReport(Exception):
     """Another component's error report (`report`, read from `body`), answered byte for byte
     as that component gave it, with its status."""
 
-    def __init__(self, status, body, report):
+    def __init__(self, status, body, report, headers=None):
         super().__init__(report["code"])
         self.status = status
         self.body = body
         self.report = report
+        #: Headers the answer carries beside the report, such as the relay's `Retry-After`.
+        self.headers = dict(headers or {})
