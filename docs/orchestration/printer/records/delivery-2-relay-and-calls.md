@@ -18,7 +18,7 @@ plain words in [the guide](../../../../delivery/README.md#in-phase-5-records-in-
 The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_app.py`,
 `records.py`, `contract.py`, `store.py`, `testing.py`) and its tests in
 `delivery/relay/tests/test_relay_service.py` on the fakes of
-`delivery/relay/tests/service_fakes.py`. The fast suite went from 1,209 tests to 1,355.
+`delivery/relay/tests/service_fakes.py`. The fast suite went from 1,209 tests to 1,380.
 
 ## Decisions made
 
@@ -98,7 +98,10 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
     is handed the same job, and settles every delivery job of its daemon whose record has
     not ended (`live_of_daemon`), which writes the moment; a repeated ack, which the engine
     no longer recognises (it holds the job no more), is known by `_acks_unwritten` and is
-    answered `200` once its moment is written. A cancel's end is not made strict: its
+    answered `200` once its moment is written. `_acks_unwritten` is one process's memory:
+    a repeated ack that lands on another front server process is answered `200` there
+    too, since that process's engine still holds the job and writes the moment; only a
+    process with neither the job nor the note answers `404`. A cancel's end is not made strict: its
     `cancel_asked_at` is written already, and a restart ends the delivery job cancelled from
     it. The ends no request brings (deadlines, the day without word) and the end at a fetch
     that met `SlicedFileGone` are written as they happen. Every refused moment is still
@@ -189,7 +192,15 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
     relay's memory and the engine's (`forget_job`), writes `record_gone` and tells each
     listener `None`; the call raises `StoreUnavailable` (`RecordGone`), and a later call
     naming the delivery job raises `UnknownDelivery`, as for any delivery job not known. A
-    daemon then holding it meets `404` at its fetch or ack. Reason: a record is gone only
+    daemon then holding it meets `404` at its fetch or ack. That holds for the writes a
+    strict `_settle` makes too (after the second review): `stop_following`, a sync and an
+    ack whose write finds the record gone raise `RecordGone` once the rest is settled, so
+    a stop-following never answers `200` with the report of a forgotten delivery job, and
+    the daemon is answered `503`; its repeated sync is handed `{"job": null}` and its
+    repeated ack `404`, and the printer takes a new send. The choice between raising
+    `RecordGone` and raising `UnknownDelivery` at once was made for the first, because it is
+    what the details file already said, and because the page's repeat of a `503` then meets
+    `UnknownDelivery` anyway. Reason: a record is gone only
     after another process removed it a day after its end, or by hand; keeping the delivery
     job would have the relay try to write it at every round for ever. To overrule: write
     the record again from memory.
@@ -212,6 +223,20 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
     to fail under its mutation (findings 2 and 3, and minor finding 2's two guards). It
     stays under Targets missed 1. To overrule: a mutation pass over the rest of
     `service.py` and `daemon_app.py`.
+38. **The second review's findings** (Sat 2026-11-28). Blocking finding 1 (the
+    `forget_job` of `_record_gone` untested): the test of a gone record now checks that the
+    daemon's next sync is handed nothing and that a new send is taken; it fails with the
+    `forget_job` line deleted. Blocking finding 2 (a stop-following answered `200` with a
+    non-final report when its write found the record gone): fixed as decision 33 now says,
+    with a test of the stop-following and one of the ack, each seen to fail before the fix.
+    Minor finding 2: the `delivery.ended is None` branch of `_stop_following_ended` was dead
+    (every caller has settled strictly, and a failed or gone write has raised), so it was
+    removed rather than tested. Declined: minor finding 1, the `continue` after a gone
+    write in `_settle`, is kept although deleting it changes nothing a test can see, since
+    `_record_gone` has already taken the listeners away; it says what happens without
+    relying on that. Minor finding 3 is now written in decision 14. Minor finding 4 is
+    declined as in decision 37. Minor finding 5: `origin/main` had moved by this round,
+    and was merged into the branch.
 
 ## For the other builders
 
@@ -239,9 +264,10 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
   that minute (decision 20): the wizard shows `429` "Too many wrong codes." to a user who
   then types the right one. That is within the contract; the wizard's builder should
   know it.
-- **`stop_following` may raise `StoreUnavailable`** when its end could not be written, and
-  a listener is told `None` when its delivery job's record has gone; the page's repeat of
-  either is the usual one.
+- **`stop_following` may raise `StoreUnavailable`** when its end could not be written or
+  its record was found gone, and a listener is told `None` when its delivery job's record
+  has gone; the page's repeat of either is the usual one (after a gone record it meets
+  `UnknownDelivery`).
 
 ## Targets missed
 

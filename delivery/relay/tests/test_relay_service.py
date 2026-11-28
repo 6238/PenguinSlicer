@@ -1088,14 +1088,48 @@ def test_a_listener_is_told_none_once_when_the_delivery_jobs_record_has_gone(ben
     heard = []
     subscription = bench.relay.subscribe(ALEX, job, heard.append)
     del bench.store.records[f'printer/deliveries/{GROUP}/{job}.json']
-    bench.sync()                       # the collection meets the record gone
+    # The collection meets the record gone: the sync is not answered with a delivery job
+    # the relay has just forgotten.
+    answer = bench.sync()
+    assert answer.status_code == 503 and answer.get_json() == {'error': 'store unavailable'}
     assert heard == [None] and subscription.closed
     assert bench.log.events('record_gone')
-    bench.sync()
+    # The daemon's repeat is handed nothing, and the printer takes a new send.
+    assert bench.sync().get_json() == {'job': None}
     bench.relay.tick()
     assert heard == [None]
     with pytest.raises(UnknownDelivery):
         bench.relay.delivery(ALEX, job)
+    assert bench.send() != job
+
+
+def test_an_ack_whose_write_finds_the_record_gone_is_not_answered_written(bench):
+    bench.paired()
+    job = bench.collected()
+    bench.uploading(job)
+    assert bench.start(job).get_json()['start'] is True
+    del bench.store.records[f'printer/deliveries/{GROUP}/{job}.json']
+    answer = bench.ack(job)
+    assert answer.status_code == 503 and answer.get_json() == {'error': 'store unavailable'}
+    # Its repeat names a delivery job the relay no longer knows.
+    assert bench.ack(job).status_code == 404
+    assert bench.sync().get_json() == {'job': None}
+
+
+def test_a_stop_following_whose_write_finds_the_record_gone_is_no_final_report(bench):
+    bench.paired()
+    job = bench.printing()
+    bench.clock.advance(400)
+    bench.relay.tick()
+    del bench.store.records[f'printer/deliveries/{GROUP}/{job}.json']
+    with pytest.raises(StoreUnavailable):
+        bench.relay.stop_following(ALEX, job)
+    assert bench.log.events('record_gone')
+    # The page's repeat names a delivery job the relay no longer knows.
+    with pytest.raises(UnknownDelivery):
+        bench.relay.stop_following(ALEX, job)
+    assert bench.sync().get_json() == {'job': None}
+    assert bench.send() != job
 
 
 def test_of_two_front_server_processes_at_the_gate_only_one_gives_the_yes(bench):

@@ -2325,7 +2325,13 @@ its count toward a limit included: each count `_hit` made during it is taken bac
 process removed it a day after it ended, or it was removed by hand), `_record_gone` forgets
 the delivery job in the relay and the engine (`forget_job`), writes a `record_gone` line and
 tells each listener `None` once; the call that wrote raises `StoreUnavailable` (`RecordGone`),
-and a later call naming the delivery job raises `UnknownDelivery`.
+and a later call naming the delivery job raises `UnknownDelivery`. That holds for every
+write made before an answer: `_update`'s own callers (`send`, `cancel`, the gate) raise it
+directly, and a strict `_settle` (`stop_following`, a sync, an ack) raises `RecordGone` once
+the rest is settled, so that a stop-following gives no report of a forgotten delivery job
+and the daemon is answered `503 {"error": "store unavailable"}`; its repeated sync is handed
+`{"job": null}`, its repeated ack is answered `404`, and the printer takes a new send. A
+round of `tick` settles without raising.
 
 `ended` is `done`, `cancelled`, `failed`, `stopped_following` (a `delivery.outcome_unknown`
 end by its sender's call) or `given_up` (the same end by the day without word, or by its
@@ -2367,7 +2373,9 @@ across a restart; a store that fails the write of the grant gets no yes; a recor
 format 2 or one that cannot be read is refused with its line; the records written are in
 the shape of the example records; a record is kept a day and removed after; two processes
 at the gate give one yes; a record gone under a write is `StoreUnavailable`, and a listener
-of a delivery job whose record has gone is told `None` once; a collection, a start sent
+of a delivery job whose record has gone is told `None` once, the daemon's next sync is
+handed nothing and a new send is taken; a sync, an ack or a stop-following whose write finds
+the record gone raises or answers `503`, and its repeat finds the delivery job unknown; a collection, a start sent
 and an end are each written before the sync or ack that brought them is answered (`503`
 on a failing store, then written by the repeat), and a stop-following's end before it is
 answered; a call that raises `StoreUnavailable` (`send`, `cancel`, `unpair`,

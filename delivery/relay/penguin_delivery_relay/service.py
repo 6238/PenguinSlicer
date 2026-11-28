@@ -586,9 +586,11 @@ class Relay:
         and give each listener its new report. With `strict`, a moment the store did not
         take raises StoreUnavailable once everything else is done, so that the request that
         brought it is not answered as if it were written (the relay's round writes it
-        again)."""
+        again); a record found gone raises RecordGone, so that the request is not answered
+        about a delivery job the relay has just forgotten."""
         touched = self.engine.drain_touched() | set(ids)
         unwritten = []
+        gone = []
         for step in self.engine.drain_transitions():
             delivery = self._deliveries.get(step.job_id)
             self.log('delivery_stage', delivery=step.job_id, daemon=step.code,
@@ -605,10 +607,13 @@ class Relay:
                 continue
             written = self._write_moments(delivery, facts)
             if written == 'gone':
+                gone.append(delivery_id)
                 continue
             if written == 'failed':
                 unwritten.append(delivery_id)
             self._tell(delivery, facts)
+        if strict and gone:
+            raise RecordGone(f'the records of delivery jobs {", ".join(gone)} are gone')
         if strict and unwritten:
             raise StoreUnavailable(f'the moments of delivery jobs {", ".join(unwritten)} '
                                    'were not written')
@@ -1305,8 +1310,8 @@ class Relay:
                              delivery=delivery.id)
 
     def _stop_following_ended(self, asker, delivery):
-        if delivery.ended is None:
-            self._settle([delivery.id], strict=True)
+        # Called with a delivery job whose end is in its record: stop_following has settled
+        # it strictly, and a write that failed or found the record gone has raised.
         if delivery.ended == 'stopped_following':
             return self._ok('stop_following', asker, delivery, 200)
         return self._refused('stop_following', asker, 409, errors.report_for_code(

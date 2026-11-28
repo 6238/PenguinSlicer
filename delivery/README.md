@@ -833,7 +833,9 @@ could not serve has changed nothing, and is not counted toward the user's limits
 rate of requests. When a delivery job's record has gone from the store (removed by
 another front server process a day after it ended), the relay forgets the delivery job
 and a page following it is told to reopen its stream, which then finds the delivery job
-unknown. When the front server is replaced at a deploy, the old process
+unknown. The request whose write found the record gone is answered as one the store could
+not serve, never as if its write had been made; the printer is then free for a new send.
+When the front server is replaced at a deploy, the old process
 and the new one may both answer for a moment; each writes a record only over the version
 it last read, so only one of them can give the start gate's yes.
 
