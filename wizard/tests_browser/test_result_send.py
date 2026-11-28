@@ -161,6 +161,24 @@ def test_the_warnings_show_in_amber_as_text(page, front_server):
     assert "never shown" not in w.page.locator("#preview-result").inner_text()
 
 
+def test_past_three_warnings_the_rest_are_folded_so_the_layer_preview_stays_near_the_top(page, front_server):
+    lines = [f"It seems object Carriage #{n} has floating cantilever. Please re-orient the object or enable support generation."
+             for n in range(1, 12)]
+    sliced_stream(front_server, summary={**DONE["sliced_file"]["summary"], "warnings": lines, "part_warnings": []})
+    w = open_preview(page, front_server)
+    w.until("return wizard.slicing.model().kind === 'done';")
+    box = w.page.locator(".result-warnings")
+    shown = box.locator(":scope > li:not(.more-warnings)")
+    assert shown.all_inner_texts() == lines[:3]
+    more = box.locator("details")
+    assert more.get_attribute("open") is None
+    assert more.locator("summary").inner_text() == "8 more warnings"
+    assert not more.locator("li").first.is_visible()
+    more.locator("summary").click()
+    assert more.locator("li").all_inner_texts() == lines[3:]
+    assert no_sideways_scroll(page) == []
+
+
 def test_a_sliced_file_the_preview_cannot_read_is_an_amber_message_in_place_of_the_view(page, front_server):
     front_server.script("GET", FILE, (200, b"not a zip archive"))
     w = open_preview(page, front_server)

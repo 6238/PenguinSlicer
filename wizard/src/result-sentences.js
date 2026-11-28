@@ -12,6 +12,12 @@ export const LAYERS = (n) => `${n} layer${n === 1 ? '' : 's'}`;
 export const SLICED_IN = (time) => `sliced in ${time}`;
 export const QUIET_SEPARATOR = ' · ';
 
+// The warnings in amber under the quiet line: the first WARNINGS_SHOWN, then the rest folded under
+// a line that counts them, so that Orca's warnings, often one for each instance, never push the
+// layer preview off the first screen.
+export const WARNINGS_SHOWN = 3;
+export const MORE_WARNINGS = (n) => `${n} more warning${n === 1 ? '' : 's'}`;
+
 // Under the layer preview: the two small buttons, Reset view, the "?" and its sentence.
 export const LAYER_DOWN = 'One layer down';
 export const LAYER_UP = 'One layer up';
