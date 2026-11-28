@@ -1,0 +1,94 @@
+{
+  "320": {
+    "mockup": 98.390625,
+    "wizard": {
+      "idle": 98.390625,
+      "other_sending": 98.390625,
+      "other_printing": 98.390625,
+      "other_waiting": 98.390625,
+      "finished": 98.390625,
+      "failed": 98.390625,
+      "offline": 98.390625,
+      "unpaired": 98.390625,
+      "paired": 98.390625,
+      "not-heard-from": 98.390625,
+      "heating": 98.390625,
+      "at-the-printer": 98.390625,
+      "gone-quiet": 98.390625,
+      "offline-at-least": 98.390625,
+      "unreachable": 98.390625,
+      "not-understood": 98.390625,
+      "not-followed": 98.390625,
+      "outdated": 98.390625
+    }
+  },
+  "480": {
+    "mockup": 97.78125,
+    "wizard": {
+      "idle": 97.78125,
+      "other_sending": 97.78125,
+      "other_printing": 97.78125,
+      "other_waiting": 97.78125,
+      "finished": 97.78125,
+      "failed": 97.78125,
+      "offline": 97.78125,
+      "unpaired": 97.78125,
+      "paired": 97.78125,
+      "not-heard-from": 97.78125,
+      "heating": 97.78125,
+      "at-the-printer": 97.78125,
+      "gone-quiet": 97.78125,
+      "offline-at-least": 97.78125,
+      "unreachable": 97.78125,
+      "not-understood": 97.78125,
+      "not-followed": 97.78125,
+      "outdated": 97.78125
+    }
+  },
+  "520": {
+    "mockup": 97.78125,
+    "wizard": {
+      "idle": 97.78125,
+      "other_sending": 97.78125,
+      "other_printing": 97.78125,
+      "other_waiting": 97.78125,
+      "finished": 97.78125,
+      "failed": 97.78125,
+      "offline": 97.78125,
+      "unpaired": 97.78125,
+      "paired": 97.78125,
+      "not-heard-from": 97.78125,
+      "heating": 97.78125,
+      "at-the-printer": 97.78125,
+      "gone-quiet": 97.78125,
+      "offline-at-least": 97.78125,
+      "unreachable": 97.78125,
+      "not-understood": 97.78125,
+      "not-followed": 97.78125,
+      "outdated": 97.78125
+    }
+  },
+  "680": {
+    "mockup": 97.78125,
+    "wizard": {
+      "idle": 97.78125,
+      "other_sending": 97.78125,
+      "other_printing": 97.78125,
+      "other_waiting": 97.78125,
+      "finished": 97.78125,
+      "failed": 97.78125,
+      "offline": 97.78125,
+      "unpaired": 97.78125,
+      "paired": 97.78125,
+      "not-heard-from": 97.78125,
+      "heating": 97.78125,
+      "at-the-printer": 97.78125,
+      "gone-quiet": 97.78125,
+      "offline-at-least": 97.78125,
+      "unreachable": 97.78125,
+      "not-understood": 97.78125,
+      "not-followed": 97.78125,
+      "outdated": 97.78125
+    }
+  }
+}

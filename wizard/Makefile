@@ -1,5 +1,5 @@
 .PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step \
-	look-layout-step measure-layout look-settings-step look-preview-step look-result-send measure-preview \
+	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer measure-preview \
 	offered-faces trials trials-preview trials-geometry trials-parts trials-serve
 
 UV ?= uv
@@ -103,6 +103,12 @@ look-preview-step: build
 # cannot read), at 320, 480, 520 and 680 px, into docs/orchestration/phase-2/look/wizard-8/.
 look-result-send: build
 	$(PY) $(CURDIR)/tests_browser/look_result_send.py
+
+# Pictures of the printer-status icon and the printer details beside the mockup's, in each of the
+# mockup's printer states and in the states it never drew, at 320, 480, 520 and 680 px, with the
+# header's height in each, into docs/orchestration/printer/look/wizard-p1-fake-following-icon/.
+look-printer: build
+	$(PY) $(CURDIR)/tests_browser/look_printer.py
 
 # Pictures of the Settings step and advanced mode beside the mockup's, in each state the mockup
 # shows, at 320, 480, 520 and 680 px, into docs/orchestration/phase-2/look/wizard-5a/.
