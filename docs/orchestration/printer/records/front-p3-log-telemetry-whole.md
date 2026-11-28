@@ -169,6 +169,19 @@ would change.
     named `time`, `component` or `event` dropped with no note) is decision 3, the log's rule
     for every line, already disclosed. Minor finding 4 (base64) was fixed by decision 15
     rather than recorded as missed.
+18. **Fourth round: decision 16's numbering is held by a test of several changed names.**
+    The reviewer's blocking finding was right: removing `taken.add(name)` or turning
+    `while name in taken:` into `if name in taken:` in `relaying._withhold` left every test
+    passing while losing a value, since the one test of decision 16 had a single changed
+    name per object. The code was already right, so only a test was added:
+    `test_several_changed_names_in_one_object_each_take_a_free_number` puts two names that
+    withholding makes alike in one object beside a field already named `<name> 2` (so the
+    second needs `<name> 3`), and two more in another object, and asserts every value is
+    written and every path in `withheld` is distinct. With each mutant in place it failed
+    (mutant A: value 1 lost; mutant B: `<name> 3` missing, value 3 overwritten); restored,
+    it passes. Minor finding 1 (no seed for the first run of the third round) is fixed by
+    giving this round's runs with their seeds; the first run's seed was not kept and cannot
+    be recovered.
 
 ### For the other builders
 
@@ -256,9 +269,13 @@ Each item of the list was read against the code and the records of the three bat
 
 The fast suite, three times in random order on one worker (`make -C front test`), Sat
 2026-11-28, Pacific time, at the end of the third round of review: 1,582 passed each time,
-in 13.57 s, 12.76 s (seed 4142566294) and, with `origin/main` merged (already up to
-date), 12.87 s (seed 1835947009). Branch coverage (`make -C front coverage`):
-100% of 3,348 statements and 852 branches.
+in 13.57 s (its seed was not kept), 12.76 s (seed 4142566294) and, with `origin/main`
+merged (already up to date), 12.87 s (seed 1835947009). Branch coverage
+(`make -C front coverage`): 100% of 3,348 statements and 852 branches.
+
+At the end of the fourth round (decision 18), Sat 2026-11-28, Pacific time, the same way:
+1,583 passed each time, in 16.56 s (seed 2471318176) and 14.28 s (seed 3213101159), then,
+with `origin/main` merged (already up to date), 12.14 s (seed 579996985).
 
 ## For the owner to look at
 

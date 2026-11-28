@@ -296,6 +296,24 @@ def test_two_fields_that_withholding_makes_alike_are_both_written(tmp_path, cloc
     assert line["withheld"] == [f"{WITHHELD} 2", f"a.{WITHHELD} 2"]
 
 
+def test_several_changed_names_in_one_object_each_take_a_free_number(
+        tmp_path, clock, stdout):
+    # Two names in one object that withholding changes to the same text, beside a field
+    # already called `<name> 2`: the second takes `<name> 3`, and no value is lost.
+    log = a_log(tmp_path, clock, stdout)
+    key = bytes.fromhex(RELAY_KEY)
+    secret_watch.current.secret(key)
+    relay_log(log, keys=[key])("relay", "e", {
+        "a": {RELAY_KEY: 1, RELAY_KEY.upper(): 2, f"{WITHHELD} 2": 3},
+        "b": {"x" + RELAY_KEY: 4, "x" + RELAY_KEY.upper(): 5}})
+    [line] = written(stdout)
+    assert line["a"] == {WITHHELD: 1, f"{WITHHELD} 3": 2, f"{WITHHELD} 2": 3}
+    assert line["b"] == {f"x{WITHHELD}": 4, f"x{WITHHELD} 2": 5}
+    assert line["withheld"] == [f"a.{WITHHELD}", f"a.{WITHHELD} 3",
+                                f"b.x{WITHHELD}", f"b.x{WITHHELD} 2"]
+    assert len(set(line["withheld"])) == len(line["withheld"])
+
+
 def test_a_line_holding_itself_twice_is_written_with_its_notes_without_blocking(
         tmp_path, clock, stdout):
     looped = {"a": 1}
