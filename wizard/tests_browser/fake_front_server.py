@@ -133,6 +133,7 @@ class FakeFrontServer:
         self.lock = threading.Lock()
         self.stopping = threading.Event()        # set at the stop, which ends every stream held open
         self.held = []
+        self.printer_gate = None                 # hold_printer_status(): the next GET /api/printer waits on it
         # True once a deploy has replaced the page files: this release's assets are answered 404,
         # as the new front server answers a name it does not have
         self.assets_gone = False
@@ -190,6 +191,17 @@ class FakeFrontServer:
                     return
                 route = self.path.split("?")[0]
                 if scripted is None and server.printer and route.startswith("/api/printer"):
+                    gate = None
+                    if method == "GET" and route == "/api/printer":
+                        with server.lock:
+                            gate, server.printer_gate = server.printer_gate, None
+                            if gate is not None:
+                                server.held.append(gate)
+                                if server.stopping.is_set():
+                                    gate.release()
+                    if gate is not None:
+                        gate.arrived.set()
+                        gate.released.wait()
                     lower = {k.lower(): v for k, v in self.headers.items()}
                     with server.lock:
                         printer = server.printer.answer(method, self.path, lower, body)
@@ -326,6 +338,16 @@ class FakeFrontServer:
         """The body GET /api/printer answers ({"printer": …}), until a pairing or an unpairing sets it."""
         with self.lock:
             self.printer.printer = body
+
+    def hold_printer_status(self):
+        """The next GET /api/printer waits, unanswered, until the gate this returns is released (or
+        the server stops); it then answers the body set at that moment. The gate's `arrived` is set
+        when the request reaches the fake."""
+        gate = stream(hold=True)
+        gate.arrived = threading.Event()
+        with self.lock:
+            self.printer_gate = gate
+        return gate
 
     def set_mine(self, body):
         """The body GET /api/printer/mine answers ({"live", "last_print"})."""
