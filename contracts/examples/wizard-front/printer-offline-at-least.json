@@ -1,0 +1,12 @@
+{
+  "printer": {
+    "state": "offline",
+    "name": "Shop H2S",
+    "pairing": "complete",
+    "silent_for_s": 180,
+    "silent_at_least": true,
+    "current": null,
+    "last_print": null,
+    "daemon": null
+  }
+}

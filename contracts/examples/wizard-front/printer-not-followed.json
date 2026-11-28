@@ -1,0 +1,29 @@
+{
+  "printer": {
+    "state": "offline",
+    "name": "Shop H2S",
+    "pairing": "complete",
+    "silent_for_s": 1260,
+    "silent_at_least": false,
+    "current": null,
+    "last_print": {
+      "sender": {"name": "Alex Chen", "you": true},
+      "description": "8 instances of Gusset Plate",
+      "delivery": "j5b20e7c4",
+      "sent_at": "2026-11-28T18:12:30Z",
+      "ended_at": "2026-11-28T18:58:12Z",
+      "ended": "stopped_following",
+      "error": {
+        "code": "delivery.outcome_unknown",
+        "message": "Contact with the printer was lost after this print was handed over to be started, so PenguinSlicer cannot tell whether it is printing, has finished or never started.",
+        "remedy": "Check the printer to see whether the part printed, and send it again only if it did not.",
+        "retryable": false,
+        "detail": "the sender stopped following it; last stage printing; no fresh word for 712 s",
+        "where": {"stage": "printing"}
+      },
+      "layer": 122,
+      "total_layers": 200
+    },
+    "daemon": {"version": "1.1.0", "outdated": false}
+  }
+}

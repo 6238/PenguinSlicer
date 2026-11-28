@@ -1,0 +1,22 @@
+{
+  "printer": {
+    "state": "free",
+    "name": "Shop H2S",
+    "pairing": "complete",
+    "silent_for_s": null,
+    "silent_at_least": null,
+    "current": null,
+    "last_print": {
+      "sender": {"name": "Sam Rivera", "you": false},
+      "description": "4 instances of L Bracket",
+      "delivery": null,
+      "sent_at": "2026-11-28T16:31:10Z",
+      "ended_at": "2026-11-28T17:25:00Z",
+      "ended": "done",
+      "error": null,
+      "layer": 134,
+      "total_layers": 134
+    },
+    "daemon": {"version": "1.1.0", "outdated": false}
+  }
+}

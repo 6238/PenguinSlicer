@@ -1,0 +1,12 @@
+{
+  "printer": {
+    "state": "no_printer",
+    "name": null,
+    "pairing": null,
+    "silent_for_s": null,
+    "silent_at_least": null,
+    "current": null,
+    "last_print": null,
+    "daemon": null
+  }
+}

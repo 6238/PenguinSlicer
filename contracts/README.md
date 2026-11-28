@@ -12,6 +12,7 @@ outside its own folder.
 | Plate configuration | Wizard, through the front server | Slice service | [plate-configuration.md](plate-configuration.md) |
 | Sliced file | Slice service | Front server, then printer delivery | [sliced-file.md](sliced-file.md) |
 | The slice service's HTTP interface: the front server's requests and the slice service's answers | Front server | Slice service, and back | [slice-http-interface.md](slice-http-interface.md) |
+| The relay and its caller: the calls the relay offers inside the front server's process, what the front server supplies, and the relay's records (phase 5) | Front server | Printer delivery's relay, and back | [relay-caller.md](relay-caller.md) |
 | Error report | Every component | Its caller | [error-report.md](error-report.md) |
 | Progress report | Every component | Its caller | [progress-report.md](progress-report.md) |
 

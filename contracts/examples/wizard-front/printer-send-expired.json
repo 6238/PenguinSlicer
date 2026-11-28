@@ -1,0 +1,7 @@
+{
+  "code": "front.sliced_file_expired",
+  "message": "This plate's slice has expired: a sliced file is kept for two hours after its slice ends, or after its last print ends.",
+  "remedy": "Slice the plate again.",
+  "retryable": false,
+  "detail": "slice 5e2b8c19 ended at 2026-11-28T12:05:41Z and was never printed; its sliced file was kept 7200 s"
+}

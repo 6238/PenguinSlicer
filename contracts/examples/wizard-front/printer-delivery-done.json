@@ -1,0 +1,19 @@
+{
+  "progress": {
+    "job": "j19a3f6b0",
+    "state": "done",
+    "stage": "printing",
+    "stage_label": "Printing",
+    "fraction": 1.0,
+    "elapsed_s": 2241.3,
+    "sequence": 112,
+    "file": "Spacer-20261128-1449.gcode.3mf",
+    "printer_stage": "printing",
+    "printer_stage_label": "Printing",
+    "percent": 100,
+    "layer": 48,
+    "total_layers": 48,
+    "remaining_min": 0,
+    "sliced_file": {"slice": "8d41e7a0", "expires_at": "2026-11-28T17:58:00Z", "expires_in_s": 7080}
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "printer": {
+    "state": "failed",
+    "name": "Shop H2S",
+    "pairing": "complete",
+    "silent_for_s": null,
+    "silent_at_least": null,
+    "current": null,
+    "last_print": {
+      "sender": {"name": "Alex Chen", "you": true},
+      "description": "6 instances of Motor Mount",
+      "delivery": "j0e4d27b1",
+      "sent_at": "2026-11-28T13:02:11Z",
+      "ended_at": "2026-11-28T13:48:39Z",
+      "ended": "failed",
+      "error": {
+        "code": "delivery.print_failed",
+        "message": "The print failed partway through: the nozzle may be clogged.",
+        "remedy": "Look at the printer and clear its screen, then send the print again.",
+        "retryable": true,
+        "detail": "printer error PRINT_ERROR_03004002; stage 0; 38 percent",
+        "where": {"stage": "printing"}
+      },
+      "layer": 51,
+      "total_layers": 134
+    },
+    "daemon": {"version": "1.1.0", "outdated": false}
+  }
+}

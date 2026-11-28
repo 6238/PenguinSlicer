@@ -131,9 +131,9 @@ contracts.
 - **[contracts/](../../contracts/README.md)** defines the shapes that pass between
   components, each with example files: the part set, the requests between the wizard and
   the front server, the configuration, the table of settings, the plate configuration,
-  the sliced file, the slice service's HTTP interface, the error report and the progress
-  report. All are written, and each describes the code as built unless it says
-  otherwise.
+  the sliced file, the slice service's HTTP interface, the relay and its caller (phase 5),
+  the error report and the progress report. All are written, and each describes the code as
+  built unless it says otherwise.
 - **The slice service**, in `slice/`, takes a plate configuration and its parts through
   its HTTP interface, runs Orca under the memory watchdog and returns the sliced file and
   its summary ([its guide](../../slice/README.md)).

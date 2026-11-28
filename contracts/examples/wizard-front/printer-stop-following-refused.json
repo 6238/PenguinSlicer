@@ -1,0 +1,8 @@
+{
+  "code": "delivery.still_reporting",
+  "message": "The printer is still reporting this print, so it is running and can only be stopped at the printer.",
+  "remedy": "Stop the print on the printer's own screen if it should not go on.",
+  "retryable": false,
+  "detail": "delivery job j5b20e7c4 has fresh word from the printer",
+  "where": {"stage": "printing"}
+}

@@ -1,0 +1,31 @@
+{
+  "component": "relay",
+  "event": "delivery_ended",
+  "fields": {
+    "group": "61a9c0d2e4b7f80012345678",
+    "user_key": "5f0c2a9e1b7d4c3a8e6f1234",
+    "delivery": "j19a3f6b0",
+    "daemon": "d3f8a61c09b27e45",
+    "slice": "8d41e7a0",
+    "ended": "done",
+    "code": null,
+    "to_printer_s": 12,
+    "printed_s": 2233,
+    "size_bytes": 1210442
+  },
+  "line": {
+    "time": "2026-11-28T15:58:00.412Z",
+    "component": "relay",
+    "event": "delivery_ended",
+    "group": "61a9c0d2e4b7f80012345678",
+    "user_key": "5f0c2a9e1b7d4c3a8e6f1234",
+    "delivery": "j19a3f6b0",
+    "daemon": "d3f8a61c09b27e45",
+    "slice": "8d41e7a0",
+    "ended": "done",
+    "code": null,
+    "to_printer_s": 12,
+    "printed_s": 2233,
+    "size_bytes": 1210442
+  }
+}

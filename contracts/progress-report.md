@@ -64,6 +64,13 @@ it has seen, and the list is not redrawn; a page never fails on an unknown stage
 never renamed once released; a new one is added to this table in the commit that makes the
 slice service send it.
 
+## A delivery job's reports
+
+*From phase 5.* A delivery job's reports, with printer delivery's own fields and its nine
+stages in order, are written out in
+[the contract between the wizard and the front server](wizard-front-server.md#a-delivery-jobs-progress-report),
+where a page meets them.
+
 ## Rules
 
 - A job sends a report on every change of `state` or `stage`, and at least every second

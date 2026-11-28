@@ -1,0 +1,7 @@
+{
+  "code": "delivery.unpair_while_printing",
+  "message": "Shop H2S is printing a plate that PenguinSlicer is following, so it cannot be unpaired now.",
+  "remedy": "Unpair it when the print has ended.",
+  "retryable": true,
+  "detail": "delivery job j5b20e7c4 of group 61a9c0d2e4b7f80012345678 has not ended (stage printing)"
+}

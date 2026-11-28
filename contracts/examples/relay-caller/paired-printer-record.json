@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "group": "61a9c0d2e4b7f80012345678",
+  "daemon": "d3f8a61c09b27e45",
+  "printer_name": "Shop H2S",
+  "printer_model": "H2S",
+  "paired_by": {"user_key": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Alex Chen"},
+  "paired_at": "2026-11-21T16:04:52Z",
+  "code_hash": null,
+  "token_collected_at": "2026-11-21T16:05:09Z",
+  "token_key": "8c1f4be09a3d2e75",
+  "silent_since": null
+}

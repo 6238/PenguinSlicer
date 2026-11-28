@@ -1,0 +1,12 @@
+{
+  "printer": {
+    "state": "not_heard_from",
+    "name": "Shop H2S",
+    "pairing": "awaiting_daemon",
+    "silent_for_s": null,
+    "silent_at_least": null,
+    "current": null,
+    "last_print": null,
+    "daemon": null
+  }
+}
