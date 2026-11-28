@@ -1312,6 +1312,8 @@ estimate".
 | Busy with another user's plate | A **busy card**: "Shop H2S is busy: printing for Alex Chen.", what it is ("8 instances of Gusset Plate"), how far (percent, layer), the time left and the expected finish. One line: "Send comes back when the printer is free; nothing queues." Send is off and the sliced plate stays ready |
 | Busy with a print nobody sent from PenguinSlicer | The busy card with what the printer itself reports: "Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.", with the percent, layer, time left and expected finish, and no sender or description, since there is none. The same line about nothing queuing |
 | Offline | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", with Download. No guess at the cause |
+| Out of the daemon's reach | An amber message: "Shop H2S does not answer the computer beside it, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download |
+| A state not understood | An amber message: "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download |
 | Not heard from yet | Send is off, with one line: "Waiting to hear from Shop H2S." This lasts a few seconds after the front server restarts and up to half a minute after pairing |
 | No printer paired | An amber message with a link that opens the printer details, where the pairing form is ([Pairing a printer](#pairing-a-printer)), and Download. The step has no pairing form of its own, and nothing on it names a printer |
 
@@ -1373,7 +1375,8 @@ header and not on the Send step alone.
 | Heating, or Printing 61% (blue, pulsing) | A print is going on, whoever started it |
 | Waiting (amber) | The print waits for a person at the printer |
 | Failed (red) | A print ended on a fault someone at the printer has to see to |
-| Offline (grey) | The daemon has not been heard from for two minutes |
+| Offline (grey) | The daemon has not been heard from for two minutes; or the daemon answers but cannot reach the printer |
+| A grey dot and "?" | The printer reports a state PenguinSlicer does not understand yet, so nobody can tell whether it is free |
 | No printer (grey) | The current group has no printer paired |
 | A grey dot and "…" | A printer is paired and nothing has been heard from it yet: for a few seconds after the front server restarts, for up to half a minute after pairing, and while the wizard's own page shows that a sign-in could not be made ([Signing in](#signing-in)) |
 
@@ -1406,8 +1409,21 @@ They hold basic information only, under the printer's name:
 | Failed | Who sent it, and when it stopped and at which layer |
 | A print gone quiet | The last figures, and "No news since 11:02 am.", with Stop following for the sender of the print only. This row holds for as long as the print is followed, also after the icon has turned to Offline |
 | Offline, with no print followed | "Not heard from for 7 minutes." If the front server has restarted since it last heard from the printer, it can only say "Not heard from for at least 3 minutes." |
-| Not heard from yet | "Waiting to hear from Shop H2S." |
+| Out of the daemon's reach | "Shop H2S does not answer the computer beside it. Check that the printer is switched on and on its network." |
+| A state not understood | "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen." |
+| Not heard from yet | "Waiting to hear from Shop H2S." Just after a code was typed: "The PenguinSlicer program on the computer beside the printer has not finished pairing." |
 | No printer paired | "PenguinSlicer needs to be paired with a printer.", and the pairing form |
+
+Two lines may stand under any row. After a print that is no longer followed, until the next
+print: "Stopped following Alex Chen's print at 11:40 am. How it ended is not known.", or, when
+printer delivery gave the print up after a day without news, "Gave up following Alex Chen's
+print after 24 hours without news. How it ended is not known." (with "your" for the user's
+own), which is the recommendation of
+[After a print is no longer followed](#after-a-print-is-no-longer-followed) and what phase 5
+builds until the owner rules. And when the program beside the printer is older than the
+current one: "The PenguinSlicer program on the computer beside Shop H2S is out of date.",
+with the link "How to update it" to the page on how to pair a printer, as printer
+delivery's guide recommends ([Daemon versions](../delivery/README.md#daemon-versions)).
 
 Users of one group see each other's names and a one-line description of the plate that is
 printing. Nobody outside the group sees either.
@@ -1440,6 +1456,7 @@ What happens when a code is typed into the form:
 | The code is one a daemon is showing | The form goes. A notification says "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it." The icon shows a grey dot and "…" until the daemon first reports, within about half a minute, and then the printer's state |
 | No daemon is showing that code | At once, in red under the field, printer delivery's sentence, of this kind: "No computer beside a printer is showing that code right now. Check the code and try again in a moment." Every wrong code gets this one answer, whether it was mistyped, has run out or was already used, so that a guesser learns nothing from the answer. It is also the answer for a right code typed in the half minute after the front server restarts, which is why it says "in a moment" |
 | Too many wrong codes from this user | The field and the button are off, with printer delivery's sentence, of this kind: "Too many wrong codes. Wait a minute, then try again." The wait it names follows from printer delivery's limit, proposed at ten wrong codes a minute for each user |
+| The group already has a printer paired | In red under the field, printer delivery's sentence, of this kind: "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code." The form is offered only when no printer is paired, so a user meets this only when another page paired one a moment before |
 
 **Unpairing.** At the bottom of the printer details, and nowhere else, whenever a printer
 is paired, is a quiet link, **Unpair this printer**. It asks in a confirmation: "Unpair Shop H2S? Nobody
@@ -1448,7 +1465,9 @@ Keep. While a print that PenguinSlicer is following is going on the link is off,
 line under it says why, "Shop H2S is printing; unpair it when the print has ended.", as a
 line and not a tooltip, because touch shows no tooltip. Whether the relay itself refuses
 an unpairing then, or only the wizard withholds it, is undecided in
-[printer delivery's guide](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended).
+[printer delivery's guide](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended);
+phase 5 builds its recommendation, the relay's refusal, whose sentence a second page that
+asks all the same shows under the link.
 After unpairing, the icon says No printer. Any user of the group may pair and unpair;
 there are no permissions inside a group.
 
@@ -2667,6 +2686,8 @@ the printer's own state is not known either.
 **Recommended:** the first. Printer delivery's guide notes its part of it, an ending
 reported apart from a failure at the printer
 ([its pointer](../delivery/README.md#what-the-wizards-guide-asks-of-printer-delivery)).
+Phase 5 builds it until the owner rules, with the two lines given under
+[the printer details](#the-printer-status-icon).
 
 #### Saying that a part will need supports
 
@@ -2700,7 +2721,8 @@ the printer details.
 | The front server writes it and hands it to the relay with the send | The same words | A little more in the front server. No panel ever shows text a page made up |
 
 **Recommended:** the front server. The front server's and printer delivery's guides note
-the same recommendation from their sides.
+the same recommendation from their sides. Phase 5 builds it until the owner rules: the page
+sends no description.
 
 ### Unmeasured
 
