@@ -10,8 +10,8 @@ which win over this file for those. Everything in this file outside the section
 [To be built](#to-be-built) is true of the code as built; a difference there between this
 file and the guide is reported to the owner, not corrected in either file.
 
-Takes a [plate configuration](../contracts/plate-configuration.md) (the parts as STL files,
-where each instance of a part sits on the plate and how it is turned, the printer, filament
+Takes a [plate configuration](../contracts/plate-configuration.md) (the parts, each named by
+the hash of an STL file uploaded before it into the part store, where each instance of a part sits on the plate and how it is turned, the printer, filament
 and process profiles with setting overrides), runs Orca Slicer headless, and returns a
 [sliced file](../contracts/sliced-file.md) (`.gcode.3mf`) with its summary. Slicing one
 plate configuration is one slice job. Every failure becomes an
@@ -23,7 +23,7 @@ web sessions or printers.
 
 The phases named here are those of [the plan](../docs/plans/penguin-slicer-plan.md).
 
-**Built and tested** (on `main` after pull request 12): the HTTP interface, the checks on
+**Built and tested** (on `main` on Sat 2026-11-28, at the end of phase 2): the HTTP interface, the checks on
 every part before Orca runs, slicing with the pinned Orca 2.4.2, Orca's own stages and
 percentage as progress, ending a slice job early and cleanup that leave no Orca and no
 files, the memory watchdog at a 2,000 MB memory ceiling, Orca's reasons read from its
@@ -90,7 +90,7 @@ sentence of its error reports names a role or "the print server" (see "Plain wor
 
 This section holds what [the guide](README.md) requires of the slice service that the code
 as built does not yet do, by the phase of [the plan](../docs/plans/penguin-slicer-plan.md)
-that builds it: phase 2 runs everything on one machine, phase 3 hosts it on Railway.
+that builds it: phase 2 ran everything on one machine and is built, phase 3 hosts it on Railway.
 Phases 4 (inside Onshape) and 5 (the real printer) change nothing here: parts from Onshape
 arrive as any part does, and printing does not pass through the slice service. Each item
 links the guide's section and the contract's request or shape it implements, and says what
@@ -214,89 +214,9 @@ These are decided and explained elsewhere; the slice service is built to fit the
 
 ### Phase 2: one machine
 
-The front server and one slice service process run on the one machine
-([Running phase 2 on one machine](../front/README-details.md#running-phase-2-on-one-machine)).
-The items are in the order to build them; each rests on those before it, except item 17,
-the shared plates, which was written first of all, before item 1, since the wizard's builder
-runs it from the start and it needs only the placement check as built; it is built. Items 1
-to 4, which replace the way parts arrive, are built too, and so are 5 and 6, which replace
-the settings; 7 to 13 replace the life of a slice job, and are built; 14 to 18 finish the
-phase, and are built.
-
-**1 to 4. The user key, the part store, units and the plate configuration.** Built: see
-[The user key, the part store, units and the plate configuration](#the-user-key-the-part-store-units-and-the-plate-configuration).
-What they leave to later items: the three
-routes that answer for the whole slice service and are not scoped to a user key (the table
-of settings, item 5, built; the list of slice jobs, item 11, built; the log, item 16, built)
-ignore the header. A plate's id and a submission's value are compared among the slice jobs of one user
-key (item 7) and the first progress report carries `ahead` (item 8), both built.
-
-**5 and 6. The table of settings, and every setting that is a parameter.** Built: see
-[The table of settings](#the-table-of-settings). What they leave to later items: nothing.
-
-**7. A plate's later slice replaces its earlier one, and a repeat is recognised**
-([Run one slice at a time, and let a few wait](README.md#run-one-slice-at-a-time-and-let-a-few-wait),
-[A plate configuration submitted twice](README.md#a-plate-configuration-submitted-twice);
-[The plate and the submission](../contracts/plate-configuration.md#the-plate-and-the-submission)).
-Built: see
-[A plate's slice jobs: repeats, replacement and the places](#a-plates-slice-jobs-repeats-replacement-and-the-places).
-What it leaves to later items: a repeat is recognised for as long as the slice job's record
-lasts, two hours after it ends (item 10, built); a stopping slice service answers
-`slice.stopping` (item 14, built), the repeat being looked for first. [D97, D98, D295]
-
-**8. Progress reports say how many are ahead, and why a slice job ended early**
-([Report progress](README.md#report-progress), [End a slice job early](README.md#end-a-slice-job-early);
-[A slice job's reports](../contracts/progress-report.md#a-slice-jobs-reports)). Built: see
-"How many are ahead" and "Ending a slice job early" under
-[Progress, cancellation and cleanup](#progress-cancellation-and-cleanup) (tests:
-`tests/test_jobs.py` `TestAhead`, `TestCancelReason`). What it leaves to later items:
-nothing; the `shutdown` reason is given to the waiting slice jobs at a stop and to the running
-one at a second stop (item 14, built).
-
-**9. A slice job goes on without its page** ([Go on without the page](README.md#go-on-without-the-page)).
-Built: see "Going on without its page" under
-[Progress, cancellation and cleanup](#progress-cancellation-and-cleanup) (tests:
-`tests/test_jobs.py` `TestGoesOnWithoutItsPage`, `tests/test_web.py`
-`TestGoesOnWithoutItsPage`). What it leaves to later items: nothing. [D95, D96, D297]
-
-**10. Slice jobs remembered for two hours; the sliced file deleted once stored.** Built:
-see "Remembered for two hours; the sliced file deleted once stored" under
-[Progress, cancellation and cleanup](#progress-cancellation-and-cleanup). What it leaves to
-later items: nothing; the stop of item 14 (built) waits until no done slice job holds a
-sliced file the front server has not collected, the running one's and those done before
-the stop alike, or until each such file's record expires. [D90, D100, D298, D299]
-
-**11. A route lists the slice jobs.** Built: see "The list of slice jobs" under
-[Progress, cancellation and cleanup](#progress-cancellation-and-cleanup). What it leaves to
-later items: nothing. [D296]
-
-**12. A sliced file is at most 50 MB.** Built: see "A sliced file is at most 50 MB" under
-[Plate limits](#plate-limits). What it leaves to later items: nothing.
-
-**13. Orca's own sentence on the two failures about a gap.** Built: see "Orca's own
-sentence in an error report" under [Orca Slicer](#orca-slicer). What it leaves to later
-items: nothing.
-
-**14. Asked to stop, it finishes the running slice**
-([What a user sees while the slice service stops](README.md#what-a-user-sees-while-the-slice-service-stops);
-the stopping answer of [Submitting a plate configuration](../contracts/wizard-front-server.md#submitting-a-plate-configuration)).
-Built: see [Asked to stop](#asked-to-stop). What it leaves to later items: nothing. [D230, D306]
-
-**15. "A new plate" in the sentences.** Built: see "A new plate" under
-[Error codes](#error-codes). What it leaves to later items: nothing.
-
-**16. The log collected by the front server.** Built: see "The log the front server
-collects" under [Progress, cancellation and cleanup](#progress-cancellation-and-cleanup).
-What it leaves to later items: nothing.
-
-**17. One shared set of plates for the two placement checks.** Built: see
-[Shared plates for the placement checks](#shared-plates-for-the-placement-checks), each
-plate now through `POST /slices` after its parts are uploaded, exactly as it is, its
-`enable_support` under Orca's own name.
-
-**18. The slice service's half of each row of the restart table.** Built: see
-[The slice service's half of each row of the restart table](#the-slice-services-half-of-each-row-of-the-restart-table).
-What it leaves to later items: nothing.
+Nothing is left to build in phase 2. Its eighteen items are built, and each is described in
+the body of this file, where [Where it stands](#where-it-stands) says which section holds
+it.
 
 ### Phase 3: hosted on Railway
 

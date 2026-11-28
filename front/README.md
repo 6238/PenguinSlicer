@@ -1596,7 +1596,7 @@ reading a signed-in user's groups once a day.
 ## What is undecided or unmeasured
 
 What remains is what only the real host, real Onshape or real Chrome can show, and
-five points that the design leaves open, one of which is three figures this guide
+six points that the design leaves open, one of which is three figures this guide
 proposes. Each item says what is to be learned or settled, why it matters and what
 decision depends on it.
 
@@ -1758,6 +1758,19 @@ them, which removes most of its size; any design that keeps part of the sign-in 
 server instead would give up "no sessions" for that part.
 
 ### Left open by the design
+
+#### The slice service's last lines at a deploy
+
+At a deploy of the slice container, up to the last minute of the slice service's lines can
+be missing from the log: the front server gathers them once a minute, and the slice service
+exits without waiting for the next gathering. A deploy of the front server itself loses
+none. Whether to accept that, or to change the slice service or the front server so that
+those lines are gathered before the slice service exits, is the owner's choice; it spans
+the two components, so it is set out in full, with each option's cost and what a reader
+of the log sees, in
+[the architecture](../docs/architecture.md#the-slice-services-lines-at-a-deploy). The slice
+service's guide carries
+[the same item](../slice/README.md#the-slice-services-last-lines-at-a-deploy).
 
 #### The figures for users at once
 

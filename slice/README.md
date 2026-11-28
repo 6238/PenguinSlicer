@@ -1569,6 +1569,17 @@ user meets it, or by a user. It is to be settled the first time Orca is upgraded
 nothing built before then depends on the answer. The front server's guide carries
 [the same item](../front/README.md#a-configuration-that-names-a-profile-the-catalog-has-lost).
 
+#### The slice service's last lines at a deploy
+
+*What it is.* At a deploy of the slice container, the lines the slice service wrote in the
+last minute before it stopped can be lost from the log: it exits without waiting for the
+front server's next gathering, which comes once a minute. The choice spans the slice
+service and the front server, so it is set out in full, with its options, their costs and a
+recommendation, in
+[the architecture](../docs/architecture.md#the-slice-services-lines-at-a-deploy). The front
+server's guide carries
+[the same item](../front/README.md#the-slice-services-last-lines-at-a-deploy).
+
 #### Proposals nobody has ruled on
 
 Five small rules of this guide are proposals: each is stated in the body as the design, and

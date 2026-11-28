@@ -969,7 +969,7 @@ size is a measurement.
 | The previous secret key, one week (phase 5) | How long a daemon may be off across a planned key replacement | The design |
 | 64 kB for any request the relay reads (built) | Memory a single request can take | A proposal |
 | Text from a daemon or the printer cut to fixed lengths: an error's evidence to 2,000 characters, a log value to 200 (built) | Nothing in a progress report, an answer or a log line grows with what a daemon or a caller sends | A proposal |
-| A sliced file of 8.8 to 14.1 MB on the plates measured | The usual size of a fetch and an upload | Measured on the slice service's target plates |
+| A sliced file of 0.08 to 14.1 MB on the plates measured ([the architecture](../docs/architecture.md#the-sliced-file)) | The usual size of a fetch and an upload | Measured on the slice service's target plates |
 
 Not measured at all: how long a fetch through the hosted front server and an upload to
 the H2S take for a file of that size, and so how long a user watches "Sending".
@@ -1405,7 +1405,7 @@ anyone meaning to.
 
 To be decided: whether the daemon removes a printed file from the printer. As built it
 removes a file only when its upload failed or its print was not started. A file that was
-printed is never removed, so sliced files, 8.8 to 14.1 MB each on the plates measured
+printed is never removed, so sliced files, 0.08 to 14.1 MB each on the plates measured
 and up to 50 MB, gather on the printer's storage, against the plan's standing
 requirement that nothing accumulates on disk. Not known: how much storage the
 H2S has, what it does to an upload when that is full, and whether the H2S lets a file be
