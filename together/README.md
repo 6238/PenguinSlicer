@@ -62,4 +62,4 @@ slice service sets Orca's own.
 |---|---|
 | `joined/` | The fixtures: the two servers, the page, the wizard in the browser, the plates |
 | `tests/` | The joined suite, `make -C together test`: the HTTP tests, and the browser tests (`test_browser_*.py`) |
-| `tests_orca/` | The two walks with the real Orca, `make -C together test-orca` |
+| `tests_orca/` | The two walks with the real Orca, `make -C together test-orca`; the browser walk is marked `keep_sliced`, its wrapper running the pinned Orca as its child and keeping a copy of the sliced file to compare with the download |

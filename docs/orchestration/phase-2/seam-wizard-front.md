@@ -47,6 +47,10 @@ Two mismatches stopped something a user does, and both are fixed:
 2. **The stand-in Orca's sliced file could not be drawn by the layer preview.** The stand-in
    departed from the sliced file's contract. Fixed in the stand-in.
 
+A fifth, found by the review of this batch, is fixed too: a page brought back by its own
+sign-in trip while following a slice said "Back where you were", where the wizard's guide says
+the user sees only a moment's navigation.
+
 Two more are differences no reader acts on today, recorded and left: the hand-written
 examples give a `done` report a stage the real one never has, and the slice service's first
 running report has no stage, which the slicing card shows as a blank stage line for a moment.
@@ -152,6 +156,35 @@ plate is built before Orca starts, a fraction of a second on a small plate.
 report means. Left, as a reading for the owner: the guides support either the slice service
 sending `building_plate` from the first running report, or the wizard keeping the last stage
 it showed until a report names one.
+
+### 5. A page brought back by its sign-in trip said "Back where you were"
+
+Found by the review of this batch after the joining, and fixed with mismatch 1's trip.
+
+**The words.** The wizard's guide, "Signing in": on one machine the trip signs the made-up
+user in again and the page comes back to the same step with the plate as it was, "so the user
+sees only a moment's navigation". Its details file's table of signing in: "A moment's
+navigation and nothing else".
+
+**The departure.** The wizard. A page following its slice job when the front server restarted
+with a new key (the wizard rebuilt and the front server restarted while a slice runs, the
+everyday case on one machine) had its progress stream's asking answered `401`, made the trip,
+and on its return took itself for a refreshed tab: it showed "Back where you were. Your plate
+was still slicing when you left; see below."
+
+**What hid it.** The joined sign-in test restarted the front server on the Layout step, with no
+slice job; the wizard's browser test of the trip ran on the Parts step. And the browser fake
+spent its next scripted answer on a request it refused for its sign-in, so a test of a trip made
+while following could not have scripted what the page meets after it.
+
+**What was done.** Fixed in the wizard, test first: a load that begins with the trip's note
+standing is the trip's return (`cameBack()` in `wizard/src/signing-in.js`), and coming back is
+quiet on it, as after the page's own reload for a new version. The Node test, the wizard's
+browser test
+`test_a_trip_made_while_following_a_slice_comes_back_to_the_slicing_card_saying_nothing` and
+the joined
+`test_a_page_following_its_slice_signs_in_again_and_comes_back_to_it_saying_nothing` each
+failed with the notice shown. The fake now gives no scripted answer to a request it refuses.
 
 ## What was checked and found to agree
 

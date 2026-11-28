@@ -7,6 +7,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { SIGN_IN_TRIP, createSignInTrip, quietMoments } from '../src/signing-in.js';
+import { goTo, pageAddress } from '../src/seams/location.js';
+
+test('the address to come back to is the page\'s path with its query, and the trip goes there', () => {
+  const location = { pathname: '/', search: '?in=onshape&documentId=d1', assigned: [], assign(a) { this.assigned.push(a); } };
+  assert.equal(pageAddress(location), '/?in=onshape&documentId=d1');
+  assert.equal(pageAddress({ pathname: '/', search: '' }), '/');
+  goTo('/signin?return=%2F', location);
+  assert.deepEqual(location.assigned, ['/signin?return=%2F']);
+});
 
 // A window and a document that the test fires events on.
 function page() {
@@ -75,6 +84,18 @@ test('the page loaded again after its trip and refused again does not leave: the
   const { trip, went } = load(kept);
   assert.equal(trip.refused(), false);
   assert.deepEqual(went, [], 'a browser that withholds the cookie makes one trip only');
+});
+
+test('a page loaded from its own trip knows it, so that coming back says nothing; any other load does not', () => {
+  const kept = new Map();
+  const first = load(kept);
+  assert.equal(first.trip.cameBack(), false, 'a load with no trip noted');
+  first.trip.refused();
+  const second = load(kept);
+  assert.equal(second.trip.cameBack(), true, 'the load the trip came back to');
+  second.trip.answered();
+  assert.equal(second.trip.cameBack(), true, 'told for the whole of that load, after the note is cleared');
+  assert.equal(load(kept).trip.cameBack(), false, 'a later load, the note cleared');
 });
 
 test('an answer of a signed-in request clears the note, so a later refusal makes the trip again', () => {

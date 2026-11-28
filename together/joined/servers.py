@@ -57,28 +57,43 @@ def write_fake_orca(folder, kept=None):
     mode_file.write_text("ok\n")
     wrapper = folder / "fake-orca"
     run = f'"{sys.executable}" -I -S "{FAKE_ORCA}" --mode "$mode" "$@"'
-    if kept is None:
-        body = f"exec {run}\n"
-    else:
-        kept.mkdir(parents=True, exist_ok=True)
-        body = ('out=""; previous=""\n'
-                'for a in "$@"; do [ "$previous" = "--outputdir" ] && out="$a"; previous="$a"; done\n'
-                f"{run}\n"
-                "code=$?\n"
-                'for f in "$out"/*.gcode.3mf; do\n'
-                f'  [ -f "$f" ] && cp "$f" "$(mktemp -p "{kept}" --suffix=.gcode.3mf)"\n'
-                "done\n"
-                'exit "$code"\n')
-    wrapper.write_text("#!/bin/sh\n" f'mode=$(cat "{mode_file}")\n' + body)
+    wrapper.write_text("#!/bin/sh\n" f'mode=$(cat "{mode_file}")\n' + _run_keeping(run, kept))
     wrapper.chmod(wrapper.stat().st_mode | stat.S_IXUSR)
     return wrapper, mode_file
+
+
+def write_keeping_orca(folder, orca, kept):
+    """A wrapper that runs `orca` (the real one) as its child and keeps a byte-for-byte copy of
+    each sliced file it wrote in its `--outputdir`, as `write_fake_orca(kept=…)` does for the
+    stand-in. Gives the wrapper."""
+    folder.mkdir(parents=True, exist_ok=True)
+    wrapper = folder / "keeping-orca"
+    wrapper.write_text("#!/bin/sh\n" + _run_keeping(f'"{orca}" "$@"', kept))
+    wrapper.chmod(wrapper.stat().st_mode | stat.S_IXUSR)
+    return wrapper
+
+
+def _run_keeping(run, kept):
+    """The shell lines that run `run`, in its place when `kept` is None, else as a child, then
+    copy each sliced file it wrote into `kept` and exit with its code."""
+    if kept is None:
+        return f"exec {run}\n"
+    kept.mkdir(parents=True, exist_ok=True)
+    return ('out=""; previous=""\n'
+            'for a in "$@"; do [ "$previous" = "--outputdir" ] && out="$a"; previous="$a"; done\n'
+            f"{run}\n"
+            "code=$?\n"
+            'for f in "$out"/*.gcode.3mf; do\n'
+            f'  [ -f "$f" ] && cp "$f" "$(mktemp -p "{kept}" --suffix=.gcode.3mf)"\n'
+            "done\n"
+            'exit "$code"\n')
 
 
 class SliceService:
     def __init__(self, folder, *, orca=None, env=None, keep_sliced=False):
         """`orca`: the Orca to run (the stand-in, written here, when None); `env`: settings
-        of the slice service's own; `keep_sliced`: with the stand-in, keep a copy of each
-        sliced file it writes (`sliced_files`)."""
+        of the slice service's own; `keep_sliced`: keep a copy of each sliced file its Orca
+        writes, the stand-in or the one given (`sliced_files`)."""
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
         self.work = self.folder / "work"
@@ -86,6 +101,8 @@ class SliceService:
         self.kept = self.folder / "kept" if keep_sliced else None
         if orca is None:
             orca, self.mode_file = write_fake_orca(self.folder / "orca", self.kept)
+        elif self.kept is not None:
+            orca = write_keeping_orca(self.folder / "orca", orca, self.kept)
         self.orca = orca
         self.env = dict(env or {})
         self.port = 0

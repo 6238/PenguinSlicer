@@ -107,6 +107,57 @@ Written Sat 2026-11-28, Pacific time.
     commands worked as written; the document needed no correction. The folders it made under
     `/var/tmp` were removed afterwards.
 
+16. **A page brought back by its own sign-in trip says nothing on coming back** (the review's
+    first blocking finding). The wizard's guide says the user sees only a moment's navigation;
+    the page showed "Back where you were. Your plate was still slicing when you left; see
+    below." when the trip was made while following a slice job, the everyday case on one
+    machine (the wizard rebuilt and the front server restarted while a slice runs). The
+    documents were silent on how the page tells a trip's return from a refresh. Chosen: a load
+    that begins with `penguinslicer.sign_in_trip` standing is the trip's return
+    (`signIn.cameBack()`), and coming back is `quiet` on it, exactly as after the page's own
+    reload for a new version: nothing said, the stored step kept, the slice job followed. The
+    guide was right and the code departed from it, so the code changed, not the guide. One
+    edge is left: after a trip that failed (its refusal shown, the note still standing), a
+    refresh by hand also says nothing. To overrule: `cameBack` in `wizard/src/signing-in.js`
+    and `back` in `wizard/src/main.js`.
+17. **The wizard's browser fake gives no scripted answer to a request it refuses for its
+    sign-in.** The real front server refuses before any route runs; the fake popped the next
+    scripted answer and lost it, which hid what a page does after the trip. To overrule:
+    `refused` in `fake_front_server.py`.
+18. **The real-Orca browser walk compares the download with the bytes the real Orca wrote,**
+    through a wrapper that runs the pinned Orca as its child and keeps a copy of each sliced
+    file (`write_keeping_orca` in `joined/servers.py`), the same as the stand-in's for the fast
+    suite. Its wait for the slice is bounded at 120 seconds, inside pytest-timeout's 180, so
+    that the wait's own message is what a slice that never ends shows.
+
+## The review's findings
+
+The first review's findings, each checked against the code and the documents:
+
+- **Fixed.** The coming-back notice after a sign-in trip (decision 16), test first in the wizard
+  (`tests/signing-in.test.js`, and
+  `test_a_trip_made_while_following_a_slice_comes_back_to_the_slicing_card_saying_nothing` in
+  `tests_browser/test_coming_back.py`) and in the joined suite
+  (`test_a_page_following_its_slice_signs_in_again_and_comes_back_to_it_saying_nothing`), each
+  seen to fail with the notice shown before the fix.
+- **Fixed.** The pictures, retaken each once its step had settled; the Layout step does not
+  show "No instances yet" once settled, so that was the picture's timing, not a finding.
+- **Fixed.** The wizard's details on `signInTrip`: the row of "What the browser keeps" and the
+  table of signing in now name the built record and phase.
+- **Fixed.** `pageAddress` dropping the query: a Node test with a query now fails that mutation.
+- **Fixed.** The fake's cookie bump: the new browser test signs in before turning the new key
+  on, and fails when the bump is removed (tried).
+- **Fixed.** The walk's `count() >= 0`: it now asserts the two parts' names in the list.
+- **Fixed.** The real-Orca backstop under pytest-timeout, the comparison of the downloaded
+  bytes, and the front server left running when Chromium fails to start (decision 18).
+- **Fixed.** "In three terminals" with four commands in one block: the record now says which
+  command runs where.
+- **Declined.** Five scenarios where two or three were asked for. The sign-in tests are the
+  regression tests of mismatch 1, not scenarios; the settings sweep is the one scenario beyond
+  the owner's three, and it checks the one seam the review found compared nowhere else (the
+  wizard's and the slice service's checks of a setting's value), at 17 seconds. It is kept;
+  the owner drops it by deleting `together/tests/test_browser_settings.py`.
+
 ## Mismatches between the two sides
 
 Each in full, with its evidence, in [the record of the seam](../seam-wizard-front.md#mismatches).
@@ -120,6 +171,11 @@ Each in full, with its evidence, in [the record of the seam](../seam-wizard-fron
 2. **The stand-in Orca's sliced file had no layers the layer preview could draw.** The
    stand-in departed from the sliced file's contract; the wizard's fakes serve a real Orca file,
    which hid it. Fixed in the stand-in (decision 10).
+5. **A page brought back by its sign-in trip said "Back where you were".** Found by the review
+   of the joining, not the joining itself. The wizard departed from its own guide ("only a
+   moment's navigation"); its browser fake, which spent a scripted answer on a refused request,
+   and the joined sign-in test, made with no slice job running, hid it. Fixed in the wizard
+   (decision 16) and the fake (decision 17).
 3. **The hand-written `done` report carries a stage, its label and a fraction; the real one
    carries none.** The examples depart from the real reports; no reader acts on them. Left,
    and the examples' README says so.
@@ -150,24 +206,43 @@ Each in full, with its evidence, in [the record of the seam](../seam-wizard-fron
 
 ## For the owner to look at
 
-- **The wizard on one machine, by hand.** From the repository's root, in three terminals,
-  as [Running phase 2 on one machine](../../../../front/README-details.md#running-phase-2-on-one-machine)
-  says:
+- **The wizard on one machine, by hand.** As
+  [Running phase 2 on one machine](../../../../front/README-details.md#running-phase-2-on-one-machine)
+  says, every command from the repository's root, in two terminals.
+
+  Once, in either terminal, the three installs:
 
   ```
-  make -C slice install && make -C wizard install && make -C front install    # once
+  make -C slice install
+  make -C wizard install
+  make -C front install
+  ```
+
+  Terminal 1, the slice service (it stays running, on `127.0.0.1:8640`):
+
+  ```
   uv run --project slice python -m penguin_slice serve --work /var/tmp/penguin-slice
+  ```
+
+  Terminal 2, the wizard's build and then the front server (it stays running, on
+  `127.0.0.1:8600`):
+
+  ```
   make -C wizard build
   PENGUIN_DEV_IDENTITY=1 uv run --project front python -m penguin_front serve
   ```
 
-  then open `http://127.0.0.1:8600/` in Chrome, add STL files from
+  Then open `http://127.0.0.1:8600/` in Chrome, add STL files from
   `contracts/examples/parts/real/` with "mm" chosen, and press Next through to Download.
   Ctrl-C stops each server. A walk this way on an aarch64 Linux machine sliced the pulley and
-  the inner spacer with the real Orca in 0.7 seconds; its pictures, at 520 px:
-  [parts](../look/together-2/1-parts.png), [settings](../look/together-2/2-settings.png),
-  [layout](../look/together-2/3-layout.png), [slicing](../look/together-2/4-slicing.png),
-  [preview](../look/together-2/5-preview.png), [send](../look/together-2/6-send.png).
+  the inner spacer with the real Orca in 0.7 seconds. Its pictures at 520 px, each taken once
+  its step had settled (the step bar marking the step, the step's own state reached, no
+  transition still running): [parts](../look/together-2/1-parts.png),
+  [settings](../look/together-2/2-settings.png), [layout](../look/together-2/3-layout.png),
+  [slicing](../look/together-2/4-slicing.png), [preview](../look/together-2/5-preview.png),
+  [send](../look/together-2/6-send.png). The slicing picture comes from a second walk of the
+  same plate with the stand-in Orca held at its gate, since the real Orca's slice ends within
+  a second.
 - **The joined suite:** `make -C together install`, then `make -C together test` (both
   halves, with the stand-in Orca), and `make -C together test-orca` (the two walks with the
   real Orca, under the real-Orca lock).

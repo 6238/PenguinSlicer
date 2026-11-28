@@ -48,9 +48,16 @@ export function quietMoments(win, doc) {
 //   whenQuiet(run)  runs `run` at the next quiet moment, at once when it is one now
 // refused(): true when the page leaves on the trip, false when the trip already failed.
 // answered(): the sign-in works.
+// cameBack(): true for the whole of a load that began with the note standing, the page's own
+//   trip having brought it back, so that coming back says nothing (the guide's "Signing in": a
+//   moment's navigation and nothing else), as the page's own reload for a new version says nothing.
 export function createSignInTrip({ tab, clock, here, go, whenQuiet = (run) => run() }) {
   let leaving = false;
+  const arrived = Boolean(tab.get(SIGN_IN_TRIP));
   return {
+    cameBack() {
+      return arrived;
+    },
     refused() {
       if (leaving) return true;
       if (tab.get(SIGN_IN_TRIP)) return false;

@@ -138,7 +138,10 @@ class FakeFrontServer:
                     server.requests.append(self.path)
                     server.request_headers.append((method, self.path, {k.lower(): v for k, v in self.headers.items()}))
                     server.bodies.append((method, self.path, body))
-                    queue = server.scripts.get((method, self.path.split("?")[0]))
+                    # a request refused for its sign-in never reaches the route, so it takes no
+                    # scripted answer: the answer waits for the request made again after the trip
+                    refused = server.sign_in_required and not self.signed_in() and not self.path.startswith("/signin")
+                    queue = None if refused else server.scripts.get((method, self.path.split("?")[0]))
                     scripted = queue.pop(0) if queue else None
                     test_file = server.files.get(self.path) if method == "GET" else None
                 if test_file is not None:

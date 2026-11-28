@@ -450,7 +450,8 @@ made-up user and group, and the wizard opens straight on its first step. A page 
 open whose sign-in is lost, as when the front server on that machine restarts without a
 lasting key, makes the trip described below by itself at a quiet moment; on one machine the
 trip signs the made-up user in again at once and the page comes back to the same step with
-the plate as it was, so the user sees only a moment's navigation. From phase 3:
+the plate as it was, so the user sees only a moment's navigation: no "Back where you were",
+and a plate that was slicing is still shown slicing and then sliced. From phase 3:
 
 **Signing in is not something a user manages.** Inside Onshape's panel the aim is that
 being signed in to PenguinSlicer is not felt as separate from being signed in to

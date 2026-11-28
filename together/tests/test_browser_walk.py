@@ -20,7 +20,9 @@ def test_a_user_adds_parts_lays_them_out_slices_inspects_the_preview_and_downloa
     assert table > 300, "the real table of settings, not the hand-written example"
 
     w.add_parts([CLAMP_PLATE, PULLEY])
-    assert w.page.locator("#parts-list .name, #parts-list .part-name").count() >= 0
+    # Each part's row shows the name it was given from its file.
+    names = sorted(w.page.locator("#parts-list li.part-item .name").all_inner_texts())
+    assert names == ["clamp-plate-inner", "pulley-v3"], names
     w.next("settings")
     w.next("layout")
     w.layout_settled(2)

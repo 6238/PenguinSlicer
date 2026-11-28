@@ -94,12 +94,12 @@ const opened = openWizard({ api, store, panel, storage }).then(async (outcome) =
 // The Preview step: submitting and following a plate, and every slice failure; the plate is
 // read as it stands once the page has opened and the Layout step's work is done.
 // Coming back: once opened on a stored plate, the page asks about its slice job and opens where the
-// user will want to be, saying nothing after its own reload for a new version.
+// user will want to be, saying nothing after its own reload for a new version or its own sign-in trip.
 const slicing = createSlicing({
   api, clock: realClock, storage, store, settings, layout, panel, newId: () => randomId(),
   report: (what, fields) => reports.failure(what, fields),
   ready: () => opened.then(() => layout.idle()),
-  back: () => opened.then((outcome) => (outcome.opened ? { quiet: Boolean(outcome.selfReload) } : null)),
+  back: () => opened.then((outcome) => (outcome.opened ? { quiet: Boolean(outcome.selfReload) || signIn.cameBack() } : null)),
 });
 // The result around the layer preview, and the Send step with Download as its one button.
 const result = createResult({ api, slicing, store, panel, geometry, save: saveLink });

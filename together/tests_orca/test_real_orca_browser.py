@@ -9,14 +9,18 @@ import json
 import re
 import zipfile
 
+import pytest
+
 from joined.plates import PULLEY
 
-#: The real Orca's slice of one small part takes seconds; this bounds it well clear of the
-#: slice service's own time limit for a plate.
-SLICE_BACKSTOP_MS = 300_000
+#: The real Orca's slice of one small part takes about a second; this bounds the wait for it,
+#: inside pytest-timeout's 180 s for the whole test (pyproject.toml), so that it is this
+#: backstop, naming what was awaited and the page's state, that ends a slice that never ends.
+SLICE_BACKSTOP_MS = 120_000
 
 
-def test_a_plate_the_page_made_is_sliced_by_the_real_orca_and_drawn_and_downloaded(wizard):
+@pytest.mark.keep_sliced
+def test_a_plate_the_page_made_is_sliced_by_the_real_orca_and_drawn_and_downloaded(wizard, slice_service):
     # At 320 px advanced mode lists every section in one column.
     w = wizard(width=320, height=900)
     w.add_parts([PULLEY])
@@ -48,6 +52,9 @@ def test_a_plate_the_page_made_is_sliced_by_the_real_orca_and_drawn_and_download
     download, body = w.download()
     assert download.suggested_filename == details["file"]
     assert len(body) == details["size_bytes"]
+    # The bytes downloaded are the ones the real Orca made through the slice service.
+    made = slice_service.sliced_files()
+    assert len(made) == 1 and body == made[0]
     with zipfile.ZipFile(io.BytesIO(body)) as archive:
         assert archive.testzip() is None
         used = json.loads(archive.read("Metadata/project_settings.config"))
