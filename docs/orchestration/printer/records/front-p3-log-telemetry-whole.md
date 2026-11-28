@@ -1,0 +1,180 @@
+# Record of batch front-p3-log-telemetry-whole
+
+The front server's third batch of the printer work (the plan's phase 5, built against the
+simulated printer on the owner's direction of Sat 2026-11-28), built on Sat 2026-11-28,
+Pacific time, after [front-p1-relay-standin-store-routing](front-p1-relay-standin-store-routing.md)
+and [front-p2-printer-requests-streams](front-p2-printer-requests-streams.md). It builds item 9
+of [the front server's phase 5 list](../../../../front/README-details.md#phase-5-the-printer),
+against the stand-in relay, and then reads items 1 to 9 as a whole:
+
+9. **The relay's log lines and the daemons' telemetry**, written through the `log` the front
+   server supplies (`penguin_front.relaying.relay_log`), components `relay` and `daemon`,
+   gathered into the log folder's minute file like every other line, no secret in any line
+   (`front/tests/test_relay_log.py`). The stand-in relay writes through it
+   (`relay.write`, `relay.on_daemon_request`), and the pairing codes a page types and the
+   daemons' tokens that reach the relay join the search for secrets after every test
+   (`front/tests/relay_fake.py`, `front/tests/test_no_secrets.py`).
+
+Found between batches while reading the whole and built: a `relay.start()` that raises now
+stops the front server's start with a line, where it left a raw traceback
+(`front/tests/test_relay_start.py`).
+
+The details file's body says what is built (the "As built" of
+[Running the relay](../../../../front/README-details.md#running-the-relay-from-phase-5) and of
+[The log](../../../../front/README-details.md#the-log)), and the guide's
+[What is built in which phase](../../../../front/README.md#what-is-built-in-which-phase)
+says it in plain words, with what waits for the real relay and the real printer. The root
+`CLAUDE.md` table's `front/` row and the plan's "Where things stand" now name the phase 5
+work as built against a stand-in only, with item 10 not built. The fast suite went from 1,510
+tests to 1,555, with branch coverage still 100%.
+
+## Decisions made
+
+Each: what had to be decided; what the documents say; what I chose; why; what overruling it
+would change.
+
+1. **The relay's `log` writes only as `relay` or `daemon`.** The contract says the relay calls
+   it with `component` `"relay"` or `"daemon"`, and is silent on any other. Any other
+   component, of any type, is written as `relay` with the name it gave in `component_named`,
+   as the gathering writes every slice service line as `slice`, so that no line of the
+   relay's passes for the front server's, the slice service's or the page's. To overrule:
+   `relaying.RELAY_COMPONENTS` and the test of another component.
+2. **Fields of any form write one line.** The contract says `fields: dict`; silent on
+   anything else. `None` is no field (as the batch before built); a key that is not text is
+   its text; fields that are not a mapping, or whose items cannot be read, are one field
+   `fields_unreadable` naming their type; an event that is not text is its text. A line lost
+   to a fault of the relay is worse than a line with a note. To overrule:
+   `relaying._items`.
+3. **A field named `time`, `component` or `event` is dropped**, as for every line of the log
+   (the log's rule "no field can replace them"). Silent in the documents for the relay. The
+   telemetry design already names the daemon's time `daemon_time`, so no honest line
+   meets this. To overrule: rename such a field rather than drop it, in `Log.write_as`.
+4. **The front server withholds secrets from the relay's lines, as a second guard.** The
+   contract says no line holds a pairing code, a token, a download address, a secret key or
+   the printer's access code, and makes that the relay's duty. I chose to check it again at
+   the writer: a field whose name is, in any case, `token`, `access_code`, `pairing_code`,
+   `secret_key`, `download`, `authorization`, `cookie` or `password`, at any depth, and the
+   relay's own secret keys in hexadecimal inside any text, are written as
+   "<withheld by the front server>", and the line's `withheld` lists the dotted paths. The
+   front server is the last writer before the log bucket, which keeps lines ninety days;
+   the names are those the contract's records and requests use for secrets. It cannot know a
+   token's or a code's value, so a secret under another name in free text still depends on
+   the relay. The list of names is mine. To overrule: `relaying.WITHHELD_NAMES`, or drop the
+   guard in `relay_log` and trust the relay alone.
+5. **`download` is withheld though it is a field of the delivery job's record.** The
+   contract forbids a download address in a line, and `download` is the record's name for
+   its unguessable part. To overrule: remove it from `WITHHELD_NAMES`.
+6. **The withholding walks at most the log's `MAX_DEPTH` (64) levels and notes a container
+   met inside itself,** as the log's own writing does, so a hostile or broken value cannot
+   make writing a line slow or deep, and nothing past the note is written. To overrule:
+   `relaying._withhold`.
+7. **The stand-in relay notes secrets for the watch.** The details said "the relay's secret
+   key, a daemon's token and a pairing code join it in phase 5" without saying how. Each code
+   given to `pair` is noted as typed, normalised (letters and digits, upper case) and in the
+   display form of two groups of four; each `Authorization: Bearer` value that reaches
+   `daemon_app` is noted as a daemon's token. The relay's answers to a daemon are still not
+   searched (they bypass the web framework, and carry a token by design when the daemon
+   collects one). To overrule: `relay_fake.Relay.pair` and `daemon_app`.
+8. **The stand-in writes lines only when a test asks** (`relay.write`, or a line written from
+   `on_daemon_request`), not on every call. The real relay writes a line for every call;
+   having the stand-in do so would change what every existing test of the printer's
+   requests sees in its log without testing anything of the front server's. To overrule:
+   a line in `Relay._answer`.
+9. **A `relay.start()` that raises stops the start, with status 1.** The contract does not
+   say `start()` may raise; the first batch's record left it for item 10. The front server
+   writes `relay_start_failed` (`trace`, `detail`), never tells anyone it listens, does not
+   call `relay.stop()` for a relay that did not start, and stops with its `stop` line and the
+   log's file. Serving pages without the relay would hide the fault; hosted, a deploy that
+   fails to start leaves the previous front server serving. Status 1, not 2, since 2 means
+   a setting refused. To overrule: catch it in `server._begin` and serve with no relay
+   (`ctx["relay"] = None`, every printer request `404`).
+10. **The root `CLAUDE.md` and the plan say the phase 5 work is built against a stand-in
+    only.** The task allowed it "only as far as this lane makes true". Both name item 10 as
+    not built and say nothing of phase 5 being done.
+
+### For the other builders
+
+- **Printer delivery: the `log` the front server supplies** writes `fields` after `time`,
+  `component` and `event`, in the order given, so the telemetry line's order of the details
+  ("`daemon`, `group`, `verified`, ...") reaches the log as the relay hands it. It writes
+  any component but `relay` and `daemon` as `relay` with `component_named`, withholds the
+  fields named in decision 4 at any depth (so a line with a field `download` or `token`
+  will show "<withheld by the front server>" and a `withheld` field: the relay's tests on a
+  list as its log will not see this), and replaces the relay's secret keys in hexadecimal
+  anywhere in a text.
+- **Printer delivery: `relay.start()` raising** stops the front server's start
+  (decision 9). If the real relay can raise from `start()` in honest use, the contract
+  should say when.
+- **The examples still hold no `429` for `send`, `unpair`, `cancel` or `stop_following`,**
+  nor files for most `409` refusals of a send, a cancel or a stop-following (said by both
+  batches before; still open): `contracts/examples/wizard-front/` wants them, or the front
+  server's check of them waits for item 10.
+
+No contract name or shape was found that could not be built as written.
+
+## Targets missed
+
+- **The tests of `tests/test_relay_log.py` were seen to fail as a file, not one by one:** they
+  were written first and the file failed on import of the names not yet built; each was then
+  seen to pass once built. To make up for it, two checks were mutated by hand: matching the
+  withheld names without folding case failed 2 tests, and letting any text component
+  through failed 5; each passed again once restored. The tests in `test_no_secrets.py` (2)
+  and `test_relay_start.py` (1) were each seen to fail on their own first.
+- **"No secret in any line" rests in part on the relay.** The front server withholds fields
+  by name and its own keys by value, but cannot recognise a token or a pairing code written
+  under another name inside free text; the relay's own tests must hold that (decision 4).
+- **"It never blocks for long" is not measured:** the `log` takes the log's lock to print
+  and to keep the line, as every line does; a standard output that blocks would block the
+  relay's thread too.
+- **The daemons' telemetry is shown with the stand-in only:** a telemetry request over HTTP
+  through the running server, whose stand-in writes the contract's example line; the real
+  relay's choice of which reports to accept, their fields and limits, is item 10's to show.
+- **Carried from the batches before, unchanged:** `relay.stop()` is not called before the web
+  server stops taking requests (finishing work in flight is phase 3's), so a held sync a
+  stop answers is not delivered; the relay's own store tests are not run (item 10); the
+  restart rows are tested for the front server's half only; no relay runs in production
+  until item 10.
+- **The joined suite (`together/`) was not run:** the task named only the front server's
+  suite, and the joined suite runs no relay.
+
+## Not done
+
+- **Item 10, the joined test with the real relay:** a later batch, once printer delivery's
+  package exists, as the task says. With it wait: the relay's `store_tests` against the
+  front server's store, the restart rows that need the relay's memory and the three phase 5
+  rows of the restart table, fifty held syncs beside forty progress streams, the stop's
+  test "with a held sync open, answers it" (with phase 3's stop), and the walk from pairing
+  to a finished print against the simulated printer.
+
+## The whole: items 1 to 9 read against the code
+
+Each item of the list was read against the code and the records of the three batches:
+
+| Item | As built | Left, and where |
+|---|---|---|
+| 1. The stand-in | `tests/relay_fake.py`, held to the contract by `tests/test_relay_fake.py`; now with `write` and `on_daemon_request` | The examples' missing `429` and `409` files (other builders) |
+| 2. The store | `relay_store.RelayStore`, 32 tests of the contract's table | `store_tests` (item 10) |
+| 3. Keys, start, stop | Settings, the key made at start, start before serving, stop first; a start that fails now stops the start | Stop before taking requests ends (phase 3) |
+| 4. Routing | `daemon_routes`, through the test client and waitress | Cloudflare's address (phase 3) |
+| 5. Printer requests | `printer`, every example answer | Answers with no example file |
+| 6. Description, SHA-256, send checks | `description`, `following`, `printer._sliced_file_to_send` | R2's new upload time (phase 3) |
+| 7. Second rule | `keeping`, `relaying.SlicedFiles` | None |
+| 8. Delivery streams | `streams.delivery_stream` | None |
+| 9. Lines and telemetry | `relaying.relay_log`, the watch's new secrets | The real relay's lines (item 10) |
+
+The fast suite, three times in random order on one worker (`make -C front test`), Sat
+2026-11-28, Pacific time: 1,555 passed each time, in 10.45 s (seed 1944984623), 10.23 s
+(seed 1401159409) and 11.25 s (seed 597379381). Branch coverage (`make -C front coverage`):
+100% of 3,336 statements and 850 branches.
+
+## For the owner to look at
+
+- The fast suite, in random order and with coverage: `make -C front test`,
+  `make -C front test-parallel`, `make -C front coverage`.
+- A daemon's telemetry line, beside the contract's example
+  [log-line-telemetry.json](../../../../contracts/examples/relay-caller/log-line-telemetry.json):
+  `front/tests/test_relay_log.py`, the tests
+  `test_the_line_written_is_the_contracts_example_field_for_field_in_its_order` and
+  `test_a_daemons_telemetry_and_the_relays_own_lines_reach_the_log_folder_once`.
+- The change as a whole: `git diff origin/main -- front/` from the branch
+  `printer/front-p3-log-telemetry-whole`.
