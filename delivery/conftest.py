@@ -14,13 +14,16 @@ Two more layers sit outside every test: the fake clocks count their steps and fa
 daemon_fakes.CLOCK_STEP_LIMIT (so a spinning loop cannot grow without limit), and
 pytest-timeout ends any test that runs past the limit set in pyproject.toml.
 
-No test waits on the wall clock: tests/wall_clock.py's GUARD, installed here for the whole
-session, fails any test that reaches `time.sleep` or one of time's clocks (`monotonic`,
-`time`, `perf_counter` and their `_ns` forms) from printer delivery's code or its tests,
-and any test that leaves a run loop to sleep on a real `threading.Event` (its default
-sleep); such a test is given daemon_fakes.ThreadClock's event instead. Reads of the time of
-day are found in the source instead (tests/test_wall_clock_guard.py). A timed wait on an
-event, a condition, a join, a socket or `select` is not checked: see tests/wall_clock.py.
+No test waits on the wall clock: tests/wall_clock.py's GUARD, installed here as pytest loads
+this file (before it imports any test module, so that a name a test file imports from time
+at its top is the guard's stand-in), fails any test that reaches `time.sleep` or one of
+time's clocks (`monotonic`, `time`, `perf_counter`, `clock_gettime` and their `_ns` forms)
+from printer delivery's code or its tests, and any test that leaves a run loop to sleep on
+a real `threading.Event` (its default sleep); such a test is given daemon_fakes.ThreadClock's
+event instead. A call made while the tests are collected fails the first test. Reads of the
+time of day are found in the source instead (tests/test_wall_clock_guard.py). A timed wait
+on an event, a condition, a join, a socket or `select` is not checked: see
+tests/wall_clock.py.
 """
 
 import functools
@@ -28,8 +31,11 @@ import threading
 
 import pytest
 
-from daemon_fakes import SleepBound
 from wall_clock import GUARD
+
+GUARD.install()     # before anything else of printer delivery is imported
+
+from daemon_fakes import SleepBound     # noqa: E402  (after the guard, on purpose)
 
 
 def _bounded(function, what):
@@ -63,9 +69,14 @@ def _set_sleep(loop, value):
     loop.__dict__['_bounded_sleep'] = value
 
 
+def pytest_unconfigure(config):
+    GUARD.uninstall()
+
+
 @pytest.fixture(autouse=True, scope='session')
 def wall_clock_guard():
-    GUARD.install()
+    GUARD.refresh()
+    GUARD.start('the collection of the tests')   # what the test modules did on import
     yield GUARD
     GUARD.uninstall()
     GUARD.start('the end of the session')   # what a thread did after the last test's check

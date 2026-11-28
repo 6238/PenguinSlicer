@@ -7,8 +7,16 @@ loop left to sleep on a real event, fail the test that made it. These tests make
 of call on purpose and take the record back, so that the test itself passes. Reads of the
 time of day are found in the source, and the fast suite fails on any that is not a stamp
 for people."""
+import os
+import sys
 import threading
 import time
+import types
+# Bound when pytest imports this module, at collection: the guard must already be in place
+# (test_a_clock_imported_by_name_at_the_top_of_a_test_file_is_caught).
+from time import clock_gettime_ns as top_clock_gettime_ns
+from time import monotonic as top_monotonic
+from time import sleep as top_sleep
 
 import pytest
 
@@ -65,12 +73,30 @@ def test_a_busy_wait_on_the_performance_counter_is_caught():
 
 
 def test_a_clock_imported_by_name_is_caught():
-    """`from time import monotonic_ns` binds the guard's stand-in, since the guard is in
-    place before any test module is imported."""
+    """`from time import monotonic_ns` inside a test binds the guard's stand-in."""
     from time import monotonic_ns, perf_counter
     monotonic_ns()
     perf_counter()
     assert sorted(v.what for v in GUARD.take()) == ['time.monotonic_ns', 'time.perf_counter']
+
+
+def test_a_clock_imported_by_name_at_the_top_of_a_test_file_is_caught():
+    """The names this module imported from time at its top were bound at collection,
+    before any test ran: `conftest.py` installs the guard when pytest loads it, before
+    it imports a test module, so they are the guard's stand-ins too."""
+    assert top_sleep(3600) is None                     # an hour: not slept
+    top_monotonic()
+    top_clock_gettime_ns(time.CLOCK_MONOTONIC)
+    assert sorted(v.what for v in GUARD.take()) == [
+        'time.clock_gettime_ns', 'time.monotonic', 'time.sleep']
+
+
+def test_a_busy_wait_on_clock_gettime_is_caught():
+    """`clock_gettime` reads the same clocks as `monotonic` and `time`."""
+    began = time.clock_gettime(time.CLOCK_MONOTONIC)
+    while time.clock_gettime(time.CLOCK_MONOTONIC) - began < 0:     # one read is enough
+        pass
+    assert {v.what for v in GUARD.take()} == {'time.clock_gettime'}
 
 
 @pytest.mark.parametrize('call', [
@@ -88,6 +114,7 @@ def test_a_read_of_the_time_of_day_in_the_source_is_found(tmp_path, call):
 
 @pytest.mark.parametrize('call', [
     'time.localtime(0)', 'time.gmtime(seconds)', "time.strftime('%H', parts)",
+    'time.gmtime(**given)', "strftime('%H', **given)",
     'datetime.fromtimestamp(0)', 'clock.now()', 'self.today()'])
 def test_a_conversion_of_a_given_time_is_no_read_of_the_time_of_day(tmp_path, call):
     (tmp_path / 'fine.py').write_text(f'def stamp():\n    return {call}\n')
@@ -116,6 +143,47 @@ def test_a_real_clock_taken_as_a_default_by_printer_delivery_is_caught(tmp_path)
     taken = GUARD.take()
     assert [v.what for v in taken] == ['time.monotonic']
     assert 'test_wall_clock_guard.py' in taken[0].where
+
+
+def test_a_real_clock_as_a_positional_default_is_caught():
+    """PrinterRelay's `clock=time.time` is a positional default (`__defaults__`): a relay
+    made without a clock reads the guard's stand-in."""
+    assert relay_module.PrinterRelay.__init__.__defaults__[0] is not wall_clock.REAL['time.time']
+    relay_module.PrinterRelay()._clock()
+    assert [v.what for v in GUARD.take()] == ['time.time']
+
+
+@pytest.mark.parametrize('kind', ['positional', 'keyword-only'])
+def test_a_module_that_bound_the_real_clocks_before_the_guard_is_swapped_and_put_back(
+        monkeypatch, kind):
+    """A module of printer delivery imported before the guard was installed holds the real
+    functions as defaults: the next refresh swaps them, and uninstall puts them back."""
+    # A name of its own for each run: the guard scans a module once (a repeated run of
+    # this test, under pytest-repeat say, would find it already scanned).
+    module = types.ModuleType(f'delivery_bound_before_the_guard_{kind}_{id(object())}')
+    module.__file__ = os.path.join(wall_clock.ROOT, 'bound_before_the_guard.py')
+    real_clock, real_sleep = wall_clock.REAL['time.monotonic'], wall_clock.REAL['time.sleep']
+    if kind == 'positional':
+        def waits(seconds, clock=real_clock, sleep=real_sleep):
+            return clock, sleep
+    else:
+        def waits(seconds, *, clock=real_clock, sleep=real_sleep):
+            return clock, sleep
+    waits.__module__ = module.__name__
+    module.waits = waits
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    GUARD.refresh()
+    clock, sleep = waits(1)
+    assert clock is GUARD.stand_ins['time.monotonic'] and sleep is GUARD.stand_ins['time.sleep']
+    clock()
+    assert sleep(3600) is None
+    assert [v.what for v in GUARD.take()] == ['time.monotonic', 'time.sleep']
+    GUARD.uninstall()
+    try:
+        assert waits(1) == (real_clock, real_sleep)
+    finally:
+        GUARD.install()
+    assert waits(1) == (GUARD.stand_ins['time.monotonic'], GUARD.stand_ins['time.sleep'])
 
 
 def test_a_real_clock_default_deep_in_the_daemon_is_caught_and_names_the_test():

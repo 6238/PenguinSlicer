@@ -1312,7 +1312,9 @@ pass, the library reconnects, the printer says nothing" is a sequence, not a rac
 the library's own timer.
 
 A check runs after every test of every suite and fails any test that slept or read any of
-the real clocks, whether in the test or in printer delivery's code it ran, on any thread,
+the real clocks that tell the passing of time (the clocks that count the computer's own
+work are not among them), whether in the test or in printer delivery's code it ran, on
+any thread, and however the test's file named the clock,
 or that drove a library, such as the printer library, into sleeping. A thread a test left
 running that does so after the test has ended fails the next test, which names the test
 that left it. Two readings of the real clock are allowed, because they only label

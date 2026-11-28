@@ -41,7 +41,8 @@ start command, restarts of either half, the log lines, and `make upgrade-printer
 with the upstream check. They are tested by the fast suite, by the property tests' random
 sequences of faults on both links, and against the simulated printer over real sockets.
 Since phase 5's first item, no test of any suite sleeps or waits a number of seconds, and
-a check fails any test that sleeps or reads one of `time`'s clocks, and any read of the
+a check fails any test that sleeps or reads one of `time`'s wall clocks (by its full name
+or by a name a test file imported from `time`), and any read of the
 time of day in the source outside three stamps for people; timed waits on an event or a
 socket are outside the check
 ([No test waits on the wall clock](#no-test-waits-on-the-wall-clock)).
@@ -2470,19 +2471,24 @@ the test moves, and a test waits on an event, never on a duration
 [The audit](../docs/orchestration/guides/sleep-audit.md) of Fri 2026-11-27 found six tests
 that broke the rule; all six now run on the fakes below.
 
-`tests/wall_clock.py`'s `GUARD`, installed by `conftest.py` for the whole session and
-checked after every test of every suite (the fast suite, `test-properties`, `test-sim`,
+`tests/wall_clock.py`'s `GUARD`, installed by `conftest.py` as pytest loads it (before
+any test module is imported, so a name a test file imports from `time` at its top, `from
+time import sleep`, is the stand-in too; a call made while the tests are collected fails
+the first test) and checked after every test of every suite (the fast suite, `test-properties`, `test-sim`,
 `test-upstream`, `test-together`), fails a test with `This test waited on or read the wall
 clock`, naming each call, the line of printer delivery that made it, the test's own line
 that led to it and the thread:
 
-- `time.sleep` and `time`'s clocks (`monotonic`, `time`, `perf_counter` and the `_ns`
-  form of each) are replaced by stand-ins. A call from
+- `time.sleep` and `time`'s clocks (`monotonic`, `time`, `perf_counter`, `clock_gettime`
+  and the `_ns` form of each) are replaced by stand-ins; the CPU clocks (`process_time`,
+  `thread_time`) count work, not the wall clock, and are not. A call from
   printer delivery's code or its tests (any file under `delivery/` outside `.venv`) is
   recorded, on any thread; such a sleep returns at once rather than waiting. A default
   argument bound to a real clock when its module was imported (`clock=time.monotonic`,
-  `wall=time.time`, `sleep=time.sleep`) is swapped for the stand-in too, so a test that
-  leaves the clock out is caught.
+  `wall=time.time`, `sleep=time.sleep`), positional or keyword-only, is swapped for the
+  stand-in too, so a test that leaves the clock out is caught; a module imported after
+  the guard already binds the stand-in, which `GUARD.uninstall` puts back to the real
+  function all the same.
 - A `time.sleep` of more than nothing made by a third-party library a test drove (paho's
   own reconnect delay, say) is recorded too, and slept, so the library runs as written. The
   standard library's sleeps (`subprocess` polling a child's exit) and the test tools' own

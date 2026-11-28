@@ -174,8 +174,11 @@ decisions answer them.
 21. **`ReconnectGate` names the paho internal it cannot find.** Chosen:
     `ReconnectGate.check_paho()`, run by `install()`, raises a `RuntimeError` naming each
     of `Client._reconnect_wait`, `loop_stop`, `disconnect`, `_ConnectionState` and its two
-    states that this paho lacks, instead of a bare `KeyError`. Tested by deleting each in
-    a test. `_thread_terminate` and `_state` are a client's own attributes, set in its
+    states that this paho lacks, instead of a bare `KeyError`. Tested name by name: a
+    test parametrized over `PAHO_METHODS` deletes each method, one over `PAHO_STATES`
+    replaces `_ConnectionState` by a class lacking that one state (an enum's member cannot
+    be deleted), and a third deletes `_ConnectionState` itself (decision 26).
+    `_thread_terminate` and `_state` are a client's own attributes, set in its
     constructor, and are not checked: a rename of those fails at the first reconnect.
 22. **The blank line in `printer.py` is put back** (between `_connected` and `_make`);
     the batch had removed it by accident.
@@ -185,6 +188,51 @@ decisions answer them.
     lane's brief keeps this batch to `delivery/` and printer delivery's two documents, and
     the plan and the decision map are edited by whoever owns them; both are listed under
     Not done for that follow-up.
+
+### Decisions of the second round of fixes
+
+The reviewer's second look found two blocking faults and three minor ones. These
+decisions answer them; the third minor one (the stale plan line and decision-map anchor)
+is decision 23 again, declined for the same reason.
+
+24. **The guard is installed before any test module is imported.** The session fixture
+    used to install it at the first test's setup, after collection had imported every
+    test module, so `from time import sleep, monotonic` at the top of a test file bound the
+    real functions: the reviewer slept 0.3 s under the guard and passed. Chosen: fix the
+    code, not narrow the texts. `conftest.py` calls `GUARD.install()` at its own import,
+    before it imports `daemon_fakes` (pytest loads a folder's `conftest.py` before any
+    module under it), and `pytest_unconfigure` uninstalls it. The session fixture now
+    starts by calling `GUARD.start('the collection of the tests')`, so a clock read while
+    the test modules were imported fails the first test, naming the collection. Because a
+    module of printer delivery imported after the install binds the stand-ins themselves
+    as defaults, `Guard._defaults` now also records a default that already is a stand-in,
+    so `uninstall` puts back the real function (`test_the_guard_puts_back_what_it_replaced`
+    fails without it). Tested by
+    `test_a_clock_imported_by_name_at_the_top_of_a_test_file_is_caught`, whose module
+    imports `sleep`, `monotonic` and `clock_gettime_ns` at its top; with the fixture-time
+    install it failed (the hour's sleep ran into pytest-timeout). The false docstring of
+    `test_a_clock_imported_by_name_is_caught` is corrected. To overrule: move the install
+    back into the fixture and say in the guide, the details file and Targets missed that
+    a name imported from `time` at a test file's top escapes.
+25. **`clock_gettime` and `clock_gettime_ns` are guarded; the CPU clocks are not.** Both
+    read the wall clocks `monotonic` and `time` read. Chosen: add them to `REAL`, tested by
+    a busy wait on `time.clock_gettime(time.CLOCK_MONOTONIC)`. `process_time` and
+    `thread_time` count the processor's work, not the passing of time, and a test cannot
+    wait on them in any useful way; they stay out, and the module docstring, the details
+    file and the guide say so. To overrule: add them to `REAL`.
+26. **Each paho internal the gate relies on has its own test** (blocking finding 2; see
+    decision 21). The reviewer's mutation (`for name in cls.PAHO_STATES if False`) now
+    fails both cases of `test_the_gate_names_a_missing_state_of_the_connection`.
+27. **The positional defaults and the keywords clause are pinned** (minor findings 1 and
+    2). `test_a_real_clock_as_a_positional_default_is_caught` checks `PrinterRelay`'s
+    `clock=time.time`; `test_a_module_that_bound_the_real_clocks_before_the_guard_is_swapped_and_put_back`,
+    positional and keyword-only, builds a module under `delivery/` whose defaults are the
+    real functions, and checks the swap and the put-back: replacing the `__defaults__` loop
+    with `enumerate(())` fails its positional case. For `and not call.keywords`, the
+    conversions `time.gmtime(**given)` and `strftime('%H', **given)` pass a time through a
+    mapping and are no read of the time of day; dropping the clause fails both. The clause
+    is kept: a call that passes its arguments by `**` is the one way to give these
+    functions a time that the count of positional arguments does not see.
 
 ## For the other builders
 

@@ -2,10 +2,12 @@
 
 Time in printer delivery's tests passes through a fake clock the test moves, and a test
 waits on an event, never on a duration. `GUARD` enforces it for every test of every suite
-(`conftest.py` installs it for the session and checks it after each test):
+(`conftest.py` installs it when pytest loads it, before any test module is imported, so a
+name a test file imports from time at its top is a stand-in too; it checks it after each
+test):
 
-- `time.sleep` and time's clocks (`monotonic`, `time`, `perf_counter` and the `_ns` form of
-  each) are replaced by stand-ins. A call made from
+- `time.sleep` and time's clocks (`monotonic`, `time`, `perf_counter`, `clock_gettime` and
+  the `_ns` form of each) are replaced by stand-ins. A call made from
   printer delivery's own code or its tests (any file under `delivery/` outside its `.venv`)
   is recorded with where it was made, on whichever thread made it; a sleep then returns at
   once rather than waiting. Calls from anywhere else go to the real functions: their
@@ -38,7 +40,8 @@ Not checked: waits that end on an event (`Event.wait`, `Condition.wait`, `Thread
 socket's timeout, `select.select`) keep their real timeouts. Each is meant as a ceiling,
 reached only by a test that is already failing; but a test that waits with one on an event
 nothing sets (`threading.Event().wait(0.3)`) sleeps on the wall clock and is not caught.
-Code outside printer delivery's files is not checked either.
+Code outside printer delivery's files is not checked either, nor are time's CPU clocks
+(`process_time`, `thread_time`), which count work rather than the wall clock.
 """
 import ast
 import dataclasses
@@ -65,7 +68,8 @@ _TOOLS = tuple(os.path.join(_SITE, name) + os.sep
 
 REAL = {name: getattr(time, name.split('.')[1]) for name in (
     'time.sleep', 'time.monotonic', 'time.monotonic_ns', 'time.time', 'time.time_ns',
-    'time.perf_counter', 'time.perf_counter_ns')}
+    'time.perf_counter', 'time.perf_counter_ns', 'time.clock_gettime',
+    'time.clock_gettime_ns')}
 
 #: The reads of the wall clock that are stamps for people, never compared with any clock
 #: and never deciding anything: (file name, function) of the read. Each is said so where it
@@ -115,6 +119,7 @@ class Guard:
         self._scanned = set()        # names of the modules already scanned
         self.stand_ins = {name: self._stand_in(name, real) for name, real in REAL.items()}
         self._by_real = {id(real): self.stand_ins[name] for name, real in REAL.items()}
+        self._stand_in_ids = {id(s) for s in self.stand_ins.values()}
 
     # -- recording ------------------------------------------------------------------------
 
@@ -243,13 +248,16 @@ class Guard:
                 yield obj
 
     def _defaults(self, function):
-        """(holder, key) for each default argument of `function` that is a real clock."""
+        """(holder, key) for each default argument of `function` that is a real clock, or
+        already the guard's stand-in for one (a module imported after the guard was
+        installed bound the stand-in), so that `uninstall` puts the real one back."""
         found = []
+        clocks = self._by_real.keys() | self._stand_in_ids
         for index, value in enumerate(function.__defaults__ or ()):
-            if id(value) in self._by_real:
+            if id(value) in clocks:
                 found.append((('defaults', function), index))
         for key, value in (function.__kwdefaults__ or {}).items():
-            if id(value) in self._by_real:
+            if id(value) in clocks:
                 found.append((('kwdefaults', function), key))
         return found
 

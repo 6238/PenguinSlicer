@@ -28,12 +28,27 @@ def test_a_predicate_that_turns_true_with_no_callback_does_not_count():
         arrivals.wait_until(holds_from_the_second_ask, 'a document')
 
 
-def test_the_gate_names_the_paho_internal_it_cannot_find(monkeypatch):
+@pytest.mark.parametrize('name', ReconnectGate.PAHO_METHODS)
+def test_the_gate_names_the_paho_internal_it_cannot_find(monkeypatch, name):
     """The gate replaces internals of paho's client; a paho release that renamed one fails
     the install with the name, not with a bare KeyError."""
-    monkeypatch.delattr(paho.Client, '_reconnect_wait')
-    with pytest.raises(RuntimeError, match=r"paho\.mqtt\.client\.Client\._reconnect_wait"):
+    monkeypatch.delattr(paho.Client, name)
+    with pytest.raises(RuntimeError, match=rf"paho\.mqtt\.client\.Client\.{name}\b"):
         ReconnectGate().install()
+
+
+@pytest.mark.parametrize('name', ReconnectGate.PAHO_STATES)
+def test_the_gate_names_a_missing_state_of_the_connection(monkeypatch, name):
+    """An enum's member cannot be deleted, so paho's states are replaced by a class that
+    has every one of them but `name`."""
+    states = type('_ConnectionState', (), {
+        other: getattr(paho._ConnectionState, other)
+        for other in ReconnectGate.PAHO_STATES if other != name})
+    monkeypatch.setattr(paho, '_ConnectionState', states)
+    with pytest.raises(RuntimeError,
+                       match=rf"paho\.mqtt\.client\._ConnectionState\.{name}\b") as raised:
+        ReconnectGate().install()
+    assert str(raised.value).count('paho.mqtt.client.') == 1      # only the one missing
 
 
 def test_the_gate_names_a_missing_connection_state(monkeypatch):
