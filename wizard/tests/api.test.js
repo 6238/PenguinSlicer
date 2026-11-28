@@ -314,3 +314,28 @@ test('a report about the page is sent once: a failure drops it and nothing retri
   assert.equal(server.made('POST', '/api/reports/failure').length, 2);
   assert.equal(api.board.state().kind, 'none');
 });
+
+// Phase 5: the pairing's recovery after a lost answer and the send's (wizard/README-details.md,
+// "Pairing a printer", "After Send") need to know that the request was sent more than once; a
+// refusal's Retry-After is the wait the pairing form and Send are off for.
+test('onAttempt is told each attempt, so a caller knows a request was sent again after a lost answer', async () => {
+  const { clock, server, api } = setUp();
+  server.script('POST', '/api/printer/pairing', steps.drop());
+  let attempts = 0;
+  const answer = api.post('/api/printer/pairing', { json: { code: 'B6MQ-DN77' }, onAttempt: () => { attempts += 1; } });
+  await clock.advance(0);
+  assert.equal(attempts, 1);
+  await clock.advance(5000);
+  assert.equal((await answer).ok, true);
+  assert.equal(attempts, 2);
+});
+
+test('a refusal with a Retry-After carries its seconds; one without carries none', async () => {
+  const { server, api } = setUp();
+  const limited = example('wizard-front/printer-pairing-rate-limited.json');
+  server.script('POST', '/api/printer/pairing', steps.report(limited, { status: 429, retryAfter: 41 }));
+  assert.deepEqual(await api.post('/api/printer/pairing', { json: { code: 'x' } }), { ok: false, status: 429, report: limited, retryAfterS: 41 });
+  const unknown = example('wizard-front/printer-pairing-code-unknown.json');
+  server.script('POST', '/api/printer/pairing', steps.report(unknown, { status: 404 }));
+  assert.deepEqual(await api.post('/api/printer/pairing', { json: { code: 'x' } }), { ok: false, status: 404, report: unknown });
+});

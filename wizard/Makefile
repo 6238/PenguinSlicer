@@ -1,5 +1,5 @@
 .PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step \
-	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer measure-preview \
+	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send measure-preview \
 	offered-faces trials trials-preview trials-geometry trials-parts trials-serve
 
 UV ?= uv
@@ -109,6 +109,12 @@ look-result-send: build
 # header's height in each, into docs/orchestration/printer/look/wizard-p1-fake-following-icon/.
 look-printer: build
 	$(PY) $(CURDIR)/tests_browser/look_printer.py
+
+# Pictures of the Send step with a printer, and of pairing and unpairing in the printer details,
+# beside the mockup's, at 320, 480, 520 and 680 px, into
+# docs/orchestration/printer/look/wizard-p2-pairing-send/.
+look-pairing-send: build
+	$(PY) $(CURDIR)/tests_browser/look_pairing_send.py
 
 # Pictures of the Settings step and advanced mode beside the mockup's, in each state the mockup
 # shows, at 320, 480, 520 and 680 px, into docs/orchestration/phase-2/look/wizard-5a/.

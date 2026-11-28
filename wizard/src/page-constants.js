@@ -51,6 +51,9 @@ export const PRINTER_POLL_S = 10;
 export const DETAILS_OPEN_MS = 150;
 export const DETAILS_CLOSE_MS = 300;
 export const LAST_PRINT_NOTE_H = 12;
+// A rate limit of printer delivery's whose Retry-After is missing or cannot be read (the contract
+// always sends one, 1 to 60 seconds): the pairing form and Send stay off for its longest, a minute.
+export const PAIRING_RATE_LIMIT_FALLBACK_S = 60;
 
 // Reloading for a new version (the guide, "The page reloading itself for a new version"): the
 // time since the user last interacted before the page reloads itself.

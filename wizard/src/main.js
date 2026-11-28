@@ -24,6 +24,8 @@ import { createPanel } from './panel/panel.js';
 import { createPartsStep } from './panel/parts-step.js';
 import { createPrinterIcon } from './panel/printer-icon.js';
 import { createPrinterStatus } from './printer.js';
+import { createPairing } from './pairing.js';
+import { createSending } from './sending.js';
 import { createPreviewStep } from './panel/preview-step.js';
 import { createSlicing } from './slicing.js';
 import { createSettingsStep } from './panel/settings-step.js';
@@ -117,12 +119,18 @@ const previewStep = createPreviewStep(document.querySelector('section.step[data-
 });
 // The printer (phase 5): its status asked once the page has opened for the current group, and
 // every PRINTER_POLL_S after; the printer-status icon and its details drawn from it.
+// Pairing and unpairing in the printer details, and Send with the printer on the Send step.
 const printerStatus = createPrinterStatus({ api, clock: realClock, store });
+const pairing = createPairing({ api, clock: realClock, store, panel, printerStatus });
 const printerIcon = createPrinterIcon(document.getElementById('wizard'), {
   store, clock: realClock, closeChangeDetails: () => panel.closeChangeDetails(),
+  pairing, confirm: (anchor, spec) => panel.tell.confirm(anchor, spec),
 });
 opened.then((outcome) => { if (outcome.opened) printerStatus.start(); });
-const sendStep = createSendStep(document.querySelector('section.step[data-step="send"]'), { slicing, result, store, root: document.getElementById('wizard') });
+const sending = createSending({ api, clock: realClock, store, slicing, printerStatus });
+const sendStep = createSendStep(document.querySelector('section.step[data-step="send"]'), {
+  slicing, result, store, root: document.getElementById('wizard'), sending, printerIcon,
+});
 // a change to the plate makes a sliced plate unsliced, until it is the sliced plate again
 for (const source of [layout, settings, parts, store]) source.subscribe(() => slicing.plateChanged());
 
@@ -144,7 +152,7 @@ const opening = endOpening(opened, {
   mark: (how) => { document.documentElement.dataset.opened = how; },
 });
 
-export const wizard = { version, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, printerIcon, opening, reloader };
+export const wizard = { version, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, pairing, printerIcon, sending, opening, reloader };
 
 document.documentElement.dataset.version = version;
 document.documentElement.dataset.started = 'true';

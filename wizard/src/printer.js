@@ -1,9 +1,9 @@
 // The printer's status (wizard/README-details.md, "The printer, from phase 5"): GET /api/printer
 // asked when the page opens (start), every PRINTER_POLL_S after each answer, and at once when
 // asked to (refresh: after a pairing, an unpairing, a send, a refused send, a followed delivery
-// job's end, which later items call), its answer kept in the store as `printerStatus` for the
-// icon, the details and the Send step. A change of the current group forgets the printer shown
-// and asks at once.
+// job's end), its answer kept in the store as `printerStatus` for the icon, the details and the
+// Send step. A change of the current group forgets the printer shown and asks at once. A pairing's
+// and an unpairing's answers carry the printer too, which `show` puts on the icon at once.
 //
 // A 429 delivery.rate_limited to it is waited out by the module that makes every request, shown
 // nowhere (api.js), so the page keeps what it last showed. A front server without the printer's
@@ -24,6 +24,12 @@ export function createPrinterStatus({ api, clock, store }) {
   let offered = true;
   let controller = null;
   let group = store.get().group;
+  // refresh()'s callers: those waiting for the ask under way, and those waiting for the next ask,
+  // whose answer is the first to reflect what came after their call
+  let waitingThis = [];
+  let waitingNext = [];
+
+  const tell = (list) => { for (const resolve of list) resolve(store.get().printerStatus); };
 
   function schedule() {
     if (timer !== null) clock.cancel(timer);
@@ -31,28 +37,36 @@ export function createPrinterStatus({ api, clock, store }) {
   }
 
   async function ask() {
-    if (!offered) return;
+    if (!offered) { tell(waitingNext.splice(0)); return; }
     if (asking) { again = true; return; }
     if (timer !== null) { clock.cancel(timer); timer = null; }
     asking = true;
     again = false;
+    waitingThis = waitingNext;
+    waitingNext = [];
     const askedFor = store.get().group;
     controller = new AbortController();
     const answer = await api.get(PATH, { signal: controller.signal });
     asking = false;
     controller = null;
-    if (answer.stopped) { if (offered) ask(); return; }
+    // an ask stopped, or answered for a group no longer current, answers none of its waiters:
+    // they wait for the ask that follows
+    const unanswered = () => { waitingNext = [...waitingThis, ...waitingNext]; waitingThis = []; };
+    if (answer.stopped) { unanswered(); if (offered) ask(); else tell(waitingNext.splice(0)); return; }
     if (askedFor === store.get().group) {
       const answeredAt = clock.now();
       if (!answer.ok && answer.report && answer.report.code === 'front.no_such_request') {
         offered = false;
         store.set({ printerStatus: { offered: false, printer: null, answeredAt } });
+        tell(waitingThis.splice(0));
+        tell(waitingNext.splice(0));
         return;
       }
       const printer = answer.ok && answer.body && isPrinter(answer.body.printer) ? answer.body.printer : null;
       store.set({ printerStatus: { offered: true, printer, answeredAt } });
-    }
-    if (again) ask(); else schedule();
+      tell(waitingThis.splice(0));
+    } else unanswered();
+    if (again || waitingNext.length) ask(); else schedule();
   }
 
   store.subscribe((state) => {
@@ -73,8 +87,18 @@ export function createPrinterStatus({ api, clock, store }) {
       group = store.get().group;
       ask();
     },
+    // refresh(): asks at once (or once more after an ask under way) and resolves with the
+    // store's `printerStatus` once that answer is shown; at once, with what is shown, before
+    // the page has opened or against a front server without the printer's requests.
     refresh() {
-      if (started) ask();
+      if (!started || !offered) return Promise.resolve(store.get().printerStatus);
+      return new Promise((resolve) => { waitingNext.push(resolve); ask(); });
+    },
+    // show(printer): the printer of a pairing's or an unpairing's answer, shown at once as the
+    // latest news; a body the page cannot show changes nothing.
+    show(printer) {
+      if (!offered || !isPrinter(printer)) return;
+      store.set({ printerStatus: { offered: true, printer, answeredAt: clock.now() } });
     },
   };
 }

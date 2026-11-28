@@ -110,6 +110,12 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
       const wait = retryAfterS(answer.header('Retry-After'), clock.now());
       return { pause: true, retryAfterS: wait > 0 ? wait : RATE_LIMITED_FALLBACK_S };
     }
+    // a refusal that names a wait (printer delivery's limits) carries it, for the caller that
+    // keeps its control off for that long
+    const after = answer.header('Retry-After');
+    if (after !== null && after !== undefined) {
+      return { answer: { ok: false, status: answer.status, report: content, retryAfterS: retryAfterS(after, clock.now()) } };
+    }
     return { answer: { ok: false, status: answer.status, report: content } };
   } finally {
     if (timer !== null) clock.cancel(timer);
@@ -133,7 +139,9 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
 //     the panel line and resolves to {ok: false, stopped: true}), failingSince (a moment, in
 //     the clock's milliseconds: the request counts as failing since then before its first
 //     attempt, as a progress stream that has been silent too long does, so that the panel line
-//     follows from that moment). With expect 'stream' (a progress stream) a success resolves
+//     follows from that moment), onAttempt (told before each attempt, so that a caller knows a
+//     request was sent again after an answer was lost: a pairing and a send, phase 5). A refusal
+//     whose answer has a Retry-After header carries its seconds as `retryAfterS`. With expect 'stream' (a progress stream) a success resolves
 //     once its headers arrive to {ok: true, status, stream}, stream.chunks(onChunk) reading its
 //     body piece by piece until it ends, and `signal` ending it.
 //   get, post, put: request with that method.
@@ -176,8 +184,8 @@ export function createApi({ transport, clock, version, currentGroup = () => null
   }
 
   async function request(method, path, options = {}) {
-    const { json, bytes, upload = false, expect = 'json', onSlow = null, once = false, signal = null, failingSince = null } = options;
-    const attempt = () => attemptOnce({
+    const { json, bytes, upload = false, expect = 'json', onSlow = null, once = false, signal = null, failingSince = null, onAttempt = null } = options;
+    const attempt = () => (onAttempt && onAttempt(), attemptOnce({
       transport, clock, method, path,
       headers: headersFor(method, path, options),
       body: json !== undefined ? JSON.stringify(json) : bytes,
@@ -185,7 +193,7 @@ export function createApi({ transport, clock, version, currentGroup = () => null
       expect,
       tellVersion: (v) => { for (const listener of versionListeners) listener(v); },
       stop: signal,
-    });
+    }));
     const STOPPED = { ok: false, stopped: true };
     if (signal && signal.aborted) return STOPPED;
 
