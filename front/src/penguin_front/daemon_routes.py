@@ -4,7 +4,10 @@ relay, from phase 5"; contracts/relay-caller.md, "The daemon's requests").
 A request whose path begins `/printer/` goes to the relay's WSGI application,
 `relay.daemon_app`, before the front server's own application sees it: its method, path,
 query, headers and body unchanged, and none of the rules of a page's request (no sign-in,
-current group, wizard's mark, origin check or limit of the front server's own). Its answer is
+current group, wizard's mark, origin check or limit of the front server's own but one: the web
+server's bound on any request's body, refused from 7,500,085 bytes by
+`server.large_body_refusal` before the relay sees the request, far above the relay's own
+65,536). Its answer is
 sent back unchanged but for the two headers every answer of the front server carries,
 `X-PenguinSlicer-Version` and `Cache-Control: no-store`, which replace any of the relay's of
 those names.
@@ -88,7 +91,7 @@ def _to_relay(relay, environ, start_response, version, log):
             raise
         incident = secrets.token_hex(6)
         log.write("error", code="front.unexpected", status=500,
-                  method=environ.get("REQUEST_METHOD"), path=target_path_of(environ),
+                  method=environ.get("REQUEST_METHOD"), path=target_path_of(environ)[:200],
                   incident=incident, trace="".join(traceback.format_exception(exc)))
         body = json.dumps(error_report(
             "front.unexpected", f"unexpected failure, incident {incident}; its trace is in "

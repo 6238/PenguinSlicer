@@ -58,6 +58,10 @@ class RelayStore:
     def put(self, name, data, *, if_marker=None, if_absent=False):
         """Write the record whole, on the conditions given; the new marker."""
         check_relay_name(name)
+        # Bytes of any kind, never a number (`bytes(3)` is three zero bytes) or a list.
+        if not isinstance(data, (bytes, bytearray, memoryview)):
+            raise TypeError(f"the relay's store takes a record's contents as bytes, not "
+                            f"{type(data).__name__}")
         try:
             return self._bucket.put(name, bytes(data), if_marker=if_marker,
                                     if_absent=if_absent)

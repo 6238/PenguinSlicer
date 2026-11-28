@@ -17,7 +17,7 @@ from waitress.channel import HTTPChannel
 from waitress.task import ErrorTask
 from waitress.utilities import RequestEntityTooLarge
 
-from . import configuration, parts, slices
+from . import configuration, daemon_routes, parts, slices
 from .app import EXTENSION, VERSION_HEADER, create_app
 from .errors import error_report
 from .parts import MAX_PART_BYTES
@@ -205,6 +205,13 @@ def large_body_refusal(method, path, length):
                                      f"cap {slices.MAX_PLATE_CONFIGURATION_BYTES:,}")
     if (method, path) == ("PUT", "/api/configuration"):
         return 422, configuration.over_size(length)
+    if path.startswith(daemon_routes.PREFIX):
+        # The relay's own limit (65,536 bytes) is far below: this bound is met only by a
+        # body no daemon sends, and it keeps the web server from spooling it to disk.
+        return 400, error_report("front.bad_request",
+                                 f"a body of {length:,} bytes or more on the relay's path, "
+                                 f"over the {MAX_BODY_BYTES:,} any request may hold; it was "
+                                 "not read and did not reach the relay")
     return 400, error_report("front.bad_request",
                              f"a body of {length:,} bytes or more, over the "
                              f"{MAX_BODY_BYTES:,} any request may hold; it was not read")

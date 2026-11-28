@@ -137,6 +137,33 @@ would change.
     secret's value" required it.
 23. **`answers.target_path_of(environ)` is factored out of `target_path()`** so that the
     routing, which runs outside a request's context, reads the target the same way.
+24. **The web server's bound on any request's body is kept for the daemon's requests too**
+    (decided at the review of #59). The contract said the front server applies "no limit of
+    its own" to `/printer/` requests; the bound (`server.MAX_BODY_BYTES`, waitress's
+    `max_request_body_size` set one more, so a body of 7,500,085 bytes or more is refused)
+    is the web server's, set for the whole process, and was not lifted for `/printer/`. I
+    kept it: lifted, waitress would spool up to its default of 1 GiB to disk for any client,
+    unsigned, before the relay's own refusal over 65,536 bytes, and no daemon sends a body
+    near 7.5 MB, so every body the relay may take still reaches it whole. A refused
+    `/printer/` request answers `400` `front.bad_request`, like any request not of a page's
+    own limits, with a `detail` saying it was the relay's path and did not reach the relay
+    (`server.large_body_refusal`). The contract's sentence, the guide and the details'
+    "As built" now say so; tests through `server.serve` reach the bound
+    (`test_over_http_a_body_over_the_web_servers_bound_is_refused_before_the_relay`) and
+    show a body one byte under it reaching the relay whole. To overrule: give waitress a
+    per-path bound (it has none; it would need the channel to read `/printer/` bodies with
+    no bound) or answer the refusal for `/printer/` in the relay's own words, which needs
+    printer delivery's code (item 10).
+25. **The backstop `front.unexpected` answer to a daemon keeps the catalog's sentences**
+    ("Something went wrong on the server." / "Your work is kept; try again in a moment."),
+    written for a page (declined minor finding 6 of the review, in part; its path is now cut
+    to 200 characters, as the large-body line's). The codes and sentences of the front
+    server's reports are fixed by the page's contract, a daemon reads only `code` and
+    `retryable`, and the relay answers its own faults, so this answer is a backstop no daemon
+    should see. To overrule: a `message=` of the daemon's in `daemon_routes._to_relay`.
+26. **`RelayStore.put` refuses contents that are not bytes-like** (`bytes`, `bytearray`,
+    `memoryview`) with `TypeError`, before the bucket (minor finding 7). `bytes(3)` would
+    have written three zero bytes. To overrule: drop the check in `relay_store.py`.
 
 ### For the other builders
 
@@ -150,13 +177,29 @@ would change.
   the relay uses no other), or the front server's store will fail them.
 - **What the front server hands the relay:** `store=RelayStore(...)`, `sliced_files=`,
   `clock=`, `log=`, `secret_keys=SecretKeys(current=..., previous=...)` and
-  `settings=RelaySettings(dev=...)`, all by keyword. `RelayStore.put` takes any bytes-like
-  `data` (it calls `bytes(data)`).
+  `settings=RelaySettings(dev=...)`, all by keyword. `RelayStore.put` takes `data` of
+  `bytes`, `bytearray` or `memoryview` and refuses anything else with `TypeError`.
+- **A daemon's body of 7,500,085 bytes or more never reaches `daemon_app`**: the front
+  server's web server refuses it unread, `400` `front.bad_request` (decision 24; the
+  contract's "No sign-in" now says so). Every body up to that bound reaches the relay whole,
+  so the relay's own refusal over 65,536 bytes (`delivery.request_too_large`) is what a
+  daemon sees for any body it could send.
+- **The examples hold no `429` for `send`, `unpair`, `cancel` or `stop_following`**, though
+  the contract's table lists one for each, so the stand-in cannot be scripted to answer them
+  (it answers only example files). Item 5 (the `/api/printer` requests) will need them:
+  `contracts/examples/wizard-front/` wants a rate-limited file for each, or one shared file
+  its README maps to those calls, as `printer-rate-limited.json` is for `printer` and `mine`.
+- **`relay.start()` raising** is not said by the contract; today it would leave `serve` as a
+  raw traceback (minor finding 8). Item 10 should settle whether it may raise and, if so,
+  what the start writes (a `start_refused`-like line and status 2 would match a refused
+  setting).
 - **`daemon_app` sees no `X-Forwarded-*` headers** from waitress, whatever the client sent.
 - **The stand-in's `RelaySettings` has one field the front server never reads,
   `held_wait_s`**, named by me; the front server sets only `dev`.
 
-No contract name or shape was found that could not be built as written.
+No contract name or shape was found that could not be built as written. One sentence of
+the contract's "No sign-in" ("no limit of its own") was not met as built and now names the
+web server's bound on a body (decision 24); no name or shape changed.
 
 ## Targets missed
 
@@ -184,6 +227,15 @@ No contract name or shape was found that could not be built as written.
 
 ## Not done
 
+- **The review of #59, findings not changed in code**: minor 5 (the missing `429`
+  examples: the contract's examples are not this lane's to add; noted under "For the other
+  builders"), minor 6 in part (the backstop's sentences, decision 25) and minor 8 (a raising
+  `relay.start()`: the contract does not say it raises; noted for item 10). Fixed: the
+  blocking finding (decision 24, documents and tests through `serve`), minor 1 (a lower-case
+  `cache-control` from the relay is replaced), minor 2 (a request over HTTPS reaches the relay
+  as `https`), minor 3 (the daemon routes' over-HTTP tests now run through `server.serve`,
+  which shuts its threads; `test_server.py`'s `served` fixture shuts its dispatcher), minor 4
+  (the comment), minor 6's path cut to 200, minor 7 (decision 26).
 - Items 5 to 10 of the phase 5 list (the `/api/printer` requests, the description and
   SHA-256, the sliced file's second rule, delivery jobs' progress streams, the relay's lines
   and telemetry, the joined test with the real relay): later batches of this lane.

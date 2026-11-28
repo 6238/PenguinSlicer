@@ -2393,7 +2393,9 @@ The front server:
 - **Routes the daemon's requests:** every path beginning `/printer/` goes to
   `relay.daemon_app`, unchanged, with `REMOTE_ADDR` set to the client's address as the front
   server reckons it and `wsgi.url_scheme` to the scheme the client used; no sign-in, group,
-  mark or origin check, and no limit of its own. These are the only requests besides `/`,
+  mark or origin check, and no limit of its own but the web server's bound on any request's
+  body ([the limits](#limits), refused from 7,500,085 bytes, far above the relay's own 65,536), which a
+  daemon never meets. These are the only requests besides `/`,
   `/signin`, `/signin/callback`, `/api/signout` and `/signed-out` that need no sign-in.
 - **Holds the relay's secret keys**, `PENGUIN_RELAY_SECRET_KEY` and, during a replacement,
   `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`, each 64 hexadecimal digits
@@ -2456,8 +2458,16 @@ The front server:
   relay gave. Waitress itself drops the proxy headers (`X-Forwarded-For` and the rest) of a
   client it does not trust before any application sees them, so a client's claim of its
   address never reaches the relay. An exception escaping `daemon_app` before its answer
-  began is `500` `front.unexpected`, with the `error` line, its incident and trace; one after
-  is raised to the web server.
+  began is `500` `front.unexpected`, with the `error` line, its incident and trace (its path
+  cut to 200 characters, as every `error` line's); one after is raised to the web server. The
+  one limit of the front server's own that a daemon's request meets is the web server's bound
+  on any request's body (`MAX_BODY_BYTES`, kept for every path, [Limits](#limits)): a body of
+  7,500,085 bytes or more under `/printer/` is refused before it is read and never reaches the
+  relay, `400` `front.bad_request` with a `detail` that says it was the relay's path
+  (`server.large_body_refusal`). Without it waitress would spool up to 1 GiB to disk for any
+  client before the relay's own refusal over 65,536 bytes; every body the relay may take, and
+  every body up to the bound, reaches the relay whole (`tests/test_daemon_routes.py`, through
+  `server.serve`).
 
 **Built meanwhile** (each owned elsewhere, each the guide's recommendation as the contracts
 fix it):
@@ -2767,7 +2777,7 @@ of time is checked by a test with a fake clock.
 | A `lost` record kept | Two hours after the loss | Asking about it answering unknown, so the page slices again | The builder's | `LOST_RECORD_KEPT_S` |
 | An abandoned write removed | Ten minutes after it was last written, at the next sweep | Nothing of a sliced file outliving a stop | The builder's | `ABANDONED_WRITE_S` |
 | A stop waiting for storings | At most 10 s, or `PENGUIN_FRONT_STOP_S` if shorter | A sliced file being stored not cut short | The builder's | `FINISH_STORING_S` |
-| Any request's body | Under 7,500,085 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, `422` `front.configuration_invalid` naming rule 1's "larger than 256 KB" for a configuration, else `400` `front.bad_request`; `server.large_body_refusal`). On a chunked body waitress counts the chunks' framing too, so a chunked part a few bytes under the limit of data may be refused; no page sends a body chunked | The disk and time the web server spends on a body: waitress's default is 1 GiB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
+| Any request's body | Under 7,500,085 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, `422` `front.configuration_invalid` naming rule 1's "larger than 256 KB" for a configuration, else `400` `front.bad_request`, a daemon's request under `/printer/` among them, which then never reaches the relay; `server.large_body_refusal`). On a chunked body waitress counts the chunks' framing too, so a chunked part a few bytes under the limit of data may be refused; no page sends a body chunked | The disk and time the web server spends on a body: waitress's default is 1 GiB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
 | Connections held open at once | 400 | The process's open files | The builder's: four times the default threads | `CONNECTION_LIMIT` (waitress's `connection_limit`) |
 
 The relay's limits (the held wait of 55 seconds, offers of pairing codes, wrong codes, the

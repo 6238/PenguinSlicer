@@ -634,6 +634,9 @@ def served(tmp_path, clock):
     finally:
         stop_server(server)
         thread.join(10)
+        # The web server's own threads end with it, as `serve` ends them, so that no test
+        # leaves threads behind for the next to count against the limit on memory.
+        server.task_dispatcher.shutdown()
 
 
 @pytest.mark.parametrize("target", ["/t/x", "http://h/t/x", "/t/x?a=1"])

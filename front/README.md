@@ -1555,8 +1555,11 @@ delivery's relay is being built at the same time and is not yet joined to the fr
   first when the front server is asked to stop, a failure of its stop never keeping the
   front server's own stop from finishing;
 - letting the daemons' requests in: every request under the relay's own paths goes to the
-  relay as it arrived, with no sign-in and none of the rules for a page's requests, and its
-  answer goes back as the relay gave it, with only the version and the mark not to keep it
+  relay as it arrived, with no sign-in and none of the rules for a page's requests; the one
+  limit of the front server's own it meets is the bound on every request's body (about
+  7.5 MB, over a hundred times the most the relay itself takes, 64 KB), so that nobody can
+  make the web server store gigabytes on disk: a larger body, which no daemon sends, is
+  refused unread and never reaches the relay. Its answer goes back as the relay gave it, with only the version and the mark not to keep it
   added; the client's address the relay sees is the connection's own, never what a client
   claims.
 

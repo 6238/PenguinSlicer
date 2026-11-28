@@ -181,6 +181,20 @@ def test_a_name_that_is_not_text_is_refused(store):
         store.get(None)
 
 
+@pytest.mark.parametrize("data", [3, "text", None, [1, 2]])
+def test_contents_that_are_not_bytes_are_refused_and_nothing_written(store, bucket, data):
+    # `bytes(3)` would write three zero bytes: a fault of the caller is never a record.
+    with pytest.raises(TypeError):
+        store.put(NAME, data)
+    assert list(bucket.list("printer/")) == []
+
+
+@pytest.mark.parametrize("data", [b"one", bytearray(b"one"), memoryview(b"one")])
+def test_contents_of_any_bytes_like_kind_are_written_as_bytes(store, data):
+    store.put(NAME, data)
+    assert store.get(NAME)[0] == b"one"
+
+
 def test_a_name_of_the_contracts_longest_is_taken(store):
     name = "printer/" + "/".join(["a" * 200] * 6)[:1016]
     assert len(name.encode()) == 1024

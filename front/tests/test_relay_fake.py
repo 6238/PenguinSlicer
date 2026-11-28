@@ -139,8 +139,9 @@ def test_every_example_answer_of_a_relay_call_is_one_the_contract_lists_for_it()
         assert set(headers) <= {"Retry-After"}
         assert ("Retry-After" in headers) == (status == 429), file
         by_call.setdefault(call, set()).add(status)
-    # Every call but the subscription has an example of a success, and every status the
-    # contract lists for a call but its 429s and refusals has one too.
+    # Every call but the subscription has at least one example, and among them one of a
+    # success; a status the contract lists may have none (the examples hold no 429 for
+    # send, unpair, cancel or stop_following).
     assert set(by_call) == set(calls) - {"subscribe"}
     for call, statuses in by_call.items():
         assert any(s < 300 for s in statuses), call
