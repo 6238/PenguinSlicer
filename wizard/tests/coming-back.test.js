@@ -452,6 +452,22 @@ test('the printer\'s row wins over an expired slice job, and over a slice job th
   }
 });
 
+test('the printer\'s row with the sliced file\'s details refused: the Send step and the sliced plate kept, nothing failed or expired', async () => {
+  for (const refusal of [steps.report(errorReport('front.sliced_file_expired')), steps.report(errorReport('front.slice_unknown')), steps.report(errorReport('front.bad_request'))]) {
+    const page = await sliced();
+    await page.clock.advance(3 * 3600 * S);
+    page.server.script('GET', `${ASK}/summary`, refusal);
+    const asked = page.server.made('GET', `${ASK}/summary`).length;
+    const printer = printerBack(ENDED);
+    const back = await comeBack(page, { answer: steps.report(errorReport('front.slice_unknown')), printer });
+    await settle(page.clock);
+    assert.equal(page.server.made('GET', `${ASK}/summary`).length, asked + 1, 'the details were asked');
+    assert.equal(back.store.get().step, 'send');
+    assert.equal(back.view().kind, 'done');
+    assert.equal(back.store.get().expired, false);
+  }
+});
+
 test('the page\'s own reload with a print running stays on its step and follows the print quietly', async () => {
   const page = await sliced({ step: 'layout' });
   const printer = printerBack(LIVE);

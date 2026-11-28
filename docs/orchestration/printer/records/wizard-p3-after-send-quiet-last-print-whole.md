@@ -128,6 +128,55 @@ browser test of `test_send_printer.py` brought into line. Pictures: `make -C wiz
     sending, heating, the user's print, gone quiet, failed, free), so that the icon in the pictures
     agrees with the card. The fake does not change the status on its own.
 
+Decided by the fixes after review (review findings of pull request #67):
+
+26. **Stop following from the printer details, for a delivery job the page does not follow, shows its
+    refusals where the link is.** The reviewer found every refusal swallowed and the rate limit
+    ignored there. The contract says `delivery.rate_limited` is "the sentence where the button is";
+    the details' table names only the `409`s. Chosen: `printing.stopState(id)` and a red
+    `.pp-stop-error` line (`role="alert"`) under the link; the table's `409`s and
+    `front.delivery_unknown` ask the status and say nothing (the link goes when the status no longer
+    names the print); `429` gives its sentence and turns the link off for the `Retry-After` (or
+    `PAIRING_RATE_LIMIT_FALLBACK_S`), and a press meanwhile sends nothing; any other refusal gives its
+    sentence with the link on, until the next answer or a change of group. For the followed delivery
+    job the details' link is also off for its wait and carries its rate limit's sentence. To overrule:
+    `asideRefused` and `stopState` in `printing.js`, `drawTail` in `panel/printer-icon.js`.
+27. **A delivery job's report is taken only when its `job` is that delivery job's id** (review minor 3),
+    from the stream, an asked report, a cancel's or stop-following's answer and
+    `GET /api/printer/mine`. The progress report contract makes `job` required. To overrule:
+    `isReportOf` in `printing.js`.
+28. **Waiting for a person without a `waiting_label` string or `at_the_printer`** shows `stage_label`
+    with a full stop (review minor 4), so the amber message never lacks its sentence. To overrule:
+    the `waiting` branch of `printCard`.
+29. **A negative `remaining_min` leaves out time left and expected finish** (review minor 5), as a
+    `null` one does: it is no time the page can show. To overrule: `printCard`.
+
+### Review findings declined or left as they are
+
+- **Minor 7, coming back waits for the printer's first status answer.** True, and now stated in both
+  documents. Not changed: the printer's row wins over every phase 2 row, so the page cannot show a
+  phase 2 row before `GET /api/printer/mine` answers, and asking that request before the status
+  answers would put a new `404` before every phase 2 front server. Bounding the wait would need a
+  figure no document gives. Not measured: on the fakes the status answers in the same turn.
+- **Minors 1, 2 and 6** needed no change of code: each got the test that was missing
+  (`stopFollowingOf` with only `sender.you` false; Send pressed while the page follows a delivery
+  job and the status shows the printer free; `find` with `expires_in_s` exactly 0), and each was
+  seen to fail under the reviewer's mutation (minor 6's under `>= 0`).
+- **Blocking 2 and 3** were real gaps in the tests, not in the code: the new tests (Stop following
+  pressed during the wait from the card and from the details, one request; the summary refused as
+  expired, unknown or a bad request on a returning page with a print) each failed under the
+  reviewer's mutation and pass on the code.
+- **Fixer's own departures:** two edits were made with `sed -i` instead of the Edit tool (a path
+  rename in two lines of `tests/printing.test.js`, and one phrase of `wizard/README-details.md`). The
+  details' refusal line first took the pairing form's class `.pp-error`, which made two of
+  `test_pairing.py`'s locators ambiguous; it has its own class, `.pp-stop-error`, styled the same.
+- **The fixes' suite figures:** `make -C wizard test` twice in random order, 1,200 of 1,200 and 275 of
+  275 each time (pytest seeds 1284679846, 3948379966); `make -C wizard test-browser` once after the
+  class fix, 289 of 289 in 150.5 s (seed 1078103210), the run before it having found the two
+  pairing failures above. The new browser test of the details' rate limit
+  was written after its drawing and seen to fail by mutation (the line and the wait not drawn). No
+  new look picture was made of the details' red line.
+
 ### For the other builders
 
 - **A failed print's Details.** The guide wants folded Details "where the printer's screen shows the

@@ -2634,7 +2634,10 @@ contract and its examples say, so that the two meet when they are joined. Built 
   Offline. Stop following, for the sender only and only once the print had started, is on the card
   and in the printer details, asks in a confirmation, and ends with "Stopped following your print on
   Shop H2S. How it ended is not known."; each refusal shows the fresh figures, and a print printer
-  delivery gave up after a day says so in its own sentences. Neither is ever shown as a failed or a
+  delivery gave up after a day says so in its own sentences. After too many requests, the link is
+  off for the wait printer delivery names, with its sentence beside it, on the card or in the
+  printer details, also for a print sent from another tab, and a press during the wait sends
+  nothing. Neither is ever shown as a failed or a
   finished print.
 - **The last-print note and coming back**, as [The user's last print](#the-users-last-print) and the
   first row of [Coming back to running work](#coming-back-to-running-work) describe them: "Your
@@ -2644,7 +2647,9 @@ contract and its examples say, so that the two meet when they are joined. Built 
   the Send step, whatever the slicer says of the slice: running, the card and "Back where you were.
   You had sent your plate to Shop H2S before you left; its progress is below."; finished, the note;
   failed, the failure on the card. The page asks for the user's own prints only once the printer's
-  status has answered, so a front server without a printer is never asked.
+  status has answered, so a front server without a printer is never asked; a returning page
+  therefore opens its step only once the printer's status has first answered, which a slow
+  printer status delays by as long.
 - **The whole, by keyboard**: a plate is taken from the Parts step through Send to a print's end by
   keyboard alone, against the stand-in, as a test. Pictures of the step after Send beside the
   mockup's, at each stage, waiting, failed and finished, and of the screens the mockup never drew (a

@@ -197,6 +197,27 @@ def test_stop_following_in_the_printer_details_for_the_sender_only(page, printer
     assert w.problems == []
 
 
+def test_stop_following_in_the_printer_details_refused_by_the_rate_limit_says_so_where_the_link_is(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-gone-quiet.json"))
+    printer_server.set_delivery(ID, report(58, stale=True, stale_age_s=154), slice="another")
+    printer_server.refuse("stop_following", "delivery.rate_limited", retry_after=30)
+    w.page.click("#pstat")
+    stop = w.page.locator("#pstat-pop .pp-stop")
+    stop.click()
+    w.page.locator(".confirm-pop").get_by_role("button", name="Stop following").click()
+    w.until("return !document.querySelector('#pstat-pop .pp-stop-error').hidden;")
+    line = w.page.locator("#pstat-pop .pp-stop-error")
+    assert line.inner_text().strip() != ""
+    assert line.get_attribute("role") == "alert"
+    assert stop.is_disabled(), "off for the wait"
+    assert len([p for (m, p, b) in printer_server.bodies if p.endswith("/stop-following")]) == 1
+    w.page.clock.run_for(30_000)
+    w.until("return document.querySelector('#pstat-pop .pp-stop-error').hidden;")
+    assert not stop.is_disabled()
+    assert no_sideways_scroll(w.page) == []
+    assert all(p.startswith("Failed to load resource") and "429" in p for p in w.problems)
+
+
 def test_a_finished_print_leaves_the_last_print_note_at_the_top_of_the_step(page, printer_server):
     w = sent(page, printer_server)
     printer_server.feed_delivery(ID, {**example("printer-delivery-done.json")["progress"], "job": ID, "sequence": 141, "sliced_file_kept": KEPT})

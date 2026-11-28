@@ -36,6 +36,9 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 // A delivery job's progress report, as far as the page relies on it.
 export const isDeliveryReport = (r) => isObject(r) && typeof r.state === 'string' && Number.isInteger(r.sequence)
   && typeof r.stage === 'string';
+// The progress report of delivery job `id`: a report naming another job is never taken as its.
+const isReportOf = (r, id) => isDeliveryReport(r) && r.job === id;
+const isDeliveryOf = (d) => isObject(d) && typeof d.id === 'string' && isReportOf(d.progress, d.id);
 const isErrorReport = (r) => isObject(r) && typeof r.code === 'string' && typeof r.message === 'string';
 const timeOf = (iso) => {
   const ms = typeof iso === 'string' ? Date.parse(iso) : NaN;
@@ -95,7 +98,7 @@ export function printCard(job, { name, offsetMin } = {}) {
     if (job.endedAt !== null) cells.push([time(job.endedAt), T.CARD_CELL.stoppedAt]);
   } else {
     if (layer) cells.push([layer, T.CARD_CELL.layer]);
-    if (isNumber(r.remaining_min)) {
+    if (isNumber(r.remaining_min) && r.remaining_min >= 0) {
       cells.push([hoursMinutes(r.remaining_min), T.CARD_CELL.timeLeft], [time(asOf + r.remaining_min * 60_000), T.CARD_CELL.finish]);
     }
     if (job.sentAt !== null) cells.push([time(job.sentAt), T.CARD_CELL.sentAt]);
@@ -110,11 +113,17 @@ export function printCard(job, { name, offsetMin } = {}) {
   const cancelling = r.cancel_requested === true;
   const busy = job.busy !== null || job.limited;
   let waiting = null;
-  if (kind === 'waiting' && (r.waiting_label || r.at_the_printer)) {
-    const label = typeof r.waiting_label === 'string' && r.waiting_label ? r.waiting_label : null;
-    waiting = label
-      ? { what: /[.!?]$/.test(label) ? label : `${label}.`, todo: typeof r.at_the_printer === 'string' ? r.at_the_printer : null }
-      : { what: r.at_the_printer, todo: null };
+  if (kind === 'waiting') {
+    // waiting_label with a full stop, then at_the_printer; without a label, at_the_printer alone,
+    // else the stage_label, so that the message never lacks its sentence
+    const words = (v) => (typeof v === 'string' && v ? v : null);
+    const stop = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
+    const label = words(r.waiting_label);
+    const there = words(r.at_the_printer);
+    const said = words(r.stage_label);
+    if (label) waiting = { what: stop(label), todo: there };
+    else if (there) waiting = { what: there, todo: null };
+    else if (said) waiting = { what: stop(said), todo: null };
   }
   let failure = null;
   if (kind === 'failed') {
@@ -157,6 +166,8 @@ export function printCard(job, { name, offsetMin } = {}) {
 //             page can read, found through GET /api/printer/mine)
 //   live()    {label} while the followed delivery job has not ended, else null
 //   cancel(), stopFollowing(id?), sliceAgain()
+//   stopState(id)  {off, what, todo} for the printer details' Stop following of delivery job `id`
+//             (its rate limit's wait and refusal), or null
 //   find(slice), resume(found, {quiet}): coming back, through GET /api/printer/mine
 //   start()   at the opening: the user's last print for the note, on the step that opens
 //   forget()  forgets the opening's answer of GET /api/printer/mine
@@ -171,6 +182,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   let noteOn = null;       // the step the note shows on besides the Send step, when the user came back
   let openingLive = false; // the opening's GET /api/printer/mine named a live delivery job
   let mineAsked = null;
+  let aside = null;        // Stop following refused for a delivery job not followed: {id, what, todo, limited, timer}
   let group = store.get().group;
 
   const tell = () => { for (const listener of [...listeners]) listener(); };
@@ -280,7 +292,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
 
   // A report taken as the delivery job's current one: from its stream, or asked.
   function take(j, r) {
-    if (j !== job || !isDeliveryReport(r)) return;
+    if (j !== job || !isReportOf(r, j.id)) return;
     j.report = r;
     j.arrivedAt = clock.now();
     if (FINAL.has(r.state)) finish(j, { told: true });
@@ -304,7 +316,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   }
 
   function followDelivery(delivery, options = {}) {
-    if (!isObject(delivery) || typeof delivery.id !== 'string' || !isDeliveryReport(delivery.progress)) return null;
+    if (!isDeliveryOf(delivery)) return null;
     const j = track(delivery, options);
     if (FINAL.has(j.report.state)) finish(j, { told: false });
     else { startFollowing(j); tell(); }
@@ -320,11 +332,11 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     const body = answer.ok && isObject(answer.body) ? answer.body : {};
     // the very delivery job the front server did not know is not followed again, so that two
     // answers that disagree never make the page ask in a loop
-    if (isObject(body.live) && body.live.slice === j.slice && body.live.id !== j.id && isDeliveryReport(body.live.progress)) {
+    if (isDeliveryOf(body.live) && body.live.slice === j.slice && body.live.id !== j.id) {
       followDelivery(body.live);
       return;
     }
-    if (isObject(body.last_print) && body.last_print.slice === j.slice && isDeliveryReport(body.last_print.progress)) {
+    if (isDeliveryOf(body.last_print) && body.last_print.slice === j.slice) {
       const k = track(body.last_print);
       finish(k, { told: true });
       return;
@@ -384,13 +396,47 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     return { ok: false };
   }
 
+  // Stop following of a delivery job the page does not follow (the printer details' link, for
+  // another tab's plate): its refusal's sentence and its rate limit's wait, shown where the link is.
+  function clearAside() {
+    if (aside && aside.timer !== null) clock.cancel(aside.timer);
+    aside = null;
+  }
+  function asideRefused(id, answer) {
+    clearAside();
+    const { report } = answer;
+    if (STOP_REFUSALS.has(report.code) || report.code === 'front.delivery_unknown') return;
+    aside = { id, what: report.message, todo: report.remedy ?? null, limited: false, timer: null };
+    if (report.code !== 'delivery.rate_limited') return;
+    const s = answer.retryAfterS > 0 ? answer.retryAfterS : PAIRING_RATE_LIMIT_FALLBACK_S;
+    const a = aside;
+    a.limited = true;
+    a.timer = clock.after(s * 1000, () => {
+      a.timer = null;
+      if (aside === a) { aside = null; tell(); }
+    });
+  }
+  // stopState(id): {off, what, todo} for the link of delivery job `id`, or null when it has nothing
+  // to say and is on: off while a press is answered or a rate limit's wait runs
+  function stopState(id) {
+    if (job && job.id === id) {
+      const off = job.busy !== null || job.limited;
+      const r = job.refusal && job.refusal.limit ? job.refusal : null;
+      return off || r ? { off, what: r ? r.what : null, todo: r ? r.todo : null } : null;
+    }
+    if (aside && aside.id === id) return { off: aside.limited, what: aside.what, todo: aside.todo };
+    return null;
+  }
+
   async function stopFollowing(id = job ? job.id : null) {
     if (typeof id !== 'string' || !id) return { ok: false };
     const j = job && job.id === id ? job : null;
     if (j && (j.busy !== null || j.limited)) return { ok: false };
+    if (!j && aside && aside.id === id && aside.limited) return { ok: false };
     if (j) { j.busy = 'stop'; j.stopped = true; tell(); }
     const answer = await api.post(path(id, '/stop-following'), {});
     if (j) j.busy = null;
+    if (!j && !answer.stopped) { if (answer.ok) clearAside(); else asideRefused(id, answer); }
     if (answer.ok) {
       // the stream may have brought the final report first, which ended the following and said so
       if (j) take(j, answer.body && answer.body.progress);
@@ -438,8 +484,8 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     const body = await mine();
     if (!body) return null;
     const { live, last_print: last } = body;
-    if (isObject(live) && live.slice === slice && typeof live.id === 'string' && isDeliveryReport(live.progress)) return { kind: 'live', job: live };
-    if (isObject(last) && last.slice === slice && typeof last.id === 'string' && isDeliveryReport(last.progress) && FINAL.has(last.progress.state)) {
+    if (isDeliveryOf(live) && live.slice === slice) return { kind: 'live', job: live };
+    if (isDeliveryOf(last) && last.slice === slice && FINAL.has(last.progress.state)) {
       const kept = last.progress.sliced_file_kept;
       if (isObject(kept) && isNumber(kept.expires_in_s) && kept.expires_in_s > 0) return { kind: 'ended', job: last };
     }
@@ -482,6 +528,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     if (state.group !== group) {
       group = state.group;
       drop();
+      clearAside();
       latest = null;
       noteEnd();
       openingLive = false;
@@ -532,6 +579,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     },
     cancel,
     stopFollowing,
+    stopState,
     async sliceAgain() {
       panel.goTo('preview');
       await slicing.sliceAgain();

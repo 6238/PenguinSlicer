@@ -2687,7 +2687,10 @@ printed. Settled while building (each *proposed*):
   `firstIsCurrent` on `GET /api/printer/deliveries/<delivery>/events` (asking every `POLL_S` on
   `front.too_many_streams`). The live card stays whatever the plate becomes meanwhile (it is the
   user's print); a failed card stays while the plate is still the sliced plate it printed, until the
-  plate is sent again or the group changes. A change of the current group ends the following.
+  plate is sent again or the group changes. A change of the current group ends the following. A
+  report is taken only when its `job` is the delivery job's id, from its stream, an asked report, a
+  cancel's or a stop-following's answer and `GET /api/printer/mine` alike; one naming another job is
+  dropped, never shown on the card.
 - **The track** (`trackOf`): the three waits, the fetch, the upload and a stage the page does not know
   under Sending; `starting` and `start_not_shown` under Starting; `printing` under Heating while
   `printer_stage` is `heating_bed` or `heating_nozzle`, else under Printing, as is
@@ -2701,7 +2704,7 @@ printed. Settled while building (each *proposed*):
   uploaded (`bytes_sent` of `bytes_total`), else the printer's `percent`; none while heating or while
   neither is known. The cells, the mockup's, each left out while its figure is `null`: layer of total,
   time left and expected finish (`remaining_min` from the report's arrival, or from its last news
-  when it has gone quiet), sent at (the delivery job's `sent_at`); on a failure, layer reached and
+  when it has gone quiet; both left out when `remaining_min` is negative), sent at (the delivery job's `sent_at`); on a failure, layer reached and
   stopped at (the delivery job's `ended_at`, or the moment its final report arrived). Between two
   reports of the same step only these change, in place, so no button is replaced under the pointer.
 - **Cancel sending** (the mockup's `danger-outline` button) while the report is `queued` or `running`
@@ -2716,7 +2719,8 @@ printed. Settled while building (each *proposed*):
   red, Cancel sending and Stop following off for the `Retry-After` (or
   `PAIRING_RATE_LIMIT_FALLBACK_S`). Any other refusal: its sentence on the card in red.
 - **Waiting for a person:** an amber message, `waiting_label` with a full stop, then
-  `at_the_printer`. **Failed:** a red message in the error report's sentences, with Slice again
+  `at_the_printer`; without a `waiting_label` string, `at_the_printer` alone, and without either,
+  `stage_label` with a full stop. **Failed:** a red message in the error report's sentences, with Slice again
   (to the Preview step, which slices) when its `action` is `slice_again`; no folded Details, since an
   error report carries nothing for a user beyond `message` and `remedy` (`detail` is never shown).
   **Finished:** no card, the last-print note ([The user's last print](#the-users-last-print)).
@@ -2823,7 +2827,13 @@ report taken; the card goes and the notification "Stopped following your print o
 "How it ended is not known." (kind `info`). `409` `delivery.still_reporting`,
 `delivery.start_not_shown_yet`, `delivery.not_started` (whose report then offers Cancel sending) and
 `delivery.already_finished`: the delivery job's report asked and taken, nothing else said.
-`front.delivery_unknown`: as for a cancel. `429`: as for a cancel. A final `failed` report with
+`front.delivery_unknown`: as for a cancel. `429`: as for a cancel; a press during the wait, from
+the card or the printer details, sends nothing. For a delivery job the page does not follow, the
+printer details' link takes the place of the card (`printing.stopState(id)`): the table's `409`s and
+`front.delivery_unknown` ask `GET /api/printer` and say nothing else; `429` puts its sentence in red
+under the link (`.pp-stop-error`, `role="alert"`, styled as the pairing form's `.pp-error`) and turns the link off for the `Retry-After` (or
+`PAIRING_RATE_LIMIT_FALLBACK_S`); any other refusal puts its sentence there, the link on, until the
+next answer. A final `failed` report with
 `delivery.outcome_unknown` that the user did not ask for (the relay gave the print up) takes the card
 away with a notification, kind `warn`, in the report's sentences; neither ending is ever shown as a
 failed print or a finished one.
@@ -3265,11 +3275,16 @@ the page opens the Send step (the page's own reload, `quiet`, stays on its step 
 plate to Shop H2S before you left; its progress is below." (kind `info`), which goes when the print
 ends; a `last_print` that finished gives the last-print note, one that failed the failure on the
 print card, and one cancelled or no longer followed nothing more, each moving the sliced file's
-keeping by its `sliced_file_kept`. Not found, the rows of phase 2 decide as before.
+keeping by its `sliced_file_kept`. Not found, the rows of phase 2 decide as before. `comeBack` waits
+for both answers before it decides, so the phase 2 rows wait for the printer's first status answer
+and `GET /api/printer/mine` as well as for `GET /api/slices/<slice>`: a slow or retried
+`GET /api/printer` delays the returning page's step by as long (not measured; the printer's row must
+be known before a phase 2 row may show, since it wins over all of them).
 
 Tests: `tests/coming-back.test.js` (the printer's row from each of the four steps, its order before an
-unknown slice job submitted three hours ago, before an expired one and a failed one, the page's own
-reload, none found) and `tests/printing.test.js` (`find` each way, against a front server without the
+unknown slice job submitted three hours ago, before an expired one and a failed one, the summary
+refused as expired, unknown or a bad request with the Send step kept, the page's own reload, none
+found) and `tests/printing.test.js` (`find` each way, against a front server without the
 printer's requests, and `resume` of a running print, quietly, and of one that finished or failed);
 `tests_browser/test_print_card.py` refreshes a tab whose plate is printing, left on the Layout step,
 and sees the Send step with the card and "Back where you were".

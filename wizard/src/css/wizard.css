@@ -81,7 +81,9 @@ body { background: #f6f8fa; }
    pairing form and Unpair this printer below them are kept. */
 .pstat-pop .pp-main { display: contents; }
 .pstat-pop .pp-tail[hidden], .pstat-pop .pp-pair[hidden], .pstat-pop .pp-unpair[hidden],
-.pstat-pop .pp-error[hidden], .pstat-pop .pp-unpair-line[hidden] { display: none; }
+.pstat-pop .pp-error[hidden], .pstat-pop .pp-unpair-line[hidden], .pstat-pop .pp-stop-error[hidden] { display: none; }
+/* Stop following's refusal under its link, as the pairing form's under its field */
+.pstat-pop .pp-stop-error { margin-top: 6px; font-size: 12px; color: var(--danger); }
 /* The pairing form (designed in the guide; the mockup never drew it): the label as the panel's
    field labels, the field and Pair on one line, a refusal in red under them. */
 .pstat-pop .pp-pair { margin-top: 10px; }

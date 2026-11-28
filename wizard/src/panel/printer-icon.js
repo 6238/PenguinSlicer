@@ -75,7 +75,12 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
   const stopBox = el('div', 'pp-stop-box');
   const stopLink = el('button', 'linkish pp-stop', T.STOP_FOLLOWING);
   stopLink.type = 'button';
-  stopBox.append(stopLink);
+  // its refusal's sentence, where the link is (printing.stopState), and the link off for a rate
+  // limit's wait, also for a delivery job the page does not follow
+  const stopLine = el('div', 'pp-stop-error');
+  stopLine.setAttribute('role', 'alert');
+  stopLine.hidden = true;
+  stopBox.append(stopLink, stopLine);
   stopBox.hidden = true;
 
   const unpairBox = el('div', 'pp-unpair');
@@ -91,8 +96,13 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
     const status = store.get().printerStatus;
     const printer = status && isPrinter(status.printer) ? status.printer : null;
     const m = pairing ? pairing.model() : null;
-    stopBox.hidden = !printing || !stopFollowingOf(printer);
-    stopLink.disabled = stopping;
+    const delivery = printing ? stopFollowingOf(printer) : null;
+    stopBox.hidden = !delivery;
+    const said = delivery && printing.stopState ? printing.stopState(delivery) : null;
+    stopLink.disabled = stopping || Boolean(said && said.off);
+    const line = said && said.what ? [said.what, said.todo].filter(Boolean).join(' ') : '';
+    if (stopLine.textContent !== line) stopLine.textContent = line;
+    stopLine.hidden = !line;
     form.hidden = !m || !printer || printer.state !== 'no_printer';
     unpairBox.hidden = !m || !printer || printer.state === 'no_printer';
     tail.hidden = form.hidden && unpairBox.hidden && stopBox.hidden;
@@ -118,7 +128,8 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
     stopLink.addEventListener('click', async (event) => {
       event.stopPropagation();
       const delivery = stopFollowingOf(store.get().printerStatus && store.get().printerStatus.printer);
-      if (!delivery || stopping) return;
+      const said = delivery && printing.stopState ? printing.stopState(delivery) : null;
+      if (!delivery || stopping || (said && said.off)) return;
       const go = confirm ? await confirm(stopLink, { question: T.STOP_QUESTION, go: T.STOP_FOLLOWING, keep: T.KEEP_FOLLOWING }) : true;
       if (!go) { stopLink.focus(); return; }
       stopping = true;
@@ -130,6 +141,8 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
         drawTail();
       }
     });
+    // the link's wait and sentence change with printing's state
+    if (printing.subscribe) printing.subscribe(() => { if (!pop.hidden) drawTail(); });
   }
 
   if (pairing) {

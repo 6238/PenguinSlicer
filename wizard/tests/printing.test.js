@@ -202,6 +202,46 @@ test('waiting for a person: an amber message in printer delivery\'s sentences, t
   assert.equal(card(t).kind, 'printing');
 });
 
+test('waiting for a person with a waiting_label that is not a string and no at_the_printer: the stage_label in place of the missing sentence', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, report(60, { stage: 'waiting_for_person', stage_label: 'The printer is waiting for someone', waiting_label: 42, at_the_printer: undefined }));
+  const c = card(t);
+  assert.equal(c.kind, 'waiting');
+  assert.equal(c.waiting.what, 'The printer is waiting for someone.');
+  assert.equal(c.waiting.todo, null);
+});
+
+test('a negative remaining_min is not a time: no time left and no expected finish', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, report(57, { remaining_min: -5 }));
+  const labels = card(t).cells.map(([, label]) => label);
+  assert.ok(!labels.includes('time left'));
+  assert.ok(!labels.includes('expected finish'));
+});
+
+test('a report naming another job is never shown as the followed delivery job\'s, from its stream or asked', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, report(57, { percent: 30 }));
+  await feed(t, { ...report(58, { percent: 90 }), job: 'jffffffff' });
+  assert.equal(card(t).pct, '30%');
+  await feed(t, { ...doneReport(141), job: 'jffffffff' });
+  assert.notEqual(card(t), null, 'another job\'s end does not end this one');
+});
+
+test('Send does nothing while the page follows a delivery job of its own, even when the status shows the printer free', async () => {
+  const t = await setUp();
+  t.server.setDelivery(ID, report(57), { slice: SLICE });
+  t.printing.follow({ ...ACCEPTED, progress: report(57) }, { slice: SLICE });
+  await t.clock.advance(0);
+  assert.ok(t.printing.live());
+  const before = t.server.made('POST', '/api/printer/deliveries').length;
+  assert.equal((await t.sending.send()).ok, false);
+  assert.equal(t.server.made('POST', '/api/printer/deliveries').length, before);
+});
+
 test('failed: the card says so in printer delivery\'s sentences, the track red where it stopped, the layer reached; Send comes back for the same sliced plate, its keeping moved', async () => {
   const t = await setUp();
   await sent(t);
@@ -552,6 +592,8 @@ test('Stop following in the printer details is for the sender of the print only,
   assert.equal(stopFollowingOf(file('printer-printing-yours.json').printer), null);
   assert.equal(stopFollowingOf(file('printer-free.json').printer), null);
   assert.equal(stopFollowingOf(null), null);
+  assert.equal(stopFollowingOf({ ...quiet, current: { ...quiet.current, sender: { name: 'Alex Chen', you: false } } }), null,
+    'another user\'s print is withheld even when its delivery job is named');
 });
 
 test('Stop following confirmed: the card goes, the notification, the keeping moved, the status asked', async () => {
@@ -629,6 +671,63 @@ test('Stop following refused by the rate limit: its sentence on the card, the li
   assert.equal(card(t).stop.disabled, false);
 });
 
+test('Stop following pressed again during a rate limit\'s wait, from the card or the printer details, sends nothing; the details\' link is off for the wait', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, report(58, { stale: true, stale_age_s: 41 }));
+  t.server.refuse('stop_following', 'delivery.rate_limited', { retryAfter: 30 });
+  await t.printing.stopFollowing();
+  assert.equal(t.printing.stopState(ID).off, true);
+  assert.equal((await t.printing.stopFollowing()).ok, false);
+  assert.equal((await t.printing.stopFollowing(ID)).ok, false);
+  assert.equal(t.server.made('POST', `/api/printer/deliveries/${ID}/stop-following`).length, 1, 'one request in the wait');
+  await t.clock.advance(30_000);
+  assert.equal(t.printing.stopState(ID), null, 'the wait over, the link is on and says nothing');
+  assert.equal((await t.printing.stopFollowing(ID)).ok, true);
+  assert.equal(t.server.made('POST', `/api/printer/deliveries/${ID}/stop-following`).length, 2);
+});
+
+test('Stop following from the printer details refused by the rate limit, for a delivery job the page does not follow: its sentence where the link is, the link off for the wait, nothing sent meanwhile', async () => {
+  const t = await setUp();
+  t.server.setDelivery(ID, report(58, { stale: true, stale_age_s: 41 }), { slice: 'otherslice' });
+  t.server.refuse('stop_following', 'delivery.rate_limited', { retryAfter: 30 });
+  const outcome = await t.printing.stopFollowing(ID);
+  assert.equal(outcome.ok, false);
+  const s = t.printing.stopState(ID);
+  assert.equal(s.off, true);
+  assert.equal(typeof s.what, 'string');
+  assert.ok(s.what.length > 0);
+  assert.equal((await t.printing.stopFollowing(ID)).ok, false);
+  assert.equal(t.server.made('POST', `/api/printer/deliveries/${ID}/stop-following`).length, 1, 'one request in the wait');
+  assert.equal(t.printing.stopState('another'), null, 'the wait is shown for its delivery job only');
+  await t.clock.advance(30_000);
+  assert.equal(t.printing.stopState(ID), null);
+  assert.equal((await t.printing.stopFollowing(ID)).ok, true);
+});
+
+test('Stop following from the printer details refused otherwise, for a delivery job the page does not follow: the table\'s refusals ask the status and say nothing; any other refusal is its sentence where the link is', async () => {
+  for (const code of ['delivery.still_reporting', 'delivery.start_not_shown_yet', 'delivery.not_started', 'delivery.already_finished', 'front.delivery_unknown']) {
+    const t = await setUp();
+    t.server.setDelivery(ID, report(58, { stale: true, stale_age_s: 41 }), { slice: 'otherslice' });
+    t.server.refuse('stop_following', code);
+    const asked = t.server.made('GET', '/api/printer').length;
+    assert.equal((await t.printing.stopFollowing(ID)).ok, false, code);
+    await t.clock.advance(0);
+    assert.ok(t.server.made('GET', '/api/printer').length > asked, code);
+    assert.equal(t.printing.stopState(ID), null, code);
+    assert.equal(t.panel.notices.length, 0, code);
+  }
+  const t = await setUp();
+  t.server.setDelivery(ID, report(58, { stale: true, stale_age_s: 41 }), { slice: 'otherslice' });
+  t.server.refuse('stop_following', 'front.bad_request');
+  assert.equal((await t.printing.stopFollowing(ID)).ok, false);
+  const s = t.printing.stopState(ID);
+  assert.equal(s.off, false);
+  assert.equal(s.what, errorReport('front.bad_request').message);
+  assert.equal((await t.printing.stopFollowing(ID)).ok, true);
+  assert.equal(t.printing.stopState(ID), null, 'a later answer takes the sentence away');
+});
+
 test('a print the relay gave up after a day without word: the card goes, the report\'s sentences, never shown as a failed print', async () => {
   const t = await setUp();
   await sent(t);
@@ -655,6 +754,12 @@ test('find: the user\'s live delivery job of the plate\'s slice job, or its last
   t.server.setMine(mine);
   t.printing.forget();
   assert.equal(await t.printing.find('8d41e7a0'), null, 'its sliced file no longer kept');
+  t.server.setMine({ ...mine, last_print: { ...mine.last_print, progress: { ...mine.last_print.progress, sliced_file_kept: { ...KEPT, expires_in_s: 0 } } } });
+  t.printing.forget();
+  assert.equal(await t.printing.find('8d41e7a0'), null, 'its sliced file kept for no second more');
+  t.server.setMine({ ...mine, live: { ...mine.live, progress: { ...mine.live.progress, job: 'jffffffff' } } });
+  t.printing.forget();
+  assert.equal(await t.printing.find('5e2b8c19'), null, 'a live report naming another job');
   t.printing.forget();
   assert.equal(await t.printing.find('aaaaaaaa'), null);
   t.server.script('GET', '/api/printer/mine', steps.report(errorReport('front.no_such_request'), { status: 404 }));
