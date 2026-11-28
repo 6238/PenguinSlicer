@@ -1,0 +1,230 @@
+// The fake front server's printer requests (contracts/wizard-front-server.md, "The printer, from
+// phase 5"), answered from the contract's example files and a small model of the relay, so that
+// a test of the page meets the answers the real front server gives. The Python fake
+// (tests_browser/fake_front_server.py) answers alike: both read the table of codes in
+// printer-codes.json and are checked against the same cases, printer-cases.json.
+//
+// The model: the printer's status is what the test sets (`setPrinter`), but for a pairing and an
+// unpairing, which set it as the real one would; the user's own delivery jobs (`setMine`) are what
+// the test sets; each delivery job known to the fake has its latest report (`setDelivery`,
+// `feedDelivery`), from which its report, its stream, a cancel and a stop-following are answered
+// by the contract's rules; a send is accepted or refused by the printer's status, in the order of
+// the contract's table. A test makes any code of the contract's table the answer to the next
+// request of a kind (`refuse`), and restarts the front server (`restart`).
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+export const PRINTER_CODES = JSON.parse(readFileSync(join(HERE, 'printer-codes.json'), 'utf8'));
+
+const FINAL = new Set(['done', 'failed', 'cancelled']);
+const NOT_STARTED = new Set(['waiting_for_daemon', 'waiting_for_printer', 'waiting_for_earlier_print', 'downloading', 'uploading']);
+// The print's figures, which a report read from its record after a restart leaves out until the
+// daemon's next sync (the contract's "What a restart of the front server does").
+export const PRINT_FIGURES = ['percent', 'layer', 'total_layers', 'remaining_min', 'expected_s', 'fraction'];
+// The code the daemon of the example files offers (printer-pairing-request.json, read).
+export const OFFERED_CODE = 'B6MQDN77';
+
+// The kind of a printer request, by its method and route, as printer-codes.json names them; null
+// for a route that is not a printer request.
+export function printerKind(method, route) {
+  if (route === '/api/printer') return method === 'GET' ? 'status' : null;
+  if (route === '/api/printer/mine') return method === 'GET' ? 'mine' : null;
+  if (route === '/api/printer/pairing') return { POST: 'pair', DELETE: 'unpair' }[method] ?? null;
+  if (route === '/api/printer/deliveries') return method === 'POST' ? 'send' : null;
+  const m = /^\/api\/printer\/deliveries\/[\w-]+(\/events|\/cancel|\/stop-following)?$/.exec(route);
+  if (!m) return null;
+  if (!m[1]) return method === 'GET' ? 'delivery' : null;
+  if (m[1] === '/events') return method === 'GET' ? 'events' : null;
+  return method === 'POST' ? { '/cancel': 'cancel', '/stop-following': 'stop_following' }[m[1]] : null;
+}
+
+// A pairing code as printer delivery reads it: spaces and hyphens dropped, small letters as
+// capitals, O as 0, I and L as 1.
+export function readCode(code) {
+  return code.replace(/[\s-]/g, '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1');
+}
+
+// The refusal of `code` to a request of `kind`: [status, body, headers]. The example file the
+// contract gives for that code and kind, else an error report with the fake's own sentences.
+export function printerRefusal(kind, code, { retryAfter, example, errorReport }) {
+  const known = PRINTER_CODES.codes[code];
+  if (!known) throw new Error(`${code} is not a code of the printer requests`);
+  const entry = PRINTER_CODES.examples.find((e) => e.code === code && e.kinds.includes(kind));
+  const body = entry ? example(`wizard-front/${entry.file}`)
+    : errorReport(code, { retryable: known.retryable, ...(known.action ? { action: known.action } : {}) });
+  const wait = retryAfter ?? entry?.retry_after ?? (code === 'delivery.rate_limited' ? 30 : undefined);
+  return [known.status, body, wait === undefined ? {} : { 'Retry-After': String(wait) }];
+}
+
+// The relay's model behind the fake's printer requests.
+export class FakePrinter {
+  constructor({ example, errorReport }) {
+    this.example = example;
+    this.errorReport = errorReport;
+    this.printer = example('wizard-front/printer-no-printer.json');   // the body GET /api/printer answers
+    this.mine = example('wizard-front/printer-mine-nothing.json');
+    this.deliveries = new Map();          // id: {report, slice, sentAt}
+    this.refusals = [];                   // [{kind, code, retryAfter}], each met once
+    this.offered = new Set([OFFERED_CODE]);
+    this.pairedCode = null;
+    this.accepted = 0;
+  }
+
+  refusal(kind, code, retryAfter) {
+    return printerRefusal(kind, code, { retryAfter, example: this.example, errorReport: this.errorReport });
+  }
+
+  live() {
+    return [...this.deliveries.entries()].find(([, d]) => !FINAL.has(d.report.state)) ?? null;
+  }
+
+  // The answer to a printer request: ['answer', status, body, headers], or ['stream', id] for a
+  // delivery job's stream to open, or null for a route that is not a printer request.
+  answer(method, path, headers, body) {
+    const [route, query = ''] = path.split('?');
+    const kind = printerKind(method, route);
+    if (!kind) return null;
+    const ok = (status, content) => ['answer', status, content, {}];
+    const refuse = (code, retryAfter) => ['answer', ...this.refusal(kind, code, retryAfter)];
+    if (!headers['x-penguinslicer-group'] && !(method === 'GET' && new URLSearchParams(query).get('group'))) {
+      return refuse('front.group_not_allowed');
+    }
+    const at = this.refusals.findIndex((r) => r.kind === kind);
+    if (at >= 0) {
+      const [r] = this.refusals.splice(at, 1);
+      return refuse(r.code, r.retryAfter);
+    }
+    const id = /^\/api\/printer\/deliveries\/([\w-]+)/.exec(route)?.[1];
+    const delivery = id ? this.deliveries.get(id) : null;
+    if (id && !delivery) return refuse('front.delivery_unknown');
+    switch (kind) {
+      case 'status': return ok(200, this.printer);
+      case 'mine': return ok(200, this.mine);
+      case 'pair': return this.pair(parse(body), ok, refuse);
+      case 'unpair':
+        if (this.live()) return refuse('delivery.unpair_while_printing');
+        this.printer = this.example('wizard-front/printer-no-printer.json');
+        this.pairedCode = null;
+        return ok(200, this.example('wizard-front/printer-unpaired.json'));
+      case 'send': return this.send(parse(body), ok, refuse);
+      case 'delivery': return ok(200, { progress: delivery.report });
+      case 'events': return ['stream', id];
+      case 'cancel': return this.cancel(id, delivery, ok, refuse);
+      case 'stop_following': return this.stopFollowing(id, delivery, ok, refuse);
+      default: return null;
+    }
+  }
+
+  pair(body, ok, refuse) {
+    if (!isObject(body) || typeof body.code !== 'string') return refuse('front.bad_request');
+    const code = readCode(body.code);
+    if (code === this.pairedCode && this.printer.printer.pairing === 'awaiting_daemon') return ok(201, this.printer);
+    if (!this.offered.has(code)) return refuse('delivery.pairing_code_unknown');
+    if (this.printer.printer.state !== 'no_printer') return refuse('delivery.already_paired');
+    this.offered.delete(code);
+    this.pairedCode = code;
+    this.printer = this.example('wizard-front/printer-paired.json');
+    return ok(201, this.printer);
+  }
+
+  send(body, ok, refuse) {
+    if (!isObject(body) || typeof body.slice !== 'string') return refuse('front.bad_request');
+    const live = this.live();
+    if (live && live[1].slice === body.slice) return ok(202, { delivery: this.object(live[0], live[1]) });
+    const { state, pairing } = this.printer.printer;
+    const byState = {
+      no_printer: 'delivery.not_paired',
+      not_heard_from: pairing === 'awaiting_daemon' ? 'delivery.daemon_never_reported' : 'delivery.no_printer_status',
+      offline: 'delivery.daemon_silent',
+      unreachable: 'delivery.printer_unreachable',
+      not_understood: 'delivery.printer_state_unrecognised',
+      sending: 'delivery.printer_busy',
+      starting: 'delivery.printer_busy',
+      heating: 'delivery.printer_busy',
+      printing: 'delivery.printer_busy',
+      waiting_for_person: 'delivery.printer_paused',
+    };
+    if (byState[state]) return refuse(byState[state]);
+    if (live) return refuse('delivery.job_in_flight');
+    const accepted = this.example('wizard-front/printer-send-accepted.json');
+    this.accepted += 1;
+    const id = this.accepted === 1 && !this.deliveries.has(accepted.delivery.id) ? accepted.delivery.id
+      : `j${(0x10000000 + this.accepted).toString(16).slice(-8)}`;
+    const report = { ...accepted.delivery.progress, job: id };
+    this.deliveries.set(id, { report, slice: body.slice, sentAt: accepted.delivery.sent_at });
+    return ok(202, { delivery: this.object(id, this.deliveries.get(id)) });
+  }
+
+  // The delivery job object of a known delivery job.
+  object(id, d) {
+    return { id, slice: d.slice, sent_at: d.sentAt, ended_at: FINAL.has(d.report.state) ? d.endedAt ?? d.sentAt : null, progress: d.report };
+  }
+
+  cancel(id, delivery, ok, refuse) {
+    const { report } = delivery;
+    if (report.state === 'cancelled') return ok(200, { progress: report });
+    if (FINAL.has(report.state)) return refuse('delivery.already_finished');
+    if (report.state === 'queued') {
+      const final = {
+        job: id, state: 'cancelled', stage: report.stage, stage_label: report.stage_label, elapsed_s: report.elapsed_s,
+        sequence: report.sequence + 1, file: report.file, sliced_file_kept: keptOf(delivery),
+      };
+      this.feed(id, final);
+      return ok(200, { progress: final });
+    }
+    if (NOT_STARTED.has(report.stage)) {
+      if (!report.cancel_requested) this.feed(id, { ...report, cancel_requested: true, sequence: report.sequence + 1 });
+      return ok(202, { progress: delivery.report });
+    }
+    return refuse('delivery.cancel_too_late');
+  }
+
+  stopFollowing(id, delivery, ok, refuse) {
+    const { report } = delivery;
+    if (report.state === 'failed' && report.error && report.error.code === 'delivery.outcome_unknown') return ok(200, { progress: report });
+    if (FINAL.has(report.state)) return refuse('delivery.already_finished');
+    if (report.state === 'queued' || NOT_STARTED.has(report.stage)) return refuse('delivery.not_started');
+    if (!report.stale) return refuse(report.stage === 'printing' || report.stage === 'waiting_for_person' ? 'delivery.still_reporting' : 'delivery.start_not_shown_yet');
+    const outcome = this.example('wizard-front/printer-stop-following.json').progress.error;
+    const { stale, stale_age_s: age, cancel_requested: c, fraction, expected_s: e, ...rest } = report;
+    const final = { ...rest, state: 'failed', sequence: report.sequence + 1, error: outcome, sliced_file_kept: keptOf(delivery) };
+    this.feed(id, final);
+    return ok(200, { progress: final });
+  }
+
+  // A delivery job's new latest report, told to `onReport` (the fake's open streams).
+  feed(id, report) {
+    const d = this.deliveries.get(id);
+    d.report = report;
+    if (this.onReport) this.onReport(id, report);
+  }
+
+  // A restart of the front server: each delivery job's report is read from its record, its
+  // sequence the record's (lower than one a page may have seen), its print's figures left out.
+  restart(sequence) {
+    for (const d of this.deliveries.values()) {
+      const report = { ...d.report, sequence };
+      for (const field of PRINT_FIGURES) delete report[field];
+      d.report = report;
+    }
+  }
+}
+
+function keptOf(delivery) {
+  return delivery.slice ? { slice: delivery.slice, expires_at: '2026-11-28T22:00:00Z', expires_in_s: 7200 } : null;
+}
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function parse(body) {
+  if (body === undefined || body === null) return null;
+  try {
+    return JSON.parse(typeof body === 'string' ? body : new TextDecoder().decode(body));
+  } catch {
+    return null;
+  }
+}
