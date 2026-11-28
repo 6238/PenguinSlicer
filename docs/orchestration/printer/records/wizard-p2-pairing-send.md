@@ -267,8 +267,9 @@ Decided while fixing the third review of pull request #63:
   test that tells the two apart would test a value nothing reads.
 - **Fourth review of pull request #63, merged without a further review.** Both blocking findings
   were real and were gaps in the tests, not in the code. The plate-clear line hidden during
-  "Sending…" (decision 35): a browser test holds `GET /api/printer` with a Playwright route after
-  Send, checks the line gone beside "Sending…", then lets the status answer free and checks the
+  "Sending…" (decision 35): a browser test holds `GET /api/printer` after Send with a new gate of
+  the Python fake, `hold_printer_status()` (a Playwright route tried first raced with its own
+  `unroute` in the full suite, "Route is already handled"), checks the line gone beside "Sending…", then lets the status answer free and checks the
   line and Send back; with `&& !s.sent` removed it failed on the line's count, 1 for 0. The
   pairing field emptied after a `201`: the browser test of a successful pairing now unpairs in the
   same page and checks `#pp-code` empty with Pair off; with `code.value = ''` removed it failed on
