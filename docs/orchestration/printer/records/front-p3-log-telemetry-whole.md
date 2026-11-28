@@ -308,6 +308,11 @@ At the end of the fourth round (decision 18), Sat 2026-11-28, Pacific time, the 
 1,583 passed each time, in 16.56 s (seed 2471318176) and 14.28 s (seed 3213101159), then,
 with `origin/main` merged (already up to date), 12.14 s (seed 579996985).
 
+At the end of the fifth round (decision 19), Sat 2026-11-28, Pacific time, the same way:
+1,589 passed each time, in 13.89 s (seed 3128050709) and 12.88 s (seed 2449034523), then,
+with `origin/main` merged (already up to date), 15.43 s (seed 1906323908). Branch coverage
+(`make -C front coverage`): 100% of 3,348 statements and 852 branches.
+
 ## For the owner to look at
 
 - The fast suite, in random order and with coverage: `make -C front test`,
