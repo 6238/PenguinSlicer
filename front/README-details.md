@@ -1583,7 +1583,11 @@ clock):
 ### Tests
 
 All on a fake clock; none waits. Built: `tests/test_two_hours.py`, with the phase 2 tests
-below and the records the sweep deletes besides.
+below and the records the sweep deletes besides; `tests/test_keeping.py` (the phase 5 rule
+in the details, a request, the sweep and the sliced files the relay reads),
+`tests/test_following.py` (a record stored before its following began, while a print uses
+it) and `tests/test_printer_send.py` (the send's checks and storing afresh), with every
+phase 5 test below but the R2 form's check of the new upload time, which is phase 3's.
 
 - A sliced file one second under two hours after its slice ended is served; at two hours,
   never printed, it is refused `410` `front.sliced_file_expired`, deleted, and asking about

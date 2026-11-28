@@ -254,6 +254,29 @@ def test_a_record_the_sweep_expired_while_its_sha256_was_read_is_never_turned_ba
     assert "sha256" not in sliced.read(bucket, USER, JOB, Lines())
 
 
+def test_a_lost_sliced_file_is_unknown(client, relay, bucket, clock):
+    write_record(bucket, sliced.record_name(USER, JOB), sliced.KIND, {
+        "slice": JOB, "group": GROUP, "state": "lost", "lost_at": ENDED_AT,
+        "slice_ended_at": ENDED_AT})
+    status, body = refused(client, relay)
+    assert (status, body["code"]) == (404, "front.slice_unknown")
+
+
+def test_a_state_bucket_failing_after_the_first_read_is_503(client, relay, bucket):
+    write_stored(bucket)
+    real_get, reads = bucket.get, []
+
+    def second_fails(name):
+        reads.append(name)
+        if len(reads) > 1:
+            raise sliced.BucketUnavailable("the second read, by the test")
+        return real_get(name)
+
+    bucket.get = second_fails
+    status, body = refused(client, relay)
+    assert (status, body["code"]) == (503, "front.state_bucket_unreachable")
+
+
 @pytest.mark.parametrize("submitted", [False, True])
 def test_a_slice_service_that_does_not_answer_never_reaches_a_sends_answer(
         tmp_path, clock, log, bucket, submitted):
