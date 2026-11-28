@@ -739,6 +739,34 @@ def test_orcas_reason_for_a_general_failure_is_read_from_its_debug_log(tmp_path)
     assert slicer.LOG_WARNING_RE.search(fake_orca.LOG_WARNING.format(name="Block #1"))     # the stand-in's line
 
 
+def test_a_setting_orca_refuses_before_slicing_names_the_changed_settings(tmp_path):
+    """Protects: a setting the table of settings accepts and the pinned Orca refuses before it
+    slices (a 9 mm first layer on the 0.6 mm nozzle) ends with return code -51, the general
+    error_string in result.json and Orca's own reason only in its debug log
+    (slicer.LOG_VALIDATE_RE); through the HTTP interface the report is `slice.bad_overrides`,
+    naming the changed setting, with Orca's reason in the detail. If this fails after an
+    upgrade, look at the new Orca's orca.log and fix LOG_VALIDATE_RE and tests/fake_orca.py's
+    VALIDATE, SETTINGS_GENERAL and SETTINGS_REASON together."""
+    import fake_orca
+    from penguin_slice import slicer
+    box = box_stl(20, 20, 30)
+    configuration = phase_2({"box": ("Box", box)}, [{"ref": "box", "orientation": "+z", "angle": 0, "x": 150.0,
+                                                      "y": 150.0}])
+    configuration["overrides"] = {"initial_layer_print_height": "9"}
+    _stages, report, data, _summary = through_the_http_interface(tmp_path / "work", configuration, [box])
+    print(f"\n[orca] a refused setting: {json.dumps(report)}")
+    error = report["error"]
+    assert (report["state"], error["code"], error["action"]) == ("failed", "slice.bad_overrides", "choose_profiles")
+    assert error["message"] == ("The slicer cannot use these print settings together on this printer. This plate "
+                                "changes First layer height from the profile.")
+    assert error["detail"].startswith("orca code -51\n")
+    assert f"orca error_string: {fake_orca.SETTINGS_GENERAL}" in error["detail"]
+    assert f"orca validate error: {fake_orca.SETTINGS_REASON}" in error["detail"], \
+        "the debug log's format changed: fix slicer.LOG_VALIDATE_RE and tests/fake_orca.py's VALIDATE"
+    assert slicer.LOG_VALIDATE_RE.search(fake_orca.VALIDATE.format(fake_orca.SETTINGS_REASON))
+    assert data is None
+
+
 def mushroom_stl():
     """A 20 x 20 x 5 mm cap on a stem 3 mm across and 30 mm tall: it slices alone, and the
     pinned Orca warns of a floating cantilever while doing so."""

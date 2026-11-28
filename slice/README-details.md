@@ -1014,6 +1014,18 @@ without one leaves it out, and
 what the code produces), and the upstream check `test_orcas_empty_layer_sentence_is_pinned`,
 which pins the wording with supports off and on.
 
+A setting Orca refuses before it slices, one the table of settings accepts (the table
+gives `initial_layer_print_height` a least value and no greatest, so a 9 mm first layer
+passes it), makes Orca return -51 with the general `error_string` "There are some incorrect
+slicing parameters in the 3mf. Please verify the slicing of all plates in Orca Slicer before
+uploading."; its reason is on stdout and in its debug log, "got error when validate: Layer
+height cannot exceed nozzle diameter." (`slicer.LOG_VALIDATE_RE`,
+`slicer.orca_log_validate_error`). The slice service answers `slice.bad_overrides` with its
+own sentence naming the settings the plate changes (see [Error codes](#error-codes)); the
+upstream check `test_a_setting_orca_refuses_before_slicing_names_the_changed_settings` pins
+the code and the log's line, and `tests/test_errors.py` `TestSettingsOrcaRefuses` the report
+from the fake Orca's `refuse_settings`.
+
 For a
 plate with nothing to slice Orca returns -100 with only the general `error_string`, and
 says why on stdout: "No layers were detected. You might want to repair your STL file(s) or
@@ -2145,7 +2157,7 @@ sentence, remedy, action, retryable flag and evidence its report must carry.
 | `slice.too_many_parts` | checking | The instances use more than `MAX_PARTS` different parts. |
 | `slice.unknown_printer` | checking | The printer is not in the catalog. |
 | `slice.profiles_not_offered` | checking | The filament or process is not in the catalog, does not fit the printer, or is not the default set's. |
-| `slice.bad_overrides` | checking | `overrides` is not an object, or names a setting the table of settings does not hold (programmatic, not offered, a filament or printer setting, a misspelling), or gives a value that does not fit its entry (see [Settings a plate configuration may replace](#settings-a-plate-configuration-may-replace)); the sentence names the first, the detail every one. |
+| `slice.bad_overrides` | checking | `overrides` is not an object, or names a setting the table of settings does not hold (programmatic, not offered, a filament or printer setting, a misspelling), or gives a value that does not fit its entry (see [Settings a plate configuration may replace](#settings-a-plate-configuration-may-replace)); the sentence names the first, the detail every one. Also Orca's return code -51, settings the table accepts that Orca refuses before it slices (a first layer higher than the nozzle is wide, for one): "The slicer cannot use these print settings together on this printer.", then "This plate changes First layer height and Sparse infill density from the profile." naming by their labels the settings whose values differ from the process profile's (at most `plate_configuration.CHANGED_SETTINGS_NAMED`, 5, *proposed*, then "and N more"), with the remedy "Put that setting back to the profile's value, and slice again." (or "one of those settings"; with none changed, "Choose other print settings, and slice again."); `action` `choose_profiles`, so the wizard offers Back to Settings. Orca's own reason, which its debug log alone holds ("got error when validate: Layer height cannot exceed nozzle diameter.", `slicer.LOG_VALIDATE_RE`), goes into the detail ("orca validate error: ...") and the log's `orca_reason`, never into the sentence: the contract lets Orca's words reach a user on the two failures about a gap only. |
 | `slice.profile_unreadable` | checking | A profile file of the server's own (the catalog, a printer or process profile) is missing or not a profile; or its table of settings is ("The slicer could not read its table of settings.", HTTP 500 at `GET /settings-table`). |
 | `slice.part_missing` | checking | Parts the plate configuration names are not in the part store under the request's user key, their `sha256` and their `units` (HTTP 422): one report lists every one in `where.missing_parts` (`key`, `sha256`, `units`, in the order of `parts`), with `action` `refresh_parts`, the remedy "Add the parts again and slice again." and the hashes and units in the detail. Also, without `missing_parts`: an instance names a part the plate configuration does not list; or a part's file goes away after the checks, before the plate is written. |
 | `slice.bad_units` | checking | An upload whose `units` is missing or is neither `mm` nor `in` (HTTP 400). |

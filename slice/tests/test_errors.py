@@ -546,6 +546,63 @@ def test_a_gap_failure_without_orcas_sentence_leaves_it_out(code):
     assert "orca_sentence" not in error_report(slicer.SliceError("A sentence.", "detail", error_code=code))
 
 
+class TestSettingsOrcaRefuses:
+    """Orca's -51: a setting the table of settings accepts but Orca refuses before it slices
+    (a first layer of 9 mm on a 0.4 mm nozzle: "Layer height cannot exceed nozzle diameter.").
+    It is a refused setting, as `slice.bad_overrides` is, so the wizard sends the user back to
+    Settings, with the slice service's own sentence naming the settings this plate changes from
+    its process profile; Orca's own reason goes to the detail and the log only, since the
+    contract lets Orca's words reach a user on the two failures about a gap alone."""
+
+    def refused(self, scene, overrides):
+        install_fake_orca(scene.tmp, scene.monkeypatch, "refuse_settings")
+        with pytest.raises(slicer.SliceError) as caught:
+            scene.slice(plate_configuration(overrides=overrides))
+        return caught.value, error_report(caught.value)
+
+    def test_the_settings_changed_from_the_profile_are_named_and_the_action_is_back_to_settings(
+            self, tmp_path, monkeypatch):
+        # wall_loops "2" is the default process's own value, so it is no change and not named.
+        exc, report = self.refused(Scene(tmp_path, monkeypatch), {"initial_layer_print_height": "9",
+                                                                    "sparse_infill_density": "40%", "wall_loops": "2"})
+        assert report["code"] == "slice.bad_overrides"
+        assert report["message"] == ("The slicer cannot use these print settings together on this printer. This "
+                                     "plate changes First layer height and Sparse infill density from the profile.")
+        assert report["remedy"] == "Put one of those settings back to the profile's value, and slice again."
+        assert (report["action"], report["retryable"], report["where"]["stage"]) == ("choose_profiles", False,
+                                                                                     "checking")
+        assert "orca code -51" in report["detail"]
+        assert "orca validate error: Layer height cannot exceed nozzle diameter." in report["detail"]
+        assert "Layer height cannot exceed nozzle diameter." in exc.reason      # the log's orca_reason
+        assert "nozzle" not in report["message"] + report["remedy"] and "orca_sentence" not in report
+
+    def test_no_setting_changed_says_so_and_asks_for_other_settings(self, tmp_path, monkeypatch):
+        _exc, report = self.refused(Scene(tmp_path, monkeypatch), {"wall_loops": "2"})
+        assert report["message"] == "The slicer cannot use these print settings together on this printer."
+        assert report["remedy"] == "Choose other print settings, and slice again."
+        assert report["action"] == "choose_profiles"
+
+    def test_many_changed_settings_are_named_up_to_five(self, tmp_path, monkeypatch):
+        overrides = {"initial_layer_print_height": "9", "sparse_infill_density": "40%", "wall_loops": "3",
+                     "enable_support": "1", "brim_type": "no_brim", "layer_height": "0.2", "top_shell_layers": "7"}
+        _exc, report = self.refused(Scene(tmp_path, monkeypatch), overrides)
+        assert report["message"].endswith("This plate changes First layer height, Sparse infill density, Wall loops, "
+                                          "Enable support, Brim type and 2 more from the profile.")
+
+    def test_one_changed_setting_is_named_alone(self, tmp_path, monkeypatch):
+        _exc, report = self.refused(Scene(tmp_path, monkeypatch), {"initial_layer_print_height": "9"})
+        assert report["message"].endswith("This plate changes First layer height from the profile.")
+        assert report["remedy"] == "Put that setting back to the profile's value, and slice again."
+
+    def test_without_a_reason_in_the_debug_log_the_detail_has_orcas_general_words(self, tmp_path, monkeypatch):
+        scene = Scene(tmp_path, monkeypatch)
+        real = slicer.orca_log_validate_error
+        monkeypatch.setattr(slicer, "orca_log_validate_error", lambda output_dir: None)
+        _exc, report = self.refused(scene, {"initial_layer_print_height": "9"})
+        assert real is not None and "orca validate error" not in report["detail"]
+        assert "incorrect slicing parameters" in report["detail"] and report["code"] == "slice.bad_overrides"
+
+
 class TestRestsOnAnEdge:
     """Orca's general failure is explained by the slice service when an instance touches the
     plate along an edge or at a point only: the pinned Orca refuses such an instance ("One

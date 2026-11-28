@@ -117,6 +117,11 @@ LOG_WARNING_RE = re.compile(r"cli_status_callback: percent=-?\d+, warning_step=\
 # have no space but the one before "#"). tests_orca pins this format.
 LOG_CONFLICT_RE = re.compile(r"gcode path conflicts found between (\S+ #\d+) and (\S+ #\d+)\s*$")
 MAX_LOG_CONFLICTS = 5               # pairs kept from it for a failure's detail
+# Orca's debug log line for settings it refuses before slicing (return code -51), as the
+# pinned Orca writes it: "got error when validate: Layer height cannot exceed nozzle
+# diameter." result.json then holds only the general "There are some incorrect slicing
+# parameters in the 3mf. ...". tests_orca pins this format.
+LOG_VALIDATE_RE = re.compile(r"got error when validate: (.+?)\s*$")
 MAX_LOG_BYTES = 64 * 1024 * 1024    # the debug log read, at most
 MAX_LOG_WARNINGS = 5                # warnings kept from it for a failure's sentence
 # Warnings a sliced file's summary keeps: two for each instance the plate may hold
@@ -157,6 +162,10 @@ EMPTY_LAYERS_MESSAGE = ("{instance} has nothing to print between {low} and {high
                         "would start in mid-air.")
 EMPTY_LAYERS_NO_INSTANCE_MESSAGE = ("A part has nothing to print between {low} and {high} mm high, so the layers "
                                 "above would start in mid-air.")
+# Orca's -51: settings it refuses before it slices. plate_configuration names the settings the
+# plate changes; Orca's own reason ("Layer height cannot exceed nozzle diameter.") stays in the
+# detail and the log, since Orca's words reach a user on the two failures about a gap only.
+SETTINGS_REFUSED_MESSAGE = "The slicer cannot use these print settings together on this printer."
 
 # Orca's return codes for a plate it refused, observed with the pinned Orca and
 # --arrange 0: return code -> (error code, sentence). The only table of them. A part
@@ -167,6 +176,7 @@ ORCA_RETURN_CODES = {
     -101: ("slice.orca_too_close", "Two instances are too close together: the slicer found that their paths would "
                                    "meet."),
     -52: ("slice.crosses_edge", "A part crosses the edge of the plate."),
+    -51: ("slice.bad_overrides", SETTINGS_REFUSED_MESSAGE),
     -100: ("slice.orca_failed", SLICE_FAILED_MESSAGE),
     -50: ("slice.nothing_on_plate", "No part is fully on the plate."),
 }
@@ -998,6 +1008,13 @@ def orca_failure(run, output_dir, supports_on=None):
         _text, error_code, message = said[0]
         return SliceError(message, details, code, error_code=error_code, reason=reason, run=run)
     error_code, message = ORCA_RETURN_CODES.get(code, ("slice.orca_failed", SLICE_FAILED_MESSAGE))
+    if error_code == "slice.bad_overrides":
+        # Orca's own reason for refusing the settings is in its debug log only.
+        validate = orca_log_validate_error(output_dir)
+        if validate:
+            first, _, rest = details.partition("\n")
+            details = "\n".join([first, f"orca validate error: {validate}", rest])
+            reason = "\n".join([reason, validate]).strip()
     if error_code == "slice.orca_too_close":
         return _too_close(SliceError(message, details, code, error_code=error_code, reason=reason, run=run),
                           output_dir, supports_on)
@@ -1117,6 +1134,14 @@ def orca_log_conflicts(output_dir):
     pairs = (tuple(sorted(match.groups(), key=_natural))
              for match in map(LOG_CONFLICT_RE.search, _log_lines(output_dir)) if match)
     return _first_in_order(pairs, MAX_LOG_CONFLICTS, key=_pair_key)
+
+
+def orca_log_validate_error(output_dir):
+    """Orca's own reason for refusing the settings before it slices (return code -51), from
+    the first LOG_VALIDATE_RE line of its debug log, cut to MAX_WARNING_CHARS; None when the
+    log holds none. For the detail and the log only."""
+    match = next((m for m in map(LOG_VALIDATE_RE.search, _log_lines(output_dir)) if m), None)
+    return _warning_text(match.group(1)) if match else None
 
 
 def plate_warnings(output_dir):
