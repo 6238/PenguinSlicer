@@ -1013,7 +1013,7 @@ the answer.
 | `silent_at_least` | boolean or null | With `offline` only: `true` when the front server has no recorded time of the daemon's last sync (the daemon went silent before the front server started, and its offline time was never written), so that `silent_for_s` is a lower bound ("Not heard from for at least 3 minutes."); `false` when `silent_for_s` is exact. `null` in every other state |
 | `current` | object or null | The print going on now, below |
 | `last_print` | object or null | The group's last delivery job that has ended, below |
-| `daemon` | object or null | `{"version": "1.1.0", "outdated": false}`: the version the daemon sent with its last request, and whether it is older than the version printer delivery names as current. `null` while the relay has heard nothing from the daemon since the front server started, and with `no_printer` |
+| `daemon` | object or null | `{"version": "1.1.0", "outdated": false}`: the version the daemon sent with its last request (`"unknown"` when it sent none), and whether it is older than the version printer delivery names as current (always `true` with `"unknown"`). `null` while the relay has heard nothing from the daemon since the front server started, and with `no_printer` |
 
 **`state`.** The rules are tried in order; the first that holds decides.
 

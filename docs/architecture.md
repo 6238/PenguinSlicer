@@ -393,7 +393,8 @@ what went wrong, whether the service is the right size, and who is using it.
   wrong pairing code, a request for something that belongs to another user.
 - Every start of a container, with the version that started.
 - Every saved configuration found invalid, with the group and what is wrong.
-- A daemon's errors, which arrive as daemon telemetry with its requests.
+- A daemon's errors, which arrive as daemon telemetry, in a request of the daemon's own
+  beside its sync ([its design](../delivery/README.md#daemon-telemetry)).
 - Every failure in the browser, which the page reports to the front server: what
   failed, on which step, the page's version, the browser's name and version, whether 3D
   is drawn in software, and the hash of the part concerned. Never a part's bytes or
