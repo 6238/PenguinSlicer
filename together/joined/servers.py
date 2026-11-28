@@ -292,6 +292,11 @@ class FrontServer:
         self.previous.append(self.running)
         assert code == 0, f"the front server's stop ended with exit status {code}"
         assert self.running.events("stop"), "the front server's stop wrote no stop line"
+        # Everything it says is a line of its log: a raw traceback (as waitress printed when
+        # a progress stream ended after its loop had closed) is a fault of the stop.
+        raw = [line.text for line in self.running.lines
+               if line.json is None and "Traceback" in line.text]
+        assert not raw, f"the front server wrote a raw traceback: {raw[:3]}"
         return code
 
     def restart(self):

@@ -2189,7 +2189,11 @@ the stop's own bound `PENGUIN_FRONT_STOP_S` when that is shorter; past it the li
 `stop_storing_cut` (`bound_s`), and what was cut short is removed by a later sweep, as
 [Two hours](#two-hours-the-sweep-and-the-backstop) says), then stops the sweep and the
 once-a-minute line, and writes the `stop` line and what the log has gathered; it does not
-yet let downloads in progress finish. A stream that sees its following's end and the stop
+yet let downloads in progress finish. A progress stream whose answer ends after the web
+server's loop has closed its wake-up pipe makes waitress's wake-up fail with a bad file
+descriptor; once stopping, that writes the line `answer_after_stop` once (`why`), not
+waitress's raw traceback (`server.tolerate_closed_wakeup`; before the stop it is raised as
+before). The joined suite fails a stop whose output holds any raw traceback. A stream that sees its following's end and the stop
 together is closed `why` `stopping`. Tested in `tests/test_server.py`: a page's stream open
 over HTTP on the running server is closed `why` `stopping` before the `stop` line; and in
 `tests/test_streams.py`, a stream given both at once. That the sweep and the

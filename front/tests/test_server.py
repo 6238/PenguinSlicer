@@ -501,6 +501,32 @@ def test_a_body_larger_than_any_request_may_hold_is_refused_before_it_is_read(
         [(code, status, method, path)] * 2
 
 
+def test_an_answer_ending_after_the_web_server_closed_writes_one_line_not_a_traceback():
+    # A page's progress stream ended by the stop finishes its answer after the web server's
+    # loop has closed its wake-up pipe; waitress's own wake-up then fails with a bad file
+    # descriptor, which it would print as a raw traceback with no line of the log.
+    from front_helpers import Lines
+    from penguin_front.server import tolerate_closed_wakeup
+
+    server = waitress.create_server(lambda environ, start: [], host="127.0.0.1", port=0,
+                                    threads=1, ident="")
+    log, stopping = Lines(), threading.Event()
+    tolerate_closed_wakeup(server, log, stopping)
+    try:
+        server.pull_trigger()  # open: as before
+        server.trigger.close()
+        with pytest.raises(OSError):  # not stopping: a fault, raised as before
+            server.pull_trigger()
+        stopping.set()
+        server.pull_trigger()
+        server.pull_trigger()
+        assert [line["event"] for line in log.lines] == ["answer_after_stop"]
+        assert "Bad file descriptor" in log.lines[0]["why"]
+    finally:
+        server.close()
+        server.task_dispatcher.shutdown()
+
+
 def test_a_request_the_web_server_cannot_parse_keeps_its_own_refusal(tmp_path, clock):
     answers = []
 

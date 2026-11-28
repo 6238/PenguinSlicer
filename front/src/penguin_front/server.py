@@ -76,6 +76,8 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None):
                                     connection_limit=CONNECTION_LIMIT)
     server.channel_class = _channel_refusing_large_bodies(
         log, app.extensions[EXTENSION]["version"])
+    stopping = threading.Event()
+    tolerate_closed_wakeup(server, log, stopping)
     # Each following of a slice job runs on a thread of its own, counted among the
     # `threads`: while n slice jobs are followed, the web server serves with n fewer (at
     # least one), so the front server holds one set of threads to size and to watch.
@@ -102,6 +104,7 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None):
             # writing out of what it gathered always happen; a host that will not wait ends
             # the process outright.
             signals.ignore()
+            stopping.set()
             _end(follower, ctx, server, log, settings)
     return 0
 
@@ -147,6 +150,29 @@ def _end(follower, ctx, server, log, settings):
     server.task_dispatcher.shutdown()
     log.write("stop")
     log.stop()
+
+
+def tolerate_closed_wakeup(server, log, stopping):
+    """Once `stopping` is set, a failure of the web server's wake-up (its loop has closed the
+    pipe, as at a stop with a progress stream still ending its answer) writes the line
+    `answer_after_stop` once, with the failure, instead of waitress's raw traceback; before
+    the stop it is a fault and is raised as before."""
+    real = server.pull_trigger
+    told = []
+
+    def pull_trigger():
+        try:
+            real()
+        except OSError as exc:
+            if not stopping.is_set():
+                raise
+            if not told:
+                told.append(True)
+                log.write("answer_after_stop", why=f"{type(exc).__name__}: {exc}",
+                          detail="an answer ended after the web server had closed; the page "
+                                 "reconnects to the next start")
+
+    server.pull_trigger = pull_trigger
 
 
 def large_body_refusal(method, path, length):
