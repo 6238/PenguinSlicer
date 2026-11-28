@@ -411,7 +411,10 @@ sending, cancelling a send.
 A dropped **progress stream** (the connection on which the page follows a slice or a
 print as it happens) is treated differently at first: the page reopens it silently,
 because progress streams are closed routinely, by the hosts' time limits and at every
-restart of the front server. A page that is only following a slice or a print has no
+restart of the front server. It reopens one at once only when the stream brought news;
+a stream that closes having brought nothing the card does not already show is reopened
+after the same growing pauses as a failed request, so that a server that closes it straight
+away is not asked again dozens of times a second. A page that is only following a slice or a print has no
 other request waiting, so without a rule of its own it would show a frozen card that
 looks current. Two rules prevent that. A progress stream that cannot be reopened is
 treated as a failed request once 20 seconds have passed since the first failure to

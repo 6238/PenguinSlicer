@@ -731,8 +731,11 @@ by `createEventParser`. Reopening is that request's retrying, so failing to reop
 panel line at `RETRY_QUIET_S`, which is `STREAM_REOPEN_FAIL_S`; a stream silent for
 `STREAM_SILENT_S` is aborted and reopened with the request's `failingSince` set
 `RETRY_QUIET_S` back, so that the panel line shows from that moment and the 300 seconds count
-from 20 seconds before it. A stream that closes having carried no event at all is reopened
-after the waits of retrying rather than at once, so that a front server closing every stream
+from 20 seconds before it. A stream that closes is reopened at once only when it brought a
+progress report above the last one the page holds; one that closes having brought nothing new
+(no event at all, or only the `version` and the report the page already holds, as a following
+that has ended on the front server sends) is reopened after the waits of retrying, counted
+from the last stream that brought a new report, so that a front server closing every stream
 straight away is not asked again with no pause. The `version` event is told through
 `api.heard`. A `progress` event whose data is not a progress report is left aside. An answer to
 asking that holds no progress report is `wizard.bad_answer`. An opened stream is not counted
@@ -741,7 +744,9 @@ in `api.pending()`; a stream still being reopened is. Tests: `tests/following.te
 
 Tests (the fake front server closing, silencing and refusing streams at chosen moments): a
 stream closed mid-slice is reopened and the page shows the latest report at once; a repeated
-`sequence` is ignored; the close is never shown; failing to reopen for 19.9 s shows nothing
+`sequence` is ignored; the close is never shown; a stream that keeps closing after repeating the
+report the page holds is reopened after 1 s, then 2 s, and a new report starts the waits afresh;
+failing to reopen for 19.9 s shows nothing
 and 20 s shows the panel line; an open stream silent for 44.9 s shows nothing and 45 s counts
 as failed; comment lines every 15 s keep it alive indefinitely; a `version` event newer than
 the page's sets the reload going; `front.too_many_streams` falls back to asking.

@@ -176,6 +176,43 @@ test('a stream that closes before saying anything is reopened with the waits of 
   assert.equal(server.made('GET', EVENTS).length, 3);
 });
 
+test('a stream that keeps closing after repeating the report the page holds is reopened with the waits of retrying', async () => {
+  // A following that has ended on the front server sends the latest report and closes, every
+  // time: reopened at once, the page would ask again dozens of times a second.
+  const { clock, server, got, follow } = setUp();
+  server.script('GET', EVENTS, ...Array.from({ length: 8 }, () => steps.stream([events.version(), events.progress(report(17))], { end: true })));
+  follow('stream');
+  await clock.advance(0);
+  // the first stream brought a report new to the page: reopened at once
+  assert.equal(server.made('GET', EVENTS).length, 2);
+  await clock.advance(999);
+  assert.equal(server.made('GET', EVENTS).length, 2);
+  await clock.advance(1);
+  assert.equal(server.made('GET', EVENTS).length, 3);
+  await clock.advance(1_999);
+  assert.equal(server.made('GET', EVENTS).length, 3);
+  await clock.advance(1);
+  assert.equal(server.made('GET', EVENTS).length, 4);
+  assert.deepEqual(got.map((r) => r.sequence), [17]);
+});
+
+test('a stream that brings a new report after repeated closes is reopened at once again, the waits started afresh', async () => {
+  const { clock, server, got, follow } = setUp();
+  const same = () => steps.stream([events.version(), events.progress(report(17))], { end: true });
+  server.script('GET', EVENTS, same(), same(), same(), steps.stream([events.version(), events.progress(report(18))], { end: true }), same(), same());
+  follow('stream');
+  await clock.advance(0); // 1 (new), 2 at once (same)
+  await clock.advance(1_000); // 3 (same)
+  await clock.advance(2_000); // 4 (new: 18)
+  assert.equal(server.made('GET', EVENTS).length, 5);
+  assert.deepEqual(got.map((r) => r.sequence), [17, 18]);
+  // the fifth repeated 18: the waits begin again at their first
+  await clock.advance(999);
+  assert.equal(server.made('GET', EVENTS).length, 5);
+  await clock.advance(1);
+  assert.equal(server.made('GET', EVENTS).length, 6);
+});
+
 test('a fifth stream, refused, is followed by asking every POLL_S, and nothing of the refusal shows', async () => {
   const { clock, server, api, got, refused, follow } = setUp();
   server.script('GET', EVENTS, steps.report(errorReport('front.too_many_streams')));

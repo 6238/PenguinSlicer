@@ -13,9 +13,11 @@
 //   - a comment line arrives at least every fifteen seconds while there is nothing to report;
 //   - after a final report (done, failed, cancelled) the stream is ended;
 //   - a stream that closes, or is cut off, before a final report is reopened silently, at once,
-//     and then with the waits of retrying (a stream that closes having carried nothing is waited
-//     for as a failed attempt is, so that a front server closing every stream at once is not
-//     asked again and again with no pause);
+//     and then with the waits of retrying: at once when the stream brought a report new to the
+//     page, else after the waits, counted from the last stream that did (a stream that closes
+//     having brought nothing new, nothing at all or only the report the page holds, is waited for as a
+//     failed attempt is, so that a front server closing every stream at once is not asked again
+//     and again with no pause);
 //   - failing to reopen for STREAM_REOPEN_FAIL_S counts as a failed request (retrying's own 20 s:
 //     the panel line), and so does a stream open and carrying nothing, not even a comment, for
 //     STREAM_SILENT_S: it is closed and reopened, counted as failing for RETRY_QUIET_S already, so
@@ -97,11 +99,12 @@ export function followJob({ api, clock, path, mode = 'stream', onReport, onRefus
   }
 
   // Reads one opened stream to its end: 'final', 'closed' (closed or cut off before a final
-  // report), 'silent' (STREAM_SILENT_S with nothing) or 'stopped'; `said` is whether any event came.
+  // report), 'silent' (STREAM_SILENT_S with nothing) or 'stopped'; `fresh` is whether it brought a
+  // report above the last one delivered.
   async function read(stream, own) {
     let final = false;
     let silent = false;
-    let said = false;
+    let fresh = false;
     let timer = null;
     const arm = () => {
       if (timer !== null) clock.cancel(timer);
@@ -109,11 +112,14 @@ export function followJob({ api, clock, path, mode = 'stream', onReport, onRefus
     };
     const parser = createEventParser(({ event, data }) => {
       if (final) return;
-      said = true;
       let body;
       try { body = JSON.parse(data); } catch { return; }
       if (event === 'version' && body && typeof body.version === 'string') api.heard(body.version);
-      else if (event === 'progress' && deliver(body)) { final = true; own.abort(); }
+      else if (event === 'progress') {
+        const before = last;
+        if (deliver(body)) { final = true; own.abort(); }
+        if (last !== before) fresh = true;
+      }
     });
     arm();
     try {
@@ -123,14 +129,14 @@ export function followJob({ api, clock, path, mode = 'stream', onReport, onRefus
     } finally {
       if (timer !== null) clock.cancel(timer);
     }
-    if (stopped) return { outcome: 'stopped', said };
-    if (final) return { outcome: 'final', said };
-    return { outcome: silent ? 'silent' : 'closed', said };
+    if (stopped) return { outcome: 'stopped', fresh };
+    if (final) return { outcome: 'final', fresh };
+    return { outcome: silent ? 'silent' : 'closed', fresh };
   }
 
   async function streamLoop() {
     let failingSince = null;
-    let emptyCloses = 0;
+    let quietCloses = 0;
     for (;;) {
       if (stopped) return;
       controller = new AbortController();
@@ -143,16 +149,17 @@ export function followJob({ api, clock, path, mode = 'stream', onReport, onRefus
         onRefused(answer.report);
         return;
       }
-      const { outcome, said } = await read(answer.stream, own);
+      const { outcome, fresh } = await read(answer.stream, own);
       if (outcome === 'final' || outcome === 'stopped') return;
       if (outcome === 'silent') {
         failingSince = clock.now() - RETRY_QUIET_S * 1000;
         continue;
       }
-      // closed before a final report: reopened at once, unless it carried nothing
-      if (said) { emptyCloses = 0; continue; }
-      await wait(retryWaitS(emptyCloses, random) * 1000);
-      emptyCloses += 1;
+      // closed before a final report: reopened at once when it brought a report new to the page,
+      // else after the waits of retrying, counted from the last stream that brought one
+      if (fresh) { quietCloses = 0; continue; }
+      await wait(retryWaitS(quietCloses, random) * 1000);
+      quietCloses += 1;
     }
   }
 
