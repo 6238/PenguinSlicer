@@ -1995,7 +1995,10 @@ given there (`browser` and the like at 40 characters, `graphics_card` at 120, `d
 1,000), checks each enumerated value against its list, and drops anything else a report
 carries, since a report comes from a browser like any other request. It holds each page to a
 few reports a minute, counted for the signed-in user and the report's `page`; past it, `429`
-`front.too_many_reports` (*proposed*: six a minute, `REPORTS_PER_PAGE_PER_MINUTE`). Answers:
+`front.too_many_reports` (*proposed*: six a minute, `REPORTS_PER_PAGE_PER_MINUTE`); and each
+user, whatever `page` they name, to thirty a minute (`REPORTS_PER_USER_PER_MINUTE`,
+*proposed*: five pages at their six), since the page's id is the browser's to choose and
+the limit for each page alone limits no user. Answers:
 `204`, no body; `429`; or the refusals every request can meet. The group is written when
 sent and never a reason to refuse. A report never holds a part's bytes or geometry, a part's
 name in a drawing summary, or the browser's storage.
@@ -2594,7 +2597,7 @@ of time is checked by a test with a fake clock.
 | R2's backstop on sliced files | Three days from last stored | A file the front server failed to delete | The design's choice | An R2 lifecycle rule |
 | Log files in the log bucket | Ninety days | A problem reported weeks later | The design's choice | An R2 lifecycle rule |
 | Gathering the log | About once a minute | Lines lost in a crash | The design's choice | `LOG_FLUSH_S` |
-| The page's reports about itself | A few a minute from one page (*proposed*: six) | The log not filling from one page | The design's choice | `REPORTS_PER_PAGE_PER_MINUTE` |
+| The page's reports about itself | A few a minute from one page (*proposed*: six), and thirty from one user (*proposed*) | The log not filling from one page or one user | The design's choice | `REPORTS_PER_PAGE_PER_MINUTE`, `REPORTS_PER_USER_PER_MINUTE` |
 | Uploads of parts by one user | 120 a minute | The slice service's checks | The builder's, settled | `PART_UPLOADS_PER_MINUTE` |
 | Submissions by one user | 30 a minute | The slice service's places | The builder's, settled | `SUBMISSIONS_PER_MINUTE` |
 | The sweep | Every ten minutes, and at each start | How long an unasked-for file outlives its two hours | The builder's, settled | `SWEEP_INTERVAL_S` |

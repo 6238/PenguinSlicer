@@ -14,8 +14,9 @@ component `wizard` (`failure_report`, `drawing_report`), and answer `204` with n
   a report is never refused for its group, and one naming another is written without it.
   The page's version is written when `X-PenguinSlicer-Page` has the version's form.
 - Each page is held to `REPORTS_PER_PAGE_PER_MINUTE` reports in any minute, counted for the
-  signed-in user and the report's `page`; past it, `429` `front.too_many_reports`, which the
-  page drops. A refused report is not counted.
+  signed-in user and the report's `page`, and each user to `REPORTS_PER_USER_PER_MINUTE`
+  whatever pages they name (the page's id is the browser's to choose); past either, `429`
+  `front.too_many_reports`, which the page drops. A refused report is not counted.
 """
 
 import math
@@ -32,6 +33,10 @@ from .version import is_version
 
 #: Reports one page may send in any minute (*proposed*).
 REPORTS_PER_PAGE_PER_MINUTE = 6
+#: Reports one user may send in any minute, whatever page they name (*proposed*): the page's
+#: id is the browser's to choose, so the limit for each page alone limits no user. Five
+#: pages at their six.
+REPORTS_PER_USER_PER_MINUTE = 30
 #: The longest `page` written (*proposed*: the contract gives no length; a page's random id
 #: is a UUID of 36 characters).
 PAGE_CHARS = 64
@@ -125,6 +130,8 @@ def register(app):
                      methods=["POST"])
     app.extensions["penguin_front"]["reports"] = RateLimit(
         app.extensions["penguin_front"]["clock"], REPORTS_PER_PAGE_PER_MINUTE)
+    app.extensions["penguin_front"]["reports_of_user"] = RateLimit(
+        app.extensions["penguin_front"]["clock"], REPORTS_PER_USER_PER_MINUTE)
 
 
 def _report(kind):
@@ -147,6 +154,10 @@ def _report(kind):
         raise FrontError("front.too_many_reports",
                          f"more than {REPORTS_PER_PAGE_PER_MINUTE} reports from page "
                          f"{fields['page']} in a minute")
+    if ctx["reports_of_user"].take(identity.user_id) is not None:
+        raise FrontError("front.too_many_reports",
+                         f"more than {REPORTS_PER_USER_PER_MINUTE} reports from one user in a "
+                         "minute")
     line = {"user_key": identity.user_id}
     group = request.headers.get(GROUP_HEADER)
     if group and identity.group_name(group) is not None:

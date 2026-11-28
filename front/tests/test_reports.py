@@ -290,6 +290,20 @@ def test_a_seventh_report_of_one_page_in_a_minute_is_refused(client, clock, log)
     assert send(client, "failure", EXAMPLE).status_code == 204
 
 
+def test_a_user_changing_the_page_on_each_report_is_still_limited(client, clock, log):
+    # The page's id is the browser's to choose, so the limit for each page alone would not
+    # limit a user; the architecture counts limits on requests for the signed-in user.
+    limit = reports.REPORTS_PER_USER_PER_MINUTE
+    assert limit == 30 and limit > reports.REPORTS_PER_PAGE_PER_MINUTE
+    for n in range(limit):
+        assert send(client, "failure", EXAMPLE | {"page": f"page-{n}"}).status_code == 204
+    report = too_many(send(client, "failure", EXAMPLE | {"page": "yet-another-page"}))
+    assert "30 reports from one user" in report["detail"]
+    assert len(written(log, "failure_report")) == limit
+    clock.advance(60)
+    assert send(client, "failure", EXAMPLE | {"page": "page-0"}).status_code == 204
+
+
 def test_a_refused_report_is_not_counted(client):
     for _ in range(reports.REPORTS_PER_PAGE_PER_MINUTE):
         send(client, "failure", EXAMPLE | {"what": "nothing of the list"})

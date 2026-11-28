@@ -1065,7 +1065,8 @@ A report never holds a part's bytes or geometry, and never the contents of the
 browser's storage; the front server writes only the fields above and drops anything
 else a report carries, since a report comes from a browser like any other request. The
 page sends at most a few reports a minute, and the front server holds one page to the
-same limit itself, six a minute, so that a broken or hostile page cannot fill the log; it
+same limit itself, six a minute, and one user to thirty a minute whatever page their
+browser says it is, so that a broken or hostile page cannot fill the log; it
 reads no report larger than 16 KB, many times an honest one. A report that breaks the
 contract (a field missing, a value off its list, or a number too large for any honest
 figure) is refused and not written.
@@ -1137,7 +1138,7 @@ the page keeps retrying is in
 | R2's backstop on sliced files | Three days from last stored | A file the front server failed to delete | The design's choice | Set at R2 |
 | Log lines in the log bucket | Ninety days | A problem reported weeks later | The design's choice | Set at R2 |
 | Gathering the log | About once a minute | Lines lost in a crash | The design's choice | |
-| The page's reports about itself | Six a minute from one page, at most 16 KB each | The log not filling from one page | The design's choice; the figures are the builder's | A test that reports faster than the limit, and one that sends too large a report |
+| The page's reports about itself | Six a minute from one page and thirty from one user, at most 16 KB each | The log not filling from one page | The design's choice; the figures are the builder's | A test that reports faster than the limit, and one that sends too large a report |
 | Parts one user may upload | 120 a minute | The slice service's part store and checks | The builder's: a set of 25 parts uploaded again after a restart, with room to spare | A test past the limit |
 | Plate configurations one user may submit | 30 a minute | The slice service's queue | The builder's | A test past the limit |
 | The sweep of expired sliced files | Every ten minutes, and at each start | How long past its two hours a sliced file nobody asks for can exist | The builder's | |
@@ -1418,7 +1419,7 @@ hosted service.
 
 The phases are the plan's.
 
-**Built so far,** the first part of phase 2:
+**Built,** the whole of phase 2 but the previous-release tests (below):
 
 - the front server as a project of its own, started by one command on one machine, with
   every setting read and checked at start, so that a setting of the wrong form, or a
@@ -1479,7 +1480,8 @@ The phases are the plan's.
   the page told the slice is finished; a step that fails is tried again from where it
   failed, and the page meanwhile sees the slice as still running; a sliced file over 50 MB
   is not stored and the page is told the slice failed, with a sentence of the front
-  server's own. Each following runs on a thread of its own, counted among the 100, the web
+  server's own; a sliced file gone from the slice service before it could be stored makes
+  the page slice again. Each following runs on a thread of its own, counted among the 100, the web
   server serving with one fewer while it lasts;
 - answering a page that comes back, with each of the seven answers: the state bucket is
   looked in first and the slice service asked only when it holds no answer, so a finished
@@ -1513,11 +1515,16 @@ The phases are the plan's.
 - the log's gathering of the slice service's lines once a minute, each with the group its
   slice was submitted for added, none gathered twice, even across a restart of either
   component; and the page's reports about itself, one line each with only the fields the
-  contract lists, at most six a minute from one page and at most 16 KB each;
+  contract lists, at most six a minute from one page and thirty from one user, and at most
+  16 KB each;
 - the tests across the whole: each row of the table of what a restart does, as far as phase
   2 has them; forty progress streams held open with short requests still answered, and a
-  request that finds every thread busy served as soon as one is free; and no secret in any
-  log line or answer, searched after every everyday test.
+  request that finds every thread busy served as soon as one is free; no secret in any
+  log line or answer, and no part's bytes in either bucket, searched after every everyday
+  test; and no everyday test reaching a component's fixed port;
+- at a stop, a sliced file being stored let finish for up to ten seconds, and whatever a
+  stop or a kill cut short removed by the sweep; a request's body larger than the largest
+  part refused before it is read, with the refusal its own request gives.
 
 Measured while building: the cookie of a user in sixty groups with long names is about ten
 kilobytes, more than a browser keeps, so such a user could not sign in; whether real
@@ -1526,9 +1533,9 @@ accounts come near that is still the open question
 
 Two things learned while building the upload: the web server underneath receives a whole
 request before the front server's code sees it, keeping a large one in a temporary file
-rather than in memory, so a part over the limit is refused before the front server reads
-it and before anything reaches the slice service, but not before it has crossed the
-network; and when the slice ended is taken as the moment the front server heard that it
+rather than in memory, so a body of up to 7.5 MB, a part or anything else, crosses the
+network and lands in that file before the front server's own checks see it; a larger one
+is refused by its stated size alone, before any of it is read; and when the slice ended is taken as the moment the front server heard that it
 was done, which is a moment after the slice service's own end (up to half a minute after,
 when the front server's connection to the slice service had just to be opened again), and
 is what the two hours count from.
