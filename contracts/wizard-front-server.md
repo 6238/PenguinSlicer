@@ -188,8 +188,10 @@ marked as [The page files](#the-page-files-and-the-version) says.
 - A time is a string in UTC, RFC 3339, to the second (`2026-11-27T22:14:05Z`). A length of
   time is a number of whole seconds, in a field whose name ends `_s`, except inside a
   [progress report](progress-report.md), whose `elapsed_s` and `expected_s` are the
-  component's own and are passed unchanged: the slice service's carry a fraction of a second.
-  Where the page must act
+  component's own and are passed unchanged: the slice service's carry a fraction of a second;
+  and except the `print_time_s` of the [sliced file's summary](sliced-file.md#summary), also
+  the slice service's own and passed unchanged, a number of seconds written as a decimal
+  (`2145.0`). Where the page must act
   at a moment the front server reckons (a sliced file's expiry), the answer gives the seconds
   from the answer to that moment, so that the page counts them on its own clock from the
   moment the answer arrived and is never misled by a clock that is wrong.
@@ -296,9 +298,9 @@ receives the wizard's code. `404` `front.no_such_request` for a name this releas
 ### The wizard's built files
 
 What the wizard's builder hands the front server's builder, on one machine and in a release
-alike. *The wizard's half (the command, the layout, the names and the placeholder) is built;
-the front server's half (where it finds the files, the version it fills in, the content
-security policy) comes with the front server in phase 2.*
+alike. *Built in phase 2, both halves: the wizard's (the command, the layout, the names and
+the placeholder) and the front server's (where it finds the files, the version it fills in,
+the content security policy).*
 
 - **The command.** `make -C wizard build` builds the page files from `wizard/src/` into
   `wizard/dist/`, which is not committed. The front server's own build, and its tests that

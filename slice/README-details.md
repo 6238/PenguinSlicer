@@ -101,7 +101,7 @@ in brackets name decisions in
 [the map of the hosted architecture's decisions](../docs/orchestration/hosted-architecture/decision-map.md).
 
 **Names.** A name a contract fixes is written here as the contract writes it, with no
-mark: the fields of [the plate configuration](../contracts/plate-configuration.md#to-be-built),
+mark: the fields of [the plate configuration](../contracts/plate-configuration.md#the-form-built-in-phase-2),
 [the table of settings](../contracts/settings-table.md#fields),
 [the error report](../contracts/error-report.md#fields) and
 [the progress report](../contracts/progress-report.md#fields); the constant
@@ -183,7 +183,7 @@ These are decided and explained elsewhere; the slice service is built to fit the
 - **Parts named by hash, with their units.** A plate configuration names each part by the
   SHA-256 hash of its bytes and its units label and carries no files; an error report lists
   the parts missing from the part store.
-  See [the plate configuration contract](../contracts/plate-configuration.md#to-be-built). [D25, D73, D293]
+  See [the plate configuration contract](../contracts/plate-configuration.md#the-form-built-in-phase-2). [D25, D73, D293]
 - **The front server follows and collects.** It follows every unfinished slice job's
   progress stream itself, whether or not a page is open; when it starts it asks the slice
   service for its slice jobs, follows the unfinished ones and collects each finished one it

@@ -28,7 +28,7 @@ from penguin_slice.print_config import validate_overrides, write_process_with_ov
 from penguin_slice.slicer import (DEFAULT_PROFILES, ORCA_STAGES, PROFILE_DIR, SAMPLE_STL, SliceCancelled, SliceError,
                                   SliceProfiles, Stop, orca_bin, plate_object_names, slice_plate, slice_stl)
 
-EXAMPLE = CONTRACTS / "examples" / "plate-configuration.json"
+EXAMPLE = CONTRACTS / "examples" / "plate-configuration-before-phase-2.json"
 EXAMPLE_PARTS = CONTRACTS / "examples" / "parts"
 ERROR_EXAMPLE = CONTRACTS / "examples" / "error-report.json"
 ERROR_ORCA_SENTENCE_EXAMPLE = CONTRACTS / "examples" / "error-report-orca-sentence.json"

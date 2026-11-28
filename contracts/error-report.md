@@ -80,9 +80,10 @@ itself, by these codes, so each is never renamed once released
 
 ## Examples
 
-See [examples/error-report.json](examples/error-report.json), as built;
-[examples/error-report-orca-sentence.json](examples/error-report-orca-sentence.json), the
-same failure as phase 2 reports it, with Orca's own sentence; and
+See [examples/error-report-orca-sentence.json](examples/error-report-orca-sentence.json),
+a gap with nothing under it as the slice service reports it, with Orca's own sentence;
+[examples/error-report.json](examples/error-report.json), the same failure as it was
+reported before phase 2, without `orca_sentence`, kept as the earlier form; and
 [examples/error-report-parts-missing.json](examples/error-report-parts-missing.json), a
 plate configuration naming parts the part store no longer holds; and, from phase 2, the two
 refusals for size that the front server makes itself with the slice service's words,

@@ -929,6 +929,8 @@ class TestTheListOfSliceJobs:
         first, second = body["slices"]
         assert (first["user_key"], first["plate_id"], first["progress"]["state"]) == (USER_KEY, "plate-a", "done")
         assert (first["file_on_disk"], first["ended_at"]) == (True, "2026-11-27T22:13:58Z")
+        # The example's done report has the fields a real one has: no stage, label or fraction.
+        assert set(example["slices"][0]["progress"]) == set(first["progress"])
         assert first["submission_id"].startswith("submission-")
         assert (second["progress"]["state"], second["file_on_disk"], second["ended_at"]) == ("queued", False, None)
         assert second["progress"] == pool.get(queued)
