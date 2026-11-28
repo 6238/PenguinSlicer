@@ -2579,8 +2579,10 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   whenever the plate is sliced. The panel turns `#btn-do` on with the sliced plate at each change of
   the store; the step puts its own state back after it.
 - **Send** (`sending.send()`) is `POST /api/printer/deliveries` with `{"slice"}`, with
-  `onAttempt` counting its attempts. `202`: `sent` is kept, the button says "Sending…", and the
-  status is asked at once (`printerStatus.refresh()`), after whose answer the view decides; a
+  `onAttempt` counting its attempts. `202`: `sent` is kept, the button says "Sending…", the
+  plate-clear line goes (Send has been pressed, so its check is past) and a press of Send sends
+  nothing, until the status's next answer, after which the line and Send come back only if the
+  view is `ready` again; the status is asked at once (`printerStatus.refresh()`), after whose answer the view decides; a
   `202` arriving once the plate is no longer this sliced plate keeps nothing. `409`
   `delivery.job_in_flight` to a send made more than once (its first answer lost) asks
   `GET /api/printer/mine` and takes `live` as the `202` when its `slice` is this one. `404`
@@ -2602,12 +2604,13 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
 
 Tests: `tests/sending.test.js` (every `kind` of `sendView` from the example files, the busy card's
 title in each case and its cells, the button and its menu, Send and each answer: `202`, a second
-press, the nine refusals each asking the status at once and never sent again, the refusal that
+press while the send waits for its answer and another between its `202` and the status's answer, the nine refusals each asking the status at once and never sent again, the refusal that
 stands beside the busy card and the one that goes once the printer can take a plate, the repeat
 after a lost answer both ways, the slice unknown and expired, a fault of the page, the rate
 limit's wait on the fake clock, a late `202`) and `tests_browser/test_send_printer.py` in Chromium
 (the card's printer row, the plate-clear line, the split button, the menu by pointer and by
-keyboard, Send's request and the button following the user's plate, the busy cards, the three amber
+keyboard, Send's request and the button following the user's plate, the plate-clear line gone
+while "Sending…" shows and back once the status shows the printer free, the busy cards, the three amber
 messages each downloading, the line, no printer paired naming none, a refusal above the busy card,
 expired in place of Send, the rate limit's wait, and no sideways scroll at 320, 480, 520 and 680
 px). `make -C wizard look-pairing-send` writes the step beside the mockup's in its five printer
@@ -3012,7 +3015,8 @@ without a `Retry-After`, the group's name, Unpair's answers and when it is off, 
 and an answer arriving after one)
 and `tests_browser/test_pairing.py` in Chromium (the form at each width, pairing in small letters
 and in capitals, a wrong code with the focus kept, already paired, the rate limit's wait, a code
-and its focus outliving a status answer, the Send step's link opening the details on the field,
+and its focus outliving a status answer, the field found empty with Pair off when the form comes
+back after a pairing and an unpairing in the same page, the Send step's link opening the details on the field,
 Unpair's confirmation with Keep and Escape, Unpair confirmed, off during a followed print, and its
 refusal).
 

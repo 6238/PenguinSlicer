@@ -1260,7 +1260,9 @@ person has taken it off the plate, so the check is the user's.
 printer's name ("Send to Shop H2S") with a caret. The caret's menu offers **Download the
 sliced file** instead. Choosing from the menu changes what the button does; it does not
 act. Pressing Send sends at once, with no confirmation, since the plate-clear line is the
-confirmation. Download saves the sliced file to the user's computer, for printing from
+confirmation. Once the send is accepted the line goes and the button says "Sending…" until
+the printer's status next answers; the line and Send come back only if that answer shows the
+printer free to take a plate again. Download saves the sliced file to the user's computer, for printing from
 Orca or Bambu Studio, and leaves a notification naming the plate and the file's true
 size.
 

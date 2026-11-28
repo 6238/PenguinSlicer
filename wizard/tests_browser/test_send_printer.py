@@ -135,6 +135,28 @@ def test_send_sends_the_slice_job_at_once_and_the_button_follows_the_users_plate
     assert w.problems == []
 
 
+def test_the_plate_clear_line_goes_while_sending_shows_and_comes_back_when_the_printer_can_take_a_plate(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-free.json"))
+    assert w.page.locator("#send-printer .clear-plate").count() == 1
+    # the status asked after the 202 is held, so the step stays between the 202 and its answer
+    held = []
+    w.page.route("**/api/printer", lambda route: held.append(route))
+    w.page.click("#btn-do")
+    w.until("return wizard.sending.model().sent !== null;")
+    assert text_of(w, "#btn-do") == "Sending…"
+    assert w.page.locator("#btn-do").is_disabled()
+    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    # the status answers that the printer is still free (the delivery job ended at once): the line
+    # and Send come back
+    w.page.unroute("**/api/printer")
+    for route in held:
+        route.continue_()
+    w.until("return wizard.sending.model().sent === null;")
+    assert text_of(w, "#send-printer .clear-plate").replace("\n", "") == CLEAR
+    assert text_of(w, "#btn-do") == "Send to Shop H2S"
+    assert w.problems == []
+
+
 BUSY = [
     ("printer-waiting-for-person.json", "Shop H2S is busy: waiting for a person, printing for Sam Rivera.",
      "12 instances of Gusset Plate and L Bracket", ["54%done", "81 of 150layer", "41 mintime left"]),

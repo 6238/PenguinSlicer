@@ -60,6 +60,16 @@ def test_the_form_is_in_the_details_with_no_printer_and_pairs_with_the_code_in_s
     assert icon(w)["text"] == "…"
     assert "has not finished pairing" in pop.inner_text()
     assert pop.locator(".pp-unpair-link").inner_text() == "Unpair this printer"
+    # unpaired in the same page, the form comes back with its field emptied and Pair off
+    printer_server.set_printer(example("printer-free.json"))
+    w.page.clock.run_for(10_000)
+    w.until("return wizard.store.get().printerStatus.printer.state === 'free';")
+    w.page.click("#pstat-pop .pp-unpair-link")
+    w.page.locator(".confirm-pop .btn", has_text="Unpair").click()
+    w.until("return wizard.store.get().printerStatus.printer.state === 'no_printer';")
+    assert pop.locator(".pp-pair").is_visible()
+    assert w.page.locator("#pp-code").input_value() == ""
+    assert pair.is_disabled()
     assert w.problems == []
 
 

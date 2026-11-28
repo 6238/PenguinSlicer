@@ -182,6 +182,17 @@ Decided while fixing the third review of pull request #63:
     carried its focus ring, which the mockup's do not have. The picture script now takes the
     focus off before each state; the page is unchanged. To overrule: the `blur()` in `show()` of
     `look_pairing_send.py`.
+35. **The plate-clear line goes from a send's `202` until the printer's status next answers**,
+    while the button says "Sending…" (decision 20). The documents were silent: the guide puts the
+    line above Send as its confirmation, and says nothing of it once Send is pressed. I kept the
+    rule the code already had: the line asks for a check before a press that has happened, and its
+    "Send starts the print at once" beside a button that is off saying "Sending…" would read as an
+    invitation to press again. After the status's answer the view decides, so the line and Send
+    come back only when the printer can take a plate again (a delivery job that ended at once); the
+    user's own print (`mine`) has no line, as before. Now in the details file ("As built, phase 5",
+    Send) and the guide ("The Send button"), with a browser test that holds the status's answer.
+    To overrule: drop `&& !s.sent` from `draw()` in `send-step.js`, the two sentences and the
+    browser test's middle assertion.
 
 ### For the other builders
 
@@ -254,6 +265,19 @@ Decided while fixing the third review of pull request #63:
   noise, left as they were). Declined: the `following && !refused` mutation in `unpairModel`,
   which is equivalent in the page, since `printer-icon.js` draws `u.refused ?? u.line`; adding a
   test that tells the two apart would test a value nothing reads.
+- **Fourth review of pull request #63, merged without a further review.** Both blocking findings
+  were real and were gaps in the tests, not in the code. The plate-clear line hidden during
+  "Sending…" (decision 35): a browser test holds `GET /api/printer` with a Playwright route after
+  Send, checks the line gone beside "Sending…", then lets the status answer free and checks the
+  line and Send back; with `&& !s.sent` removed it failed on the line's count, 1 for 0. The
+  pairing field emptied after a `201`: the browser test of a successful pairing now unpairs in the
+  same page and checks `#pp-code` empty with Pair off; with `code.value = ''` removed it failed on
+  `'b6mq dn77' == ''`. Minor finding fixed: a Node test presses Send between the `202` and the
+  status's answer and checks that nothing more is sent; with the `sent` guard removed from
+  `send()` it failed on `{ok: true}`. Declined: a `Retry-After` above 2,147,483 s, which the
+  contract never sends (its limits are seconds to a minute); clamping it would be code for a value
+  no relay produces, and the reviewer noted it only. These last fixes were merged by their fixer
+  with no further review.
 
 ## Not done
 

@@ -279,6 +279,20 @@ test('a second press while a send is under way sends nothing', async () => {
   assert.equal(server.made('POST', SEND).length, 1);
 });
 
+test('a press between a send\'s 202 and the status that follows it sends nothing', async () => {
+  const { clock, server, sending } = await setUp();
+  server.script('GET', '/api/printer', steps.hold());
+  assert.equal((await sending.send()).ok, true);
+  await clock.advance(0);
+  assert.notEqual(sending.model().sent, null, 'the status has not answered yet');
+  assert.equal(sending.model().busy, false);
+  assert.deepEqual(await sending.send(), { ok: false });
+  assert.equal(server.made('POST', SEND).length, 1);
+  server.made('GET', '/api/printer').at(-1).held.release();
+  await clock.advance(0);
+  await clock.advance(0);
+});
+
 for (const [code, state] of [
   ['delivery.not_paired', 'no_printer'],
   ['delivery.daemon_never_reported', 'not_heard_from'],
