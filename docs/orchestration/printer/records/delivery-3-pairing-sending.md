@@ -27,7 +27,8 @@ The code is in `delivery/daemon/penguin_delivery_daemon/` (`pairing.py`, new; `c
 (new, both halves on the contract's `Relay` with the stand-in printer),
 `delivery/simulator/tests/test_simulated_pairing.py` (new, against the simulated printer),
 and additions to `test_daemon_cli.py` and `relay/tests/test_relay_service.py`. The fast
-suite went from 1,405 tests to 1,469; the simulator and threads suites from 42 to 43.
+suite went from 1,405 tests to 1,457 (run twice in random order, and by `make test`, on
+Sat 2026-11-28); the simulator and threads suites from 42 to 43; the property tests pass.
 
 ## Decisions made
 
