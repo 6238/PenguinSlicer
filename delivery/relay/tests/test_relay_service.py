@@ -333,6 +333,40 @@ def test_an_offer_whose_daemon_was_silent_a_codes_whole_life_is_forgotten(bench)
     assert bench.relay._offers == {}
 
 
+def test_a_code_offered_between_junk_codes_still_dies_at_fifteen_minutes(bench):
+    """Other codes offered under the same daemon id between the repeats of a code do not
+    restart its fifteen minutes."""
+    for _ in range(40):                       # 20 minutes, the code and a junk one in turn
+        bench.offer()
+        bench.offer(code='JJJJ2222')
+        bench.clock.advance(30)
+        bench.relay.tick()
+    bench.offer()
+    answer = bench.relay.pair(ALEX, CODE)
+    assert (answer.status, answer.body['code']) == (404, 'delivery.pairing_code_unknown')
+
+
+def test_the_first_offers_of_codes_are_forgotten_once_silent_a_codes_whole_life(bench):
+    bench.offer()
+    bench.offer(code='JJJJ2222')
+    bench.clock.advance(15 * 60 + 1)
+    bench.relay.tick()
+    assert bench.relay._first_offers == {}
+
+
+def test_control_and_direction_characters_never_reach_the_printers_name(bench):
+    bench.offer(name='Shop\nH2S‮​\x07', model='H2S\t⁦')
+    printer = bench.relay.pair(ALEX, CODE).body['printer']
+    assert printer['name'] == 'ShopH2S'
+    record = bench.paired_record()
+    assert (record['printer_name'], record['printer_model']) == ('ShopH2S', 'H2S')
+
+
+def test_a_name_of_control_characters_alone_is_no_name(bench):
+    bench.offer(name='\n‮', model=None)
+    assert bench.relay.pair(ALEX, CODE).body['printer']['name'] == 'Bambu Lab printer'
+
+
 def test_a_new_code_from_the_same_daemon_starts_its_own_fifteen_minutes(bench):
     bench.offer()
     bench.clock.advance(16 * 60)

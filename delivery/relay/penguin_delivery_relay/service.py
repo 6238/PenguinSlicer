@@ -26,6 +26,7 @@ import hmac
 import re
 import secrets
 import threading
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -49,6 +50,18 @@ TOKEN_SALT = 'penguinslicer-daemon-token'
 MAX_PRINTER_TEXT = 64
 #: The name of a printer that sent neither its name nor its model.
 UNNAMED_PRINTER = 'Bambu Lab printer'
+
+
+def _printer_text(value):
+    """A printer's name or model as a daemon offered it, as the record keeps it: control,
+    format and direction characters (a line break, a right-to-left override, a zero-width
+    space) removed, then trimmed and cut to MAX_PRINTER_TEXT; None when nothing is left.
+    Every page shows the name, so nothing in it may move or hide the text around it."""
+    if not isinstance(value, str):
+        return None
+    kept = ''.join(ch for ch in value if not unicodedata.category(ch).startswith('C'))
+    kept = kept.strip()[:MAX_PRINTER_TEXT]
+    return kept or None
 #: The stages of a delivery job, and the printer object's `state` each gives (rule 5).
 STAGE_STATES = {
     'waiting_for_daemon': 'sending', 'waiting_for_printer': 'sending',
@@ -269,6 +282,9 @@ class Relay:
         self._deliveries = {}           # delivery id -> _Delivery
         self._heard = {}                # daemon id -> _Heard
         self._offers = {}               # daemon id -> _Offer
+        #: (daemon id, code hash) -> (first offer, last offer): when each code a daemon
+        #: offers was first offered, so its fifteen minutes count from then.
+        self._first_offers = {}
         self._hashes = None             # code hash -> (group, daemon), once scanned
         self._used = set()              # the hashes of the codes whose token was collected
         self._subscriptions = {}        # delivery id -> [Subscription]
@@ -364,6 +380,11 @@ class Relay:
                 # some nine hundred offers in memory.
                 if now - offer.at > self.settings.code_life_s:
                     del self._offers[daemon]
+            for key, (_first_at, last_at) in list(self._first_offers.items()):
+                # The same rule for each code's first offer: one entry for each offer at
+                # most, so at most some nine hundred more.
+                if now - last_at > self.settings.code_life_s:
+                    del self._first_offers[key]
         self._settle(live)
         for delivery in ended:
             ended_at = rec.seconds_of(delivery.record['ended_at'])
@@ -1456,21 +1477,20 @@ class Relay:
         if code is None:
             return None, None, None
         daemon = daemon_key(body.get('daemon')) or daemon_id_for_code(code)
-        name = body.get('printer_name')
-        model = body.get('printer_model')
-        model = model.strip()[:MAX_PRINTER_TEXT] if isinstance(model, str) and model.strip() \
-            else None
-        name = name.strip()[:MAX_PRINTER_TEXT] if isinstance(name, str) and name.strip() \
-            else (f'Bambu Lab {model}'[:MAX_PRINTER_TEXT] if model else UNNAMED_PRINTER)
+        model = _printer_text(body.get('printer_model'))
+        name = _printer_text(body.get('printer_name')) or (
+            f'Bambu Lab {model}'[:MAX_PRINTER_TEXT] if model else UNNAMED_PRINTER)
         hashed = rec.code_hash(code)
         now = self.clock.now()
         with self._lock:
             if hashed in self._used:
                 # A code is used once: offered again, it is not on offer.
                 return None, daemon, None
-            earlier = self._offers.get(daemon)
-            first_at = (earlier.first_at if earlier is not None
-                        and earlier.code_hash == hashed else now)
+            # The first offer of this code by this daemon, whatever else it offered in
+            # between: other codes under the same daemon id never restart its count.
+            first = self._first_offers.get((daemon, hashed))
+            first_at = first[0] if first is not None else now
+            self._first_offers[(daemon, hashed)] = (first_at, now)
             self._offers[daemon] = _Offer(hashed, name, model, now, first_at)
         found = self._code_hashes().get(hashed)
         if found is None or found[1] != daemon:

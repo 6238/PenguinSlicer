@@ -238,15 +238,26 @@ def test_a_daemon_off_for_a_week_syncs_with_its_saved_token_and_takes_a_send(sho
 
 def test_a_daemon_off_through_a_restart_of_the_front_server_reconnects_too(shop):
     shop.paired()
+    token = shop.loop.relay.token
     shop.loop.stop()
     shop.advance(3 * 24 * 3600)
     restarted = shop.relay_bench.restarted()      # the front server was deployed meanwhile
     shop.relay_bench, shop.relay = restarted, restarted.relay
     shop.session = InProcessSession(restarted.relay.daemon_app)
     shop.loop = shop.start_daemon()
+    assert shop.loop.relay.token == token
     shop.loop.tick()
+    assert [path for _method, path in shop.session.calls] == ['/printer/daemon/sync']
     assert shop.printer_object()['state'] == 'free'
-    assert shop.send().status == 202
+    answer = shop.send()
+    assert answer.status == 202
+    shop.tick(5)
+    delivery = answer.body['delivery']['id']
+    assert len(shop.printer.started) == 1
+    assert shop.printer.started[0].endswith(f'-{delivery}.gcode.3mf')
+    assert shop.lines('pairing code:') == ['pairing code: B6MQ-DN77 -- type it into '
+                                           'PenguinSlicer, in the printer details, within '
+                                           '15 minutes']
 
 
 def test_the_daemons_files_are_readable_by_their_owner_only(shop):

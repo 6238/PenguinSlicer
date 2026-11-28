@@ -31,7 +31,7 @@ from penguin_delivery_daemon.pairing import (  # noqa: F401  (named here as befo
 )
 from penguin_delivery_daemon.printer import PrinterLink, discover
 from penguin_delivery_daemon.relay_client import ChallengeDetected, RelayClient, RelayError
-from penguin_delivery_daemon.run_loop import RunLoop
+from penguin_delivery_daemon.run_loop import IDLE_LOG_EVERY, RunLoop
 
 #: The one model printer delivery supports so far (README.md, "Which printers are
 #: supported"). A printer reporting another is paired all the same, with a warning.
@@ -270,14 +270,16 @@ def parse_printer_ports(text):
 
 
 def wait_for_paired_config(path, *, code_path=None, log=print, sleep=time.sleep,
-                           clock=time.monotonic, interval=5.0, log_every=60.0):
+                           clock=time.monotonic, interval=5.0, log_every=60.0,
+                           not_paired_every=IDLE_LOG_EVERY):
     """Block until the config file is there AND the daemon can talk to the relay: it holds
     a token, or a pairing code is waiting to be offered (in the pairing code's file, or the
     lasting code of a config written by the daemon as built).
 
     A daemon with neither could only offer nothing. Waiting beats exiting for the same
-    reason wait_for_config waits: whoever started it sees the one message they need. Logs
-    once at the start and then once a minute."""
+    reason wait_for_config waits: whoever started it sees the one message they need. Says
+    so once at the start and then every ten minutes, the rhythm of the run loop's line for
+    the same state (IDLE_LOG_EVERY); a missing file is said once a minute (`log_every`)."""
     started = clock()
     last_log = None
     while True:
@@ -287,7 +289,7 @@ def wait_for_paired_config(path, *, code_path=None, log=print, sleep=time.sleep,
                 code_path is not None and pairing.load_code(code_path) is not None):
             return config
         now = clock()
-        if last_log is None or now - last_log >= log_every:
+        if last_log is None or now - last_log >= not_paired_every:
             log(f"{path} holds no token and no pairing code is waiting -- run "
                 f"`{cfg.PAIR_COMMAND}` first (waited {int(now - started)}s)")
             last_log = now

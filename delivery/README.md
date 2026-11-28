@@ -242,7 +242,8 @@ the relay itself also refuses an unpairing then is undecided
 ([Unpairing while a delivery job has not ended](#unpairing-while-a-delivery-job-has-not-ended)).
 After an unpairing the daemon's next request is refused: the relay gives an unpaired
 daemon an answer of its own, apart from the one for a token it cannot read. The daemon says plainly on its
-own screen that it has been unpaired, forgets its token, and waits for its pair command
+own screen that it has been unpaired, forgets its token and any answer it still had to
+give the relay, starts no print it had not yet started, and waits for its pair command
 to be run again; once that is run and the new code typed, the same daemon is paired
 again under its same daemon id. It sends nothing more until then but its reports about
 itself, which are kept marked as unproven ([Daemon telemetry](#daemon-telemetry)); those
@@ -261,23 +262,25 @@ command is run again, and a record whose daemon never collects its token
 
 ### Pairing as built
 
-As built, pairing is an older scheme that phase 5 replaces, and it is weaker in one way
-that matters. The daemon makes the same kind of code, but the code is a **lasting
-secret**: the daemon keeps it in its settings file, and the caller keeps it too and
-presents it with every request on behalf of its users, as the name of the printer they
-may use. The daemon trades the code for a token every thirty seconds until it has one.
-The relay grants the trade on two conditions. The caller must have presented that code
-since the relay started. And no daemon with that code may have been heard in the last
-two minutes, which refuses a second daemon with a copied settings file while the first
-is alive. The token carries the code itself. Every refusal is the same answer. Running
-the pair command again on a paired daemon keeps the same code unless a new one is asked
-for, and discards the token, which the daemon then trades for again.
+The older relay, the one the trial on one machine still uses, pairs by an older scheme
+that phase 5 replaces, and it is weaker in one way that matters. For it the code is a
+**lasting secret**: the daemon installed before phase 5 kept it in its settings file,
+and the caller keeps it too and presents it with every request on behalf of its users,
+as the name of the printer they may use. The daemon trades the code for a token every
+thirty seconds until it has one. The older relay grants the trade on two conditions. The
+caller must have presented that code since the relay started. And no daemon with that
+code may have been heard in the last two minutes, which refuses a second daemon with a
+copied settings file while the first is alive. The token carries the code itself. Every
+refusal is the same answer. Both relays talk to the same daemon, whose pair command
+behaves the same for each, as described above: on a paired daemon it changes nothing, and
+its option to start afresh makes a new code, which the older relay's caller must then
+present in place of the old one.
 
 What phase 5 changes: the code is used once and then dead; the daemon gains its daemon
 id and sends the printer's name; the relay knows each daemon by its daemon id and not by
 its code; the link between a group and a daemon lives in the paired-printer record; and
-there is unpairing, which as built does not exist (a token that verifies is accepted,
-whatever else is true).
+there is unpairing, which the older relay does not have (a token that verifies is
+accepted, whatever else is true).
 
 The daemon's side of phase 5 is built, so the daemon no longer keeps a lasting code: a
 daemon installed before it, whose settings still hold one, offers that code once more

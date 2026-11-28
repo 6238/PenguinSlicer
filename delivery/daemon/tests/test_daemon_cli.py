@@ -576,13 +576,43 @@ class TestRun(RunTestCase):
         self.run_run(sleep=fix_it_after_a_while)
         self.assertEqual(self.out.getvalue().count('no pairing code'), 1)
 
-    def test_a_lasting_code_of_a_daemon_as_built_is_enough_to_start(self):
+    def test_the_waiting_message_is_logged_every_ten_minutes_as_the_run_loop_says_it(self):
+        """The same state, the same rhythm: the run loop says a daemon with no code is not
+        paired every ten minutes (IDLE_LOG_EVERY), and so does the wait before it."""
+        self.write_config(token='')
+
+        def fix_it_after_twenty_one_minutes(seconds):
+            self.clock.sleep(seconds)
+            if sum(self.clock.slept) >= 21 * 60:
+                pairing.save_code(self.code_path, '7K3MQ9XW')
+
+        self.run_run(sleep=fix_it_after_twenty_one_minutes)
+        self.assertEqual(self.out.getvalue().count('no pairing code'), 3)
+
+    def write_config_as_built(self):
         with open(self.path, 'w', encoding='utf-8') as fh:
             fh.write('backend_url = "https://example.test"\nprinter_ip = "10.0.0.42"\n'
                      'printer_serial = "01P00A"\naccess_code = "12345678"\n'
                      'pairing_code = "7K3MQ9XW"\ntoken = ""\n')
+
+    def test_a_lasting_code_of_a_daemon_as_built_is_enough_to_start(self):
+        self.write_config_as_built()
         self.relay.exchange_result = None
         self.assertEqual(self.run_run(), 0)
+        self.assertEqual(self.relay.exchanges, ['7K3MQ9XW'])
+
+    def test_the_lasting_code_moves_to_its_own_file_and_a_second_run_offers_it_again(self):
+        """`run` on a settings file as built moves the code to the pairing code's file and
+        writes the settings without it; a restart of `run` before the code is typed offers
+        the same code from that file."""
+        self.write_config_as_built()
+        self.relay.exchange_result = None
+        self.run_run()
+        self.assertEqual(pairing.load_code(self.code_path), '7K3MQ9XW')
+        self.assertNotIn('7K3MQ9XW', open(self.path, encoding='utf-8').read())
+        self.assertEqual(cfg.load_config(self.path).pairing_code, '')
+        self.relay.exchanges.clear()
+        self.assertEqual(self.run_run(), 0)        # run again, from the files alone
         self.assertEqual(self.relay.exchanges, ['7K3MQ9XW'])
 
     def test_ctrl_c_while_waiting_is_not_a_crash(self):

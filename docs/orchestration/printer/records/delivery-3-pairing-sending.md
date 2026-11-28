@@ -29,6 +29,8 @@ The code is in `delivery/daemon/penguin_delivery_daemon/` (`pairing.py`, new; `c
 and additions to `test_daemon_cli.py` and `relay/tests/test_relay_service.py`. The fast
 suite went from 1,405 tests to 1,457 (run twice in random order, and by `make test`, on
 Sat 2026-11-28); the simulator and threads suites from 42 to 43; the property tests pass.
+After the fixes of the review the fast suite has 1,470 tests, passed twice in random
+order on two workers; the simulator and threads suites pass, 43.
 
 ## Decisions made
 
@@ -103,7 +105,8 @@ Sat 2026-11-28); the simulator and threads suites from 42 to 43; the property te
     been unpaired, sends nothing more but its telemetry and waits for `pair`. Chosen: the
     client raises `Unpaired` for that body only, on the sync, the ack, the start gate and
     the ping (another `403`, such as "HTTPS required", stays a plain failure); the loop
-    blanks the token in memory and in the settings file, forgets any code, writes one line
+    (from the sync, an acknowledgement or the start gate alike, decision 20) blanks the
+    token in memory and in the settings file, forgets any code, writes one line
     ("this daemon has been unpaired in PenguinSlicer and sends nothing more to the relay.
     To pair it again, run `python -m penguin_delivery_daemon pair` on this computer and
     type the code it shows into PenguinSlicer, in the printer details"), and then sends
@@ -121,8 +124,12 @@ Sat 2026-11-28); the simulator and threads suites from 42 to 43; the property te
     the stand-in caller must present the new code. To overrule: treat `401` like `403`
     and wait for `pair`.
 14. **A daemon with neither token nor code says so every ten minutes** (`IDLE_LOG_EVERY`),
-    and while it waits for a code to be typed it says so once a minute (`LOG_EVERY`, as
-    built). The documents fix no rhythm for these lines. To overrule: the two constants.
+    whether the run loop is running or `run` is still waiting before it
+    (`wait_for_paired_config`, changed from once a minute after the review: the same state
+    is said at the same rhythm), and the first such line after the line that it was
+    unpaired comes ten minutes later, not at the next tick. While it waits for a code to be
+    typed it says so once a minute (`LOG_EVERY`, as built). The documents fix no rhythm for
+    these lines. To overrule: the two constants.
 15. **The pairing code is shown as `B6MQ-DN77`**, the as-built display form with a dash;
     the guide's "two groups of four" is met and the relay reads either form. To overrule:
     `format_pairing_code`.
@@ -144,7 +151,49 @@ Sat 2026-11-28); the simulator and threads suites from 42 to 43; the property te
     against the simulated printer needs the start and report hand-off of
     `test_simulated_printer.py`'s `run_job`; the whole delivery is tested there against
     a fake relay, and through the contract's `Relay` with the stand-in. To overrule: port
-    `run_job`'s hand-off onto the in-process session.
+    `run_job`'s hand-off onto the in-process session. The details' tests of "A daemon that
+    was off" now say this, where they claimed a send printed against the simulated printer.
+
+The decisions below were made by the fixer of pull request #66, after its review.
+
+20. **`403 unpaired` is answered the same from the sync, an acknowledgement and the start
+    gate** (`RunLoop._on_unpaired`). The details say the run loop blanks the token and sends
+    no queued acknowledgement; as first built only the sync did, and an acknowledgement or
+    a start gate so answered went down the path of a failure of the network (queued again,
+    the token kept). Chosen: an acknowledgement so answered is not queued; a delivery job so
+    answered at the start gate is never started, its file is removed from the printer and
+    the job ends with no acknowledgement (there is nobody to give it to); the start gate
+    asked while a start settles takes it as "the relay no longer holds this job". The line
+    on the screen is written once, however many of these answer. Reason: the relay's word
+    is the same whichever request it answers. To overrule: `_on_unpaired` and its three
+    callers.
+21. **Acknowledgements queued under one pairing are never sent under the next.** The
+    documents say an unpaired daemon sends no queued acknowledgement; they are silent on
+    what becomes of them once it is paired again. Chosen: `_on_unpaired` drops them, and so
+    does every collection of a token (after a `401 repair` too). Reason: the delivery jobs
+    they answer belong to the record that was removed. To overrule: keep them and send
+    them, and accept the relay's `404` for each.
+22. **A used code is remembered in memory** (`RunLoop.used_code`) and never offered again;
+    a file still holding it, because it could not be removed when the token was
+    collected, is removed when found. A restart of `run` forgets it, so after a restart
+    and an unpairing such a file's code is offered again and refused by the relay as used
+    (while that relay process lives); the daemon then shows a new code after fifteen
+    minutes. To overrule: write the used code's hash to the settings file.
+23. **The relay counts a code's fifteen minutes from the first offer of that code by that
+    daemon, kept apart for each code** (`Relay._first_offers`, keyed by daemon id and the
+    code's hash, forgotten once not repeated for fifteen minutes). As first built, an offer
+    of another code under the same daemon id restarted the count of the first: a code
+    offered in turn with a junk code for twenty minutes still paired. Decision 3 holds now
+    for any repeats. The memory is still bounded by the offers' rate limits, at most some
+    nine hundred entries. To overrule: the dictionary and its sweep in `Relay.tick`.
+24. **The relay removes control, format and direction characters from the printer's name
+    and model** (Unicode categories starting with `C`: a line break, a tab, a right-to-left
+    override, a zero-width space), then trims and cuts to 64; a name with nothing left is
+    no name (the model, else "Bambu Lab printer"). The contracts say "as the daemon sent
+    it, at most 64 characters" and are silent on such characters. Reason: every page
+    shows the name, and a direction override can make the text around it read backwards.
+    Only the contract's `Relay` does this; the older relay (`create_app`) keeps no
+    printer's name. To overrule: `_printer_text` in `service.py`.
 
 ## For the other builders
 
@@ -198,6 +247,14 @@ Sat 2026-11-28); the simulator and threads suites from 42 to 43; the property te
 7. **Nothing of this batch has run against the real printer or on Windows.** The pairing
    code's file is written with `os.replace` and `os.chmod(0o600)`, which on Windows sets
    no owner-only permission.
+8. **The fixes after the review: two tests pass against code that was already right.**
+   The tests for the review's two blocking findings (a code `pair` writes while `run`
+   offers another; the lasting code moved to its own file and offered by a second `run`)
+   passed at their first run, the code being right and only untested. Each was then seen
+   to fail under the reviewer's own mutation (two daemon tests fail when `_current_code`
+   takes up a file's code only when none is in memory; one CLI test fails when
+   `_settle_daemon_id` does not write the code's file). The tests for the minor findings
+   were written first and each failed for its finding's reason (ten tests) before the fix.
 
 ## Not done
 
@@ -212,13 +269,41 @@ Sat 2026-11-28); the simulator and threads suites from 42 to 43; the property te
 4. **The front server's checks of a send** (`front.slice_unknown`, `front.sliced_file_expired`)
    are the front server's, not tested here.
 
+## The review of pull request #66
+
+Fixed, each with a test first:
+
+- Blocking 1: a code `pair` writes while `run` offers another is the next offer, with
+  fifteen minutes of its own, and pairs (two tests in `test_daemon_pairing.py`).
+- Blocking 2: `run` on a settings file as built leaves the code in the pairing code's
+  file and not in the settings file, and a second `run` offers it (`test_daemon_cli.py`).
+- Blocking 3: the guide's "Pairing as built" now speaks of the older relay and says that
+  the pair command behaves for it as for the contract's relay.
+- Minor 1 and 2: decision 20; `RunLoop.unpaired` is now read, to write the line once.
+- Minor 3: the line that the daemon is not paired waits ten minutes after the line that
+  it was unpaired (decision 14).
+- Minor 4: decision 22. Minor 5: decision 21. Minor 6: decision 23. Minor 7: decision 24.
+- Minor 9: the test of a restart of the front server checks that the saved token is
+  used with no offer, the first request being a sync, and that the send is printed once.
+- Minor 10: the record's command that printed nothing is replaced (below).
+- Minor 11: decision 14.
+
+Declined:
+
+- Minor 8 (a send printed against the simulated printer after the week off): it needs
+  `run_job`'s start and report hand-off ported onto the in-process session, which is not
+  cheap; decision 19 and Not done 2 stand. The details file no longer claims the test.
+
 ## For the owner to look at
 
-- What the daemon prints when paired, when a code runs out and when unpaired: run
-  `delivery/.venv/bin/pytest -q -p no:randomly delivery/daemon/tests/test_daemon_pairing.py -k "unpaired or fifteen" -s`
-  from the repository's root, or read the sentences in
-  `delivery/daemon/penguin_delivery_daemon/run_loop.py` (`_pairing`, `_sync`) and
-  `delivery/daemon/penguin_delivery_daemon/__main__.py` (`cmd_pair`).
+- What the daemon prints when paired, when a code runs out and when unpaired: the tests
+  keep the daemon's lines in a list, so no test prints them. Read the sentences in
+  `delivery/daemon/penguin_delivery_daemon/run_loop.py` (`_show_code`, `_pairing`,
+  `_exchange`, `_on_unpaired`, `_sync`) and
+  `delivery/daemon/penguin_delivery_daemon/__main__.py` (`cmd_pair`,
+  `wait_for_paired_config`), or see them on a screen by running `pair` and `run` against
+  the simulated printer as the next item says (that walk shows the pairing lines only:
+  the older relay it uses has no unpairing).
 - `pair` by hand against the simulated printer, as
   [Try it on one machine](../../../../delivery/README-details.md#try-it-on-one-machine)
   steps 1 and 2 say: it shows "Pairing code:  XXXX-XXXX" and writes `pairing-code.json`
