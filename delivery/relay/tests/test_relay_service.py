@@ -231,6 +231,66 @@ def test_a_printer_that_sends_no_name_is_named_by_its_model(bench):
     assert printer['name'] == 'Bambu Lab H2S'
 
 
+def test_a_code_first_offered_fifteen_minutes_ago_is_no_longer_on_offer(bench):
+    """A code is good for fifteen minutes from its first offer, counted by the relay too:
+    offered every thirty seconds all that time, it is refused once the fifteen minutes
+    have passed, with the one wrong-code answer."""
+    expected = Answer(404, example('wizard-front/printer-pairing-code-unknown.json'), {})
+    for _ in range(30):                       # 30 offers, 30 s apart: 14 min 30 s
+        bench.offer()
+        bench.clock.advance(30)
+        bench.relay.tick()
+    bench.offer()                             # at 15 min: still on offer
+    assert bench.relay.pair(ALEX, CODE).status == 201
+    bench.relay.unpair(ALEX)
+    bench.clock.advance(1)
+    bench.offer()                             # 15 min 1 s after its first offer
+    assert bench.relay.pair(SAM, CODE) == expected
+
+
+def test_a_code_whose_offers_paused_keeps_the_time_of_its_first_offer(bench):
+    """An offer gone stale between two rounds of the relay is not forgotten while the
+    code's fifteen minutes run, so a daemon that lost the relay for a while cannot
+    restart the count by offering again."""
+    bench.offer()
+    bench.clock.advance(10 * 60)
+    bench.relay.tick()
+    bench.offer()
+    bench.clock.advance(5 * 60 + 1)
+    bench.relay.tick()
+    bench.offer()
+    assert bench.relay.pair(ALEX, CODE).status == 404
+
+
+def test_an_offer_whose_daemon_was_silent_a_codes_whole_life_is_forgotten(bench):
+    bench.offer()
+    bench.clock.advance(15 * 60)
+    bench.relay.tick()
+    assert DAEMON in bench.relay._offers
+    bench.clock.advance(1)
+    bench.relay.tick()
+    assert bench.relay._offers == {}
+
+
+def test_a_new_code_from_the_same_daemon_starts_its_own_fifteen_minutes(bench):
+    bench.offer()
+    bench.clock.advance(16 * 60)
+    bench.offer(code='ZZZZ1111')              # the daemon's new code, made after 15 min
+    assert bench.relay.pair(ALEX, 'zzzz-1111').status == 201
+    assert bench.paired_record()['daemon'] == DAEMON
+
+
+def test_an_offer_typed_in_time_is_collected_after_the_codes_fifteen_minutes(bench):
+    """The fifteen minutes are the code's to be typed; once typed in time, the record's own
+    fifteen minutes to collect the token apply."""
+    bench.offer()
+    bench.clock.advance(14 * 60)
+    bench.offer()
+    assert bench.relay.pair(ALEX, CODE).status == 201
+    bench.clock.advance(2 * 60)
+    assert bench.offer().status_code == 200
+
+
 def test_a_record_whose_token_is_not_collected_in_fifteen_minutes_is_removed(bench):
     bench.offer()
     bench.relay.pair(ALEX, CODE)
