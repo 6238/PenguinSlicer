@@ -1611,7 +1611,12 @@ uploads them; and a worker that fails as a whole (its script cannot load, an err
 answers every question waiting, and every later one, with `wizard.layout_failed`, so no question
 waits for ever, and sends one `layout_failed` report the first time it fails
 ([What the wizard reports about itself](#what-the-wizard-reports-about-itself)). The heartbeat is `createHoldMeter` in `wizard/src/hold-meter.js` (`start`, `longest`,
-`stop`), on the clock seam. The running wizard exports both (`wizard.geometry`, `wizard.holdMeter`).
+`stop`), on the clock seam's `steadyClock`: the browser's high-resolution clock
+(`performance.now()`), which never steps, for the wall clock (`Date.now()`) steps whenever the
+machine's time keeping corrects it, and a hold measured across a step is wrong by the step (an
+aarch64 Linux machine stepped it back 104 ms every 30 s, which took a one-second hold to 896 ms;
+`test_a_second_use_of_the_layout_view_measures_its_figures_afresh` sets the wall clock back during
+its hold). The running wizard exports both (`wizard.geometry`, `wizard.holdMeter`).
 
 **A part's picture** on its row is drawn in the worker (`drawPicture` in
 `wizard/src/geometry/picture.js`), in software, without a WebGL context of its own, of which a
@@ -2336,7 +2341,7 @@ canvas (`.gl-canvas`) first in the element and the mockup's layer bar (`#layer-s
 with its `.ls-track`, `#ls-fill.ls-fill` and `#ls-thumb.ls-thumb` holding `#ls-label`,
 `role="slider"`; the mockup's ids, so the page holds one view) after it, hidden until a file is
 drawn and again after a failure.
-Its options: `frames` (the frame seam), `clock` (the clock seam, for its own heartbeat of
+Its options: `frames` (the frame seam), `clock` (the clock seam's `steadyClock`, for its own heartbeat of
 `hold-meter.js`), `startWorker` (`startPreviewWorker` of `wizard/src/seams/preview-worker.js`),
 `printer` (`{min: [x, y], max: [x, y]}`, the plate drawn under the toolpaths; 0 to 340 by 0 to 320
 when left out), `software` (whether the browser draws 3D in software: then a pixel ratio of 1, else
@@ -3188,8 +3193,7 @@ one-second long task, made on purpose, from its longest hold).
 ## What the other components must still provide
 
 Every ask of phase 2 is in the contracts and built by the component it was asked of: the moment of
-expiry, the page's reports, signing out, the sign-in trip, the groups read again by the front server,
-the default served in place of an invalid configuration, no request to cancel a slice, no limit of
+expiry, the page's reports, the development identity's sign-in trip, the default served in place of an invalid configuration, no request to cancel a slice, no limit of
 one slice job for each user, `cancel_reason`, the `plate_id` and `submission_id`, `slice.stopping`,
 `ahead`, units for each part, parts uploaded alone and named by hash, the general rotation of an
 instance, the table of settings with Orca's words and every setting it accepts as a change,
@@ -3200,6 +3204,8 @@ the other components, by phase or as known future work:
 | Needed | From | For |
 |---|---|---|
 | Signing in with Onshape outside Onshape; Connect and the sign-in that follows Onshape's inside the panel | The front server, phases 3 and 4 | [Signing in and signing out](#signing-in-and-signing-out) |
+| `POST /api/signout` and `GET /signed-out`: signing out, outside Onshape | The front server, phase 3 | [Sign-out](#sign-out) |
+| The groups read again from Onshape: at every sign-in with Onshape, and inside the panel for a request whose current group the cookie does not list | The front server, phases 3 and 4 | [The current group](#the-current-group) |
 | Sentences that say "your CAD program" and never a role word or "the print server" | The slice service and printer delivery, as known work | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
 | The printer's name sent by the daemon; Stop following accepted from the sender only; who sent a print, its description, the last print and its layer; the user's own live and last delivery job; the time a daemon went silent across a restart; a print started at the printer reported with no sender | Printer delivery, phase 5 | The printer-status icon, the printer details, the busy card, coming back |
 | An ending of a print no longer followed told apart from a fault at the printer in the printer's `state` (open) | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |

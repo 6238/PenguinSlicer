@@ -30,3 +30,14 @@ export const realClock = timerClock({
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (handle) => clearTimeout(handle),
 });
+
+// The clock for measuring durations: its now() is milliseconds on the browser's high-resolution
+// clock, which never steps, from an origin of its own (not since 1970). The wall clock steps
+// whenever the machine's time keeping corrects it (one machine stepped it back 104 ms every 30 s),
+// and a duration measured across a step is wrong by the step. The heartbeat that measures the
+// main thread's holds runs on it.
+export const steadyClock = timerClock({
+  now: () => performance.now(),
+  setTimer: (fn, ms) => setTimeout(fn, ms),
+  clearTimer: (handle) => clearTimeout(handle),
+});

@@ -8,7 +8,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { MAX_PLATE_CONFIGURATION_BYTES } from '../src/page-constants.js';
-import { bodyBytes, fingerprint, localTime, plateConfiguration } from '../src/plate-configuration.js';
+import { bodyBytes, fingerprint, laidOut, localTime, plateConfiguration } from '../src/plate-configuration.js';
+import { MAX_INSTANCES } from '../src/geometry/constants.js';
 import { ORIENTATION_MATRICES, matrixOfQuaternion } from '../src/geometry/turn.js';
 import { EXAMPLES, example } from './fakes/front_server.js';
 
@@ -140,6 +141,18 @@ test('the fingerprint is the same plate\'s whatever its two ids and its time, an
   assert.notEqual(fingerprint(make(turned)), base);
   const changed = { ...EXAMPLE_PLATE, settings: { ...EXAMPLE_PLATE.settings, changes: { enable_support: '1', support_type: 'tree(auto)', brim_type: 'auto_brim' } } };
   assert.notEqual(fingerprint(make(changed)), base);
+});
+
+// A stored quantity over MAX_INSTANCES (a stored plate the Parts step never held, such as one
+// written by hand or by an earlier release) is laid out at MAX_INSTANCES, as the Layout step joins
+// it: the plate is then laid out, not changed for ever.
+test('a quantity over the instance limit is laid out once it has as many instances as the limit', () => {
+  const part = { sha256: 'a'.repeat(64), units: 'mm', quantity: MAX_INSTANCES + 50 };
+  const instances = (n) => Array.from({ length: n }, () => ({ part: `${part.sha256}.mm` }));
+  assert.equal(laidOut({ parts: [part], instances: instances(MAX_INSTANCES) }), true);
+  assert.equal(laidOut({ parts: [part], instances: instances(MAX_INSTANCES - 1) }), false);
+  assert.equal(laidOut({ parts: [{ ...part, quantity: 2 }], instances: instances(1) }), false);
+  assert.equal(laidOut({ parts: [{ ...part, quantity: 2 }], instances: instances(2) }), true);
 });
 
 test('the body\'s size is counted in bytes of UTF-8, against the 1 MB of one submission', () => {

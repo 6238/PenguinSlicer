@@ -1941,8 +1941,8 @@ must keep working against the front server deployed after it, until it reloads.
 
 **What the other components do not provide yet,** and the wizard as designed needs. Every
 ask of phase 2 is built by the component it was asked of: the moment a sliced file expires,
-the requests for the wizard's reports about itself, signing out, the sign-in trip of the
-development identity, the groups read again, the default configuration in place of one that
+the requests for the wizard's reports about itself, the sign-in trip of the
+development identity, the default configuration in place of one that
 cannot be read, no request to cancel a slice, a slice replaced only by the same plate's
 later slice, the report of a slice service asked to stop, the submission's own value, the
 answer while the slice service is stopping, the slice ended over 50 MB, units for each part,
@@ -1955,6 +1955,8 @@ to.
 | Needed | From | For |
 |---|---|---|
 | Outside Onshape, a sign-in with Onshape that lasts thirty days from its last use; inside the panel, the Connect button with its small window and a sign-in that lasts as long as Onshape's | The front server, phases 3 and 4 | [Signing in](#signing-in) |
+| Signing out, outside Onshape | The front server, phase 3 | [Sign-out](#sign-out) |
+| A user's groups read again from Onshape by the front server itself: at every sign-in with Onshape, and inside the panel when a document's company is one the sign-in does not list | The front server, phases 3 and 4 | [The current group](#the-current-group) |
 | Sentences in the slice service's and printer delivery's error reports that say "your CAD program", and never a role word or "the print server" | The slice service and printer delivery, as their known future work | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
 | The printer's own name, sent by the daemon when the printer is paired | Printer delivery, phase 5 | [The printer-status icon](#the-printer-status-icon) |
 | A request to stop following accepted only from the sender of the print | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |

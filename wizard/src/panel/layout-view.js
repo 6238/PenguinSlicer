@@ -117,7 +117,7 @@ function lights(scene) {
 //   colourOf(partKey)  the part's colour, by its place on the plate
 //   software   whether the browser draws 3D in software: then without antialiasing, which costs
 //              a software renderer several times the work of each frame
-//   clock      the clock seam, for the heartbeat that measures the main thread's longest hold in
+//   clock      the clock seam's steadyClock, for the heartbeat that measures the main thread's longest hold in
 //              each use of the view (its drawing summary)
 //   report(what, {detail})  a report about the page itself: drawing_context_lost
 export function createLayoutView(container, { layout, geometry, frames, colourOf, software = false, clock = null, report = () => {} }) {

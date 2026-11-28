@@ -32,7 +32,7 @@ const NEAR_MM = 5, FAR_MM = 3000;
 
 // createLayerPreview(element, options):
 //   frames       the frame seam ({next, cancel, now})
-//   clock        the clock seam, for the heartbeat that measures the main thread's longest hold
+//   clock        the clock seam's steadyClock, for the heartbeat that measures the main thread's longest hold
 //   startWorker  the preview worker seam's startPreviewWorker
 //   printer      the printable area {min: [x, y], max: [x, y]} in millimetres
 //   software     whether the browser draws 3D in software: then at a pixel ratio of 1

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { LONGEST_TIMER_MS, timerClock } from '../src/seams/clock.js';
+import { LONGEST_TIMER_MS, steadyClock, timerClock } from '../src/seams/clock.js';
 
 // Timers the test fires by hand, on a time it moves.
 function fakeTimers() {
@@ -70,6 +70,16 @@ test('a long wait cancelled between its parts never fires', () => {
   assert.equal(timers.pending(), 0);
   while (timers.fireNext());
   assert.equal(fired, false);
+});
+
+// A machine's time keeping steps the wall clock (one stepped it back 104 ms every 30 s, which
+// took 104 ms off a one-second hold the heartbeat measured): the clock for durations never steps.
+test('the steady clock does not follow the wall clock when it is set back', (t) => {
+  const before = steadyClock.now();
+  const wall = Date.now;
+  t.after(() => { Date.now = wall; });
+  Date.now = () => wall() - 10_000;
+  assert.ok(steadyClock.now() >= before, `${steadyClock.now()} < ${before}`);
 });
 
 test('now is the clock it is given', () => {
