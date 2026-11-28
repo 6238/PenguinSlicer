@@ -215,7 +215,7 @@ named was made again by hand after the fix and the suite failed on it:
   without moving.
 - **1d** (a preparation failure reported twice): the test of a file that is not a sliced file
   counts the reports, one `page_failed`.
-- **2** (the guide misstated the hold): both sentences of `wizard/README.md` now say the hold was
+- **2** (the guide misstated the hold): both sentences of [the wizard's guide](../../../../wizard/README.md) now say the hold was
   missed on the heaviest plate in two runs of five, 0.25 and 0.34 s, against the trial's 0.20 s.
 
 Minor findings:

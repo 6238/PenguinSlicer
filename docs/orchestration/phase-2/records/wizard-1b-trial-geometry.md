@@ -22,7 +22,7 @@ What was built:
 - The wizard's guide and details file brought up to date: what is built, the tuned rules, the
   measured figures.
 
-The shared plates of `contracts/plate-configuration.md` were already on `main` (batch
+The shared plates of [the plate configuration's contract](../../../../contracts/plate-configuration.md) were already on `main` (batch
 slice-0-shared-plates) when the branch was made; the wizard's check gives exactly the expected
 answer on all thirteen.
 
