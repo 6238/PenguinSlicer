@@ -76,10 +76,10 @@ from .service import (BAD_CONFIGURATION_MESSAGE, UPLOAD_REMEDIES, clean_stale_sc
 from .slicer import CANCELLED_MESSAGE, SCRATCH_UNWRITABLE_MESSAGE
 
 USER_KEY_HEADER = "X-Penguin-User-Key"
-UNKNOWN_JOB_MESSAGE = "The print server does not know this slice; it may have expired."
+UNKNOWN_JOB_MESSAGE = "The slicer does not know this slice; it may have expired."
 NOT_READY_MESSAGE = "The sliced file is not ready yet."
-NOT_OFFERED_MESSAGE = "The print server does not offer {method} {path}."
-FILE_GONE_MESSAGE = "The sliced file is no longer on the print server."
+NOT_OFFERED_MESSAGE = "The slicer does not offer {method} {path}."
+FILE_GONE_MESSAGE = "The slicer no longer has the sliced file."
 NO_USER_KEY_MESSAGE = "The slicer was not told whose request this is."
 BAD_UNITS_MESSAGE = "The slicer was not told whether this part is in millimetres or inches."
 NO_LENGTH_MESSAGE = "The slicer was not told how large this part is."

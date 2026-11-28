@@ -144,17 +144,17 @@ SLICE_FAILED_WARNED_MESSAGE = ("The slicer could not slice this plate. It also w
                                "failed: {warnings}")
 UNSTARTABLE_MESSAGE = "The slicer could not be started."
 TIMEOUT_MESSAGE = "The slicer took too long on this plate."
-KILLED_MESSAGE = "Something on the print server stopped the slicer before it finished."
+KILLED_MESSAGE = "Something on the server stopped the slicer before it finished."
 CRASHED_MESSAGE = "The slicer crashed while slicing this plate."
 OUT_OF_MEMORY_MESSAGE = "This plate is too large to slice: the slicer ran out of memory."
 MEMORY_CEILING_MESSAGE = ("This plate is too large to slice: the slicer needed more than the {ceiling_mb:,} MB "
-                          "of memory the print server allows.")
+                          "of memory it may use.")
 NO_LAYERS_MESSAGE = ("The slicer found no layers to print: a part's surface may have holes, or a part may be "
                      "too thin to slice.")
 PRINT_EMPTY_MESSAGE = ("The slicer found nothing it can print with these settings: a part may be thinner than "
                        "the nozzle can print.")
 CANCELLED_MESSAGE = "The slice was cancelled."
-SCRATCH_UNWRITABLE_MESSAGE = "The print server could not write the slicer's working files."
+SCRATCH_UNWRITABLE_MESSAGE = "The slicer could not write its working files."
 NO_OUTPUT_MESSAGE = "The slicer finished without writing the sliced file."
 UNREADABLE_MESSAGE = "The sliced file the slicer wrote is damaged."
 NO_GCODE_MESSAGE = "The sliced file the slicer wrote has no G-code in it."
@@ -250,7 +250,7 @@ def _require_binary():
 class SliceError(Exception):
     """A slice that produced no usable archive.
 
-    `message` is one sentence fit for the student; `details` is the evidence for the
+    `message` is one sentence fit for the user; `details` is the evidence for the
     server log (Orca's code and reason, the last lines it printed); `code` is Orca's exit
     code (slice_stl) or its return code (slice_plate), "timeout", or None when Orca did
     not report one. `error_code` is the error report's code; `where` the part, instance and

@@ -628,7 +628,7 @@ def test_the_memory_watchdog_stops_a_real_orca_at_the_ceiling(tmp_path, heavy_pl
     print(f"\n[orca] memory watchdog at 100 MB: {json.dumps(report)}")
     assert report["code"] == "slice.out_of_memory"
     assert report["message"] == ("This plate is too large to slice: the slicer needed more than the 100 MB of "
-                                 "memory the print server allows.")
+                                 "memory it may use.")
     assert report["detail"].startswith("stopped by the slice service (memory) with SIGTERM")
     assert "over the ceiling of 102,400 kB" in report["detail"]
     assert orca_processes_in(out) == []

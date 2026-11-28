@@ -274,7 +274,7 @@ class TestUpload:
         client, _pool, _logs = app_with(work, upload_box=False)
 
         def broken():
-            raise ProfileError("The print server's settings for this printer could not be read.", "x",
+            raise ProfileError("The slicer could not read its settings for this printer.", "x",
                                error_code="slice.profile_unreadable")
         monkeypatch.setattr(service, "largest_plate", broken)
         answer = upload(client, BOX)
@@ -1306,7 +1306,7 @@ class TestEveryAnswerIsAnErrorReport:
         assert answer.headers["Cache-Control"] == "no-store"
         body = answer.get_json()
         assert_error_report(body, "slice.bad_request")
-        assert body["message"] == f"The print server does not offer {method.upper()} {path}."
+        assert body["message"] == f"The slicer does not offer {method.upper()} {path}."
 
     def test_a_sliced_file_gone_from_the_disk(self, tmp_path, monkeypatch, work):
         install_fake_orca(tmp_path, monkeypatch, "ok")

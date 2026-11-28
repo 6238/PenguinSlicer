@@ -765,7 +765,7 @@ class TestSlice:
             slice_plate_configuration(sliced_by(base), out)
         report = error_report(caught.value)
         assert (report["code"], report["message"]) == ("slice.output_unwritable",
-                                                       "The print server could not save the sliced file.")
+                                                       "The slicer could not save the sliced file.")
         assert str(out) in report["detail"]
         assert out.read_text() == "not a folder"
 
@@ -820,7 +820,7 @@ class TestSlice:
             slice_plate_configuration(sliced_by(base), out)
         report = error_report(caught.value)
         assert (report["code"], report["message"]) == ("slice.scratch_unwritable",
-                                                       "The print server could not write the slicer's working files.")
+                                                       "The slicer could not write its working files.")
         assert report["detail"] == "OSError: [Errno 28] No space left on device"
         assert report["retryable"] is True
         assert list(out.iterdir()) == []

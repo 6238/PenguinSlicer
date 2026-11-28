@@ -258,7 +258,8 @@ def bug_in_the_pipeline(scene):
 TWO = [{"ref": "box", "orientation": "+z", "angle": 0, "x": 50.0, "y": 50.0},
        {"ref": "box", "orientation": "+z", "angle": 0, "x": 70.0, "y": 50.0}]
 SPACED = [dict(TWO[0]), dict(TWO[1], x=80.0)]
-SERVER = "Slice again; if it fails again, ask a mentor to check the print server."
+SERVER = "Slice again; if it fails again, the server needs fixing."
+SERVER_BROKEN = "Nothing on the plate can fix this: the server needs fixing before anything can be sliced."
 # Written out, not imported, so a change to the remedies fails a test.
 TOO_CLOSE_REMEDY = ("Spread the instances out (or press Arrange), or move some instances to a new plate, and "
                     "slice again.")
@@ -298,7 +299,7 @@ EXPECTED = {
         "26 different parts, cap 25"),
     "slice.unknown_printer": Expected(
         lambda s: s.read(plate_configuration(printer="Nope")), "The printer 'Nope' is not one the slicer knows.", "checking",
-        False, None, "Choose a printer from the list, or ask a mentor to add this one.",
+        False, None, "Choose a printer from the list, and slice again.",
         "printer 'Nope' is not in the catalog"),
     "slice.profiles_not_offered": Expected(
         lambda s: s.read(plate_configuration(filament="Bambu PLA Basic @BBL H2S")),
@@ -311,9 +312,8 @@ EXPECTED = {
         "Change that setting to a value it takes, or back to the profile's, and slice again.",
         "override 'wall_loops' is '5.5', not of the form integer"),
     "slice.profile_unreadable": Expected(
-        profile_unreadable, "The print server's settings for this printer could not be read.", "checking", False,
-        None, "Ask a mentor to check the print server's profiles; `make upgrade-orca` with the pinned version writes "
-              "them again.", "JSONDecodeError"),
+        profile_unreadable, "The slicer could not read its settings for this printer.", "checking", False,
+        None, "Slice again later; if it fails again, the server needs fixing.", "JSONDecodeError"),
     "slice.part_missing": Expected(
         lambda s: s.read(plate_configuration(parts={})), "An instance on the plate names a part this plate configuration does not include.",
         "checking", False, "refresh_parts", "Load the parts again and send a new slice.",
@@ -365,15 +365,15 @@ EXPECTED = {
         "Your plate will be sliced as soon as the slicer is back.",
         "asked to stop; finishing the running slice job before exiting"),
     "slice.scratch_unwritable": Expected(
-        disk_full, "The print server could not write the slicer's working files.", "building", True, None,
-        "Ask a mentor to check the print server's free disk space and its work folder, then slice again.",
+        disk_full, "The slicer could not write its working files.", "building", True, None,
+        "Slice again in a few minutes; if it fails again, the server needs more free disk space.",
         "No space left on device"),
     "slice.orca_missing": Expected(
-        orca_missing, "The slicer could not be started.", "slicing", False, None,
-        "Ask a mentor to check the print server; slicing is not set up on it.", "Orca Slicer is missing at "),
+        orca_missing, "The slicer could not be started.", "slicing", False, None, SERVER_BROKEN,
+        "Orca Slicer is missing at "),
     "slice.orca_unstartable": Expected(
-        lambda s: s.slice(), "The slicer could not be started.", "slicing", False, None,
-        "Ask a mentor to check the print server; the slicer will not start on it.", "Permission denied"),
+        lambda s: s.slice(), "The slicer could not be started.", "slicing", False, None, SERVER_BROKEN,
+        "Permission denied"),
     "slice.timeout": Expected(
         timeout, "The slicer took too long on this plate.", "slicing", True, "lower_quantities",
         "Try again, or slice fewer instances at once.", "orca code timeout\nstopped by the slice service (timeout)"),
@@ -382,15 +382,15 @@ EXPECTED = {
         "stopped by the slice service (cancel) with SIGTERM"),
     "slice.out_of_memory": Expected(
         over_the_memory_ceiling(SPACED), "This plate is too large to slice: the slicer needed more than the 2,000 MB "
-                                         "of memory the print server allows.", "slicing", False,
+                                         "of memory it may use.", "slicing", False,
         "lower_quantities", "Remove some instances or the largest part and print them on a new plate.",
         "Orca's processes reached a peak of 2,099,200 kB (the watchdog's high-water reading of Orca's processes)"),
     "slice.orca_crashed": Expected(
         fake_orca("segv"), "The slicer crashed while slicing this plate.", "slicing", False, None,
-        "Try another orientation or other print settings; if it crashes again, ask a mentor to check the part.",
+        "Try another orientation or other print settings; if it crashes again, check the part in CAD.",
         "ended by signal 11 (SIGSEGV), not sent by the slice service"),
     "slice.orca_killed": Expected(
-        fake_orca("sigterm"), "Something on the print server stopped the slicer before it finished.", "slicing",
+        fake_orca("sigterm"), "Something on the server stopped the slicer before it finished.", "slicing",
         True, None, SERVER, "ended by signal 15 (SIGTERM), not sent by the slice service"),
     "slice.orca_too_close": Expected(
         fake_orca("refuse"), "Two instances are too close together: the slicer found that their paths would meet.",
@@ -444,25 +444,25 @@ EXPECTED = {
         "Move every instance fully onto the plate, or press Arrange, and slice again.",
         "expected 1 objects, found 0; missing ['Box #1']; unexpected []"),
     "slice.output_unwritable": Expected(
-        output_is_a_file, "The print server could not save the sliced file.", "saving", False, None,
-        "Ask a mentor to check that the print server can write to its output folder, then slice again.",
+        output_is_a_file, "The slicer could not save the sliced file.", "saving", False, None,
+        "Slice again in a few minutes; if it fails again, the server needs fixing.",
         "File exists"),
     "slice.output_too_large": Expected(
         output_too_large, "The sliced file of this plate is larger than the 50 MB a sliced file may be.", "saving",
         False, None, "Remove some instances, or move some of them to a new plate, and slice again.",
         "bytes, over the limit of 1 bytes"),
     "slice.unknown_job": Expected(
-        through_the_web("progress"), "The print server does not know this slice; it may have expired.", "fetching",
+        through_the_web("progress"), "The slicer does not know this slice; it may have expired.", "fetching",
         False, None, "Send the slice again.", "job 'j0000'"),
     "slice.not_ready": Expected(
         through_the_web("file"), "The sliced file is not ready yet.", "fetching", True, None,
         "Wait for the slice to finish, then fetch the sliced file.", "is queued"),
     "slice.file_gone": Expected(
-        through_the_web("gone"), "The sliced file is no longer on the print server.", "fetching", False, None,
+        through_the_web("gone"), "The slicer no longer has the sliced file.", "fetching", False, None,
         "Send the slice again.", "FileNotFoundError"),
     "slice.bad_request": Expected(
-        through_the_web("nothing"), "The print server does not offer GET /nothing.", "fetching", False, None,
-        "Ask a mentor to check the program that sent this request; the print server does not offer it.",
+        through_the_web("nothing"), "The slicer does not offer GET /nothing.", "fetching", False, None,
+        "Try again; if it happens again, the server needs fixing.",
         "HTTP 404 Not Found"),
     "slice.unexpected": Expected(
         bug_in_the_pipeline, "The slicer failed unexpectedly.", "slicing", False, None, SERVER,
@@ -525,6 +525,17 @@ def test_no_report_says_a_second_plate_and_another_plate_is_a_new_plate(code, tm
     _exc, report = produce(code, tmp_path, monkeypatch)
     assert "second plate" not in report["message"] + " " + report["remedy"]
     assert ("a new plate" in report["remedy"]) is (code in NEW_PLATE_CODES)
+
+
+@pytest.mark.parametrize("code", list(EXPECTED))
+def test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name(code, tmp_path, monkeypatch):
+    """The plan's standing requirement "Words": no sentence a user sees says student, mentor or
+    team; and none calls the slice service "the print server" or by its internal name, since
+    the wizard shows every sentence as it is. "The slicer" and "the server" are the words."""
+    _exc, report = produce(code, tmp_path, monkeypatch)
+    words = report["message"] + " " + report["remedy"]
+    assert not re.search(r"student|mentor|\bteam|print server|slice service|ask an? ", words, re.I), words
+    assert "`" not in words and "upgrade-orca" not in words          # no command of the code's
 
 
 def test_the_supports_remedy_of_two_instances_too_close_says_a_new_plate():

@@ -82,10 +82,9 @@ pinned Orca unless supports and a raft are on, and the slice service says so
   from aarch64 Linux machines: almost all from one with 4 CPUs, and nine plates of the
   memory model's fit from another.
 
-**What the phases still need from it** is in [To be built](#to-be-built), by phase.
-Some sentences of its error reports and some code comments
-still name the user with the old words; changing them is a change of its own, with its
-tests.
+**What the phases still need from it** is in [To be built](#to-be-built), by phase. No
+sentence of its error reports names a role or "the print server" (see "Plain words" under
+[Error codes](#error-codes)).
 
 ## To be built
 
@@ -1708,7 +1707,7 @@ written, about 30 ms before Orca exits) reads it. When a sample's peak passes th
 ceiling, the setting `PENGUIN_SLICE_MAX_PEAK_MB` (2,000 MB by default), the watchdog stops
 Orca as a cancel does (SIGTERM to the group, SIGKILL after the grace time) and the slice
 fails with `slice.out_of_memory`: "This plate is too large to slice: the slicer needed
-more than the 2,000 MB of memory the print server allows.", with the peak, where it was read
+more than the 2,000 MB of memory it may use.", with the peak, where it was read
 and the ceiling in the detail. A slice is reported out of memory only on that stop, on a
 kill with the kernel's `oom_kill` count (cgroup `memory.events`) risen, or when Orca
 prints `bad_alloc`; a kill with neither is `slice.orca_killed`.
@@ -2208,11 +2207,24 @@ the sentences and remedies of `slice.too_many_instances` and `slice.too_many_par
 (`limits.TOO_MANY_INSTANCES_MESSAGE`, `limits.TOO_MANY_PARTS_MESSAGE`, `errors.CODES`), the
 remedy of `slice.out_of_memory`, those of `slice.placement_too_close` and
 `slice.orca_too_close` with supports off and on (`plate.TOO_CLOSE_REMEDY`,
-`plate.TOO_CLOSE_SUPPORTS_REMEDY`), and that of `slice.output_too_large`. The old words for
-people and "the print server" in other sentences stay: changing them is known future work
-([Known future work](README.md#known-future-work)). Tests: no report of
+`plate.TOO_CLOSE_SUPPORTS_REMEDY`), and that of `slice.output_too_large`. Tests: no report of
 `tests/test_errors.py` says "second plate", and exactly those six codes' remedies say "a new
 plate" (`test_no_report_says_a_second_plate_and_another_plate_is_a_new_plate`).
+
+**Plain words.** The plan's standing requirement "Words", built in
+the final fixes of phase 2, since the wizard shows every sentence as it is. No sentence or
+remedy names a role ("student", "mentor", "team"), sends the user to a person, calls the
+slice service "the print server" or by its own name, or quotes a command of the code's:
+the slice service is "the slicer" and the machine it runs on "the server"
+([When things go wrong](README.md#when-things-go-wrong)). Where no change to the plate can
+help, the remedy says what the user can still do and then that the server needs fixing,
+the words of the upload's remedies: `errors.SERVER_REMEDY` ("Slice again; if it fails again,
+the server needs fixing.", on `slice.orca_killed`, `slice.no_output`,
+`slice.unreadable_output`, `slice.no_gcode` and `slice.unexpected`) and
+`errors.SERVER_BROKEN_REMEDY` ("Nothing on the plate can fix this: the server needs fixing
+before anything can be sliced.", on `slice.orca_missing` and `slice.orca_unstartable`).
+Test: `test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name`, over every
+code of `tests/test_errors.py`.
 
 **The remedies of an upload.** A part refused when it arrives (`POST /parts`) was never
 added, and its report reaches the wizard's Parts step: its remedy is about adding the part
