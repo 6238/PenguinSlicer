@@ -51,7 +51,11 @@ def target_path():
     (`REQUEST_URI`, which waitress and the test client both give, else `RAW_URI`) without
     its query or fragment, and in the absolute form (`http://host/path`) without its scheme
     and host. With neither key, the server's decoded `PATH_INFO`."""
-    environ = request.environ
+    return target_path_of(request.environ)
+
+
+def target_path_of(environ):
+    """`target_path` of a request's WSGI environment, outside a request's context."""
     target = environ.get("REQUEST_URI") or environ.get("RAW_URI")
     if target is None:
         return environ.get("PATH_INFO", "")
