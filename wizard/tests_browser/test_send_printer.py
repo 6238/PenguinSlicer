@@ -1,0 +1,276 @@
+"""The Send step with a printer in Chromium (wizard/README-details.md, "By phase", phase 5 item 5;
+"The Send step", "When Send is not offered"): the card with the printer's name, the plate-clear
+line above Send to the printer's name with its caret and menu (by pointer and by keyboard), Send
+and what it sends, every state in which Send is not offered (the busy card, the amber messages
+with Download, the line of a printer not heard from, the message of no printer paired with its
+link), and the refusals of a send in their places. The fake front server answers the printer's
+requests from the contract's example files (`printer=True`); time is the page's fake clock. The
+answers' handling without a browser is in tests/sending.test.js; the step against a front server
+of phase 2, Download alone, is in tests_browser/test_result_send.py."""
+import json
+
+import pytest
+
+from tests_browser.conftest import DIST
+from tests_browser.fake_front_server import FakeFrontServer
+from tests_browser.test_panel import no_sideways_scroll
+from tests_browser.test_printer_icon import example
+from tests_browser.test_result_send import JOB, sliced_stream
+from tests_browser.test_preview_step import open_preview
+
+CLEAR = "⚠Check that the plate is clear and PETG is loaded. Send starts the print at once."
+
+
+@pytest.fixture
+def printer_server():
+    with FakeFrontServer(DIST, printer=True) as server:
+        yield server
+
+
+def open_send_with(page, server, body, width=320):
+    """The wizard on the Send step with the contract's sliced plate, the printer's status `body`."""
+    server.set_printer(body)
+    sliced_stream(server)
+    w = open_preview(page, server, width=width)
+    w.until("return wizard.slicing.model().kind === 'done';")
+    w.page.click("#btn-next")
+    w.until("return wizard.store.get().step === 'send' && wizard.store.get().printerStatus !== null;")
+    return w
+
+
+def sends(server):
+    return [json.loads(b) for (m, p, b) in server.bodies if m == "POST" and p == "/api/printer/deliveries"]
+
+
+def text_of(w, selector):
+    return w.page.locator(selector).inner_text()
+
+
+def mine_sending():
+    body = example("printer-printing-yours.json")
+    body["printer"]["state"] = "sending"
+    body["printer"]["current"].update(percent=None, layer=None, remaining_min=None)
+    return body
+
+
+def test_a_free_printer_shows_its_name_the_plate_clear_line_and_send_with_its_caret(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-free.json"))
+    card = w.page.locator("#send-summary .card")
+    assert card.locator("dt").all_inner_texts() == ["Printer", "Instances", "Print time", "Filament"]
+    assert card.locator("dd").nth(0).inner_text() == "Shop H2S"
+    assert text_of(w, "#send-printer .clear-plate").replace("\n", "") == CLEAR
+    assert text_of(w, "#btn-do") == "Send to Shop H2S"
+    assert not w.page.locator("#btn-do").is_disabled()
+    caret = w.page.locator("#btn-do-caret")
+    assert caret.is_visible() and caret.get_attribute("aria-label") == "Choose action"
+    # the button and its caret are one split button, and Back keeps the narrow width of its word
+    # beside it (the mockup's footer on the Send step), the caret taking nothing from it
+    do = w.page.locator("#btn-do").bounding_box()
+    c = caret.bounding_box()
+    assert abs(do["y"] - c["y"]) < 1 and abs((do["x"] + do["width"]) - c["x"]) < 1
+    back = w.page.locator("#btn-back").bounding_box()
+    assert back["width"] < do["width"]
+    assert w.page.evaluate("(() => { const b = document.getElementById('btn-back'); return b.scrollWidth <= b.clientWidth; })()")
+    assert no_sideways_scroll(w.page) == []
+    assert w.problems == []
+
+
+def test_the_caret_menu_changes_what_the_button_does_and_never_acts(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-free.json"))
+    w.page.click("#btn-do-caret")
+    menu = w.page.locator("#do-menu")
+    assert menu.is_visible()
+    assert menu.locator("[role=menuitem]").all_inner_texts() == ["Send to Shop H2S", "Download the sliced file"]
+    assert w.page.locator("#btn-do-caret").get_attribute("aria-expanded") == "true"
+    menu.locator("[role=menuitem]", has_text="Download").click()
+    assert menu.is_hidden()
+    assert text_of(w, "#btn-do") == "Download the sliced file"
+    assert sends(printer_server) == []
+    assert w.page.evaluate("document.activeElement.id") == "btn-do"
+    with w.page.expect_download():
+        w.page.click("#btn-do")
+    assert sends(printer_server) == []
+    # a click elsewhere closes an open menu
+    w.page.click("#btn-do-caret")
+    w.page.click("#send-summary")
+    assert menu.is_hidden()
+
+
+def test_the_caret_menu_by_keyboard(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-free.json"))
+    w.page.focus("#btn-do-caret")
+    w.page.keyboard.press("Enter")
+    assert w.page.locator("#do-menu").is_visible()
+    assert w.page.evaluate("document.activeElement.id") == "do-print"
+    w.page.keyboard.press("ArrowDown")
+    assert w.page.evaluate("document.activeElement.textContent") == "Download the sliced file"
+    w.page.keyboard.press("ArrowDown")
+    assert w.page.evaluate("document.activeElement.id") == "do-print"
+    w.page.keyboard.press("ArrowUp")
+    w.page.keyboard.press("Escape")
+    assert w.page.locator("#do-menu").is_hidden()
+    assert w.page.evaluate("document.activeElement.id") == "btn-do-caret"
+    assert text_of(w, "#btn-do") == "Send to Shop H2S", "Escape chose nothing"
+
+
+def test_send_sends_the_slice_job_at_once_and_the_button_follows_the_users_plate(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-free.json"))
+    w.page.click("#btn-do")
+    w.until("return wizard.sending.model().sent !== null || wizard.sending.model().view.kind === 'mine' || !wizard.sending.model().busy;")
+    assert sends(printer_server) == [{"slice": JOB}]
+    headers = [h for (m, p, h) in printer_server.request_headers if m == "POST" and p == "/api/printer/deliveries"][0]
+    assert headers["x-penguinslicer-wizard"] == "1"
+    # the printer's status then shows the user's plate on its way: the button is off and says so
+    printer_server.set_printer(mine_sending())
+    w.page.clock.run_for(10_000)
+    w.until("return wizard.sending.model().view.kind === 'mine';")
+    assert text_of(w, "#btn-do") == "Sending…"
+    assert w.page.locator("#btn-do").is_disabled()
+    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert w.problems == []
+
+
+BUSY = [
+    ("printer-waiting-for-person.json", "Shop H2S is busy: waiting for a person, printing for Sam Rivera.",
+     "12 instances of Gusset Plate and L Bracket", ["54%done", "81 of 150layer", "41 mintime left"]),
+    ("printer-busy-at-the-printer.json",
+     "Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.",
+     None, ["12%done", "9 of 160layer", "1 h 35 mintime left"]),
+]
+
+
+@pytest.mark.parametrize("name, title, description, cells", BUSY, ids=[b[0] for b in BUSY])
+def test_a_busy_printer_shows_the_busy_card_and_send_is_off(page, printer_server, name, title, description, cells):
+    w = open_send_with(page, printer_server, example(name))
+    card = w.page.locator("#send-printer .busy-card")
+    assert card.locator(".bc-title").inner_text() == title
+    if description:
+        assert card.locator(".hint").inner_text() == description
+    else:
+        assert card.locator(".hint").count() == 0
+    got = [t.replace("\n", "") for t in card.locator(".bc-grid > div").all_inner_texts()]
+    assert got[:3] == cells
+    assert got[3].endswith("expected finish")
+    assert card.locator(".bc-note").last.inner_text() == "Send comes back when the printer is free; nothing queues."
+    assert w.page.locator("#btn-do").is_disabled()
+    assert text_of(w, "#btn-do") == "Send to Shop H2S"
+    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert no_sideways_scroll(w.page) == []
+
+
+def other(state):
+    body = example("printer-free.json")
+    body["printer"]["state"] = state
+    return body
+
+
+def offline_exact():
+    body = example("printer-offline-at-least.json")
+    body["printer"].update(silent_for_s=420, silent_at_least=False)
+    return body
+
+
+MESSAGES = [
+    (offline_exact, "Shop H2S has not been heard from for 7 minutes, so Send waits.",
+     "Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file."),
+    (lambda: other("unreachable"), "Shop H2S does not answer the computer beside it, so Send waits.",
+     "Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file."),
+    (lambda: other("not_understood"), "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits.",
+     "Look at the printer's screen; your sliced plate stays ready. Or download the file."),
+]
+
+
+@pytest.mark.parametrize("make, what, todo", MESSAGES, ids=["offline", "unreachable", "not_understood"])
+def test_a_printer_that_cannot_take_a_plate_shows_its_amber_message_with_download(page, printer_server, make, what, todo):
+    w = open_send_with(page, printer_server, make())
+    box = w.page.locator("#send-printer .msg.warn")
+    assert box.locator(".what").inner_text() == what
+    assert box.locator(".todo").inner_text() == todo
+    assert w.page.locator("#btn-do").is_disabled()
+    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    with w.page.expect_download():
+        box.locator(".btn", has_text="Download the sliced file").click()
+    assert sends(printer_server) == []
+    assert no_sideways_scroll(w.page) == []
+
+
+def test_offline_since_before_a_restart_says_at_least(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-offline-at-least.json"))
+    assert "has not been heard from for at least" in text_of(w, "#send-printer .msg.warn .what")
+
+
+def test_a_printer_not_heard_from_yet_shows_its_line_and_send_is_off(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-paired.json"))
+    assert text_of(w, "#send-printer .hint") == "Waiting to hear from Shop H2S."
+    assert w.page.locator("#btn-do").is_disabled()
+    assert w.page.locator("#btn-do-caret").is_visible()
+
+
+def test_no_printer_paired_names_no_printer_and_offers_download_and_the_link(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-no-printer.json"))
+    box = w.page.locator("#send-printer .msg.warn")
+    assert box.locator(".what").inner_text() == "No printer is paired with PenguinSlicer, so nothing can be sent."
+    assert box.locator(".todo").inner_text() == (
+        "Anyone in 6238 (Popcorn Penguins) can pair one: start the PenguinSlicer program on the computer beside the "
+        "printer and type the code it shows. Pair a printer Meanwhile, download the file and print it from Orca Slicer "
+        "or Bambu Studio.")
+    assert w.page.locator("#final-action button").all_inner_texts() == ["Download the sliced file"]
+    assert w.page.locator("#btn-do-caret").count() == 0
+    assert w.page.locator(".clear-plate").count() == 0
+    assert w.page.locator("#send-summary dt").all_inner_texts() == ["Instances", "Print time", "Filament"]
+    step = w.page.locator("section.step[data-step=send]").inner_text().lower()
+    assert "send to" not in step and "shop h2s" not in step
+    with w.page.expect_download():
+        w.page.click("#btn-do")
+    assert no_sideways_scroll(w.page) == []
+
+
+def test_a_send_refused_shows_printer_deliverys_sentence_in_place_of_send_beside_the_state_that_follows(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-free.json"))
+    printer_server.refuse("send", "delivery.printer_busy")
+    printer_server.set_printer(example("printer-busy-at-the-printer.json"))
+    w.page.click("#btn-do")
+    w.until("return wizard.sending.model().view.kind === 'busy';")
+    box = w.page.locator("#send-printer .msg.warn")
+    assert box.locator(".what").inner_text() == "The printer is busy printing L_Bracket-20261128-1625, 38 percent done."
+    assert box.locator(".todo").inner_text() == "Wait for that print to finish, then send this one."
+    assert w.page.locator("#send-printer .busy-card").is_visible()
+    assert w.page.locator("#btn-do").is_disabled()
+    # never sent again by itself
+    w.page.clock.run_for(60_000)
+    assert len(sends(printer_server)) == 1
+
+
+def test_a_send_refused_as_expired_shows_the_expired_message_in_place_of_send(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-free.json"))
+    printer_server.refuse("send", "front.sliced_file_expired")
+    w.page.click("#btn-do")
+    w.until("return wizard.slicing.model().kind === 'expired';")
+    box = w.page.locator("#send-printer .msg.info")
+    assert box.locator(".what").inner_text() == example("printer-send-expired.json")["message"]
+    assert box.locator(".btn", has_text="Slice again").is_visible()
+    assert not w.page.locator("#final-action").is_visible()
+
+
+def test_a_send_refused_by_the_rate_limit_shows_its_sentence_where_the_button_is_for_the_wait(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-free.json"))
+    printer_server.refuse("send", "delivery.rate_limited", retry_after=12)
+    w.page.click("#btn-do")
+    error = w.page.locator("#send-errors .msg.error")
+    error.wait_for(state="visible")
+    assert w.page.locator("#btn-do").is_disabled()
+    w.page.clock.run_for(12_000)
+    w.until("return !document.getElementById('btn-do').disabled;")
+    assert error.count() == 0
+
+
+@pytest.mark.parametrize("width", [320, 480, 520, 680])
+def test_the_send_step_with_a_printer_fits_each_width(page, printer_server, width):
+    w = open_send_with(page, printer_server, example("printer-waiting-for-person.json"), width=width)
+    assert no_sideways_scroll(w.page) == []
+    printer_server.set_printer(example("printer-free.json"))
+    w.page.clock.run_for(10_000)
+    w.until("return wizard.sending.model().view.kind === 'ready';")
+    assert no_sideways_scroll(w.page) == []
+    text = w.page.locator("#wizard").inner_text().lower()
+    assert "student" not in text and "mentor" not in text and "team" not in text

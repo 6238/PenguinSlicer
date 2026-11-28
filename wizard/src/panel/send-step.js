@@ -1,28 +1,85 @@
-// The Send step in phase 2 (wizard/README-details.md, "The Send step"), into the mockup's markup of
-// the step: the card of what will be printed (#send-summary: the instances by part, the print time
-// and the grams, and no printer's name), the expired message in place of Send (#send-printer, where
-// the printer's messages go from phase 5) and a refused Download's message (#send-errors); and the
-// footer's one button, Download the sliced file (#btn-do), which the panel shows on this step and
-// hides while the expired message shows. No plate-clear line, no caret, no printer-status icon and
-// nothing about pairing: those come with the printer in phase 5. Every sentence is set as text.
+// The Send step (wizard/README-details.md, "The Send step", "When Send is not offered"), into the
+// mockup's markup of the step: the card of what will be printed (#send-summary: from phase 5 the
+// printer by name, the instances by part, the print time and the grams), the printer's part beside
+// it (#send-printer: the plate-clear line, the busy card, the amber messages, the line of a printer
+// not heard from, the message of no printer paired, a refusal of a send; and the expired message in
+// place of Send), a refusal shown where the button is (#send-errors); and the footer's button
+// (#btn-do) with, while a printer is paired, its caret and menu, built here as the mockup's
+// #btn-do-caret and #do-menu. Choosing from the menu changes what the button does and never acts.
+// With no printer paired, or none known (a front server of phase 2, or before the first answer),
+// the step is as phase 2 built it: Download the sliced file alone, and nothing names a printer.
+// The print card (#send-live) is phase 5's item 6. Every sentence is set as text.
 import * as R from '../result-sentences.js';
+import * as T from '../printer-sentences.js';
 import { el, message } from './telling.js';
 
-// createSendStep(section, {slicing, result, store, root}): `root` is the panel, which holds the
-// footer's button.
-export function createSendStep(section, { slicing, result, store, root }) {
+// createSendStep(section, {slicing, result, store, root, sending, printerIcon}): `root` is the panel,
+// which holds the footer's button; `sending` is sending.js's (none: the step as phase 2 built it);
+// `printerIcon` opens the printer details for the link Pair a printer.
+export function createSendStep(section, { slicing, result, store, root, sending = null, printerIcon = null }) {
   const $ = (selector) => section.querySelector(selector);
   const summary = $('#send-summary');
   const printer = $('#send-printer');
   const errors = $('#send-errors');
+  const finalAction = root.querySelector('#final-action');
   const button = root.querySelector('#btn-do');
   button.textContent = R.DOWNLOAD;
-  // the button is busy (aria-busy, the progress pointer) while a Download asks its details
-  const setBusy = (on) => { busy = on; button.setAttribute('aria-busy', String(on)); };
+  // the button is busy (aria-busy, the progress pointer) while a Download asks its details or a
+  // send waits for its answer
+  const setBusy = (on) => { downloading = on; drawButton(); };
   let card = null;             // {slice, model}: the card of the sliced plate, kept through its expiry
   let refused = null;           // {slice, report}: a Download refused, shown until the plate changes
-  let busy = false;
+  let downloading = false;
+  let printerKey = null;        // what the printer's part last drew
   button.setAttribute('aria-busy', 'false');
+
+  // Send's caret and its menu, the mockup's markup, put in while a printer is paired.
+  const caret = el('button', 'btn primary split-caret', '▾');
+  caret.type = 'button';
+  caret.id = 'btn-do-caret';
+  caret.setAttribute('aria-label', T.CHOOSE_ACTION);
+  caret.setAttribute('aria-haspopup', 'menu');
+  caret.setAttribute('aria-expanded', 'false');
+  caret.setAttribute('aria-controls', 'do-menu');
+  const menu = el('ul', 'do-menu');
+  menu.id = 'do-menu';
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+  const items = ['send', 'download'].map((action) => {
+    const li = el('li');
+    li.setAttribute('role', 'none');
+    const item = el('button');
+    item.type = 'button';
+    item.setAttribute('role', 'menuitem');
+    item.dataset.action = action;
+    if (action === 'send') item.id = 'do-print';
+    item.addEventListener('click', (event) => {
+      event.stopPropagation();
+      // choosing only changes what the button does; a separate press acts
+      sending.choose(action);
+      setMenu(false);
+      button.focus();
+    });
+    li.append(item);
+    menu.append(li);
+    return item;
+  });
+  function setMenu(open, focusFirst = false) {
+    menu.hidden = !open;
+    caret.setAttribute('aria-expanded', String(open));
+    if (open && focusFirst) items[0].focus();
+  }
+  // detail 0: a key (Enter or Space), which opens the menu on its first item
+  caret.addEventListener('click', (event) => { event.stopPropagation(); setMenu(menu.hidden, event.detail === 0); });
+  menu.addEventListener('keydown', (event) => {
+    const at = items.indexOf(document.activeElement);
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setMenu(false); caret.focus(); }
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      items[(at + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+    }
+  });
+  document.addEventListener('click', () => { if (!menu.hidden) setMenu(false); });
 
   function dl(grid, term, ...content) {
     grid.append(el('dt', null, term));
@@ -31,9 +88,11 @@ export function createSendStep(section, { slicing, result, store, root }) {
     grid.append(dd);
   }
 
-  function drawCard(c) {
+  function drawCard(c, name) {
     const box = el('div', 'card');
     const grid = el('dl', 'send-sum');
+    // the printer by name only, while one is paired: its state is the icon's and the part beside
+    if (name) dl(grid, T.PRINTER_ROW, section.ownerDocument.createTextNode(name));
     const list = el('ul');
     list.append(...c.parts.map((p) => el('li', null, p)));
     dl(grid, R.SEND_INSTANCES, el('div', 'big', c.count), list);
@@ -43,27 +102,111 @@ export function createSendStep(section, { slicing, result, store, root }) {
     summary.replaceChildren(box);
   }
 
+  // The busy card (decision 41), the mockup's .busy-card.
+  function busyCard(b) {
+    const box = el('div', 'card busy-card');
+    box.append(el('div', 'bc-title', b.title));
+    if (b.description) box.append(el('div', 'hint', b.description));
+    if (b.cells.length) {
+      const grid = el('div', 'bc-grid');
+      for (const [value, label] of b.cells) {
+        const cell = el('div');
+        cell.append(el('strong', null, value), section.ownerDocument.createTextNode(label));
+        grid.append(cell);
+      }
+      box.append(grid);
+    }
+    if (b.late) box.append(el('div', 'bc-note pp-late', b.late));
+    box.append(el('div', 'bc-note', b.line));
+    return box;
+  }
+
+  // The plate-clear line (decision 35), the mockup's .clear-plate.
+  function clearLine(c) {
+    const box = el('div', 'clear-plate');
+    box.append(el('span', null, '⚠'));
+    const text = el('div');
+    text.append(el('strong', null, c.strong), section.ownerDocument.createTextNode(c.rest));
+    box.append(text);
+    return box;
+  }
+
+  // An amber message of a printer that cannot take a plate now, or of no printer paired, whose
+  // link Pair a printer opens the printer details.
+  function stateMessage(m) {
+    const box = message({
+      kind: m.kind, what: m.what, todo: m.todo,
+      actions: m.download ? [{ label: R.DOWNLOAD, onClick: () => download() }] : [],
+    });
+    if (m.pairLink) {
+      const todo = box.querySelector('.todo');
+      const link = el('button', 'linkish', m.pairLink);
+      link.type = 'button';
+      link.addEventListener('click', (event) => { event.stopPropagation(); if (printerIcon) printerIcon.openPairing(); });
+      todo.append(section.ownerDocument.createTextNode(' '), link, section.ownerDocument.createTextNode(` ${m.after}`));
+    }
+    return box;
+  }
+
+  function drawButton() {
+    const s = sending ? sending.model() : null;
+    const sliced = slicing.model().kind === 'done';
+    if (!s) {
+      button.textContent = R.DOWNLOAD;
+      button.disabled = !sliced;
+    } else {
+      button.textContent = s.button.label;
+      button.disabled = s.button.disabled;
+      const withCaret = s.button.caret;
+      if (withCaret && caret.parentNode !== finalAction) finalAction.append(caret, menu);
+      if (!withCaret && caret.parentNode) { setMenu(false); caret.remove(); menu.remove(); }
+      caret.disabled = !sliced;
+      for (const item of items) {
+        const entry = s.menu.find((e) => e.action === item.dataset.action);
+        if (entry) item.textContent = entry.label;
+      }
+    }
+    const busy = downloading || Boolean(s && s.busy);
+    button.setAttribute('aria-busy', String(busy));
+  }
+
   function draw() {
     const m = slicing.model();
+    const s = sending ? sending.model() : null;
     if (m.kind === 'done') {
       const model = result.send();
       if (model) card = { slice: m.slice, model };
     } else if (m.kind !== 'expired') card = null;
-    if (card) drawCard(card.model); else summary.replaceChildren();
-    if (m.kind === 'expired') {
+    if (card) drawCard(card.model, s && m.kind === 'done' ? s.view.name : null); else summary.replaceChildren();
+    // the printer's part is drawn afresh only when what it says changes, so that no button is
+    // replaced under the pointer at each answer of GET /api/printer
+    const key = JSON.stringify([m.kind, m.kind === 'expired' ? [m.what, m.todo] : null, s && m.kind === 'done' ? [s.view, s.refusalReport, Boolean(s.sent)] : null]);
+    if (key === printerKey) { /* unchanged */ } else if (m.kind === 'expired') {
       printer.replaceChildren(message({
         kind: 'info', what: m.what, todo: m.todo,
         actions: m.actions.map((a) => ({ label: a.label, primary: a.primary, onClick: () => a.run() })),
       }));
+    } else if (m.kind === 'done' && s) {
+      const nodes = [];
+      if (s.refusalReport) nodes.push(message({ kind: 'warn', what: s.refusalReport.message, todo: s.refusalReport.remedy }));
+      const v = s.view;
+      if (v.clearLine && !s.sent) nodes.push(clearLine(v.clearLine));
+      if (v.busy) nodes.push(busyCard(v.busy));
+      if (v.message) nodes.push(stateMessage(v.message));
+      if (v.line) nodes.push(el('p', 'hint', v.line));
+      printer.replaceChildren(...nodes);
     } else printer.replaceChildren();
+    printerKey = key;
     // the message of a refused Download stays until the plate is no longer this sliced plate: a
     // changed plate reaches this step only through a new slice, which leaves `done` first
     if (refused && (m.kind !== 'done' || refused.slice !== m.slice)) refused = null;
-    errors.replaceChildren(...(refused ? [message({ kind: 'error', what: refused.report.message, todo: refused.report.remedy })] : []));
+    const report = refused ? refused.report : s && s.error;
+    errors.replaceChildren(...(report ? [message({ kind: 'error', what: report.message, todo: report.remedy })] : []));
+    drawButton();
   }
 
-  button.addEventListener('click', async () => {
-    if (busy || store.get().step !== 'send') return;
+  async function download() {
+    if (downloading || store.get().step !== 'send') return;
     setBusy(true);
     const slice = result.slice();
     try {
@@ -73,10 +216,26 @@ export function createSendStep(section, { slicing, result, store, root }) {
       setBusy(false);
       draw();
     }
+  }
+
+  button.addEventListener('click', async () => {
+    if (store.get().step !== 'send') return;
+    if (sending && sending.model().action === 'send') {
+      await sending.send();
+      return;
+    }
+    await download();
   });
 
   slicing.subscribe(draw);
-  store.subscribe((state, before) => { if (state.step !== before.step) draw(); });
+  if (sending) sending.subscribe(draw);
+  // the panel turns the button on and off with the sliced plate at each change of the store: the
+  // step's own state is put back after it, and the step drawn afresh when it shows or the printer's
+  // status changes
+  store.subscribe((state, before) => {
+    if (state.step !== before.step || state.printerStatus !== before.printerStatus || state.group !== before.group) draw();
+    else drawButton();
+  });
   draw();
   return { draw };
 }
