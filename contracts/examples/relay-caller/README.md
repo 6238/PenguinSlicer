@@ -1,0 +1,21 @@
+# Examples: the relay and its caller
+
+Each file here is one example of a shape fixed by
+[the relay and its caller](../../relay-caller.md), complete, with values that break none of
+its rules. The bodies the relay's calls hand back to the front server are the page's answers,
+whose examples are the printer's files in [wizard-front/](../wizard-front/README.md).
+
+| File | What it is |
+|---|---|
+| [paired-printer-record.json](paired-printer-record.json) | A paired-printer record, the token collected and the daemon online |
+| [delivery-record.json](delivery-record.json) | A delivery job's record while its print goes on, the start allowed and sent |
+| [delivery-record-ended.json](delivery-record-ended.json) | A delivery job's record after its print finished, with its final report |
+| [log-line-delivery-ended.json](log-line-delivery-ended.json) | The `fields` the relay hands its caller's `log` for the line that ends a delivery job, and the line the front server writes from them |
+| [log-line-telemetry.json](log-line-telemetry.json) | The same for one daemon telemetry report, a failed attempt to connect to the printer |
+
+The ids, names and times are those of the printer's files in
+[wizard-front/](../wizard-front/README.md): the group 6238 (Popcorn Penguins), its printer
+Shop H2S and Alex Chen's delivery jobs `j5b20e7c4` and `j19a3f6b0`. A SHA-256 here is the hash
+of no real file. The paired-printer record's `token_key` is `0123456789abcdef`, sixteen
+hexadecimal digits as the contract requires and plainly a placeholder: it names no real key,
+and the record holds no secret (a `token_key` is a fingerprint of a key, never the key).

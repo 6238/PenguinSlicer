@@ -188,7 +188,7 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `POLL_S` | 2 | Asking for the latest progress report in place of a stream ("every second or two") | The guide |
 | `PART_MISSING_TRIES` | 2 | The times one submission's missing parts are uploaded again; a third `slice.part_missing` is shown as a failure | This file |
 | `RECONNECTED_LINE_S` | 5 | The slicing card's line "Reconnected at …" stays this long | The mockup's |
-| `PRINTER_POLL_S` | *proposed* 10 | Asking for the printer's status (phase 5), within the user's limit on status requests | The contract leaves it to the builder |
+| `PRINTER_POLL_S` | 10 | Asking for the printer's status (phase 5), within the user's 120 status requests a minute | [The contract](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status) |
 | `RELOAD_IDLE_S` | 120 | Time since the user last interacted before a reload for a new version | The guide; the contract |
 | `PLATE_UNUSED_H` | 12 | A stored plate no tab holds, unused this long, is dropped; a new tab takes up only a plate used more recently | The guide |
 | `SLICED_FILE_KEEP_S` | 7,200 | Two hours: the page's rule for telling the two "unknown" rows of a returning page apart | The guide |
@@ -573,6 +573,11 @@ error report with code `front.slice_unreachable`, `front.state_bucket_unreachabl
 `front.unexpected`. An answer with `Retry-After` is not tried again before that many
 seconds. Every other error report, `retryable` or not, is shown and not retried by itself:
 `slice.busy` above all, and printer delivery's refusals of a send, since nothing queues.
+One exception, from phase 5: a `429` `delivery.rate_limited` to `GET /api/printer`,
+`GET /api/printer/mine` or `GET /api/printer/deliveries/<delivery>` is shown nowhere and asked
+again once its `Retry-After` has passed, as the contract's table of codes says, since these are
+the page's own polling; it neither counts toward `RETRY_TOTAL_S` nor brings up the panel line.
+The same code to a send, cancel, stop-following, unpairing or pairing is shown, as below.
 `slice.stopping` is resubmitted by its own rule
 ([While the slice service is stopping](#while-the-slice-service-is-stopping)). The page's
 reports about itself are never retried, and a progress stream is reopened, not retried.
@@ -2508,18 +2513,21 @@ Download's message gone once a changed plate is sliced.
 
 ### After Send
 
-Send is `POST /api/printer/deliveries` with `{"slice": "<id>"}` and, while who writes the one-line
-description is open, its `description` ("8 instances of Gusset Plate", *proposed*: the page writes
-it from the plate), which the front server ignores if it writes its own. Open:
-[Who writes the one-line description of a plate](README.md#who-writes-the-one-line-description-of-a-plate).
+Send is `POST /api/printer/deliveries` with `{"slice": "<id>"}` and nothing else: the front server
+writes the plate's one-line description itself (the recommendation of
+[Who writes the one-line description of a plate](README.md#who-writes-the-one-line-description-of-a-plate),
+built until the owner rules). Every answer and code is the contract's
+([`POST /api/printer/deliveries`](../contracts/wizard-front-server.md#post-apiprinterdeliveries--send),
+[The codes of the printer requests](../contracts/wizard-front-server.md#the-codes-of-the-printer-requests)),
+with its example file; the fake front server answers those files.
 
 | Answer | The page |
 |---|---|
-| `202` with `delivery` (`id`, `slice`, `progress`) | Keeps nothing of it in the browser's storage (a returning page asks `GET /api/printer/mine`), shows the print card and opens the delivery job's progress stream |
-| `410` `front.sliced_file_expired` | The expired message, with the front server's sentence |
-| `409`, `503` printer delivery's refusal (no printer paired, not heard from, unreachable, busy or paused, another delivery job on its way) | Its sentences in place of Send; never retried by itself |
-| `409` `delivery.job_in_flight` to a send the page had sent before | Asks `GET /api/printer/mine` and follows the live delivery job when it uses the same slice job, as if its first answer had arrived |
-| `429` `delivery.rate_limited` | Its sentence |
+| `202` with `delivery` (the delivery job object: `id`, `slice`, `sent_at`, `ended_at`, `progress`) | Keeps nothing of it in the browser's storage (a returning page asks `GET /api/printer/mine`), shows the print card and opens the delivery job's progress stream. A send the page sent again because its answer was lost is answered so too, with the same delivery job |
+| `404` `front.slice_unknown`, `410` `front.sliced_file_expired` | Shown in place of Send with Slice again; for `410`, the expired message |
+| `409` printer delivery's refusal (`delivery.not_paired`, `delivery.daemon_never_reported`, `delivery.daemon_silent`, `delivery.no_printer_status`, `delivery.printer_unreachable`, `delivery.printer_state_unrecognised`, `delivery.printer_busy`, `delivery.printer_paused`, `delivery.job_in_flight`) | Its sentences in place of Send; never retried by itself; asks `GET /api/printer` at once |
+| `409` `delivery.job_in_flight` to a send the page had sent before | Asks `GET /api/printer/mine` and follows `live` when it uses the same slice job, as if its first answer had arrived, else as the row above (a second defence only: the relay checks a repeat first and answers it `202`, before its limit and every refusal, so this comes to a resent send only once the earlier delivery job has ended) |
+| `429` `delivery.rate_limited` | Its sentence where the button is |
 
 The **print card** at the top: the plate in words ("16 instances, on Shop H2S"), its stage on a
 track (Sending, Starting, Heating, Printing, Done), and its figures: percent, layer of total, time
@@ -2548,7 +2556,7 @@ printer delivery's nine stages stands under which word of the track
 | Finished | No card; the last-print note at the top of the step: "Your print finished at 11:25 am." | [decision 40](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7) |
 
 After a print that finished or failed, Send is enabled again for the same sliced plate, under the
-plate-clear line, for as long as the sliced file is kept; the final report's `sliced_file` gives
+plate-clear line, for as long as the sliced file is kept; the final report's `sliced_file_kept` (not a slice job's `sliced_file`, the sliced file's details) gives
 the new moment of expiry. Nothing says "late" or "behind its estimate" (M24). What the printer
 really reports while waiting and on failing is unknown until recorded in phase 5; the quoted
 sentences are examples.
@@ -2564,6 +2572,8 @@ news and the press, is shown with printer delivery's sentence in the same place.
 | Busy with another user's plate (`current.from_penguinslicer` true, not the user's) | A **busy card**: "Shop H2S is busy: printing for Alex Chen.", what it is (`description`, "8 instances of Gusset Plate"), percent, layer, time left and expected finish; the line "Send comes back when the printer is free; nothing queues."; Send off; the sliced plate stays ready | [decision 41](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
 | Busy with a print nobody sent from PenguinSlicer (`from_penguinslicer` false) | The busy card: "Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.", with percent, layer, time left and expected finish, no sender or description; the same line | None: designed in the guide |
 | `offline`, no print followed | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", the minutes from `silent_for_s`, with Download. No guess at the cause | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
+| `unreachable`, no print followed | An amber message: "Shop H2S does not answer the computer beside it, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
+| `not_understood`, no print followed | An amber message: "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
 | `not_heard_from` | Send off, with one line: "Waiting to hear from Shop H2S." (a few seconds after the front server restarts, up to half a minute after pairing) | None: designed in the guide |
 | `no_printer` | An amber message: "No printer is paired with PenguinSlicer, so nothing can be sent. Anyone in 6238 (Popcorn Penguins) can pair one: start the PenguinSlicer program on the computer beside the printer and type the code it shows.", then the link **Pair a printer**, which opens the printer details, then "Meanwhile, download the file and print it from Orca Slicer or Bambu Studio.", and Download. The step has no pairing form of its own, and nothing on it names a printer | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
 
@@ -2599,10 +2609,14 @@ or the relay gives it up by its own rule after a day without word, which reaches
 `failed` with `delivery.outcome_unknown`. A plate the relay had not yet allowed to start needs none
 of this: Cancel sending is still offered.
 
-Open: what the printer-status icon and the printer details show after a print is no longer
-followed ([After a print is no longer followed](README.md#after-a-print-is-no-longer-followed)).
-Never show it as Failed; tell this ending from a fault at the printer by `delivery.outcome_unknown`;
-build the rest once it is decided.
+After a print is no longer followed, built on the guide's recommendation until the owner rules
+([After a print is no longer followed](README.md#after-a-print-is-no-longer-followed)): never shown as
+Failed. The icon shows the printer's `state`, which printer delivery never makes `failed` for such an
+ending; the printer details carry one line from `last_print`, until the next print, when its `ended`
+is `stopped_following` ("Stopped following Alex Chen's print at 11:40 am. How it ended is not
+known.") or `given_up` ("Gave up following Alex Chen's print after 24 hours without news. How it
+ended is not known."), "your" for the user's own, the time from `ended_at`
+([its example](../contracts/examples/wizard-front/printer-not-followed.json)).
 
 Tests (fake clock; the fake front server standing in for the relay): a report `stale` greys the
 card with the line and a fresh one clears it; `state` `offline` with a stale print keeps the card
@@ -2613,9 +2627,22 @@ and the card goes on.
 
 ## The printer, from phase 5
 
-The page asks `GET /api/printer` when it opens, every `PRINTER_POLL_S` after, and after each
-pairing, unpairing and send. It shows what that answer says; a delivery job of the user's own is
-followed on its progress stream as well.
+The page asks `GET /api/printer` when it opens, every `PRINTER_POLL_S` (10 s) after, and at once
+after each pairing, unpairing and send, after a refusal of a send, and when a delivery job it
+follows ends. A `429` `delivery.rate_limited` to it, to `GET /api/printer/mine` or to a delivery
+job's report shows nothing: the page keeps what it last showed and asks again once the
+`Retry-After` has passed ([Retrying](#retrying)). It shows what that answer says, the printer object of
+[the contract](../contracts/wizard-front-server.md#the-printer-object), each of whose fields is
+always present, `null` where it does not apply; a delivery job of the user's own is followed on
+its progress stream as well. A delivery job's stream is followed as a slice job's
+([Progress streams](#progress-streams)) with one difference the contract makes: **the first report
+of every opened delivery job's stream, and every answer to asking, is taken as the current report,
+whatever its `sequence`**, since after a restart of the front server a delivery job's sequence may
+go on from a number lower than one the page saw; within one stream a report whose `sequence` is
+not above the last is ignored, as for a slice job.
+
+The examples the fake front server answers, one for each state the page must draw, are the
+printer's files in [examples/wizard-front/](../contracts/examples/wizard-front/README.md).
 
 ### The printer-status icon
 
@@ -2630,7 +2657,8 @@ On every step at the right of the header: a printer, a dot and a word
 | Heating, or Printing 61% (blue, pulsing) | `starting`, `heating`, `printing` |
 | Waiting (amber) | `waiting_for_person` |
 | Failed (red) | `failed`: a print ended on a fault someone at the printer has to see to |
-| Offline (grey) | `offline` |
+| Offline (grey) | `offline`, `unreachable` |
+| A grey dot and "?" | `not_understood` |
 | No printer (grey) | `no_printer` |
 | A grey dot and "…" | `not_heard_from`; also while a sign-in could not be made |
 
@@ -2655,15 +2683,20 @@ screen reader hears one sentence ("Shop H2S is free").
 | Failed | Who sent it, and when it stopped and at which layer |
 | A print gone quiet | The last figures, "No news since 11:02 am.", with Stop following for the sender of the print only; for as long as the print is followed, also after the icon turns to Offline |
 | Offline, no print followed | "Not heard from for 7 minutes."; with `silent_at_least` true, "Not heard from for at least 3 minutes." |
-| Not heard from yet | "Waiting to hear from Shop H2S." |
+| `unreachable`, no print followed | "Shop H2S does not answer the computer beside it. Check that the printer is switched on and on its network." |
+| `not_understood`, no print followed | "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen." |
+| Not heard from yet | "Waiting to hear from Shop H2S."; with `pairing` `awaiting_daemon`, "The PenguinSlicer program on the computer beside the printer has not finished pairing." |
 | No printer paired | "PenguinSlicer needs to be paired with a printer.", and the pairing form |
+
+Under any row, until the next print, the line of a print no longer followed
+([A print that has gone quiet](#a-print-that-has-gone-quiet)); and, when `daemon.outdated` is true,
+"The PenguinSlicer program on the computer beside Shop H2S is out of date." with the link "How to
+update it" to the page on how to pair a printer (built on printer delivery's recommendation,
+[Daemon versions](../delivery/README.md#daemon-versions)).
 
 At the bottom, whenever a printer is paired, **Unpair this printer**. Users of one group see each
 other's names and a one-line description of the plate printing; nobody outside the group sees
 either.
-
-Open: an old daemon, which printer delivery's guide recommends the printer details report, from
-the optional `daemon` field ([Daemon versions](../delivery/README.md#daemon-versions)).
 
 Tests: each `state` gives its icon and details; the details open at 150 ms of rest and close 300 ms
 after leaving, on the fake clock; a click pins them; `silent_at_least` gives "at least"; Stop
@@ -2682,8 +2715,9 @@ page written in phase 5 (fake 22). Pair sends `POST /api/printer/pairing` with `
 | Answer | What the user sees |
 |---|---|
 | `201` with the printer, `state` `not_heard_from` | The form goes; a notification: "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it."; the icon shows the grey dot and "…" until the daemon first reports, within about half a minute |
-| `404`, printer delivery's one report for every wrong code | At once, in red under the field, its sentence, of this kind: "No computer beside a printer is showing that code right now. Check the code and try again in a moment." |
-| `429` `delivery.rate_limited` | The field and the button off for the wait, with printer delivery's sentence, of this kind: "Too many wrong codes. Wait a minute, then try again." |
+| `404` `delivery.pairing_code_unknown`, printer delivery's one report for every wrong code | At once, in red under the field, its sentence: "No computer beside a printer is showing that code right now. Check the code and try again in a moment." |
+| `409` `delivery.already_paired` | In red under the field, its sentence: "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code."; the page asks `GET /api/printer`, which shows the printer paired by the other page |
+| `429` `delivery.rate_limited`, with `Retry-After` | The field and the button off for the `Retry-After` seconds, with printer delivery's sentence: "Too many wrong codes. Wait a minute, then try again." |
 | A wrong-code answer to a pairing the page had sent before | The page asks `GET /api/printer`; if the group now has a printer paired, it shows the success |
 
 **Unpairing.** **Unpair this printer**, at the bottom of the printer details and nowhere else,
@@ -2691,15 +2725,20 @@ asks in a confirmation: "Unpair Shop H2S? Nobody in 6238 (Popcorn Penguins) can 
 is paired again." with **Unpair** and Keep, and sends `DELETE /api/printer/pairing`; after it the
 icon says No printer. While a print PenguinSlicer is following is going on the link is off, with the
 line "Shop H2S is printing; unpair it when the print has ended." Any user of the group may pair and
-unpair.
+unpair. An unpairing refused all the same, `409` `delivery.unpair_while_printing` (a second page,
+or a print that started a moment before), shows its sentence under the link, which stays off, and
+the page asks `GET /api/printer`.
 
-Open: the limit on wrong codes, proposed at ten a minute for each user
-([The limit on wrong pairing codes](README.md#the-limit-on-wrong-pairing-codes)); show the sentence
-as it is. Open: whether the relay itself refuses an unpairing during a print, and pairing again
-while paired or a pairing whose daemon never finishes (`pairing` `awaiting_daemon`)
-([Open items of the other guides](README.md#open-items-of-the-other-guides-that-would-change-the-panel));
-show any refusal's sentence. Open: what the printer's required mode costs a group, for the how-to
-page ([The printer's required mode](../delivery/README.md#the-printers-required-mode)).
+Built meanwhile, each on printer delivery's recommendation as the contract fixes it: ten wrong
+codes a minute for each user, the sentence shown as it is
+([The limit on wrong pairing codes](README.md#the-limit-on-wrong-pairing-codes)); the relay's
+refusal of an unpairing during a print, the refusal of a second code while paired, and a pairing
+whose daemon never finishes, which reads `not_heard_from` with `pairing` `awaiting_daemon` for
+fifteen minutes and then `no_printer`, the pairing form coming back
+([Open items of the other guides](README.md#open-items-of-the-other-guides-that-would-change-the-panel)).
+Open, for the how-to page only: what the printer's required mode costs a group
+([The printer's required mode](../delivery/README.md#the-printers-required-mode)); the page states
+the requirement as printer delivery's guide does.
 
 Tests: each answer of the table; the field accepts "b6mq dn77" and "B6MQ-DN77"; a lost answer
 followed by a wrong-code answer shows the success when the printer is paired; Unpair asks, is off
@@ -3221,7 +3260,7 @@ the other components, by phase or as known future work:
 | The groups read again from Onshape: at every sign-in with Onshape, and inside the panel for a request whose current group the cookie does not list | The front server, phases 3 and 4 | [The current group](#the-current-group) |
 | Sentences that say "your CAD program" or "in CAD" and never a role word or "the print server" (the slice service's do since phase 2) | Printer delivery, as known work, by phase 5 | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
 | The printer's name sent by the daemon; Stop following accepted from the sender only; who sent a print, its description, the last print and its layer; the user's own live and last delivery job; the time a daemon went silent across a restart; a print started at the printer reported with no sender | Printer delivery, phase 5 | The printer-status icon, the printer details, the busy card, coming back |
-| An ending of a print no longer followed told apart from a fault at the printer in the printer's `state` (open) | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
+| An ending of a print no longer followed told apart from a fault at the printer: `last_print.ended` `stopped_following` or `given_up`, and `state` never `failed` for it (built on the recommendation, the owner may rule otherwise) | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 | Whether Onshape tells a panel the user and the company | The Onshape integration, phase 4 | [Inside Onshape's panel](#inside-onshapes-panel-phase-4) |
 
 ## Performance targets
@@ -3664,10 +3703,35 @@ that follows the document; the panel's headers
 
 ### Phase 5, the real printer
 
-The printer-status icon and the printer details; pairing and unpairing; Send, the print card, the busy
-card, Cancel sending, Stop following; the last-print note; coming back to the Send step
-([The printer, from phase 5](#the-printer-from-phase-5), [The Send step](#the-send-step);
-[The printer, from phase 5](../contracts/wizard-front-server.md#the-printer-from-phase-5)).
+Built against the fake front server answering the printer's example files of
+[the contract](../contracts/wizard-front-server.md#the-printer-from-phase-5), since the front
+server's printer requests are built at the same time; then joined. In this order, each item with
+its tests and, where it draws something, its pictures beside the mockup's at each width:
+
+1. **The fake front server's printer requests**: each request of the contract answering its
+   example files, a delivery job's stream the test feeds report by report, every code of
+   [The codes of the printer requests](../contracts/wizard-front-server.md#the-codes-of-the-printer-requests)
+   on demand, and a restart that closes every stream and lowers a delivery job's `sequence`.
+2. **Following a delivery job**: `followJob` for a delivery job, the first report of every opened
+   stream taken as current, asking every `POLL_S` on `front.too_many_streams`, and a `429`
+   `delivery.rate_limited` to a status request or a delivery job's report asked again after its
+   `Retry-After` with nothing shown and no panel line
+   ([Progress streams](#progress-streams), [The printer, from phase 5](#the-printer-from-phase-5)).
+3. **The printer-status icon and the printer details**: every `state` of the contract, the
+   lines of a print no longer followed and of an old daemon, `PRINTER_POLL_S`
+   ([The printer-status icon](#the-printer-status-icon)).
+4. **Pairing and unpairing**: the form in the details, each answer, the recovery after a lost
+   answer, Unpair with its confirmation and its refusal ([Pairing a printer](#pairing-a-printer)).
+5. **The Send step with a printer**: the plate-clear line, Send with its caret and Download, every
+   state of When Send is not offered and every refusal ([The Send step](#the-send-step),
+   [When Send is not offered](#when-send-is-not-offered)).
+6. **After Send**: the print card on its track, Cancel sending and its refusals, waiting for a
+   person, failed and finished, Send again while the sliced file is kept ([After Send](#after-send)).
+7. **A print that has gone quiet** and Stop following ([A print that has gone quiet](#a-print-that-has-gone-quiet)).
+8. **The last-print note** and **coming back to the Send step** through `GET /api/printer/mine`
+   ([When a user comes back](#when-a-user-comes-back), [The user's last print](#the-users-last-print)).
+9. **The joined walk** in `together/`: the real wizard over the real front server and the real
+   relay, a daemon and the simulated printer on one machine, from pairing to a finished print.
 
 ## Where this guide departs from the mockup's decisions
 
@@ -3756,12 +3820,14 @@ above. Build what each line says is safe; do not build past it.
   the value as one more entry at the top of the menu, which is built
   ([The Settings step](#the-settings-step)); open is only the owner's answer.
 - **After a print is no longer followed**
-  ([its item](README.md#after-a-print-is-no-longer-followed)). Safe: never show it as Failed.
+  ([its item](README.md#after-a-print-is-no-longer-followed)). Built meanwhile: its recommendation,
+  the line in the printer details from `last_print.ended`, never Failed
+  ([A print that has gone quiet](#a-print-that-has-gone-quiet)).
 - **Saying that a part will need supports**
   ([its item](README.md#saying-that-a-part-will-need-supports)). Build nothing.
 - **Who writes the one-line description of a plate**
-  ([its item](README.md#who-writes-the-one-line-description-of-a-plate)). Safe: send `description`; the
-  front server may ignore it.
+  ([its item](README.md#who-writes-the-one-line-description-of-a-plate)). Built meanwhile: its
+  recommendation, the front server; the page sends no description.
 - **What only real Onshape can settle**, in phase 4
   ([its item](README.md#what-only-real-onshape-can-settle),
   [To be confirmed inside Onshape](README.md#to-be-confirmed-inside-onshape-in-phase-4)). Safe: Connect,

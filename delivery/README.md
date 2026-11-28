@@ -234,7 +234,8 @@ the relay itself also refuses an unpairing then is undecided
 ([Unpairing while a delivery job has not ended](#unpairing-while-a-delivery-job-has-not-ended)).
 After an unpairing the daemon's next request is refused; the daemon says plainly on its
 own screen that it has been unpaired, and waits for its pair command to be run again. It
-sends nothing more until then.
+sends nothing more until then but its reports about itself, which are kept marked as
+unproven ([Daemon telemetry](#daemon-telemetry)).
 
 **Pairing again** after unpairing is pairing: the pair command is run on the daemon's
 computer and a user types the new code. Three cases of pairing again are undecided: a
@@ -967,7 +968,7 @@ size is a measurement.
 | The time of a daemon's last sync, written once when the daemon goes offline and kept in the paired-printer record (phase 5) | That the wizard can say how long a printer has been silent, also after a restart of the front server | The design |
 | A pairing code, fifteen minutes, used once (phase 5) | How long a code on a screen is worth anything | The design |
 | The previous secret key, one week (phase 5) | How long a daemon may be off across a planned key replacement | The design |
-| 64 kB for any request the relay reads (built) | Memory a single request can take | A proposal |
+| 64 kilobytes (65,536 bytes) for any request the relay reads (built) | Memory a single request can take | A proposal |
 | Text from a daemon or the printer cut to fixed lengths: an error's evidence to 2,000 characters, a log value to 200 (built) | Nothing in a progress report, an answer or a log line grows with what a daemon or a caller sends | A proposal |
 | A sliced file of 0.08 to 14.1 MB on the plates measured ([the architecture](../docs/architecture.md#the-sliced-file)) | The usual size of a fetch and an upload | Measured on the slice service's target plates |
 
@@ -993,8 +994,10 @@ from the sender of the print only. The second is whose a sliced file is. The rel
 cannot tell that, so its caller must refuse a send that names a sliced file the
 signed-in user may not use. In
 phase 5 that check is the front server's, by user key (the signed-in user's Onshape
-id): it is the front server, not the relay, that keeps one user from sending another
-user's or another group's sliced file. As built the same duty lies on whichever caller
+id) and by the group the plate was sliced under: it is the front server, not the relay,
+that keeps one user from sending another user's sliced file, and keeps a user who belongs
+to two groups from sending a plate sliced under one group to the other group's printer,
+so that a sliced file is never removed while a print of it is under way. As built the same duty lies on whichever caller
 the relay runs inside, which decides for each send whether the request may use the
 sliced file it names.
 
@@ -1123,17 +1126,120 @@ own addition is on the line that ends a delivery job, which carries the three fi
 that size the service: how long the file took to reach the printer, how long the print
 ran, and how it ended.
 
-**Daemon telemetry** is the missing half, to be built in phase 5. The daemon's log is on
-a computer the owner cannot see, and the daemon runs on hardware nobody controls: a
-misconfigured network, a computer that goes to sleep or is overloaded, a daemon timing
-out because its computer is slow. Daemon telemetry is a protocol by which the daemon
-sends messages about its own state to the relay from the moment it starts. The relay
-hands them to the front server, which writes them into the same file each minute as
-every other line, marked as daemon telemetry, so that a broken setup can be diagnosed
-from the server for ninety days afterwards. A daemon's errors arrive with its ordinary
-requests, and the protocol must be simple enough to carry over when the daemon is
-rewritten as a single executable. What a message holds is not designed
-([Daemon telemetry](#daemon-telemetry)).
+**Daemon telemetry** is the missing half, designed here and built in phase 5.
+
+### Daemon telemetry
+
+**What it is for.** The daemon's own log is on a computer the owner cannot see, and the
+daemon runs on hardware nobody controls: a network set up wrongly, a computer that goes to
+sleep or is overloaded, a daemon timing out because its computer is slow. Daemon telemetry
+is the daemon telling the server, in short reports, what happened to it, so that an
+administrator's broken setup can be diagnosed from the server, without asking anyone to
+read a screen, for ninety days afterwards. It works the way the wizard's reports about
+itself work ([the wizard's guide](../wizard/README.md#what-the-wizard-reports-about-itself)):
+only named facts are kept, each report is small, and how many one daemon may send is
+limited.
+
+**What a daemon reports, and when.** From the moment it starts, the daemon notes a report
+for each of these things as it happens, and sends what it has noted in a request of its
+own, beside the sync, so that a held wait never delays a report and a daemon not yet paired
+can send one too:
+
+- **Its start and its stop:** its version, the operating system and its version, the kind
+  of machine and the version of the language the daemon runs in; whether it is paired;
+  whether its previous run ended cleanly or was cut off (a crash, a power cut, the window
+  closed); and, when it stops, why.
+- **Connecting to the printer:** each attempt, with which attempt it is; a success, with how
+  long it took; a failure, with its reason in a few fixed words (no answer, refused, the
+  secure connection failed, the access code refused, no route to the printer) and how long
+  until the next try; a connection lost, with how long it had lasted; and the reconnection,
+  with how long the printer was out of reach.
+- **Sending a delivery job, stage by stage:** the delivery job received; the fetch of the
+  sliced file done, with its size and how long it took, or each attempt that failed, with
+  its reason; the same for the upload to the printer; the answer of the start gate; the
+  start command sent; the first status document after it, with how long it took to come and
+  whether it showed the print; and the delivery job's end as the daemon reported it. These are the timings the session at the H2S must measure, gathered from
+  every printer from then on.
+- **Its own health:** the relay out of reach, reported once it is back, with how long and
+  the last reason; the computer having slept, with for how long; the daemon running late,
+  when a wait it asked for took far longer than asked, which is the sign of an overloaded or
+  slow computer; and reports it had to drop.
+- **Errors and exceptions:** every error and every unexpected failure, with what the daemon
+  was doing at the time, the kind of failure, its message and where in the daemon's code it
+  arose, and the delivery job it concerns.
+
+**What a report never holds.** The printer's access code, the daemon's token, a pairing
+code, the contents of any file (the sliced file, the settings file, the start note), the
+settings file's text, the daemon's environment, or a path on the daemon's computer, which
+could name the person who uses it. The daemon removes any of the three secrets from a
+message before it notes it, whatever the message is, and cuts every text to a fixed length.
+
+**What proves a report comes from a paired daemon.** The daemon's token, the same one its
+syncs carry. A report sent with a token that the relay accepts, and that names the daemon
+the group's paired-printer record names, is marked as the paired daemon's, with its group.
+Without a token, which is the case before pairing and after an unpairing, when telemetry is
+most needed, the daemon still sends, and the relay keeps the reports marked as unproven:
+nothing shows which daemon sent them, so they are never put with a group, and they are
+counted against the address they came from, as an unpaired daemon's offers of a pairing
+code are, and against a daily figure for the whole relay, so that a stranger can at worst
+add a limited number of marked lines to the log (the figures are below). A report without a
+token never changes what the relay takes from the paired daemon whose id it claims: the
+relay keeps the two apart.
+
+**Limits.** A daemon sends at most one request every ten seconds, of at most fifty reports
+and 32 kilobytes; a report is at most two kilobytes, a message in it at most 300 characters,
+the longer description of a failure at most 1,000 and an error's trace at most 2,000. When
+an error's report would be over two kilobytes, the daemon shortens its trace first, so that
+an error is never lost for its size. The relay lets a paired daemon make twelve requests a
+minute, twice what an honest one makes, so that a daemon keeping to its pace is never
+refused. A paired daemon may have 60 reports a minute kept and 5,000 a day; past the
+minute's figure the relay keeps the first sixty and the daemon sends the rest later, and
+past the day's the relay keeps nothing more from that daemon until the day is out, saying so
+in one line. Requests without a token are taken at most 60 a minute from one address, twice
+what five unpaired daemons behind one school's address make, so that none of them is
+refused while it keeps to its pace, and their reports kept at most
+30 a minute and 1,000 a day for each address, and, for the whole relay, 300 a minute and
+10,000 a day, past which the relay keeps no report without a token until the day is out.
+That last figure has a cost: a stranger sending from ten or more addresses can use up the
+whole relay's day, and then every honest daemon not yet paired has its reports dropped until
+the day ends (midnight in UTC). Paired daemons are not touched, and the relay's own lines
+about an unpaired daemon's offers of a pairing code are still written, so the trouble of a
+daemon that cannot pair is still visible, only with less detail. The cap is kept because it
+is what bounds what strangers can add to the log. An honest daemon is far inside these: a
+delivery job makes about a dozen reports, and a printer that keeps refusing a connection
+makes at most one a few seconds.
+
+What the limits let into the log, at the most: a line is at most about two and a half
+kilobytes, so a broken paired daemon can add about 12.5 megabytes a day; one address
+without a token about 2.5 megabytes a day; and every report without a token together,
+from however many addresses, about 25 megabytes a day, which is the most a stranger can add,
+on top of every paired daemon's own share.
+
+**While the relay cannot be reached,** the daemon keeps its reports in its memory, at most
+500, and sends them once the relay answers, oldest first. Past 500 it drops the oldest and
+says how many it dropped. They are not kept on the daemon's disk: a daemon that is stopped
+or crashes loses the reports it had not sent, and its next start reports that the previous
+run was cut off.
+
+**Where they end up, and how one daemon's story is read.** The relay hands each report it
+keeps to the front server, which writes it into the same file each minute as every other
+line of every component, marked as the daemon's, for the ninety days of the log bucket.
+Each line carries the daemon's id, and, when proven, its group; the relay's own lines about
+that daemon's syncs and delivery jobs carry the same id. So a person reading the log picks
+one daemon by its id, or one group, and reads, in order, what the daemon said happened on
+its computer beside what the relay saw of it: each line carries the daemon's own clock and
+the server's, and a number that rises with each report since the daemon last started.
+
+**Carrying it to another language.** The daemon is to be rewritten later as a single
+program in Rust or Go. Telemetry is built so that the rewrite can keep it unchanged: it is
+one request of plain JSON over HTTPS, its reports are named facts of plain numbers, words
+and true-or-false, with nothing particular to Python, and the relay checks each report
+against its fixed list of events and fields, not against the program that sent it. What the
+rewrite must keep is the request and its answer, the list of events with their fields and
+their limits, the waiting when the relay says to wait, and the bounded memory of unsent
+reports. Printer delivery's tests include example requests that any daemon must be able to
+send, and the relay's answers to them, so that a daemon in another language is checked
+against the same files.
 
 ## How it is tested
 
@@ -1295,7 +1401,8 @@ download as its one button; everything of the printer on it waits for this list.
   figures.
 - The sender, the plate's description, the end time and the failed layer; a page finding
   its user's delivery job.
-- Daemon telemetry, after its own design.
+- Daemon telemetry, as [designed above](#daemon-telemetry).
+- The words of printer delivery's sentences, without the old words for users.
 - The session at the H2S, and recordings in place of invented scenarios.
 
 **Never done.** Run against the real printer by this code. Run on Windows. Reached by a
@@ -1315,7 +1422,11 @@ Each item says what is to be decided or learned, why it matters, the options wit
 each costs a user, and a recommendation; an item that waits for a measurement says what
 decision depends on the result. How a measurement is made and how a thing is built are
 in [README-details.md](README-details.md). The first group is undecided in the design;
-the second waits for a measurement.
+the second waits for a measurement. Until the owner rules on an item, phase 5 builds its
+recommendation, and where the recommendation is a name or a shape that passes between
+components, the contracts fix it
+([the printer's requests](../contracts/wizard-front-server.md#the-printer-from-phase-5));
+a ruling against a recommendation changes the contract with it.
 
 ### Undecided in the design
 
@@ -1492,6 +1603,12 @@ user over the limit reads is printer delivery's to write, and it names the wait 
 figure gives; with ten a minute it is of this kind, which the wizard's guide quotes as
 its example: "Too many wrong codes. Wait a minute, then try again."
 
+A send repeated while its print is live (below) starts nothing, so it is not counted among
+the ten sends: it is counted with the user's status requests, 120 a minute, since it costs
+what a status request costs. The front server stores the sliced file afresh only for a send
+that is not a repeat, so a page that resends without pause writes nothing to the state
+bucket and is stopped at 120 a minute.
+
 #### A send repeated while its delivery job is live
 
 As built a second send, even of the same sliced file by the same user, is refused with
@@ -1547,20 +1664,6 @@ any of them is ordinary.
 Recommendation: the 3 and the 15 minutes run on, from the two times in the record; the
 day starts again at a restart, which can only lengthen a limit whose purpose is that no
 delivery job lives for ever.
-
-#### Daemon telemetry
-
-That daemon telemetry exists, where it is written and what it is for are designed
-([The log, and daemon telemetry](#the-log-and-daemon-telemetry)). To be decided: what a
-message holds; what proves that a message comes from a paired daemon; what a daemon
-that cannot pair may send, which is when telemetry is most needed and when the daemon
-has no token; what a message must never hold; and how much one daemon may send. It
-matters because telemetry is the only view of a computer nobody can see, and because it
-is a way for a stranger's program to write into the log. Recommendation: design it on
-its own in phase 5, starting from what the plan lists as hard to foresee (the network,
-the computer's capacity, sleep, overload and slowness), with the printer's access code,
-the daemon's token and the pairing code never in a message, and with an unpaired
-daemon's messages limited as its offers of a pairing code are.
 
 #### What the wizard's guide asks of printer delivery
 

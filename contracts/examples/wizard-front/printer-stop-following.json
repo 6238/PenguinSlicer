@@ -1,0 +1,26 @@
+{
+  "progress": {
+    "job": "j5b20e7c4",
+    "state": "failed",
+    "stage": "printing",
+    "stage_label": "Printing",
+    "elapsed_s": 2741.2,
+    "sequence": 88,
+    "file": "Gusset_Plate-20261128-1205.gcode.3mf",
+    "printer_stage": "printing",
+    "printer_stage_label": "Printing",
+    "percent": 61,
+    "layer": 122,
+    "total_layers": 200,
+    "remaining_min": 21,
+    "error": {
+      "code": "delivery.outcome_unknown",
+      "message": "Contact with the printer was lost after this print was handed over to be started, so PenguinSlicer cannot tell whether it is printing, has finished or never started.",
+      "remedy": "Check the printer to see whether the part printed, and send it again only if it did not.",
+      "retryable": false,
+      "detail": "the sender stopped following it; last stage printing; no fresh word for 712 s",
+      "where": {"stage": "printing"}
+    },
+    "sliced_file_kept": {"slice": "5e2b8c19", "expires_at": "2026-11-28T20:58:12Z", "expires_in_s": 7200}
+  }
+}

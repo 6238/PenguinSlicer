@@ -5,7 +5,9 @@ Each file here is one example request, answer or window message of
 out whole from the example that stands inline in the contract, where a link to the file
 stands beside it. A file holds exactly what its inline example holds; where the inline example
 is shortened (an ellipsis, a placeholder in angle brackets), the file completes it with values
-taken from the other contracts' examples, so that every file is a complete request or answer.
+taken from the other contracts' examples, so that every file is a complete request or answer. The printer's files of phase 5 have no
+inline example: the contract defines each of their objects field by field and links each
+file beside the answer it shows.
 The contract wins over a file wherever the two differ.
 
 One file holds values that break a rule of the contract, because the contract's own example
@@ -36,7 +38,9 @@ slice service's [example of the sliced file's details](../sliced-file.json) unch
 instances.
 
 The front server's builder and the wizard's builder each check their stand-ins against these
-files.
+files, and printer delivery's builder checks the relay's answers against the printer's files
+(their bodies are what the relay hands the front server:
+[the relay and its caller](../../relay-caller.md)).
 
 | File | What it is | Phase |
 |---|---|---|
@@ -52,9 +56,45 @@ files.
 | [report-drawing-request.json](report-drawing-request.json) | The body of `POST /api/reports/drawing`: one summary of the Preview step, with its Preview fields | 2 |
 | [signout.json](signout.json) | The `200` answer to `POST /api/signout` | 3 |
 | [signin-window-signed-in.json](signin-window-signed-in.json) | The message the callback's small window sends its opener after a sign-in | 4 |
+| [printer-no-printer.json](printer-no-printer.json) | The `200` answer to `GET /api/printer`: no printer paired | 5 |
+| [printer-free.json](printer-free.json) | The `200` answer to `GET /api/printer`: free, after another user's print that finished | 5 |
+| [printer-printing-yours.json](printer-printing-yours.json) | The `200` answer to `GET /api/printer`: the asking user's own print, at 38 percent | 5 |
+| [printer-busy-at-the-printer.json](printer-busy-at-the-printer.json) | The `200` answer to `GET /api/printer`: a print started at the printer's own screen | 5 |
+| [printer-waiting-for-person.json](printer-waiting-for-person.json) | The `200` answer to `GET /api/printer`: another user's print paused for filament | 5 |
+| [printer-gone-quiet.json](printer-gone-quiet.json) | The `200` answer to `GET /api/printer`: offline, with the user's followed print gone quiet | 5 |
+| [printer-offline-at-least.json](printer-offline-at-least.json) | The `200` answer to `GET /api/printer`: offline since before a restart of the front server | 5 |
+| [printer-failed.json](printer-failed.json) | The `200` answer to `GET /api/printer`: the user's last print failed at layer 51 | 5 |
+| [printer-not-followed.json](printer-not-followed.json) | The `200` answer to `GET /api/printer`: offline, after the user stopped following a print | 5 |
+| [printer-rate-limited.json](printer-rate-limited.json) | The `429` answer to `GET /api/printer` and `GET /api/printer/mine` past their 120 a minute, sent with `Retry-After: 12` | 5 |
 | [printer-pairing-request.json](printer-pairing-request.json) | The body of `POST /api/printer/pairing` | 5 |
+| [printer-paired.json](printer-paired.json) | The `201` answer to `POST /api/printer/pairing` | 5 |
+| [printer-pairing-code-unknown.json](printer-pairing-code-unknown.json) | The `404` answer to `POST /api/printer/pairing`: a wrong code | 5 |
+| [printer-already-paired.json](printer-already-paired.json) | The `409` answer to `POST /api/printer/pairing`: the group already has a printer | 5 |
+| [printer-pairing-rate-limited.json](printer-pairing-rate-limited.json) | The `429` answer to `POST /api/printer/pairing`, sent with `Retry-After: 41` | 5 |
+| [printer-unpaired.json](printer-unpaired.json) | The `200` answer to `DELETE /api/printer/pairing` | 5 |
+| [printer-unpair-while-printing.json](printer-unpair-while-printing.json) | The `409` answer to `DELETE /api/printer/pairing` while a print is followed | 5 |
 | [printer-send-request.json](printer-send-request.json) | The body of `POST /api/printer/deliveries` | 5 |
-| [printer-mine.json](printer-mine.json) | The `200` answer to `GET /api/printer/mine`: a live delivery job printing and the last print, done | 5 |
+| [printer-send-accepted.json](printer-send-accepted.json) | The `202` answer to `POST /api/printer/deliveries` | 5 |
+| [printer-send-expired.json](printer-send-expired.json) | The `410` answer to `POST /api/printer/deliveries`: the sliced file has expired | 5 |
+| [printer-send-refused-busy.json](printer-send-refused-busy.json) | The `409` answer to `POST /api/printer/deliveries`: the printer is busy | 5 |
+| [printer-delivery-printing.json](printer-delivery-printing.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: printing | 5 |
+| [printer-delivery-done.json](printer-delivery-done.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: done, with `sliced_file_kept` | 5 |
+| [printer-delivery-rate-limited.json](printer-delivery-rate-limited.json) | The `429` answer to `GET /api/printer/deliveries/<delivery>` past its 120 a minute, sent with `Retry-After: 45` | 5 |
+| [printer-delivery-unknown.json](printer-delivery-unknown.json) | The `404` answer to any request naming a delivery job not the user's | 5 |
+| [printer-delivery-events.txt](printer-delivery-events.txt) | `GET /api/printer/deliveries/<delivery>/events`: the `version` event, reports from the send to the end (some skipped), a comment line and the final `done` | 5 |
+| [printer-cancel-cancelled.json](printer-cancel-cancelled.json) | The `200` answer to `POST …/cancel`: cancelled before the daemon collected it | 5 |
+| [printer-cancel-marked.json](printer-cancel-marked.json) | The `202` answer to `POST …/cancel`: marked while the daemon uploads | 5 |
+| [printer-cancel-too-late.json](printer-cancel-too-late.json) | The `409` answer to `POST …/cancel` after the start command | 5 |
+| [printer-stop-following.json](printer-stop-following.json) | The `200` answer to `POST …/stop-following` | 5 |
+| [printer-stop-following-refused.json](printer-stop-following-refused.json) | The `409` answer to `POST …/stop-following` while the printer still reports the print | 5 |
+| [printer-mine.json](printer-mine.json) | The `200` answer to `GET /api/printer/mine`: a live delivery job printing, and the last one, done, whose sliced file is no longer kept | 5 |
+| [printer-mine-nothing.json](printer-mine-nothing.json) | The `200` answer to `GET /api/printer/mine` for a user with no delivery job | 5 |
+
+The printer's files break no rule of the contract. They are moments of one group, 6238
+(Popcorn Penguins), seen by Alex Chen, with Sam Rivera as the other user; each file is a
+moment of its own, so two files may show prints that could not both be going at once. Their
+error reports carry the sentences printer delivery writes from phase 5 for those codes, and
+the front server's sentence of `front.sliced_file_expired` with its phase 5 rule.
 
 The error reports the front server passes on from the slice service have their examples
 beside [the error report](../../error-report.md) and in [slice-http/](../slice-http/); the

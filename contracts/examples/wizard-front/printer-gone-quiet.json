@@ -1,0 +1,26 @@
+{
+  "printer": {
+    "state": "offline",
+    "name": "Shop H2S",
+    "pairing": "complete",
+    "silent_for_s": 154,
+    "silent_at_least": false,
+    "current": {
+      "from_penguinslicer": true,
+      "sender": {"name": "Alex Chen", "you": true},
+      "description": "8 instances of Gusset Plate",
+      "delivery": "j5b20e7c4",
+      "sent_at": "2026-11-28T18:12:30Z",
+      "percent": 61,
+      "layer": 122,
+      "total_layers": 200,
+      "remaining_min": 21,
+      "waiting_label": null,
+      "at_the_printer": null,
+      "stale": true,
+      "stale_age_s": 154
+    },
+    "last_print": null,
+    "daemon": {"version": "1.1.0", "outdated": false}
+  }
+}

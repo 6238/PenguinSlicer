@@ -1,0 +1,7 @@
+{
+  "code": "delivery.rate_limited",
+  "message": "Too many wrong codes.",
+  "remedy": "Wait a minute, then try again.",
+  "retryable": true,
+  "detail": "10 wrong pairing codes from this user in the last minute, the limit; retry after 41 s"
+}

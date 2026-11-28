@@ -1,0 +1,438 @@
+# The relay and its caller
+
+How the front server runs the relay of [printer delivery](../delivery/README.md): the calls
+the relay offers, what the front server must supply, the records the relay keeps in the
+state bucket, and what each side does at a start, a restart and a stop. Built in phase 5;
+nothing here exists in phase 2.
+
+The **relay** is the half of printer delivery that runs on the server, inside the process of
+its **caller**; in PenguinSlicer the caller is the **front server**
+([its guide](../front/README.md#running-the-relay-from-phase-5)). The **daemon** is the other
+half, on the daemon's computer beside the printer, and only ever calls out to the relay.
+Because the relay runs in the front server's process, this seam is a set of Python calls and
+objects, not HTTP. The relay is the Python package `penguin_delivery_relay` in
+`delivery/relay/`; the front server depends on it as a path dependency of its own project and
+imports only the names this file lists. Everything else in the package is printer delivery's
+alone.
+
+The page's requests and the front server's answers are fixed by
+[the contract between the wizard and the front server](wizard-front-server.md#the-printer-from-phase-5).
+The relay hands the front server the bodies of those answers, complete, so the front server
+passes them on as they are: each call below names the answer it makes, and the example files
+of [examples/wizard-front/](examples/wizard-front/README.md) are those bodies. The daemon's
+own requests to the relay are printer delivery's alone and in no contract; this file says only
+what the front server must know to route them ([The daemon's requests](#the-daemons-requests)).
+
+## Contents
+
+- [Terms](#terms)
+- [Making the relay](#making-the-relay)
+- [What the front server supplies](#what-the-front-server-supplies)
+- [The calls for a page's requests](#the-calls-for-a-pages-requests)
+- [Following a delivery job](#following-a-delivery-job)
+- [What the front server asks of the relay for itself](#what-the-front-server-asks-of-the-relay-for-itself)
+- [The daemon's requests](#the-daemons-requests)
+- [Threads](#threads)
+- [The relay's records](#the-relays-records)
+- [The log](#the-log)
+- [Start, restart and stop](#start-restart-and-stop)
+- [Tests on each side](#tests-on-each-side)
+
+## Terms
+
+| Term | Meaning |
+|---|---|
+| **asker** | The signed-in user a page's request is made for, and the current group it acts for, already checked against the cookie by the front server |
+| **answer** | What a call hands back for a page: the status, the JSON body and any headers the front server puts on the answer to the page |
+| **store** | The object store the front server hands the relay for its records: the state bucket hosted, a folder on one machine |
+| **record** | One JSON document the relay keeps in the store: a paired-printer record, or a delivery job's record |
+| **listener** | A function the front server gives the relay to be told each new progress report of one delivery job |
+
+The other terms (delivery job, send, sync, held wait, paired-printer record, daemon id,
+pairing code) are the plan's and the architecture's
+([the plan](../docs/plans/penguin-slicer-plan.md#terms),
+[the architecture](../docs/architecture.md#terms)).
+
+## Making the relay
+
+```python
+from penguin_delivery_relay import (
+    Relay, RelaySettings, SecretKeys, Asker, SlicedFile, Answer, Subscription, SliceUse,
+    UnknownDelivery, StoreUnavailable, NotFound, ConditionFailed, SlicedFileGone,
+)
+
+relay = Relay(
+    store=store,                  # What the front server supplies, below
+    sliced_files=sliced_files,
+    clock=clock,
+    log=log,
+    secret_keys=SecretKeys(current=b"...", previous=None),
+    settings=RelaySettings(),     # every figure of printer delivery's, with its default
+)
+relay.start()                     # at the front server's start, before it serves
+...
+relay.stop()                      # when the front server is asked to stop
+```
+
+- `Relay(...)` reads nothing from the store and starts no thread. It may be made once in a
+  process. It raises `ValueError` for a secret key shorter than 32 bytes.
+- `RelaySettings` is a frozen dataclass of the relay's figures (the limits on the rate of
+  requests, the held wait's 55 seconds, the version of the daemon printer delivery names as
+  current, and the rest). The front server passes `RelaySettings()` with its defaults, except
+  `dev`, which is `True` on one machine with the development identity on (the daemon's
+  requests are then accepted over plain HTTP) and `False` otherwise. It sets no other field.
+- `SecretKeys(current: bytes, previous: bytes | None)` are the relay's secret keys, the
+  current one that signs every new token and the previous one that is still accepted for a
+  week after a replacement ([the architecture](../docs/architecture.md#security)). The front
+  server reads them from its secrets (`PENGUIN_RELAY_SECRET_KEY`, and
+  `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` when set, each 64 hexadecimal digits, decoded to 32
+  bytes) and never writes them anywhere. With the development identity on and no key given,
+  the front server makes a current key at start, as it does its cookie key; a restart then
+  makes every daemon's token fail, which on one machine is accepted.
+
+## What the front server supplies
+
+Four objects, each used from any of the relay's threads and from the front server's request
+threads at once, so each is safe to use from several threads.
+
+### The store
+
+An object with these four methods. The relay names every record it writes with a name
+beginning `printer/`, which nothing else in the state bucket uses; a name is at most 1,024
+bytes of letters, digits, `-`, `_`, `.` and `/`.
+
+| Method | Does | Raises |
+|---|---|---|
+| `get(name) -> (bytes, marker)` | The whole of a record and its marker, a string that changes whenever its contents change | `NotFound`, `StoreUnavailable` |
+| `put(name, data: bytes, *, if_marker: str \| None = None, if_absent: bool = False) -> marker` | Writes a record whole, so that a reader sees the old one or the new, never half; with `if_marker`, only if the record's marker is still that one; with `if_absent`, only if there is none; gives the new marker | `ConditionFailed` (nothing written), `StoreUnavailable` |
+| `delete(name) -> None` | Removes a record; one already gone is not an error | `StoreUnavailable` |
+| `list(prefix) -> list[str]` | The names of every record whose name starts with `prefix`, sorted | `StoreUnavailable` |
+
+`NotFound`, `ConditionFailed` and `StoreUnavailable` are the relay's own exceptions, which the
+front server's store raises: it wraps its state bucket ([the bucket interface](../front/README-details.md#the-bucket-interface))
+and turns the bucket's `NotFound`, `ConditionFailed` and `BucketUnavailable` into these.
+Printer delivery provides `penguin_delivery_relay.FolderStore(root)`, a folder that meets the
+same rules, for its own tests and its stand-in caller, and a set of tests any store must pass
+(`penguin_delivery_relay.testing.store_tests`), which the front server runs against its store.
+
+### The sliced files
+
+An object with two methods. The relay reads a sliced file only through it and keeps no copy.
+
+| Method | Does | Raises |
+|---|---|---|
+| `open(user_key, slice) -> reader` | Opens the sliced file of that user's slice job: `reader.size_bytes` (int), `reader.chunks()` (its bytes in pieces of at most 1 MB, never held whole), `reader.close()`; usable as a context manager | `SlicedFileGone` (only when the sliced file's record is missing or already `expired`, or the file itself is gone from the state bucket; never from the two-hour rule), `StoreUnavailable` |
+| `expiry(user_key, slice, *, print_live: bool, last_print_ended_at: float \| None) -> dict \| None` | The value of the `sliced_file_kept` field of a delivery job's final report: `{"slice", "expires_at", "expires_in_s"}`, reckoned at this moment by the front server's rule for how long a sliced file is kept, given whether a delivery job that uses it has not ended and when the last one that used it ended (seconds since the epoch); `None` when the sliced file is no longer kept | `StoreUnavailable` |
+
+Neither method calls the relay.
+
+`open` never reckons the two-hour rule. The relay calls it only for the fetch of a delivery
+job that has not ended, and a sliced file that such a delivery job uses is never due by the
+rule, however long ago its slice ended: a plate sliced 1 h 55 min before its send and
+fetched at 2 h 05 min, after the daemon waited for the printer, is opened. `open` refuses
+only a sliced file already removed: its record missing or `expired`, or its file gone (the
+backstop at R2, or a removal the front server made before the send). A sliced file the
+sweep would find due is removed only by the sweep and by a refused request, each of which
+asks `slice_use` first.
+
+### The clock
+
+The front server's own clock, the one the whole front server reads time through: `now()`,
+seconds since the epoch; `sleep(seconds, stop) -> bool`, which waits until the time has passed
+or the `threading.Event` `stop` is set, and gives whether it is set; and `wake()`, which the
+relay calls after it sets an event that a sleeper waits on, so that a fake clock's sleepers
+see it. The relay reads time and waits through it alone, so a test moves a fake clock and
+every deadline, limit and held wait of the relay moves with it.
+
+### The log
+
+A function `log(component: str, event: str, fields: dict) -> None`. The relay calls it for
+each of its own lines, `component` `"relay"`, and for each daemon telemetry report it accepts,
+`component` `"daemon"` ([The log](#the-log)). The front server adds `time` (UTC, RFC 3339, to
+the millisecond, from its clock), `component` and `event` first, writes the line to its
+standard output and keeps it for the minute's file in the log bucket, as for its own lines. It
+never raises, never blocks for long and never calls the relay.
+
+## The calls for a page's requests
+
+Each takes the asker first:
+
+```python
+Asker(user_key: str, user_name: str, group: str)
+```
+
+the signed-in user's user key and display name from the cookie, and the current group's id,
+which the front server has checked against the cookie. The relay trusts all three and checks
+none of them again.
+
+Each returns an `Answer(status: int, body: dict, headers: dict[str, str])`. The front server
+answers the page with that status, that body as JSON and those headers (only `Retry-After`,
+on a `429`), adding what it adds to every answer (`X-PenguinSlicer-Version`,
+`Cache-Control: no-store`) and its error line when the body is an error report. A call never
+answers a status or a body other than those the page's contract lists for its request.
+
+| Call | For the page's request | Its answers |
+|---|---|---|
+| `printer(asker)` | `GET /api/printer` | `200` `{"printer": …}`; `429` `delivery.rate_limited` (counted with `mine`) |
+| `pair(asker, code: str)` | `POST /api/printer/pairing` | `201` `{"printer": …}`; `404` `delivery.pairing_code_unknown`; `409` `delivery.already_paired`; `429` `delivery.rate_limited` |
+| `unpair(asker)` | `DELETE /api/printer/pairing` | `200` `{"printer": …}`; `409` `delivery.unpair_while_printing`; `429` |
+| `send(asker, sliced_file: SlicedFile)` | `POST /api/printer/deliveries`, after the front server's own checks | `202` `{"delivery": …}` (a repeat is found first, before the limit of sends and the refusals, and is counted with `printer` and `mine`); `429`; `409` with the refusals of the send, in the contract's order |
+| `delivery(asker, delivery_id: str)` | `GET /api/printer/deliveries/<delivery>` | `200` `{"progress": …}`; `429` |
+| `cancel(asker, delivery_id: str)` | `POST /api/printer/deliveries/<delivery>/cancel` | `200` or `202` `{"progress": …}`; `409` with its refusals; `429` |
+| `stop_following(asker, delivery_id: str)` | `POST /api/printer/deliveries/<delivery>/stop-following` | `200` `{"progress": …}`; `409` with its refusals; `429` |
+| `mine(asker)` | `GET /api/printer/mine` | `200` `{"live": …, "last_print": …}`; `429` (counted with `printer`) |
+| `subscribe(asker, delivery_id: str, listener)` | `GET /api/printer/deliveries/<delivery>/events` | A `Subscription` ([Following a delivery job](#following-a-delivery-job)) |
+
+What each answer holds, field by field, and which refusal comes first, are the page's
+contract's ([The printer, from phase 5](wizard-front-server.md#the-printer-from-phase-5)).
+The relay applies every limit on the rate of these requests that the contract lists, counted
+for `asker.user_key`; the front server applies none of its own to them, except its four
+progress streams for each user.
+
+**What a call raises.** Two exceptions, and nothing else in honest use:
+
+- `UnknownDelivery`, from `delivery`, `cancel`, `stop_following` and `subscribe`, when the
+  delivery job is not known, was sent by another user than `asker.user_key`, or belongs to
+  another group than `asker.group`, the three alike. The front server answers `404`
+  `front.delivery_unknown`.
+- `StoreUnavailable`, from any call, when a read or a write of the store failed, or a record
+  the call needed is of a format the relay does not read ([The relay's records](#the-relays-records)).
+  The front server answers `503` `front.state_bucket_unreachable`, which the page retries
+  quietly. A call that raises it has changed nothing: in particular a send that raises it
+  created no delivery job.
+
+Any other exception is a fault of the relay, which the front server answers `500`
+`front.unexpected` with its trace in the log.
+
+**`pair`** takes the code as the page typed it; the relay normalises it. **`send`** takes:
+
+```python
+SlicedFile(slice: str, user_key: str, file: str, size_bytes: int, sha256: str, description: str)
+```
+
+the slice job's id; the user key under which the front server keeps the sliced file (the
+asker's, since the front server has checked it is theirs); the sliced file's name; its size
+in bytes, at most 52,428,800; the SHA-256 of its bytes, 64 lowercase hexadecimal digits,
+which the daemon checks its fetch against; and the one-line description of the plate, at
+most 200 characters, which the front server wrote at the submission
+([the rule](wizard-front-server.md#the-one-line-description-of-a-plate)). The front server
+has already found the sliced file the asker's and not expired, and has stored it afresh
+unless its `slice_use` was `live` (a repeat, which writes nothing), before it calls `send`.
+Two races sit in the moment between that check and `send`, and both are accepted, since the
+moment is one request long:
+
+- The live delivery job may end. The relay then accepts the send as new, and the sliced
+  file's three-day backstop at Cloudflare R2 counts from the earlier send, since this one
+  stored nothing.
+- The sweep may remove a sliced file that the check found not live and just under its two
+  hours. Removed before the fresh store, the store finds it gone and the front server answers
+  the send `410` `front.sliced_file_expired`, calling no `send`. Removed after the fresh store
+  and before `send` records the delivery job, the relay accepts the send, the daemon's fetch
+  meets `SlicedFileGone`, and the delivery job fails unstarted with
+  `delivery.download_failed`; the user slices the plate again, as after a `410`.
+
+Every final report the relay hands back, by any call or to any
+listener, already carries `sliced_file_kept`, from `sliced_files.expiry`, which the relay
+calls with `print_live` and `last_print_ended_at` it reckons from its own records; the front
+server adds nothing to it.
+
+The front server finds the sliced file among those the asker submitted under `asker.group`
+and refuses one of another group with `404` `front.slice_unknown` before it calls `send`, so a
+delivery job is always filed under the group its sliced file was submitted under, and
+`slice_use(<the sliced file record's group>, slice)` sees every delivery job that uses it.
+
+## Following a delivery job
+
+```python
+subscription = relay.subscribe(asker, delivery_id, listener)
+subscription.first     # the delivery job's current progress report
+subscription.close()   # the page has gone, or the stream is closed by the front server
+```
+
+- `first` is the report the stream sends after its `version` event.
+- `listener(report)` is called once for each new report of the delivery job after `first`,
+  in rising `sequence`; a report made and replaced before the relay could call the listener
+  may be skipped. A report whose only change is a larger `stale_age_s` is not a new report.
+- After a final report (`done`, `failed`, `cancelled`, carrying `sliced_file_kept`) the listener
+  is not called again and the subscription is closed.
+- `listener(None)` is called once when the relay stops ([Start, restart and stop](#start-restart-and-stop)),
+  or when the delivery job's record has gone; the front server then closes the stream
+  without a final report, and the page reopens it.
+- The listener is called on whichever thread made the change (a daemon's sync, a page's
+  cancel, the relay's own thread), after the relay has released its own locks. It must not
+  block and must not call the relay: the front server's listener puts the report on the
+  stream's queue and wakes the stream's thread, as its slice streams do.
+- `subscribe` raises `UnknownDelivery` and `StoreUnavailable` as the calls do, and counts
+  toward no limit of the relay's. A subscription whose first report is already final is
+  closed at once; `listener` is never called for it.
+- `close()` may be called more than once, from any thread.
+
+## What the front server asks of the relay for itself
+
+| Call | Gives | For |
+|---|---|---|
+| `slice_use(group, slice) -> SliceUse(live: bool, last_ended_at: float \| None)` | Whether a delivery job of that group that uses the slice job has not ended, and when the latest one that used it ended (seconds since the epoch), `None` when none has; raises `StoreUnavailable` | The front server's rule for how long a sliced file is kept: never while `live`, else two hours after the later of the slice's end and `last_ended_at` ([Two hours, the sweep and the backstop](../front/README-details.md#two-hours-the-sweep-and-the-backstop)) |
+| `previous_key_daemons() -> list[dict]` | Each paired daemon whose token was last issued under the previous secret key: `{"group", "daemon", "printer_name"}`; raises `StoreUnavailable` | The command that lists the daemons still to be given a new token |
+| `started_at` | The front server's start, as the relay noted it at `start()` | Nothing of the front server's own; it is the moment `silent_at_least` counts from |
+
+`slice_use` reads only the delivery jobs' records of that group, so the sweep calls it for
+each sliced file of a group without reading the whole store.
+
+## The daemon's requests
+
+The daemon reaches the relay at the front server's public address, under paths that begin
+`/printer/`. The relay serves them itself, as a WSGI application, `relay.daemon_app`:
+
+- **Routing.** The front server hands every request whose path begins `/printer/` to
+  `relay.daemon_app`, its method, path, query, headers and body unchanged, and sends back its
+  answer unchanged but for the two headers it adds to every answer (`X-PenguinSlicer-Version`,
+  `Cache-Control: no-store`). No other path reaches it. Which routes exist under `/printer/`,
+  their bodies and their answers are printer delivery's alone
+  ([its details](../delivery/README-details.md#the-interface-the-relay-offers-its-caller)).
+- **No sign-in.** These requests carry no cookie. The front server applies to them none of its
+  rules for a page's requests: no sign-in, no current group, no wizard's mark, no origin
+  check, no limit of its own. The relay checks the daemon's token, applies the daemon's
+  limits and refuses a body over 65,536 bytes itself.
+- **Who sent it.** The front server sets, in the request's WSGI environment, `REMOTE_ADDR` to
+  the client's address as the front server reckons it (hosted, the address Cloudflare
+  reports; on one machine, the socket's) and `wsgi.url_scheme` to `https` when the request
+  reached the public address over HTTPS, else `http`. The relay trusts both and applies no
+  proxy rule of its own.
+- **Its threads.** A daemon's idle sync is held for up to 55 seconds on the request's thread
+  (the held wait), so each idle daemon holds one of the front server's request threads
+  ([Threads](#threads)).
+- **A failure inside.** The relay answers every request under `/printer/` itself, with JSON;
+  an exception that escapes its code is its own `500` answer, never the front server's error
+  page.
+
+## Threads
+
+- Every call, `daemon_app` and `subscribe` may be used from any number of the front server's
+  threads at once. The relay guards its own state with its own locks; it never holds one of
+  them while it calls the log or a listener.
+- The relay may call the store and the sliced files from inside any call, on the caller's
+  thread, and holds none of its locks while it waits for them.
+- `start()` starts one thread of the relay's own, which every five seconds on the clock
+  applies the relay's deadlines (a delivery job not collected or not started in time, a print
+  gone stale, a daemon gone offline, whose time it writes to the paired-printer record), and
+  sweeps records past their day. `tick()` does one round of that work at once, for tests that
+  start no thread.
+- The relay's records are written by one front server process. Two processes for a moment
+  (an old one stopping while its replacement starts) are safe for the start gate, which
+  writes its yes with `if_marker`, so that only one of two can give it.
+
+## The relay's records
+
+Two kinds of record, in the store under `printer/`. Each is one JSON object carrying
+`format`, an integer counting from 1 ([the contracts' rules](README.md#rules)): the relay reads
+every format up to its own and refuses one it does not know, with a `record_unreadable` line
+in the log, raising `StoreUnavailable` from the call that needed it, so that a record written
+by a newer front server is never misread by an older one. The front server stores these
+records and never reads or writes them otherwise. A time is RFC 3339 in UTC, to the second
+except where it says the millisecond.
+
+### The paired-printer record
+
+`printer/paired/<group>.json`, one for each group with a printer paired, `format` 1, kept until
+the group unpairs. See
+[examples/relay-caller/paired-printer-record.json](examples/relay-caller/paired-printer-record.json).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `format` | integer | 1 |
+| `group` | string | The group's id |
+| `daemon` | string | The daemon id of the group's daemon: `d` and sixteen lowercase hexadecimal digits |
+| `printer_name` | string | The printer's name as the daemon sent it, at most 64 characters |
+| `printer_model` | string or null | The printer's model as the daemon sent it ("H2S"), at most 64 characters |
+| `paired_by` | object | `{"user_key", "name"}` of the user who typed the code |
+| `paired_at` | string | When the code was typed |
+| `code_hash` | string or null | The SHA-256 of the normalised pairing code, from the typing until the daemon collects its token; then `null` |
+| `token_collected_at` | string or null | When the daemon collected its token; `null` until then. A record whose token is not collected within fifteen minutes of `paired_at` is removed |
+| `token_key` | string or null | Which of the two secret keys the daemon's token was last issued under: the first sixteen hexadecimal digits of the SHA-256 of the key; `null` until the token is collected |
+| `silent_since` | string or null | The time of the daemon's last sync, written once when the daemon goes offline; cleared to `null` at the daemon's next sync, a failed clearing tried again at each following sync |
+
+### A delivery job's record
+
+`printer/deliveries/<group>/<delivery>.json`, one for each delivery job, `format` 1, kept until
+a day after the delivery job ended. It is written when the delivery job is sent and again
+only when one of the moments it holds is reached, a handful of writes for each delivery job;
+the live figures of a print stay in the relay's memory. See
+[examples/relay-caller/delivery-record.json](examples/relay-caller/delivery-record.json) (a
+print going on) and
+[examples/relay-caller/delivery-record-ended.json](examples/relay-caller/delivery-record-ended.json)
+(one that ended).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `format` | integer | 1 |
+| `id` | string | The delivery job's id |
+| `group` | string | The group's id |
+| `daemon` | string | The daemon it was sent to |
+| `slice` | string | The slice job whose sliced file it uses |
+| `file`, `size_bytes`, `sha256` | string, integer, string | The sliced file's name, size and SHA-256, as the send gave them |
+| `sender` | object | `{"user_key", "name"}` of the user who sent it |
+| `description` | string | The one-line description of the plate |
+| `sent_at` | string | When the send was accepted |
+| `collected_at` | string or null | When the daemon collected it; with `sent_at`, what the 3 and the 15 minutes count from across a restart |
+| `cancel_asked_at` | string or null | When a cancel was asked |
+| `start_allowed_at` | string or null | When the start gate said yes; once set, the gate never says yes again |
+| `start_allowed_to` | string or null | The daemon process the yes went to, as it named itself to the gate, at most 64 characters |
+| `start_sent_at` | string or null | When the daemon said the start command went, or the printer showed the print |
+| `download` | string | The unguessable part of the address the daemon fetches the sliced file from, 32 lowercase hexadecimal digits |
+| `sequence` | integer | The `sequence` of the delivery job's last report when the record was written; after a restart the relay's reports go on from one more |
+| `ended_at` | string or null | When it ended |
+| `ended` | string or null | How it ended: `done`, `failed`, `cancelled`, `stopped_following` or `given_up`, as `last_print.ended` of the page's contract; `null` while it has not |
+| `final_report` | object or null | Its final progress report, without `sliced_file_kept`, which is added afresh whenever it is handed out; `null` while it has not ended |
+
+Nothing in either record is enough to start a print or to pose as a daemon: the paired-printer
+record holds a hash of the pairing code only until the daemon has its token, and no record
+holds a token or a secret key. A record could be planted by whoever can write the state
+bucket, which is why only the front server's credential and the owner can.
+
+## The log
+
+The relay writes no log of its own: it calls `log` for every line. Every line it hands over
+carries, besides its own fields, whichever of these it concerns, under these names:
+`group`, `user_key`, `delivery` (a delivery job's id), `daemon` (a daemon id), `slice`. No
+line holds a pairing code, a token, a download address, a secret key or the printer's access
+code. A line names a printer by its daemon id and group.
+
+- **`component` `"relay"`:** one line for each page's call and each daemon request, with its
+  status; one for each refusal, with its code; one for each change of a delivery job's state
+  or stage; and the line that ends a delivery job, event `delivery_ended`, with
+  `to_printer_s` (from the send to the start command), `printed_s` (from the start command to
+  the end) and `ended`. See
+  [examples/relay-caller/log-line-delivery-ended.json](examples/relay-caller/log-line-delivery-ended.json),
+  the `fields` the relay hands over and, beside them, the line the front server writes.
+- **`component` `"daemon"`:** one line for each daemon telemetry report the relay accepts,
+  event the report's own, with the fields printer delivery's
+  [daemon telemetry](../delivery/README-details.md#daemon-telemetry) lists. See
+  [examples/relay-caller/log-line-telemetry.json](examples/relay-caller/log-line-telemetry.json).
+
+## Start, restart and stop
+
+| Moment | The front server | The relay |
+|---|---|---|
+| Start | Makes the relay with the four objects, calls `start()` before it serves its first request, and hands it `/printer/` requests from then on | Notes the start time (`started_at`); starts its thread; reads records only when a call or a daemon's request first needs them (a group's paired-printer record, a group's delivery jobs' records), and keeps what it read in memory, the store remaining the record of truth |
+| After a restart | Nothing more than at a start | Has nothing in memory: no codes on offer, no daemon's last sync, no printer's status, no live figures. A daemon's first sync brings the printer's status back; a live delivery job's reports go on from its record's `sequence` plus one; its 3 and 15 minutes count from `sent_at` and `collected_at`; its day without word starts again; a daemon not heard within two minutes of `started_at` whose record has no `silent_since` is offline "for at least" the time since the start |
+| Asked to stop (a deploy) | Calls `stop()` when it is asked to stop, before it stops taking requests, then finishes as its own stop says | Answers every held sync at once with no delivery job, calls each listener with `None`, ends its thread; from then on answers each new sync at once and holds none. It returns once all of that is done, without waiting for the answers to be written |
+| A crash | Nothing | Nothing is lost that a restart does not lose: every moment that must outlast a restart was written before it was answered |
+
+## Tests on each side
+
+- **Printer delivery** tests the relay through these calls alone, with `FolderStore` and a fake
+  store, fake sliced files, a fake clock and a list as its log: each call's answers equal the
+  example files of the page's contract in shape; `UnknownDelivery` for a delivery job of
+  another user and of another group and one not known, alike; `StoreUnavailable` from every
+  call on a failing store, with nothing changed; every final report carrying `sliced_file_kept`;
+  the listener's order, its `None` at a stop, and its silence after a final report; a record
+  of an unknown `format` refused with its line; the records written equal the example files
+  in shape.
+- **The front server** tests its side against a stand-in relay that meets this file (made from
+  the example files of the page's contract) and then against the real relay: its store passes
+  `store_tests`; each `/api/printer` request reaches the right call with the asker the cookie
+  and the checked group give, and a request naming a group the cookie does not list never
+  reaches the relay; `UnknownDelivery` and `StoreUnavailable` become their two answers; every
+  `/printer/` path reaches `daemon_app` with no cookie, with `REMOTE_ADDR` and
+  `wsgi.url_scheme` set; `stop()` is called when asked to stop, before the last request is
+  answered.

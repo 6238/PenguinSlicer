@@ -587,7 +587,6 @@ phrased it.
 | Id | Decision | Spec lines | Home | Also needed in |
 |---|---|---|---|---|
 | D362 | What the spec calls "the wizard's server side" is a component of its own, the front server, in `front/`; the wizard is the code in the browser only, in `wizard/`; and a contract between the two, `contracts/wizard-front-server.md`, is to be written. | 14-17 (note added after approval) | `docs/plans/penguin-slicer-plan.md` | `docs/architecture.md`, `front/README.md`, `wizard/README.md`, `contracts/wizard-front-server.md`, `contracts/README.md` |
-
 | D363 | A component's guide is two files: `README.md` for a person and `README-details.md` for a builder (the owner, Thu 2026-11-26). | none | `docs/plans/penguin-slicer-plan.md` | every guide |
 | D364 | Correction by measurement: the slowest plate of the Popcorn Penguins' real parts took 34.3 seconds (twelve Elevator Block Bottom Inners with supports on), where the spec says 22. | 150 | `slice/README.md` | |
 | D365 | Correction by the code: the line that ends a slice job already carries the memory ceiling, which the spec lists as something to add. | 892 | `slice/README.md` | |
@@ -649,8 +648,8 @@ of its own (W10).
 | 1.10: a returning page whose stored plate has a delivery job, running or ended, opens on the Send step | [The wizard's details](../../../wizard/README-details.md#when-a-user-comes-back) |
 | 1.11: the configuration is the signed-in user's current group's, never one from a link | [The wizard's details](../../../wizard/README-details.md#the-configuration-and-the-table-of-settings) |
 | 2.1: the plate's size and height come from the printer's Orca profile in the configuration | [The wizard's details](../../../wizard/README-details.md#the-configuration-and-the-table-of-settings) |
-| 2.2: a delivery job's record carries the sender's display name, a one-line description of the plate, its end time and, for a failure, its layer (route names still *proposed*) | [Printer delivery's details](../../../delivery/README-details.md#what-the-wizard-needs) |
-| 2.3: a page can find its user's live delivery job and last print (route names still *proposed*) | [The contract](../../../contracts/wizard-front-server.md#the-users-live-delivery-job-and-last-print) |
+| 2.2: a delivery job's record carries the sender's display name, a one-line description of the plate, its end time and, for a failure, its layer | [Printer delivery's details](../../../delivery/README-details.md#what-the-wizard-needs) |
+| 2.3: a page can find its user's live delivery job and last print, by `GET /api/printer/mine` | [The contract](../../../contracts/wizard-front-server.md#get-apiprintermine) |
 | 2.5: the configuration holds each profile's own name and purpose | [The configuration's contract](../../../contracts/configuration.md) |
 | 2.6: there is no "plate too large" error | [The wizard's details](../../../wizard/README-details.md#when-a-slice-fails) |
 | The backstop rule at R2 for sliced files is three days, not one, since a sliced file now lives until two hours after its last print ended; a file the front server failed to delete can rest at R2 for up to about four days after it was stored. | [The front server's details](../../../front/README-details.md#two-hours-the-sweep-and-the-backstop) |

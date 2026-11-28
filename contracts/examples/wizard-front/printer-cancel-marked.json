@@ -1,0 +1,15 @@
+{
+  "progress": {
+    "job": "j7d03a9e5",
+    "state": "running",
+    "stage": "uploading",
+    "stage_label": "Sending the file to the printer",
+    "fraction": 0.04,
+    "elapsed_s": 14.2,
+    "sequence": 9,
+    "file": "Motor_Mount-20261128-1402.gcode.3mf",
+    "bytes_sent": 3145728,
+    "bytes_total": 9437184,
+    "cancel_requested": true
+  }
+}

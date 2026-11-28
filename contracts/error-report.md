@@ -35,6 +35,7 @@ it and shows the report as it would without one.
 | `choose_profiles` | The slice service | Choosing other profiles or settings would fix it | No button of its own: its Back to Settings |
 | `lower_quantities` | The slice service | Fewer instances on the plate would fix it | No button of its own: its buttons for the code, below |
 | `slice_again` | Printer delivery, from phase 5 | The plate must be sliced again before it can be sent | Offers **Slice again** |
+| `cancel` | Printer delivery, from phase 5 | The delivery job has not been started and can still be cancelled (on `delivery.not_started`) | Offers **Cancel sending** while the print card offers it |
 
 ## Codes a user interface acts on
 

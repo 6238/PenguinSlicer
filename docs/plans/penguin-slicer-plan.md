@@ -54,6 +54,7 @@ result. It gives no time estimates. Where something is open, it says so.
 | [The sliced file](../../contracts/sliced-file.md) | The contracts' list | What the slice service returns, and what printer delivery receives |
 | [The slice service's HTTP interface](../../contracts/slice-http-interface.md) | The contracts' list | Every request the front server makes of the slice service and every answer |
 | [The error report](../../contracts/error-report.md) and [the progress report](../../contracts/progress-report.md) | The contracts' list | The one shape of a failure and the one shape of progress, for every component |
+| [The relay and its caller](../../contracts/relay-caller.md) | The contracts' list | The calls the front server makes of printer delivery's relay inside its process, and what the front server supplies the relay |
 | [The mockup](../mockups/print-wizard/index.html) and [its decisions](../mockups/print-wizard/DECISIONS.md) | This plan | The reference for how the wizard looks, kept in the repository; what the wizard does is in its guide |
 | [The hosted architecture design](../specs/2026-11-25-hosted-architecture-design.md) | This plan | The record of what the owner approved on Thu 2026-11-26; not kept current, and needed only to check what was approved: nothing else depends on it |
 | [The map of the hosted design's decisions](../orchestration/hosted-architecture/decision-map.md) | The hosted architecture design | Which living document holds each decision of the approved design, and of the owner's decisions since |
@@ -131,9 +132,9 @@ contracts.
 - **[contracts/](../../contracts/README.md)** defines the shapes that pass between
   components, each with example files: the part set, the requests between the wizard and
   the front server, the configuration, the table of settings, the plate configuration,
-  the sliced file, the slice service's HTTP interface, the error report and the progress
-  report. All are written, and each describes the code as built unless it says
-  otherwise.
+  the sliced file, the slice service's HTTP interface, the relay and its caller (phase 5),
+  the error report and the progress report. All are written, and each describes the code as
+  built unless it says otherwise.
 - **The slice service**, in `slice/`, takes a plate configuration and its parts through
   its HTTP interface, runs Orca under the memory watchdog and returns the sliced file and
   its summary ([its guide](../../slice/README.md)).
@@ -603,7 +604,13 @@ phase's design spec.
 ### Phase 5: the real printer
 
 Printer delivery, built and tested against the simulated printer only, sends to the real
-H2S. Daemon telemetry is part of this phase and is not designed.
+H2S. Daemon telemetry is part of this phase, designed in
+[printer delivery's guide](../../delivery/README.md#daemon-telemetry). On the owner's
+direction of Sat 2026-11-28 the phase is built against the simulated printer without a
+separate design spec, from the contracts for the printer
+([the page's printer requests](../../contracts/wizard-front-server.md#the-printer-from-phase-5),
+[the relay and its caller](../../contracts/relay-caller.md)); its build records name its
+batches "printer-N".
 
 - **Done when** a user sends a sliced file from the wizard's Send step and it prints on the
   H2S through the relay and the daemon, the printer-status icon follows it to the end,
@@ -645,8 +652,11 @@ H2S. Daemon telemetry is part of this phase and is not designed.
   the daemon's computer going to sleep or being overloaded, and the daemon timing out
   because its computer runs slowly. It lets an administrator's broken setup be diagnosed
   from the server, helps development now, and is designed to be ported when the daemon
-  moves to Rust or Go. It is new behaviour on both halves and gets its own design. Today
-  both halves write structured log lines only.
+  moves to Rust or Go. It is new behaviour on both halves, designed in
+  [printer delivery's guide](../../delivery/README.md#daemon-telemetry): short reports of
+  named facts, sent in a request of their own beside the sync, proven by the daemon's token,
+  limited in size and in number for each daemon, and written into the log as the daemon's.
+  Today both halves write structured log lines only.
 - **What the wizard needs from printer delivery:** who sent a delivery job, a one-line
   description of the plate, when it ended and, for a failure, its layer; "stop following"
   accepted from the sender only; the printer's name as the printer itself reports it,
@@ -672,10 +682,14 @@ The security questions of this phase are answered in
 code, the relay's secret key and its replacement, and showing who sent a print. What the
 daemon keeps on its computer is in
 [printer delivery's details](../../delivery/README-details.md#a-daemon-that-was-off).
-One is still open, for the design of daemon telemetry: what proves a message comes from a
-paired daemon, what a message must never hold, and its size and rate limits. (The
-printer's certificate is not a question: by design the daemon accepts any, as printer
-delivery's guide says.)
+The three of daemon telemetry are answered in
+[its design](../../delivery/README.md#daemon-telemetry): the daemon's token proves a report
+comes from a paired daemon, and a report without one is kept marked as unproven and counted
+for its address; a report never holds the printer's access code, the token, a pairing code,
+a file's contents or a path on the daemon's computer; and its limits are a request every ten
+seconds of at most fifty reports and 32 kilobytes, with sixty reports a minute and 5,000 a
+day kept for each paired daemon. (The printer's certificate is not a question: by design
+the daemon accepts any, as printer delivery's guide says.)
 
 ## Known future work
 

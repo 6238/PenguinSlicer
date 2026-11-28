@@ -1,0 +1,17 @@
+{
+  "delivery": {
+    "id": "j5b20e7c4",
+    "slice": "5e2b8c19",
+    "sent_at": "2026-11-28T18:12:30Z",
+    "ended_at": null,
+    "progress": {
+      "job": "j5b20e7c4",
+      "state": "queued",
+      "stage": "waiting_for_daemon",
+      "stage_label": "Waiting for the computer beside the printer",
+      "elapsed_s": 0.0,
+      "sequence": 1,
+      "file": "Gusset_Plate-20261128-1205.gcode.3mf"
+    }
+  }
+}
