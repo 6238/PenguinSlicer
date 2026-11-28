@@ -147,12 +147,15 @@ def read(bucket, user_key, slice_id, log):
     return record
 
 
-def note_submitted(bucket, user_key, slice_id, group, now):
-    """Write the record of a slice job just accepted, holding its group, unless the slice job
-    already has a record (a repeat; a stored file's record is never replaced by this). Gives
-    None, or the reason the record could not be written."""
+def note_submitted(bucket, user_key, slice_id, group, now, description=None):
+    """Write the record of a slice job just accepted, holding its group and the plate's
+    one-line description when there is one, unless the slice job already has a record (a
+    repeat; a stored file's record is never replaced by this). Gives None, or the reason the
+    record could not be written."""
     record = {"slice": slice_id, "group": group, "state": "submitted",
               "submitted_at": utc(now)}
+    if description is not None:
+        record["description"] = description
     try:
         write_record(bucket, record_name(user_key, slice_id), KIND, record, if_absent=True)
     except ConditionFailed:

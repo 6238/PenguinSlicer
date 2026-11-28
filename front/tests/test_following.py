@@ -5,6 +5,7 @@ Every test puts the stand-in's events in an exact order and waits on events: a r
 reaching a page, a request reaching the stand-in, the following parking on the fake clock.
 None waits a number of seconds."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -199,12 +200,50 @@ def test_a_slice_job_ending_with_no_page_following_is_stored_then_deleted(standi
     assert record == {"format": 1, "slice": "j1", "group": GROUP, "state": "stored",
                       "file": SUMMARY["file"], "size_bytes": len(FILE), "summary": SUMMARY,
                       "slice_ended_at": sliced.utc(START), "stored_at": sliced.utc(START),
-                      "report": done("j1", 3)}
+                      "report": done("j1", 3), "sha256": hashlib.sha256(FILE).hexdigest()}
     [delete] = requests_of(standin, "DELETE", "/slices/j1/file")
     names = [name for name, _seen in bucket.writes]
     assert names == [sliced.file_name(USER, "j1"), sliced.record_name(USER, "j1")]
     assert all(seen <= delete for _name, seen in bucket.writes)
     assert all(standin.requests[n].user_key == USER for n in range(len(standin.requests)))
+
+
+def test_the_sha256_is_counted_as_the_file_passes_never_by_reading_it_back(
+        standin, follower, bucket):
+    # Every read of the state bucket's sliced file is noted: storing makes none.
+    opened = []
+    real_open = bucket.open
+    bucket.open = lambda name: opened.append(name) or real_open(name)
+    start(standin, follower, file=FILE * 300)  # 3,072,000 bytes: several pieces
+    standin.report("j1", done("j1", 2))
+    wait_for_delete(standin, "j1")
+    assert record_of(bucket, "j1")["sha256"] == hashlib.sha256(FILE * 300).hexdigest()
+    assert sliced.file_name(USER, "j1") not in opened
+
+
+def test_the_description_given_to_the_following_reaches_the_stored_record(
+        standin, follower, bucket):
+    standin.add_job("j1", USER, "plate-1", "submission-j1", queued("j1"), file=FILE,
+                    summary=SUMMARY)
+    follower.follow(USER, "j1", GROUP, description="3 instances of Bracket")
+    standin.changes.wait_for(lambda: standin.open_streams("j1") == 1, "the stream")
+    standin.report("j1", done("j1", 2))
+    wait_for_delete(standin, "j1")
+    assert record_of(bucket, "j1")["description"] == "3 instances of Bracket"
+
+
+def test_a_following_started_after_a_restart_takes_the_description_of_the_submitted_record(
+        standin, follower, bucket):
+    # Collecting at start or a page's asking follows a slice job with no description in
+    # hand: the submission's record holds it.
+    write_record(bucket, sliced.record_name(USER, "j1"), sliced.KIND,
+                 {"slice": "j1", "group": GROUP, "state": "submitted",
+                  "submitted_at": sliced.utc(START), "description": "2 instances of Spacer"})
+    start(standin, follower)
+    standin.report("j1", done("j1", 2))
+    wait_for_delete(standin, "j1")
+    record = record_of(bucket, "j1")
+    assert record["description"] == "2 instances of Spacer" and record["state"] == "stored"
 
 
 def test_a_page_gets_done_only_after_the_delete_and_it_carries_the_sliced_file(

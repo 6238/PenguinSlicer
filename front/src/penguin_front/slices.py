@@ -13,7 +13,9 @@ plate configuration"; contracts/wizard-front-server.md, "`POST /api/slices`").
 - The body passes to the slice service's `POST /slices` unchanged, with the cookie's user
   key; the slice service judges its form. Its `202` becomes the contract's answer
   (`{"slice": {"id", "plate_id", "submission_id", "progress"}}`), and the slice job is
-  followed. Every refusal of the slice service, `slice.part_missing`, `slice.busy` and the
+  followed. The plate's one-line description (`description.describe_bytes`, from phase 5)
+  is written into the slice job's record and given to its following, which keeps it in the
+  stored record; a plate configuration the front server cannot describe has none. Every refusal of the slice service, `slice.part_missing`, `slice.busy` and the
   stopping answer `slice.stopping` among them, reaches the page unchanged: the front server
   holds no submission back for later.
 - A repeat is recognised by the slice service, by the user key and `submission_id`, and
@@ -26,6 +28,7 @@ from flask import request
 
 from . import sliced
 from .context import context
+from .description import describe_bytes
 from .errors import FrontError
 from .identity import acts_for_group, current_group, signed_in
 from .parts import passed
@@ -86,13 +89,14 @@ def submit():
         raise refusal(raw, "POST /slices")
     accepted = _accepted(raw.body)
     job = accepted["job"]
+    description = describe_bytes(body)
     why = sliced.note_submitted(ctx["state_bucket"], identity.user_id, job, group,
-                                ctx["clock"].now())
+                                ctx["clock"].now(), description=description)
     if why is not None:
         ctx["log"].write("slice_record_unwritten", user_key=identity.user_id, group=group,
                          slice=job, why=why)
     follower = ctx["follower"]
-    started = follower.follow(identity.user_id, job, group)
+    started = follower.follow(identity.user_id, job, group, description=description)
     progress = follower.as_pages_see(identity.user_id, job, accepted["progress"])
     ctx["log"].write("slice_submitted", user_key=identity.user_id, group=group, slice=job,
                      plate_id=accepted.get("plate_id"),

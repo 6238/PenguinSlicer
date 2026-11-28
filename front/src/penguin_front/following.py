@@ -32,6 +32,7 @@ Each change of a slice job's state or stage, each wait, each storing and each en
 log line, with the user key, the current group and the slice job.
 """
 
+import hashlib
 import json
 import threading
 import traceback
@@ -97,6 +98,8 @@ class _Followed:
     #: When the `done` report first reached this following, kept across a fault while
     #: storing so that the `done` handled again keeps the moment the slice ended.
     ended_at: str | None = None
+    #: The plate's one-line description, from the submission or its `submitted` record.
+    description: str | None = None
 
 
 @dataclass
@@ -110,6 +113,8 @@ class _Storing:
     summary: dict | None = None
     file_stored: bool = False
     size_bytes: int | None = None
+    #: The SHA-256 of the sliced file's bytes, counted as they passed to the state bucket.
+    sha256: str | None = None
     too_large: int | None = None
     #: The record once written, False before.
     recorded: dict | bool = False
@@ -149,12 +154,14 @@ class Follower:
 
     # What the rest of the front server asks of it.
 
-    def follow(self, user_key, job, group, *, ended_at=None):
+    def follow(self, user_key, job, group, *, ended_at=None, description=None):
         """Follow `job` of `user_key`, noting `group` beside it, unless it is followed
         already. `ended_at`, for a slice job that has already ended (collecting at start),
         is when the slice service says it ended, from which the two hours count; otherwise
-        they count from when the following hears that it is done. Gives whether a following
-        started now."""
+        they count from when the following hears that it is done. `description`, the plate's
+        one-line description written at the submission, goes into the stored record; without
+        one, the `submitted` record's is taken when the sliced file is stored. Gives whether
+        a following started now."""
         with self._lock:
             existing = self._jobs.get(job)
             if existing is not None and ended_at is not None:
@@ -164,7 +171,8 @@ class Follower:
                 existing.ended_at = ended_at
             if existing is not None or self._stopping.is_set():
                 return False
-            followed = _Followed(user_key, job, group, ended_at=ended_at)
+            followed = _Followed(user_key, job, group, ended_at=ended_at,
+                                 description=description)
             self._jobs[job] = followed
             thread = threading.Thread(target=self._run, args=(followed,),
                                       name=f"follow-{job}", daemon=True)
@@ -407,6 +415,9 @@ class Follower:
             storing.checked = True
             if record is not None and record.get("state") in ("stored", "failed"):
                 storing.found = record
+            elif record is not None and isinstance(record.get("description"), str):
+                with self._lock:
+                    followed.description = followed.description or record["description"]
         if storing.found is not None:
             # Stored already, by this front server before a restart or an earlier one, which
             # may have stopped before its delete went out: the slice service is told again
@@ -424,11 +435,14 @@ class Follower:
             self._refuse_too_large(followed, storing)
             return
         if storing.recorded is False:
-            storing.recorded = self._write(followed, "stored", {
-                "file": storing.summary.get("file") or f"{job}.gcode.3mf",
-                "size_bytes": storing.size_bytes, "summary": storing.summary,
-                "slice_ended_at": self._ended_at(followed),
-                "stored_at": sliced.utc(self._clock.now()), "report": storing.done})
+            fields = {"file": storing.summary.get("file") or f"{job}.gcode.3mf",
+                      "size_bytes": storing.size_bytes, "summary": storing.summary,
+                      "slice_ended_at": self._ended_at(followed),
+                      "stored_at": sliced.utc(self._clock.now()), "report": storing.done,
+                      "sha256": storing.sha256}
+            if followed.description is not None:
+                fields["description"] = followed.description
+            storing.recorded = self._write(followed, "stored", fields)
         self._delete(followed)
         ended = sliced.moment_of(storing.recorded["slice_ended_at"])
         self._line("sliced_file_stored", followed, size_bytes=storing.size_bytes,
@@ -476,6 +490,7 @@ class Follower:
         except BucketUnavailable as exc:
             raise _Again("storing the sliced file", str(exc)) from None
         storing.size_bytes = counted.count
+        storing.sha256 = counted.sha256.hexdigest()
         storing.file_stored = True
 
     def _refuse_too_large(self, followed, storing):
@@ -554,18 +569,21 @@ class Follower:
 
 
 class _Counted:
-    """The pieces of a sliced file, counted as they pass; past `limit`, `_TooLarge`."""
+    """The pieces of a sliced file, counted and hashed (SHA-256) as they pass; past `limit`,
+    `_TooLarge`."""
 
     def __init__(self, pieces, limit):
         self._pieces = pieces
         self._limit = limit
         self.count = 0
+        self.sha256 = hashlib.sha256()
 
     def __iter__(self):
         for piece in self._pieces:
             self.count += len(piece)
             if self.count > self._limit:
                 raise _TooLarge(self.count)
+            self.sha256.update(piece)
             yield piece
 
 
