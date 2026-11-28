@@ -38,7 +38,11 @@ Times are Pacific.
      appears, with its phase (decision 8).
    - [settings-table.md](../../../../contracts/settings-table.md) line 3 and
      [plate-configuration.md](../../../../contracts/plate-configuration.md)'s "To be built":
-     already fixed on `main` by the slice and contracts batch; nothing to do.
+     the text was already fixed on `main` by the slice and contracts batch, which renamed the
+     section "The form built in phase 2"; two living documents still linked to the old
+     anchor `#to-be-built`, and now point at the sections that hold what they cite: the
+     decision map's item 6 (a part's units) at "A part in phase 2", and the wizard's details
+     file's "By phase" item 11 (submitting) at "The plate and the submission" (decision 14).
    - The slice service's details file: its eighteen "Built: see ..." stubs of phase 2 are gone
      from "To be built", whose phase 2 subsection now says in one paragraph that nothing is left
      and where each item is described (decision 7); line 13 no longer says the plate
@@ -232,6 +236,18 @@ on the code with every fix; nothing they run changed after them but documents.
     and because the two wizard tests that read it check that a warning of two sentences is
     split into what is wrong and what to do, which the slice service's real sentence, one
     sentence, would no longer test.
+14. **The second review's findings.** The blocking finding (two living documents linking to
+    the plate configuration's removed `#to-be-built`) was real: item 4 had checked the
+    section's text and not the links into it. Fixed as item 4 says; a check of every relative
+    link and anchor in the tracked Markdown files now finds none broken in a living document:
+    the broken ones left are all in the historical briefs, results, fixes, records and reviews
+    under `docs/orchestration/`, which point at files and sections of their day and are not
+    edited. Of the minor findings:
+    the slice details file's line of 154 characters in the `slice.output_too_large`
+    paragraph is wrapped (round 1 wrapped the paragraph's start and missed this line); the
+    `minQ > maxP` test in `overlap` is an equivalent mutant (two touching outlines are 0
+    apart by the edge distances either way), so it gets a comment saying why the strict
+    form stays, not a test that cannot tell the two apart. Nothing declined.
 
 ## Targets missed
 

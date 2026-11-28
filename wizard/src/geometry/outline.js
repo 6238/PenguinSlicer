@@ -91,6 +91,9 @@ function overlap(a, b) {
       for (const c of p) maxP = Math.max(maxP, (c[0] - s[0]) * nx + (c[1] - s[1]) * ny);
       let minQ = Infinity;
       for (const c of q) minQ = Math.min(minQ, (c[0] - s[0]) * nx + (c[1] - s[1]) * ny);
+      // Strict, so touching counts as overlapping. `>=` would give the same distances: two
+      // outlines that touch are 0 apart by the edge distances below as well, so no test can
+      // tell the two apart, and the strict form says what this function means.
       if (minQ > maxP) return false;
     }
   }

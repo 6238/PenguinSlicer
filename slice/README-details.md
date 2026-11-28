@@ -1394,8 +1394,9 @@ larger than `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes) with
 own sentence ("The sliced file of this plate is larger than the 52.4 MB a sliced file may
 be.", the limit counted in megabytes of a million bytes, as the wizard shows every file
 size, so that it agrees with the size Download reads for a file at the limit), the remedy
-"Remove some instances, or move some of them to a new plate, and slice again." (on a plate of one instance, "Split the part in CAD into smaller pieces, or
-simplify it, and slice again.", since removing instances cannot help), and the file's size
+"Remove some instances, or move some of them to a new plate, and slice again." (on a plate
+of one instance, "Split the part in CAD into smaller pieces, or simplify it, and slice
+again.", since removing instances cannot help), and the file's size
 and the limit in the detail. The file is removed with the scratch folder. The front server
 refuses a larger one too, as `front.sliced_file_too_large`. The largest measured is 14.1 MB
 (twelve Elevator Block Bottom Inner with supports on, below). Tests: `tests/test_service.py`

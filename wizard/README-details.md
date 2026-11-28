@@ -3605,7 +3605,7 @@ The page opened directly in a browser, with the development identity and no sign
     the same interface. Built ([Submitting, following and failing, as built](#submitting-following-and-failing-as-built),
     [Progress streams](#progress-streams); [Slicing](README.md#slicing);
     [Slice jobs](../contracts/wizard-front-server.md#slice-jobs),
-    [the plate configuration](../contracts/plate-configuration.md#to-be-built),
+    [the plate configuration](../contracts/plate-configuration.md#the-plate-and-the-submission),
     [the progress report](../contracts/progress-report.md)).
 12. **Every slice failure,** with Orca's sentence under Details. Built
     ([When a slice fails](#when-a-slice-fails); [When a slice fails](README.md#when-a-slice-fails);
