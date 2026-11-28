@@ -1,5 +1,5 @@
 .PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step \
-	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send measure-preview \
+	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card measure-preview \
 	offered-faces trials trials-preview trials-geometry trials-parts trials-serve
 
 UV ?= uv
@@ -115,6 +115,13 @@ look-printer: build
 # docs/orchestration/printer/look/wizard-p2-pairing-send/.
 look-pairing-send: build
 	$(PY) $(CURDIR)/tests_browser/look_pairing_send.py
+
+# Pictures of the Send step after Send (the print card in each stage, waiting, failed, the
+# last-print note) beside the mockup's, and the screens it never drew (a print gone quiet, Stop
+# following, a cancel too late, a returning page's print), at 320, 480, 520 and 680 px, into
+# docs/orchestration/printer/look/wizard-p3-after-send-quiet-last-print-whole/.
+look-print-card: build
+	$(PY) $(CURDIR)/tests_browser/look_print_card.py
 
 # Pictures of the Settings step and advanced mode beside the mockup's, in each state the mockup
 # shows, at 320, 480, 520 and 680 px, into docs/orchestration/phase-2/look/wizard-5a/.

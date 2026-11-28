@@ -18,7 +18,7 @@
 // that a code being typed, and the focus in its field, outlive each answer of GET /api/printer.
 import { DETAILS_CLOSE_MS, DETAILS_OPEN_MS } from '../page-constants.js';
 import { groupName, unpairModel } from '../pairing.js';
-import { detailsOf, iconOf, isPrinter } from '../printer-model.js';
+import { detailsOf, iconOf, isPrinter, stopFollowingOf } from '../printer-model.js';
 import * as T from '../printer-sentences.js';
 import { el } from './telling.js';
 
@@ -28,10 +28,10 @@ const { CLOSE_DETAILS } = T;
 const DETAILS_MAX_PX = 340;
 const DETAILS_LEFT_GAP_PX = 8;
 
-// createPrinterIcon(root, {store, clock, closeChangeDetails, offsetMin, pairing, confirm}):
+// createPrinterIcon(root, {store, clock, closeChangeDetails, offsetMin, pairing, confirm, printing}):
 // `pairing` is pairing.js's (none: no form and no Unpair), `confirm(anchor, {question, go, keep})`
-// the panel's confirmation.
-export function createPrinterIcon(root, { store, clock, closeChangeDetails = () => {}, offsetMin, pairing = null, confirm = null }) {
+// the panel's confirmation, `printing` printing.js's (none: no Stop following).
+export function createPrinterIcon(root, { store, clock, closeChangeDetails = () => {}, offsetMin, pairing = null, confirm = null, printing = null }) {
   const icon = root.querySelector('#pstat');
   const pop = root.querySelector('#pstat-pop');
   const header = root.querySelector('#wiz-header');
@@ -69,21 +69,43 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
   pairError.id = 'pp-code-error';
   form.append(codeLabel, pairRow, pairError);
 
+  // Stop following (phase 5 item 7), for the sender of a print gone quiet: kept, as the form is,
+  // so that the link is not replaced under the pointer, nor its confirmation's anchor taken away,
+  // at each answer of GET /api/printer. It stands right under the rows' "No news since …".
+  const stopBox = el('div', 'pp-stop-box');
+  const stopLink = el('button', 'linkish pp-stop', T.STOP_FOLLOWING);
+  stopLink.type = 'button';
+  // its refusal's sentence, where the link is (printing.stopState), and the link off for a rate
+  // limit's wait, also for a delivery job the page does not follow
+  const stopLine = el('div', 'pp-stop-error');
+  stopLine.setAttribute('role', 'alert');
+  stopLine.hidden = true;
+  stopBox.append(stopLink, stopLine);
+  stopBox.hidden = true;
+
   const unpairBox = el('div', 'pp-unpair');
   const unpairLink = el('button', 'linkish pp-unpair-link', T.UNPAIR_LINK);
   unpairLink.type = 'button';
   const unpairLine = el('div', 'pp-note pp-unpair-line');
   unpairLine.setAttribute('aria-live', 'polite');
   unpairBox.append(unpairLink, unpairLine);
-  tail.append(form, unpairBox);
+  tail.append(stopBox, form, unpairBox);
+  let stopping = false;
 
   function drawTail() {
     const status = store.get().printerStatus;
     const printer = status && isPrinter(status.printer) ? status.printer : null;
     const m = pairing ? pairing.model() : null;
+    const delivery = printing ? stopFollowingOf(printer) : null;
+    stopBox.hidden = !delivery;
+    const said = delivery && printing.stopState ? printing.stopState(delivery) : null;
+    stopLink.disabled = stopping || Boolean(said && said.off);
+    const line = said && said.what ? [said.what, said.todo].filter(Boolean).join(' ') : '';
+    if (stopLine.textContent !== line) stopLine.textContent = line;
+    stopLine.hidden = !line;
     form.hidden = !m || !printer || printer.state !== 'no_printer';
     unpairBox.hidden = !m || !printer || printer.state === 'no_printer';
-    tail.hidden = form.hidden && unpairBox.hidden;
+    tail.hidden = form.hidden && unpairBox.hidden && stopBox.hidden;
     if (!m) return;
     // the field is off only for a rate limit's wait: while Pair waits for its answer it keeps its
     // focus and its text, so that a wrong code can be corrected at once
@@ -100,6 +122,27 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
       unpairLine.hidden = !text;
       unpairLine.classList.toggle('pp-error', Boolean(u.refused));
     }
+  }
+
+  if (printing) {
+    stopLink.addEventListener('click', async (event) => {
+      event.stopPropagation();
+      const delivery = stopFollowingOf(store.get().printerStatus && store.get().printerStatus.printer);
+      const said = delivery && printing.stopState ? printing.stopState(delivery) : null;
+      if (!delivery || stopping || (said && said.off)) return;
+      const go = confirm ? await confirm(stopLink, { question: T.STOP_QUESTION, go: T.STOP_FOLLOWING, keep: T.KEEP_FOLLOWING }) : true;
+      if (!go) { stopLink.focus(); return; }
+      stopping = true;
+      drawTail();
+      try {
+        await printing.stopFollowing(delivery);
+      } finally {
+        stopping = false;
+        drawTail();
+      }
+    });
+    // the link's wait and sentence change with printing's state
+    if (printing.subscribe) printing.subscribe(() => { if (!pop.hidden) drawTail(); });
   }
 
   if (pairing) {

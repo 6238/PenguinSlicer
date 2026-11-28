@@ -51,6 +51,18 @@ function isLastPrint(p) {
     && optional(p.layer, isNumber) && optional(p.total_layers, isNumber);
 }
 
+// stopFollowingOf(printer): the delivery job whose Stop following the printer details offer, or
+// null. Only the sender of the print is given its id (`current.delivery`), and the link is offered
+// once the print has gone quiet (`current.stale`), past the moment the relay allowed its start: a
+// plate still on its way (`sending`) has Cancel sending instead (wizard/README-details.md, "A print
+// that has gone quiet").
+export function stopFollowingOf(printer) {
+  if (!isPrinter(printer) || !printer.current) return null;
+  const c = printer.current;
+  if (printer.state === 'sending' || c.stale !== true || !c.sender || c.sender.you !== true) return null;
+  return typeof c.delivery === 'string' && c.delivery ? c.delivery : null;
+}
+
 // A time of day as anyone reads a clock ("11:25 am"), at `offsetMin` minutes behind UTC (the
 // browser's own, `Date.getTimezoneOffset()`, unless a test gives one).
 export function timeOfDay(ms, offsetMin = new Date(ms).getTimezoneOffset()) {

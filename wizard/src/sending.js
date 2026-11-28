@@ -104,7 +104,10 @@ export function sendView(status, { now, group, filament, offsetMin } = {}) {
 //   choose(action) the caret's menu: changes what the button does, never acts
 //   send()        resolves to {ok, delivery?}
 //   subscribe(listener)
-export function createSending({ api, clock, store, slicing, printerStatus, offsetMin }) {
+//   `printing` (printing.js, phase 5 item 6): told each accepted send, which it follows on the print
+//   card; while the delivery job it follows has not ended, the button follows its stage
+//   (`following` true). None: an accepted send shows only "Sending…" until the status answers.
+export function createSending({ api, clock, store, slicing, printerStatus, offsetMin, printing = null }) {
   const listeners = new Set();
   let action = 'send';
   let busy = false;
@@ -128,8 +131,10 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     const v = view();
     const slice = doneSlice();
     const effective = v.kind === 'none' || v.kind === 'unpaired' ? 'download' : action;
+    const live = printing ? printing.live() : null;
     let button;
     if (effective === 'download') button = { label: DOWNLOAD, disabled: !slice, caret: v.caret };
+    else if (live) button = { label: live.label, disabled: true, caret: v.caret };
     else if (sent && v.kind !== 'mine') button = { label: T.MINE_BUTTON.sending, disabled: true, caret: v.caret };
     else button = { label: v.label, disabled: !slice || v.sendOff || busy || rateTimer !== null, caret: v.caret };
     return {
@@ -139,6 +144,7 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
       menu: v.caret ? [{ action: 'send', label: T.SEND_TO(v.name) }, { action: 'download', label: DOWNLOAD }] : [],
       busy,
       sent,
+      following: Boolean(live),
       refusal: refusal ? sentenceOf(refusal.report) : null,
       refusalReport: refusal ? refusal.report : null,
       error: error ? error.report : null,
@@ -148,6 +154,7 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
   function accepted(slice, delivery) {
     if (doneSlice() !== slice) return;
     sent = { slice, delivery };
+    if (printing) printing.sent(slice, delivery);
     tell();
     // the button says Sending… until the printer's status shows the plate
     printerStatus.refresh().then(() => {
@@ -157,7 +164,7 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
 
   async function send() {
     const slice = doneSlice();
-    if (!slice || busy || rateTimer !== null || sent || view().kind !== 'ready') return { ok: false };
+    if (!slice || busy || rateTimer !== null || sent || (printing && printing.live()) || view().kind !== 'ready') return { ok: false };
     busy = true;
     refusal = null;
     error = null;
@@ -219,6 +226,9 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     if (changed) tell();
   });
 
+  // the button follows the followed delivery job's stage
+  if (printing) printing.subscribe(() => tell());
+
   store.subscribe((state, before) => {
     if (state.group !== group) {
       group = state.group;
@@ -246,3 +256,4 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   };
 }
+
