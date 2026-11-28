@@ -168,7 +168,7 @@ What was built, by the task's items:
     inside-out L). Cost, on Node, from the file to the part's best way: `hub-150k.stl` 217 to
     266 ms against 245 to 435 ms before (a shared machine; no difference to see), a
     144,000-triangle twelve-pointed star prism 106 to 197 ms against 125 to 186 ms. The details'
-    step 5 and the guide's step 5 say so; `slice/README-details.md` no longer claims the fast
+    step 5 and the guide's step 5 say so; [the slice service's details file](../../../../slice/README-details.md) no longer claims the fast
     test is the whole agreement and points to the contract's list. To overrule: go back to
     the winding and add wrong winding to the contract's row, the "When a slice fails" rows of
     both wizard documents and the guide's step 5.
@@ -188,7 +188,7 @@ What was built, by the task's items:
     0.24 s for the faces, 0.24 s and 0.17 s for auto-orient) and say that a part as large on
     which step 5 drops faces costs more, with the reviewer's 660 ms on Node; I could not
     reproduce the 660 ms with a star prism of my own make (above), so the figure is the
-    reviewer's. `slice/README-details.md` no longer names this machine's lock path. Declined:
+    reviewer's. [The slice service's details file](../../../../slice/README-details.md) no longer names this machine's lock path. Declined:
     none. A checked test that the wizard's chosen pose has `orient_rank` 1 was tried and is
     wrong: auto-orient keeps a part as modelled within 5% of the best cost, so the chosen
     patch can rank 2 (one real part does).
