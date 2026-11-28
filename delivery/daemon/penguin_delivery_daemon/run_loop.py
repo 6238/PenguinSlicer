@@ -519,11 +519,13 @@ class RunLoop:
         gate: blank the token, forget any code and every queued acknowledgement, and say so
         once. From then on the daemon sends nothing until `pair` writes a new code; its
         line that it is not paired waits its ten minutes after this one."""
+        # Decided under the lock: the job thread's start gate and the main loop's sync can
+        # both be answered at once, and only the first of them blanks and says anything.
         with self._lock:
             already = self.unpaired
             self.unpaired = True
             self.pending_acks.clear()
-        if already and not self.relay.token:
+        if already:
             return
         self._forget_token()
         self.config.pairing_code = ''

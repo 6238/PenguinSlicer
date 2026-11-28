@@ -298,8 +298,9 @@ def wait_for_paired_config(path, *, code_path=None, log=print, sleep=time.sleep,
 
 def _settle_daemon_id(config, code_path, log):
     """A config without a daemon id (one written by the daemon as built) is given one, kept
-    for good; its lasting pairing code moves to the pairing code's file, so that a restart
-    before the pairing still finds it, and leaves the settings file."""
+    for good; its lasting pairing code leaves the settings file. Only a daemon with no token
+    moves that code to the pairing code's file, so that a restart before the pairing still
+    finds it; a paired daemon drops it, so an unpairing later never offers it again."""
     if pairing.is_daemon_id(config.daemon_id) and not config.pairing_code:
         return
     if not pairing.is_daemon_id(config.daemon_id):

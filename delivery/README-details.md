@@ -2310,8 +2310,10 @@ Every refused offer is `404 {"error": "not paired"}`.
 
 A settings file written by the daemon as built holds a lasting `pairing_code` and no
 daemon id. `load_config` reads that code into `DaemonConfig.pairing_code`, in memory;
-`run` gives the daemon an id (`_settle_daemon_id`), moves the code to the pairing code's
-file and writes the settings file without it, and offers it like any other code. The
+`run` gives the daemon an id (`_settle_daemon_id`) and writes the settings file without
+the code. Only a daemon with no token moves the code to the pairing code's file and offers
+it like any other code; a daemon that already holds a token drops it, so that an
+unpairing later never offers a lasting, widely known code again. The
 relay gives a daemon that offers no daemon id one made from its code
 (`daemon_id_for_code`). A copied settings file is still refused the start of a second
 print by the start gate.
@@ -2478,8 +2480,8 @@ typed into PenguinSlicer. An acknowledgement so answered is not queued again; a 
 job so answered at the start gate is never started, its file is removed from the printer,
 and the job ends there. The start gate asked while a start settles, so answered, is taken
 as the relay no longer holding the job: the wait ends with no acknowledgement, and the
-file, which may be printing, stays on the printer. Its line that it is not paired first comes ten minutes after that
-one. It then sends nothing (no sync, no offer, no acknowledgement) until a pairing code is
+file, which may be printing, stays on the printer. Its line that it is not paired first
+comes ten minutes after that one. It then sends nothing (no sync, no offer, no acknowledgement) until a pairing code is
 in its file, which `pair` writes; it offers that code, and once typed the same daemon id
 is paired again. Acknowledgements queued before an unpairing are never sent under the new
 pairing: collecting a token drops any that are queued.
@@ -2513,7 +2515,9 @@ run, its settings file loses the token, and it sends nothing over an hour of fak
 until `pair` writes a new code, which pairs the same daemon id again; any user of the
 group can unpair; `Unpaired` is raised on every route with a token, and another `403` is
 not an unpairing; `Unpaired` answered to an acknowledgement unpairs and queues nothing,
-and answered at the start gate unpairs and starts nothing; the line that the daemon is not
+and answered at the start gate unpairs and starts nothing; answered to the start gate
+asked while a start settles, it ends the wait with no acknowledgement and leaves the file
+on the printer; the line that the daemon is not
 paired first comes ten minutes after the line that it was unpaired; an acknowledgement
 queued before an unpairing is never sent after pairing again; a `401` shows a new code at
 once. The front server's own checks

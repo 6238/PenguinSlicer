@@ -19,7 +19,7 @@ from penguin_delivery_daemon import __main__ as main_mod
 from penguin_delivery_daemon import config as cfg
 from penguin_delivery_daemon import pairing
 from penguin_delivery_daemon import run_loop as rl
-from penguin_delivery_daemon.relay_client import ChallengeDetected, RelayError
+from penguin_delivery_daemon.relay_client import ChallengeDetected, RelayError, Unpaired
 
 from daemon_fakes import FakeClock, FakeRelay
 
@@ -589,11 +589,36 @@ class TestRun(RunTestCase):
         self.run_run(sleep=fix_it_after_twenty_one_minutes)
         self.assertEqual(self.out.getvalue().count('no pairing code'), 3)
 
-    def write_config_as_built(self):
+    def write_config_as_built(self, token=''):
         with open(self.path, 'w', encoding='utf-8') as fh:
             fh.write('backend_url = "https://example.test"\nprinter_ip = "10.0.0.42"\n'
                      'printer_serial = "01P00A"\naccess_code = "12345678"\n'
-                     'pairing_code = "7K3MQ9XW"\ntoken = ""\n')
+                     f'pairing_code = "7K3MQ9XW"\ntoken = "{token}"\n')
+
+    def test_a_paired_daemon_as_built_drops_its_lasting_code_and_never_offers_it(self):
+        """Decision 5: `run` moves a lasting code into its file only when the daemon has no
+        token. A daemon as built that is already paired loses the code from its settings
+        and writes no pairing code's file, so an unpairing afterwards offers nothing until
+        `pair` writes a new code."""
+        self.write_config_as_built(token='signed')
+        self.relay.sync_error = Unpaired('unpaired')
+        self.relay.exchange_result = None               # a code offered stays in its file
+        ticks = []
+
+        def two_ticks(seconds):
+            ticks.append(seconds)
+            if len(ticks) == 2:
+                raise KeyboardInterrupt
+            self.clock.sleep(seconds)
+
+        self._stop = two_ticks
+        self.assertEqual(self.run_run(), 0)
+        self.assertFalse(os.path.exists(self.code_path))
+        self.assertNotIn('7K3MQ9XW', open(self.path, encoding='utf-8').read())
+        self.assertEqual(cfg.load_config(self.path).pairing_code, '')
+        self.assertEqual(len(ticks), 2)                 # a tick after the unpairing ran
+        self.assertIn('has been unpaired', self.out.getvalue())
+        self.assertEqual(self.relay.exchanges, [])
 
     def test_a_lasting_code_of_a_daemon_as_built_is_enough_to_start(self):
         self.write_config_as_built()

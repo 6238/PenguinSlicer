@@ -377,6 +377,46 @@ class TestUnpaired(LoopCase):
         loop.tick()
         self.assertEqual(len(self.relay.syncs), syncs + 1)
 
+    def test_two_answers_of_unpaired_say_it_once_and_blank_the_token_once(self):
+        """The job thread's start gate and the main loop's sync can both be answered
+        Unpaired; the second changes nothing."""
+        loop = self.paired()
+        saves = []
+        loop.save_token = lambda token, path: saves.append(token)
+        loop._on_unpaired()
+        loop._on_unpaired()
+        self.assertEqual(len(self.lines('has been unpaired')), 1)
+        self.assertEqual(saves, [''])
+
+    def test_a_second_answer_while_the_first_blanks_the_token_says_nothing(self):
+        """The second caller arrives after the first has marked the daemon unpaired but
+        before it has blanked the token: it still says nothing and writes nothing."""
+        loop = self.paired()
+        saves = []
+        loop.save_token = lambda token, path: saves.append(token)
+        relay = self.relay
+
+        class Interleaving(type(relay)):
+            entered = False
+
+            @property
+            def token(self):
+                return self.__dict__.get('_token')
+
+            @token.setter
+            def token(self, value):
+                if value is None and not Interleaving.entered:
+                    Interleaving.entered = True
+                    loop._on_unpaired()          # the other thread, at this moment
+                self.__dict__['_token'] = value
+
+        relay.__dict__['_token'] = relay.__dict__.pop('token', 'signed')
+        relay.__class__ = Interleaving
+        loop._on_unpaired()
+        self.assertTrue(Interleaving.entered)
+        self.assertEqual(len(self.lines('has been unpaired')), 1)
+        self.assertEqual(saves, [''])
+
     def test_a_queued_acknowledgement_is_not_sent_once_unpaired(self):
         loop = self.paired()
         loop.pending_acks['j1234abcd'] = dict(ok=True, reason=None, code=None, detail=None,

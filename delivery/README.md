@@ -283,9 +283,12 @@ there is unpairing, which the older relay does not have (a token that verifies i
 accepted, whatever else is true).
 
 The daemon's side of phase 5 is built, so the daemon no longer keeps a lasting code: a
-daemon installed before it, whose settings still hold one, offers that code once more
-and then drops it from its settings. The older relay still pairs it, as long as its
-caller presents the code the daemon shows.
+daemon installed before it, whose settings still hold one, drops the code from its
+settings when it next starts. If that daemon was never paired, it offers the code once
+more until someone types it; if it was already paired, it never offers that code again,
+so an unpairing later leaves it waiting for a new code from the pair command.
+The older relay still pairs it, as long as its caller presents the code the daemon
+shows.
 
 ## A daemon that was switched off
 

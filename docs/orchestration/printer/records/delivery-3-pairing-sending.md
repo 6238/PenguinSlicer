@@ -29,8 +29,8 @@ The code is in `delivery/daemon/penguin_delivery_daemon/` (`pairing.py`, new; `c
 and additions to `test_daemon_cli.py` and `relay/tests/test_relay_service.py`. The fast
 suite went from 1,405 tests to 1,457 (run twice in random order, and by `make test`, on
 Sat 2026-11-28); the simulator and threads suites from 42 to 43; the property tests pass.
-After the fixes of the review the fast suite has 1,470 tests, passed twice in random
-order on two workers; the simulator and threads suites pass, 43.
+After the fixes of the third review the fast suite has 1,476 tests, passed twice in
+random order on two workers; the simulator and threads suites pass, 43.
 
 ## Decisions made
 
@@ -71,8 +71,12 @@ order on two workers; the simulator and threads suites pass, 43.
    say `config.toml` loses `pairing_code` and the daemon gains its id; they are silent on
    an installed daemon. Chosen: `load_config` still reads a `pairing_code` key, into
    memory only; `run` gives such a daemon an id, moves its code to the pairing code's file
-   when it has no token, and rewrites the settings without it (`_settle_daemon_id`).
-   `save_config` never writes a code. To overrule: refuse such a file and ask for `pair`.
+   when it has no token, and rewrites the settings without it (`_settle_daemon_id`). A
+   daemon as built that already holds a token drops the code and writes no pairing code's
+   file, so an unpairing later offers nothing until `pair` writes a new code (the code was
+   lasting and widely known; offering it again would let anyone who knew it pair the
+   printer). `save_config` never writes a code. To overrule: refuse such a file and ask
+   for `pair`.
 6. **The printer's name and model come from the printer's announcement on the network
    only.** The details say the daemon reads the name "from the printer's own report". The
    daemon as built reads the name and model only from the printer's SSDP announcement
@@ -336,6 +340,33 @@ Declined:
   and a relay restart forgets them anyway (Targets missed 3). To overrule: keep a code's
   first offer until the paired-printer record holding its hash is removed or its token
   collected.
+
+## The third review of pull request #66
+
+Fixed, each test seen to fail under the reviewer's mutation before the fix or with the
+fix taken out:
+
+- Blocking 1: a new test in `delivery/daemon/tests/test_daemon_cli.py` runs `run` on a
+  settings file as built that holds a token and a lasting code, answers the sync
+  `Unpaired`, and runs one more tick: no pairing code's file is written, the settings
+  file loses the code, and nothing is offered. With `and not config.token` deleted from
+  `_settle_daemon_id` it fails (the file is written, and the code offered after the
+  unpairing). The details' paragraph "A settings file written by the daemon as built",
+  the guide's "Pairing as built" and decision 5 now state the no-token condition.
+- Minor 1: `_on_unpaired` now returns early on `already` alone, decided under the lock,
+  so a second caller arriving before the first has blanked the token writes nothing.
+  Two new tests in `test_daemon_pairing.py`: two answers in a row say it once and blank
+  the token once; a second answer arriving inside the first one's blanking of the token
+  says nothing (it failed with the old condition, two lines). `already` true with a token
+  set cannot happen otherwise: only collecting a token sets one, and that clears
+  `unpaired`.
+- Minor 2: the figure in the opening paragraph is brought up to date.
+- Minor 3: the long line in the details' paragraph on the daemon after an unpairing is
+  wrapped.
+- Minor 4: the Tests paragraph of "Sending and unpairing" lists the test of the start
+  gate asked while a start settles.
+
+Declined: none.
 
 ## For the owner to look at
 
