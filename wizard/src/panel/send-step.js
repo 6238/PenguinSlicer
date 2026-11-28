@@ -8,7 +8,7 @@
 // #btn-do-caret and #do-menu. Choosing from the menu changes what the button does and never acts.
 // With no printer paired, or none known (a front server of phase 2, or before the first answer),
 // the step is as phase 2 built it: Download the sliced file alone, and nothing names a printer.
-// The print card (#send-live) is phase 5's item 6. Every sentence is set as text.
+// The print card (#send-live) above them is panel/print-card.js's. Every sentence is set as text.
 import * as R from '../result-sentences.js';
 import * as T from '../printer-sentences.js';
 import { el, message } from './telling.js';
@@ -185,7 +185,7 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     if (card) drawCard(card.model, s && m.kind === 'done' ? s.view.name : null); else summary.replaceChildren();
     // the printer's part is drawn afresh only when what it says changes, so that no button is
     // replaced under the pointer at each answer of GET /api/printer
-    const key = JSON.stringify([m.kind, m.kind === 'expired' ? [m.what, m.todo] : null, s && m.kind === 'done' ? [s.view, s.refusalReport, Boolean(s.sent)] : null]);
+    const key = JSON.stringify([m.kind, m.kind === 'expired' ? [m.what, m.todo] : null, s && m.kind === 'done' ? [s.view, s.refusalReport, Boolean(s.sent), Boolean(s.following)] : null]);
     if (key === printerKey) { /* unchanged */ } else if (m.kind === 'expired') {
       printer.replaceChildren(message({
         kind: 'info', what: m.what, todo: m.todo,
@@ -195,7 +195,8 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       const nodes = [];
       if (s.refusalReport) nodes.push(message({ kind: 'warn', what: s.refusalReport.message, todo: s.refusalReport.remedy }));
       const v = s.view;
-      if (v.clearLine && !s.sent) nodes.push(clearLine(v.clearLine));
+      // the plate-clear line asks for a check before a press: gone while the plate is on its way
+      if (v.clearLine && !s.sent && !s.following) nodes.push(clearLine(v.clearLine));
       if (v.busy) nodes.push(busyCard(v.busy));
       if (v.message) nodes.push(stateMessage(v.message));
       if (v.line) nodes.push(el('p', 'hint', v.line));

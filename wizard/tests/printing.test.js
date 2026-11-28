@@ -678,7 +678,11 @@ test('at the opening, the user\'s last print that finished is the note on whiche
   const t = await setUp({ start: false });
   t.store.set({ step: 'parts' });
   t.server.setMine({ live: null, last_print: file('printer-mine.json').last_print });
-  await t.printing.start();
+  const started = t.printing.start();
+  await t.clock.advance(0);
+  assert.equal(t.server.made('GET', '/api/printer/mine').length, 0, 'not asked before the printer\'s status has answered');
+  t.printerStatus.start();
+  await started;
   assert.equal(t.printing.model().note, 'Your print finished at 3:58 pm.');
   assert.equal(t.printing.model().noteShown, true);
   t.store.set({ step: 'settings' });
@@ -692,6 +696,17 @@ test('at the opening, the user\'s last print that finished is the note on whiche
 test('at the opening, a live delivery job of the user\'s hides the note of the print before it', async () => {
   const t = await setUp({ start: false });
   t.server.setMine(file('printer-mine.json'));
+  t.printerStatus.start();
   await t.printing.start();
+  assert.equal(t.printing.model().note, null);
+});
+
+test('against a front server without the printer\'s requests, GET /api/printer/mine is never asked', async () => {
+  const t = await setUp({ start: false });
+  t.server.script('GET', '/api/printer', steps.report(errorReport('front.no_such_request'), { status: 404 }));
+  t.printerStatus.start();
+  await t.printing.start();
+  assert.equal(await t.printing.find(SLICE), null);
+  assert.equal(t.server.made('GET', '/api/printer/mine').length, 0);
   assert.equal(t.printing.model().note, null);
 });

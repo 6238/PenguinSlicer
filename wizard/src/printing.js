@@ -415,9 +415,20 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   }
 
   // ---- the user's own delivery jobs, for a returning page
+  // Resolves once the printer's status has first answered: a front server without the printer's
+  // requests (a front server of phase 2) is then known, and is not asked GET /api/printer/mine.
+  function statusKnown() {
+    if (store.get().printerStatus) return Promise.resolve(store.get().printerStatus);
+    return new Promise((resolve) => {
+      const off = store.subscribe((state) => {
+        if (state.printerStatus) { off(); resolve(state.printerStatus); }
+      });
+    });
+  }
   function mine() {
     if (!mineAsked) {
-      mineAsked = api.get(MINE).then((answer) => (answer.ok && isObject(answer.body) ? answer.body : null));
+      mineAsked = statusKnown().then((status) => (status.offered === false ? null : api.get(MINE)))
+        .then((answer) => (answer && answer.ok && isObject(answer.body) ? answer.body : null));
     }
     return mineAsked;
   }
