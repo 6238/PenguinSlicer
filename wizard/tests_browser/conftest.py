@@ -8,6 +8,7 @@ The running wizard is reached as the page's own entry module exports it
 (`(await import(<main.js>)).wizard`), never through a global."""
 import datetime
 import re
+import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -69,7 +70,7 @@ class Wizard:
         self.page = page
         self.server = server
         self.problems = []
-        page.on("console", lambda m: self.problems.append(m.text) if m.type == "error" else None)
+        page.on("console", lambda m: self.problems.append(m.text) if m.type == "error" and not self.phase_2_printer(m) else None)
         page.on("pageerror", lambda e: self.problems.append(str(e)))
         page.add_init_script("Math.random = () => 0.5;")
         if fake_clock:
@@ -81,6 +82,13 @@ class Wizard:
             page.clock.pause_at(START + datetime.timedelta(minutes=10))     # from here time moves only when a test moves it
         self.main = main_module()
         self.opening_requests = len(server.request_headers)            # the requests the opening made
+
+    def phase_2_printer(self, message):
+        """Whether a console error is the browser's line for the 404 front.no_such_request a front
+        server of phase 2 answers to the page's one ask for the printer's status: the answer that
+        hides the icon, not a problem of the page."""
+        url = (message.location or {}).get("url", "")
+        return self.server.printer is None and urllib.parse.urlsplit(url).path == "/api/printer"
 
     def wait_opened(self):
         self.page.wait_for_selector('html[data-started="true"]', state="attached")

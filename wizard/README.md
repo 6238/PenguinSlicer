@@ -7,8 +7,11 @@ tooltip, with the page retrying every request), and so are the Parts step, the S
 step with advanced mode, the Layout step, the Preview step's slicing with every slice
 failure and its result with the layer preview, a sliced plate that expires, the Send step
 with Download as its one button, coming back to running work, the page reloading itself for
-a new version and the wizard's reports about itself: phase 2 is built, and what waits for
-later phases is listed in [What is to be built, by phase](#what-is-to-be-built-by-phase).
+a new version and the wizard's reports about itself: phase 2 is built. Of phase 5, the
+printer-status icon with the printer details is built, against a stand-in for the front
+server that answers as the contract says, with the page's following of a print's progress
+underneath it; what waits for later phases is listed in
+[What is to be built, by phase](#what-is-to-be-built-by-phase).
 This guide is its design: what a user sees and does at
 every step, what the code in the browser must do and how well, and what is still undecided.
 It is written for the person who decides whether the wizard is being built correctly.
@@ -2004,7 +2007,7 @@ card are confirmed.
 | Requirement | Figure | What it protects | From | Checked by |
 |---|---|---|---|---|
 | Narrowest panel | 320 px, with no sideways scrolling and nothing cut off | Use in Onshape's panel at its narrowest | The plan. Met by the panel as a whole on every step, at 320 px and at one pixel either side of each width where the layout changes; each step's contents at 320 px in its pictures beside the mockup's and in its browser tests, with no sideways scroll | Every screen rendered at 320 px and looked at |
-| Tooltip delay | 150 ms; printer details close 300 ms after the pointer leaves | Help that arrives while the user still wants it, without flicker | Accepted in the mockup. Met for the tooltip; the printer details come in phase 5 | A test with a clock the test moves |
+| Tooltip delay | 150 ms; printer details close 300 ms after the pointer leaves | Help that arrives while the user still wants it, without flicker | Accepted in the mockup. Met for the tooltip and for the printer details, which open after the same 150 ms of rest | A test with a clock the test moves |
 | Quiet retrying | 20 seconds | A deploy's gap passing unseen | The architecture. Met | The same |
 | Retrying in all | 300 seconds, waits doubling from 1 to 30 seconds | A long outage ending in a clear answer rather than a frozen panel | The architecture; the waits set here. Met | The same |
 | One attempt of a request | 15 seconds for the answer to begin (60 for adding a part), and the same for any silence while the rest arrives; an answer that keeps arriving has no limit on its length | A stalled answer being tried again, while a sliced file of up to 50 MB still downloads on a slow connection | Set here. Met | A test with a clock the test moves, the answer arriving in parts |
@@ -2559,6 +2562,31 @@ summary for each use of the Layout view and of the Preview step, sent when the u
 step, with the machine's figures and never a part's name. A use in which the view never moved has
 no frame rate to report, and sends no summary. The layout code failing on a part is told apart from
 the page asking the layout code for something wrong, which is reported as the page's own failure.
+
+Phase 5 has begun, against the simulated printer, with the front server's half built at the same
+time: the wizard is built and tested against a stand-in that answers every printer request as the
+contract and its examples say, so that the two meet when they are joined. Built so far:
+
+- **The printer-status icon and the printer details**, as
+  [The printer-status icon](#the-printer-status-icon) describes them, in every state the
+  contract names, with the lines of a print no longer followed and of an old program beside the
+  printer. The page asks for the printer's status when it opens and every ten seconds after. The
+  details open after the pointer rests on the icon for 150 ms and close 300 ms after it leaves; a
+  click pins them. In advanced mode the icon moves into its own name line, as the mockup's does.
+  Pictures of the icon and the details beside the mockup's, in its eight printer states and in the
+  ten it never drew, at four widths, are kept with the build records; the header with its icon is
+  now as tall as the mockup's at every width. Against a front server that has no printer yet (one
+  of phase 2) the icon is hidden, and the page does not ask again. The pairing form, Unpair and
+  Stop following, which the details also hold, come with pairing and with a print that has gone
+  quiet.
+- **Following a print**: the page follows a print's progress as it follows a slice's, and takes the
+  first report after a restart of the front server as the current one, since the server may then
+  number its reports from lower than the page saw. When the front server says the page asks about
+  the printer too often, the page waits as long as it is told and asks again, showing nothing.
+- One gap between the mockup and what the contract carries is listed with
+  [the build record](../docs/orchestration/printer/records/wizard-p1-fake-following-icon.md#targets-missed):
+  while a plate is on its way to the printer, the printer's status gives no share sent, so the
+  icon says "Sending" with no percent and the details show no time left, finish or bar.
 
 | Phase | What of the wizard is built |
 |---|---|

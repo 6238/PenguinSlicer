@@ -1,0 +1,308 @@
+"""The printer-status icon and the printer details in Chromium (wizard/README-details.md, "By
+phase", phase 5 item 3; "The printer-status icon"): every state of the contract drawn on the icon,
+the details of the example files, their opening on rest and closing after the pointer leaves, a
+click that pins them and each way of closing them, the asking every PRINTER_POLL_S, the icon in
+advanced mode, and a front server of phase 2, against which the icon is hidden. The fake front
+server answers the printer's requests from the contract's example files (`printer=True`); time is
+the page's fake clock."""
+import copy
+import json
+
+import pytest
+
+from tests_browser.conftest import DIST, Wizard
+from tests_browser.fake_front_server import EXAMPLES, FakeFrontServer
+from tests_browser.test_panel import no_sideways_scroll
+
+
+def example(name):
+    return json.loads((EXAMPLES / "wizard-front" / name).read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def printer_server():
+    with FakeFrontServer(DIST, printer=True) as server:
+        yield server
+
+
+def open_with(page, server, body=None, width=320):
+    if body is not None:
+        server.set_printer(body)
+    w = Wizard(page, server, width)
+    w.until("return wizard.store.get().printerStatus !== null;")
+    return w
+
+
+def icon(w):
+    return w.page.evaluate("""() => { const b = document.getElementById('pstat');
+        return {cls: b.className, text: b.querySelector('.ptext').textContent, label: b.getAttribute('aria-label'),
+                hidden: b.hidden, title: b.getAttribute('title'), expanded: b.getAttribute('aria-expanded')}; }""")
+
+
+def details_text(w):
+    return w.page.locator("#pstat-pop").inner_text()
+
+
+def in_state(state, **current):
+    body = example("printer-printing-yours.json")
+    body["printer"]["state"] = state
+    body["printer"]["current"].update(current)
+    return body
+
+
+STATES = [
+    ("printer-free.json", None, "s-idle", "Free"),
+    ("printer-printing-yours.json", None, "s-printing", "Printing 38%"),
+    ("printer-busy-at-the-printer.json", None, "s-printing", "Printing 12%"),
+    ("printer-waiting-for-person.json", None, "s-waiting", "Waiting"),
+    ("printer-gone-quiet.json", None, "s-offline", "Offline"),
+    ("printer-offline-at-least.json", None, "s-offline", "Offline"),
+    ("printer-failed.json", None, "s-failed", "Failed"),
+    ("printer-not-followed.json", None, "s-offline", "Offline"),
+    ("printer-paired.json", None, "s-pending", "…"),
+    ("printer-no-printer.json", None, "s-none", "No printer"),
+    (None, ("sending", {"percent": None}), "s-sending", "Sending"),
+    (None, ("starting", {"percent": None}), "s-printing", "Printing"),
+    (None, ("heating", {"percent": 0}), "s-printing", "Heating"),
+    (None, ("unreachable", {}), "s-offline", "Offline"),
+    (None, ("not_understood", {}), "s-unknown", "?"),
+]
+
+
+@pytest.mark.parametrize("name, built, cls, text", STATES, ids=[s[0] or s[1][0] for s in STATES])
+def test_each_state_gives_its_icon(page, printer_server, name, built, cls, text):
+    body = example(name) if name else in_state(built[0], **built[1])
+    w = open_with(page, printer_server, body)
+    got = icon(w)
+    assert got["cls"] == f"pstat {cls}"
+    assert got["text"] == text
+    assert got["title"] is None, "the icon has no tooltip"
+    assert got["label"]
+    w.page.click("#pstat")
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+    assert no_sideways_scroll(w.page) == []
+    assert w.problems == []
+
+
+def test_the_icon_sits_at_the_right_of_the_header_with_the_mockups_look(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    box = w.page.locator("#pstat").bounding_box()
+    row = w.page.locator("#wiz-header .brand-row").bounding_box()
+    assert abs((box["x"] + box["width"]) - (row["x"] + row["width"])) < 1
+    dot = w.page.evaluate("getComputedStyle(document.querySelector('#pstat .pdot')).backgroundColor")
+    assert dot == "rgb(26, 127, 55)"            # the mockup's --ok green for Free
+    assert icon(w)["label"] == "Shop H2S is free"
+
+
+DETAILS = [
+    ("printer-free.json", ["Shop H2S", "Nothing is printing."]),
+    ("printer-printing-yours.json", ["Sent by", "Alex Chen (you)", "Done", "38%", "Time left", "33 min", "Expected finish"]),
+    ("printer-busy-at-the-printer.json", ["Started at the printer, not from PenguinSlicer.", "12%"]),
+    ("printer-waiting-for-person.json", ["Sam Rivera", "54%", "Paused: the filament ran out. Load new filament, then resume the print on the printer's screen."]),
+    ("printer-gone-quiet.json", ["Alex Chen (you)", "61%", "No news since"]),
+    ("printer-offline-at-least.json", ["Not heard from for at least 3 minutes."]),
+    ("printer-failed.json", ["Stopped", "layer 51 of 134"]),
+    ("printer-not-followed.json", ["Not heard from for 21 minutes.", "Stopped following your print at", "How it ended is not known."]),
+    ("printer-paired.json", ["The PenguinSlicer program on the computer beside the printer has not finished pairing."]),
+    ("printer-no-printer.json", ["No printer", "PenguinSlicer needs to be paired with a printer.", "How to pair a printer"]),
+]
+
+
+@pytest.mark.parametrize("name, says", DETAILS, ids=[d[0] for d in DETAILS])
+def test_the_details_of_each_example(page, printer_server, name, says):
+    w = open_with(page, printer_server, example(name))
+    w.page.click("#pstat")
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+    text = details_text(w)
+    for part in says:
+        assert part in text, (part, text)
+    assert "student" not in text.lower() and "mentor" not in text.lower() and "team" not in text.lower()
+
+
+def test_the_details_of_an_old_daemon_carry_its_line_and_link(page, printer_server):
+    body = example("printer-free.json")
+    body["printer"]["daemon"] = {"version": "1.0.3", "outdated": True}
+    w = open_with(page, printer_server, body)
+    w.page.click("#pstat")
+    link = w.page.locator("#pstat-pop a", has_text="How to update it")
+    assert "is out of date." in details_text(w)
+    assert link.get_attribute("href").startswith("https://")
+    assert link.get_attribute("target") == "_blank"
+
+
+def test_the_details_open_at_150_ms_of_rest_and_close_300_ms_after_leaving(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    w.page.hover("#pstat")
+    w.page.clock.run_for(149)
+    assert w.page.locator("#pstat-pop").is_hidden()
+    w.page.clock.run_for(1)
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+    assert icon(w)["expanded"] == "true"
+    # over the details it stays open
+    w.page.hover("#pstat-pop .pp-title")
+    w.page.clock.run_for(1000)
+    assert w.page.locator("#pstat-pop").is_visible()
+    w.page.mouse.move(2, 700)
+    w.page.clock.run_for(299)
+    assert w.page.locator("#pstat-pop").is_visible()
+    w.page.clock.run_for(1)
+    w.page.wait_for_selector("#pstat-pop", state="hidden")
+    assert icon(w)["expanded"] == "false"
+
+
+def test_a_pointer_passing_over_opens_nothing(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    w.page.hover("#pstat")
+    w.page.clock.run_for(100)
+    w.page.mouse.move(2, 700)
+    w.page.clock.run_for(1000)
+    assert w.page.locator("#pstat-pop").is_hidden()
+
+
+def test_a_click_pins_them_until_a_click_elsewhere_escape_the_cross_or_a_second_click(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    pop = w.page.locator("#pstat-pop")
+    for close in ("elsewhere", "escape", "cross", "again"):
+        w.page.click("#pstat")
+        w.page.wait_for_selector("#pstat-pop:not([hidden])")
+        w.page.mouse.move(2, 700)
+        w.page.clock.run_for(1000)
+        assert pop.is_visible(), f"pinned, before {close}"
+        if close == "elsewhere":
+            w.page.mouse.click(2, 700)
+        elif close == "escape":
+            w.page.keyboard.press("Escape")
+        elif close == "cross":
+            w.page.click("#pstat-pop .pp-close")
+        else:
+            w.page.click("#pstat")
+        w.page.wait_for_selector("#pstat-pop", state="hidden")
+
+
+def test_a_touch_pointer_resting_on_the_icon_never_opens_the_details(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    w.page.evaluate("""() => { const b = document.getElementById('pstat');
+        b.dispatchEvent(new PointerEvent('pointerenter', {pointerType: 'touch'})); }""")
+    w.page.clock.run_for(1000)
+    assert w.page.locator("#pstat-pop").is_hidden()
+    # the same rest by a mouse opens them, so that the test above proves the touch is told apart
+    w.page.evaluate("""() => { const b = document.getElementById('pstat');
+        b.dispatchEvent(new PointerEvent('pointerenter', {pointerType: 'mouse'})); }""")
+    w.page.clock.run_for(150)
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+
+
+def test_escape_meant_for_another_box_leaves_the_details_open(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    w.page.click("#pstat")
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+    # a dialog of its own with the focus in it: its Escape is its own
+    w.page.evaluate("""() => { const d = document.createElement('div'); d.setAttribute('role', 'dialog'); d.id = 'other-box';
+        const b = document.createElement('button'); b.id = 'other-button'; b.textContent = 'x'; d.append(b);
+        document.getElementById('wizard').append(d); b.focus(); }""")
+    w.page.keyboard.press("Escape")
+    assert w.page.locator("#pstat-pop").is_visible()
+    # a box that takes Escape for itself, as a confirmation does, opened after the details
+    w.page.evaluate("""() => { document.getElementById('other-box').remove();
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.stopPropagation(); }, {capture: true, once: true});
+        document.getElementById('pstat').focus(); }""")
+    w.page.keyboard.press("Escape")
+    assert w.page.locator("#pstat-pop").is_visible()
+    # Escape anywhere else closes them
+    w.page.keyboard.press("Escape")
+    w.page.wait_for_selector("#pstat-pop", state="hidden")
+
+
+def test_a_click_on_details_the_pointer_opened_pins_them(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    w.page.hover("#pstat")
+    w.page.clock.run_for(150)
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+    w.page.click("#pstat-pop .pp-title")
+    w.page.mouse.move(2, 700)
+    w.page.clock.run_for(1000)
+    assert w.page.locator("#pstat-pop").is_visible()
+
+
+def test_enter_on_the_icon_is_a_click(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    w.page.focus("#pstat")
+    w.page.keyboard.press("Enter")
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+
+
+def test_the_details_are_joined_to_the_icon_and_kept_inside_the_panel(page, printer_server):
+    for width in (320, 480, 680):
+        w = open_with(page, printer_server, example("printer-waiting-for-person.json"), width)
+        w.page.click("#pstat")
+        w.page.wait_for_selector("#pstat-pop:not([hidden])")
+        pop = w.page.locator("#pstat-pop").bounding_box()
+        button = w.page.locator("#pstat").bounding_box()
+        panel = w.page.locator("#wizard").bounding_box()
+        assert abs((pop["x"] + pop["width"]) - (button["x"] + button["width"])) < 1, width
+        assert abs(pop["y"] - (button["y"] + button["height"] - 1)) < 1.5, width
+        assert pop["x"] >= panel["x"] + 8 - 0.5, width
+        assert pop["width"] <= 340.5, width
+        assert no_sideways_scroll(w.page) == [], width
+
+
+def test_opening_the_details_closes_the_change_details(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"), 480)
+    w.set({"step": "settings", "plate": {"parts": 1, "instances": 1, "filament": "PETG", "filamentFull": "PETG", "profile": "Structural",
+           "changes": [{"section": "Others", "label": "Brim", "value": "Off", "profile": "Auto"}]}})
+    w.page.click("#chg-chip")
+    w.page.wait_for_selector("#chg-pop:not([hidden])")
+    w.page.hover("#pstat")
+    w.page.clock.run_for(150)
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+    assert w.page.locator("#chg-pop").is_hidden()
+
+
+def test_the_status_is_asked_every_10_seconds_and_the_icon_and_open_details_follow(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    w.page.click("#pstat")
+    asked = sum(1 for p in printer_server.requests if p.split("?")[0] == "/api/printer")
+    printer_server.set_printer(example("printer-printing-yours.json"))
+    w.page.clock.run_for(9_000)
+    assert icon(w)["text"] == "Free"
+    w.page.clock.run_for(1_000)
+    w.until("return document.querySelector('#pstat .ptext').textContent === 'Printing 38%';")
+    assert "Alex Chen (you)" in details_text(w)
+    assert sum(1 for p in printer_server.requests if p.split("?")[0] == "/api/printer") == asked + 1
+    headers = [h for m, p, h in printer_server.request_headers if p.split("?")[0] == "/api/printer"]
+    assert all(h.get("x-penguinslicer-group") for h in headers)
+
+
+def test_in_advanced_mode_the_icon_moves_into_its_name_line_and_back(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    w.set({"step": "settings", "advanced": True})
+    w.until("return document.querySelector('#adv-brand #pstat') !== null;")
+    assert w.page.locator("#adv-brand #pstat-pop").count() == 1
+    w.page.click("#pstat")
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+    assert no_sideways_scroll(w.page) == []
+    w.set({"advanced": False})
+    w.until("return document.querySelector('#wiz-header .brand-row #pstat') !== null;")
+    assert w.page.locator("#wiz-header > #pstat-pop").count() == 1
+    assert w.page.locator("#pstat-pop").is_hidden()
+
+
+def test_a_hostile_name_and_sender_are_shown_as_text(page, printer_server):
+    body = copy.deepcopy(example("printer-printing-yours.json"))
+    body["printer"]["name"] = "<img src=x onerror=\"window.__hit=1\">"
+    body["printer"]["current"]["sender"]["name"] = "<b>bold</b>"
+    w = open_with(page, printer_server, body)
+    w.page.click("#pstat")
+    assert w.page.locator("#pstat-pop .pp-title").inner_text() == "<img src=x onerror=\"window.__hit=1\">"
+    assert "<b>bold</b> (you)" in details_text(w)
+    assert w.page.evaluate("window.__hit") is None
+    assert w.page.locator("#pstat-pop img, #pstat-pop b").count() == 0
+
+
+def test_against_a_front_server_of_phase_2_the_icon_is_hidden_and_not_asked_again(wizard, front_server):
+    w = wizard(320)
+    w.until("return wizard.store.get().printerStatus !== null;")
+    assert icon(w)["hidden"] is True
+    asked = sum(1 for p in front_server.requests if p.split("?")[0] == "/api/printer")
+    w.page.clock.run_for(60_000)
+    assert sum(1 for p in front_server.requests if p.split("?")[0] == "/api/printer") == asked == 1
