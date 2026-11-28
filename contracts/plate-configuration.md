@@ -13,8 +13,9 @@ wizard makes it, on the Preview step, and the front server passes it on with the
 of the signed-in user.
 
 **What is built.** The slice service reads one form, the one built in phase 2, which
-[The form built in phase 2](#the-form-built-in-phase-2) describes with every section whose
-heading ends "in phase 2": parts named by hash with their units, no files sent with the
+[The form built in phase 2](#the-form-built-in-phase-2) describes with every one of its
+subsections, from [Fields in phase 2](#fields-in-phase-2) to
+[Shared plates for the placement checks](#shared-plates-for-the-placement-checks): parts named by hash with their units, no files sent with the
 plate configuration, the plate's id and the submission's value, an instance turned by a
 rotation, and every setting of the table of settings under Orca's own name. Its example is
 [examples/plate-configuration-phase-2.json](examples/plate-configuration-phase-2.json),

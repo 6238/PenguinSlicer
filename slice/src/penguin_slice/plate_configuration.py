@@ -132,15 +132,29 @@ def _process_values(configuration):
     return process if isinstance(process, dict) else {}
 
 
+def _same_value(profile_value, value):
+    """Whether an override says what the profile says: the same text, or the same number
+    written otherwise ("0.240" and "0.24")."""
+    if profile_value == value:
+        return True
+    try:
+        return float(str(profile_value)) == float(str(value))
+    except ValueError:
+        return False
+
+
 def _name_the_changed_settings(exc, configuration):
     """Orca's -51, settings it refuses before slicing: the sentence names, by Orca's labels
     (the table of settings), the settings this plate changes from its process profile, the
     first CHANGED_SETTINGS_NAMED of them in the order of `overrides`, and the remedy puts one
     back; with none changed, the remedy is to choose other settings."""
     process = _process_values(configuration)
-    entries = settings_table.load().entries     # read already: the overrides were checked against it
-    changed = [entries.get(name, {"label": name})["label"]
-               for name, value in configuration.overrides.items() if process.get(name) != value]
+    table = settings_table.load()               # read already: the overrides were checked against it
+    # What Orca slices with when nothing replaces it (Orca's default for a setting the
+    # profile file leaves out), by the table of settings; the profile file for the rest.
+    process = {**process, **table.data["process_values"].get(process.get("name"), {})}
+    changed = [table.entries.get(name, {"label": name})["label"]
+               for name, value in configuration.overrides.items() if not _same_value(process.get(name), value)]
     if not changed:
         exc.remedy = SETTINGS_OTHER_REMEDY
         return

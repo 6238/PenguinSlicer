@@ -144,8 +144,9 @@ class TestUserKey:
         assert {k: v for k, v in theirs.get_json().items() if k != "detail"} == \
             {k: v for k, v in never.get_json().items() if k != "detail"}
         assert theirs.get_json()["code"] == "slice.unknown_job"
-        assert [(e["event"], e["job"], e["user_key"], e["error_code"]) for e in logs] == \
-            [("slice_http_refused", job_id, "user-b", "slice.unknown_job")]
+        assert [(e["event"], e["job"], e["user_key"], e["error_code"], e["error_detail"]) for e in logs] == \
+            [("slice_http_refused", job_id, "user-b", "slice.unknown_job", "a slice job of another user key"),
+             ("slice_http_refused", "jnever", "user-b", "slice.unknown_job", "job 'jnever'")]
         assert client.get(f"/slices/{job_id}{route}", headers=HEADERS).status_code == 200
 
     def test_a_cancel_of_another_user_keys_slice_job_is_unknown_and_changes_nothing(self, work):
@@ -290,7 +291,7 @@ class TestUpload:
     def test_a_method_parts_does_not_take_is_no_upload(self, work):
         client, _pool, logs = app_with(work, upload_box=False)
         assert client.get("/parts").status_code == 405
-        assert logs == []
+        assert [(e["event"], e["method"]) for e in logs] == [("slice_http_refused", "GET")]     # no part_upload
 
 
 class TestSubmit:
@@ -1309,6 +1310,45 @@ class TestEveryAnswerIsAnErrorReport:
         body = answer.get_json()
         assert_error_report(body, "slice.bad_request")
         assert body["message"] == f"The slicer does not offer {method.upper()} {path}."
+
+    @pytest.mark.parametrize("method, path, status", [("get", "/nothing", 404), ("put", "/slices", 405),
+                                                      ("post", "/slices/jx/file", 405)])
+    def test_a_path_or_method_not_offered_leaves_a_line(self, work, method, path, status):
+        client, _pool, logs = app_with(work)
+        getattr(client, method)(path, headers=HEADERS)
+        stamps = ("n", "time", "component")            # the log buffer's own
+        assert [{k: v for k, v in e.items() if k not in stamps} for e in logs] == [{"event": "slice_http_refused", "method": method.upper(), "path": path, "job": None,
+                         "user_key": USER_KEY, "http_status": status, "error_code": "slice.bad_request",
+                         "error_detail": f"HTTP {status} " + ("Not Found" if status == 404 else
+                                                              "Method Not Allowed")}]
+
+    @pytest.mark.parametrize("method, route", [("get", ""), ("get", "/events"), ("get", "/file"),
+                                               ("get", "/summary"), ("delete", ""), ("delete", "/file")])
+    def test_a_slice_job_that_does_not_exist_leaves_a_line(self, work, method, route):
+        client, _pool, logs = app_with(work)
+        answer = getattr(client, method)(f"/slices/jnever{route}", headers=HEADERS)
+        assert answer.status_code == 404
+        assert [(e["event"], e["method"], e["path"], e["job"], e["user_key"], e["http_status"], e["error_code"])
+                for e in logs] == [("slice_http_refused", method.upper(), f"/slices/jnever{route}", "jnever",
+                                    USER_KEY, 404, "slice.unknown_job")]
+
+    def test_every_other_refusal_leaves_one_line(self, tmp_path, monkeypatch, work):
+        install_fake_orca(tmp_path, monkeypatch, "ok")
+        client, pool, logs = app_with(work, executor=HeldExecutor())
+        job_id = submit(client, plate_configuration()).get_json()["job"]
+        logs.clear()
+        assert client.get(f"/slices/{job_id}/file", headers=HEADERS).status_code == 409      # not ready
+        assert client.get("/log?after=-1").status_code == 400
+        assert [(e["event"], e["path"], e["http_status"], e["error_code"]) for e in logs] == \
+            [("slice_http_refused", f"/slices/{job_id}/file", 409, "slice.not_ready"),
+             ("slice_http_refused", "/log", 400, "slice.bad_request")]
+        assert logs[1]["user_key"] is None and logs[1]["job"] is None
+
+    def test_an_answer_that_wrote_its_own_line_writes_no_second(self, work):
+        client, _pool, logs = app_with(work)
+        client.get("/slices/jx")                                   # no user key: its own line
+        submit(client, plate_configuration(instances=[]))          # a refused plate: its own line
+        assert [e["event"] for e in logs] == ["slice_http_refused", "slice_job"]
 
     def test_a_sliced_file_gone_from_the_disk(self, tmp_path, monkeypatch, work):
         install_fake_orca(tmp_path, monkeypatch, "ok")

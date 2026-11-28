@@ -600,6 +600,23 @@ class TestSettingsOrcaRefuses:
         assert report["message"].endswith("This plate changes First layer height, Sparse infill density, Wall loops, "
                                           "Enable support, Brim type and 2 more from the profile.")
 
+    def test_exactly_five_changed_settings_are_all_named(self, tmp_path, monkeypatch):
+        # Found by the fixes' review: no test had exactly CHANGED_SETTINGS_NAMED, where `>=`
+        # for `>` would read "... and 0 more".
+        overrides = {"initial_layer_print_height": "9", "sparse_infill_density": "40%", "wall_loops": "3",
+                     "enable_support": "1", "top_shell_layers": "7"}
+        _exc, report = self.refused(Scene(tmp_path, monkeypatch), overrides)
+        assert report["message"].endswith("This plate changes First layer height, Sparse infill density, Wall loops, "
+                                          "Enable support and Top shell layers from the profile.")
+
+    def test_a_value_the_profile_has_in_other_words_is_no_change(self, tmp_path, monkeypatch):
+        # Found by the fixes' review: "0.240" against the profile's "0.24", and the brim type
+        # the profile file leaves to Orca's default ("auto_brim", the table's process value),
+        # were named as changed.
+        overrides = {"initial_layer_print_height": "9", "layer_height": "0.240", "brim_type": "auto_brim"}
+        _exc, report = self.refused(Scene(tmp_path, monkeypatch), overrides)
+        assert report["message"].endswith("This plate changes First layer height from the profile.")
+
     def test_one_changed_setting_is_named_alone(self, tmp_path, monkeypatch):
         _exc, report = self.refused(Scene(tmp_path, monkeypatch), {"initial_layer_print_height": "9"})
         assert report["message"].endswith("This plate changes First layer height from the profile.")

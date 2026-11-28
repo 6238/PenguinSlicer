@@ -63,7 +63,7 @@ import tempfile
 import traceback
 from pathlib import Path
 
-from flask import Flask, Response, jsonify, request, send_file
+from flask import Flask, Response, g, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 
 from . import limits, part_store, settings_table
@@ -193,11 +193,30 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     app.extensions["penguin_slice_store"] = store
     app.extensions["penguin_slice_log"] = log
     app.extensions["penguin_slice_log_buffer"] = buffer
+    every_line = log
+
+    def log(entry):
+        """A line about the request being answered (the routes' only log; the pool and the
+        process write through `every_line`): noted, so that `no_store` writes no second."""
+        g.penguin_line_written = True
+        every_line(entry)
 
     @app.after_request
     def no_store(answer):
         answer.headers["Cache-Control"] = "no-store"         # every answer (the contract's rules)
+        if answer.status_code >= 400 and not g.get("penguin_line_written"):
+            refused_line(answer)
         return answer
+
+    def refused_line(answer):
+        """The line of a refusal that wrote none of its own (a path or method not offered, a
+        slice job that does not exist, a sliced file not ready or gone, a bad `after`): with
+        no access line in the output, it is the refusal's only trace."""
+        body = answer.get_json(silent=True) or {}
+        log({"event": "slice_http_refused", "method": request.method, "path": request.path[:80],
+             "job": (request.view_args or {}).get("job_id", "")[:40] or None,
+             "user_key": _logged(asked_key()), "http_status": answer.status_code,
+             "error_code": body.get("code"), "error_detail": body.get("detail")})
 
     def submitting():
         return request.method == "POST" and request.path == "/slices"

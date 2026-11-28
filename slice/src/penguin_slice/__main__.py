@@ -48,7 +48,8 @@ HTTP_SERVER_MESSAGE_CHARS = 2000
 class _ToTheLog(logging.Handler):
     """While serve runs, werkzeug's logger's one handler: its access lines (INFO, one for each
     request, the POST ones wrapped in terminal colour codes) are dropped, since every refusal
-    and transition already writes its own line; anything louder (a failure inside the web
+    writes a line of its own (web.create_app writes `slice_http_refused` for any answer of 400
+    or more that wrote none) and every slice job transition too; anything louder (a failure inside the web
     server itself) becomes a JSON line `http_server_message` through the slice service's log.
     It takes every level and drops the access lines itself: werkzeug adds its own coloured
     handler when no handler of its logger takes INFO."""

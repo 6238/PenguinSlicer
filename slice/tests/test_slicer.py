@@ -505,7 +505,7 @@ class TestPlateSlice:
         (-51, "slice.bad_overrides", "The slicer cannot use these print settings together on this printer."),
         (-100, "slice.orca_failed", "The slicer could not slice this plate."),
         (-50, "slice.nothing_on_plate", "No part is fully on the plate."),
-        (-6,"slice.orca_failed", "The slicer could not slice this plate."),
+        (-6, "slice.orca_failed", "The slicer could not slice this plate."),
     ])
     def test_orca_codes_map_to_messages(self, out, model, executable_orca, code, error_code, message):
         with patched(fake_result_run(returncode=(code + 256) % 256, return_code=code)):

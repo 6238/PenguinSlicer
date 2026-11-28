@@ -362,6 +362,10 @@ def test_the_output_is_json_lines_only_with_no_access_lines(tmp_path, monkeypatc
         werkzeug.removeHandler(kept)
     assert failure is None, failure
     assert code == 0 and seen["missing"] == 404
+    # The access line is gone, but the refusal leaves a line of its own (found by the
+    # fixes' review: a path not offered left no trace at all).
+    assert [(l["path"], l["http_status"]) for l in log.lines if l["event"] == "slice_http_refused"] == \
+        [("/nothing", 404)]
     assert log.raw and all(line.startswith("{") for line in log.raw), [l for l in log.raw if not l.startswith("{")]
     assert not any("HTTP/1.1" in line or "\x1b[" in line for line in log.raw)
     assert kept.messages == []                    # nothing went to werkzeug's own handlers while serving

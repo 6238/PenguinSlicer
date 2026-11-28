@@ -295,8 +295,11 @@ part's bytes, a payload, a path of the caller's or an environment variable. A fa
 never changes any other answer. A line about the slice service process itself
 (`slice_service_started`, with its `host`, `port` and `pid`; `slice_service_stopping`;
 `slice_service_stopped`; `http_server_message`, a message of the web server's own) carries no
-`job` and no `user_key`. The process's standard error holds these lines and nothing else once
-it listens. See [examples/slice-http/log.json](examples/slice-http/log.json): two lines of a
+`job` and no `user_key`. Once the process listens, its standard error holds these lines and
+no access line for a request: every answer of 400 or more leaves a line of its own
+(`slice_http_refused` when nothing else wrote one). Text Python writes itself, such as a
+traceback of a thread outside any request or a warning of its `warnings` module, would still
+reach standard error as plain text, outside the log the front server collects. See [examples/slice-http/log.json](examples/slice-http/log.json): two lines of a
 slice job, then one of the process stopping.
 
 ## Error codes

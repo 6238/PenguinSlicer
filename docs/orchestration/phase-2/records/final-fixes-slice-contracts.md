@@ -81,6 +81,46 @@ From the reviewers' file on the contracts:
      process's own: it now ends with a `slice_service_stopping` line. The contract lists the
      process's own events and says they carry no `job` or `user_key`.
 
+## The review of the pull request, finding by finding
+
+A reviewer who did not write the batch reviewed pull request #52. Each finding was checked
+against the code before anything changed.
+
+1. **Dropping werkzeug's access lines removed the only trace of some error reports**
+   (blocking): fixed. The finding was right: `GET /nothing` and a slice job that does not
+   exist wrote no line. Every answer of 400 or more that wrote no line now writes
+   `slice_http_refused` (decision 11). The docstring of `__main__._ToTheLog`, the serve
+   paragraph and the log paragraph of `slice/README-details.md`, decision 5 above and the
+   contract are now true. Tests, seen failing first: `tests/test_web.py`
+   `TestEveryAnswerIsAnErrorReport` (four new tests) and the new assertion in
+   `tests/test_serve_stop.py` `test_the_output_is_json_lines_only_with_no_access_lines`,
+   which runs `serve` and sends `GET /nothing`. Two older tests held the old behaviour, a
+   405 on `/parts` with no line and an unknown slice job with no line; they now expect the
+   new line.
+2. **No test had exactly 5 changed settings** (minor): fixed.
+   `test_exactly_five_changed_settings_are_all_named`. The mutation of `>` to `>=` now fails
+   it (tried by hand).
+3. **The new contracts test was not named in the details file** (minor): fixed, under
+   "The plate configuration in its phase 2 form", Tests.
+4. **Some remedies offer a retry on a report whose `retryable` is false** (minor): declined.
+   `retryable` says whether the same request may succeed if sent again unchanged; the
+   remedy speaks to the user, for whom slicing again later after the disk or the profiles
+   are mended can help. Changing either needs the owner's word on decision 9 and touches the
+   wizard's buttons, another batch's. Left under Targets missed.
+5. **The HTTP contract claimed standard error holds the JSON lines and nothing else**
+   (minor): fixed. It now says no access line appears, and that text Python writes itself
+   (a traceback of a thread outside any request, a warning) would still be plain text.
+6. **The opening of the plate configuration contract named its sections by their heading's
+   ending** (minor): fixed. It names every subsection of "The form built in phase 2", from
+   the first to the last.
+7. **A -51 report carries the stage `checking`** (minor): declined, as decision 4 records:
+   one code keeps one stage, and changing it reshapes `SliceError`. Left under Targets
+   missed.
+8. **The changed-setting comparison was a string comparison with the profile file**
+   (minor): fixed (decision 12). Test:
+   `test_a_value_the_profile_has_in_other_words_is_no_change`, seen failing first.
+9. **A missing space in the parametrize row of `tests/test_slicer.py`** (minor): fixed.
+
 ## Decisions made
 
 1. **Orca's -51 is answered as `slice.bad_overrides`, not with a new code.** The documents
@@ -112,9 +152,11 @@ From the reviewers' file on the contracts:
    and the details file's table. One code keeps one stage. To overrule: let a `SliceError`
    carry its own stage.
 5. **werkzeug's access lines are dropped, not reformatted.** The details file was silent.
-   Every request that matters already writes its own line: each refusal, each transition,
-   each error report. An access line for each poll of a progress stream would only add to
-   the log. A message of WARNING or above becomes a JSON line of its own,
+   Every refusal writes a line of its own, and so does every slice job transition. An
+   access line for each poll of a progress stream would only add to the log. (The first
+   version of this batch claimed this without making it true: a path not offered and a
+   slice job that does not exist wrote no line. The pull request's review found it; see
+   decision 11.) A message of WARNING or above becomes a JSON line of its own,
    `http_server_message`, cut to `HTTP_SERVER_MESSAGE_CHARS` (2,000, *proposed*). The two
    lines `serve` writes when it refuses to start stay plain text, before any JSON. To
    overrule: write each access line as a JSON line in `__main__._ToTheLog`.
@@ -176,6 +218,26 @@ From the reviewers' file on the contracts:
     The contract now says what is built, and the README needs no admission. To overrule:
     make the slice service round `print_time_s` to a whole number, with its test and the
     examples.
+11. **Every answer of 400 or more that wrote no line gets one, `slice_http_refused`, written
+    in one place.** The review of the pull request found that dropping the access lines left
+    no trace of a `slice.bad_request` 404 or 405 for a route not offered, or of a
+    `slice.unknown_job` for a slice job that does not exist. The reviewer offered two fixes:
+    log those answers, or keep the drop and record the lost trace. I chose to log them, and
+    not only those two: the same was true of a sliced file not ready, cancelled, failed or
+    gone, and of `GET /log` with a bad `after`. The HTTP interface's `after_request` writes
+    the line for any such answer when no line about the request was written; the routes
+    write through a log that notes each line, so no answer gets two. The line has the
+    fields of the other `slice_http_refused` lines (`method`, `path`, `job`, `user_key`,
+    `http_status`, `error_code`, `error_detail`). Cost: a client that polls a missing file
+    writes one line per poll; no client of phase 2 does. To overrule: write the line only
+    in `not_offered` and `unknown`, or drop the `after_request` and record the lost traces.
+12. **A changed setting is one whose value differs from what the profile slices with, as a
+    number when both are numbers.** The review's minor finding 7: the plain string
+    comparison named "0.240" against "0.24", and a setting the profile file leaves to Orca's
+    default (`brim_type`), as changed. The table of settings' `process_values` already holds
+    what each process profile slices with, Orca's default included, so the comparison reads
+    it first and the profile file after. To overrule: go back to the plain comparison in
+    `plate_configuration._name_the_changed_settings`.
 
 ## Targets missed
 
@@ -197,6 +259,12 @@ From the reviewers' file on the contracts:
 - **Only one of Orca's validation failures was measured** (the first layer higher than the
   nozzle is wide). Every -51 gets the same treatment, but which other settings Orca refuses
   this way, and whether each is a settings problem, is not known.
+- **A remedy offers a retry on a report whose `retryable` is false**: `slice.bad_request`
+  ("Try again; ..."), `slice.output_unwritable` and `slice.profile_unreadable` ("Slice
+  again ..."). The error report contract's rule is that a remedy never proposes an action
+  that cannot help; the remedies of decision 9 await the owner's word.
+- **A -51 report carries the stage `checking`**, though Orca refused the plate while
+  slicing (decision 4).
 
 ## Not done
 
@@ -212,7 +280,8 @@ From the reviewers' file on the contracts:
 
 - The output of a slice service process, now JSON lines only:
   `uv run --project slice python -m penguin_slice serve --work /var/tmp/penguin-slice --port 0`
-  and send it any request: no access line appears.
+  and send it any request: no access line appears, and `GET /nothing` leaves one JSON line,
+  `slice_http_refused`.
 - The refused setting in the wizard: in advanced mode, set First layer height to 9 mm and
   slice. The failure should say "The slicer cannot use these print settings together on this
   printer. This plate changes First layer height from the profile.", with Back to Settings.
