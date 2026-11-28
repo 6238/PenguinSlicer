@@ -10,7 +10,7 @@ import os
 
 import pytest
 
-from penguin_delivery_relay import SlicedFile, Team, relay_of
+from penguin_delivery_relay import CallerFile, Team, relay_of
 from penguin_delivery_relay import deliveries as dl
 from penguin_delivery_relay import relay as relay_module
 from penguin_delivery_relay import routes
@@ -977,7 +977,7 @@ class TestRestartsAndCleanup:
 
     def test_a_stream_copy_held_by_this_process_is_never_swept(self, tmp_path):
         shop = Shop(tmp_path)
-        shop.caller.files['tok'] = SlicedFile(filename=JOB_FILE, stream=io.BytesIO(b'abc'))
+        shop.caller.files['tok'] = CallerFile(filename=JOB_FILE, stream=io.BytesIO(b'abc'))
         assert shop.client.post('/printer/jobs', json={'token': 'tok'}).status_code == 202
         files = relay_of(shop.app).files
         assert files.sweep() == []
@@ -1064,12 +1064,12 @@ class TestWrongTypes:
     @pytest.mark.parametrize('answer, named', [
         ('/tmp/x.gcode.3mf', 'returned str'), ({'filename': 'x'}, 'returned dict'),
         (7, 'returned int'),
-        (SlicedFile(filename='x.gcode.3mf', stream=io.BytesIO(b'x'), sliced_at='today'),
+        (CallerFile(filename='x.gcode.3mf', stream=io.BytesIO(b'x'), sliced_at='today'),
          'sliced_at is str'),
-        (SlicedFile(filename='', stream=io.BytesIO(b'x')), 'no filename'),
-        (SlicedFile(filename='x.gcode.3mf', stream=io.BytesIO(b'x'), sliced_at=True),
+        (CallerFile(filename='', stream=io.BytesIO(b'x')), 'no filename'),
+        (CallerFile(filename='x.gcode.3mf', stream=io.BytesIO(b'x'), sliced_at=True),
          'sliced_at is bool'),
-        (SlicedFile(filename='x.gcode.3mf', path=42), 'path is int'),
+        (CallerFile(filename='x.gcode.3mf', path=42), 'path is int'),
     ])
     def test_a_find_sliced_file_that_returns_the_wrong_type_is_an_error_report(
             self, shop, answer, named):
@@ -1083,7 +1083,7 @@ class TestWrongTypes:
         assert len(relay_of(shop.app).files) == 0
 
     def test_a_stream_that_yields_text_is_an_error_report(self, shop):
-        shop.caller.files['tok'] = SlicedFile(filename=JOB_FILE, stream=io.StringIO('text'))
+        shop.caller.files['tok'] = CallerFile(filename=JOB_FILE, stream=io.StringIO('text'))
         resp = shop.client.post('/printer/jobs', json={'token': 'tok'})
         assert resp.status_code == 500
         assert resp.get_json()['error_report']['code'] == 'delivery.sliced_file_unreadable'

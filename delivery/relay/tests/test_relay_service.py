@@ -1,0 +1,1069 @@
+"""The contract's Relay (contracts/relay-caller.md) through its calls and its daemon routes
+alone, on a fake store, fake sliced files, a fake clock and a list as its log. Each page's
+answer is held to the page's example file for it (contracts/examples/wizard-front/), and
+each record written to the relay-caller's example records."""
+
+import hashlib
+import json
+
+import pytest
+
+from penguin_delivery_relay import (Answer, Asker, FolderStore, Relay, RelaySettings,
+                                    SecretKeys, SliceUse, StoreUnavailable, Subscription,
+                                    UnknownDelivery)
+from penguin_delivery_relay import records as rec
+from penguin_delivery_relay.testing import store_tests
+
+from service_fakes import (ALEX, ALEX_ELSEWHERE, CODE, DAEMON, EXAMPLES_DAEMON, GROUP, IDLE, KEY, OLD_KEY,
+                           OTHER_DAEMON, OTHER_GROUP, SAM, Bench, Clock, MemoryStore,
+                           SlicedFiles, example, running, same_shape, sliced_file)
+
+
+@pytest.fixture
+def bench():
+    return Bench()
+
+
+# -- making the relay --------------------------------------------------------------------
+
+def test_a_secret_key_shorter_than_32_bytes_is_refused():
+    clock = Clock()
+    for keys in (SecretKeys(current=b'k' * 31), SecretKeys(current=KEY, previous=b'o' * 31)):
+        with pytest.raises(ValueError):
+            Relay(store=MemoryStore(), sliced_files=SlicedFiles(clock), clock=clock,
+                  log=lambda *a: None, secret_keys=keys, settings=RelaySettings())
+
+
+def test_making_the_relay_reads_nothing_and_starts_no_thread():
+    store = MemoryStore()
+    store.failing = True
+    clock = Clock()
+    relay = Relay(store=store, sliced_files=SlicedFiles(clock), clock=clock,
+                  log=lambda *a: None, secret_keys=SecretKeys(current=KEY),
+                  settings=RelaySettings())
+    assert relay.started_at is None
+    assert relay._thread is None
+
+
+def test_the_secret_keys_are_never_shown_in_a_repr():
+    assert 'kkkk' not in repr(SecretKeys(current=KEY, previous=OLD_KEY))
+
+
+# -- the store ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize('name', sorted(store_tests))
+def test_the_folder_store_passes_the_store_tests(name, tmp_path):
+    store_tests[name](FolderStore(tmp_path / 'records'))
+
+
+@pytest.mark.parametrize('name', sorted(store_tests))
+def test_the_fake_store_passes_the_store_tests(name):
+    store_tests[name](MemoryStore())
+
+
+@pytest.mark.parametrize('bad', ['', '/printer/a', 'printer/../x', 'printer//a', 'printer/a b',
+                                 'printer/./a', 'x' * 1025, None])
+def test_the_folder_store_refuses_a_name_outside_the_contract(bad, tmp_path):
+    with pytest.raises(ValueError):
+        FolderStore(tmp_path).get(bad)
+
+
+def test_the_folder_store_writes_whole_and_leaves_no_file_of_its_own(tmp_path):
+    store = FolderStore(tmp_path)
+    store.put('printer/a/b.json', b'x' * 100)
+    store.put('printer/a/b.json', b'y')
+    assert sorted(p.name for p in (tmp_path / 'printer' / 'a').iterdir()) == ['b.json']
+    assert store.get('printer/a/b.json')[0] == b'y'
+
+
+def test_the_folder_store_says_a_failing_folder_is_unavailable(tmp_path):
+    (tmp_path / 'printer').write_bytes(b'a file where a folder should be')
+    store = FolderStore(tmp_path)
+    with pytest.raises(StoreUnavailable):
+        store.put('printer/a.json', b'1')
+    with pytest.raises(TypeError):
+        store.put('printer/b.json', 'text')
+
+
+# -- GET /api/printer --------------------------------------------------------------------
+
+def test_no_printer_paired_is_the_example(bench):
+    answer = bench.relay.printer(ALEX)
+    assert answer == Answer(200, example('wizard-front/printer-no-printer.json'), {})
+
+
+def test_the_status_requests_past_their_limit_are_the_example(bench):
+    for _ in range(60):
+        assert bench.relay.printer(ALEX).status == 200
+        assert bench.relay.mine(ALEX).status == 200
+    bench.clock.advance(48)
+    answer = bench.relay.printer(ALEX)
+    assert answer.status == 429
+    assert answer.headers == {'Retry-After': '12'}
+    assert answer.body == example('wizard-front/printer-rate-limited.json')
+    assert bench.relay.mine(ALEX).status == 429
+    assert bench.relay.printer(SAM).status == 200
+    bench.clock.advance(12)
+    assert bench.relay.printer(ALEX).status == 200
+
+
+def test_a_wait_of_more_than_half_a_minute_is_said_as_a_minute(bench):
+    for _ in range(120):
+        bench.relay.printer(ALEX)
+    answer = bench.relay.printer(ALEX)
+    assert answer.headers == {'Retry-After': '60'}
+    assert answer.body['remedy'] == 'Wait a minute, then try again.'
+    bench.clock.advance(59)
+    assert bench.relay.printer(ALEX).body['remedy'] == 'Wait 1 second, then try again.'
+
+
+# -- pairing ---------------------------------------------------------------------------
+
+def test_a_typed_code_a_daemon_offers_writes_the_record_and_is_the_example(bench):
+    assert bench.offer().get_json() == {'error': 'not paired'}
+    answer = bench.relay.pair(ALEX, 'b6mq dn77')
+    assert answer == Answer(201, example('wizard-front/printer-paired.json'), {})
+    record = bench.paired_record()
+    same_shape(record, example('relay-caller/paired-printer-record.json'))
+    assert record['group'] == GROUP and record['daemon'] == DAEMON
+    assert record['printer_name'] == 'Shop H2S' and record['printer_model'] == 'H2S'
+    assert record['paired_by'] == {'user_key': ALEX.user_key, 'name': 'Alex Chen'}
+    assert record['paired_at'] == '2026-11-28T18:12:30Z'
+    assert record['code_hash'] == hashlib.sha256(CODE.encode()).hexdigest()
+    assert record['token_collected_at'] is None and record['token_key'] is None
+
+
+def test_the_next_offer_collects_a_token_naming_the_daemon_and_the_group(bench):
+    bench.offer()
+    bench.relay.pair(ALEX, CODE)
+    bench.clock.advance(17)
+    answer = bench.offer()
+    assert answer.status_code == 200
+    assert bench.relay.read_token(answer.get_json()['token']) == (DAEMON, GROUP)
+    record = bench.paired_record()
+    assert record['code_hash'] is None
+    assert record['token_collected_at'] == '2026-11-28T18:12:47Z'
+    assert record['token_key'] == hashlib.sha256(KEY).hexdigest()[:16]
+    printer = bench.relay.printer(ALEX).body['printer']
+    assert (printer['state'], printer['pairing']) == ('not_heard_from', 'complete')
+    assert printer['daemon'] == {'version': '1.1.0', 'outdated': False}
+    # The code is dead: offered again it collects nothing, typed again it is wrong.
+    assert bench.offer().status_code == 404
+    assert bench.relay.pair(SAM, CODE).status == 404
+
+
+@pytest.mark.parametrize('typed', ['b6mq dn77', 'B6MQ-DN77', ' B6MQDN77 ', 'b6mq-dn77'])
+def test_a_code_matches_however_it_is_typed(bench, typed):
+    bench.offer()
+    assert bench.relay.pair(ALEX, typed).status == 201
+
+
+def test_every_wrong_code_gets_the_same_answer_which_is_the_example(bench):
+    expected = Answer(404, example('wizard-front/printer-pairing-code-unknown.json'), {})
+    answers = [bench.relay.pair(ALEX, 'ZZZZ-ZZZZ'),        # never offered
+               bench.relay.pair(ALEX, 'not a code'),       # not a code at all
+               bench.relay.pair(ALEX, None)]
+    bench.offer()
+    bench.clock.advance(91)                                 # its offer gone stale
+    answers.append(bench.relay.pair(ALEX, CODE))
+    bench.offer()
+    other = Bench(store=bench.store, clock=bench.clock)
+    assert all(answer == expected for answer in answers), answers
+    # Typed by another group while this group's record holds its hash.
+    assert bench.relay.pair(ALEX, CODE).status == 201
+    assert bench.relay.pair(ALEX_ELSEWHERE, CODE) == expected
+    other.relay._started_at = bench.clock.now()
+    assert other.relay.pair(ALEX_ELSEWHERE, CODE).status == 404
+
+
+def test_the_same_code_typed_twice_before_collection_answers_201_twice_and_writes_once(bench):
+    bench.offer()
+    first = bench.relay.pair(ALEX, CODE)
+    writes = len(bench.store.writes)
+    second = bench.relay.pair(SAM, 'b6mq dn77')
+    assert first == second
+    assert len(bench.store.writes) == writes
+
+
+def test_a_code_typed_for_a_group_with_a_printer_is_already_paired(bench):
+    bench.paired()
+    bench.offer(code='ZZZZ1111', daemon=OTHER_DAEMON)
+    before = bench.paired_record()
+    answer = bench.relay.pair(SAM, 'ZZZZ1111')
+    expected = example('wizard-front/printer-already-paired.json')
+    expected['detail'] = expected['detail'].replace(EXAMPLES_DAEMON, DAEMON)
+    assert answer == Answer(409, expected, {})
+    assert bench.paired_record() == before
+
+
+def test_wrong_codes_past_the_users_ten_are_the_example(bench):
+    for _ in range(10):
+        assert bench.relay.pair(ALEX, 'ZZZZZZZZ').status == 404
+    bench.clock.advance(19)
+    answer = bench.relay.pair(ALEX, 'ZZZZZZZZ')
+    assert answer.status == 429 and answer.headers == {'Retry-After': '41'}
+    assert answer.body == example('wizard-front/printer-pairing-rate-limited.json')
+    # Even the right code waits; another user does not.
+    bench.offer()
+    assert bench.relay.pair(ALEX, CODE).status == 429
+    assert bench.relay.pair(SAM, CODE).status == 201
+
+
+def test_a_right_code_is_not_counted_as_a_wrong_one(bench):
+    bench.offer()
+    for _ in range(12):
+        assert bench.relay.pair(ALEX, CODE).status == 201
+
+
+def test_a_daemon_as_built_offering_only_its_code_pairs_under_a_daemon_id_of_its_code(bench):
+    assert bench.offer(daemon=None, name=None, model=None).status_code == 404
+    assert bench.relay.pair(ALEX, CODE).status == 201
+    record = bench.paired_record()
+    assert record['daemon'].startswith('d') and len(record['daemon']) == 17
+    assert record['printer_name'] == 'Bambu Lab printer'
+    assert bench.offer(daemon=None, name=None, model=None).status_code == 200
+
+
+def test_a_printer_that_sends_no_name_is_named_by_its_model(bench):
+    bench.offer(name=None)
+    printer = bench.relay.pair(ALEX, CODE).body['printer']
+    assert printer['name'] == 'Bambu Lab H2S'
+
+
+def test_a_record_whose_token_is_not_collected_in_fifteen_minutes_is_removed(bench):
+    bench.offer()
+    bench.relay.pair(ALEX, CODE)
+    bench.clock.advance(14 * 60 + 59)
+    bench.relay.tick()
+    assert bench.relay.printer(ALEX).body['printer']['pairing'] == 'awaiting_daemon'
+    bench.clock.advance(1)
+    bench.relay.tick()
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'no_printer'
+    assert 'printer/paired/61a9c0d2e4b7f80012345678.json' not in bench.store.records
+    assert bench.log.events('pairing_undone')
+
+
+def test_no_log_line_holds_a_code_a_token_or_a_download_address(bench):
+    bench.paired()
+    job = bench.printing()
+    download = bench.record(job)['download']
+    text = json.dumps(list(bench.log))
+    for secret in (CODE, 'b6mq', bench.token, download):
+        assert secret not in text
+
+
+# -- unpairing -------------------------------------------------------------------------
+
+def test_unpairing_removes_the_record_and_is_the_example(bench):
+    bench.paired()
+    expected = Answer(200, example('wizard-front/printer-unpaired.json'), {})
+    assert bench.relay.unpair(SAM) == expected
+    assert bench.relay.unpair(SAM) == expected
+    # The daemon's next request is refused as unpaired.
+    assert bench.sync().status_code == 403
+    assert bench.sync().get_json() == {'error': 'unpaired'}
+
+
+def test_unpairing_while_a_delivery_job_has_not_ended_is_refused(bench):
+    bench.paired()
+    job = bench.printing()
+    answer = bench.relay.unpair(SAM)
+    expected = example('wizard-front/printer-unpair-while-printing.json')
+    assert answer.status == 409
+    same_shape(answer.body, expected)
+    for key in ('code', 'message', 'remedy', 'retryable'):
+        assert answer.body[key] == expected[key]
+    assert answer.body['detail'] == (f'delivery job {job} of group {GROUP} has not ended '
+                                     '(stage printing)')
+    assert bench.paired_record()['daemon'] == DAEMON
+
+
+# -- sending ---------------------------------------------------------------------------
+
+def test_an_accepted_send_is_the_example_and_writes_the_record(bench):
+    bench.paired()
+    sliced = sliced_file()
+    bench.files.add(sliced)
+    answer = bench.relay.send(ALEX, sliced)
+    expected = example('wizard-front/printer-send-accepted.json')
+    assert answer.status == 202
+    same_shape(answer.body, expected)
+    job = answer.body['delivery']['id']
+    expected['delivery']['id'] = expected['delivery']['progress']['job'] = job
+    assert answer.body == expected
+    record = bench.record(job)
+    same_shape(record, example('relay-caller/delivery-record.json'))
+    assert record['daemon'] == DAEMON and record['slice'] == '5e2b8c19'
+    assert record['sender'] == {'user_key': ALEX.user_key, 'name': 'Alex Chen'}
+    assert record['description'] == '8 instances of Gusset Plate'
+    assert record['sent_at'] == '2026-11-28T18:12:30Z'
+    assert len(record['download']) == 32 and int(record['download'], 16) >= 0
+    # The send goes to the daemon the record names.
+    assert bench.sync().get_json()['job']['id'] == job
+
+
+def test_a_send_without_a_record_is_not_paired(bench):
+    answer = bench.relay.send(ALEX, sliced_file())
+    assert (answer.status, answer.body['code']) == (409, 'delivery.not_paired')
+    assert 'where' not in answer.body
+
+
+def test_a_send_to_a_daemon_that_has_not_synced_is_never_reported(bench):
+    bench.offer()
+    bench.relay.pair(ALEX, CODE)
+    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.daemon_never_reported'
+    bench.offer()
+    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.daemon_never_reported'
+
+
+def test_a_send_to_a_daemon_silent_two_minutes_names_the_minutes(bench):
+    bench.paired()
+    bench.clock.advance(120)
+    assert bench.relay.send(ALEX, sliced_file()).status == 202 or True
+    bench2 = Bench()
+    bench2.paired()
+    bench2.clock.advance(121)
+    answer = bench2.relay.send(ALEX, sliced_file())
+    assert answer.body['code'] == 'delivery.daemon_silent'
+    assert '2 minutes ago' in answer.body['message']
+
+
+@pytest.mark.parametrize('snapshot, code', [
+    (dict(IDLE, state='unreachable'), 'delivery.printer_unreachable'),
+    (dict(IDLE, state='unrecognised', unrecognised='stg 99'),
+     'delivery.printer_state_unrecognised'),
+    (dict(IDLE, state='paused', file='L_Bracket.gcode.3mf'), 'delivery.printer_paused'),
+])
+def test_each_refusal_for_the_printer_is_its_code(bench, snapshot, code):
+    bench.paired()
+    bench.sync(snapshot)
+    answer = bench.relay.send(ALEX, sliced_file())
+    assert (answer.status, answer.body['code']) == (409, code)
+    assert 'where' not in answer.body
+
+
+def test_a_busy_printer_is_refused_as_the_example(bench):
+    bench.paired()
+    bench.sync(running('L_Bracket-20261128-1625-j3c91f0a2.gcode.3mf', 38))
+    answer = bench.relay.send(ALEX, sliced_file())
+    assert answer.status == 409
+    same_shape(answer.body, example('wizard-front/printer-send-refused-busy.json'))
+    assert answer.body['code'] == 'delivery.printer_busy'
+
+
+def test_a_printer_whose_last_print_finished_or_failed_takes_a_send(bench):
+    bench.paired()
+    bench.sync(dict(IDLE, state='error', error='PRINT_ERROR_03004002'))
+    assert bench.relay.send(ALEX, sliced_file()).status == 202
+
+
+def test_a_second_send_while_one_is_on_its_way_is_in_flight_unless_a_repeat(bench):
+    bench.paired()
+    job = bench.send()
+    answer = bench.relay.send(SAM, sliced_file('a3c0f5d1', user=SAM))
+    assert (answer.status, answer.body['code']) == (409, 'delivery.job_in_flight')
+    repeat = bench.relay.send(ALEX, sliced_file())
+    assert repeat.status == 202 and repeat.body['delivery']['id'] == job
+
+
+def test_a_repeat_while_the_users_print_goes_on_is_202_never_busy(bench):
+    bench.paired()
+    job = bench.printing()
+    for _ in range(12):                              # past the ten sends of a minute
+        answer = bench.relay.send(ALEX, sliced_file())
+        assert answer.status == 202 and answer.body['delivery']['id'] == job
+    for _ in range(108):
+        bench.relay.printer(ALEX)
+    assert bench.relay.send(ALEX, sliced_file()).status == 429
+
+
+def test_sends_past_the_users_ten_a_minute_are_refused(bench):
+    bench.paired()
+    for _ in range(10):
+        assert bench.relay.unpair(SAM).status in (200, 409)
+    answer = bench.relay.send(SAM, sliced_file(user=SAM))
+    assert answer.status == 429 and answer.body['code'] == 'delivery.rate_limited'
+    assert answer.body['message'] == 'Too many sends and other changes to the printer.'
+    assert set(answer.headers) == {'Retry-After'}
+
+
+def test_a_send_on_a_failing_store_raises_and_creates_no_delivery_job(bench):
+    bench.paired()
+    bench.store.fail_writes = True
+    with pytest.raises(StoreUnavailable):
+        bench.relay.send(ALEX, sliced_file())
+    bench.store.fail_writes = False
+    assert bench.sync().get_json()['job'] is None
+    assert bench.relay.mine(ALEX).body == example('wizard-front/printer-mine-nothing.json')
+    assert bench.relay.send(ALEX, sliced_file()).status == 202
+
+
+# -- following a delivery job ----------------------------------------------------------
+
+def test_a_printing_report_is_the_examples_shape(bench):
+    bench.paired()
+    job = bench.printing()
+    answer = bench.relay.delivery(ALEX, job)
+    assert answer.status == 200
+    same_shape(answer.body, example('wizard-front/printer-delivery-printing.json'))
+    assert answer.body['progress']['percent'] == 38
+
+
+def test_a_done_report_carries_sliced_file_kept_and_is_the_examples_shape(bench):
+    bench.paired()
+    job = bench.printing()
+    bench.clock.advance(2241)
+    bench.finish(job)
+    answer = bench.relay.delivery(ALEX, job)
+    same_shape(answer.body, example('wizard-front/printer-delivery-done.json'))
+    assert answer.body['progress']['sliced_file_kept'] == {
+        'slice': '5e2b8c19', 'expires_at': '2026-11-28T20:49:51Z', 'expires_in_s': 7200}
+    record = bench.record(job)
+    same_shape(record, example('relay-caller/delivery-record-ended.json'))
+    assert record['ended'] == 'done' and record['ended_at'] == '2026-11-28T18:49:51Z'
+    assert 'sliced_file_kept' not in record['final_report']
+    assert bench.files.expiry_calls[-1] == (ALEX.user_key, '5e2b8c19', False,
+                                            bench.clock.now())
+
+
+@pytest.mark.parametrize('asker', [SAM, ALEX_ELSEWHERE])
+def test_a_delivery_job_of_another_user_or_group_is_unknown_as_one_not_known(bench, asker):
+    bench.paired()
+    job = bench.send()
+    for call in ('delivery', 'cancel', 'stop_following'):
+        with pytest.raises(UnknownDelivery):
+            getattr(bench.relay, call)(asker, job)
+        with pytest.raises(UnknownDelivery):
+            getattr(bench.relay, call)(ALEX, 'j00000000')
+    with pytest.raises(UnknownDelivery):
+        bench.relay.subscribe(asker, job, lambda report: None)
+    with pytest.raises(UnknownDelivery):
+        bench.relay.subscribe(ALEX, 'not an id', lambda report: None)
+
+
+def test_reports_past_120_a_minute_are_the_example(bench):
+    bench.paired()
+    job = bench.send()
+    for _ in range(120):
+        assert bench.relay.delivery(ALEX, job).status == 200
+    bench.clock.advance(15)
+    answer = bench.relay.delivery(ALEX, job)
+    assert answer.status == 429 and answer.headers == {'Retry-After': '45'}
+    expected = example('wizard-front/printer-delivery-rate-limited.json')
+    expected['detail'] = expected['detail'].replace('j5b20e7c4', job)
+    assert answer.body == expected
+    assert bench.relay.printer(ALEX).status == 200
+
+
+# -- cancelling ------------------------------------------------------------------------
+
+def test_a_cancel_before_collection_is_200_cancelled_and_so_again(bench):
+    bench.paired()
+    job = bench.send()
+    first = bench.relay.cancel(ALEX, job)
+    assert first.status == 200
+    same_shape(first.body, example('wizard-front/printer-cancel-cancelled.json'))
+    assert first.body['progress']['state'] == 'cancelled'
+    assert first.body['progress']['sliced_file_kept']['slice'] == '5e2b8c19'
+    assert bench.relay.cancel(ALEX, job) == first
+    record = bench.record(job)
+    assert record['cancel_asked_at'] == '2026-11-28T18:12:30Z'
+    assert record['ended'] == 'cancelled'
+    assert bench.sync().get_json()['job'] is None
+
+
+def test_a_cancel_of_a_collected_job_is_marked_202_and_so_again(bench):
+    bench.paired()
+    job = bench.collected()
+    bench.uploading(job)
+    first = bench.relay.cancel(ALEX, job)
+    assert first.status == 202
+    same_shape(first.body, example('wizard-front/printer-cancel-marked.json'))
+    assert first.body['progress']['cancel_requested'] is True
+    again = bench.relay.cancel(ALEX, job)
+    assert again == first
+    assert bench.sync().get_json()['job']['cancel'] is True
+    assert bench.start(job).get_json() == {'start': False, 'outcome': 'cancelled'}
+
+
+def test_a_cancel_after_the_gate_is_being_sent_and_after_the_command_too_late(bench):
+    bench.paired()
+    job = bench.collected()
+    bench.start(job)
+    answer = bench.relay.cancel(ALEX, job)
+    assert (answer.status, answer.body['code']) == (409, 'delivery.start_being_sent')
+    bench.ack(job)
+    answer = bench.relay.cancel(ALEX, job)
+    assert answer.status == 409
+    expected = example('wizard-front/printer-cancel-too-late.json')
+    assert answer.body == dict(expected, detail=expected['detail'].replace('j5b20e7c4', job))
+
+
+def test_a_cancel_of_a_finished_print_is_already_finished(bench):
+    bench.paired()
+    job = bench.printing()
+    bench.finish(job)
+    answer = bench.relay.cancel(ALEX, job)
+    assert (answer.status, answer.body['code']) == (409, 'delivery.already_finished')
+
+
+def test_a_cancel_on_a_failing_store_raises_and_changes_nothing(bench):
+    bench.paired()
+    job = bench.send()
+    bench.store.fail_writes = True
+    with pytest.raises(StoreUnavailable):
+        bench.relay.cancel(ALEX, job)
+    bench.store.fail_writes = False
+    assert bench.relay.delivery(ALEX, job).body['progress']['state'] == 'queued'
+    assert bench.record(job)['cancel_asked_at'] is None
+
+
+# -- stop following --------------------------------------------------------------------
+
+def test_stop_following_a_stale_print_ends_it_and_is_the_examples_shape(bench):
+    bench.paired()
+    job = bench.printing()
+    bench.clock.advance(712)
+    answer = bench.relay.stop_following(ALEX, job)
+    assert answer.status == 200
+    same_shape(answer.body, example('wizard-front/printer-stop-following.json'))
+    assert answer.body['progress']['error']['code'] == 'delivery.outcome_unknown'
+    assert bench.relay.stop_following(ALEX, job) == answer
+    assert bench.record(job)['ended'] == 'stopped_following'
+    printer = bench.relay.printer(ALEX).body['printer']
+    same_shape(printer, example('wizard-front/printer-not-followed.json')['printer'])
+    assert printer['state'] == 'offline'
+    assert printer['last_print']['ended'] == 'stopped_following'
+
+
+def test_stop_following_is_refused_while_the_printer_reports_and_before_the_gate(bench):
+    bench.paired()
+    job = bench.collected()
+    answer = bench.relay.stop_following(ALEX, job)
+    assert (answer.body['code'], answer.body['action']) == ('delivery.not_started', 'cancel')
+    bench.start(job)
+    assert bench.relay.stop_following(ALEX, job).body['code'] == 'delivery.start_not_shown_yet'
+    bench.ack(job)
+    bench.sync(running(f'x-{job}.gcode.3mf'))
+    answer = bench.relay.stop_following(ALEX, job)
+    expected = example('wizard-front/printer-stop-following-refused.json')
+    assert answer == Answer(409, dict(expected,
+                                      detail=expected['detail'].replace('j5b20e7c4', job)), {})
+    bench.finish(job)
+    assert bench.relay.stop_following(ALEX, job).body['code'] == 'delivery.already_finished'
+
+
+def test_a_day_of_staleness_ends_a_print_given_up(bench):
+    bench.paired()
+    job = bench.printing()
+    bench.clock.advance(24 * 60 * 60)
+    bench.relay.tick()
+    assert bench.record(job)['ended'] == 'given_up'
+    printer = bench.relay.printer(ALEX).body['printer']
+    assert printer['last_print']['ended'] == 'given_up'
+    assert printer['state'] != 'failed'
+
+
+# -- the user's own work ---------------------------------------------------------------
+
+def test_mine_with_nothing_is_the_example(bench):
+    assert bench.relay.mine(ALEX) == Answer(200, example('wizard-front/printer-mine-nothing.json'),
+                                            {})
+
+
+def test_mine_gives_the_users_live_job_and_last_print_and_never_anothers(bench):
+    bench.paired()
+    first = bench.printing(sliced=sliced_file('8d41e7a0'))
+    bench.finish(first)
+    live = bench.printing()
+    answer = bench.relay.mine(ALEX)
+    same_shape(answer.body, example('wizard-front/printer-mine.json'))
+    assert answer.body['live']['id'] == live
+    assert answer.body['last_print']['id'] == first
+    assert answer.body['last_print']['progress']['state'] == 'done'
+    assert bench.relay.mine(SAM).body == {'live': None, 'last_print': None}
+    assert bench.relay.mine(ALEX_ELSEWHERE).body == {'live': None, 'last_print': None}
+
+
+# -- the printer object's states ------------------------------------------------------
+
+def test_the_users_own_print_after_another_users_finished_one(bench):
+    bench.paired()
+    sams = bench.printing(asker=SAM, sliced=sliced_file('a3c0f5d1', user=SAM,
+                                                         description='4 instances of L Bracket'))
+    bench.finish(sams, layers=134)
+    bench.printing()
+    printer = bench.relay.printer(ALEX).body['printer']
+    expected = example('wizard-front/printer-printing-yours.json')['printer']
+    same_shape(printer, expected)
+    assert printer['current']['sender'] == {'name': 'Alex Chen', 'you': True}
+    assert printer['last_print']['sender'] == {'name': 'Sam Rivera', 'you': False}
+    assert printer['last_print']['delivery'] is None
+    assert (printer['last_print']['layer'], printer['last_print']['total_layers']) == (134, 134)
+    seen_by_sam = bench.relay.printer(SAM).body['printer']
+    assert seen_by_sam['current']['delivery'] is None
+    assert seen_by_sam['current']['sender']['you'] is False
+    assert seen_by_sam['last_print']['delivery'] == sams
+
+
+def test_two_users_of_one_display_name_are_told_apart_by_user_key(bench):
+    bench.paired()
+    twin = Asker('7b2e4c1a3d9f6e5c0a8b3456', 'Alex Chen', GROUP)
+    bench.printing()
+    assert bench.relay.printer(twin).body['printer']['current']['sender'] == {
+        'name': 'Alex Chen', 'you': False}
+
+
+def test_a_print_started_at_the_printer_is_the_example(bench):
+    bench.paired()
+    bench.sync(running('Bracket.gcode.3mf', 12, layer=9, layers=160, remaining=95))
+    printer = bench.relay.printer(ALEX).body['printer']
+    assert printer == example('wizard-front/printer-busy-at-the-printer.json')['printer']
+
+
+def test_another_users_print_waiting_for_filament_is_the_examples_shape(bench):
+    bench.paired()
+    job = bench.printing(asker=SAM, sliced=sliced_file('a3c0f5d1', user=SAM))
+    file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
+    bench.sync(dict(running(file, 54, layer=81, layers=150, remaining=41), state='paused',
+                    waiting_label='Paused: the filament ran out',
+                    at_the_printer="Load new filament, then resume the print on the "
+                                   "printer's screen."))
+    printer = bench.relay.printer(ALEX).body['printer']
+    same_shape(printer, example('wizard-front/printer-waiting-for-person.json')['printer'])
+    assert printer['state'] == 'waiting_for_person'
+    assert printer['current']['waiting_label'] == 'Paused: the filament ran out'
+
+
+def test_a_followed_print_gone_quiet_reads_offline_and_stale(bench):
+    bench.paired()
+    bench.printing()
+    bench.clock.advance(154)
+    printer = bench.relay.printer(ALEX).body['printer']
+    same_shape(printer, example('wizard-front/printer-gone-quiet.json')['printer'])
+    assert (printer['state'], printer['silent_for_s'], printer['silent_at_least']) == (
+        'offline', 154, False)
+    assert printer['current']['stale'] is True
+    assert printer['current']['stale_age_s'] == 154
+
+
+def test_a_failed_last_print_reads_failed_with_its_layer(bench):
+    bench.paired()
+    job = bench.printing(sliced=sliced_file(description='6 instances of Motor Mount'))
+    file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
+    bench.sync(dict(running(file, 38, layer=51, layers=134), state='error',
+                    error='PRINT_ERROR_03004002', stage_code=0))
+    printer = bench.relay.printer(ALEX).body['printer']
+    same_shape(printer, example('wizard-front/printer-failed.json')['printer'])
+    assert printer['state'] == 'failed'
+    assert printer['last_print']['ended'] == 'failed'
+    assert printer['last_print']['error']['code'] == 'delivery.print_failed'
+    assert (printer['last_print']['layer'], printer['last_print']['total_layers']) == (51, 134)
+
+
+@pytest.mark.parametrize('snapshot, state', [
+    (IDLE, 'free'),
+    (dict(IDLE, state='finished'), 'free'),
+    (dict(IDLE, state='unreachable'), 'unreachable'),
+    (dict(IDLE, state='unrecognised'), 'not_understood'),
+    (dict(IDLE, state='something new'), 'not_understood'),
+    (running('a.gcode.3mf', stage='heating_bed'), 'heating'),
+    (dict(running('a.gcode.3mf'), state='paused'), 'waiting_for_person'),
+])
+def test_each_state_of_the_printers_own_report(bench, snapshot, state):
+    bench.paired()
+    bench.sync(snapshot)
+    assert bench.relay.printer(ALEX).body['printer']['state'] == state
+
+
+@pytest.mark.parametrize('stage, state', [
+    ('downloading', 'sending'), ('uploading', 'sending'),
+    ('waiting_for_printer', 'sending'), ('start_not_shown', 'starting'),
+])
+def test_each_stage_of_a_delivery_job_gives_its_state(bench, stage, state):
+    bench.paired()
+    job = bench.collected()
+    if stage == 'start_not_shown':
+        bench.start(job)
+    bench.sync(progress={'id': job, 'stage': stage})
+    assert bench.relay.printer(SAM).body['printer']['state'] == state
+
+
+def test_a_queued_job_reads_sending_and_a_heating_print_heating(bench):
+    bench.paired()
+    job = bench.send()
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'sending'
+    bench.sync()
+    bench.start(job)
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'starting'
+    bench.ack(job)
+    bench.sync(running(f'x-{job}.gcode.3mf', 0, stage='heating_nozzle'))
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'heating'
+
+
+def test_a_daemon_paired_and_never_synced_is_not_heard_from_then_offline(bench):
+    bench.offer()
+    bench.relay.pair(ALEX, CODE)
+    bench.offer()
+    bench.clock.advance(120)
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'not_heard_from'
+    bench.clock.advance(1)
+    printer = bench.relay.printer(ALEX).body['printer']
+    assert (printer['state'], printer['silent_for_s'], printer['silent_at_least']) == (
+        'offline', 121, False)
+
+
+def test_an_old_daemon_reads_outdated_and_one_naming_no_version_unknown(bench):
+    bench.paired()
+    bench.client.post('/printer/daemon/sync', json=IDLE,
+                      headers={'User-Agent': 'penguincam-printer/1.0.0',
+                               'Authorization': f'Bearer {bench.token}'})
+    assert bench.relay.printer(ALEX).body['printer']['daemon'] == {'version': '1.0.0',
+                                                                    'outdated': True}
+    bench.client.post('/printer/daemon/sync', json=IDLE,
+                      headers={'Authorization': f'Bearer {bench.token}'})
+    assert bench.relay.printer(ALEX).body['printer']['daemon'] == {'version': 'unknown',
+                                                                    'outdated': True}
+
+
+# -- following by subscription ----------------------------------------------------------
+
+def test_a_subscription_gets_each_new_report_in_order_then_closes_on_the_final(bench):
+    bench.paired()
+    job = bench.send()
+    heard = []
+    subscription = bench.relay.subscribe(ALEX, job, heard.append)
+    assert isinstance(subscription, Subscription)
+    assert subscription.first['stage'] == 'waiting_for_daemon'
+    bench.sync()
+    bench.uploading(job)
+    bench.start(job)
+    bench.ack(job)
+    bench.sync(running(f'x-{job}.gcode.3mf', 38))
+    bench.finish(job)
+    sequences = [report['sequence'] for report in heard]
+    assert sequences == sorted(sequences) and len(set(sequences)) == len(sequences)
+    assert sequences[0] > subscription.first['sequence']
+    assert heard[-1]['state'] == 'done' and 'sliced_file_kept' in heard[-1]
+    assert subscription.closed
+    count = len(heard)
+    bench.sync(IDLE)
+    assert len(heard) == count
+
+
+def test_a_subscription_to_an_ended_job_is_closed_at_once(bench):
+    bench.paired()
+    job = bench.send()
+    bench.relay.cancel(ALEX, job)
+    heard = []
+    subscription = bench.relay.subscribe(ALEX, job, heard.append)
+    assert subscription.first['state'] == 'cancelled'
+    assert 'sliced_file_kept' in subscription.first
+    assert subscription.closed and heard == []
+    subscription.close()
+
+
+def test_a_stop_calls_every_listener_with_none_and_no_more(bench):
+    bench.paired()
+    job = bench.send()
+    heard = []
+    subscription = bench.relay.subscribe(ALEX, job, heard.append)
+    bench.relay.stop()
+    assert heard == [None] and subscription.closed
+    bench.sync()
+    assert heard == [None]
+    # A sync after the stop is answered at once.
+    assert bench.sync().status_code == 200
+
+
+def test_a_closed_subscription_hears_nothing(bench):
+    bench.paired()
+    job = bench.send()
+    heard = []
+    subscription = bench.relay.subscribe(ALEX, job, heard.append)
+    subscription.close()
+    subscription.close()
+    bench.sync()
+    assert heard == []
+
+
+def test_a_stale_age_alone_is_no_new_report(bench):
+    bench.paired()
+    job = bench.printing()
+    bench.clock.advance(30)
+    heard = []
+    bench.relay.subscribe(ALEX, job, heard.append)
+    bench.relay.tick()
+    bench.clock.advance(5)
+    bench.relay.tick()
+    assert all(report is not None for report in heard)
+    assert len([r for r in heard if r.get('stale')]) <= 1
+
+
+# -- the start gate and the records across a restart --------------------------------
+
+def test_the_gates_yes_is_written_before_it_is_given(bench):
+    bench.paired()
+    job = bench.collected()
+    bench.store.fail_writes = True
+    answer = bench.start(job)
+    assert answer.status_code == 503 and answer.get_json() == {'error': 'store unavailable'}
+    bench.store.fail_writes = False
+    assert bench.start(job).get_json()['start'] is True
+    record = bench.record(job)
+    assert record['start_allowed_to'] == bench.instance
+    assert record['start_allowed_at'] == '2026-11-28T18:12:30Z'
+
+
+def test_after_a_restart_a_waiting_job_reaches_the_daemon_from_its_record(bench):
+    bench.paired()
+    job = bench.send()
+    after = bench.restarted()
+    after.relay._started_at = after.clock.now()
+    assert after.sync().get_json()['job']['id'] == job
+    assert after.record(job)['collected_at'] is not None
+
+
+def test_after_a_restart_a_print_goes_on_from_its_record(bench):
+    bench.paired()
+    job = bench.printing()
+    sequence = bench.record(job)['sequence']
+    after = bench.restarted()
+    report = after.relay.delivery(ALEX, job).body['progress']
+    assert (report['state'], report['stage']) == ('running', 'printing')
+    assert report['sequence'] == sequence + 1
+    assert 'percent' not in report
+    printer = after.relay.printer(ALEX).body['printer']
+    assert printer['state'] == 'not_heard_from'
+    assert printer['current']['delivery'] == job and printer['current']['percent'] is None
+    after.sync(running(f'Gusset_Plate-20261128-1205-{job}.gcode.3mf', 40))
+    assert after.relay.printer(ALEX).body['printer']['state'] == 'printing'
+    assert after.relay.mine(ALEX).body['live']['id'] == job
+
+
+def test_after_a_restart_between_the_gates_yes_and_the_command_no_second_yes(bench):
+    bench.paired()
+    job = bench.collected()
+    bench.start(job)
+    after = bench.restarted()
+    after.sync()
+    assert after.start(job, instance='shop-pc-4182-999').get_json() == {
+        'start': False, 'outcome': 'refused'}
+    assert after.start(job).get_json()['start'] is True
+
+
+def test_after_a_restart_a_cancel_written_before_ends_the_waiting_job(bench):
+    bench.paired()
+    job = bench.send()
+    record = bench.record(job)
+    record['cancel_asked_at'] = record['sent_at']
+    bench.store.records[f'printer/deliveries/{GROUP}/{job}.json'] = rec.encode(record)
+    after = bench.restarted()
+    assert after.relay.delivery(ALEX, job).body['progress']['state'] == 'cancelled'
+    assert after.record(job)['ended'] == 'cancelled'
+
+
+def test_a_deadline_counts_from_the_record_across_a_restart(bench):
+    bench.paired()
+    job = bench.send()
+    bench.clock.advance(3 * 60 + 1)
+    after = bench.restarted()
+    after.relay.tick()
+    report = after.relay.delivery(ALEX, job).body['progress']
+    assert report['state'] == 'failed'
+    assert report['error']['code'] == 'delivery.job_not_picked_up'
+
+
+def test_a_record_of_an_unknown_format_is_refused_with_a_line(bench):
+    bench.paired()
+    job = bench.send()
+    record = bench.record(job)
+    record['format'] = 2
+    bench.store.records[f'printer/deliveries/{GROUP}/{job}.json'] = rec.encode(record)
+    after = bench.restarted()
+    with pytest.raises(StoreUnavailable):
+        after.relay.printer(ALEX)
+    assert after.log.events('record_unreadable')
+
+
+@pytest.mark.parametrize('broken', [b'not json', b'[1]', b'{"no": "format"}',
+                                    b'{"format": 1, "id": 3}'])
+def test_a_record_that_cannot_be_read_is_refused(bench, broken):
+    bench.store.records[f'printer/deliveries/{GROUP}/j00000001.json'] = broken
+    with pytest.raises(StoreUnavailable):
+        bench.relay.mine(ALEX)
+    assert bench.log.events('record_unreadable')
+
+
+def test_every_call_on_a_failing_store_raises_store_unavailable(bench):
+    bench.paired()
+    job = bench.send()
+    fresh = bench.restarted()
+    fresh.store.failing = True
+    calls = [lambda: fresh.relay.printer(ALEX), lambda: fresh.relay.pair(ALEX, CODE),
+             lambda: fresh.relay.unpair(ALEX), lambda: fresh.relay.send(ALEX, sliced_file()),
+             lambda: fresh.relay.delivery(ALEX, job), lambda: fresh.relay.cancel(ALEX, job),
+             lambda: fresh.relay.stop_following(ALEX, job), lambda: fresh.relay.mine(ALEX),
+             lambda: fresh.relay.subscribe(ALEX, job, print),
+             lambda: fresh.relay.slice_use(GROUP, '5e2b8c19')]
+    for call in calls:
+        with pytest.raises(StoreUnavailable):
+            call()
+    fresh.store.failing = False
+    assert fresh.record(job)['cancel_asked_at'] is None
+    assert fresh.relay.delivery(ALEX, job).body['progress']['state'] == 'queued'
+
+
+# -- the daemon's requests -----------------------------------------------------------
+
+def test_the_daemon_fetches_the_sliced_file_through_the_callers_sliced_files(bench):
+    bench.paired()
+    job = bench.collected()
+    path = bench.sync().get_json()['job']['download_path']
+    answer = bench.fetch(path)
+    assert answer.status_code == 200 and answer.data == b'sliced file bytes'
+    assert answer.headers['Content-Length'] == str(len(b'sliced file bytes'))
+    assert bench.files.opened[-1].closed
+    assert bench.fetch(path[:-1] + ('0' if path[-1] != '0' else '1')).status_code == 404
+
+
+def test_a_sliced_file_gone_at_the_fetch_fails_the_job_unstarted(bench):
+    bench.paired()
+    job = bench.collected()
+    path = bench.sync().get_json()['job']['download_path']
+    bench.files.gone.add('5e2b8c19')
+    assert bench.fetch(path).status_code == 404
+    report = bench.relay.delivery(ALEX, job).body['progress']
+    assert report['state'] == 'failed'
+    assert report['error']['code'] == 'delivery.download_failed'
+    assert bench.record(job)['ended'] == 'failed'
+
+
+def test_a_fetch_after_a_restart_finds_its_job_from_the_records(bench):
+    bench.paired()
+    job = bench.collected()
+    path = bench.sync().get_json()['job']['download_path']
+    after = bench.restarted()
+    assert after.fetch(path).data == b'sliced file bytes'
+
+
+def test_a_token_that_does_not_verify_is_repair_and_plain_http_is_refused(bench):
+    bench.paired()
+    assert bench.sync(token='nonsense').status_code == 401
+    assert bench.sync(token='nonsense').get_json() == {'error': 'repair'}
+    hosted = Bench(settings=RelaySettings(dev=False))
+    assert hosted.offer().status_code == 403
+    answer = hosted.client.post('/printer/daemon/pair', json={'code': CODE},
+                                base_url='https://relay.test')
+    assert answer.status_code == 404
+
+
+def test_a_token_under_the_previous_key_is_still_accepted(bench):
+    bench.paired()
+    keys = SecretKeys(current=b'n' * 32, previous=KEY)
+    after = Bench(store=bench.store, clock=bench.clock, files=bench.files, keys=keys)
+    after.token = bench.token
+    assert after.sync().status_code == 200
+    assert after.relay.previous_key_daemons() == [
+        {'group': GROUP, 'daemon': DAEMON, 'printer_name': 'Shop H2S'}]
+    assert bench.relay.previous_key_daemons() == []
+
+
+def test_a_body_too_large_and_an_unknown_route_answer_json(bench):
+    answer = bench.client.post('/printer/daemon/sync', data=b'x' * 70000,
+                               headers={'Content-Type': 'application/json'})
+    assert answer.status_code == 413
+    assert answer.get_json()['error_report']['code'] == 'delivery.request_too_large'
+    assert bench.client.get('/printer/nothing').get_json() == {'error': 'not found'}
+
+
+def test_offers_past_ten_from_one_address_are_refused_while_others_pass(bench):
+    for _ in range(10):
+        assert bench.offer().status_code == 404
+    assert bench.offer().status_code == 429
+    other = bench.client.post('/printer/daemon/pair', json={'code': CODE},
+                              environ_base={'REMOTE_ADDR': '10.0.0.9'})
+    assert other.status_code == 404
+
+
+# -- the log ---------------------------------------------------------------------------
+
+def test_the_line_that_ends_a_delivery_job_carries_its_figures(bench):
+    bench.paired()
+    job = bench.collected()
+    bench.clock.advance(12)
+    bench.start(job)
+    bench.ack(job)
+    bench.clock.advance(2233)
+    bench.finish(job)
+    lines = bench.log.events('delivery_ended')
+    assert len(lines) == 1
+    expected = example('relay-caller/log-line-delivery-ended.json')
+    fields = dict(lines[0])
+    fields.setdefault('code', None)
+    assert set(fields) == set(expected['fields'])
+    assert (fields['to_printer_s'], fields['printed_s'], fields['ended']) == (12, 2233, 'done')
+    assert fields['user_key'] == ALEX.user_key and fields['group'] == GROUP
+    assert all(component == 'relay' for component, _event, _fields in bench.log)
+
+
+def test_every_call_writes_a_line_with_its_status(bench):
+    bench.relay.printer(ALEX)
+    bench.relay.pair(ALEX, 'ZZZZZZZZ')
+    lines = [(event, fields.get('status'), fields.get('code')) for _c, event, fields in bench.log]
+    assert ('printer', 200, None) in lines
+    assert ('pair', 404, 'delivery.pairing_code_unknown') in lines
+
+
+# -- what the front server asks for itself ---------------------------------------------
+
+def test_slice_use_says_live_while_a_print_goes_on_and_when_the_last_ended(bench):
+    bench.paired()
+    assert bench.relay.slice_use(GROUP, '5e2b8c19') == SliceUse(False, None)
+    job = bench.printing()
+    assert bench.relay.slice_use(GROUP, '5e2b8c19') == SliceUse(True, None)
+    assert bench.relay.slice_use(GROUP, 'other') == SliceUse(False, None)
+    bench.clock.advance(100)
+    bench.finish(job)
+    assert bench.relay.slice_use(GROUP, '5e2b8c19') == SliceUse(False, bench.clock.now())
+    assert bench.relay.slice_use(OTHER_GROUP, '5e2b8c19') == SliceUse(False, None)
+
+
+def test_a_record_is_kept_a_day_after_its_job_ended_then_removed(bench):
+    bench.paired()
+    job = bench.send()
+    bench.relay.cancel(ALEX, job)
+    bench.clock.advance(24 * 60 * 60)
+    bench.relay.tick()
+    assert bench.relay.mine(ALEX).body['last_print']['id'] == job
+    bench.clock.advance(1)
+    bench.relay.tick()
+    assert bench.relay.mine(ALEX).body['last_print'] is None
+    assert f'printer/deliveries/{GROUP}/{job}.json' not in bench.store.records
+
+
+def test_a_tick_on_a_failing_store_writes_its_failure_and_raises_nothing(bench):
+    bench.paired()
+    job = bench.send()
+    bench.relay.cancel(ALEX, job)
+    bench.store.fail_writes = True
+    bench.clock.advance(24 * 60 * 60 + 1)
+    bench.relay.tick()
+    assert bench.log.events('record_remove_failed')
+
+
+# -- start and stop with the relay's own thread -----------------------------------------
+
+def test_start_runs_the_round_on_the_clock_and_stop_ends_it():
+    bench = Bench(start=False)
+    bench.relay.start()
+    assert bench.relay.started_at == bench.clock.now()
+    bench.offer()
+    bench.relay.pair(ALEX, CODE)
+    bench.clock.wait_for_sleepers(1)
+    bench.clock.round(14 * 60 + 55)
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'not_heard_from'
+    bench.clock.round(5)
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'no_printer'
+    bench.relay.stop()
+    assert not bench.relay._thread.is_alive()

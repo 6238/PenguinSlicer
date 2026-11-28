@@ -1,0 +1,1462 @@
+"""The relay as the contract's `Relay` (contracts/relay-caller.md), run inside its caller's
+process.
+
+    relay = Relay(store=..., sliced_files=..., clock=..., log=..., secret_keys=...,
+                  settings=RelaySettings())
+    relay.start()
+    relay.printer(asker) -> Answer
+    relay.daemon_app      # the WSGI application for every path under /printer/
+    relay.stop()
+
+The relay's working memory is the engine of the code as built (`PrinterRelay` and
+`Delivery`, keyed here by daemon id). What must outlast a restart is in the store: the
+paired-printer record of each group and a record for each delivery job, written at the
+moments the contract names. The relay reads a group's records the first time a call or a
+daemon's request needs them and keeps them in memory; the store stays the record of truth.
+
+Locks: the relay's own lock guards its memory and is held only briefly, never while it
+calls the store, the sliced files, the log or a listener. The store's conditional writes
+are what keeps two writers of one record apart (`_update`).
+"""
+
+import copy
+import hashlib
+import hmac
+import re
+import secrets
+import threading
+from dataclasses import dataclass, field
+from typing import Optional
+
+from itsdangerous import URLSafeSerializer
+
+from . import deliveries as dl
+from . import errors
+from . import records as rec
+from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, RelaySettings,
+                       SliceUse, StoreUnavailable, UnknownDelivery)
+from .limits import Limit, RateLimiter
+from .relay import PrinterRelay, new_job_id, normalize_code
+
+#: A daemon id: `d` and sixteen lowercase hexadecimal digits.
+DAEMON_ID_RE = re.compile(r'd[0-9a-f]{16}')
+#: A delivery job's id: `j` and eight lowercase hexadecimal digits.
+DELIVERY_ID_RE = re.compile(r'j[0-9a-f]{8}')
+#: The token's salt, apart from the code as built's (whose tokens carry a pairing code).
+TOKEN_SALT = 'penguinslicer-daemon-token'
+#: The most characters of the printer's name and model a paired-printer record keeps.
+MAX_PRINTER_TEXT = 64
+#: The name of a printer that sent neither its name nor its model.
+UNNAMED_PRINTER = 'Bambu Lab printer'
+#: The stages of a delivery job, and the printer object's `state` each gives (rule 5).
+STAGE_STATES = {
+    'waiting_for_daemon': 'sending', 'waiting_for_printer': 'sending',
+    'waiting_for_earlier_print': 'sending', 'downloading': 'sending',
+    'uploading': 'sending', 'starting': 'starting', 'start_not_shown': 'starting',
+    'printing': 'printing', 'waiting_for_person': 'waiting_for_person',
+}
+HEATING_STAGES = frozenset({'heating_bed', 'heating_nozzle'})
+#: The printer's own states that say no print is going on and the last one did not fail.
+FREE_STATES = frozenset({'idle', 'finished'})
+#: The ways a delivery job ended, as `last_print.ended` and a record's `ended` say.
+ENDINGS = frozenset({'done', 'failed', 'cancelled', 'stopped_following', 'given_up'})
+
+
+def daemon_key(value):
+    """The engine's key for a daemon: its id when it is one, else None."""
+    if isinstance(value, str) and DAEMON_ID_RE.fullmatch(value):
+        return value
+    return None
+
+
+def daemon_id_for_code(code):
+    """The daemon id of a daemon that offers a pairing code without one (a daemon as built,
+    whose code lasts): taken from the code, so that it is the same at every offer."""
+    return 'd' + hashlib.sha256(f'penguinslicer-daemon:{code}'.encode()).hexdigest()[:16]
+
+
+def parse_version(text):
+    """'1.0.0' -> (1, 0, 0); None for anything that is not dotted numbers."""
+    if not isinstance(text, str) or not re.fullmatch(r'\d{1,6}(\.\d{1,6}){0,3}', text):
+        return None
+    return tuple(int(part) for part in text.split('.'))
+
+
+def version_from_agent(agent):
+    """The daemon's version from its User-Agent (`penguincam-printer/<version>`), or
+    'unknown'."""
+    match = re.fullmatch(r'penguincam-printer/(\S{1,32})', (agent or '').strip())
+    if match and parse_version(match.group(1)) is not None:
+        return match.group(1)
+    return 'unknown'
+
+
+def wait_sentence(retry_after):
+    """The remedy of a `429`: the wait in seconds up to 30, as a minute from 31 to 60."""
+    if retry_after <= 30:
+        unit = 'second' if retry_after == 1 else 'seconds'
+        return f'Wait {retry_after} {unit}, then try again.'
+    return 'Wait a minute, then try again.'
+
+
+def _without_send_stage(report):
+    """A refusal of a send carries no `where`: no delivery job exists, and a send is no
+    stage (the contract's example of a busy printer)."""
+    if report.get('where') == {'stage': 'send'}:
+        report = dict(report)
+        del report['where']
+    return report
+
+
+class _Abort(Exception):
+    """A change to a record that should not be written, carrying why."""
+
+    def __init__(self, outcome):
+        super().__init__(outcome)
+        self.outcome = outcome
+
+
+@dataclass
+class _Delivery:
+    """What the relay knows of one delivery job beside the engine: its record and marker,
+    its group and daemon, the last report its listeners were given."""
+
+    group: str
+    record: dict
+    marker: Optional[str]
+    notified: int = 0
+    stopped_by_sender: bool = False
+    ended_logged: bool = False
+
+    @property
+    def id(self):
+        return self.record['id']
+
+    @property
+    def daemon(self):
+        return self.record['daemon']
+
+    @property
+    def sender_key(self):
+        return self.record['sender']['user_key']
+
+    @property
+    def ended(self):
+        return self.record.get('ended')
+
+
+@dataclass
+class _Group:
+    paired: Optional[dict] = None
+    paired_marker: Optional[str] = None
+    deliveries: set = field(default_factory=set)
+
+
+@dataclass
+class _Heard:
+    """What the relay heard from one daemon since it started (its memory only)."""
+
+    any_at: Optional[float] = None
+    last_sync: Optional[float] = None
+    version: str = 'unknown'
+
+
+@dataclass
+class _Offer:
+    code_hash: str
+    printer_name: str
+    printer_model: Optional[str]
+    at: float
+
+
+class Subscription:
+    """A page following one delivery job: `first`, then the listener for each new report;
+    `close()` any number of times, from any thread."""
+
+    def __init__(self, relay, delivery_id, listener):
+        self._relay = relay
+        self.delivery_id = delivery_id
+        self._listener = listener
+        self._lock = threading.Lock()
+        self._last = -1
+        self._closed = False
+        self.first = None
+
+    @property
+    def closed(self):
+        return self._closed
+
+    def close(self):
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+        self._relay._unsubscribe(self)
+
+    def _give(self, report):
+        """Hand one report to the listener when it is newer than the last given; close
+        after a final one. Returns nothing; the listener runs outside every lock."""
+        with self._lock:
+            if self._closed:
+                return
+            if report is not None and report['sequence'] <= self._last:
+                return
+            if report is not None:
+                self._last = report['sequence']
+            final = report is None or report['state'] in dl.FINAL
+        self._listener(report)
+        if final:
+            self.close()
+
+
+class Relay:
+    """The relay of contracts/relay-caller.md."""
+
+    def __init__(self, *, store, sliced_files, clock, log, secret_keys, settings=None):
+        current = secret_keys.current
+        if not isinstance(current, (bytes, bytearray)) or len(current) < MIN_KEY_BYTES:
+            raise ValueError(f'the relay\'s secret key must be at least {MIN_KEY_BYTES} bytes')
+        previous = secret_keys.previous
+        if previous is not None and (not isinstance(previous, (bytes, bytearray))
+                                     or len(previous) < MIN_KEY_BYTES):
+            raise ValueError(f'the relay\'s previous secret key must be at least '
+                             f'{MIN_KEY_BYTES} bytes')
+        self.store = store
+        self.sliced_files = sliced_files
+        self.clock = clock
+        self._log_function = log
+        self._keys = secret_keys
+        self.settings = settings if settings is not None else RelaySettings()
+        self.engine = PrinterRelay(clock=clock.now, key=daemon_key)
+        self.limiter = RateLimiter(clock.now)
+        self._lock = threading.RLock()
+        self._groups = {}               # group -> _Group, once its records are read
+        self._deliveries = {}           # delivery id -> _Delivery
+        self._heard = {}                # daemon id -> _Heard
+        self._offers = {}               # daemon id -> _Offer
+        self._hashes = None             # code hash -> (group, daemon), once scanned
+        self._used = set()              # the hashes of the codes whose token was collected
+        self._subscriptions = {}        # delivery id -> [Subscription]
+        self._started_at = None
+        self._stopping = threading.Event()
+        self._stopped = False
+        self._thread = None
+        from .daemon_app import make_daemon_app
+        self.daemon_app = make_daemon_app(self)
+
+    # -- the log -----------------------------------------------------------------------
+
+    def log(self, event, **fields):
+        """One of the relay's lines, handed to the caller's `log`. Never raises."""
+        kept = {key: value for key, value in fields.items() if value is not None}
+        try:
+            self._log_function('relay', event, kept)
+        except Exception:      # the caller's log never raises; a fault there is not ours
+            pass
+
+    def log_daemon(self, event, fields):
+        try:
+            self._log_function('daemon', event, dict(fields))
+        except Exception:
+            pass
+
+    # -- start, tick and stop ------------------------------------------------------------
+
+    @property
+    def started_at(self):
+        return self._started_at
+
+    def start(self):
+        """Note the start and start the relay's own thread, which does `tick` every
+        `settings.tick_s` seconds on the clock until `stop`."""
+        with self._lock:
+            if self._thread is not None:
+                return
+            self._started_at = self.clock.now()
+            self._thread = threading.Thread(target=self._run, name='relay-tick', daemon=True)
+        self.log('relay_started', started_at=rec.stamp(self._started_at))
+        self._thread.start()
+
+    def _run(self):
+        while not self.clock.sleep(self.settings.tick_s, self._stopping):
+            try:
+                self.tick()
+            except Exception as error:      # the thread must outlive any one round
+                self.log('tick_failed', error=errors.exception_text(error))
+
+    #: How long `stop` waits for the relay's thread to end before it says it did not.
+    STOP_CEILING_S = 10.0
+
+    def stop(self):
+        """Every listener told `None`, the thread ended; from then on no sync is held."""
+        with self._lock:
+            self._stopped = True
+            thread = self._thread
+            subscriptions = [s for subs in self._subscriptions.values() for s in subs]
+            self._subscriptions = {}
+        self._stopping.set()
+        self.clock.wake()
+        for subscription in subscriptions:
+            subscription._give(None)
+        if thread is not None:
+            thread.join(self.STOP_CEILING_S)
+            if thread.is_alive():
+                raise RuntimeError(f'the relay\'s thread did not stop within '
+                                   f'{self.STOP_CEILING_S:g} s')
+        self.log('relay_stopped', listeners=len(subscriptions))
+
+    @property
+    def stopping(self):
+        return self._stopped
+
+    def tick(self):
+        """One round of the relay's own work, at once: every deadline applied, every moment
+        the store has not yet taken written again, records past their day removed, a
+        pairing whose token was not collected in time undone. A store that fails is
+        written in the log and tried again at the next round."""
+        self.engine.tick()
+        now = self.clock.now()
+        with self._lock:
+            live = [d.id for d in self._deliveries.values() if d.ended is None]
+            ended = [d for d in self._deliveries.values() if d.ended is not None]
+            groups = list(self._groups.items())
+            for daemon, offer in list(self._offers.items()):
+                if now - offer.at > self.settings.offer_fresh_s:
+                    del self._offers[daemon]
+        self._settle(live)
+        for delivery in ended:
+            ended_at = rec.seconds_of(delivery.record['ended_at'])
+            if now - ended_at <= self.settings.record_keep_s:
+                continue
+            try:
+                self.store.delete(rec.delivery_name(delivery.group, delivery.id))
+            except StoreUnavailable as error:
+                self.log('record_remove_failed', group=delivery.group,
+                         delivery=delivery.id, error=str(error))
+                continue
+            with self._lock:
+                self._deliveries.pop(delivery.id, None)
+                group = self._groups.get(delivery.group)
+                if group is not None:
+                    group.deliveries.discard(delivery.id)
+            self.log('record_removed', group=delivery.group, delivery=delivery.id,
+                     why='a day after its delivery job ended')
+        for group_id, group in groups:
+            paired = group.paired
+            if (paired is not None and paired.get('token_collected_at') is None
+                    and now - rec.seconds_of(paired['paired_at'])
+                    >= self.settings.token_collection_s):
+                try:
+                    self._remove_paired(group_id, paired)
+                except StoreUnavailable as error:
+                    self.log('record_remove_failed', group=group_id, error=str(error))
+                    continue
+                self.log('pairing_undone', group=group_id, daemon=paired['daemon'],
+                         why='the daemon did not collect its token within '
+                             f'{int(self.settings.token_collection_s // 60)} minutes')
+
+    # -- the store -----------------------------------------------------------------------
+
+    def _read(self, name, kind):
+        """(record, marker), or (None, None) when there is none. A record that cannot be
+        read is a `record_unreadable` line and StoreUnavailable."""
+        try:
+            data, marker = self.store.get(name)
+        except NotFound:
+            return None, None
+        try:
+            return rec.decode(data, kind=kind), marker
+        except rec.Unreadable as error:
+            self.log('record_unreadable', name=name, error=str(error))
+            raise StoreUnavailable(f'{name}: {error}') from error
+
+    def _group(self, group_id):
+        """The group's records, read from the store the first time they are needed."""
+        with self._lock:
+            group = self._groups.get(group_id)
+        if group is not None:
+            return group
+        paired, paired_marker = self._read(rec.paired_name(group_id), 'paired-printer record')
+        found = []
+        for name in self.store.list(rec.deliveries_prefix(group_id)):
+            record, marker = self._read(name, 'delivery job\'s record')
+            if record is not None:
+                try:
+                    self._check_delivery_record(record)
+                except rec.Unreadable as error:
+                    self.log('record_unreadable', name=name, error=str(error))
+                    raise StoreUnavailable(f'{name}: {error}') from error
+                found.append((record, marker))
+        restore = []
+        with self._lock:
+            group = self._groups.get(group_id)
+            if group is not None:
+                return group
+            group = _Group(paired=paired, paired_marker=paired_marker)
+            for record, marker in found:
+                delivery = _Delivery(group=group_id, record=record, marker=marker,
+                                     notified=int(record.get('sequence') or 0),
+                                     ended_logged=record.get('ended') is not None)
+                self._deliveries[delivery.id] = delivery
+                group.deliveries.add(delivery.id)
+                if delivery.ended is None:
+                    restore.append(delivery)
+            self._groups[group_id] = group
+            if paired is not None and paired.get('code_hash') and self._hashes is not None:
+                self._hashes[paired['code_hash']] = (group_id, paired['daemon'])
+        for delivery in restore:
+            self._restore(delivery)
+        if restore:
+            self._settle([d.id for d in restore])
+        return group
+
+    @staticmethod
+    def _check_delivery_record(record):
+        for key in ('id', 'group', 'daemon', 'slice', 'file', 'sha256', 'download',
+                    'sent_at'):
+            if not isinstance(record.get(key), str):
+                raise rec.Unreadable(f'a delivery job\'s record without {key}')
+        sender = record.get('sender')
+        if not isinstance(sender, dict) or not isinstance(sender.get('user_key'), str):
+            raise rec.Unreadable('a delivery job\'s record without its sender')
+        if record.get('ended') is not None and record['ended'] not in ENDINGS:
+            raise rec.Unreadable(f'a delivery job\'s record ended {record["ended"]!r:.40}')
+        for key in ('sent_at', 'collected_at', 'cancel_asked_at', 'start_allowed_at',
+                    'start_sent_at', 'ended_at'):
+            rec.seconds_of(record.get(key))
+
+    def _restore(self, delivery):
+        record = delivery.record
+        self.engine.restore(
+            record['daemon'], job_id=record['id'], filename=record['file'],
+            size=record.get('size_bytes'), sha256=record['sha256'],
+            download_path=self.download_path(record['id'], record['download']),
+            sent_at=rec.seconds_of(record['sent_at']),
+            collected_at=rec.seconds_of(record.get('collected_at')),
+            cancel_asked=record.get('cancel_asked_at') is not None,
+            start_allowed_to=record.get('start_allowed_to'),
+            start_allowed_at=rec.seconds_of(record.get('start_allowed_at')),
+            start_sent=record.get('start_sent_at') is not None,
+            sequence=int(record.get('sequence') or 0))
+        self.log('delivery_restored', group=delivery.group, delivery=delivery.id,
+                 daemon=delivery.daemon, slice=record['slice'],
+                 user_key=delivery.sender_key)
+        if record.get('collected_at') is None and record.get('cancel_asked_at') is not None:
+            # A cancel written before a restart, of a delivery job the daemon had not
+            # collected: it ends cancelled now, as it would have then.
+            self.engine.cancel(record['daemon'], record['id'])
+
+    def _update(self, delivery, change):
+        """Write a change to a delivery job's record: `change(record)` gives the new
+        record, None for no change, or raises _Abort. Kept apart from another writer by
+        the store's marker: on a conflict the record is read again and the change worked
+        out again."""
+        name = rec.delivery_name(delivery.group, delivery.id)
+        for _attempt in range(3):
+            with self._lock:
+                current, marker = delivery.record, delivery.marker
+            new = change(copy.deepcopy(current))
+            if new is None:
+                return current
+            try:
+                written = self.store.put(name, rec.encode(new), if_marker=marker)
+            except ConditionFailed:
+                fresh, fresh_marker = self._read(name, 'delivery job\'s record')
+                if fresh is None:
+                    raise StoreUnavailable(f'{name} is gone') from None
+                with self._lock:
+                    delivery.record, delivery.marker = fresh, fresh_marker
+                continue
+            with self._lock:
+                delivery.record, delivery.marker = new, written
+            return new
+        raise StoreUnavailable(f'{name} kept changing under the relay')
+
+    def _update_paired(self, group_id, change):
+        """The same for a group's paired-printer record."""
+        name = rec.paired_name(group_id)
+        group = self._group(group_id)
+        for _attempt in range(3):
+            with self._lock:
+                current, marker = group.paired, group.paired_marker
+            if current is None:
+                raise _Abort('unpaired')
+            new = change(copy.deepcopy(current))
+            if new is None:
+                return current
+            try:
+                written = self.store.put(name, rec.encode(new), if_marker=marker)
+            except ConditionFailed:
+                fresh, fresh_marker = self._read(name, 'paired-printer record')
+                with self._lock:
+                    group.paired, group.paired_marker = fresh, fresh_marker
+                continue
+            with self._lock:
+                group.paired, group.paired_marker = new, written
+                if self._hashes is not None:
+                    if current.get('code_hash'):
+                        self._hashes.pop(current['code_hash'], None)
+                    if new.get('code_hash'):
+                        self._hashes[new['code_hash']] = (group_id, new['daemon'])
+            return new
+        raise StoreUnavailable(f'{name} kept changing under the relay')
+
+    def _remove_paired(self, group_id, paired):
+        self.store.delete(rec.paired_name(group_id))
+        with self._lock:
+            group = self._groups.get(group_id)
+            if group is not None:
+                group.paired, group.paired_marker = None, None
+            if self._hashes is not None and paired.get('code_hash'):
+                self._hashes.pop(paired['code_hash'], None)
+
+    def _code_hashes(self):
+        """Every code hash a paired-printer record holds, with its group and daemon: read
+        from the store once, then kept by this relay's own writes."""
+        with self._lock:
+            if self._hashes is not None:
+                return dict(self._hashes)
+        found = {}
+        for name in self.store.list(rec.PAIRED_PREFIX):
+            record, _marker = self._read(name, 'paired-printer record')
+            if record is not None and record.get('code_hash'):
+                found[record['code_hash']] = (record['group'], record['daemon'])
+        with self._lock:
+            if self._hashes is None:
+                self._hashes = found
+            for group_id, group in self._groups.items():
+                if group.paired is not None and group.paired.get('code_hash'):
+                    self._hashes[group.paired['code_hash']] = (group_id,
+                                                               group.paired['daemon'])
+            return dict(self._hashes)
+
+    # -- after the engine moved: the records, the log and the listeners -----------------
+
+    def _settle(self, ids=()):
+        """Write each changed delivery job's new moments to its record, write its lines,
+        and give each listener its new report."""
+        touched = self.engine.drain_touched() | set(ids)
+        for step in self.engine.drain_transitions():
+            delivery = self._deliveries.get(step.job_id)
+            self.log('delivery_stage', delivery=step.job_id, daemon=step.code,
+                     group=delivery.group if delivery else None,
+                     user_key=delivery.sender_key if delivery else None,
+                     state=step.state, stage=step.stage, code=step.error_code)
+        for delivery_id in sorted(touched):
+            with self._lock:
+                delivery = self._deliveries.get(delivery_id)
+            if delivery is None:
+                continue
+            facts = self.engine.facts(delivery_id)
+            if facts is None:
+                continue
+            self._write_moments(delivery, facts)
+            self._tell(delivery, facts)
+
+    def _ending(self, delivery, facts):
+        state = facts['state']
+        if state == dl.DONE:
+            return 'done'
+        if state == dl.CANCELLED:
+            return 'cancelled'
+        error = (facts['report'] or {}).get('error') or {}
+        if error.get('code') == 'delivery.outcome_unknown':
+            return 'stopped_following' if delivery.stopped_by_sender else 'given_up'
+        return 'failed'
+
+    def _write_moments(self, delivery, facts):
+        now = self.clock.now()
+
+        def change(record):
+            changed = False
+            if facts['collected'] and record.get('collected_at') is None:
+                record['collected_at'] = rec.stamp(now)
+                changed = True
+            if facts['start_sent'] and record.get('start_sent_at') is None:
+                record['start_sent_at'] = rec.stamp(now)
+                changed = True
+            if facts['final'] and record.get('ended') is None:
+                record['ended'] = self._ending(delivery, facts)
+                record['ended_at'] = rec.stamp(facts['finished_at'] or now)
+                report = copy.deepcopy(facts['report'])
+                report.pop('sliced_file_kept', None)
+                record['final_report'] = report
+                changed = True
+            if not changed:
+                return None
+            record['sequence'] = facts['sequence']
+            return record
+
+        try:
+            self._update(delivery, change)
+        except StoreUnavailable as error:
+            self.log('record_write_failed', group=delivery.group, delivery=delivery.id,
+                     error=str(error))
+        if facts['final'] and not delivery.ended_logged:
+            delivery.ended_logged = True
+            record = delivery.record
+            sent = rec.seconds_of(record['sent_at'])
+            start = rec.seconds_of(record.get('start_sent_at'))
+            end = facts['finished_at'] or now
+            self.log('delivery_ended', group=delivery.group, user_key=delivery.sender_key,
+                     delivery=delivery.id, daemon=delivery.daemon, slice=record['slice'],
+                     ended=record.get('ended') or self._ending(delivery, facts),
+                     code=((facts['report'] or {}).get('error') or {}).get('code'),
+                     to_printer_s=None if start is None else int(round(start - sent)),
+                     printed_s=None if start is None else int(round(end - start)),
+                     size_bytes=record.get('size_bytes'))
+
+    def _tell(self, delivery, facts):
+        report = facts['report']
+        if report is None or report['sequence'] <= delivery.notified:
+            return
+        delivery.notified = report['sequence']
+        with self._lock:
+            subscriptions = list(self._subscriptions.get(delivery.id, ()))
+        if not subscriptions:
+            return
+        if report['state'] in dl.FINAL:
+            try:
+                report = dict(report, sliced_file_kept=self._kept(delivery))
+            except StoreUnavailable as error:
+                # A final report goes out with `sliced_file_kept` or not at all: the stream
+                # closes without it and the page asks again.
+                self.log('listener_closed', delivery=delivery.id, error=str(error))
+                report = None
+        for subscription in subscriptions:
+            subscription._give(copy.deepcopy(report))
+
+    def _unsubscribe(self, subscription):
+        with self._lock:
+            subs = self._subscriptions.get(subscription.delivery_id)
+            if subs and subscription in subs:
+                subs.remove(subscription)
+                if not subs:
+                    del self._subscriptions[subscription.delivery_id]
+
+    # -- what the calls share ------------------------------------------------------------
+
+    def _hit(self, name, asker, count):
+        """None when the request is within its limit, else the whole seconds to wait."""
+        retry = self.limiter.hit(name, f'user:{asker.user_key}', Limit(count, 60.0))
+        if retry is None:
+            return None
+        return max(1, min(60, int(-(-retry // 1))))
+
+    def _limited(self, call, asker, retry, message, detail):
+        report = {'code': 'delivery.rate_limited', 'message': message,
+                  'remedy': wait_sentence(retry), 'retryable': True,
+                  'detail': f'{detail}; retry after {retry} s'}
+        self.log(call, status=429, code='delivery.rate_limited', group=asker.group,
+                 user_key=asker.user_key)
+        return Answer(429, report, {'Retry-After': str(retry)})
+
+    def _status_limited(self, call, asker):
+        retry = self._hit('status', asker, self.settings.status_per_minute)
+        if retry is None:
+            return None
+        return self._limited(call, asker, retry, 'Too many requests about the printer.',
+                             f'{self.settings.status_per_minute} status requests from this '
+                             'user in the last minute, the limit')
+
+    def _changes_limited(self, call, asker):
+        retry = self._hit('changes', asker, self.settings.changes_per_minute)
+        if retry is None:
+            return None
+        return self._limited(call, asker, retry,
+                             'Too many sends and other changes to the printer.',
+                             f'{self.settings.changes_per_minute} sends, cancels, '
+                             'stop-followings and unpairings from this user in the last '
+                             'minute, the limit')
+
+    def _refused(self, call, asker, status, report, **fields):
+        self.log(call, status=status, code=report['code'], group=asker.group,
+                 user_key=asker.user_key, **fields)
+        return Answer(status, report)
+
+    def _own(self, asker, delivery_id):
+        """The asker's own delivery job of the current group, or UnknownDelivery."""
+        group = self._group(asker.group)
+        with self._lock:
+            delivery = self._deliveries.get(delivery_id) if isinstance(delivery_id, str) \
+                else None
+            known = delivery is not None and delivery.id in group.deliveries
+        if (not known or delivery.group != asker.group
+                or delivery.sender_key != asker.user_key):
+            self.log('delivery_unknown', group=asker.group, user_key=asker.user_key,
+                     delivery=delivery_id if isinstance(delivery_id, str) else None)
+            raise UnknownDelivery(delivery_id)
+        return delivery
+
+    def _of_group(self, group_id):
+        group = self._group(group_id)
+        with self._lock:
+            return [self._deliveries[i] for i in group.deliveries if i in self._deliveries]
+
+    def _live(self, group_id):
+        """The group's delivery job that has not ended, or None (there is at most one)."""
+        live = [d for d in self._of_group(group_id) if d.ended is None]
+        for delivery in live:
+            facts = self.engine.facts(delivery.id)
+            if facts is not None and facts['final']:
+                self._settle([delivery.id])
+        live = [d for d in live if d.ended is None]
+        return max(live, key=lambda d: d.record['sent_at']) if live else None
+
+    def _kept(self, delivery):
+        """`sliced_file_kept` of a final report, from the caller's reckoning."""
+        same = [d for d in self._of_group(delivery.group)
+                if d.record['slice'] == delivery.record['slice']]
+        live = any(d.ended is None and d.id != delivery.id for d in same)
+        ends = [rec.seconds_of(d.record['ended_at']) for d in same
+                if d.record.get('ended_at')]
+        facts = self.engine.facts(delivery.id)
+        if delivery.record.get('ended_at') is None and facts and facts['finished_at']:
+            ends.append(facts['finished_at'])
+        return self.sliced_files.expiry(delivery.sender_key, delivery.record['slice'],
+                                        print_live=live,
+                                        last_print_ended_at=max(ends) if ends else None)
+
+    def _report(self, delivery):
+        """The delivery job's current progress report, final ones with
+        `sliced_file_kept`."""
+        if delivery.ended is None:
+            report = self.engine.delivery_report(delivery.daemon, delivery.id)
+            self._settle([delivery.id])
+        else:
+            report = None
+        if delivery.ended is not None:
+            report = copy.deepcopy(delivery.record['final_report'])
+        if report is None:
+            # The engine no longer holds it (its printer's day without word, between two
+            # rounds): what the record knows.
+            report = self._report_from_record(delivery)
+        if report['state'] in dl.FINAL:
+            report['sliced_file_kept'] = self._kept(delivery)
+        return report
+
+    def _report_from_record(self, delivery):
+        record = delivery.record
+        stage = ('printing' if record.get('start_sent_at') else
+                 'starting' if record.get('start_allowed_at') else 'waiting_for_daemon')
+        state = 'running' if record.get('collected_at') else 'queued'
+        return {'job': delivery.id, 'state': state, 'stage': stage,
+                'stage_label': dl.STAGE_LABELS[stage], 'elapsed_s': 0.0,
+                'sequence': int(record.get('sequence') or 0), 'file': record['file']}
+
+    def _delivery_object(self, delivery, report=None):
+        return {'id': delivery.id, 'slice': delivery.record['slice'],
+                'sent_at': delivery.record['sent_at'],
+                'ended_at': delivery.record.get('ended_at'),
+                'progress': report if report is not None else self._report(delivery)}
+
+    # -- the printer object --------------------------------------------------------------
+
+    def _printer_object(self, asker, group):
+        now = self.clock.now()
+        with self._lock:
+            paired = copy.deepcopy(group.paired)
+        empty = {'state': 'no_printer', 'name': None, 'pairing': None, 'silent_for_s': None,
+                 'silent_at_least': None, 'current': None, 'last_print': None,
+                 'daemon': None}
+        if paired is None:
+            return empty
+        daemon = paired['daemon']
+        with self._lock:
+            heard = copy.copy(self._heard.get(daemon))
+        live = self._live(asker.group)
+        printer = dict(empty, name=paired['printer_name'],
+                       pairing='complete' if paired.get('token_collected_at')
+                       else 'awaiting_daemon',
+                       last_print=self._last_print(asker, group, now))
+        if heard is not None and heard.any_at is not None:
+            printer['daemon'] = {'version': heard.version,
+                                 'outdated': self._outdated(heard.version)}
+        report = self._report(live) if live is not None else None
+        if live is not None:
+            printer['current'] = self._current_of_delivery(asker, live, report)
+        if paired.get('token_collected_at') is None:
+            printer['state'] = 'not_heard_from'
+            printer['current'] = None
+            return printer
+        collected = rec.seconds_of(paired['token_collected_at'])
+        since = max(collected, self._started_at if self._started_at is not None else collected)
+        last_sync = heard.last_sync if heard is not None else None
+        if last_sync is None:
+            if now - since > self.settings.online_s:
+                printer['state'] = 'offline'
+                silent_since = rec.seconds_of(paired.get('silent_since'))
+                if silent_since is not None:
+                    printer['silent_for_s'] = int(now - silent_since)
+                    printer['silent_at_least'] = False
+                elif self._started_at is not None and since == self._started_at \
+                        and self._started_at > collected:
+                    printer['silent_for_s'] = int(now - self._started_at)
+                    printer['silent_at_least'] = True
+                else:
+                    printer['silent_for_s'] = int(now - since)
+                    printer['silent_at_least'] = False
+            else:
+                printer['state'] = 'not_heard_from'
+            return printer
+        if now - last_sync > self.settings.online_s:
+            printer['state'] = 'offline'
+            printer['silent_for_s'] = int(now - last_sync)
+            printer['silent_at_least'] = False
+            return printer
+        snapshot, _received = self.engine.printer_status(daemon)
+        if not snapshot:
+            printer['state'] = 'not_heard_from'
+            return printer
+        if live is not None:
+            stage = report['stage'] if report['state'] not in dl.FINAL else 'printing'
+            state = STAGE_STATES.get(stage, 'sending')
+            if state == 'printing' and report.get('printer_stage') in HEATING_STAGES:
+                state = 'heating'
+            printer['state'] = state
+            return printer
+        main = snapshot.get('state')
+        if main == 'unreachable':
+            printer['state'] = 'unreachable'
+        elif main == 'running':
+            printer['state'] = ('heating' if snapshot.get('stage') in HEATING_STAGES
+                                else 'printing')
+            printer['current'] = self._current_at_the_printer(snapshot)
+        elif main == 'paused':
+            printer['state'] = 'waiting_for_person'
+            printer['current'] = self._current_at_the_printer(snapshot)
+        elif main == 'error':
+            printer['state'] = 'failed'
+        elif main in FREE_STATES:
+            printer['state'] = 'free'
+        else:
+            printer['state'] = 'not_understood'
+        return printer
+
+    def _outdated(self, version):
+        mine = parse_version(version)
+        current = parse_version(self.settings.current_daemon_version)
+        return mine is None or current is None or mine < current
+
+    @staticmethod
+    def _figure(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        return value
+
+    def _current_of_delivery(self, asker, delivery, report):
+        record = delivery.record
+        you = delivery.sender_key == asker.user_key
+        waiting = report.get('stage') == 'waiting_for_person'
+        stale = bool(report.get('stale'))
+        return {
+            'from_penguinslicer': True,
+            'sender': {'name': record['sender'].get('name'), 'you': you},
+            'description': record.get('description'),
+            'delivery': delivery.id if you else None,
+            'sent_at': record['sent_at'],
+            'percent': self._figure(report.get('percent')),
+            'layer': self._figure(report.get('layer')),
+            'total_layers': self._figure(report.get('total_layers')),
+            'remaining_min': self._figure(report.get('remaining_min')),
+            'waiting_label': report.get('waiting_label') if waiting else None,
+            'at_the_printer': report.get('at_the_printer') if waiting else None,
+            'stale': stale,
+            'stale_age_s': int(report['stale_age_s']) if stale and 'stale_age_s' in report
+            else None,
+        }
+
+    def _current_at_the_printer(self, snapshot):
+        paused = snapshot.get('state') == 'paused'
+        return {
+            'from_penguinslicer': False, 'sender': None, 'description': None,
+            'delivery': None, 'sent_at': None,
+            'percent': self._figure(snapshot.get('percent')),
+            'layer': self._figure(snapshot.get('layer')),
+            'total_layers': self._figure(snapshot.get('layers')) or None,
+            'remaining_min': self._figure(snapshot.get('remaining_min')),
+            'waiting_label': (snapshot.get('waiting_label') or snapshot.get('stage_label')
+                              or 'Paused') if paused else None,
+            'at_the_printer': (snapshot.get('at_the_printer') or dl.AT_THE_PRINTER)
+            if paused else None,
+            'stale': False, 'stale_age_s': None,
+        }
+
+    def _ended_within_keep(self, deliveries, now):
+        ended = [d for d in deliveries if d.ended is not None
+                 and now - rec.seconds_of(d.record['ended_at']) <= self.settings.record_keep_s]
+        return max(ended, key=lambda d: d.record['ended_at']) if ended else None
+
+    def _last_print(self, asker, group, now):
+        delivery = self._ended_within_keep(self._of_group(asker.group), now)
+        if delivery is None:
+            return None
+        record = delivery.record
+        final = record.get('final_report') or {}
+        you = delivery.sender_key == asker.user_key
+        return {
+            'sender': {'name': record['sender'].get('name'), 'you': you},
+            'description': record.get('description'),
+            'delivery': delivery.id if you else None,
+            'sent_at': record['sent_at'],
+            'ended_at': record['ended_at'],
+            'ended': record['ended'],
+            'error': final.get('error') if record['ended'] not in ('done', 'cancelled')
+            else None,
+            'layer': self._figure(final.get('layer')),
+            'total_layers': self._figure(final.get('total_layers')),
+        }
+
+    # -- the calls for a page's requests -------------------------------------------------
+
+    def printer(self, asker):
+        limited = self._status_limited('printer', asker)
+        if limited is not None:
+            return limited
+        group = self._group(asker.group)
+        printer = self._printer_object(asker, group)
+        self.log('printer', status=200, group=asker.group, user_key=asker.user_key,
+                 state=printer['state'])
+        return Answer(200, {'printer': printer})
+
+    def pair(self, asker, code):
+        held = self.limiter.blocked('wrong_code', f'user:{asker.user_key}',
+                                    Limit(self.settings.wrong_codes_per_minute, 60.0))
+        if held is not None:
+            retry = max(1, min(60, int(-(-held // 1))))
+            return self._limited('pair', asker, retry, 'Too many wrong codes.',
+                                 f'{self.settings.wrong_codes_per_minute} wrong pairing '
+                                 'codes from this user in the last minute, the limit')
+        normal = normalize_code(code)
+        group = self._group(asker.group)
+        hashed = rec.code_hash(normal) if normal else None
+        with self._lock:
+            paired = copy.deepcopy(group.paired)
+        # 2: the same code typed again by this group before the daemon collected its token.
+        if paired is not None and hashed is not None and paired.get('code_hash') == hashed:
+            self.log('pair', status=201, group=asker.group, user_key=asker.user_key,
+                     daemon=paired['daemon'], repeat=True)
+            return Answer(201, {'printer': self._printer_object(asker, group)})
+        # 1: no daemon offers it now, or another group's record holds it.
+        now = self.clock.now()
+        offer_daemon = None
+        if hashed is not None:
+            with self._lock:
+                for daemon, offer in self._offers.items():
+                    if (offer.code_hash == hashed
+                            and now - offer.at <= self.settings.offer_fresh_s):
+                        offer_daemon, chosen = daemon, offer
+            if offer_daemon is not None and hashed in self._code_hashes():
+                offer_daemon = None
+        if offer_daemon is None:
+            self.limiter.hit('wrong_code', f'user:{asker.user_key}',
+                             Limit(self.settings.wrong_codes_per_minute, 60.0))
+            report = errors.report_for_code(
+                'delivery.pairing_code_unknown',
+                detail='no daemon is offering the code typed, or its hash is in a '
+                       'paired-printer record')
+            return self._refused('pair', asker, 404, report)
+        # 3: the group already has a printer.
+        if paired is not None:
+            return self._already_paired(asker, paired)
+        record = {
+            'format': rec.FORMAT, 'group': asker.group, 'daemon': offer_daemon,
+            'printer_name': chosen.printer_name, 'printer_model': chosen.printer_model,
+            'paired_by': {'user_key': asker.user_key, 'name': asker.user_name},
+            'paired_at': rec.stamp(now), 'code_hash': hashed, 'token_collected_at': None,
+            'token_key': None, 'silent_since': None,
+        }
+        name = rec.paired_name(asker.group)
+        try:
+            marker = self.store.put(name, rec.encode(record), if_absent=True)
+        except ConditionFailed:
+            fresh, fresh_marker = self._read(name, 'paired-printer record')
+            with self._lock:
+                group.paired, group.paired_marker = fresh, fresh_marker
+            if fresh is not None and fresh.get('code_hash') == hashed:
+                return Answer(201, {'printer': self._printer_object(asker, group)})
+            if fresh is not None:
+                return self._already_paired(asker, fresh)
+            raise StoreUnavailable(f'{name} came and went while it was written') from None
+        with self._lock:
+            group.paired, group.paired_marker = record, marker
+            if self._hashes is not None:
+                self._hashes[hashed] = (asker.group, offer_daemon)
+        self.log('pair', status=201, group=asker.group, user_key=asker.user_key,
+                 daemon=offer_daemon)
+        return Answer(201, {'printer': self._printer_object(asker, group)})
+
+    def _already_paired(self, asker, paired):
+        report = errors.report_for_code(
+            'delivery.already_paired', name=paired['printer_name'],
+            detail=f'group {asker.group} has a paired-printer record naming daemon '
+                   f'{paired["daemon"]}')
+        return self._refused('pair', asker, 409, report, daemon=paired['daemon'])
+
+    def unpair(self, asker):
+        limited = self._changes_limited('unpair', asker)
+        if limited is not None:
+            return limited
+        group = self._group(asker.group)
+        with self._lock:
+            paired = copy.deepcopy(group.paired)
+        live = self._live(asker.group)
+        if live is not None:
+            report = errors.report_for_code(
+                'delivery.unpair_while_printing',
+                name=paired['printer_name'] if paired else None,
+                detail=f'delivery job {live.id} of group {asker.group} has not ended '
+                       f'(stage {self._report(live)["stage"]})')
+            return self._refused('unpair', asker, 409, report, delivery=live.id)
+        if paired is not None:
+            self._remove_paired(asker.group, paired)
+            self.log('unpair', status=200, group=asker.group, user_key=asker.user_key,
+                     daemon=paired['daemon'])
+        else:
+            self.log('unpair', status=200, group=asker.group, user_key=asker.user_key)
+        return Answer(200, {'printer': self._printer_object(asker, group)})
+
+    def send(self, asker, sliced_file):
+        group = self._group(asker.group)
+        live = self._live(asker.group)
+        if (live is not None and live.record['slice'] == sliced_file.slice
+                and live.sender_key == asker.user_key):
+            limited = self._status_limited('send', asker)
+            if limited is not None:
+                return limited
+            self.log('send', status=202, group=asker.group, user_key=asker.user_key,
+                     delivery=live.id, slice=sliced_file.slice, repeat=True)
+            return Answer(202, {'delivery': self._delivery_object(live)})
+        limited = self._changes_limited('send', asker)
+        if limited is not None:
+            return limited
+        with self._lock:
+            paired = copy.deepcopy(group.paired)
+        refusal = self._send_refusal(asker, paired, live)
+        if refusal is not None:
+            return self._refused('send', asker, 409, refusal, slice=sliced_file.slice)
+        daemon = paired['daemon']
+        delivery_id = new_job_id()
+        download = secrets.token_hex(16)
+        ok, reason, _job = self.engine.claim_job(
+            daemon, job_id=delivery_id, download_path=self.download_path(delivery_id, download),
+            filename=sliced_file.file, team_number=None, size=sliced_file.size_bytes,
+            sha256=sliced_file.sha256, published=False)
+        if not ok:
+            report = _without_send_stage(errors.error_report(reason))
+            return self._refused('send', asker, 409, report, slice=sliced_file.slice)
+        now = self.clock.now()
+        record = {
+            'format': rec.FORMAT, 'id': delivery_id, 'group': asker.group, 'daemon': daemon,
+            'slice': sliced_file.slice, 'file': sliced_file.file,
+            'size_bytes': sliced_file.size_bytes, 'sha256': sliced_file.sha256,
+            'sender': {'user_key': asker.user_key, 'name': asker.user_name},
+            'description': sliced_file.description, 'sent_at': rec.stamp(now),
+            'collected_at': None, 'cancel_asked_at': None, 'start_allowed_at': None,
+            'start_allowed_to': None, 'start_sent_at': None, 'download': download,
+            'sequence': 1, 'ended_at': None, 'ended': None, 'final_report': None,
+        }
+        name = rec.delivery_name(asker.group, delivery_id)
+        try:
+            marker = self.store.put(name, rec.encode(record), if_absent=True)
+        except (StoreUnavailable, ConditionFailed) as error:
+            self.engine.forget_job(daemon, delivery_id)
+            if isinstance(error, StoreUnavailable):
+                raise
+            raise StoreUnavailable(f'{name} already exists') from None
+        delivery = _Delivery(group=asker.group, record=record, marker=marker)
+        with self._lock:
+            self._deliveries[delivery_id] = delivery
+            group.deliveries.add(delivery_id)
+        self.engine.publish_job(daemon, delivery_id)
+        self._settle([delivery_id])
+        self.log('send', status=202, group=asker.group, user_key=asker.user_key,
+                 delivery=delivery_id, daemon=daemon, slice=sliced_file.slice,
+                 size_bytes=sliced_file.size_bytes)
+        return Answer(202, {'delivery': self._delivery_object(delivery)})
+
+    def _send_refusal(self, asker, paired, live):
+        """The report of the first thing in the way of a send, or None: the contract's
+        order."""
+        if paired is None:
+            return _without_send_stage(errors.report_for_code(
+                'delivery.not_paired', detail=f'group {asker.group} has no paired-printer '
+                                              'record'))
+        daemon = paired['daemon']
+        with self._lock:
+            heard = copy.copy(self._heard.get(daemon))
+        now = self.clock.now()
+        if paired.get('token_collected_at') is None or heard is None \
+                or heard.last_sync is None:
+            return _without_send_stage(errors.report_for_code(
+                'delivery.daemon_never_reported',
+                detail=f'daemon {daemon} has not synced since its token was collected or '
+                       'since the front server started'))
+        age = now - heard.last_sync
+        if age > self.settings.online_s:
+            return _without_send_stage(errors.report_for_code(
+                'delivery.daemon_silent', minutes=int(age // 60),
+                detail=f'daemon {daemon} last synced {int(age)} s ago'))
+        reason = self.engine.refusal_for(daemon)
+        if reason is not None:
+            return _without_send_stage(errors.error_report(reason))
+        if live is not None:
+            return _without_send_stage(errors.report_for_code(
+                'delivery.job_in_flight',
+                detail=f'delivery job {live.id} of this group has not ended'))
+        return None
+
+    def delivery(self, asker, delivery_id):
+        retry = self._hit('progress', asker, self.settings.progress_per_minute)
+        if retry is not None:
+            return self._limited('delivery', asker, retry,
+                                 'Too many requests about your print.',
+                                 f'{self.settings.progress_per_minute} requests for delivery '
+                                 f'job {delivery_id} from this user in the last minute, the '
+                                 'limit')
+        delivery = self._own(asker, delivery_id)
+        report = self._report(delivery)
+        self.log('delivery', status=200, group=asker.group, user_key=asker.user_key,
+                 delivery=delivery.id, state=report['state'], stage=report['stage'])
+        return Answer(200, {'progress': report})
+
+    def cancel(self, asker, delivery_id):
+        limited = self._changes_limited('cancel', asker)
+        if limited is not None:
+            return limited
+        delivery = self._own(asker, delivery_id)
+        answer = self._cancel_answer(asker, delivery, None)
+        if answer is not None:
+            return answer
+        facts = self.engine.facts(delivery.id) or {}
+        if facts.get('gate_passed'):
+            return self._cancel_answer(asker, delivery, 'too_late' if facts.get('start_sent')
+                                       else 'being_sent')
+        now = self.clock.now()
+
+        def change(record):
+            if record.get('start_allowed_at') is not None:
+                raise _Abort('too_late' if record.get('start_sent_at') else 'being_sent')
+            if record.get('cancel_asked_at') is not None:
+                return None
+            record['cancel_asked_at'] = rec.stamp(now)
+            return record
+
+        try:
+            self._update(delivery, change)
+        except _Abort as abort:
+            return self._cancel_answer(asker, delivery, abort.outcome)
+        outcome = self.engine.cancel(delivery.daemon, delivery.id)
+        self._settle([delivery.id])
+        return self._cancel_answer(asker, delivery, outcome)
+
+    def _cancel_answer(self, asker, delivery, outcome):
+        """The answer to a cancel for the engine's outcome; with None, the answer when the
+        delivery job has already ended or its cancel is already marked, else None."""
+        facts = self.engine.facts(delivery.id) or {}
+        if outcome is None or outcome == 'final':
+            if delivery.ended is not None or facts.get('final'):
+                if delivery.ended is None:
+                    self._settle([delivery.id])
+                ended = delivery.ended or self._ending(delivery, facts)
+                if ended == 'cancelled':
+                    return self._ok('cancel', asker, delivery, 200)
+                return self._refused('cancel', asker, 409, errors.report_for_code(
+                    'delivery.already_finished', detail=f'delivery job {delivery.id} has '
+                                                        f'ended {ended}'),
+                    delivery=delivery.id)
+            if facts.get('cancel_requested'):
+                return self._ok('cancel', asker, delivery, 202)
+            if outcome is None:
+                return None
+        if outcome == 'cancelled':
+            return self._ok('cancel', asker, delivery, 200)
+        if outcome == 'cancelling':
+            return self._ok('cancel', asker, delivery, 202)
+        if outcome == 'too_late':
+            return self._refused('cancel', asker, 409, errors.report_for_code(
+                'delivery.cancel_too_late', detail=f'the start command of delivery job '
+                                                   f'{delivery.id} was sent to the printer'),
+                delivery=delivery.id)
+        if outcome == 'being_sent':
+            return self._refused('cancel', asker, 409, errors.report_for_code(
+                'delivery.start_being_sent', detail=f'delivery job {delivery.id} passed the '
+                                                    'start gate; the daemon has not yet said '
+                                                    'the command went'),
+                delivery=delivery.id)
+        raise UnknownDelivery(delivery.id)
+
+    def _ok(self, call, asker, delivery, status):
+        report = self._report(delivery)
+        self.log(call, status=status, group=asker.group, user_key=asker.user_key,
+                 delivery=delivery.id, state=report['state'], stage=report['stage'])
+        return Answer(status, {'progress': report})
+
+    def stop_following(self, asker, delivery_id):
+        limited = self._changes_limited('stop_following', asker)
+        if limited is not None:
+            return limited
+        delivery = self._own(asker, delivery_id)
+        if delivery.ended is not None:
+            return self._stop_following_ended(asker, delivery)
+        delivery.stopped_by_sender = True
+        outcome = self.engine.stop_following(delivery.daemon, delivery.id)
+        if outcome != 'stopped':
+            delivery.stopped_by_sender = False
+        self._settle([delivery.id])
+        if outcome == 'stopped':
+            return self._ok('stop_following', asker, delivery, 200)
+        if outcome == 'final':
+            return self._stop_following_ended(asker, delivery)
+        code, detail = {
+            'fresh': ('delivery.still_reporting',
+                      f'delivery job {delivery.id} has fresh word from the printer'),
+            'not_shown': ('delivery.start_not_shown_yet',
+                          f'delivery job {delivery.id} has fresh word from the printer, '
+                          'which has not shown the print yet'),
+            'not_started': ('delivery.not_started',
+                            f'delivery job {delivery.id} has not passed the start gate'),
+        }.get(outcome, (None, None))
+        if code is None:
+            raise UnknownDelivery(delivery.id)
+        return self._refused('stop_following', asker, 409,
+                             errors.report_for_code(code, detail=detail),
+                             delivery=delivery.id)
+
+    def _stop_following_ended(self, asker, delivery):
+        if delivery.ended is None:
+            self._settle([delivery.id])
+        if delivery.ended == 'stopped_following':
+            return self._ok('stop_following', asker, delivery, 200)
+        return self._refused('stop_following', asker, 409, errors.report_for_code(
+            'delivery.already_finished', detail=f'delivery job {delivery.id} has ended '
+                                                f'{delivery.ended}'), delivery=delivery.id)
+
+    def mine(self, asker):
+        limited = self._status_limited('mine', asker)
+        if limited is not None:
+            return limited
+        own = [d for d in self._of_group(asker.group) if d.sender_key == asker.user_key]
+        live = self._live(asker.group)
+        if live is not None and live.sender_key != asker.user_key:
+            live = None
+        last = self._ended_within_keep(own, self.clock.now())
+        body = {'live': self._delivery_object(live) if live is not None else None,
+                'last_print': self._delivery_object(last) if last is not None else None}
+        self.log('mine', status=200, group=asker.group, user_key=asker.user_key,
+                 delivery=live.id if live is not None else None)
+        return Answer(200, body)
+
+    def subscribe(self, asker, delivery_id, listener):
+        delivery = self._own(asker, delivery_id)
+        subscription = Subscription(self, delivery.id, listener)
+        first = self._report(delivery)
+        subscription.first = first
+        subscription._last = first['sequence']
+        self.log('subscribe', status=200, group=asker.group, user_key=asker.user_key,
+                 delivery=delivery.id, sequence=first['sequence'])
+        if first['state'] in dl.FINAL:
+            subscription._closed = True
+            return subscription
+        with self._lock:
+            if self._stopped:
+                stopped = True
+            else:
+                stopped = False
+                self._subscriptions.setdefault(delivery.id, []).append(subscription)
+        if stopped:
+            subscription._give(None)
+            return subscription
+        # A report made between `first` and joining the list is handed over now.
+        facts = self.engine.facts(delivery.id)
+        if facts is not None and facts['sequence'] > first['sequence']:
+            self._settle([delivery.id])
+            if facts['final']:
+                try:
+                    report = dict(facts['report'], sliced_file_kept=self._kept(delivery))
+                except StoreUnavailable:
+                    report = None
+            else:
+                report = facts['report']
+            subscription._give(report)
+        return subscription
+
+    # -- what the front server asks for itself ----------------------------------------
+
+    def slice_use(self, group_id, slice_id):
+        same = [d for d in self._of_group(group_id) if d.record['slice'] == slice_id]
+        live = self._live(group_id)
+        ends = [rec.seconds_of(d.record['ended_at']) for d in same if d.record.get('ended_at')]
+        return SliceUse(live=live is not None and live.record['slice'] == slice_id,
+                        last_ended_at=max(ends) if ends else None)
+
+    def previous_key_daemons(self):
+        if self._keys.previous is None:
+            return []
+        fingerprint = rec.key_fingerprint(bytes(self._keys.previous))
+        found = []
+        for name in self.store.list(rec.PAIRED_PREFIX):
+            record, _marker = self._read(name, 'paired-printer record')
+            if record is not None and record.get('token_key') == fingerprint:
+                found.append({'group': record['group'], 'daemon': record['daemon'],
+                              'printer_name': record['printer_name']})
+        return found
+
+    # -- what the daemon's requests use (daemon_app.py) --------------------------------
+
+    @staticmethod
+    def download_path(delivery_id, download):
+        return f'/printer/download/{delivery_id}/{download}'
+
+    def _serializer(self, key):
+        return URLSafeSerializer(bytes(key), salt=TOKEN_SALT)
+
+    def issue_token(self, daemon, group_id):
+        return self._serializer(self._keys.current).dumps(
+            {'daemon': daemon, 'group': group_id})
+
+    def read_token(self, token):
+        """(daemon, group) for a token signed with either secret key, else None."""
+        if not isinstance(token, str) or not token:
+            return None
+        for key in (self._keys.current, self._keys.previous):
+            if key is None:
+                continue
+            try:
+                payload = self._serializer(key).loads(token)
+            except Exception:       # a bad signature or payload is just "no"
+                continue
+            if (isinstance(payload, dict) and daemon_key(payload.get('daemon'))
+                    and isinstance(payload.get('group'), str) and payload['group']):
+                return payload['daemon'], payload['group']
+        return None
+
+    def heard(self, daemon, agent, *, sync=False):
+        now = self.clock.now()
+        with self._lock:
+            heard = self._heard.setdefault(daemon, _Heard())
+            heard.any_at = now
+            heard.version = version_from_agent(agent)
+            if sync:
+                heard.last_sync = now
+
+    def paired_daemon(self, daemon, group_id):
+        """Is this daemon the one the group's paired-printer record names, with its token
+        collected?"""
+        group = self._group(group_id)
+        with self._lock:
+            paired = group.paired
+            return (paired is not None and paired.get('daemon') == daemon
+                    and paired.get('token_collected_at') is not None)
+
+    def offer(self, body, agent):
+        """A daemon offers its pairing code. Returns a token when a paired-printer record
+        names this daemon and holds the code's hash, else None."""
+        code = normalize_code(body.get('code'))
+        if code is None:
+            return None, None, None
+        daemon = daemon_key(body.get('daemon')) or daemon_id_for_code(code)
+        name = body.get('printer_name')
+        model = body.get('printer_model')
+        model = model.strip()[:MAX_PRINTER_TEXT] if isinstance(model, str) and model.strip() \
+            else None
+        name = name.strip()[:MAX_PRINTER_TEXT] if isinstance(name, str) and name.strip() \
+            else (f'Bambu Lab {model}'[:MAX_PRINTER_TEXT] if model else UNNAMED_PRINTER)
+        hashed = rec.code_hash(code)
+        now = self.clock.now()
+        with self._lock:
+            if hashed in self._used:
+                # A code is used once: offered again, it is not on offer.
+                return None, daemon, None
+            self._offers[daemon] = _Offer(hashed, name, model, now)
+        found = self._code_hashes().get(hashed)
+        if found is None or found[1] != daemon:
+            return None, daemon, None
+        group_id = found[0]
+        key = rec.key_fingerprint(bytes(self._keys.current))
+
+        def change(paired):
+            if paired.get('code_hash') != hashed or paired.get('daemon') != daemon:
+                raise _Abort('changed')
+            paired['code_hash'] = None
+            paired['token_collected_at'] = rec.stamp(now)
+            paired['token_key'] = key
+            return paired
+
+        try:
+            self._update_paired(group_id, change)
+        except _Abort:
+            return None, daemon, group_id
+        with self._lock:
+            self._offers.pop(daemon, None)
+            self._used.add(hashed)
+        # Heard from as the group's daemon from the offer that collects its token on; the
+        # offers before it are a stranger's (the printer object's `daemon` is null until
+        # then).
+        self.heard(daemon, agent)
+        return self.issue_token(daemon, group_id), daemon, group_id
+
+    def find_download(self, delivery_id):
+        """The delivery job a fetch names, reading its group's records when they are not
+        in memory (a fetch after a restart, before the daemon's next sync)."""
+        if not isinstance(delivery_id, str) or not DELIVERY_ID_RE.fullmatch(delivery_id):
+            return None
+        with self._lock:
+            delivery = self._deliveries.get(delivery_id)
+        if delivery is not None:
+            return delivery
+        for name in self.store.list(rec.DELIVERIES_PREFIX):
+            if name.endswith(f'/{delivery_id}.json'):
+                record, _marker = self._read(name, 'delivery job\'s record')
+                if record is not None and isinstance(record.get('group'), str):
+                    self._group(record['group'])
+                    with self._lock:
+                        return self._deliveries.get(delivery_id)
+        return None
+
+    def start_gate(self, daemon, delivery_id, instance):
+        """The start gate of the code as built, with its yes written to the delivery job's
+        record before it is answered: a store that fails the write raises
+        StoreUnavailable, and no yes is given. Of two front server processes at once, only
+        the one whose write holds the record's marker gives it."""
+        outcome, first = self.engine.peek_start(daemon, delivery_id, instance)
+        with self._lock:
+            delivery = self._deliveries.get(delivery_id)
+        if outcome == 'start' and first and delivery is not None:
+            now = self.clock.now()
+            name = instance[:64]
+
+            def change(record):
+                if record.get('cancel_asked_at') is not None:
+                    raise _Abort('cancelled')
+                if record.get('start_allowed_to') is not None:
+                    raise _Abort('start' if record['start_allowed_to'] == name
+                                 else 'refused')
+                record['start_allowed_at'] = rec.stamp(now)
+                record['start_allowed_to'] = name
+                return record
+
+            try:
+                self._update(delivery, change)
+            except _Abort as abort:
+                if abort.outcome != 'start':
+                    return abort.outcome
+        outcome = self.engine.grant_start(daemon, delivery_id, instance)
+        self._settle([delivery_id] if delivery is not None else ())
+        return outcome
+
+    def fetch_gone(self, delivery, error):
+        """The sliced file of a delivery job was gone at the daemon's fetch: the delivery
+        job fails unstarted with `delivery.download_failed`."""
+        self.engine.finish_job(
+            delivery.daemon, delivery.id, ok=False,
+            reason='the sliced file was gone when the daemon fetched it',
+            error_code='delivery.download_failed',
+            detail=f'the sliced file of slice {delivery.record["slice"]} is no longer kept: '
+                   f'{errors.exception_text(error)}')
+        self._settle([delivery.id])
+
+    @staticmethod
+    def same_download(delivery, download):
+        return isinstance(download, str) and hmac.compare_digest(
+            delivery.record['download'].encode(), download.encode())

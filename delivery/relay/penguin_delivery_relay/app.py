@@ -29,7 +29,7 @@ def create_app(*, secret_key, identify, find_sliced_file, clock=time.time, log=N
                       makes every daemon re-pair, and a daemon can only re-pair after the
                       caller has presented its code again.
     identify          `identify(request) -> Team | None`; see caller.py.
-    find_sliced_file  `find_sliced_file(token, team) -> SlicedFile | None`; see caller.py.
+    find_sliced_file  `find_sliced_file(token, team) -> CallerFile | None`; see caller.py.
     clock             Wall-clock seconds. Every age, deadline and rate-limit window of the
                       relay is measured on it.
     log               `log(text)` for the relay's log lines. None logs nothing.

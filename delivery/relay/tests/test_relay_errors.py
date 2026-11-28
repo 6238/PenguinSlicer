@@ -7,7 +7,7 @@ import io
 
 import pytest
 
-from penguin_delivery_relay import SlicedFile, Team
+from penguin_delivery_relay import CallerFile, Team
 from penguin_delivery_relay import errors
 from penguin_delivery_relay import routes
 
@@ -394,7 +394,7 @@ def test_the_guide_lists_exactly_the_codes_printer_delivery_can_report():
 def test_a_stream_send_refused_for_a_busy_printer_reports_busy(client, caller, relay):
     """The report does not depend on where the sliced file came from."""
     online(relay, running('x.gcode.3mf'))
-    caller.files['tok'] = SlicedFile(filename='s.gcode.3mf', stream=io.BytesIO(b'3mf'))
+    caller.files['tok'] = CallerFile(filename='s.gcode.3mf', stream=io.BytesIO(b'3mf'))
     report = client.post('/printer/jobs', json={'token': 'tok'}).get_json()['error_report']
     assert report['code'] == 'delivery.printer_busy'
 

@@ -30,11 +30,11 @@ QUEUED, RUNNING, DONE, FAILED, CANCELLED = 'queued', 'running', 'done', 'failed'
 FINAL = frozenset({DONE, FAILED, CANCELLED})
 
 STAGES = (
-    ('waiting_for_daemon', "Waiting for the daemon's computer"),
+    ('waiting_for_daemon', 'Waiting for the computer beside the printer'),
     ('waiting_for_printer', 'Waiting for the printer to answer'),
     ('waiting_for_earlier_print',
      'Waiting for the printer to show that no earlier print is about to start'),
-    ('downloading', "The daemon's computer is fetching the file"),
+    ('downloading', 'Fetching the file'),
     ('uploading', 'Sending the file to the printer'),
     ('starting', 'Starting the print'),
     ('start_not_shown', 'The printer has the file and has not shown the print yet'),
@@ -348,6 +348,10 @@ class Delivery:
             self._change(now, state=DONE, stage_fraction=1.0)
             return
         if state == 'error':
+            # The figures of the failed print are kept on its final report: the layer at
+            # which it stopped is what a user is told.
+            self.extras.update({key: value for key, value in extras.items()
+                                if value is not None})
             code = snapshot.get('error') or ''
             detail = (f"printer error {code or 'with no code'}; stage "
                       f"{snapshot.get('stage_code')!r}; {snapshot.get('percent')!r} percent")

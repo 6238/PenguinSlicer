@@ -4,7 +4,7 @@ import io
 
 import pytest
 
-from penguin_delivery_relay import SlicedFile, create_app, relay_of
+from penguin_delivery_relay import CallerFile, create_app, relay_of
 from penguin_delivery_relay.limits import PRUNE_ABOVE, Limit, RateLimiter
 from penguin_delivery_relay.sliced_files import SlicedFileStore
 
@@ -64,14 +64,14 @@ class TestSlicedFileStore:
         path = tmp_path / 'part.gcode.3mf'
         path.write_bytes(b'x')
         store = SlicedFileStore(str(tmp_path / 'spool'))
-        token = store.add('CODE', 'j1', SlicedFile(filename='part.gcode.3mf', path=str(path)))
+        token = store.add('CODE', 'j1', CallerFile(filename='part.gcode.3mf', path=str(path)))
         held = store.get(token)
         assert (held.path, held.owned, held.filename) == (str(path), False, 'part.gcode.3mf')
 
     def test_a_stream_is_copied_into_the_spool_and_deleted_on_discard(self, tmp_path):
         spool = tmp_path / 'spool'
         store = SlicedFileStore(str(spool))
-        token = store.add('CODE', 'j1', SlicedFile(filename='p', stream=io.BytesIO(b'abc')))
+        token = store.add('CODE', 'j1', CallerFile(filename='p', stream=io.BytesIO(b'abc')))
         held = store.get(token)
         assert held.owned is True
         assert open(held.path, 'rb').read() == b'abc'
@@ -88,14 +88,14 @@ class TestSlicedFileStore:
         spool = tmp_path / 'spool'
         store = SlicedFileStore(str(spool))
         with pytest.raises(OSError):
-            store.add('CODE', 'j1', SlicedFile(filename='p', stream=Broken()))
+            store.add('CODE', 'j1', CallerFile(filename='p', stream=Broken()))
         assert list(spool.iterdir()) == []
         assert len(store) == 0
 
     def test_prune_keeps_held_jobs_and_drops_the_rest(self, tmp_path):
         store = SlicedFileStore(str(tmp_path / 'spool'))
-        keep = store.add('A', 'j1', SlicedFile(filename='p', stream=io.BytesIO(b'1')))
-        drop = store.add('B', 'j2', SlicedFile(filename='p', stream=io.BytesIO(b'2')))
+        keep = store.add('A', 'j1', CallerFile(filename='p', stream=io.BytesIO(b'1')))
+        drop = store.add('B', 'j2', CallerFile(filename='p', stream=io.BytesIO(b'2')))
         store.confirm(keep)
         store.confirm(drop)
         dropped_path = store.get(drop).path
@@ -108,7 +108,7 @@ class TestSlicedFileStore:
         """A send holds the file before it claims the job; another request's housekeeping
         in between must not take it."""
         store = SlicedFileStore(str(tmp_path / 'spool'))
-        token = store.add('A', 'j1', SlicedFile(filename='p', stream=io.BytesIO(b'1')))
+        token = store.add('A', 'j1', CallerFile(filename='p', stream=io.BytesIO(b'1')))
         store.prune(lambda code, job_id: False)
         assert store.get(token) is not None
         store.confirm(token)
@@ -118,14 +118,14 @@ class TestSlicedFileStore:
 
     def test_a_discard_ends_the_wait_too(self, tmp_path):
         store = SlicedFileStore(str(tmp_path / 'spool'))
-        token = store.add('A', 'j1', SlicedFile(filename='p', stream=io.BytesIO(b'1')))
+        token = store.add('A', 'j1', CallerFile(filename='p', stream=io.BytesIO(b'1')))
         store.discard(token)
         assert store.get(token) is None
         assert store._awaiting_claim == set()
 
     def test_deleting_a_copy_that_is_already_gone_is_harmless(self, tmp_path):
         store = SlicedFileStore(str(tmp_path / 'spool'))
-        token = store.add('A', 'j1', SlicedFile(filename='p', stream=io.BytesIO(b'1')))
+        token = store.add('A', 'j1', CallerFile(filename='p', stream=io.BytesIO(b'1')))
         (tmp_path / 'spool' / store.get(token).path.rsplit('/', 1)[1]).unlink()
         store.discard(token)
         assert store.get(token) is None
@@ -136,7 +136,7 @@ class TestSlicedFileStore:
         import tempfile
         monkeypatch.setattr(tempfile, 'tempdir', None)
         store = SlicedFileStore()
-        token = store.add('A', 'j1', SlicedFile(filename='p', stream=io.BytesIO(b'1')))
+        token = store.add('A', 'j1', CallerFile(filename='p', stream=io.BytesIO(b'1')))
         assert store.get(token).path.startswith(str(tmp_path))
         store.discard(token)
 
@@ -144,9 +144,9 @@ class TestSlicedFileStore:
 class TestSlicedFile:
     def test_exactly_one_source(self):
         with pytest.raises(ValueError):
-            SlicedFile(filename='p')
+            CallerFile(filename='p')
         with pytest.raises(ValueError):
-            SlicedFile(filename='p', path='/x', stream=io.BytesIO())
+            CallerFile(filename='p', path='/x', stream=io.BytesIO())
 
 
 class TestCreateApp:

@@ -53,6 +53,17 @@ class RateLimiter:
             window[2] += 1
             return None
 
+    def blocked(self, name, key, limit):
+        """Without counting: None when one more request would be allowed, else the seconds
+        until the window closes. For a limit counted only on some answers (wrong pairing
+        codes), checked before the answer is known."""
+        now = self._clock()
+        with self._lock:
+            window = self._windows.get((name, key))
+            if window is None or now - window[0] >= window[1] or window[2] < limit.count:
+                return None
+            return max(0.0, window[0] + window[1] - now)
+
     def _prune(self, now):
         for k in [k for k, w in self._windows.items() if now - w[0] >= w[1]]:
             del self._windows[k]

@@ -20,7 +20,7 @@ import time
 
 from werkzeug.serving import make_server
 
-from penguin_delivery_relay import SlicedFile, Team, create_app
+from penguin_delivery_relay import CallerFile, Team, create_app
 
 from together.__main__ import SAMPLE, SEND_TOKEN, QuietRequestHandler
 
@@ -28,7 +28,7 @@ from together.__main__ import SAMPLE, SEND_TOKEN, QuietRequestHandler
 def build(code, sliced_path, *, out=sys.stdout, clock=time.time):
     """The relay app and its log; `clock` is the relay's wall clock (a test's fake)."""
     team = Team(pairing_code=code, team_number=None, user='by-hand')
-    sliced = SlicedFile(filename=os.path.basename(sliced_path), path=sliced_path)
+    sliced = CallerFile(filename=os.path.basename(sliced_path), path=sliced_path)
 
     def log(*parts):
         print(f"{time.strftime('%H:%M:%S')}  {' '.join(str(p) for p in parts)}", file=out,

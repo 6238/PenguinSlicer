@@ -132,6 +132,17 @@ CODES = {
         'the printer service did not let it start.',
         'Ask a mentor to update the daemon\'s computer\'s software to the current version.',
         False, 'starting'),
+    # -- the page's printer requests through the contract's Relay (service.py) ---------
+    'delivery.pairing_code_unknown': Code(
+        'No computer beside a printer is showing that code right now.',
+        'Check the code and try again in a moment.', True),
+    'delivery.already_paired': Code(
+        'This group already has a printer paired[, {name}].',
+        'Unpair[ {name}| it] in the printer details first, then type the new code.', False),
+    'delivery.unpair_while_printing': Code(
+        '[{name}|The printer] is printing a plate that PenguinSlicer is following, so it '
+        'cannot be unpaired now.',
+        'Unpair it when the print has ended.', True),
     'delivery.request_too_large': Code(
         'The request was too large for the printer service.',
         'Tell a mentor: the daemon\'s computer or the page sent far more than it '
@@ -385,7 +396,7 @@ def report_for_code(code, *, detail='', **fields):
     report = {
         'code': code,
         'message': fill(definition.message, values),
-        'remedy': definition.remedy,
+        'remedy': fill(definition.remedy, values),
         'retryable': definition.retryable,
         # Cut before the redaction runs, so a huge text costs nothing; cut again after.
         'detail': capped(redact(detail[:MAX_DETAIL_CHARS * 2])),

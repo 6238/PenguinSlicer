@@ -1,0 +1,377 @@
+"""Stand-ins for what the front server supplies the contract's Relay (contracts/relay-caller.md,
+"What the front server supplies"): a store in memory that can be made to fail, sliced files
+in memory, a clock the test moves, and a list as the log. Plus a bench that drives a relay
+through its calls and its daemon routes, and the check that an answer has the shape of the
+page's example file.
+
+Nothing here touches a socket, a file outside pytest's tmp_path, or the real clock.
+"""
+
+import hashlib
+import json
+import os
+import threading
+from datetime import datetime, timezone
+
+from penguin_delivery_relay import (Asker, ConditionFailed, NotFound, Relay, RelaySettings,
+                                    SecretKeys, SlicedFile, SlicedFileGone, StoreUnavailable)
+from penguin_delivery_relay.store import check_name, marker_of
+
+EXAMPLES = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', '..', '..',
+                                         'contracts', 'examples'))
+
+#: The ids of the examples' story: the group 6238 (Popcorn Penguins), its printer Shop H2S,
+#: Alex Chen and Sam Rivera.
+GROUP = '61a9c0d2e4b7f80012345678'
+OTHER_GROUP = '72b0d1e3f5c8a90123456789'
+#: The examples' daemon id, `d3f8a61c09b27e45`, has fifteen hexadecimal digits where the
+#: contract says sixteen; the contract wins, so the tests use it with one more digit.
+EXAMPLES_DAEMON = 'd3f8a61c09b27e45'
+DAEMON = 'd3f8a61c09b27e450'
+OTHER_DAEMON = 'd0000000000000a1'
+ALEX = Asker('5f0c2a9e1b7d4c3a8e6f1234', 'Alex Chen', GROUP)
+SAM = Asker('6a1d3b0f2c8e5d4b9f7a2345', 'Sam Rivera', GROUP)
+ALEX_ELSEWHERE = Asker(ALEX.user_key, ALEX.user_name, OTHER_GROUP)
+CODE = 'B6MQDN77'
+KEY = b'k' * 32
+OLD_KEY = b'o' * 32
+AGENT = {'User-Agent': 'penguincam-printer/1.1.0'}
+#: 2026-11-28T18:12:30Z, the moment of the examples' send.
+START = datetime(2026, 11, 28, 18, 12, 30, tzinfo=timezone.utc).timestamp()
+
+IDLE = {'state': 'idle', 'file': '', 'percent': None, 'remaining_min': None,
+        'layer': 0, 'layers': 0, 'error': None,
+        'printer': {'model': 'H2S', 'name': 'Shop H2S', 'serial': '01P00A'}}
+
+
+def example(name):
+    with open(os.path.join(EXAMPLES, name), encoding='utf-8') as handle:
+        return json.load(handle)
+
+
+def running(file, percent=38, *, layer=76, layers=200, remaining=33, stage='printing'):
+    return dict(IDLE, state='running', file=file, job_name=file, percent=percent,
+                remaining_min=remaining, layer=layer, layers=layers, stage=stage,
+                stage_label='Printing')
+
+
+def sliced_file(slice_id='5e2b8c19', *, user=ALEX, name='Gusset_Plate-20261128-1205.gcode.3mf',
+                data=b'sliced file bytes', description='8 instances of Gusset Plate'):
+    return SlicedFile(slice=slice_id, user_key=user.user_key, file=name,
+                      size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
+                      description=description)
+
+
+def same_shape(actual, expected, where='answer'):
+    """The same keys at every level, and the same kind of value wherever both are not null
+    (a number for a number). Raises AssertionError naming the first difference."""
+    if isinstance(expected, dict):
+        assert isinstance(actual, dict), f'{where}: {actual!r:.80} is not an object'
+        assert set(actual) == set(expected), (
+            f'{where}: keys differ: missing {sorted(set(expected) - set(actual))}, '
+            f'extra {sorted(set(actual) - set(expected))}')
+        for key in expected:
+            same_shape(actual[key], expected[key], f'{where}.{key}')
+        return
+    if actual is None or expected is None:
+        return
+    if isinstance(expected, bool) or isinstance(actual, bool):
+        assert isinstance(actual, bool) and isinstance(expected, bool), \
+            f'{where}: {actual!r} against {expected!r}'
+        return
+    if isinstance(expected, (int, float)):
+        assert isinstance(actual, (int, float)), f'{where}: {actual!r} is not a number'
+        return
+    assert type(actual) is type(expected), f'{where}: {actual!r:.60} against {expected!r:.60}'
+
+
+class Clock:
+    """The front server's clock, moved by the test: `now()`, `sleep(seconds, stop)` and
+    `wake()`. A sleeper waits for the test to move the clock past its deadline, or for its
+    stop event; the real wait has a ceiling that fails the test when it is reached."""
+
+    CEILING_S = 10.0
+
+    def __init__(self, now=START):
+        self._now = now
+        self._changed = threading.Condition()
+        self.sleepers = 0
+        self.calls = 0
+
+    def now(self):
+        return self._now
+
+    def advance(self, seconds):
+        with self._changed:
+            self._now += seconds
+            self._changed.notify_all()
+
+    def wake(self):
+        with self._changed:
+            self._changed.notify_all()
+
+    def round(self, seconds):
+        """Move the clock and wait until a sleeper has slept again: one round of a loop
+        that sleeps on this clock has run."""
+        with self._changed:
+            calls = self.calls
+            self._now += seconds
+            self._changed.notify_all()
+            if not self._changed.wait_for(lambda: self.calls > calls, self.CEILING_S):
+                raise AssertionError('no sleeper slept again after the clock moved')
+
+    def sleep(self, seconds, stop):
+        with self._changed:
+            deadline = self._now + seconds
+            self.calls += 1
+            self.sleepers += 1
+            self._changed.notify_all()
+            try:
+                if not self._changed.wait_for(
+                        lambda: stop.is_set() or self._now >= deadline, self.CEILING_S):
+                    raise AssertionError('a sleeper on the fake clock reached its ceiling')
+            finally:
+                self.sleepers -= 1
+                self._changed.notify_all()
+            return stop.is_set()
+
+    def wait_for_sleepers(self, count):
+        with self._changed:
+            if not self._changed.wait_for(lambda: self.sleepers >= count, self.CEILING_S):
+                raise AssertionError(f'{count} sleepers never came')
+
+
+class MemoryStore:
+    """A store in memory that meets the contract's table. `failing` makes every method
+    raise StoreUnavailable; `fail_writes` only `put` and `delete`."""
+
+    def __init__(self):
+        self.records = {}
+        self.failing = False
+        self.fail_writes = False
+        self.writes = []
+        self._lock = threading.Lock()
+
+    def _check(self, write=False):
+        if self.failing or (write and self.fail_writes):
+            raise StoreUnavailable('the fake store is failing')
+
+    def get(self, name):
+        check_name(name)
+        self._check()
+        with self._lock:
+            if name not in self.records:
+                raise NotFound(name)
+            data = self.records[name]
+        return data, marker_of(data)
+
+    def put(self, name, data, *, if_marker=None, if_absent=False):
+        check_name(name)
+        self._check(write=True)
+        data = bytes(data)
+        with self._lock:
+            current = self.records.get(name)
+            if if_absent and current is not None:
+                raise ConditionFailed(name)
+            if if_marker is not None and (current is None or marker_of(current) != if_marker):
+                raise ConditionFailed(name)
+            self.records[name] = data
+            self.writes.append(name)
+        return marker_of(data)
+
+    def delete(self, name):
+        check_name(name)
+        self._check(write=True)
+        with self._lock:
+            self.records.pop(name, None)
+
+    def list(self, prefix):
+        self._check()
+        with self._lock:
+            return sorted(n for n in self.records if n.startswith(prefix))
+
+    def json(self, name):
+        return json.loads(self.records[name])
+
+
+class Reader:
+    def __init__(self, data):
+        self.data = data
+        self.size_bytes = len(data)
+        self.closed = False
+
+    def chunks(self):
+        for start in range(0, len(self.data), 4):
+            yield self.data[start:start + 4]
+
+    def close(self):
+        self.closed = True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+class SlicedFiles:
+    """The caller's sliced files: `files[(user_key, slice)] = bytes`; each slice ended at
+    `slice_ended[slice]` (START by default); kept two hours after the later of its slice's
+    end and its last print's end, never while a print of it is live."""
+
+    KEEP_S = 7200
+
+    def __init__(self, clock):
+        self.clock = clock
+        self.files = {}
+        self.slice_ended = {}
+        self.gone = set()
+        self.failing = False
+        self.opened = []
+        self.expiry_calls = []
+
+    def add(self, sliced, data=b'sliced file bytes'):
+        self.files[(sliced.user_key, sliced.slice)] = data
+
+    def open(self, user_key, slice_id):
+        if self.failing:
+            raise StoreUnavailable('the fake sliced files are failing')
+        if slice_id in self.gone or (user_key, slice_id) not in self.files:
+            raise SlicedFileGone(slice_id)
+        reader = Reader(self.files[(user_key, slice_id)])
+        self.opened.append(reader)
+        return reader
+
+    def expiry(self, user_key, slice_id, *, print_live, last_print_ended_at):
+        self.expiry_calls.append((user_key, slice_id, print_live, last_print_ended_at))
+        if self.failing:
+            raise StoreUnavailable('the fake sliced files are failing')
+        if print_live:
+            return {'slice': slice_id, 'expires_at': None, 'expires_in_s': None}
+        base = max(self.slice_ended.get(slice_id, START), last_print_ended_at or 0)
+        due = base + self.KEEP_S
+        now = self.clock.now()
+        if due <= now:
+            return None
+        stamp = datetime.fromtimestamp(int(due), tz=timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        return {'slice': slice_id, 'expires_at': stamp, 'expires_in_s': int(due - now)}
+
+
+class Log(list):
+    def __call__(self, component, event, fields):
+        self.append((component, event, dict(fields)))
+
+    def events(self, event):
+        return [fields for _component, name, fields in self if name == event]
+
+
+class Bench:
+    """One relay on fakes, and its daemon driven through `daemon_app`."""
+
+    def __init__(self, *, store=None, clock=None, files=None, keys=None, settings=None,
+                 start=True):
+        self.clock = clock or Clock()
+        self.store = store if store is not None else MemoryStore()
+        self.files = files or SlicedFiles(self.clock)
+        self.log = Log()
+        self.keys = keys or SecretKeys(current=KEY)
+        self.relay = Relay(store=self.store, sliced_files=self.files, clock=self.clock,
+                           log=self.log, secret_keys=self.keys,
+                           settings=settings or RelaySettings(dev=True))
+        self.client = self.relay.daemon_app.test_client()
+        self.token = None
+        self.instance = 'shop-pc-4182-1732816300'
+        if start:
+            # The relay's start without its thread: `tick` is called by the tests.
+            self.relay._started_at = self.clock.now()
+
+    def restarted(self):
+        """A new relay on the same store, clock and sliced files: a restart of the front
+        server."""
+        bench = Bench(store=self.store, clock=self.clock, files=self.files, keys=self.keys)
+        bench.token = self.token
+        return bench
+
+    # -- the daemon --------------------------------------------------------------------
+
+    def offer(self, code=CODE, daemon=DAEMON, name='Shop H2S', model='H2S'):
+        body = {'code': code}
+        if daemon is not None:
+            body['daemon'] = daemon
+        if name is not None:
+            body['printer_name'] = name
+        if model is not None:
+            body['printer_model'] = model
+        answer = self.client.post('/printer/daemon/pair', json=body, headers=AGENT)
+        if answer.status_code == 200:
+            self.token = answer.get_json()['token']
+        return answer
+
+    def headers(self, token=None):
+        return dict(AGENT, Authorization=f'Bearer {token or self.token}')
+
+    def sync(self, snapshot=IDLE, progress=None, token=None):
+        body = dict(snapshot)
+        if progress is not None:
+            body['job_progress'] = progress
+        return self.client.post('/printer/daemon/sync', json=body,
+                                headers=self.headers(token))
+
+    def start(self, job, instance=None):
+        return self.client.post(f'/printer/daemon/jobs/{job}/start',
+                                json={'instance': instance or self.instance},
+                                headers=self.headers())
+
+    def ack(self, job, ok=True, **body):
+        return self.client.post(f'/printer/daemon/jobs/{job}/ack', json=dict(body, ok=ok),
+                                headers=self.headers())
+
+    def fetch(self, path):
+        return self.client.get(path)
+
+    # -- the steps of a whole delivery ---------------------------------------------------
+
+    def paired(self, asker=ALEX):
+        """The group paired, its token collected and the daemon synced idle."""
+        assert self.offer().status_code == 404
+        assert self.relay.pair(asker, 'b6mq dn77').status == 201
+        assert self.offer().status_code == 200
+        assert self.sync().status_code == 200
+        return self
+
+    def send(self, asker=ALEX, sliced=None):
+        sliced = sliced or sliced_file(user=asker)
+        self.files.add(sliced)
+        answer = self.relay.send(asker, sliced)
+        assert answer.status == 202, answer
+        return answer.body['delivery']['id']
+
+    def collected(self, asker=ALEX, sliced=None):
+        job = self.send(asker, sliced)
+        assert self.sync().get_json()['job']['id'] == job
+        return job
+
+    def uploading(self, job, sent=3145728, total=9437184):
+        return self.sync(progress={'id': job, 'stage': 'uploading', 'bytes_sent': sent,
+                                   'bytes_total': total})
+
+    def printing(self, asker=ALEX, sliced=None, percent=38):
+        job = self.collected(asker, sliced)
+        self.uploading(job)
+        assert self.start(job).get_json()['start'] is True
+        assert self.ack(job).status_code == 200
+        file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
+        assert self.sync(running(file, percent)).status_code == 200
+        return job
+
+    def finish(self, job, *, layers=48):
+        file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
+        snapshot = dict(running(file, 100, layer=layers, layers=layers, remaining=0),
+                        state='finished')
+        assert self.sync(snapshot).status_code == 200
+
+    def record(self, job, group=GROUP):
+        return self.store.json(f'printer/deliveries/{group}/{job}.json')
+
+    def paired_record(self, group=GROUP):
+        return self.store.json(f'printer/paired/{group}.json')

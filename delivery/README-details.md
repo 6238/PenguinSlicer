@@ -2239,6 +2239,9 @@ it on purpose.
 | `delivery.still_reporting` | Stop-following while the printer still reports the print (it is running, or waiting for a person): only the printer can stop it | no |
 | `delivery.start_not_shown_yet` | Stop-following past the gate while the printer answers but has not shown the print yet: the daemon is still watching for it | no |
 | `delivery.not_started` | Stop-following before the start gate (`action`: `cancel`) | no |
+| `delivery.pairing_code_unknown` | `pair`: a typed code that no daemon offers now, of another group's record, already used, mistyped or not a code; the same answer for each (`404`) | yes |
+| `delivery.already_paired` | `pair`: a code typed for a group that already has a paired-printer record, naming its printer (`409`) | no |
+| `delivery.unpair_while_printing` | `unpair` while a delivery job of the group has not ended, naming the printer (`409`) | yes |
 | `delivery.request_too_large` | A request body over 65,536 bytes, from a daemon or a caller | no |
 | `delivery.job_not_picked_up` | Not collected within 3 min (`JOB_PENDING_TIMEOUT_SECONDS`) | yes |
 | `delivery.job_not_confirmed` | Collected, but the start gate was not asked within 15 min (`JOB_HANDED_OUT_TIMEOUT_SECONDS`); the gate is then shut, so it never started | yes |

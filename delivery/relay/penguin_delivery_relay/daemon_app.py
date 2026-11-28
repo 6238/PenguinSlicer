@@ -1,0 +1,282 @@
+"""The daemon's requests to the contract's Relay: `relay.daemon_app`, a WSGI application the
+front server hands every path under `/printer/` (contracts/relay-caller.md, "The daemon's
+requests").
+
+The routes and their bodies are the code as built's, kept so that an installed daemon goes
+on working, with the daemon id and the group in the token in place of the pairing code:
+
+- `POST /printer/daemon/pair` `{"code", "daemon"?, "printer_name"?, "printer_model"?}`: the
+  offer of a pairing code; `200 {"token"}` once a user has typed the code, else
+  `404 {"error": "not paired"}`, the same answer for every other case;
+- `POST /printer/daemon/sync`, `POST /printer/daemon/jobs/<id>/ack`,
+  `POST /printer/daemon/jobs/<id>/start`, `GET /printer/daemon/ping`, each with
+  `Authorization: Bearer <token>`: `401 {"error": "repair"}` for a token that does not
+  verify, `403 {"error": "unpaired"}` for one whose group no longer names this daemon;
+- `GET /printer/download/<delivery>/<download>`: the sliced file of a delivery job that has
+  not ended, read through the caller's sliced files; the unguessable `<download>` is its
+  whole authority.
+
+Every answer is JSON but the file; an exception that escapes is the relay's own `500`
+with an error report. A store that fails is `503 {"error": "store unavailable"}`, which the
+daemon tries again after its wait.
+"""
+
+import math
+
+from flask import Flask, Response, jsonify, request
+from werkzeug.exceptions import HTTPException
+
+from .contract import SlicedFileGone, StoreUnavailable
+from .errors import MAX_DETAIL_CHARS, error_report, exception_text, reason_text, report_for_code
+from .limits import Limit
+from .relay import bounded_snapshot
+
+#: The largest request body the relay reads (as built).
+MAX_REQUEST_BYTES = 64 * 1024
+#: The most characters of a failure code a daemon's acknowledgement may carry.
+MAX_CODE_CHARS = 80
+
+
+def wire_job(job):
+    """The job as the daemon receives it (as built)."""
+    if not job:
+        return None
+    wired = {'id': job['id'], 'download_path': job['download_path'],
+             'filename': job['filename'], 'created_at': job['created_at'],
+             'size': job.get('size'), 'sha256': job.get('sha256'),
+             'cancel': bool(job.get('cancel_requested')),
+             'start_granted': job.get('start_granted_to') is not None}
+    for key in ('start_granted_age_s', 'previous_start'):
+        if job.get(key) is not None:
+            wired[key] = job[key]
+    return wired
+
+
+def make_daemon_app(relay):
+    app = Flask(__name__)
+    app.config['MAX_CONTENT_LENGTH'] = MAX_REQUEST_BYTES
+    settings = relay.settings
+
+    def line(route, status, **fields):
+        relay.log('daemon_request', route=route, status=status, **fields)
+
+    def limited(name, key, count):
+        retry = relay.limiter.hit(name, key, Limit(count, 60.0))
+        if retry is None:
+            return None
+        response = jsonify({'error': f'Too Many Requests: {count} per 1 minute'})
+        response.status_code = 429
+        response.headers['Retry-After'] = str(max(1, math.ceil(retry)))
+        return response
+
+    def address():
+        return request.remote_addr or 'unknown'
+
+    def https_refused():
+        if request.is_secure or settings.dev:
+            return None
+        return jsonify({'error': 'HTTPS required'}), 403
+
+    def json_object():
+        body = request.get_json(silent=True)
+        return body if isinstance(body, dict) else {}
+
+    def bearer():
+        header = request.headers.get('Authorization', '')
+        return header[len('Bearer '):].strip() if header.startswith('Bearer ') else None
+
+    def unavailable(route, error, **fields):
+        line(route, 503, error=str(error), **fields)
+        return jsonify({'error': 'store unavailable'}), 503
+
+    def gate(route, name, count):
+        """(daemon, group, refusal) for a route with a token."""
+        identity = relay.read_token(bearer())
+        daemon, group = identity if identity else (None, None)
+        refusal = limited(name, f'daemon:{daemon}' if daemon else f'address:{address()}',
+                          count)
+        if refusal is not None:
+            line(route, 429, daemon=daemon, group=group, code='rate_limited')
+            return daemon, group, refusal
+        refusal = https_refused()
+        if refusal is not None:
+            line(route, 403, daemon=daemon, group=group, code='https_required')
+            return daemon, group, refusal
+        if identity is None:
+            line(route, 401, code='token_invalid')
+            return None, None, (jsonify({'error': 'repair'}), 401)
+        try:
+            paired = relay.paired_daemon(daemon, group)
+        except StoreUnavailable as error:
+            return daemon, group, unavailable(route, error, daemon=daemon, group=group)
+        if not paired:
+            line(route, 403, daemon=daemon, group=group, code='unpaired')
+            return daemon, group, (jsonify({'error': 'unpaired'}), 403)
+        relay.heard(daemon, request.headers.get('User-Agent'), sync=route == 'sync')
+        return daemon, group, None
+
+    @app.before_request
+    def refuse_a_large_body():
+        """A body over the limit is refused before anything else is looked at."""
+        if (request.content_length or 0) > MAX_REQUEST_BYTES:
+            return too_large(None)
+        return None
+
+    @app.errorhandler(413)
+    def too_large(_error):
+        line('too_large', 413, path=request.path, bytes=request.content_length)
+        report = report_for_code('delivery.request_too_large',
+                                 detail=f'{request.content_length} bytes; at most '
+                                        f'{MAX_REQUEST_BYTES} are read')
+        return jsonify({'error': 'request too large', 'error_report': report}), 413
+
+    @app.errorhandler(Exception)
+    def unexpected(error):
+        if isinstance(error, HTTPException):
+            return jsonify({'error': error.name.lower()}), error.code
+        text = f'The printer service failed: {exception_text(error)}'
+        relay.log('daemon_request_failed', path=request.path,
+                  error=exception_text(error))
+        return jsonify({'error': text, 'error_report': error_report(text)}), 500
+
+    @app.route('/printer/daemon/pair', methods=['POST'])
+    def pair():
+        refusal = (limited('offer', 'relay', settings.offers_per_minute)
+                   or limited('offer_address', f'address:{address()}',
+                              settings.offers_per_address_per_minute))
+        if refusal is not None:
+            line('pair', 429, code='rate_limited')
+            return refusal
+        refusal = https_refused()
+        if refusal is not None:
+            line('pair', 403, code='https_required')
+            return refusal
+        try:
+            token, daemon, group = relay.offer(json_object(),
+                                               request.headers.get('User-Agent'))
+        except StoreUnavailable as error:
+            return unavailable('pair', error)
+        if token is None:
+            # The same body whatever was wrong, so that a guesser learns nothing.
+            line('pair', 404, daemon=daemon, code='not_paired')
+            return jsonify({'error': 'not paired'}), 404
+        line('pair', 200, daemon=daemon, group=group)
+        relay.log('token_collected', daemon=daemon, group=group)
+        return jsonify({'token': token})
+
+    @app.route('/printer/daemon/sync', methods=['POST'])
+    def sync():
+        daemon, group, refusal = gate('sync', 'sync', settings.syncs_per_minute)
+        if refusal is not None:
+            return refusal
+        body = dict(json_object())
+        progress = body.pop('job_progress', None)
+        progress = progress if isinstance(progress, dict) else None
+        relay.engine.note_daemon(daemon)
+        job = relay.engine.store_status(daemon, body, progress)
+        relay._settle()
+        kept = bounded_snapshot(body) or {}
+        line('sync', 200, daemon=daemon, group=group, state=kept.get('state'),
+             delivery=(job or {}).get('id'), stage=(progress or {}).get('stage'))
+        return jsonify({'job': wire_job(job)})
+
+    @app.route('/printer/daemon/jobs/<job_id>/ack', methods=['POST'])
+    def ack(job_id):
+        daemon, group, refusal = gate('ack', 'daemon', settings.daemon_requests_per_minute)
+        if refusal is not None:
+            return refusal
+        relay.engine.note_daemon(daemon)
+        body = json_object()
+        ok = bool(body.get('ok'))
+        reason = reason_text(body.get('error'))
+        code = body.get('code')[:MAX_CODE_CHARS] if isinstance(body.get('code'), str) \
+            else None
+        detail = reason_text(body.get('detail'), MAX_DETAIL_CHARS)
+        found, _team = relay.engine.finish_job(daemon, job_id, ok=ok, reason=reason,
+                                               error_code=code, detail=detail,
+                                               fields=body.get('fields'))
+        relay._settle()
+        if not found:
+            line('ack', 404, daemon=daemon, group=group, delivery=job_id[:16], ok=ok,
+                 code_reported=code)
+            return jsonify({'error': 'unknown job'}), 404
+        line('ack', 200, daemon=daemon, group=group, delivery=job_id, ok=ok,
+             code_reported=code)
+        return jsonify({'ok': True})
+
+    @app.route('/printer/daemon/jobs/<job_id>/start', methods=['POST'])
+    def start(job_id):
+        """The start gate: the yes is written to the delivery job's record first."""
+        daemon, group, refusal = gate('start', 'daemon', settings.daemon_requests_per_minute)
+        if refusal is not None:
+            return refusal
+        relay.engine.note_daemon(daemon)
+        instance = json_object().get('instance')
+        instance = instance if isinstance(instance, str) else ''
+        try:
+            outcome = relay.start_gate(daemon, job_id, instance)
+        except StoreUnavailable as error:
+            return unavailable('start', error, daemon=daemon, group=group, delivery=job_id)
+        status = {'unknown': 404, 'no_instance': 400}.get(outcome, 200)
+        line('start', status, daemon=daemon, group=group, delivery=job_id[:16],
+             outcome=outcome)
+        if outcome == 'unknown':
+            return jsonify({'error': 'unknown job'}), 404
+        if outcome == 'no_instance':
+            return jsonify({'error': 'the start gate needs the daemon process to name '
+                                     'itself',
+                            'error_report': report_for_code(
+                                'delivery.start_without_instance',
+                                detail=f'instance {instance!r:.80}')}), 400
+        return jsonify({'start': outcome == 'start', 'outcome': outcome})
+
+    @app.route('/printer/daemon/ping')
+    def ping():
+        daemon, group, refusal = gate('ping', 'daemon', settings.daemon_requests_per_minute)
+        if refusal is not None:
+            return refusal
+        line('ping', 200, daemon=daemon, group=group)
+        return jsonify(relay.engine.ping(daemon))
+
+    @app.route('/printer/download/<delivery_id>/<download>')
+    def fetch(delivery_id, download):
+        refusal = limited('download', f'address:{address()}',
+                          settings.downloads_per_address_per_minute)
+        if refusal is not None:
+            line('download', 429, code='rate_limited')
+            return refusal
+        try:
+            delivery = relay.find_download(delivery_id)
+        except StoreUnavailable as error:
+            return unavailable('download', error)
+        if (delivery is None or not relay.same_download(delivery, download)
+                or delivery.ended is not None):
+            line('download', 404, code='file_unknown')
+            return jsonify({'error': 'File not found or expired'}), 404
+        record = delivery.record
+        try:
+            reader = relay.sliced_files.open(delivery.sender_key, record['slice'])
+        except SlicedFileGone as error:
+            relay.fetch_gone(delivery, error)
+            line('download', 404, daemon=delivery.daemon, group=delivery.group,
+                 delivery=delivery.id, slice=record['slice'], code='sliced_file_gone')
+            return jsonify({'error': 'File not found or expired'}), 404
+        except StoreUnavailable as error:
+            return unavailable('download', error, delivery=delivery.id)
+        line('download', 200, daemon=delivery.daemon, group=delivery.group,
+             delivery=delivery.id, slice=record['slice'], size_bytes=reader.size_bytes)
+
+        def pieces():
+            try:
+                for piece in reader.chunks():
+                    yield piece
+            finally:
+                reader.close()
+
+        response = Response(pieces(), mimetype='application/octet-stream',
+                            direct_passthrough=True)
+        response.headers['Content-Length'] = str(reader.size_bytes)
+        response.headers['Content-Disposition'] = f'attachment; filename="{record["file"]}"'
+        return response
+
+    return app

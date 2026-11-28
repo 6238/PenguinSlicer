@@ -6,7 +6,7 @@ who owns a send token. It hands `find_sliced_file` the team that `identify` answ
 the request and trusts the answer, so these tests pin exactly which team it hands over."""
 import io
 
-from penguin_delivery_relay import SlicedFile, Team, relay_of
+from penguin_delivery_relay import CallerFile, Team, relay_of
 from penguin_delivery_relay import relay as relay_module
 
 from relay_fakes import IDLE, SECRET, FakeClock, make_app, running
@@ -29,7 +29,7 @@ class TwoTeams:
         self.clock = FakeClock()
         self.teams = {'a': Team(pairing_code=A, team_number=1111, user='a@example.com'),
                       'b': Team(pairing_code=B, team_number=2222, user='b@example.com')}
-        self.files = {}                 # token -> (owning team key, SlicedFile)
+        self.files = {}                 # token -> (owning team key, CallerFile)
         self.asked = []
         self.logged = []
         self.events = []
@@ -59,7 +59,7 @@ class TwoTeams:
         self.events.append((kind, fields))
 
     def offer(self, who, token, content):
-        self.files[token] = (who, SlicedFile(filename=f'{who}.gcode.3mf',
+        self.files[token] = (who, CallerFile(filename=f'{who}.gcode.3mf',
                                              stream=io.BytesIO(content)))
 
     def get(self, who, path):
