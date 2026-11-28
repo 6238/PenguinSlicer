@@ -35,6 +35,16 @@ class RateLimit:
             uses.append(now)
             return None
 
+    def give_back(self, user_key):
+        """Forget the latest use counted for `user_key`: a use another limit then refused
+        (the page's reports, counted for the page and for the user) is not counted."""
+        with self._lock:
+            uses = self._uses.get(user_key)
+            if uses:
+                uses.pop()
+                if not uses:
+                    del self._uses[user_key]
+
     def _forget(self, now):
         for user_key in list(self._uses):
             uses = self._uses[user_key]

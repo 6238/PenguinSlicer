@@ -9,10 +9,12 @@
 - `streams_open`, the pages' progress streams, and `connections_open`, those and the
   followings' own streams to the slice service together;
 - `threads`, the threads of the process that serve (`PENGUIN_FRONT_THREADS`), and
-  `threads_in_use`, the request threads busy (a progress stream holds one for as long as it
-  is open) and the followings' threads, which are counted among them.
+  `threads_in_use`, the request threads busy (`InFlight`, the requests in flight: a
+  progress stream holds one for as long as it is open) and the followings' threads, which
+  are counted among them.
 """
 
+import threading
 from pathlib import Path
 
 #: How often the line is written.
@@ -31,6 +33,59 @@ def memory_bytes(status=STATUS):
         if line.startswith("VmRSS:"):
             return int(line.split()[1]) * 1024
     return None
+
+
+class InFlight:
+    """The application, counting the requests in flight: from the web server's call to the
+    close of the answer, which for a progress stream is its end. Each holds one of the web
+    server's threads for that time, so this is the request threads busy, counted directly;
+    the web server's own count of busy threads is all but those that have gone idle, which
+    at start counts every thread not yet started."""
+
+    def __init__(self, app):
+        self._app = app
+        self._lock = threading.Lock()
+        self._count = 0
+
+    def count(self):
+        with self._lock:
+            return self._count
+
+    def _add(self, by):
+        with self._lock:
+            self._count += by
+
+    def __call__(self, environ, start_response):
+        self._add(1)
+        try:
+            answer = self._app(environ, start_response)
+        except BaseException:
+            self._add(-1)
+            raise
+        return _Closing(answer, lambda: self._add(-1))
+
+
+class _Closing:
+    """An answer's body, telling `done` once when the web server closes it."""
+
+    def __init__(self, answer, done):
+        self._answer = answer
+        self._done = done
+        self._closed = False
+
+    def __iter__(self):
+        return iter(self._answer)
+
+    def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            close = getattr(self._answer, "close", None)
+            if close is not None:
+                close()
+        finally:
+            self._done()
 
 
 class Load:

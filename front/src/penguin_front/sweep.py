@@ -9,13 +9,19 @@ Once at start and then every `SWEEP_INTERVAL_S` on the front server's clock, the
   still gone on time; a file somebody asks for is refused exactly on time by the request;
 - deletes a record `expired` for longer than `EXPIRED_RECORD_KEPT_S`, a `submitted` one
   older than `SUBMITTED_RECORD_KEPT_S` (its slice job never ended `done` and can no longer
-  be known), and a `failed` one older than `FAILED_RECORD_KEPT_S` from its slice's end, each
+  be known), a `failed` one older than `FAILED_RECORD_KEPT_S` from its slice's end, and a
+  `lost` one older than `LOST_RECORD_KEPT_S` from its loss, each
   with any sliced file beside it (a front server stopped between storing the file and
   writing its `stored` record leaves the file beside the `submitted` record), with the line
   `sliced_record_deleted` (`state`, `age_s`);
 - deletes a sliced file that has no record two hours after it was stored (its `submitted`
   record was never written, or a following started by asking found none), with the line
   `sliced_file_deleted`.
+
+Each sweep, the one at start included, first removes from the state bucket and the log bucket
+the temporary files of writes abandoned `ABANDONED_WRITE_S` ago or more (a front server
+stopped or killed while it stored a sliced file or wrote a log file), with the line
+`abandoned_writes_removed` (`bucket`, `count`, `bytes`, `names`), or `abandoned_writes_failed`.
 
 A slice job the front server follows is left alone: its storing may be under way. A record
 this front server cannot read (a newer format) is left alone, as is any name the front server
@@ -34,17 +40,27 @@ from .every import Every
 #: How often the sweep runs (*proposed*): it bounds only how long past its two hours an
 #: unasked-for sliced file can exist.
 SWEEP_INTERVAL_S = 600
+#: How old a write's temporary file must be for the sweep to take it as abandoned (a process
+#: ended in the middle of the write): ten minutes, far longer than writing the largest
+#: sliced file takes, so a write under way is never removed, and short beside the two hours
+#: a sliced file may be kept.
+ABANDONED_WRITE_S = 600
 
 _RECORD = ".json"
 _FILE = ".gcode.3mf"
 
 
 class Sweeper:
-    def __init__(self, *, clock, bucket, follower, log, interval_s=SWEEP_INTERVAL_S):
+    def __init__(self, *, clock, bucket, follower, log, log_bucket=None,
+                 interval_s=SWEEP_INTERVAL_S):
         self._clock = clock
         self._bucket = bucket
         self._follower = follower
         self._log = log
+        #: The buckets whose abandoned writes each sweep removes, by the name its line gives.
+        self._buckets = {"state": bucket}
+        if log_bucket is not None:
+            self._buckets["log"] = log_bucket
         self.every = Every(clock, interval_s, self.sweep, log, "sweep")
 
     def start(self):
@@ -56,6 +72,7 @@ class Sweeper:
     def sweep(self):
         """One sweep; gives its counts, or None when the listing failed."""
         now = self._clock.now()
+        self._remove_abandoned(now)
         try:
             entries = self._bucket.list(sliced.PREFIX)
         except BucketUnavailable as exc:
@@ -101,6 +118,20 @@ class Sweeper:
         self._log.write("sweep", **counts)
         return counts
 
+    def _remove_abandoned(self, now):
+        """Remove each bucket's writes abandoned `ABANDONED_WRITE_S` ago or more, with one
+        line for each bucket that held any; a bucket that fails writes its own line."""
+        for name, bucket in self._buckets.items():
+            try:
+                removed = bucket.remove_abandoned(now - ABANDONED_WRITE_S)
+            except BucketUnavailable as exc:
+                self._log.write("abandoned_writes_failed", bucket=name, why=str(exc))
+                continue
+            if removed:
+                self._log.write("abandoned_writes_removed", bucket=name, count=len(removed),
+                                bytes=sum(size for _name, size in removed),
+                                names=[n for n, _size in removed][:20])
+
     def _record(self, user_key, job, now, seen):
         record = sliced.read(self._bucket, user_key, job, self._log)
         state = record.get("state") if record is not None else None
@@ -113,7 +144,8 @@ class Sweeper:
             return None
         since = {"expired": ("expired_at", sliced.EXPIRED_RECORD_KEPT_S),
                  "submitted": ("submitted_at", sliced.SUBMITTED_RECORD_KEPT_S),
-                 "failed": ("slice_ended_at", sliced.FAILED_RECORD_KEPT_S)}.get(state)
+                 "failed": ("slice_ended_at", sliced.FAILED_RECORD_KEPT_S),
+                 "lost": ("lost_at", sliced.LOST_RECORD_KEPT_S)}.get(state)
         if since is None:
             return None
         field, kept_s = since

@@ -21,9 +21,12 @@ stream (`subscribe`), so three pages on one slice job cost the slice service one
   tried again after the same growing waits, from that step: no record is written before its
   file, and the slice service is never told before the record is written.
 - **Over `max_file_bytes`** (`Content-Length`, or the bytes counted as they pass, in case it
-  lies) the sliced file is not stored: the slice service is still told to delete its copy,
-  the record is written `failed`, and pages get the `done` report as `failed`, with the same
-  `sequence` and the error `front.sliced_file_too_large`.
+  lies) the sliced file is not stored: the record is written `failed`, the slice service is
+  then still told to delete its copy, and pages get the `done` report as `failed`, with the
+  same `sequence` and the error `front.sliced_file_too_large`.
+- **A sliced file gone** from the slice service before it was stored (`slice.file_gone`)
+  ends the following after writing the record `lost`, which every later ask answers as an
+  unknown slice job, so that the page slices again.
 
 Each change of a slice job's state or stage, each wait, each storing and each end writes one
 log line, with the user key, the current group and the slice job.
@@ -101,7 +104,6 @@ class _Storing:
     """How far the storing of one slice job's sliced file has got."""
 
     done: dict
-    ended_at: str
     checked: bool = False
     #: A `stored` or `failed` record found by the check, written before this storing began.
     found: dict | None = None
@@ -132,8 +134,14 @@ class Follower:
         self._max_file_bytes = max_file_bytes
         self._lock = threading.Lock()
         self._jobs = {}
-        self._threads = []
+        #: The followings' threads still running: each removes itself as it ends, so the set
+        #: does not grow for the life of the process.
+        self._threads = set()
         self._stopping = threading.Event()
+        #: The followings storing a sliced file now, and an event set while there are none.
+        self._storing = 0
+        self._none_storing = threading.Event()
+        self._none_storing.set()
         #: Told the number of slice jobs followed whenever it changes, so that the web
         #: server can count the followings' threads among its own (`server.serve`).
         self.on_count = None
@@ -148,13 +156,19 @@ class Follower:
         they count from when the following hears that it is done. Gives whether a following
         started now."""
         with self._lock:
-            if job in self._jobs or self._stopping.is_set():
+            existing = self._jobs.get(job)
+            if existing is not None and ended_at is not None:
+                # Followed already, started by a page's asking with no end time: the slice
+                # service's own end time (the collector's) is the one the record keeps, if it
+                # is not yet written.
+                existing.ended_at = ended_at
+            if existing is not None or self._stopping.is_set():
                 return False
             followed = _Followed(user_key, job, group, ended_at=ended_at)
             self._jobs[job] = followed
             thread = threading.Thread(target=self._run, args=(followed,),
                                       name=f"follow-{job}", daemon=True)
-            self._threads.append(thread)
+            self._threads.add(thread)
         thread.start()
         self._count_changed()
         return True
@@ -248,6 +262,23 @@ class Follower:
         self._stopping.set()
         self._clock.wake()
 
+    def finish_storing(self, bound_s):
+        """After `stop`: wait, for at most `bound_s` on the front server's clock, until no
+        following is storing a sliced file, so that a stop seldom cuts a write of the state
+        bucket short (the sweep removes what one leaves). Gives whether none is."""
+        if self._none_storing.is_set():
+            return True
+        return self._clock.sleep(bound_s, self._none_storing)
+
+    def _storing_changed(self, by):
+        with self._lock:
+            self._storing += by
+            if self._storing == 0:
+                self._none_storing.set()
+            else:
+                self._none_storing.clear()
+        self._clock.wake()
+
     def join(self):
         """Wait for every following's thread to end (after `stop`)."""
         with self._lock:
@@ -284,6 +315,8 @@ class Follower:
                     return
         finally:
             self._close(followed)
+            with self._lock:
+                self._threads.discard(threading.current_thread())
 
     def _read_stream(self, followed, waits):
         """Read the slice job's progress stream once; True when the following has ended."""
@@ -328,27 +361,40 @@ class Follower:
             self._line("slice_unknown", followed, detail=f"{what}: answered {status} {code}")
             raise _Ended()
         if code == "slice.file_gone":
+            # Gone without being stored (no `stored` or `failed` record was found, or this
+            # would not be asked): nothing can ever finish it. The `lost` record makes every
+            # later ask answer it unknown, so the page slices again, and is written before
+            # the pages' streams close; a write that fails is tried again from the start.
             self._line("sliced_file_lost", followed, detail=f"{what}: answered {status} {code}")
+            # Only the storing of a `done` asks for the summary or the file, so the moment the
+            # slice ended is known.
+            self._write(followed, "lost", {"lost_at": sliced.utc(self._clock.now()),
+                                           "slice_ended_at": self._ended_at(followed)})
             raise _Ended()
         raise _Again(what, f"answered {status} {code or 'with no report of the slice service'}")
 
     # Storing the sliced file and its summary.
 
     def _store(self, followed, done):
-        if followed.ended_at is None:
-            followed.ended_at = sliced.utc(self._clock.now())
-        storing = _Storing(done, followed.ended_at)
+        with self._lock:
+            if followed.ended_at is None:
+                followed.ended_at = sliced.utc(self._clock.now())
+        storing = _Storing(done)
         waits = _Waits()
-        while True:
-            try:
-                self._store_steps(followed, storing)
-                return
-            except _Again as again:
-                wait = waits.take()
-                self._line("sliced_file_retry", followed, step=again.step, why=again.why,
-                           wait_s=wait)
-                if self._sleep(wait):
+        self._storing_changed(+1)
+        try:
+            while True:
+                try:
+                    self._store_steps(followed, storing)
                     return
+                except _Again as again:
+                    wait = waits.take()
+                    self._line("sliced_file_retry", followed, step=again.step, why=again.why,
+                               wait_s=wait)
+                    if self._sleep(wait):
+                        return
+        finally:
+            self._storing_changed(-1)
 
     def _store_steps(self, followed, storing):
         """Each step not yet done, in order; `_Again` from the step that failed."""
@@ -381,12 +427,20 @@ class Follower:
             storing.recorded = self._write(followed, "stored", {
                 "file": storing.summary.get("file") or f"{job}.gcode.3mf",
                 "size_bytes": storing.size_bytes, "summary": storing.summary,
-                "slice_ended_at": storing.ended_at,
+                "slice_ended_at": self._ended_at(followed),
                 "stored_at": sliced.utc(self._clock.now()), "report": storing.done})
         self._delete(followed)
+        ended = sliced.moment_of(storing.recorded["slice_ended_at"])
         self._line("sliced_file_stored", followed, size_bytes=storing.size_bytes,
-                   stored_after_s=int(self._clock.now() - sliced.moment_of(storing.ended_at)))
+                   stored_after_s=int(self._clock.now() - ended))
         self._publish(followed, sliced.final_report(storing.recorded, self._clock.now()))
+
+    def _ended_at(self, followed):
+        """When the slice ended, as the record is to keep it: the moment the `done` report
+        first reached the following, or the slice service's own end time when the collector
+        gave it since."""
+        with self._lock:
+            return followed.ended_at
 
     def _summary(self, followed):
         path = f"/slices/{followed.job}/summary"
@@ -425,18 +479,22 @@ class Follower:
         storing.file_stored = True
 
     def _refuse_too_large(self, followed, storing):
-        """Tell the slice service to delete its copy, then write the record `failed`; a step
-        tried again repeats the delete, which the slice service answers as the first."""
-        self._delete(followed)
+        """Write the record `failed`, then tell the slice service to delete its copy: a front
+        server stopped between the two leaves a `failed` record beside a copy the next one
+        collects and deletes, never a done slice job with no copy and no record. A delete
+        tried again does not write the record again."""
         limit = self._max_file_bytes
-        failed = dict(storing.done, state="failed", error=error_report(
-            "front.sliced_file_too_large",
-            f"the sliced file is at least {storing.too_large:,} bytes, over the limit of "
-            f"{limit:,}"))
-        self._write(followed, "failed", {"slice_ended_at": storing.ended_at, "report": failed})
+        if storing.recorded is False:
+            failed = dict(storing.done, state="failed", error=error_report(
+                "front.sliced_file_too_large",
+                f"the sliced file is at least {storing.too_large:,} bytes, over the limit of "
+                f"{limit:,}"))
+            storing.recorded = self._write(followed, "failed", {
+                "slice_ended_at": self._ended_at(followed), "report": failed})
+        self._delete(followed)
         self._line("sliced_file_too_large", followed, size_bytes=storing.too_large,
                    limit_bytes=limit)
-        self._publish(followed, failed)
+        self._publish(followed, storing.recorded["report"])
 
     def _write(self, followed, state, fields):
         """Write the slice job's record in `state`; gives the record written."""

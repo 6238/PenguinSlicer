@@ -10,6 +10,7 @@ import pytest
 
 from conftest import RealNetworkUsed
 from front_fakes import ClockRanAway, FakeClock, START
+from sliced_helpers import app, bucket, log  # noqa: F401 - fixtures
 
 FRONT = Path(__file__).resolve().parents[1]
 PACKAGE = FRONT / "src" / "penguin_front"
@@ -40,6 +41,64 @@ def test_a_connection_beyond_loopback_fails_the_test():
             sock.connect_ex(("192.0.2.1", 443))
     finally:
         sock.close()
+
+
+@pytest.mark.parametrize("port", [8600, 8640])
+def test_a_connection_to_a_components_default_port_fails_the_test(port):
+    import conftest
+
+    sock = socket.socket()
+    try:
+        with pytest.raises(conftest.FixedPortUsed, match=str(port)):
+            sock.connect(("127.0.0.1", port))
+        with pytest.raises(conftest.FixedPortUsed, match=str(port)):
+            sock.connect_ex(("127.0.0.1", port))
+    finally:
+        sock.close()
+    # Noted too, for a connection made on a thread that swallows the failure; cleared here
+    # so that this test, which made them on purpose, passes.
+    assert conftest.fixed_ports_used == [port, port]
+    conftest.fixed_ports_used.clear()
+
+
+def test_the_watch_finds_a_part_stored_in_a_bucket_whole_or_cut_short(tmp_path, clock,
+                                                                      _no_part_stored):
+    import conftest
+    from penguin_front.buckets import FolderBucket
+
+    uploaded, roots = _no_part_stored
+    part = bytes(range(200)) * 3
+    uploaded.append(part)
+    state, log = FolderBucket(tmp_path / "state", clock), FolderBucket(tmp_path / "log", clock)
+    assert roots[-2:] == [state.root, log.root]
+    assert conftest.parts_found(roots, uploaded) == []
+    state.put("sliced/u/j1.gcode.3mf", b"G-code, not the part" * 10)
+    log.put("2026/11/27/x.jsonl", b'{"event": "part_uploaded"}\n')
+    assert conftest.parts_found(roots, uploaded) == []
+    cut = tmp_path / "log" / "2026" / ".tmp-0123456789abcdef"
+    cut.write_bytes(part[:100])
+    assert [where for where, _needle in conftest.parts_found(roots, uploaded)] == [str(cut)]
+    state.put("parts/kept", b"before" + part + b"after")
+    assert len(conftest.parts_found(roots, uploaded)) == 3  # whole: its start and its end
+    # Removed, so this test, which stored them on purpose, passes its own watch.
+    state.delete("parts/kept")
+    cut.unlink()
+
+
+def test_a_part_passed_to_the_slice_service_is_watched_and_never_stored(app, standin,
+                                                                        _no_part_stored):
+    from front_helpers import DEV_GROUP, sign_in
+
+    uploaded, _roots = _no_part_stored
+    client = app.test_client()
+    sign_in(client)
+    part = (Path(__file__).resolve().parents[2] / "contracts" / "examples" / "parts"
+            / "real").glob("*.stl")
+    body = sorted(part)[0].read_bytes()
+    answer = client.post("/api/parts?units=mm", data=body, headers={
+        **DEV_GROUP, "Content-Type": "application/octet-stream"})
+    assert answer.status_code == 201, answer.get_data(as_text=True)
+    assert uploaded == [body]
 
 
 def test_loopback_is_allowed():

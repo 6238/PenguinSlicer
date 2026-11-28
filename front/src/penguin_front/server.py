@@ -7,20 +7,47 @@ deploy) ends the serving, writes the `stop` line, and writes what the log has ga
 Finishing work in flight when asked to stop is phase 3's (README-details.md, "Stopping").
 """
 
+import json
 import signal
 import threading
 
 import waitress
 from waitress import wasyncore
+from waitress.channel import HTTPChannel
+from waitress.task import ErrorTask
+from waitress.utilities import RequestEntityTooLarge
 
-from .app import EXTENSION, create_app
+from . import configuration, parts, slices
+from .app import EXTENSION, VERSION_HEADER, create_app
+from .errors import error_report
+from .parts import MAX_PART_BYTES
 from .buckets import FolderBucket
 from .clock import RealClock
 from .every import Every
-from .load import LOAD_LINE_S, Load
+from .load import LOAD_LINE_S, InFlight, Load
 from .log import Log, line_text, utc_milliseconds
 from .settings import Settings, SettingError
 from .version import version_at
+
+#: The largest body the web server reads for any request, before the front server's code
+#: sees it: the largest any request may hold, a part (`parts.MAX_PART_BYTES`). A body this
+#: large or larger is answered by `large_body_refusal` with the refusal the request's own
+#: check gives a body over its limit (a part's, a plate configuration's, a configuration's,
+#: and `front.bad_request` for the rest, a report's own). Waitress refuses a body of this
+#: many bytes or more, so the setting is one more.
+MAX_BODY_BYTES = MAX_PART_BYTES
+#: The most connections the web server holds open at once (*proposed*): four times the
+#: threads of the default, since an idle connection costs no thread and each user may hold
+#: four progress streams, and well under a process's usual 1,024 open files. Past it the
+#: web server accepts no more until one closes, so a client holding many idle connections
+#: open can still stop it accepting more: limits on one client belong to the host (phase 3).
+CONNECTION_LIMIT = 400
+
+#: The longest a stop waits for the sliced files being stored to be stored (*proposed*), or
+#: the stop's own bound (`PENGUIN_FRONT_STOP_S`) when that is shorter. Measured on one
+#: machine (together/tests/test_limits.py, 52,428,800 bytes): the stand-in's slice, the
+#: storing and the download back took 0.89 s together.
+FINISH_STORING_S = 10
 
 
 def build(settings, *, clock, stdout):
@@ -46,8 +73,15 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None):
                          "detail": str(exc)}), file=stdout, flush=True)
         print(f"penguin_front serve: {exc}", file=stderr, flush=True)
         return 2
-    server = waitress.create_server(app, host=args.host, port=args.port,
-                                    threads=settings.threads, ident="")
+    in_flight = InFlight(app)
+    server = waitress.create_server(in_flight, host=args.host, port=args.port,
+                                    threads=settings.threads, ident="",
+                                    max_request_body_size=MAX_BODY_BYTES + 1,
+                                    connection_limit=CONNECTION_LIMIT)
+    server.channel_class = _channel_refusing_large_bodies(
+        log, app.extensions[EXTENSION]["version"])
+    stopping = threading.Event()
+    tolerate_closed_wakeup(server, log, stopping)
     # Each following of a slice job runs on a thread of its own, counted among the
     # `threads`: while n slice jobs are followed, the web server serves with n fewer (at
     # least one), so the front server holds one set of threads to size and to watch.
@@ -55,9 +89,8 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None):
     follower.on_count = lambda followed: server.task_dispatcher.set_thread_count(
         max(1, settings.threads - followed))
     ctx = app.extensions[EXTENSION]
-    dispatcher = server.task_dispatcher
     load = Load(follower=follower, streams=ctx["streams"], threads=settings.threads,
-                busy=lambda: dispatcher.active_count, log=log)
+                busy=in_flight.count, log=log)
     ctx["load_loop"] = Every(clock, LOAD_LINE_S, load.write, log, "load")
     # The signals are taken before the start line, which is what tells a watcher the front
     # server listens: a stop sent at that moment ends the serving as every stop does, with
@@ -74,7 +107,8 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None):
             # writing out of what it gathered always happen; a host that will not wait ends
             # the process outright.
             signals.ignore()
-            _end(follower, ctx, server, log)
+            stopping.set()
+            _end(follower, ctx, server, log, settings)
     return 0
 
 
@@ -95,7 +129,7 @@ def _begin(args, settings, app, log, ctx, server, on_listening):
     (on_listening or _nothing)(server)
 
 
-def _end(follower, ctx, server, log):
+def _end(follower, ctx, server, log, settings):
     """The stop: everything beside the web server ended, the stop line, the log written."""
     # The slice jobs being followed are left to run; a front server started later follows
     # them again. The web server's threads are no longer adjusted, so that a following ending
@@ -106,12 +140,88 @@ def _end(follower, ctx, server, log):
     ctx["collector"].stop()
     ctx["streams"].stop()
     follower.stop()
+    # A sliced file being written now is let finish, for a bounded time: a write cut short
+    # leaves a temporary file (the sweep of the next start removes it) and the slice job to be
+    # collected again. The followings are daemon threads, ended with the process.
+    bound = FINISH_STORING_S if settings.stop_s is None else min(FINISH_STORING_S,
+                                                                  settings.stop_s)
+    if not follower.finish_storing(bound):
+        log.write("stop_storing_cut", bound_s=bound)
     ctx["sweeper"].stop()
     ctx["gatherer"].stop()
     ctx["load_loop"].stop()
     server.task_dispatcher.shutdown()
     log.write("stop")
     log.stop()
+
+
+def tolerate_closed_wakeup(server, log, stopping):
+    """Once `stopping` is set, a failure of the web server's wake-up (its loop has closed the
+    pipe, as at a stop with a progress stream still ending its answer) writes the line
+    `answer_after_stop` once, with the failure, instead of waitress's raw traceback; before
+    the stop it is a fault and is raised as before."""
+    real = server.pull_trigger
+    told = []
+
+    def pull_trigger():
+        try:
+            real()
+        except OSError as exc:
+            if not stopping.is_set():
+                raise
+            if not told:
+                told.append(True)
+                log.write("answer_after_stop", why=f"{type(exc).__name__}: {exc}",
+                          detail="an answer ended after the web server had closed; the page "
+                                 "reconnects to the next start")
+
+    server.pull_trigger = pull_trigger
+
+
+def large_body_refusal(method, path, length):
+    """(status, report) for a request whose body is `MAX_BODY_BYTES` or more, refused before
+    it is read: what the request's own check would answer for a body over its limit, so a
+    caller sees the same refusal at any size; `front.bad_request` for any other request."""
+    if (method, path) == ("POST", "/api/parts"):
+        return 413, parts.over_size(length)
+    if (method, path) == ("POST", "/api/slices"):
+        return 413, slices.over_size(f"plate configuration Content-Length {length:,} bytes, "
+                                     f"cap {slices.MAX_PLATE_CONFIGURATION_BYTES:,}")
+    if (method, path) == ("PUT", "/api/configuration"):
+        return 422, configuration.over_size(length)
+    return 400, error_report("front.bad_request",
+                             f"a body of {length:,} bytes or more, over the "
+                             f"{MAX_BODY_BYTES:,} any request may hold; it was not read")
+
+
+def _channel_refusing_large_bodies(log, version):
+    """The web server's connection, whose refusal of a body too large to read is an error
+    report with the front server's headers and its `error` line, not the web server's plain
+    text; every other refusal of the web server's is its own, as before."""
+
+    class RefusingTask(ErrorTask):
+        def execute(self):
+            error = self.request.error
+            if not isinstance(error, RequestEntityTooLarge):
+                return super().execute()
+            method, path = self.request.command, self.request.path
+            length = max(self.request.content_length, self.request.body_bytes_received)
+            status, report = large_body_refusal(method, path, length)
+            body = json.dumps(report).encode()
+            self.status = f"{status} {'Request Entity Too Large' if status == 413 else 'Bad Request'}"
+            self.response_headers.extend([("Content-Type", "application/json"),
+                                          (VERSION_HEADER, version),
+                                          ("Cache-Control", "no-store")])
+            self.set_close_on_finish()
+            self.content_length = len(body)
+            self.write(body)
+            log.write("error", code=report["code"], status=status, method=method,
+                      path=path[:200], detail=report.get("detail"))
+
+    class Channel(HTTPChannel):
+        error_task_class = RefusingTask
+
+    return Channel
 
 
 def _nothing(_server):

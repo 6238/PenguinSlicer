@@ -305,6 +305,21 @@ def test_a_write_of_an_invalid_document_is_refused_naming_the_rule_and_nothing_i
     assert not (tmp_path / "state" / "config" / "dev-group.json").exists()
 
 
+def test_a_body_too_large_to_be_read_is_refused_as_a_configuration_too_large_is(client):
+    # Under the web server's bound on every body the write's own check refuses it; at the
+    # bound and over it, the web server's refusal is the same report but for its detail.
+    from penguin_front.server import MAX_BODY_BYTES, large_body_refusal
+
+    read_and_refused = write(client, None, {"format": 1, "note": "x" * 262_144})
+    assert read_and_refused.status_code == 422
+    status, report = large_body_refusal("PUT", "/api/configuration", MAX_BODY_BYTES + 1)
+    expected = read_and_refused.get_json()
+    assert status == 422
+    assert {k: v for k, v in report.items() if k != "detail"} == \
+        {k: v for k, v in expected.items() if k != "detail"}
+    assert f"{MAX_BODY_BYTES + 1:,} bytes" in report["detail"]
+
+
 def test_the_first_rule_broken_is_the_one_named(client, saved, log):
     document = changed(setting("cm", "upload_units"))
     document["extra"] = 1                       # rule 3, after rule 4 in the document

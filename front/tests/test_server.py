@@ -12,7 +12,7 @@ import httpx
 import pytest
 import waitress
 
-from front_helpers import make_dist
+from front_helpers import make_dist, nobody_listens
 from penguin_front.__main__ import main, parse_args
 from penguin_front.server import build, serve, stop_server
 
@@ -20,10 +20,13 @@ VERSION = "20261127T221405Z-1a2b3c4"
 
 
 def environ(tmp_path, **extra):
-    """Fresh folders, the development identity on and no cookie key."""
+    """Fresh folders, the development identity on, no cookie key, and a slice service where
+    nobody listens unless the test names one: never the fixed default address, where a
+    slice service another program runs may answer."""
     return {"PENGUIN_DEV_IDENTITY": "1", "PENGUIN_STATE_DIR": str(tmp_path / "state"),
             "PENGUIN_LOG_DIR": str(tmp_path / "log"), "PENGUIN_VERSION": VERSION,
-            "PENGUIN_WIZARD_DIST": str(make_dist(tmp_path / "dist")), **extra}
+            "PENGUIN_WIZARD_DIST": str(make_dist(tmp_path / "dist")),
+            "PENGUIN_SLICE_URL": nobody_listens(), **extra}
 
 
 def test_a_refused_setting_stops_the_start_with_status_2_naming_it(tmp_path):
@@ -162,6 +165,45 @@ def test_the_running_server_sweeps_and_writes_how_full_it_is_once_a_minute(tmp_p
     assert lines[-1]["event"] == "stop"
 
 
+def test_the_first_load_line_counts_no_thread_in_use_with_nothing_connected(tmp_path, clock,
+                                                                            monkeypatch):
+    # The web server's threads report themselves idle only once each has started and waited;
+    # a count of "all but the idle" written at start said 71 of 100 with nothing connected.
+    built = keep_built(monkeypatch)
+
+    def use(_port):
+        built[0][0].extensions["penguin_front"]["load_loop"].wait_for_runs(1)
+
+    lines, result, _port = run_served(tmp_path, clock,
+                                      environ(tmp_path, PENGUIN_FRONT_THREADS="60"), use)
+    [first] = [line for line in lines if line["event"] == "load"][:1]
+    assert result == [0] and (first["threads"], first["threads_in_use"]) == (60, 0)
+
+
+def test_requests_in_flight_are_counted_from_their_call_to_their_answers_close():
+    from penguin_front.load import InFlight
+
+    seen = []
+
+    def app(environ, start_response):
+        seen.append(counted.count())
+        if environ.get("fail"):
+            raise RuntimeError("a fault of the application's, by the test")
+        start_response("200 OK", [])
+        return iter([b"a", b"b"])
+
+    counted = InFlight(app)
+    answer = counted({}, lambda *a: None)
+    assert counted.count() == 1 and b"".join(answer) == b"ab"
+    assert counted.count() == 1  # until the web server closes it
+    answer.close()
+    answer.close()  # twice, as some servers do: counted once
+    assert counted.count() == 0 and seen == [1]
+    with pytest.raises(RuntimeError):
+        counted({"fail": True}, lambda *a: None)
+    assert counted.count() == 0
+
+
 class _IdleTold:
     """The web server's condition its idle request threads wait on, announcing on `idle`
     each time a thread goes idle (waitress lowers its count of busy threads just before), so
@@ -270,6 +312,39 @@ def test_the_running_servers_stop_ends_each_pages_progress_stream_before_its_sto
     [closed] = [line for line in lines if line["event"] == "stream_closed"]
     assert closed["why"] == "stopping" and closed["slice"] == "j1"
     assert events.index("stream_closed") < events.index("stop") == len(events) - 1
+
+
+@pytest.mark.parametrize("stop_s, bound", [(None, 10), ("4", 4), ("60", 10)])
+def test_the_stop_waits_a_bounded_time_for_sliced_files_being_stored(tmp_path, clock,
+                                                                     monkeypatch, stop_s,
+                                                                     bound):
+    # A sliced file cut short by the stop leaves a temporary file (the sweep removes it); so
+    # the stop first lets a storing under way finish, for at most ten seconds, or the stop's
+    # own bound when that is shorter.
+    from penguin_front.following import Follower
+
+    waited = []
+    monkeypatch.setattr(Follower, "finish_storing",
+                        lambda self, bound_s: waited.append((self._stopping.is_set(), bound_s))
+                        or True)
+    extra = {"PENGUIN_FRONT_STOP_S": stop_s} if stop_s else {}
+    lines, result, _port = run_served(
+        tmp_path, clock, environ(tmp_path, PENGUIN_FRONT_THREADS="2", **extra), lambda port: None)
+    assert result == [0] and waited == [(True, bound)]
+    assert lines[-1]["event"] == "stop"
+
+
+def test_a_stop_that_cut_a_storing_short_says_so_before_its_stop_line(tmp_path, clock,
+                                                                      monkeypatch):
+    from penguin_front.following import Follower
+
+    monkeypatch.setattr(Follower, "finish_storing", lambda self, bound_s: False)
+    lines, result, _port = run_served(
+        tmp_path, clock, environ(tmp_path, PENGUIN_FRONT_THREADS="2"), lambda port: None)
+    events = [line["event"] for line in lines]
+    assert result == [0] and events.index("stop_storing_cut") < events.index("stop")
+    [cut] = [line for line in lines if line["event"] == "stop_storing_cut"]
+    assert cut["bound_s"] == 10
 
 
 def test_the_running_server_collects_at_start_and_gathers_the_slice_services_lines(
@@ -416,6 +491,109 @@ def test_a_second_stop_during_the_stop_still_writes_what_the_log_gathered(tmp_pa
     written = [json.loads(line)["event"] for path in sorted((tmp_path / "log").rglob("*.jsonl"))
                for line in path.read_text().splitlines()]
     assert written[-1] == "stop"
+
+
+def head_only(port, method, path, length):
+    """Send a request's head stating `length` bytes of body and none of the body; give the
+    answer's status, headers (lower-cased) and JSON body, once the server has closed."""
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+        connection.sendall(f"{method} {path} HTTP/1.1\r\nHost: h\r\nContent-Length: {length}\r\n"
+                           "Content-Type: application/octet-stream\r\n\r\n".encode("latin-1"))
+        answer = b""
+        while chunk := connection.recv(65536):
+            answer += chunk
+    head, _, body = answer.partition(b"\r\n\r\n")
+    lines = head.decode("latin-1").split("\r\n")
+    headers = dict(line.split(": ", 1) for line in lines[1:])
+    return int(lines[0].split()[1]), {k.lower(): v for k, v in headers.items()}, json.loads(body)
+
+
+@pytest.mark.parametrize("method, path, status, code", [
+    ("POST", "/api/parts", 413, "slice.part_too_detailed"),
+    ("POST", "/api/slices", 413, "slice.bad_plate_configuration"),
+    ("PUT", "/api/configuration", 422, "front.configuration_invalid"),
+    ("GET", "/nothing", 400, "front.bad_request"),
+])
+def test_a_body_larger_than_any_request_may_hold_is_refused_before_it_is_read(
+        tmp_path, clock, method, path, status, code):
+    # Anyone, signed in or not, could otherwise make the web server spool up to its default
+    # of 1 GiB to disk for each request before the front server's own checks see it.
+    from penguin_front import parts
+
+    seen = []
+
+    def use(port):
+        seen.append(head_only(port, method, path, parts.MAX_PART_BYTES + 1))
+        seen.append(head_only(port, method, path, 1_000_000_000))
+
+    lines, result, _port = run_served(tmp_path, clock,
+                                      environ(tmp_path, PENGUIN_FRONT_THREADS="2"), use)
+    assert result == [0]
+    for answered_status, headers, report in seen:
+        assert (answered_status, report["code"]) == (status, code)
+        assert {"message", "remedy", "retryable", "detail"} <= set(report)
+        assert headers["content-type"] == "application/json"
+        assert headers["x-penguinslicer-version"] == VERSION
+        assert headers["cache-control"] == "no-store"
+    errors = [line for line in lines if line["event"] == "error"]
+    assert [(e["code"], e["status"], e["method"], e["path"]) for e in errors] == \
+        [(code, status, method, path)] * 2
+
+
+def test_an_answer_ending_after_the_web_server_closed_writes_one_line_not_a_traceback():
+    # A page's progress stream ended by the stop finishes its answer after the web server's
+    # loop has closed its wake-up pipe; waitress's own wake-up then fails with a bad file
+    # descriptor, which it would print as a raw traceback with no line of the log.
+    from front_helpers import Lines
+    from penguin_front.server import tolerate_closed_wakeup
+
+    server = waitress.create_server(lambda environ, start: [], host="127.0.0.1", port=0,
+                                    threads=1, ident="")
+    log, stopping = Lines(), threading.Event()
+    tolerate_closed_wakeup(server, log, stopping)
+    try:
+        server.pull_trigger()  # open: as before
+        server.trigger.close()
+        with pytest.raises(OSError):  # not stopping: a fault, raised as before
+            server.pull_trigger()
+        stopping.set()
+        server.pull_trigger()
+        server.pull_trigger()
+        assert [line["event"] for line in log.lines] == ["answer_after_stop"]
+        assert "Bad file descriptor" in log.lines[0]["why"]
+    finally:
+        server.close()
+        server.task_dispatcher.shutdown()
+
+
+def test_a_request_the_web_server_cannot_parse_keeps_its_own_refusal(tmp_path, clock):
+    answers = []
+
+    def use(port):
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+            connection.sendall(b"GET / HTTP/1.1\r\nHost: h\r\nContent-Length: x\r\n\r\n")
+            answer = b""
+            while chunk := connection.recv(65536):
+                answer += chunk
+        answers.append(answer)
+
+    _lines, result, _port = run_served(tmp_path, clock,
+                                       environ(tmp_path, PENGUIN_FRONT_THREADS="2"), use)
+    assert result == [0] and answers[0].startswith(b"HTTP/1.1 400 Bad Request")
+
+
+def test_the_web_server_holds_a_body_bound_and_a_connection_limit_set_on_purpose(
+        tmp_path, clock):
+    from penguin_front import parts, server as served_module
+
+    def use(_port, server):
+        assert server.adj.max_request_body_size == parts.MAX_PART_BYTES + 1
+        assert server.adj.connection_limit == served_module.CONNECTION_LIMIT == 400
+
+    _lines, result, _port = run_served(tmp_path, clock,
+                                       environ(tmp_path, PENGUIN_FRONT_THREADS="2"), use,
+                                       with_server=True)
+    assert result == [0]
 
 
 @pytest.fixture
