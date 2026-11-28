@@ -414,7 +414,7 @@ event should have done.
    14.8 s, most of it the library's MQTT connections and certificate making, as before;
    its slowest test is the TLS 1.3 delivery at 1.3 s. The together run's file
    (`tests/test_together.py`, 28 tests, its five marked `threads` among them) takes 0.4 s.
-   The fast suite (1,209 tests) takes 9.8 s to 10.0 s on one worker and 5.0 s to 6.4 s on
+   The fast suite (1,209 tests) takes 9.8 s to 13.2 s on one worker and 5.0 s to 8.8 s on
    two, measured by the reviewer and again after the fourth round's fixes on Sat
    2026-11-28, with other builders sharing the machine. (An earlier 7.8 s on one worker
    was not reproduced.)
