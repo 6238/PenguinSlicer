@@ -11,7 +11,8 @@ geometry the second tried ([The geometry, in a worker](#the-geometry-in-a-worker
 [Every request: headers, answers and retrying](#every-request-headers-answers-and-retrying);
 who the user is and the configuration, as phase 2 has them ([The current group](#the-current-group),
 [The configuration and the table of settings](#the-configuration-and-the-table-of-settings));
-[What the browser keeps](#what-the-browser-keeps), but for `signInTrip` (phase 3); the
+[What the browser keeps](#what-the-browser-keeps), `signInTrip` with it; the trip itself
+in its phase 2 form ([Signing in and signing out](#signing-in-and-signing-out)); the
 worker's reading of a part and its picture ([The geometry, in a worker](#the-geometry-in-a-worker));
 [What the wizard reports about itself](#what-the-wizard-reports-about-itself);
 [The Parts step](#the-parts-step); [The Settings step](#the-settings-step) with advanced mode;
@@ -747,16 +748,42 @@ contract's [Signing in and signing out](../contracts/wizard-front-server.md#sign
 **Phase 2.** The front server signs in a fixed made-up user and group, the development
 identity. `GET /` without a cookie answers `302` to `/signin`, which sets the development
 identity's cookie and returns at once; `GET /api/me` names that user and group. The wizard
-opens straight on its first step, with no sign-in screen and no Sign out link. The page's
-code for the trip is built in phase 3, but every request already goes through the module that
-will handle `front.not_signed_in`.
+opens straight on its first step, with no sign-in screen and no Sign out link.
+
+The trip of an open page is built (`src/signing-in.js`, joined to every request by the module
+that makes them, `src/api.js`). A request answered `front.not_signed_in` notes the trip in the
+tab's `sessionStorage` (`penguinslicer.sign_in_trip`, the moment: the record `signInTrip`) and
+goes to `/signin?return=<the page's path and query>` at the next quiet moment (no pointer down,
+the focus in no field one types in: `quietMoments`; an open menu or confirmation is not yet
+counted), and the request is left unanswered, so nothing is shown, as is every other request
+refused while the page waits to leave. The development identity's `/signin` sends the browser
+straight back, and the page opens on its stored step with the plate as it was, uploading again
+any part whose upload was refused. A load that began with the note standing is the page's own
+trip coming back (`cameBack()`), and coming back says nothing on it, as after the page's own
+reload for a new version (`quiet`, [When a user comes back](#when-a-user-comes-back)): a page
+that was following its slice job shows the slicing card again and follows the same slice job,
+with no "Back where you were". Any other answer of the front server clears the note. A
+refusal while the note stands is a trip that failed: the page does not leave again, and the
+refusal is shown where the request was made, as any error report is. The case it is for in
+phase 2 is a front server restarted on one machine with no cookie key given, which makes every
+cookie unreadable
+([The cookie key on one machine](../front/README-details.md#running-phase-2-on-one-machine)).
+From phase 3 the trip goes through Onshape, and the failed trip's own message, below, takes
+the place of the refusal shown. Tests: `tests/signing-in.test.js`, the three `sign-in trip`
+tests of `tests/api.test.js`, and
+`test_a_request_answered_not_signed_in_makes_the_trip_and_comes_back_to_the_plate` and
+`test_a_trip_made_while_following_a_slice_comes_back_to_the_slicing_card_saying_nothing` in
+`tests_browser/test_coming_back.py`, against the fake front server's sign-in
+(`new_cookie_key()`, the second of which signs out a page the first signed in; a request it
+refuses takes no scripted answer); the joined suite's `together/tests/test_browser_sign_in.py`
+against the real front server, on the Layout step and while following a slice job.
 
 **From phase 3, outside Onshape:**
 
 | Case | What the page does | What the user sees |
 |---|---|---|
 | Opening the wizard with no sign-in | `GET /` answers `302` to `/signin?return=…`; the trip goes to Onshape and back to the same address | Nothing of PenguinSlicer's; the first time, Onshape's request to allow PenguinSlicer to read who they are, the companies and classrooms they belong to, and their documents |
-| A request answered `401` `front.not_signed_in` on an open page (the sign-in ran out, or every sign-in was ended by replacing the cookie's key) | Waits for a quiet moment, notes in the browser's storage that it is making a trip (*proposed* record `signInTrip`, with the time), and goes to `/signin?return=<the page's address>`. The plate and its step are already in the browser's storage, so the page returns to the same step with the plate as it was | A moment's navigation and nothing else |
+| A request answered `401` `front.not_signed_in` on an open page (the sign-in ran out, or every sign-in was ended by replacing the cookie's key) | Waits for a quiet moment, notes in the browser's storage that it is making a trip (the record `signInTrip`, `penguinslicer.sign_in_trip` in the tab's `sessionStorage`, with the time, built in phase 2), and goes to `/signin?return=<the page's address>`. The plate and its step are already in the browser's storage, so the page returns to the same step with the plate as it was, and coming back says nothing on that load | A moment's navigation and nothing else |
 | The page comes back and its first request is again `front.not_signed_in` while `signInTrip` is set | Takes the trip as failed and does not leave again by itself, so a browser that withholds the cookie cannot repeat sign-ins without end. It replaces the step's content with a message holding that report's `message` and `remedy`, "Your parts, layout and settings are kept in this browser.", and **Sign in with Onshape**, a link to `/signin` with the same `return` | A message in place of the step; the header keeps its first line; from phase 5 the printer-status icon a grey dot and "…" |
 | The trip itself fails: the user refuses Onshape's request, Onshape does not answer, or the returned value is wrong | Nothing: the front server serves the **failed sign-in page** at its callback, with `front.sign_in_refused`, `front.onshape_unreachable` or `front.sign_in_failed`, and Sign in with Onshape | The front server's sentences, of this kind: "PenguinSlicer could not sign you in with Onshape.", then what is specific, then "Your parts, layout and settings are kept in this browser." |
 | A sign-in that succeeds | Clears `signInTrip`; reads `GET /api/me`; if `user.id` is not the user the stored work belongs to, clears every stored plate and the stored current group before showing anything ([What the browser keeps](#what-the-browser-keeps)) | The wizard on the step the user was on; a different user starts with an empty plate |
@@ -2656,7 +2683,8 @@ user will want to be. The rows are tried in order; the first that applies decide
 - A stored plate outlives its sliced file: the sliced file lasts two hours, the stored plate 12
   hours from its last use. A returning page never empties the plate.
 - A page that reloads itself for a new version is a returning page that says nothing
-  ([Reloading for a new version](#reloading-for-a-new-version)).
+  ([Reloading for a new version](#reloading-for-a-new-version)), and so is a page brought back
+  by its own sign-in trip ([Signing in and signing out](#signing-in-and-signing-out)).
 - Work does not follow a user to another computer or browser, nor between Onshape's panel and a
   tab: there the wizard opens empty.
 
@@ -2679,7 +2707,7 @@ note goes at 12 hours and on the next send.
 
 **As built, phase 2.** `comeBack` in `wizard/src/slicing.js`, started once the page has opened on a
 stored plate (`createSlicing`'s `back`, which `main.js` resolves from the opening, `{quiet}` true for
-the page's own reload) and before the first entering of the Preview step is worked out, so that
+the page's own reload and for a load its own sign-in trip brought back, `signIn.cameBack()`) and before the first entering of the Preview step is worked out, so that
 entering the step never submits what coming back has decided. A stored slice counts only when it is
 of the plate as it stands (its fingerprint the plate's now); otherwise the plate has no slice job
 (the second row), and a plate stored on the Send step with none opens the Preview step, which
@@ -2700,7 +2728,7 @@ job was lost to the refresh, submits the plate as it stands again (the stored pl
 slice job to follow), with no line about a restart; and the parts are uploaded again, when the
 slice service restarted, through `slice.part_missing` as for any submission
 ([Submitting a plate](#submitting-a-plate)), never ahead of it, so that a slice service that kept
-its part store is sent nothing twice. The page's own reload (`quiet`) says nothing and stays on the
+its part store is sent nothing twice. The page's own reload or sign-in trip (`quiet`) says nothing and stays on the
 step it was on, whatever the row of a slice job; the slice is followed, shown or found expired there
 as above. The Send step with no slice of the plate as it stands opens the Preview step, the page's
 own reload included, since the Send step has nothing to send. An answer is a progress report of
@@ -2828,7 +2856,7 @@ added in one tab never appears in another, and one tab never writes over another
 | `uploadUnits` | How STL files are read | The user changes it; cleared with the user's work |
 | `currentGroup` | For a user in several groups outside Onshape, the current group | The same |
 | `owner` | The `user.id` the stored work belongs to, written at the first opening | A different user signs in |
-| `signInTrip` (phase 3) | That a trip to Onshape is the page's own | The next load |
+| `signInTrip` (`penguinslicer.sign_in_trip` in the tab's `sessionStorage`) | That a sign-in trip is the page's own, and its moment | The front server's next answer to a signed-in request, or the tab's closing |
 
 A part's bytes are a record of their own so that a change to the layout or the settings rewrites a
 few kilobytes and never the plate's parts, which may reach 190 MB. A plate whose `format` the page
@@ -2837,7 +2865,9 @@ does not know, which a later release's page wrote, is left alone: never taken up
 A refreshed tab finds its own plate through its `sessionStorage` (the tab seam, `sessionTab`), whose
 `penguinslicer.plate_id` names it; it survives a refresh and the page's own reload and dies with the
 tab. The same storage holds `penguinslicer.self_reload` from the page's own reload to the next load
-([Reloading for a new version](#reloading-for-a-new-version)). A part whose bytes were not saved (below) is gone from the plate after a refresh.
+([Reloading for a new version](#reloading-for-a-new-version)), and `penguinslicer.sign_in_trip`
+from the page's sign-in trip to the front server's next answer
+([Signing in and signing out](#signing-in-and-signing-out)). A part whose bytes were not saved (below) is gone from the plate after a refresh.
 
 ### Which plate a tab shows
 

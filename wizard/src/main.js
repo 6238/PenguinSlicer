@@ -30,7 +30,8 @@ import { createSettings } from './settings.js';
 import { createReports, watchUncaught } from './reports.js';
 import { createReloader } from './reloading.js';
 import { realClock } from './seams/clock.js';
-import { reloadPage } from './seams/location.js';
+import { goTo, pageAddress, reloadPage } from './seams/location.js';
+import { createSignInTrip, quietMoments } from './signing-in.js';
 import { webLocks } from './seams/locks.js';
 import { openIndexedDb, sessionTab } from './seams/browser-storage.js';
 import { fetchTransport } from './seams/transport.js';
@@ -42,7 +43,12 @@ const meta = document.querySelector('meta[name="penguinslicer-version"]');
 const version = meta ? meta.content : '';
 
 const store = createStore();
-const api = createApi({ transport: fetchTransport, clock: realClock, version, currentGroup: () => store.get().group });
+// A request answered front.not_signed_in sends the page on the sign-in trip, once a tab.
+const signIn = createSignInTrip({
+  tab: sessionTab, clock: realClock, here: () => pageAddress(), go: (address) => goTo(address),
+  whenQuiet: quietMoments(window, document),
+});
+const api = createApi({ transport: fetchTransport, clock: realClock, version, currentGroup: () => store.get().group, signIn });
 const panel = createPanel(document.getElementById('wizard'), { api, clock: realClock, store });
 const reports = createReports({
   api, clock: realClock, page: randomId(), environment: browserEnvironment(),
@@ -88,12 +94,12 @@ const opened = openWizard({ api, store, panel, storage }).then(async (outcome) =
 // The Preview step: submitting and following a plate, and every slice failure; the plate is
 // read as it stands once the page has opened and the Layout step's work is done.
 // Coming back: once opened on a stored plate, the page asks about its slice job and opens where the
-// user will want to be, saying nothing after its own reload for a new version.
+// user will want to be, saying nothing after its own reload for a new version or its own sign-in trip.
 const slicing = createSlicing({
   api, clock: realClock, storage, store, settings, layout, panel, newId: () => randomId(),
   report: (what, fields) => reports.failure(what, fields),
   ready: () => opened.then(() => layout.idle()),
-  back: () => opened.then((outcome) => (outcome.opened ? { quiet: Boolean(outcome.selfReload) } : null)),
+  back: () => opened.then((outcome) => (outcome.opened ? { quiet: Boolean(outcome.selfReload) || signIn.cameBack() } : null)),
 });
 // The result around the layer preview, and the Send step with Download as its one button.
 const result = createResult({ api, slicing, store, panel, geometry, save: saveLink });

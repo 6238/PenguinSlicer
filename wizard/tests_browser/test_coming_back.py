@@ -12,6 +12,7 @@ frames; every wait is for an event, never a duration."""
 import json
 
 from tests_browser.conftest import Wizard
+from tests_browser.fake_front_server import progress_event, stream, version_event
 from tests_browser.test_layout_step import bracket, drag, open_layout, settle, spacer
 from tests_browser.test_preview_step import open_preview
 from tests_browser.test_result_send import until_drawn
@@ -298,3 +299,63 @@ def test_a_second_use_of_the_layout_view_measures_its_figures_afresh(page, front
     assert first["longest_hold_ms"] >= HOLD_MS, first
     assert second["longest_hold_ms"] < first["longest_hold_ms"], (first, second)
     assert w.problems == []
+
+
+def test_a_request_answered_not_signed_in_makes_the_trip_and_comes_back_to_the_plate(page, front_server):
+    """The front server restarted on one machine with no cookie key given: every cookie is
+    unreadable, the next request is answered front.not_signed_in, and the page makes the trip,
+    which the development identity's /signin ends at once, back on the same step with the plate
+    as it was; the part whose upload was refused is uploaded again. On the real clock, since the
+    page navigates."""
+    w = Wizard(page, front_server, fake_clock=False)
+    w.page.check("#upload-units input[value=mm]")
+    w.page.set_input_files("#f-upload", [{"name": "Spacer.stl", "mimeType": "application/octet-stream", "buffer": spacer()[1]}])
+    w.until("return wizard.parts.rows().length === 1 && wizard.parts.rows().every((r) => !r.arriving);")
+    front_server.new_cookie_key()
+    with w.page.expect_navigation():
+        w.page.set_input_files("#f-upload", [{"name": "Bracket.stl", "mimeType": "application/octet-stream", "buffer": bracket()[1]}])
+    w.wait_opened()
+    w.until("return wizard.parts.rows().length === 2 && wizard.parts.rows().every((r) => !r.arriving && r.drawn);")
+    assert [p for p in front_server.requests if p.startswith("/signin")] == ["/signin?return=%2F"]
+    uploads = [(m, p) for (m, p, _h) in front_server.request_headers if p.startswith("/api/parts")]
+    assert len(uploads) == 3                     # the first part, the refused one, and it again
+    assert w.run("return sessionStorage.getItem('penguinslicer.sign_in_trip');") == ""
+    assert w.page.locator("#notices .notice").count() == 0
+    # Chromium's own line for the refused upload, and nothing of the page's
+    assert [p for p in w.problems if "status of 401" not in p] == []
+
+
+def test_a_trip_made_while_following_a_slice_comes_back_to_the_slicing_card_saying_nothing(page, front_server):
+    """The everyday case on one machine: the front server restarted with a new cookie key while a
+    slice runs. The page was signed in once (the sign-in on from the start, so the opening made the
+    trip); the new key makes that cookie unreadable, the progress stream's next asking is refused,
+    and the page makes the trip and comes back to its running slice job on the Preview step, with
+    no "Back where you were": the user sees only a moment's navigation. On the real clock, since
+    the page navigates; each wait is for an event (the navigation, the page's state)."""
+    from tests_browser.test_preview_step import EVENTS, JOB, PARTS, running
+    from tests_browser.test_parts_step import choose
+    front_server.new_cookie_key()
+    first = stream(version_event(front_server.version), progress_event(running()), hold=True)
+    front_server.script("GET", EVENTS, first, stream(version_event(front_server.version), progress_event(running(sequence=18)), hold=True))
+    front_server.script("GET", f"/api/slices/{JOB}", (200, {"progress": running(sequence=18)}))
+    w = Wizard(page, front_server, fake_clock=False)
+    w.page.check("#upload-units input[value=mm]")
+    choose(w, ("Bracket.stl", (PARTS / "bracket.stl").read_bytes()), ("Spacer.stl", (PARTS / "spacer.stl").read_bytes()))
+    w.until("return wizard.parts.rows().length === 2 && wizard.parts.rows().every((r) => !r.arriving && r.drawn);")
+    w.page.click("#stepbar li[data-step=layout]")
+    w.until("return wizard.store.get().step === 'layout' && wizard.layout.model().instances.length === 2 "
+            "&& wizard.layout.model().instances.every((i) => i.bounds) && wizard.layout.model().status.ok;")
+    w.run("await wizard.layout.idle();")
+    w.page.click("#stepbar li[data-step=preview]")
+    w.until("return wizard.slicing.model().kind === 'card' && wizard.slicing.model().card.pct === '42%';")
+    # the restart: a new key, and the open stream ends; the page's next asking is refused
+    front_server.new_cookie_key()
+    with w.page.expect_navigation():
+        first.release()
+    w.wait_opened()
+    w.until("return wizard.store.get().step === 'preview' && wizard.slicing.model().kind === 'card';")
+    assert [p for p in front_server.requests if p.startswith("/signin")] == ["/signin?return=%2F"] * 2
+    assert w.run("return sessionStorage.getItem('penguinslicer.sign_in_trip');") == ""
+    assert notices(w) == []
+    assert len([b for (m, p, b) in front_server.bodies if m == "POST" and p == "/api/slices"]) == 1
+    assert [p for p in w.problems if "status of 401" not in p] == []
