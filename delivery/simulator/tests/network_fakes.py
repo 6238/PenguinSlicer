@@ -10,7 +10,9 @@ takes that delay over: a client that lost its connection waits at the gate until
 lets one reconnect through, so "the connection drops, five minutes pass on the fake clock,
 the client reconnects, the printer says nothing" is a sequence, not a race with paho's
 timer. A client being stopped or disconnected leaves the gate at once, as it leaves paho's
-own delay.
+own delay: at its arrival when it is stopped already, and otherwise on the wake that the
+gate's own `loop_stop` and `disconnect` give it. A client found stopped with no such wake
+is still waiting, and fails at the ceiling.
 
 Every wait here ends on an event; each real timeout is a ceiling (`CEILING`), and reaching
 one fails the test: `wait_for_pending` and `Arrivals.wait_until` raise in the test, and a
@@ -33,6 +35,7 @@ class ReconnectGate:
         self._released = 0           # reconnects the test let through ...
         self._used = 0               # ... and those taken
         self.reconnects = 0          # reconnects let through and taken, in all
+        self._wakes = 0              # wakes of a stop (`_wake`), in all
         self.failures = []           # each client that reached the ceiling, as a message
         self._saved = {}
 
@@ -66,27 +69,42 @@ class ReconnectGate:
 
     def _reconnect_wait(self, client):
         with self._cond:
+            if self._ends(client):
+                return                               # stopped before it came: no reconnect
             self._waiting.append(client)
             self._cond.notify_all()
+            wakes = self._wakes
+            stopped = []
+
+            def let_go():
+                # A stop ends the wait only through its wake (`_wake`, from the installed
+                # `loop_stop` and `disconnect`): a client found stopped with no wake since
+                # it came is still waiting, and fails at the ceiling.
+                if self._wakes > wakes and self._ends(client):
+                    stopped.append(True)
+                    return True
+                return self._released > self._used
+
             try:
-                came = self._cond.wait_for(
-                    lambda: self._released > self._used or self._ends(client), self.ceiling)
+                came = self._cond.wait_for(let_go, self.ceiling)
             finally:
                 self._waiting.remove(client)
-            if self._ends(client):
-                return                               # being stopped: no reconnect
             if not came:
-                # The ceiling fails, never lets the client go on as after paho's own delay:
-                # raised on paho's thread, and kept for the fixture to fail the test.
+                # The ceiling fails, never lets the client go on as after paho's own delay,
+                # whatever the client's state by then: raised on paho's thread, and kept for
+                # the fixture to fail the test.
                 message = (f'an MQTT client waiting to reconnect was never released within '
                            f'{self.ceiling:g} s, nor stopped')
                 self.failures.append(message)
                 raise AssertionError(message)
+            if stopped:
+                return                               # being stopped: no reconnect
             self._used += 1
             self.reconnects += 1
 
     def _wake(self):
         with self._cond:
+            self._wakes += 1
             self._cond.notify_all()
 
     # -- installing -----------------------------------------------------------------------

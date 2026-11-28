@@ -1309,7 +1309,8 @@ Between the daemon and the simulated printer, every status document is sent when
 says, and the test waits for it to arrive. After the connection drops, the printer
 library reconnects only when the test lets it, so "the connection drops, five minutes
 pass, the library reconnects, the printer says nothing" is a sequence, not a race with
-the library's own timer.
+the library's own timer. A library told to stop while it waits to reconnect stops waiting
+at once, woken by the stop itself; one that is not woken fails the test at the limit.
 
 A check runs after every test of every suite and fails any test that slept or read any of
 the real clocks that tell the passing of time (the clocks that count the computer's own

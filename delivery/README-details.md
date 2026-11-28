@@ -2498,7 +2498,8 @@ that led to it and the thread:
 - Two reads of the wall clock are stamps for people and decide nothing (`STAMPS`): a
   token's issue time (`issue_token`, "for logging only") and the start note's
   `written_at` (`start_record.save`). They are left alone.
-- `asyncio.sleep` of more than nothing, called from printer delivery's files, is recorded
+- `asyncio.sleep` (and `asyncio.tasks.sleep`, the same function under its module's
+  name) of more than nothing, called from printer delivery's files, is recorded
   and only yields to the event loop (`Guard._asyncio_sleep`); `asyncio.sleep(0)` is a
   yield, not a wait, and is left alone. No code of printer delivery uses asyncio today.
 - What a thread left running records after its test's check fails the next test's start
@@ -2534,9 +2535,14 @@ and of the runs fail when they are reached: `ThreadClock` (`FakeClockStuck`),
 `ReconnectGate.wait_for_pending` and `Arrivals.wait_until` raise in the test; a client
 that waits at `ReconnectGate` past its ceiling raises on paho's thread and is kept in
 `ReconnectGate.failures`, which the suite's `reconnects` fixture turns into the test's
-failure; `together.__main__.joined` fails the together run when the daemon's loop or the
+failure (`test_the_fixture_fails_a_test_whose_client_reached_the_ceiling`, in a pytest of
+its own on `simulator/tests/gate_cases/`, whose one case passes in its body while a client
+reaches the ceiling on a thread of its own: the run must show `1 passed, 1 warning, 1
+error`); `together.__main__.joined` fails the together run when the daemon's loop or the
 loopback server (`Serving.stop`, `STOP_CEILING`, 5 s) is still running at its ceiling; and
-`SimulatedPrinter.stop` fails when one of its threads is (`stop_ceiling`, 5 s). Each is
+`SimulatedPrinter.stop` fails when one of its threads is (`stop_ceiling`, 5 s), naming how
+many; leaving a `with SimulatedPrinter(...)` on an exception, a failed stop is added to
+that exception as a note (`and then: ...`) rather than hiding it. Each is
 reached on purpose by a fast-suite test. A test's own ceilings
 (`thread.join(CEILING)`, `assert ready.wait(10)`) are followed by an assertion of what the
 event should have done, kept so by review. But a timed wait used as a sleep, on an event
@@ -2568,8 +2574,11 @@ threads:
   lets exactly one reconnect through, whenever the client comes. A client being stopped
   (`_thread_terminate`) or disconnected (`_state` `MQTT_CS_DISCONNECTING` or
   `MQTT_CS_DISCONNECTED`) leaves the gate at once, without a reconnect and without using
-  up a release. A client still waiting at the ceiling (`CEILING`, 10 s) fails the test,
-  never goes on as after paho's own delay. **`Arrivals`** waits on the printer
+  up a release: at its arrival when it is stopped already, and otherwise only on the wake
+  (`_wake`) that the gate's own `loop_stop` and `disconnect` give it. A client still
+  waiting at the ceiling (`CEILING`, 10 s) fails the test, whatever its state by then (one
+  found stopped with no wake since it came among them), and never goes on as after paho's
+  own delay. **`Arrivals`** waits on the printer
   library's message callback (PrinterLink's `on_document`): only a wake from the callback
   counts. With `drop_mqtt()` and `step()` of the simulated printer, a test writes down
   messages, drops and reconnects in the order it wants. The gate replaces paho internals
@@ -2579,7 +2588,9 @@ threads:
   `simulator/tests/test_network_fakes.py`, in the fast suite, tests the gate's check, its
   rules on a stand-in for paho's client (one release gives exactly one reconnect; each of
   the three conditions of being stopped lets a client leave at once; a client stopped
-  while it waits leaves; the ceiling fails), the simulated printer's failing stop, and
+  while it waits leaves on the wake; one stopped with no wake fails at the ceiling; the
+  ceiling fails), the installed `disconnect` and `loop_stop` each waking a real paho
+  client that waits at the gate, the simulated printer's failing stop, and
   `Arrivals`' rule that a predicate turning true with no callback does not count.
 
 The six rewritten tests:

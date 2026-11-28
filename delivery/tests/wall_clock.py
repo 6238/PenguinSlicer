@@ -16,8 +16,8 @@ test):
   reconnect delay, say): it is a wait on the wall clock, so it is recorded, and slept, so
   the library runs as written. The standard library's sleeps (subprocess polling a
   child's exit) and the test tools' are left alone.
-- `asyncio.sleep` of more than nothing, called from printer delivery or its tests, is
-  recorded the same way and only yields to the event loop; `asyncio.sleep(0)` is a yield,
+- `asyncio.sleep` (and `asyncio.tasks.sleep`, the same function under its module's name)
+  of more than nothing, called from printer delivery or its tests, is recorded the same way and only yields to the event loop; `asyncio.sleep(0)` is a yield,
   not a wait. (No code of printer delivery uses asyncio today.)
 - Two reads of the wall clock are stamps for people that decide nothing (STAMPS), and are
   left alone.
@@ -232,7 +232,7 @@ class Guard:
     def install(self):
         for name, stand_in in self.stand_ins.items():
             setattr(time, name.split('.')[1], stand_in)
-        asyncio.sleep = self._asyncio_sleep
+        asyncio.sleep = asyncio.tasks.sleep = self._asyncio_sleep
         self._installed = True
         for holder, key in self._swapped:
             self._swap(holder, key, to_guard=True)
@@ -241,7 +241,7 @@ class Guard:
     def uninstall(self):
         for name, real in REAL.items():
             setattr(time, name.split('.')[1], real)
-        asyncio.sleep = REAL_ASYNCIO_SLEEP
+        asyncio.sleep = asyncio.tasks.sleep = REAL_ASYNCIO_SLEEP
         for holder, key in self._swapped:
             self._swap(holder, key, to_guard=False)
         self._installed = False

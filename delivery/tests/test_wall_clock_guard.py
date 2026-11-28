@@ -345,6 +345,17 @@ def test_an_asyncio_sleep_in_a_test_is_caught_and_does_not_sleep():
     assert [v.what for v in GUARD.take()] == ['asyncio.sleep']
 
 
+def test_an_asyncio_sleep_by_its_module_name_is_caught_too():
+    """`asyncio.tasks.sleep` is the same function under its own module's name."""
+    import asyncio
+    import asyncio.tasks
+
+    async def waits():
+        return await asyncio.tasks.sleep(3600, result='woke')
+    assert asyncio.run(waits()) == 'woke'
+    assert [v.what for v in GUARD.take()] == ['asyncio.sleep']
+
+
 def test_an_asyncio_sleep_of_nothing_is_a_yield_not_a_wait():
     import asyncio
 
@@ -365,6 +376,7 @@ def test_the_guard_puts_back_what_it_replaced():
         assert time.sleep is wall_clock.REAL['time.sleep']
         assert time.monotonic is wall_clock.REAL['time.monotonic']
         assert asyncio.sleep is wall_clock.REAL_ASYNCIO_SLEEP
+        assert asyncio.tasks.sleep is wall_clock.REAL_ASYNCIO_SLEEP
         assert rl.RunLoop.__init__.__kwdefaults__['clock'] is wall_clock.REAL['time.monotonic']
     finally:
         GUARD.install()

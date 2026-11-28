@@ -204,8 +204,14 @@ class SimulatedPrinter:
     def __enter__(self):
         return self.start()
 
-    def __exit__(self, *exc):
-        self.stop()
+    def __exit__(self, exc_type, exc, tb):
+        try:
+            self.stop()
+        except RuntimeError as stop_failed:
+            if exc is None:
+                raise
+            # The body's own exception is the one to see; the failed stop rides on it.
+            exc.add_note(f'and then: {stop_failed}')
         return False
 
     @property

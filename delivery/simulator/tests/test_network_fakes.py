@@ -2,12 +2,16 @@
 suite. Each wait is given a ceiling of nothing, so a wait that would block fails at once
 instead of waiting out real time. A document that wakes the wait from the library's
 callback is the suite against the simulated printer's every step."""
+import os
+import subprocess
+import sys
 import threading
 
 import pytest
 from paho.mqtt import client as paho
 
 import network_fakes
+import wall_clock
 from network_fakes import Arrivals, ReconnectGate
 
 
@@ -111,7 +115,8 @@ def test_a_client_being_stopped_does_not_use_up_a_release():
 
 def test_a_waiting_client_leaves_when_it_is_stopped_while_it_waits():
     """The client waits at the gate on paho's thread; the stop (what the installed
-    `loop_stop` does: set `_thread_terminate`, then wake the gate) ends its wait."""
+    `loop_stop` does: set `_thread_terminate`, then wake the gate) ends its wait. Had the
+    wake not ended it, the gate would fail at its ceiling, and `left` would stay unset."""
     gate = ReconnectGate()                       # the real ceiling: the stop must end it
     client = Client()
     left = threading.Event()
@@ -120,9 +125,83 @@ def test_a_waiting_client_leaves_when_it_is_stopped_while_it_waits():
     gate.wait_for_pending(1)
     client._thread_terminate = True
     gate._wake()
-    thread.join(network_fakes.CEILING)           # a ceiling
+    thread.join(2 * network_fakes.CEILING)       # a ceiling, past the gate's own
     assert left.is_set() and not thread.is_alive()
     assert (gate.reconnects, gate.failures) == (0, [])
+
+
+class StoppedUnseen(Client):
+    """A client that is stopped as soon as the gate first looks at it, with nothing to
+    wake the gate: what a stop without its wake looks like to a waiting client."""
+
+    def __init__(self):
+        super().__init__()
+        self._reads = 0
+
+    @property
+    def _thread_terminate(self):
+        self._reads += 1
+        return self._reads > 1
+
+    @_thread_terminate.setter
+    def _thread_terminate(self, value):
+        pass
+
+
+def test_a_client_stopped_with_no_wake_fails_at_the_ceiling():
+    """Only a wake ends the wait of a client stopped while it waits: one found stopped
+    only when the ceiling is reached fails, as a client never released does."""
+    gate = ReconnectGate(ceiling=0)
+    with pytest.raises(AssertionError, match='never released'):
+        gate._reconnect_wait(StoppedUnseen())
+    assert len(gate.failures) == 1 and gate.reconnects == 0
+
+
+def _waiting(client, gate):
+    """Start paho's thread for `client`, waiting at the gate; return it and its event."""
+    left = threading.Event()
+    thread = threading.Thread(target=lambda: (client._reconnect_wait(), left.set()))
+    client._thread = thread
+    thread.start()
+    gate.wait_for_pending(1)
+    return thread, left
+
+
+def test_the_installed_disconnect_wakes_a_waiting_client(reconnects):
+    """The suite's gate, on a real paho client: `disconnect()` ends the wait at once."""
+    client = paho.Client(paho.CallbackAPIVersion.VERSION2)
+    thread, left = _waiting(client, reconnects)
+    client.disconnect()
+    thread.join(2 * network_fakes.CEILING)       # a ceiling, past the gate's own
+    assert left.is_set() and reconnects.failures == [] and reconnects.reconnects == 0
+
+
+def test_the_installed_loop_stop_wakes_a_waiting_client(reconnects):
+    """The suite's gate, on a real paho client: `loop_stop()` ends the wait of its own
+    network thread, which it then joins."""
+    client = paho.Client(paho.CallbackAPIVersion.VERSION2)
+    thread, left = _waiting(client, reconnects)
+    client.loop_stop()                           # joins paho's thread: bounded by the gate
+    assert left.is_set() and reconnects.failures == [] and reconnects.reconnects == 0
+
+
+GATE_CASES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gate_cases')
+
+
+def test_the_fixture_fails_a_test_whose_client_reached_the_ceiling():
+    """On paho's thread the gate's failure is only a warning; the `reconnects` fixture
+    turns it into the test's failure. Run in a pytest of its own on gate_cases/, whose
+    one test passes in its body while a client reaches the ceiling on another thread."""
+    ran = subprocess.run(
+        [sys.executable, '-m', 'pytest', '-q', '-p', 'no:randomly', '-p', 'no:xdist',
+         '-o', 'python_files=case_*.py', GATE_CASES],
+        cwd=wall_clock.ROOT, capture_output=True, text=True, timeout=120)   # a ceiling
+    out = ran.stdout
+    assert ran.returncode == 1, out
+    assert '1 passed, 1 warning, 1 error' in out, out    # the warning: paho's thread's
+    assert 'ERROR at teardown of test_a_client_reaches_the_ceiling_on_pahos_thread' in out, out
+    assert ('an MQTT client waiting to reconnect was never released within 0 s, nor stopped'
+            in out), out
 
 
 def test_a_simulated_printer_whose_thread_does_not_stop_fails_the_stop():
@@ -144,6 +223,58 @@ def test_a_simulated_printer_whose_thread_does_not_stop_fails_the_stop():
         held.set()
         thread.join(network_fakes.CEILING)        # a ceiling
     sim.stop()                                    # every thread ended: no failure
+
+
+def _held_printer(threads):
+    from simulator.printer import SimulatedPrinter
+
+    held = threading.Event()
+    sim = SimulatedPrinter({'idle': {}})
+    sim.stop_ceiling = 0
+    for _ in range(threads):
+        thread = threading.Thread(target=held.wait, args=(network_fakes.CEILING,))
+        thread.start()
+        sim._threads.append(thread)
+    return sim, held
+
+
+def _let_go(sim, held):
+    held.set()
+    for thread in sim._threads:
+        thread.join(network_fakes.CEILING)        # a ceiling
+    sim.stop()
+
+
+def test_a_simulated_printer_with_two_threads_that_do_not_stop_counts_them():
+    sim, held = _held_printer(2)
+    try:
+        with pytest.raises(RuntimeError,
+                           match='2 threads of the simulated printer did not stop within 0 s'):
+            sim.stop()
+    finally:
+        _let_go(sim, held)
+
+
+def test_a_failing_stop_does_not_hide_the_exception_of_the_body():
+    """Leaving `with SimulatedPrinter(...)` on an exception, a stop that fails too adds its
+    message to that exception as a note rather than replacing it."""
+    sim, held = _held_printer(1)
+    try:
+        body = ValueError('the body failed')
+        assert sim.__exit__(ValueError, body, None) is False
+        assert body.__notes__ == ['and then: 1 thread of the simulated printer did not stop '
+                                  'within 0 s of being asked to']
+    finally:
+        _let_go(sim, held)
+
+
+def test_a_failing_stop_after_a_body_that_passed_fails():
+    sim, held = _held_printer(1)
+    try:
+        with pytest.raises(RuntimeError, match='1 thread of the simulated printer'):
+            sim.__exit__(None, None, None)
+    finally:
+        _let_go(sim, held)
 
 
 def test_the_gate_installs_on_the_pinned_paho():

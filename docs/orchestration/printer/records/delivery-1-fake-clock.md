@@ -320,6 +320,61 @@ real, and none is declined. These decisions answer them.
 37. **The figures under Targets missed are measured again** (minor finding 6), on this
     branch after the merge of `origin/main`.
 
+### Decisions of the fourth round of fixes
+
+The reviewer's fourth look found two blocking faults and four minor ones. All six were
+real; none is declined.
+
+38. **A client found stopped at the ceiling fails; only a wake ends a stopped client's
+    wait** (blocking finding 1). `_reconnect_wait` checked "being stopped" before "reached
+    the ceiling", and `Condition.wait_for` evaluates its predicate once more at the
+    ceiling, so a client whose stop never woke the gate returned quietly after 10 s.
+    Decision 28's mutant passed for that reason. The documents say a client still waiting
+    at the ceiling fails, and say nothing of how a stop is to be seen. Chosen: a client
+    stopped already when it comes leaves at once; a client that is waiting leaves as
+    stopped only when a `_wake` (counted in `_wakes`, given by the installed `loop_stop`
+    and `disconnect`, and by `uninstall`) has come since it came and it is then stopped;
+    otherwise, at the ceiling, it fails whatever its state by then. No clock is read (the
+    guard forbids `time.monotonic` in printer delivery's files), so a count of wakes
+    stands in for "woken since". `test_a_client_stopped_with_no_wake_fails_at_the_ceiling`
+    (a stand-in client that turns stopped once the gate has looked at it, ceiling 0)
+    failed before the fix and passes after. The stopped-while-waiting test now joins for
+    twice the ceiling, so a wait ended by the ceiling shows as a failure rather than a
+    pass. The reviewer's mutation (the stop taken out of the predicate) now fails that
+    test and the two new tests of the installed `loop_stop` and `disconnect`, each after
+    10 s. The suite against the simulated printer (42 tests with the together run) still
+    passes, so no client in it is stopped without its wake. To overrule: go back to
+    checking `_ends` first, and say in the details file that a stopped client is let go
+    at the ceiling.
+39. **The `reconnects` fixture is tested in a pytest of its own** (blocking finding 2).
+    Chosen, as `tests/guard_cases/` does: `simulator/tests/gate_cases/case_ceiling_on_pahos_thread.py`
+    has one test whose body passes while a client reaches the gate's ceiling of nothing
+    on a thread of its own; `test_the_fixture_fails_a_test_whose_client_reached_the_ceiling`
+    runs it with `-o python_files=case_*.py` and expects `1 passed, 1 warning, 1 error`
+    (the warning is pytest's for the exception on the thread, the error the fixture's),
+    the teardown error and the gate's message. Replacing `if gate.failures:` with
+    `if False:` fails it (`1 passed, 1 warning`). It takes about 0.25 s. To overrule:
+    delete the case and the test, and narrow the details file's "each is reached on
+    purpose by a fast-suite test".
+40. **The installed `loop_stop` and `disconnect` wakes are tested** (minor finding 1), on
+    a real paho client waiting at the suite's gate on a thread of its own:
+    `test_the_installed_disconnect_wakes_a_waiting_client` and
+    `test_the_installed_loop_stop_wakes_a_waiting_client`. Taking out both wakes fails
+    both; each test drives only its own method.
+41. **The simulated printer's stop: the plural message tested, and the body's exception
+    kept** (minor finding 2). `__exit__` now catches the stop's `RuntimeError` when the
+    body raised and adds it to the body's exception as a note (`and then: ...`, Python
+    3.11's `add_note`), so the body's exception is the one reported; when the body passed,
+    the stop's failure is raised as before. Three fast tests, on threads held on an event
+    with a ceiling of nothing. To overrule: let `stop()` raise from `__exit__` and say so
+    in the details file.
+42. **`asyncio.tasks.sleep` is replaced with `asyncio.sleep`** (minor finding 3), and put
+    back with it. `test_an_asyncio_sleep_by_its_module_name_is_caught_too` ran into
+    pytest-timeout's 30 s before the fix. `asyncio`'s other private names for its
+    functions are not chased: no code of printer delivery uses asyncio.
+43. **The fast suite's figures are measured again** (minor finding 4), under Targets
+    missed.
+
 ## For the other builders
 
 Nothing in the contracts was touched or found unbuildable. For whoever builds items 2 to
@@ -351,20 +406,26 @@ event should have done.
 3. **A mutant of a fake fails at its ceiling, not at once.** A mutant of the together
    run's taking part fails only after the fake clock's 10 s ceiling of real time, so a
    mutated run of `test-together` takes 10 s to 30 s instead of under one; a mutant of
-   `ReconnectGate` that keeps a stopped client fails after its 10 s ceiling, and one of
-   `Serving`'s wake after its 5 s ceiling. Each fails; none passes.
+   `ReconnectGate` that keeps a stopped client, or of the wakes of its `loop_stop` and
+   `disconnect`, fails after its 10 s ceiling (decision 38), and one of `Serving`'s wake
+   after its 5 s ceiling. Each fails; none passes.
 4. **The three suites did not get faster in the simulator.** The suite against the
    simulated printer with the together run (`-m "simulator or threads"`, 42 tests) takes
    14.8 s, most of it the library's MQTT connections and certificate making, as before;
    its slowest test is the TLS 1.3 delivery at 1.3 s. The together run's file
    (`tests/test_together.py`, 28 tests, its five marked `threads` among them) takes 0.4 s.
-   The fast suite (1,201 tests) takes 7.8 s on one worker and 6.2 s to 6.5 s on two,
-   measured on Sat 2026-11-28 with other builders sharing the machine.
+   The fast suite (1,209 tests) takes 9.8 s to 10.0 s on one worker and 5.0 s to 6.4 s on
+   two, measured by the reviewer and again after the fourth round's fixes on Sat
+   2026-11-28, with other builders sharing the machine. (An earlier 7.8 s on one worker
+   was not reproduced.)
 5. **What a thread does after the session's last check is not seen.** The end of the
    session is checked while the guard is still installed (decision 33), but a thread that
    first reaches the wall clock after that check, as the process ends, passes. A thread
    that keeps polling the clock is caught, at its test's own check or the next test's
    start.
+6. **The fourth round's fixes (decisions 38 to 43) were merged without a further
+   review.** It was the last review round; the fixer checked them by hand mutation and
+   the suites alone.
 
 ## Not done
 
