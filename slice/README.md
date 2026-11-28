@@ -1079,8 +1079,8 @@ the same sign-in as anyone else.
   one user with a plate in each of three tabs can hold all three places, each for up to
   the time limit, while everyone else is told the slicer is busy. Capacity is added if
   that proves too little. How fast one user may submit plates is limited by the front
-  server, at a figure its builder settles
-  ([its guide](../front/README.md#how-many-users-at-once-and-what-happens-when-the-threads-run-out)).
+  server, to 30 submissions a minute for each user
+  ([its guide](../front/README.md#the-limits-that-matter)).
 - No user can fill the disk: the part store's overall limit on disk bounds all users'
   parts together, each part is at most 7.5 MB and leaves two hours after its last use.
   Nothing counts the parts of one user, so one user with many plates can push other
