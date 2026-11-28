@@ -1,0 +1,431 @@
+// The printer-status icon and the printer details, in the parts that need no drawing
+// (wizard/README-details.md, "By phase", phase 5 item 3; "The printer, from phase 5", "The
+// printer-status icon"): asking GET /api/printer when the page opens, every PRINTER_POLL_S after
+// and at once when asked to; what the icon says for every `state` of the contract; and what the
+// details say for each, with the lines of a print no longer followed and of an old daemon. The
+// fake front server is the Node fake with its printer's model, on the fake clock. The drawing,
+// the opening on rest and the pinning by a click are in tests_browser/test_printer_icon.py.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createApi } from '../src/api.js';
+import { PRINTER_POLL_S, DETAILS_OPEN_MS, DETAILS_CLOSE_MS, LAST_PRINT_NOTE_H } from '../src/page-constants.js';
+import { createPrinterStatus } from '../src/printer.js';
+import { PRINTER_STATES, detailsOf, iconOf, isPrinter, timeOfDay } from '../src/printer-model.js';
+import { createStore } from '../src/state.js';
+import { FakeClock } from './fakes/clock.js';
+import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
+
+const file = (name) => example(`wizard-front/${name}`);
+const printerOf = (name) => file(name).printer;
+const UTC = 0;            // the details' times read in UTC, so that the test is the same anywhere
+
+function setUp() {
+  const clock = new FakeClock();
+  const server = new FakeFrontServer();
+  const store = createStore();
+  store.set({ group: 'g' });
+  const api = createApi({ transport: server.transport, clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
+  const status = createPrinterStatus({ api, clock, store });
+  return { clock, server, store, api, status };
+}
+
+const asks = (server) => server.made('GET', '/api/printer').length;
+
+// ---- asking
+
+test('the figures of the printer\'s status are the details file\'s', () => {
+  assert.equal(PRINTER_POLL_S, 10);
+  assert.deepEqual([DETAILS_OPEN_MS, DETAILS_CLOSE_MS], [150, 300]);
+  assert.equal(LAST_PRINT_NOTE_H, 12);
+});
+
+test('the page asks for the printer\'s status when it opens and every PRINTER_POLL_S after each answer', async () => {
+  const { clock, server, store, status } = setUp();
+  server.setPrinter(file('printer-free.json'));
+  assert.equal(store.get().printerStatus, null);
+  status.start();
+  await clock.advance(0);
+  assert.equal(asks(server), 1);
+  assert.equal(store.get().printerStatus.offered, true);
+  assert.deepEqual(store.get().printerStatus.printer, printerOf('printer-free.json'));
+  assert.equal(store.get().printerStatus.answeredAt, clock.now());
+  await clock.advance(PRINTER_POLL_S * 1000 - 1);
+  assert.equal(asks(server), 1);
+  await clock.advance(1);
+  assert.equal(asks(server), 2);
+  server.setPrinter(file('printer-printing-yours.json'));
+  await clock.advance(PRINTER_POLL_S * 1000);
+  assert.equal(asks(server), 3);
+  assert.equal(store.get().printerStatus.printer.state, 'printing');
+});
+
+test('the next ask waits for the answer: a held answer is never asked over', async () => {
+  const { clock, server, status } = setUp();
+  server.script('GET', '/api/printer', steps.hold());
+  status.start();
+  // within the attempt's 15 s, after which the module that makes every request tries again
+  await clock.advance(PRINTER_POLL_S * 1000 + 1);
+  assert.equal(asks(server), 1);
+  server.made('GET', '/api/printer')[0].held.release();
+  await clock.advance(0);
+  await clock.advance(PRINTER_POLL_S * 1000);
+  assert.equal(asks(server), 2);
+});
+
+test('refresh asks at once, and once only while an ask is under way', async () => {
+  const { clock, server, status } = setUp();
+  status.start();
+  await clock.advance(3000);
+  status.refresh();
+  await clock.advance(0);
+  assert.equal(asks(server), 2);
+  // the next regular ask counts from the refreshed answer
+  await clock.advance(PRINTER_POLL_S * 1000 - 1);
+  assert.equal(asks(server), 2);
+  await clock.advance(1);
+  assert.equal(asks(server), 3);
+  server.script('GET', '/api/printer', steps.hold());
+  status.refresh();
+  await clock.advance(0);
+  status.refresh();
+  status.refresh();
+  await clock.advance(0);
+  assert.equal(asks(server), 4);
+  server.made('GET', '/api/printer')[3].held.release();
+  await clock.advance(0);
+  assert.equal(asks(server), 5, 'asked again once the held answer arrived');
+});
+
+test('a change of the current group forgets the printer shown and asks at once', async () => {
+  const { clock, server, store, status } = setUp();
+  server.setPrinter(file('printer-free.json'));
+  status.start();
+  await clock.advance(0);
+  server.script('GET', '/api/printer', steps.hold());
+  store.set({ group: 'h' });
+  await clock.advance(0);
+  assert.equal(asks(server), 2);
+  assert.equal(store.get().printerStatus.printer, null);
+  assert.equal(server.made('GET', '/api/printer')[1].headers['x-penguinslicer-group'], 'h');
+});
+
+test('a change of the current group while an ask is under way stops that ask and asks for the new group at once', async () => {
+  const { clock, server, store, status } = setUp();
+  server.setPrinter(file('printer-free.json'));
+  server.script('GET', '/api/printer', steps.hold(), steps.hold());
+  status.start();
+  await clock.advance(0);
+  assert.equal(asks(server), 1);
+  store.set({ group: 'h' });
+  await clock.advance(0);
+  assert.equal(asks(server), 2, 'asked at once, not after the held answer');
+  assert.equal(server.made('GET', '/api/printer')[1].headers['x-penguinslicer-group'], 'h');
+  assert.equal(store.get().printerStatus.printer, null);
+  server.made('GET', '/api/printer')[1].held.release();
+  await clock.advance(0);
+  assert.deepEqual(store.get().printerStatus.printer, printerOf('printer-free.json'));
+});
+
+test('an answer for the group that was current when it was asked, arriving after a change of group, is never shown, and the new group is asked at once', async () => {
+  const { clock, server, store, api } = setUp();
+  server.setPrinter(file('printer-free.json'));
+  // the group changes after the answer has come and before the page has read it
+  let flip = true;
+  const late = { ...api, get: async (path, options) => {
+    const answer = await api.get(path, options);
+    if (flip) { flip = false; store.set({ group: 'h' }); }
+    return answer;
+  } };
+  const status = createPrinterStatus({ api: late, clock, store });
+  server.script('GET', '/api/printer', steps.answer(200, file('printer-free.json')), steps.hold());
+  status.start();
+  await clock.advance(0);
+  assert.equal(store.get().printerStatus.printer, null, 'group g\'s printer is not shown for group h');
+  assert.equal(asks(server), 2, 'group h asked at once');
+  assert.equal(server.made('GET', '/api/printer')[1].headers['x-penguinslicer-group'], 'h');
+});
+
+test('a front server without the printer\'s requests (phase 2) hides the icon and is not asked again', async () => {
+  const { clock, server, store, status } = setUp();
+  server.script('GET', '/api/printer', steps.report(errorReport('front.no_such_request')));
+  status.start();
+  await clock.advance(PRINTER_POLL_S * 5000);
+  assert.equal(asks(server), 1);
+  assert.deepEqual(store.get().printerStatus, { offered: false, printer: null, answeredAt: clock.start });
+});
+
+test('a refusal, or an answer that holds no printer the page can show, shows the state as not known yet, and the asking goes on', async () => {
+  const { clock, server, store, status } = setUp();
+  server.script('GET', '/api/printer',
+    steps.report(errorReport('front.not_signed_in')),
+    steps.answer(200, { printer: { state: 'asleep' } }),
+    steps.answer(200, { nothing: true }));
+  status.start();
+  for (let i = 0; i < 3; i += 1) {
+    await clock.advance(i ? PRINTER_POLL_S * 1000 : 0);
+    assert.equal(store.get().printerStatus.offered, true);
+    assert.equal(store.get().printerStatus.printer, null, `answer ${i + 1}`);
+  }
+  await clock.advance(PRINTER_POLL_S * 1000);
+  assert.equal(store.get().printerStatus.printer.state, 'no_printer');
+});
+
+test('a 429 to the status keeps what the page showed, and is asked again after its Retry-After', async () => {
+  const { clock, server, store, status } = setUp();
+  server.setPrinter(file('printer-free.json'));
+  status.start();
+  await clock.advance(0);
+  const shown = store.get().printerStatus;
+  server.refuse('status', 'delivery.rate_limited', { retryAfter: 12 });
+  await clock.advance(PRINTER_POLL_S * 1000);
+  assert.equal(store.get().printerStatus, shown);
+  await clock.advance(12_000);
+  assert.equal(asks(server), 3);
+  assert.notEqual(store.get().printerStatus, shown);
+});
+
+// ---- the icon
+
+const STATE_ICON = {
+  free: ['idle', 'Free'],
+  sending: ['sending', 'Sending'],
+  starting: ['printing', 'Printing 61%'],
+  heating: ['printing', 'Heating'],
+  printing: ['printing', 'Printing 61%'],
+  waiting_for_person: ['waiting', 'Waiting'],
+  failed: ['failed', 'Failed'],
+  offline: ['offline', 'Offline'],
+  unreachable: ['offline', 'Offline'],
+  not_understood: ['unknown', '?'],
+  no_printer: ['none', 'No printer'],
+  not_heard_from: ['pending', '…'],
+};
+
+function printerIn(state, current = {}) {
+  const base = printerOf('printer-printing-yours.json');
+  return { ...base, state, current: { ...base.current, percent: 61.7, ...current } };
+}
+
+test('the contract\'s twelve states, each with its icon', () => {
+  assert.deepEqual([...PRINTER_STATES].sort(), Object.keys(STATE_ICON).sort());
+  for (const [state, [key, text]] of Object.entries(STATE_ICON)) {
+    const icon = iconOf(state === 'no_printer' ? printerOf('printer-no-printer.json') : printerIn(state));
+    assert.deepEqual([icon.key, icon.text], [key, text], state);
+    assert.equal(typeof icon.sentence, 'string');
+  }
+});
+
+test('the icon says a printing percent when it is known, rounded down, and Printing alone when it is not', () => {
+  assert.equal(iconOf(printerIn('printing', { percent: 99.9 })).text, 'Printing 99%');
+  assert.equal(iconOf(printerIn('printing', { percent: 0 })).text, 'Printing 0%');
+  assert.equal(iconOf(printerIn('printing', { percent: null })).text, 'Printing');
+});
+
+test('the icon with no answer yet, or a status not known, is the grey dot and "…"', () => {
+  assert.deepEqual([iconOf(null).key, iconOf(null).text], ['pending', '…']);
+});
+
+test('the screen reader hears one sentence, naming the printer', () => {
+  assert.equal(iconOf(printerOf('printer-free.json')).sentence, 'Shop H2S is free');
+  assert.equal(iconOf(printerOf('printer-no-printer.json')).sentence, 'No printer is paired');
+  assert.equal(iconOf(printerOf('printer-waiting-for-person.json')).sentence, 'Shop H2S is waiting for a person: Paused: the filament ran out');
+  assert.equal(iconOf(printerOf('printer-gone-quiet.json')).sentence, 'Shop H2S has not been heard from for 2 minutes');
+});
+
+// ---- the details
+
+const ANSWERED = Date.parse('2026-11-28T19:00:00Z');
+const details = (printer, { now = ANSWERED, answeredAt = ANSWERED } = {}) => detailsOf(printer, { now, answeredAt, offsetMin: UTC });
+const text = (d) => d.rows.map((r) => r.note ?? r.late ?? (r.grid ? r.grid.map(([k, v]) => `${k}: ${v}`).join(' | ') : r.bar !== undefined ? `bar ${r.bar}` : '')).filter(Boolean);
+
+test('times of day are read as a clock is, in the browser\'s time zone', () => {
+  assert.equal(timeOfDay(Date.parse('2026-11-28T11:25:00Z'), 0), '11:25 am');
+  assert.equal(timeOfDay(Date.parse('2026-11-28T00:05:00Z'), 0), '12:05 am');
+  assert.equal(timeOfDay(Date.parse('2026-11-28T12:00:00Z'), 0), '12:00 pm');
+  assert.equal(timeOfDay(Date.parse('2026-11-28T19:25:00Z'), 480), '11:25 am');
+});
+
+test('no printer paired: the note and the link to how to pair a printer', () => {
+  const d = details(printerOf('printer-no-printer.json'));
+  assert.equal(d.title, 'No printer');
+  assert.deepEqual(text(d), ['PenguinSlicer needs to be paired with a printer.']);
+  assert.equal(d.rows[0].link.text, 'How to pair a printer');
+});
+
+test('free after another user\'s print that finished: nothing printing, and the last print with its sender', () => {
+  const d = details(printerOf('printer-free.json'));
+  assert.equal(d.title, 'Shop H2S');
+  assert.deepEqual(text(d), ['Nothing is printing.', 'Last print finished 5:25 pm (Sam Rivera)']);
+});
+
+test('the last-print line says "(you)" for the user\'s own, and goes 12 hours after the print finished', () => {
+  const free = printerOf('printer-free.json');
+  const mine = { ...free, last_print: { ...free.last_print, sender: { name: 'Alex Chen', you: true } } };
+  const ended = Date.parse(free.last_print.ended_at);
+  assert.deepEqual(text(details(mine, { now: ended + LAST_PRINT_NOTE_H * 3_600_000 - 1 })), ['Nothing is printing.', 'Last print finished 5:25 pm (you)']);
+  assert.deepEqual(text(details(mine, { now: ended + LAST_PRINT_NOTE_H * 3_600_000 })), ['Nothing is printing.']);
+});
+
+test('free with no last print, or one that did not finish, says only that nothing is printing', () => {
+  const free = printerOf('printer-free.json');
+  assert.deepEqual(text(details({ ...free, last_print: null })), ['Nothing is printing.']);
+  assert.deepEqual(text(details({ ...free, last_print: { ...free.last_print, ended: 'cancelled' } })), ['Nothing is printing.']);
+});
+
+test('the user\'s own print: who sent it with "(you)", percent done, time left and expected finish', () => {
+  const d = details(printerOf('printer-printing-yours.json'));
+  assert.deepEqual(text(d), ['Sent by: Alex Chen (you) | Done: 38% | Time left: 33 min | Expected finish: 7:33 pm']);
+});
+
+test('a print started at the printer: the line that says so, then the same figures', () => {
+  const d = details(printerOf('printer-busy-at-the-printer.json'));
+  assert.deepEqual(text(d), ['Started at the printer, not from PenguinSlicer.', 'Done: 12% | Time left: 1 h 35 min | Expected finish: 8:35 pm']);
+});
+
+test('heating: "heating" for the percent done', () => {
+  const d = details(printerIn('heating', { percent: 0, remaining_min: 60 }));
+  assert.deepEqual(text(d), ['Sent by: Alex Chen (you) | Done: heating | Time left: 1 h 0 min | Expected finish: 8:00 pm']);
+});
+
+test('sending: the plate\'s description and who sent it, with the figures known and the bar when a percent is', () => {
+  const sending = printerIn('sending', { percent: null, layer: null, total_layers: null, remaining_min: null });
+  assert.deepEqual(text(details(sending)), ['Sending: 8 instances of Gusset Plate | Sent by: Alex Chen (you)']);
+  assert.deepEqual(text(details(printerIn('sending', { percent: 40, remaining_min: 61 }))),
+    ['Sending: 8 instances of Gusset Plate | Sent by: Alex Chen (you) | Done: sending 40% | Time left: 1 h 1 min | Expected finish: 8:01 pm', 'bar 0.4']);
+});
+
+test('waiting for a person: who sent it, percent done, and what to do at the printer, in amber', () => {
+  const d = details(printerOf('printer-waiting-for-person.json'));
+  assert.deepEqual(text(d), ['Sent by: Sam Rivera | Done: 54%',
+    'Paused: the filament ran out. Load new filament, then resume the print on the printer\'s screen.']);
+  assert.ok(d.rows.some((r) => r.late));
+});
+
+test('failed: who sent it, and when it stopped and at which layer', () => {
+  const d = details(printerOf('printer-failed.json'));
+  assert.deepEqual(text(d), ['Sent by: Alex Chen (you) | Stopped: 1:48 pm, layer 51 of 134']);
+});
+
+test('failed with no delivery job behind it: one line, nobody named', () => {
+  const failed = printerOf('printer-failed.json');
+  assert.deepEqual(text(details({ ...failed, last_print: null })), ['The last print ended on a fault at the printer.']);
+});
+
+test('a print gone quiet: its last figures, its finish counted from the last news, and when that came, also once the icon says Offline', () => {
+  const quiet = printerOf('printer-gone-quiet.json');
+  assert.equal(iconOf(quiet).text, 'Offline');
+  const d = details(quiet);
+  // the last news 154 s before the answer at 7:00 pm, 21 minutes left then
+  assert.deepEqual(text(d), ['Sent by: Alex Chen (you) | Done: 61% | Time left: 21 min | Expected finish: 7:18 pm', 'No news since 6:57 pm.']);
+});
+
+test('offline with no print followed: the minutes not heard from, counted on from the answer', () => {
+  const offline = { ...printerOf('printer-gone-quiet.json'), current: null, silent_for_s: 420 };
+  assert.deepEqual(text(details(offline)), ['Not heard from for 7 minutes.']);
+  assert.deepEqual(text(details(offline, { now: ANSWERED + 60_000 })), ['Not heard from for 8 minutes.']);
+});
+
+test('offline since before a restart: "at least"', () => {
+  assert.deepEqual(text(details(printerOf('printer-offline-at-least.json'))), ['Not heard from for at least 3 minutes.']);
+});
+
+test('the daemon out of the printer\'s reach, and a state not understood, with no print followed', () => {
+  const free = printerOf('printer-free.json');
+  assert.deepEqual(text(details({ ...free, state: 'unreachable', last_print: null })),
+    ['Shop H2S does not answer the computer beside it. Check that the printer is switched on and on its network.']);
+  assert.deepEqual(text(details({ ...free, state: 'not_understood', last_print: null })),
+    ['Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer\'s screen.']);
+});
+
+test('not heard from yet, and just after a code was typed', () => {
+  const paired = printerOf('printer-paired.json');
+  assert.deepEqual(text(details(paired)), ['The PenguinSlicer program on the computer beside the printer has not finished pairing.']);
+  assert.deepEqual(text(details({ ...paired, pairing: 'complete' })), ['Waiting to hear from Shop H2S.']);
+});
+
+test('after a restart a followed print with no figures yet keeps its rows, under the line that the printer is not heard from yet', () => {
+  const printing = printerOf('printer-printing-yours.json');
+  const restarted = { ...printing, state: 'not_heard_from', last_print: null, current: { ...printing.current, percent: null, layer: null, total_layers: null, remaining_min: null } };
+  assert.deepEqual(text(details(restarted)), ['Sent by: Alex Chen (you)', 'Waiting to hear from Shop H2S.']);
+});
+
+test('the line of a print no longer followed, under any row until the next print, "your" for the user\'s own', () => {
+  const notFollowed = printerOf('printer-not-followed.json');
+  assert.deepEqual(text(details(notFollowed)), ['Not heard from for 21 minutes.', 'Stopped following your print at 6:58 pm. How it ended is not known.']);
+  const samGaveUp = { ...notFollowed, state: 'free', silent_for_s: null, silent_at_least: null,
+    last_print: { ...notFollowed.last_print, ended: 'given_up', sender: { name: 'Sam Rivera', you: false } } };
+  assert.deepEqual(text(details(samGaveUp)), ['Nothing is printing.', 'Gave up following Sam Rivera\'s print after 24 hours without news. How it ended is not known.']);
+  const stopped = { ...notFollowed.last_print, sender: { name: 'Sam Rivera', you: false } };
+  const nextPrint = { ...printerOf('printer-printing-yours.json'), last_print: stopped };
+  assert.ok(!text(details(nextPrint)).some((t) => t.includes('Stopped following')));
+});
+
+test('an old daemon: the line and the link, under any row', () => {
+  const free = printerOf('printer-free.json');
+  const d = details({ ...free, daemon: { version: '1.0.3', outdated: true } });
+  const last = d.rows.at(-1);
+  assert.equal(last.note, 'The PenguinSlicer program on the computer beside Shop H2S is out of date.');
+  assert.equal(last.link.text, 'How to update it');
+  assert.equal(d.rows.length, 3);
+});
+
+test('an old daemon\'s line comes under a print\'s rows too, and under every state but no printer', () => {
+  const outdated = { version: '1.0.3', outdated: true };
+  const line = 'The PenguinSlicer program on the computer beside Shop H2S is out of date.';
+  for (const name of ['printer-printing-yours.json', 'printer-busy-at-the-printer.json', 'printer-waiting-for-person.json',
+    'printer-gone-quiet.json', 'printer-failed.json', 'printer-not-followed.json', 'printer-offline-at-least.json']) {
+    const d = details({ ...printerOf(name), daemon: outdated });
+    assert.equal(d.rows.at(-1).note, line, name);
+    assert.equal(d.rows.at(-1).link.text, 'How to update it', name);
+  }
+});
+
+test('every printer of the contract\'s example files is one the page can show', () => {
+  for (const name of ['printer-no-printer.json', 'printer-free.json', 'printer-printing-yours.json', 'printer-busy-at-the-printer.json',
+    'printer-waiting-for-person.json', 'printer-gone-quiet.json', 'printer-offline-at-least.json', 'printer-failed.json',
+    'printer-not-followed.json', 'printer-paired.json', 'printer-unpaired.json', 'printer-already-paired.json']) {
+    const body = file(name);
+    if (!body.printer) continue;
+    assert.equal(isPrinter(body.printer), true, name);
+  }
+});
+
+test('an answer outside the contract that the page cannot show is the grey dot and the line that the state is not known yet, never a throw or NaN', () => {
+  const failed = printerOf('printer-failed.json');
+  const printing = printerOf('printer-printing-yours.json');
+  const free = printerOf('printer-free.json');
+  const offline = printerOf('printer-offline-at-least.json');
+  const outside = {
+    'last_print without its sender': { ...failed, last_print: { ...failed.last_print, sender: null } },
+    'last_print not an object': { ...free, last_print: 'yesterday' },
+    'last_print with no time it ended': { ...free, last_print: { ...free.last_print, ended_at: 'soon' } },
+    'remaining_min not a number': { ...printing, current: { ...printing.current, remaining_min: 'soon' } },
+    'percent not a number': { ...printing, current: { ...printing.current, percent: '38' } },
+    'current not an object': { ...printing, current: 7 },
+    'a sender without a name': { ...printing, current: { ...printing.current, sender: { you: true } } },
+    'silent_for_s not a number': { ...offline, silent_for_s: 'long' },
+    'daemon not an object': { ...free, daemon: 'old' },
+  };
+  for (const [what, printer] of Object.entries(outside)) {
+    assert.equal(isPrinter(printer), false, what);
+    assert.deepEqual([iconOf(printer).key, iconOf(printer).text], ['pending', '…'], what);
+    assert.deepEqual(text(details(printer)), ['Waiting to hear from the printer.'], what);
+  }
+});
+
+test('the screen reader hears "at least" for an offline time that is a lower bound, as the details say', () => {
+  assert.equal(iconOf(printerOf('printer-offline-at-least.json')).sentence, 'Shop H2S has not been heard from for at least 3 minutes');
+});
+
+test('no answer yet, or a status not known: the line that the state is not known yet', () => {
+  assert.deepEqual(text(details(null)), ['Waiting to hear from the printer.']);
+});
+
+test('a hostile name or description is kept as text, never markup', () => {
+  const printing = printerOf('printer-printing-yours.json');
+  const hostile = { ...printing, name: '<img src=x onerror=alert(1)>', current: { ...printing.current, sender: { name: '<b>x</b>', you: false } } };
+  const d = details(hostile);
+  assert.equal(d.title, '<img src=x onerror=alert(1)>');
+  assert.equal(d.rows[0].grid[0][1], '<b>x</b>');
+});

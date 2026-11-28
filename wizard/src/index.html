@@ -14,11 +14,16 @@
 <!-- The panel: the mockup's markup (docs/mockups/print-wizard/index.html, version 8) from
      #wizard down, as far as the panel as a whole, the Settings step's and the Parts step's
      bodies and advanced mode; each other step's body comes with its step. The printer-status
-     icon comes in phase 5. -->
+     icon and its details are phase 5's: the icon shows the grey dot and "…" until the printer's
+     status is known, and is hidden against a front server without the printer's requests. -->
 <div id="wizard">
   <header id="wiz-header">
     <div class="brand-row">
       <div class="brand">PenguinSlicer</div>
+      <button type="button" id="pstat" class="pstat s-pending" aria-expanded="false" aria-controls="pstat-pop" aria-label="The printer's status is not known yet">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 1h8v4H4zM2 6h12a1 1 0 0 1 1 1v5h-3v3H4v-3H1V7a1 1 0 0 1 1-1zm3 6v2h6v-3H5zm8-4.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5z"/></svg>
+        <span class="pdot"></span><span class="ptext">…</span>
+      </button>
     </div>
     <div class="config-info" id="config-info">
       <p class="config-status" id="config-status" hidden>Config: <span id="config-name"></span><a href="#" class="config-refresh" id="config-refresh" role="button" title="Reload the configuration" aria-label="Reload the configuration">↻</a></p>
@@ -32,6 +37,8 @@
     </ol>
     <!-- the panel line: why a click on a tab was held, or that the server is slow -->
     <p id="step-why" class="step-why" role="status" hidden></p>
+    <!-- the printer details, the joined box that grows down from the icon -->
+    <div id="pstat-pop" class="pstat-pop" hidden></div>
   </header>
 
   <main id="wiz-body">

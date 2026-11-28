@@ -17,6 +17,18 @@ const NOT_SIGNED_IN = 'front.not_signed_in';
 // The requests that act for no group (the contract's "Group: none").
 const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout']);
 const CHANGING = new Set(['POST', 'PUT', 'DELETE']);
+// The page's own polling of the printer (phase 5): a 429 delivery.rate_limited to one of these is
+// asked again once its Retry-After has passed, shown nowhere, never counted toward RETRY_TOTAL_S and
+// never bringing up the panel line (the contract's table of the printer's codes). The same code to
+// any other request is its caller's to show.
+const RATE_LIMITED = 'delivery.rate_limited';
+const POLLED = /^\/api\/printer(\/mine|\/deliveries\/[^/]+)?$/;
+// The wait for a Retry-After that is missing or cannot be read (the contract always sends one).
+const RATE_LIMITED_FALLBACK_S = 1;
+
+export function isRateLimitedPoll(method, path, report) {
+  return method === 'GET' && report.code === RATE_LIMITED && POLLED.test(path.split('?')[0]);
+}
 
 function isErrorReport(body) {
   return body !== null && typeof body === 'object' && typeof body.code === 'string'
@@ -94,6 +106,10 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
     if (isQuietRetry(content, path)) {
       return { retry: true, retryAfterS: retryAfterS(answer.header('Retry-After'), clock.now()) };
     }
+    if (isRateLimitedPoll(method, path, content)) {
+      const wait = retryAfterS(answer.header('Retry-After'), clock.now());
+      return { pause: true, retryAfterS: wait > 0 ? wait : RATE_LIMITED_FALLBACK_S };
+    }
     return { answer: { ok: false, status: answer.status, report: content } };
   } finally {
     if (timer !== null) clock.cancel(timer);
@@ -145,6 +161,20 @@ export function createApi({ transport, clock, version, currentGroup = () => null
     return headers;
   }
 
+  // Resolves after `ms` on the clock, or at once when `signal` aborts.
+  function pauseFor(ms, signal) {
+    return new Promise((resolve) => {
+      let timer = null;
+      const done = () => {
+        if (timer !== null) clock.cancel(timer);
+        if (signal) signal.removeEventListener('abort', done);
+        resolve();
+      };
+      timer = clock.after(ms, () => { timer = null; done(); });
+      if (signal) signal.addEventListener('abort', done, { once: true });
+    });
+  }
+
   async function request(method, path, options = {}) {
     const { json, bytes, upload = false, expect = 'json', onSlow = null, once = false, signal = null, failingSince = null } = options;
     const attempt = () => attemptOnce({
@@ -179,6 +209,17 @@ export function createApi({ transport, clock, version, currentGroup = () => null
           if (entry) board.attempting(entry);
           const outcome = await attempt();
           if (signal && signal.aborted) { board.stop(entry); return STOPPED; }
+          if (outcome.pause) {
+            // the front server answered, asking the page's polling to wait: nothing is shown,
+            // the request leaves the board, and it is asked again after the wait
+            board.done(entry);
+            entry = null;
+            index = 0;
+            board.answered();
+            if (signIn) signIn.answered();
+            await pauseFor(outcome.retryAfterS * 1000, signal);
+            continue;
+          }
           if (outcome.answer) {
             board.done(entry);
             board.answered();

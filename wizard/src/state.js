@@ -23,6 +23,12 @@
 //   sliced        whether the plate has a sliced file
 //   expired       whether the plate's sliced file has expired, the expired message shown in place of
 //                 the result and of Send (slicing.js)
+//   printerStatus the current group's printer as GET /api/printer last gave it (printer.js), from
+//                 phase 5: null before the first answer; else {offered, printer, answeredAt}, offered
+//                 false when the front server has no printer requests (phase 2: no icon), printer
+//                 the printer object or null when none could be shown (the grey dot and "…"),
+//                 answeredAt the moment the answer arrived, on the page's clock. Not the `printer`
+//                 above, which is the configuration's printer model from the catalog
 export function createStore() {
   let state = {
     step: 'parts',
@@ -40,6 +46,7 @@ export function createStore() {
     layoutProblem: null,
     sliced: false,
     expired: false,
+    printerStatus: null,
   };
   const listeners = new Set();
   return {

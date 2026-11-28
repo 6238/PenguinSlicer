@@ -68,23 +68,33 @@ export function createEventParser(onEvent) {
 
 const isReport = (r) => r !== null && typeof r === 'object' && typeof r.state === 'string' && Number.isInteger(r.sequence);
 
-// followJob({api, clock, path, mode, onReport, onRefused, random}):
-//   path       the job's path ('/api/slices/<slice>'); its stream is `${path}/events`
+// followJob({api, clock, path, mode, onReport, onRefused, random, firstIsCurrent}):
+//   path       the job's path ('/api/slices/<slice>', '/api/printer/deliveries/<delivery>'); its
+//              stream is `${path}/events`
 //   mode       'stream' (the default) or 'ask'
 //   onReport   told each progress report, in order, each once
 //   onRefused  told the error report when the job cannot be followed (front.slice_unknown, above
 //              all); following then ends
+//   firstIsCurrent  for a delivery job (phase 5): the first report of every opened stream, and
+//              every answer to asking, is the job's current report whatever its sequence, since
+//              after a restart of the front server a delivery job's sequence may go on from a
+//              number lower than one the page saw; it is told unless it is the very report the
+//              page holds (the same sequence). Within one stream a report not above the last is
+//              still ignored.
 // Resolves nothing; returns {stop(), mode()}: stop ends the stream or the asking at once.
-export function followJob({ api, clock, path, mode = 'stream', onReport, onRefused, random = Math.random }) {
+export function followJob({ api, clock, path, mode = 'stream', onReport, onRefused, random = Math.random, firstIsCurrent = false }) {
   let stopped = false;
   let current = mode;
   let last = -Infinity;
   let controller = null;
   let pause = null;
 
-  // A report is delivered once, in order; true when it is final.
-  function deliver(report) {
-    if (!isReport(report) || report.sequence <= last) return false;
+  // A report is delivered once, in order; true when it is final. `current` (a delivery job's
+  // first report of a stream, or an asked answer) is taken whatever its sequence.
+  function deliver(report, current = false) {
+    if (!isReport(report)) return false;
+    if (current && firstIsCurrent && report.sequence !== last) last = -Infinity;
+    if (report.sequence <= last) return false;
     last = report.sequence;
     onReport(report);
     return FINAL.has(report.state);
@@ -105,6 +115,7 @@ export function followJob({ api, clock, path, mode = 'stream', onReport, onRefus
     let final = false;
     let silent = false;
     let fresh = false;
+    let first = true;
     let timer = null;
     const arm = () => {
       if (timer !== null) clock.cancel(timer);
@@ -115,9 +126,11 @@ export function followJob({ api, clock, path, mode = 'stream', onReport, onRefus
       let body;
       try { body = JSON.parse(data); } catch { return; }
       if (event === 'version' && body && typeof body.version === 'string') api.heard(body.version);
-      else if (event === 'progress') {
+      else if (event === 'progress' && isReport(body)) {
         const before = last;
-        if (deliver(body)) { final = true; own.abort(); }
+        const current = first;
+        first = false;
+        if (deliver(body, current)) { final = true; own.abort(); }
         if (last !== before) fresh = true;
       }
     });
@@ -172,7 +185,7 @@ export function followJob({ api, clock, path, mode = 'stream', onReport, onRefus
       if (!answer.ok) { onRefused(answer.report); return; }
       const report = answer.body && answer.body.progress;
       if (!isReport(report)) { onRefused(badAnswer(path, answer.status, JSON.stringify(answer.body))); return; }
-      if (deliver(report)) return;
+      if (deliver(report, true)) return;
       await wait(POLL_S * 1000);
     }
   }
