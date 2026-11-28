@@ -650,7 +650,7 @@ of its own (W10).
 | 1.11: the configuration is the signed-in user's current group's, never one from a link | [The wizard's details](../../../wizard/README-details.md#the-configuration-and-the-table-of-settings) |
 | 2.1: the plate's size and height come from the printer's Orca profile in the configuration | [The wizard's details](../../../wizard/README-details.md#the-configuration-and-the-table-of-settings) |
 | 2.2: a delivery job's record carries the sender's display name, a one-line description of the plate, its end time and, for a failure, its layer (route names still *proposed*) | [Printer delivery's details](../../../delivery/README-details.md#what-the-wizard-needs) |
-| 2.3: a page can find its user's live delivery job and last print (route names still *proposed*) | [The contract](../../../contracts/wizard-front-server.md#the-users-live-delivery-job-and-last-print) |
+| 2.3: a page can find its user's live delivery job and last print (route names still *proposed*) | [The contract](../../../contracts/wizard-front-server.md#get-apiprintermine) |
 | 2.5: the configuration holds each profile's own name and purpose | [The configuration's contract](../../../contracts/configuration.md) |
 | 2.6: there is no "plate too large" error | [The wizard's details](../../../wizard/README-details.md#when-a-slice-fails) |
 | The backstop rule at R2 for sliced files is three days, not one, since a sliced file now lives until two hours after its last print ended; a file the front server failed to delete can rest at R2 for up to about four days after it was stored. | [The front server's details](../../../front/README-details.md#two-hours-the-sweep-and-the-backstop) |

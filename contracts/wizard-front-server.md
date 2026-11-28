@@ -828,8 +828,8 @@ The **sliced file's details** are one JSON object, carried by the `done` report 
 | `expires_in_s` | Seconds from this answer to `expires_at`; `null` with it. The page counts these on its own clock from the moment the answer arrived and shows, at that moment, that the plate's slice has expired ([A sliced plate that expires](../wizard/README.md#a-sliced-plate-that-expires)) |
 
 From phase 5 the moment moves when a print of the plate ends; the new moment reaches the page
-in the delivery job's final report ([A delivery job's progress](#a-delivery-jobs-progress)) and
-in [`GET /api/printer/mine`](#the-users-live-delivery-job-and-last-print)
+in the delivery job's final report ([A delivery job's progress report](#a-delivery-jobs-progress-report)) and
+in [`GET /api/printer/mine`](#get-apiprintermine)
 ([Telling the page when a sliced file expires](../front/README.md#telling-the-page-when-a-sliced-file-expires)).
 
 ### `GET /api/slices/<slice>/summary`

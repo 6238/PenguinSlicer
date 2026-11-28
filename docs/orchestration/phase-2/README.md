@@ -72,3 +72,10 @@ Sat 11-28 09:55 PT:
 | [final-fixes-wizard](records/final-fixes-wizard.md) | The final review's findings on the wizard |
 | [closing-leftovers](records/closing-leftovers.md) | What the four final fixes left, the walk with the real Orca, and every suite |
 | [owner-review-guide](records/owner-review-guide.md) | The guide for the owner's review |
+
+The printer work the owner directed on Sat 11-28, the plan's phase 5 built against the
+simulated printer, keeps its records here too, its batches named "printer-N":
+
+| Record | What the batch built |
+|---|---|
+| [printer-0-contracts-and-telemetry-design](records/printer-0-contracts-and-telemetry-design.md) | The contracts for sending to the printer, and the design of daemon telemetry (documents only) |
