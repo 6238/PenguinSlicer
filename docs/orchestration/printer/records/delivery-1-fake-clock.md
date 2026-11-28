@@ -234,13 +234,102 @@ is decision 23 again, declined for the same reason.
     is kept: a call that passes its arguments by `**` is the one way to give these
     functions a time that the count of positional arguments does not see.
 
+### Decisions of the third round of fixes
+
+The reviewer's third look found two blocking faults and seven minor ones. Every one was
+real, and none is declined. These decisions answer them.
+
+28. **A client that reaches `ReconnectGate`'s ceiling fails the test** (blocking finding
+    1). The gate's own rules had no test, and at the ceiling a client "simply went on", so
+    a gate that never let a stopped client leave, or let every reconnect through after
+    one release, passed after a 10 s wait. Chosen: `_reconnect_wait` returns at once,
+    with no reconnect, for a client being stopped; lets one through per release; and at
+    the ceiling raises `AssertionError` on paho's thread and keeps the message in
+    `ReconnectGate.failures`, which the `reconnects` fixture of
+    `simulator/tests/conftest.py` turns into the test's failure (an exception on paho's
+    thread alone would only be a warning). Fast-suite tests on a stand-in for paho's
+    client pin each rule: one release gives exactly one reconnect, each of the three
+    conditions of being stopped (parametrized) leaves at once without a reconnect and
+    without using up a release, a client stopped while it waits leaves, and the ceiling
+    fails. The reviewer's mutation (a) now fails five of them, and both tests of
+    `TestAccessAndAddress` with the gate's message; mutation (b) fails
+    `test_one_release_lets_exactly_one_reconnect_through`. To overrule: let the client go
+    on at the ceiling and narrow the details file's sentence about ceilings.
+29. **A thread of the together run that does not stop fails the run** (blocking finding
+    2). `Serving.stop` and the daemon's loop each joined with a 5 s timeout and carried
+    on. Chosen: fix the code, not narrow the texts. `together.__main__.joined(thread,
+    what, ceiling=STOP_CEILING)` raises a `RuntimeError` naming the thread when it is
+    still running at its ceiling (5 s); `Serving.stop` uses it after its wake, now its own
+    method `_wake`, and the run's cleanup uses it for the daemon's loop, with the server's
+    socket closed and the scratch folder removed whatever happens.
+    `test_the_loopback_server_stops_at_once_when_woken` (marker `threads`, it opens a
+    socket) fails when the wake is removed; `test_a_server_that_does_not_stop_fails_the_stop_at_its_ceiling`
+    and `test_a_thread_of_the_run_that_does_not_stop_fails_at_its_ceiling`, in the fast
+    suite with no socket, reach the two ceilings on purpose. Decision 11 is now pinned.
+    To overrule: go back to the bare joins, and say in the guide and the details file
+    that these ceilings carry on.
+30. **The simulated printer's stop fails at its ceiling too.** Not in the findings, but
+    the same fault as finding 2 and the same false sentence: `SimulatedPrinter.stop`
+    joined each thread for 5 s and carried on. Chosen: it raises a `RuntimeError` saying
+    how many threads did not stop within `stop_ceiling` (5 s), tested in the fast suite
+    with one thread held on an event and a ceiling of nothing. The suite against the
+    simulated printer passes with it. A test's own ceilings (`thread.join(CEILING)`,
+    `assert ready.wait(10)`) were read: each is followed by an assertion of what the event
+    should have done, and the texts now say that rule is kept by review. To overrule:
+    revert `stop`, and list it under Targets missed.
+31. **The together run's separate stop event is gone** (minor finding 7). Removing
+    `stop.set()` changed nothing a test sees because it was redundant: `loop.stop()` sets
+    the loop's own `stopping` event, and on the clock in turns the daemon, left alone,
+    reached its deadline at once. Chosen: the daemon's loop uses its own sleep, a wait on
+    its `stopping` event of the run's clock, as the daemon does when run for real; the
+    `Stopped` exception and `daemon_sleep` are gone. By hand the run still ends at once on
+    the stop. To overrule: put the event back, with a test that the run's clock does not
+    move after the caller leaves.
+32. **The collection is checked at the first test's start, with its own message** (minor
+    findings 1 and 3). The session fixture's `GUARD.start('the collection of the tests')`
+    gave the wrong message ("A thread left running after ... ended"), and a `pytest.fail`
+    in a session fixture's setup errors every test of the run, which hides the end of the
+    session's check. Chosen: the session fixture no longer checks at its setup; the first
+    test's `GUARD.start`, with no earlier test, fails with "While the tests were
+    collected, a test module or what it imported waited on or read the wall clock". To
+    overrule: give the session fixture its own call and accept that every test errors.
+33. **The end of the session is checked before the guard is taken out** (minor finding
+    2), in a `try`/`finally` that uninstalls it whatever the check does. The window that
+    is left, from that check to the end of the process, is listed under Targets missed.
+    To overrule: swap the two lines back.
+34. **The collection's and the session end's checks are tested in a pytest of their
+    own** (minor finding 1). `test_the_collection_and_the_end_of_the_session_are_checked`
+    runs `python -m pytest -p no:randomly -p no:xdist -o python_files=case_*.py` on
+    `tests/guard_cases/`: `case_1_read_at_collection.py` reads the clock at its import, and
+    `case_2_read_at_the_end.py` reads it in its module fixture's teardown, after the last
+    test's check. The test checks both messages, the line of each read and the test each
+    names. It takes about 0.3 s. A case file's name must match neither `test_*.py` nor
+    `*_test.py` (a first name, `case_2_read_after_the_last_test.py`, was collected by the
+    suites for its ending). Removing either call fails it. To overrule: delete the cases
+    and the test, and list the two paths as untested.
+35. **`asyncio.sleep` is guarded** (minor finding 4). Chosen: the guard replaces
+    `asyncio.sleep` with a stand-in that records a sleep of more than nothing called from
+    printer delivery's files and only yields to the event loop; `asyncio.sleep(0)`, the
+    usual way to yield, is no wait and is left alone. asyncio's other timers
+    (`loop.call_later`, `asyncio.wait_for`'s timeout) are in the same class as decision
+    17's timed waits, and the texts say so. To overrule: drop the stand-in and say in the
+    guide that an asyncio sleep is not caught.
+36. **The cap on kept calls is pinned** (minor finding 5).
+    `test_a_loop_on_the_real_clock_keeps_only_the_first_calls` reads the clock 105 times
+    and expects 100 kept and "5 more calls"; removing the cap fails it.
+37. **The figures under Targets missed are measured again** (minor finding 6), on this
+    branch after the merge of `origin/main`.
+
 ## For the other builders
 
 Nothing in the contracts was touched or found unbuildable. For whoever builds items 2 to
 17: `daemon_fakes.ThreadClock` and its `event()` are the fakes for anything on real threads
 (the held wait, a send during it), `RunLoop(stopping=...)` takes its event, and the guard
 fails any test of `delivery/` that sleeps or reads the real clock, so a new relay or daemon
-function that takes `clock=time.time` as a default must be given a fake in its tests.
+function that takes `clock=time.time` as a default must be given a fake in its tests. A
+ceiling of a new fake fails the test when it is reached, as `ReconnectGate`'s and
+`together.__main__.joined` do; a test's own ceiling is followed by an assertion of what the
+event should have done.
 
 ## Targets missed
 
@@ -259,14 +348,23 @@ function that takes `clock=time.time` as a default must be given a fake in its t
    a test drives, passes. `datetime.now()`, `dt.datetime.now()`, `date.today()` and a bare
    `localtime()` or `strftime(format)` are caught. Reads of `time`'s clocks by libraries are left alone
    by design (decision 4).
-3. **A mutant of the together run's taking part fails at the ceiling.** It fails, but
-   only after the fake clock's 10 s ceiling of real time, so a mutated run of
-   `test-together` takes 10 s to 30 s instead of under one.
+3. **A mutant of a fake fails at its ceiling, not at once.** A mutant of the together
+   run's taking part fails only after the fake clock's 10 s ceiling of real time, so a
+   mutated run of `test-together` takes 10 s to 30 s instead of under one; a mutant of
+   `ReconnectGate` that keeps a stopped client fails after its 10 s ceiling, and one of
+   `Serving`'s wake after its 5 s ceiling. Each fails; none passes.
 4. **The three suites did not get faster in the simulator.** The suite against the
-   simulated printer takes 13.5 s to 14.5 s for 57 tests (with the upstream check), most of
-   it the library's MQTT connections and certificate making, as before; the reconnect test
-   itself takes 0.5 s and the played print 0.6 s. The together run's three tests take
-   0.4 s to 0.6 s; the fast suite 7 s to 10.5 s alone, 4.2 s on two workers.
+   simulated printer with the together run (`-m "simulator or threads"`, 42 tests) takes
+   14.8 s, most of it the library's MQTT connections and certificate making, as before;
+   its slowest test is the TLS 1.3 delivery at 1.3 s. The together run's file
+   (`tests/test_together.py`, 28 tests, its five marked `threads` among them) takes 0.4 s.
+   The fast suite (1,201 tests) takes 7.8 s on one worker and 6.2 s to 6.5 s on two,
+   measured on Sat 2026-11-28 with other builders sharing the machine.
+5. **What a thread does after the session's last check is not seen.** The end of the
+   session is checked while the guard is still installed (decision 33), but a thread that
+   first reaches the wall clock after that check, as the process ends, passes. A thread
+   that keeps polling the clock is caught, at its test's own check or the next test's
+   start.
 
 ## Not done
 

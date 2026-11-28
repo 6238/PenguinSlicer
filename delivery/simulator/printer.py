@@ -153,6 +153,9 @@ class SimulatedPrinter:
         self._sockets = []
         self._stopping = threading.Event()
         self._folder = None
+        # How long, in real seconds, `stop()` waits for each thread: a ceiling, past which
+        # it fails. Shutting the sockets down ends every thread at once.
+        self.stop_ceiling = 5.0
 
     # -- lifecycle ---------------------------------------------------------------------
 
@@ -187,9 +190,16 @@ class SimulatedPrinter:
             except OSError:
                 pass
         for thread in self._threads:
-            thread.join(timeout=5)
+            thread.join(timeout=self.stop_ceiling)
         if self._folder:
             shutil.rmtree(self._folder, ignore_errors=True)
+        running = [thread for thread in self._threads if thread.is_alive()]
+        if running:
+            raise RuntimeError(f'{len(running)} thread of the simulated printer did not stop '
+                               f'within {self.stop_ceiling:g} s of being asked to'
+                               if len(running) == 1 else
+                               f'{len(running)} threads of the simulated printer did not '
+                               f'stop within {self.stop_ceiling:g} s of being asked to')
 
     def __enter__(self):
         return self.start()

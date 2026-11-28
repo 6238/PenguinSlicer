@@ -1317,7 +1317,9 @@ work are not among them), whether in the test or in printer delivery's code it r
 any thread, and however the test's file named the clock,
 or that drove a library, such as the printer library, into sleeping. A thread a test left
 running that does so after the test has ended fails the next test, which names the test
-that left it. Two readings of the real clock are allowed, because they only label
+that left it; after the last test, the end of the run fails instead. A test file that
+does so while the tests are being gathered, before any has run, fails the first test,
+which says so. Two readings of the real clock are allowed, because they only label
 something for a person to read and decide nothing: the time a daemon's credential was
 issued, and the time written on the daemon's note of a start command.
 
@@ -1328,10 +1330,16 @@ time printed on each line of the simulated printer and of the relay run by hand,
 name of a file of recordings made at the printer.
 
 What the check cannot see is a wait for an event, or for a network connection, with a
-limit on how long it may take. Each such limit in the suites is far above the time the
-event takes, and is reached only by a test that is already failing. But a test that waited
-with one on an event that nothing ever sends would be waiting a number of seconds, and
-the check would not catch it: that rule is kept by review, not by the check.
+limit on how long it may take, and what a thread does after the run's last check. Each
+such limit in the suites is far above the time the event takes. The limits of the fakes
+and of the together run fail the test when they are reached, rather than letting it carry
+on as if the event had come: the fake printer library's held reconnect, the loopback
+server's and the daemon's stop at the end of the together run, and the simulated
+printer's stop each have a test that reaches the limit on purpose. A test's own limits
+are each followed by a check of what the event should have done, kept so by review. But a
+test that waited with one on an event that nothing ever sends would be waiting a number
+of seconds, and the check would not catch it: that rule is kept by review, not by the
+check.
 
 Everything else phase 5 builds (the held wait, the rhythms, the records, the restarts of
 the front server, the key replacement) is built on these fakes, so that "a send arrives

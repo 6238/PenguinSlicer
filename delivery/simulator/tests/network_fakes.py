@@ -12,8 +12,10 @@ the client reconnects, the printer says nothing" is a sequence, not a race with 
 timer. A client being stopped or disconnected leaves the gate at once, as it leaves paho's
 own delay.
 
-Every wait here ends on an event; each real timeout is a ceiling (`CEILING`), reached only
-by a test that is already failing."""
+Every wait here ends on an event; each real timeout is a ceiling (`CEILING`), and reaching
+one fails the test: `wait_for_pending` and `Arrivals.wait_until` raise in the test, and a
+client that waits at the gate past it raises on paho's thread and is kept in
+`ReconnectGate.failures`, which the suite's fixture turns into the test's failure."""
 import threading
 
 from paho.mqtt import client as paho
@@ -31,6 +33,7 @@ class ReconnectGate:
         self._released = 0           # reconnects the test let through ...
         self._used = 0               # ... and those taken
         self.reconnects = 0          # reconnects let through and taken, in all
+        self.failures = []           # each client that reached the ceiling, as a message
         self._saved = {}
 
     # -- the test's side ------------------------------------------------------------------
@@ -66,15 +69,21 @@ class ReconnectGate:
             self._waiting.append(client)
             self._cond.notify_all()
             try:
-                self._cond.wait_for(
+                came = self._cond.wait_for(
                     lambda: self._released > self._used or self._ends(client), self.ceiling)
             finally:
                 self._waiting.remove(client)
-            if self._released > self._used and not self._ends(client):
-                self._used += 1
-                self.reconnects += 1
-            # At the ceiling the client simply goes on, as after paho's own delay; the
-            # test, waiting on the reconnect's effects, has already failed by then.
+            if self._ends(client):
+                return                               # being stopped: no reconnect
+            if not came:
+                # The ceiling fails, never lets the client go on as after paho's own delay:
+                # raised on paho's thread, and kept for the fixture to fail the test.
+                message = (f'an MQTT client waiting to reconnect was never released within '
+                           f'{self.ceiling:g} s, nor stopped')
+                self.failures.append(message)
+                raise AssertionError(message)
+            self._used += 1
+            self.reconnects += 1
 
     def _wake(self):
         with self._cond:

@@ -16,6 +16,9 @@ test):
   reconnect delay, say): it is a wait on the wall clock, so it is recorded, and slept, so
   the library runs as written. The standard library's sleeps (subprocess polling a
   child's exit) and the test tools' are left alone.
+- `asyncio.sleep` of more than nothing, called from printer delivery or its tests, is
+  recorded the same way and only yields to the event loop; `asyncio.sleep(0)` is a yield,
+  not a wait. (No code of printer delivery uses asyncio today.)
 - Two reads of the wall clock are stamps for people that decide nothing (STAMPS), and are
   left alone.
 - Printer delivery's functions that take a real clock as a default argument
@@ -33,17 +36,21 @@ test):
 
 After each test, `check()` fails the test with every call recorded; at the start of the
 next, `start()` fails it with whatever a thread the earlier test left running recorded
-after that check, naming the earlier test. A test of the guard itself makes such calls on
-purpose and takes the record back with `take()`.
+after that check, naming the earlier test; at the first test's start, with whatever the
+test modules did while they were imported; and at the end of the session, before the guard
+is taken out, with whatever was recorded after the last test's check. A test of the guard
+itself makes such calls on purpose and takes the record back with `take()`.
 
 Not checked: waits that end on an event (`Event.wait`, `Condition.wait`, `Thread.join`, a
-socket's timeout, `select.select`) keep their real timeouts. Each is meant as a ceiling,
-reached only by a test that is already failing; but a test that waits with one on an event
-nothing sets (`threading.Event().wait(0.3)`) sleeps on the wall clock and is not caught.
+socket's timeout, `select.select`, asyncio's own timers other than `asyncio.sleep`) keep
+their real timeouts. Each is meant as a ceiling; but a test that waits with one on an
+event nothing sets (`threading.Event().wait(0.3)`) sleeps on the wall clock and is not
+caught. Nor is what a thread does after the session's last check.
 Code outside printer delivery's files is not checked either, nor are time's CPU clocks
 (`process_time`, `thread_time`), which count work rather than the wall clock.
 """
 import ast
+import asyncio
 import dataclasses
 import os
 import sys
@@ -70,6 +77,9 @@ REAL = {name: getattr(time, name.split('.')[1]) for name in (
     'time.sleep', 'time.monotonic', 'time.monotonic_ns', 'time.time', 'time.time_ns',
     'time.perf_counter', 'time.perf_counter_ns', 'time.clock_gettime',
     'time.clock_gettime_ns')}
+
+#: asyncio's sleep, a wait on the wall clock through its event loop's timer.
+REAL_ASYNCIO_SLEEP = asyncio.sleep
 
 #: The reads of the wall clock that are stamps for people, never compared with any clock
 #: and never deciding anything: (file name, function) of the read. Each is said so where it
@@ -160,6 +170,16 @@ class Guard:
         stand_in.__doc__ = f'{name}, recorded when printer delivery or its tests call it.'
         return stand_in
 
+    def _asyncio_sleep(self, delay, result=None):
+        """asyncio.sleep: a sleep of more than nothing called from printer delivery or its
+        tests is recorded and only yields to the event loop; `sleep(0)` is a yield, not a
+        wait, and is left alone."""
+        frame = sys._getframe(1)
+        if ours(frame.f_code.co_filename) and delay > 0:
+            self._record('asyncio.sleep', frame)
+            return REAL_ASYNCIO_SLEEP(0, result)
+        return REAL_ASYNCIO_SLEEP(delay, result)
+
     def note(self, what):
         """Record a wall-clock wait a fixture found, at the first frame of a test or of
         printer delivery outside the fixtures and the run loop."""
@@ -179,17 +199,24 @@ class Guard:
         return taken
 
     def start(self, test):
-        """A test named `test` starts. Anything recorded since the last check was done by a
-        thread an earlier test left running, after that test's own check: it fails this
-        test, naming the test that left the thread."""
+        """A test named `test` starts (or, at the end of the session, `test` names it).
+        Anything recorded since the last check was done by a thread an earlier test left
+        running, after that test's own check: it fails this test, naming the test that
+        left the thread. Before the first test, it was done while the test modules were
+        imported, and the failure says so."""
         import pytest
         taken = self.take()
         earlier, self.current = self.current, test
-        if taken:
-            pytest.fail(f'A thread left running after {earlier or "an earlier test"} ended '
-                        'waited on or read the wall clock; a test stops every thread it '
-                        'starts (see tests/wall_clock.py):\n  '
-                        + '\n  '.join(str(v) for v in taken), pytrace=False)
+        if not taken:
+            return
+        listed = '\n  ' + '\n  '.join(str(v) for v in taken)
+        if earlier is None:
+            pytest.fail('While the tests were collected, a test module or what it imported '
+                        'waited on or read the wall clock; a module does neither at its '
+                        'import (see tests/wall_clock.py):' + listed, pytrace=False)
+        pytest.fail(f'A thread left running after {earlier} ended waited on or read the '
+                    'wall clock; a test stops every thread it starts (see '
+                    'tests/wall_clock.py):' + listed, pytrace=False)
 
     def check(self):
         """Fail the current test if anything was recorded since the last take."""
@@ -205,6 +232,7 @@ class Guard:
     def install(self):
         for name, stand_in in self.stand_ins.items():
             setattr(time, name.split('.')[1], stand_in)
+        asyncio.sleep = self._asyncio_sleep
         self._installed = True
         for holder, key in self._swapped:
             self._swap(holder, key, to_guard=True)
@@ -213,6 +241,7 @@ class Guard:
     def uninstall(self):
         for name, real in REAL.items():
             setattr(time, name.split('.')[1], real)
+        asyncio.sleep = REAL_ASYNCIO_SLEEP
         for holder, key in self._swapped:
             self._swap(holder, key, to_guard=False)
         self._installed = False

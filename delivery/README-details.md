@@ -2498,10 +2498,20 @@ that led to it and the thread:
 - Two reads of the wall clock are stamps for people and decide nothing (`STAMPS`): a
   token's issue time (`issue_token`, "for logging only") and the start note's
   `written_at` (`start_record.save`). They are left alone.
+- `asyncio.sleep` of more than nothing, called from printer delivery's files, is recorded
+  and only yields to the event loop (`Guard._asyncio_sleep`); `asyncio.sleep(0)` is a
+  yield, not a wait, and is left alone. No code of printer delivery uses asyncio today.
 - What a thread left running records after its test's check fails the next test's start
   (`GUARD.start`, from the `no_wall_clock` fixture) with `A thread left running after
   <the earlier test> ended waited on or read the wall clock`; what one records after the
-  last test fails the session's teardown the same way.
+  last test fails the session's teardown the same way, checked before the guard is taken
+  out. What the test modules record while they are imported fails the first test's start
+  with `While the tests were collected, a test module or what it imported waited on or
+  read the wall clock`. Both are tested in a pytest of their own
+  (`test_the_collection_and_the_end_of_the_session_are_checked`, on the case files in
+  `tests/guard_cases/`, whose names match neither `test_*.py` nor `*_test.py`, so the
+  suites never collect them). Past `MAX_KEPT` (100) calls in one test only a count is kept
+  (`test_a_loop_on_the_real_clock_keeps_only_the_first_calls`).
 
 The time of day is read through methods of built-in types (`datetime.now`, `utcnow`,
 `today`, `date.today`) that no stand-in can replace, and through `time.localtime()`,
@@ -2517,11 +2527,21 @@ entry whose call has gone fails `test_each_listed_stamp_for_people_still_exists`
 `tests/test_wall_clock_guard.py` makes each kind of call on purpose and takes the record
 back. What the guard cannot see is a wait on a real event, condition or socket with a
 timeout (`Event.wait(10)`, `Condition.wait_for(..., 10)`, `join(10)`, a socket's timeout,
-`select.select(..., 0.2)`), and code outside `delivery/`. Each such wait in the suites is a
-ceiling, ended by its event long before, and reached only by a test that is already
-failing; a test that hung on one would fail at its ceiling, not pass. But one used as a
-sleep, a timed wait on an event that nothing sets (`threading.Event().wait(0.3)`), passes
-the guard: that rule is kept by review.
+`select.select(..., 0.2)`, asyncio's timers other than `asyncio.sleep`), code outside
+`delivery/`, and what a thread does after the session's last check. Each such wait in the
+suites is meant as a ceiling, ended by its event long before. The ceilings of the fakes
+and of the runs fail when they are reached: `ThreadClock` (`FakeClockStuck`),
+`ReconnectGate.wait_for_pending` and `Arrivals.wait_until` raise in the test; a client
+that waits at `ReconnectGate` past its ceiling raises on paho's thread and is kept in
+`ReconnectGate.failures`, which the suite's `reconnects` fixture turns into the test's
+failure; `together.__main__.joined` fails the together run when the daemon's loop or the
+loopback server (`Serving.stop`, `STOP_CEILING`, 5 s) is still running at its ceiling; and
+`SimulatedPrinter.stop` fails when one of its threads is (`stop_ceiling`, 5 s). Each is
+reached on purpose by a fast-suite test. A test's own ceilings
+(`thread.join(CEILING)`, `assert ready.wait(10)`) are followed by an assertion of what the
+event should have done, kept so by review. But a timed wait used as a sleep, on an event
+that nothing sets (`threading.Event().wait(0.3)`), passes the guard: that rule is kept by
+review too.
 
 ### The fakes for threads and the network
 
@@ -2544,15 +2564,22 @@ threads:
 - **`ReconnectGate`** (`simulator/tests/network_fakes.py`) takes over paho's reconnect
   delay for every test of the suite against the simulated printer (its `conftest.py`): an
   MQTT client that lost its connection waits until the test calls `release()`;
-  `wait_for_pending(n)` waits for the event "the library noticed the drop". A client being
-  stopped or disconnected leaves the gate at once. **`Arrivals`** waits on the printer
+  `wait_for_pending(n)` waits for the event "the library noticed the drop". One `release()`
+  lets exactly one reconnect through, whenever the client comes. A client being stopped
+  (`_thread_terminate`) or disconnected (`_state` `MQTT_CS_DISCONNECTING` or
+  `MQTT_CS_DISCONNECTED`) leaves the gate at once, without a reconnect and without using
+  up a release. A client still waiting at the ceiling (`CEILING`, 10 s) fails the test,
+  never goes on as after paho's own delay. **`Arrivals`** waits on the printer
   library's message callback (PrinterLink's `on_document`): only a wake from the callback
   counts. With `drop_mqtt()` and `step()` of the simulated printer, a test writes down
   messages, drops and reconnects in the order it wants. The gate replaces paho internals
   (`Client._reconnect_wait`, `loop_stop`, `disconnect`, and reads `_thread_terminate`,
   `_state` and `_ConnectionState`); `ReconnectGate.check_paho()`, run by `install()`, fails
   with a `RuntimeError` naming each one a paho release no longer has.
-  `simulator/tests/test_network_fakes.py`, in the fast suite, tests the gate's check and
+  `simulator/tests/test_network_fakes.py`, in the fast suite, tests the gate's check, its
+  rules on a stand-in for paho's client (one release gives exactly one reconnect; each of
+  the three conditions of being stopped lets a client leave at once; a client stopped
+  while it waits leaves; the ceiling fails), the simulated printer's failing stop, and
   `Arrivals`' rule that a predicate turning true with no callback does not count.
 
 The six rewritten tests:
@@ -2562,7 +2589,7 @@ The six rewritten tests:
 | Fast | `TestStoppingWithAJobInFlight`'s two tests (`test_daemon_run_loop.py`) | The job thread runs on a real worker thread with the loop's default sleep on a `ThreadClock` event; the test waits for it to reach its wait, then calls `stop()`, and checks the fake clock never moved |
 | `test-sim` | `test_a_reconnect_with_no_new_document_keeps_the_old_age` | Drop, wait for the client at the gate, five minutes on the fake clock, release one reconnect, then the printer hears the pushall and answers nothing |
 | `test-sim` | `test_the_simulated_printer_runs_on_its_own_and_plays_a_print` | `simulator.__main__.run` takes a `clock`; each round the test waits for the simulator to reach its wait, moves the clock a step (3 s), and waits for that round's document to arrive |
-| `test-together` | The two tests of the together run, marker `threads` | `together.__main__.run` takes one `clock` for the relay, the daemon and the caller: `RealTime(speed)` by hand, a `ThreadClock` in turns in the tests, with the daemon's job thread taking part through `TakingPart`; the loopback server stops on an event (`Serving`), not on socketserver's half-second poll. A third test reaches the run's deadline on the fake clock. A fourth, `test_a_job_thread_busy_on_the_printer_holds_the_run_still`, holds the job thread in an upload on an event it controls and checks that the caller and the daemon's loop both wait, that three threads take part (`ThreadClock.taking_part()`) and that the clock has not moved; and that none takes part once the run ends. It fails when any of the three parties does not join or the job thread does not leave |
+| `test-together` | The two tests of the together run, marker `threads` | `together.__main__.run` takes one `clock` for the relay, the daemon and the caller: `RealTime(speed)` by hand, a `ThreadClock` in turns in the tests, with the daemon's job thread taking part through `TakingPart` and the daemon's loop sleeping on its own `stopping` event of that clock; the loopback server stops on an event (`Serving`), not on socketserver's half-second poll, and `test_the_loopback_server_stops_at_once_when_woken` pins the wake. A third test reaches the run's deadline on the fake clock. A fourth, `test_a_job_thread_busy_on_the_printer_holds_the_run_still`, holds the job thread in an upload on an event it controls and checks that the caller and the daemon's loop both wait, that three threads take part (`ThreadClock.taking_part()`) and that the clock has not moved; and that none takes part once the run ends. It fails when any of the three parties does not join or the job thread does not leave |
 
 Each of the six still fails when what it pins is broken by hand: a `stop()` that does not
 set its event (the two fast-suite tests fail at the fake clock's ceiling), a reconnect that

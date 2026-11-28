@@ -20,7 +20,9 @@ at its top is the guard's stand-in), fails any test that reaches `time.sleep` or
 time's clocks (`monotonic`, `time`, `perf_counter`, `clock_gettime` and their `_ns` forms)
 from printer delivery's code or its tests, and any test that leaves a run loop to sleep on
 a real `threading.Event` (its default sleep); such a test is given daemon_fakes.ThreadClock's
-event instead. A call made while the tests are collected fails the first test. Reads of the
+event instead. A call made while the tests are collected fails the first test, and one
+made after the last test's check fails the session's end. `asyncio.sleep` is guarded the
+same way. Reads of the
 time of day are found in the source instead (tests/test_wall_clock_guard.py). A timed wait
 on an event, a condition, a join, a socket or `select` is not checked: see
 tests/wall_clock.py.
@@ -75,11 +77,15 @@ def pytest_unconfigure(config):
 
 @pytest.fixture(autouse=True, scope='session')
 def wall_clock_guard():
+    """The first test's start (`no_wall_clock`) fails on what the test modules did while
+    they were imported; the session's end, still under the guard, on what was done after
+    the last test's check."""
     GUARD.refresh()
-    GUARD.start('the collection of the tests')   # what the test modules did on import
     yield GUARD
-    GUARD.uninstall()
-    GUARD.start('the end of the session')   # what a thread did after the last test's check
+    try:
+        GUARD.start('the end of the session')
+    finally:
+        GUARD.uninstall()
 
 
 @pytest.fixture(autouse=True)

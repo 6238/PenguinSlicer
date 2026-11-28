@@ -8,6 +8,7 @@ of call on purpose and take the record back, so that the test itself passes. Rea
 time of day are found in the source, and the fast suite fails on any that is not a stamp
 for people."""
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -281,13 +282,89 @@ def test_a_call_made_after_a_test_ended_fails_the_next_test_and_names_the_first(
     assert GUARD.current == this_test
 
 
+def test_a_call_made_while_the_tests_were_collected_is_named_as_such():
+    """Before the first test no test has run: what was recorded was done while the test
+    modules were imported, and the first test's start says so."""
+    this_test = GUARD.current
+    time.monotonic()                             # stands in for a test module's import
+    GUARD.current = None                         # as before the first test
+    with pytest.raises(pytest.fail.Exception) as failed:
+        GUARD.start(this_test)
+    message = str(failed.value)
+    assert message.startswith('While the tests were collected, a test module or what it '
+                              'imported waited on or read the wall clock')
+    assert 'thread left running' not in message
+    assert 'time.monotonic' in message and 'test_wall_clock_guard.py' in message
+    assert GUARD.current == this_test
+
+
+CASES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'guard_cases')
+
+
+def test_the_collection_and_the_end_of_the_session_are_checked():
+    """The two checks outside any test, wired by conftest.py's fixtures, in a pytest of
+    their own on tests/guard_cases/: a clock read while a test module is imported fails
+    the first test, and one made after the last test's own check fails the session's end,
+    naming that test. (A case file's name matches neither of pytest's patterns, `test_*.py`
+    and `*_test.py`, so the suites never collect one.)"""
+    ran = subprocess.run(
+        [sys.executable, '-m', 'pytest', '-q', '-p', 'no:randomly', '-p', 'no:xdist',
+         '-o', 'python_files=case_*.py', CASES],
+        cwd=wall_clock.ROOT, capture_output=True, text=True, timeout=120)   # a ceiling
+    out = ran.stdout
+    assert ran.returncode == 1, out
+    assert '1 passed, 2 errors' in out, out
+    assert ('ERROR at setup of test_the_first_test_after_the_collection') in out, out
+    assert 'While the tests were collected' in out, out
+    assert 'case_1_read_at_collection.py:6' in out, out
+    assert 'ERROR at teardown of test_the_last_test' in out, out
+    assert ('A thread left running after tests/guard_cases/case_2_read_at_the_end.py::'
+            'test_the_last_test ended') in out, out
+    assert 'case_2_read_at_the_end.py:13' in out, out
+
+
+def test_a_loop_on_the_real_clock_keeps_only_the_first_calls():
+    """Past MAX_KEPT calls in one test only a count is kept, so a test that polls the real
+    clock cannot fill memory before pytest-timeout ends it."""
+    for _ in range(wall_clock.MAX_KEPT + 5):
+        time.monotonic()
+    taken = GUARD.take()
+    assert len(taken) == wall_clock.MAX_KEPT + 1
+    assert {v.what for v in taken[:-1]} == {'time.monotonic'}
+    assert taken[-1].what == '5 more calls'
+    assert GUARD.take() == []
+
+
+def test_an_asyncio_sleep_in_a_test_is_caught_and_does_not_sleep():
+    import asyncio
+
+    async def waits():
+        return await asyncio.sleep(3600, result='woke')   # an hour: were it slept,
+        #                                                   pytest-timeout would fail it
+    assert asyncio.run(waits()) == 'woke'
+    assert [v.what for v in GUARD.take()] == ['asyncio.sleep']
+
+
+def test_an_asyncio_sleep_of_nothing_is_a_yield_not_a_wait():
+    import asyncio
+
+    async def yields():
+        await asyncio.sleep(0)
+
+    asyncio.run(yields())
+    assert GUARD.take() == []
+
+
 def test_the_guard_puts_back_what_it_replaced():
     assert time.sleep is not wall_clock.REAL['time.sleep']
     assert rl.RunLoop.__init__.__kwdefaults__['clock'] is not wall_clock.REAL['time.monotonic']
+    import asyncio
+    assert asyncio.sleep is not wall_clock.REAL_ASYNCIO_SLEEP
     GUARD.uninstall()
     try:
         assert time.sleep is wall_clock.REAL['time.sleep']
         assert time.monotonic is wall_clock.REAL['time.monotonic']
+        assert asyncio.sleep is wall_clock.REAL_ASYNCIO_SLEEP
         assert rl.RunLoop.__init__.__kwdefaults__['clock'] is wall_clock.REAL['time.monotonic']
     finally:
         GUARD.install()

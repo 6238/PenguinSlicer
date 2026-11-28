@@ -453,6 +453,67 @@ def test_a_job_thread_busy_on_the_printer_holds_the_run_still():
     assert clock.taking_part() == 0              # every party left when it ended
 
 
+@pytest.mark.threads
+def test_the_loopback_server_stops_at_once_when_woken():
+    """`Serving.stop()` wakes the server's wait for a connection with one of its own; were
+    it not woken, the stop would reach its ceiling and fail."""
+    from werkzeug.serving import make_server
+
+    def app(environ, start_response):
+        start_response('204 No Content', [])
+        return [b'']
+
+    server = make_server('127.0.0.1', 0, app)
+    try:
+        serving = together_main.Serving(server)
+        serving.stop()
+        assert not serving._thread.is_alive()
+    finally:
+        server.server_close()
+
+
+def test_a_server_that_does_not_stop_fails_the_stop_at_its_ceiling():
+    """No socket: a server held in `handle_request`, and a stop whose wake reaches nothing.
+    The stop fails at its ceiling, never returns as if the server had stopped."""
+    import threading
+
+    held = threading.Event()
+
+    class Held:
+        server_address = ('127.0.0.1', 0)
+
+        def handle_request(self):
+            held.wait(daemon_fakes.THREAD_CLOCK_CEILING)                # a ceiling
+
+    class NoWake(together_main.Serving):
+        def _wake(self):
+            pass
+
+    serving = NoWake(Held(), ceiling=0)
+    try:
+        with pytest.raises(RuntimeError, match='the relay server did not stop within 0 s'):
+            serving.stop()
+    finally:
+        held.set()
+        serving._thread.join(daemon_fakes.THREAD_CLOCK_CEILING)        # a ceiling
+    assert not serving._thread.is_alive()
+
+
+def test_a_thread_of_the_run_that_does_not_stop_fails_at_its_ceiling():
+    import threading
+
+    held = threading.Event()
+    thread = threading.Thread(target=held.wait, args=(daemon_fakes.THREAD_CLOCK_CEILING,))
+    thread.start()
+    try:
+        with pytest.raises(RuntimeError, match="the daemon's loop did not stop within 0 s"):
+            together_main.joined(thread, "the daemon's loop", ceiling=0)
+    finally:
+        held.set()
+        thread.join(daemon_fakes.THREAD_CLOCK_CEILING)                 # a ceiling
+    together_main.joined(thread, 'an ended thread', ceiling=0)          # ended: no failure
+
+
 class RecordingEvent:
     def __init__(self):
         self.waited = []

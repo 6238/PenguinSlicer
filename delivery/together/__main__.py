@@ -56,13 +56,27 @@ class QuietRequestHandler(WSGIRequestHandler):
         pass
 
 
+#: How long, in real seconds, a thread of the run has to end once it is asked to stop. A
+#: ceiling: each ends in a fraction of a second, and one still running past it fails the
+#: run (`joined`) rather than letting it end as if the thread had stopped.
+STOP_CEILING = 5.0
+
+
+def joined(thread, what, ceiling=STOP_CEILING):
+    """Wait for `thread` to end, and fail, naming it, if it is still running at `ceiling`."""
+    thread.join(timeout=ceiling)
+    if thread.is_alive():
+        raise RuntimeError(f'{what} did not stop within {ceiling:g} s of being asked to')
+
+
 class Serving:
     """Serves `server` on a thread of its own, one connection at a time as it arrives, and
     stops on an event: `stop()` asks, then wakes the server with one empty connection of
     its own. (socketserver's serve_forever looks for a stop only every half second.)"""
 
-    def __init__(self, server):
+    def __init__(self, server, ceiling=STOP_CEILING):
         self._server = server
+        self._ceiling = ceiling
         server.timeout = None                     # handle_request waits for a connection
         self._stopping = False
         self._thread = threading.Thread(target=self._serve, daemon=True)
@@ -72,18 +86,17 @@ class Serving:
         while not self._stopping:
             self._server.handle_request()
 
-    def stop(self):
-        self._stopping = True
+    def _wake(self):
         try:
-            socket.create_connection(self._server.server_address[:2], timeout=5).close()
+            socket.create_connection(self._server.server_address[:2],
+                                     timeout=self._ceiling).close()
         except OSError:
             pass                                  # nothing listens: the thread has ended
-        self._thread.join(timeout=5)              # a ceiling
 
-
-class Stopped(BaseException):
-    """Ends the daemon's run loop. A BaseException, like KeyboardInterrupt, so neither the
-    loop's nor the job's `except Exception` mistakes it for a failure."""
+    def stop(self):
+        self._stopping = True
+        self._wake()
+        joined(self._thread, 'the relay server', self._ceiling)
 
 
 #: How often the caller asks for the status, in the run's seconds: 0.02 s of real time at
@@ -258,18 +271,15 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
     say('relay', f'listening at {base_url}' if server else 'called in-process')
 
     scratch = tempfile.mkdtemp(prefix='penguin-delivery-together-')
-    stop = clock.event()
-
-    def daemon_sleep(seconds):
-        if stop.wait(seconds):
-            raise Stopped()
 
     if printer is None:
         printer = StandInPrinter(on_change=lambda text: say('printer', text))
     config = DaemonConfig(backend_url=base_url, pairing_code=PAIRING_CODE, dev=True,
                           path=os.path.join(scratch, 'config.toml'))
+    # The loop's own sleep, a wait on its `stopping` event of the run's clock: `loop.stop()`
+    # ends every wait of the loop and of its job thread at once.
     loop = RunLoop(config, WatchedRelayClient(base_url, session=daemon_session, say=say),
-                   printer, clock=clock, sleep=daemon_sleep, stopping=clock.event(),
+                   printer, clock=clock, stopping=clock.event(),
                    executor=TakingPart(clock),
                    log=lambda *parts: say('daemon', *parts),
                    download_dir=scratch, save_token=lambda token, path: None)
@@ -277,8 +287,6 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
     def run_daemon():
         try:
             loop.run_forever()
-        except Stopped:
-            pass
         finally:
             clock.leave()
 
@@ -345,15 +353,17 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
         return 0 if ok else 1
     finally:
         clock.leave()                             # the caller is done
-        stop.set()
         loop.stop()
-        if daemon_thread.is_alive():
-            daemon_thread.join(timeout=5)         # a ceiling: the stop ends its waits
-        loop.executor.shutdown(wait=True)
-        if server is not None:
-            serving.stop()
-            server.server_close()
-        shutil.rmtree(scratch, ignore_errors=True)
+        try:
+            if daemon_thread.is_alive():
+                joined(daemon_thread, "the daemon's loop")   # the stop ends its waits
+            loop.executor.shutdown(wait=True)
+            if server is not None:
+                serving.stop()
+        finally:
+            if server is not None:
+                server.server_close()
+            shutil.rmtree(scratch, ignore_errors=True)
 
 
 def main(argv=None):
