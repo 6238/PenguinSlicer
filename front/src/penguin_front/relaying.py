@@ -17,12 +17,14 @@ the relay before it serves and stops it first when asked to stop (`server.py`).
 """
 
 import re
+import base64
 import secrets
 import traceback
 
 from . import sliced
 from .buckets import BadName, BucketUnavailable, NotFound
 from .keeping import Use
+from .log import as_text, jsonable
 from .records import UnreadableRecord, read_record
 from .relay_store import RelayStore
 
@@ -41,19 +43,136 @@ def secret_keys(relay_package, settings):
                                     previous=settings.relay_key_previous), made
 
 
-def relay_log(log):
+#: The components the relay writes as (contracts/relay-caller.md, "The log"): its own lines,
+#: and the daemons' telemetry it accepts.
+RELAY_COMPONENTS = ("relay", "daemon")
+#: The names of fields only a secret could fill, in any case: the contract says no line
+#: holds a pairing code, a token, a download address, a secret key or the printer's access
+#: code. A field of one of these names, at any depth, is written as `WITHHELD`.
+WITHHELD_NAMES = frozenset({"token", "access_code", "pairing_code", "secret_key", "download",
+                            "authorization", "cookie", "password"})
+#: What a withheld value is written as.
+WITHHELD = "<withheld by the front server>"
+
+
+#: The fields the front server adds to a line of the relay's: a field of the relay's of
+#: either name is not written, so that each means only what the front server says.
+FRONT_FIELDS = ("component_named", "withheld")
+
+
+def relay_log(log, keys=()):
     """The relay's `log(component, event, fields)`: one line of that component through the
     front server's log, which adds `time`, `component` and `event` first, prints it and
-    keeps it for the minute's file. It never raises, so no failure of the log reaches the
+    keeps it for the minute's file, as for the front server's own lines.
+
+    - A component other than `relay` and `daemon` is written as `relay`, with the name it
+      gave in `component_named`, so that no line of the relay's passes for the front
+      server's, the slice service's or the page's.
+    - Fields of any form write one line: the line is first made what the log would write
+      (`log.jsonable`: keys and values that are not text are their text, a container met
+      again inside itself or past `MAX_DEPTH` is the log's note); fields that are not a
+      mapping, or whose items cannot be read, are the field `fields_unreadable` naming
+      their type. Fields named `component_named` or `withheld` are not written
+      (`FRONT_FIELDS`).
+    - Then, in every text the line holds (its event, `component_named`, every field's name
+      at any depth and every text value, the text of any other value included), the relay's
+      secret keys (`keys`, in each of the texts `key_texts` gives: hexadecimal in either
+      case, base64 and url-safe base64, and the text of the bytes themselves) are written
+      as `WITHHELD`, and so is the value of a field whose name is one of `WITHHELD_NAMES`,
+      at any depth; the line's `withheld` names where (`event`, `component_named`,
+      `a.b.0.c`). A name that withholding makes another field's takes the suffix ` 2`
+      (` 3`, ...). A secret of another form (a token under another name, or inside a
+      sentence) is not recognised.
+
+    It never raises, so no failure of the log reaches the relay, and it never calls the
     relay."""
+    forms = [form for key in keys if key for form in key_texts(key)]
 
     def write(component, event, fields):
         try:
-            log.write_as(component, event, **dict(fields or {}))
+            own = isinstance(component, str) and component in RELAY_COMPONENTS
+            # `jsonable` keeps a number a number; an event is always text.
+            line = {"event": event if isinstance(event, str) else as_text(event)}
+            if not own:
+                line["component_named"] = component if component is None else \
+                    as_text(component)
+            line.update((key, value) for key, value in _items(fields).items()
+                        if key not in line and key not in FRONT_FIELDS)
+            withheld = []
+            line = _withhold(jsonable(line), forms, "", withheld)
+            if withheld:
+                line["withheld"] = withheld
+            event = line.pop("event")
+            log.write_as(component if own else "relay", event, **line)
         except Exception:  # noqa: BLE001 - the log never fails the relay
             pass
 
     return write
+
+
+def _items(fields):
+    """`fields` as a dict of text keys, or the note of what could not be read."""
+    if fields is None:
+        return {}
+    try:
+        return {key if isinstance(key, str) else as_text(key): value
+                for key, value in fields.items()}
+    except Exception:  # noqa: BLE001 - fields of any form still write a line
+        return {"fields_unreadable": type(fields).__name__}
+
+
+def key_texts(key):
+    """The texts a secret key's bytes are written as, longest first, so that a longer form
+    is withheld whole: its hexadecimal in either case, its standard and url-safe base64
+    with their padding and without, and the text Python gives its bytes between the quotes
+    (what `str` of the bytes, or of a `bytearray` of them, holds), which is what the log
+    writes for bytes handed over as they are."""
+    standard = base64.b64encode(key).decode()
+    url_safe = base64.urlsafe_b64encode(key).decode()
+    forms = {key.hex(), key.hex().upper(), standard, standard.rstrip("="), url_safe,
+             url_safe.rstrip("="), repr(bytes(key))[2:-1]}
+    return sorted(forms, key=len, reverse=True)
+
+
+def _cleaned(text, forms):
+    for form in forms:
+        text = text.replace(form, WITHHELD)
+    return text
+
+
+def _withhold(value, forms, where, withheld):
+    """`value`, as `jsonable` made it (text, numbers, objects of text keys and lists, a tree
+    no deeper than `MAX_DEPTH`), with every secret in it withheld, noting where in
+    `withheld`."""
+    if isinstance(value, str):
+        cleaned = _cleaned(value, forms)
+        if cleaned != value:
+            withheld.append(where)
+        return cleaned
+    if isinstance(value, list):
+        return [_withhold(item, forms, f"{where}.{n}", withheld) for n, item in enumerate(value)]
+    if not isinstance(value, dict):
+        return value
+    out = {}
+    # A name that withholding changes may come out as another field's: it then takes the
+    # first free name of `<name> 2`, `<name> 3`, ..., and no field's own name moves.
+    taken = {key for key in value if _cleaned(key, forms) == key}
+    for key, item in value.items():
+        name = _cleaned(key, forms)
+        if name != key:
+            base, n = name, 2
+            while name in taken:
+                name, n = f"{base} {n}", n + 1
+            taken.add(name)
+        path = f"{where}.{name}" if where else name
+        if name != key:
+            withheld.append(path)
+        if name.lower() in WITHHELD_NAMES:
+            out[name] = WITHHELD
+            withheld.append(path)
+        else:
+            out[name] = _withhold(item, forms, path, withheld)
+    return out
 
 
 class SlicedFiles:
@@ -165,7 +284,7 @@ def make_relay(relay_package, *, settings, bucket, clock, log):
         store=RelayStore(bucket, relay_package),
         sliced_files=SlicedFiles(bucket, clock, relay_package, log),
         clock=clock,
-        log=relay_log(log),
+        log=relay_log(log, keys=(keys.current, keys.previous)),
         secret_keys=keys,
         settings=relay_package.RelaySettings(dev=settings.dev_identity),
     )

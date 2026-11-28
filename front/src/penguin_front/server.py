@@ -10,6 +10,7 @@ Finishing work in flight when asked to stop is phase 3's (README-details.md, "St
 import json
 import signal
 import threading
+import traceback
 
 import waitress
 from waitress import wasyncore
@@ -65,7 +66,8 @@ def build(settings, *, clock, stdout, relay_package=None):
 
 def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
           relay_package=None):
-    """Serve until stopped; 0 on a stop, 2 when a setting is refused."""
+    """Serve until stopped; 0 on a stop, 2 when a setting is refused, 1 when the relay's
+    start fails."""
     clock = clock or RealClock()
     try:
         settings = Settings.from_environ(environ)
@@ -100,6 +102,7 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
     # The signals are taken before the start line, which is what tells a watcher the front
     # server listens: a stop sent at that moment ends the serving as every stop does, with
     # the stop line and what the log gathered, never by the signal's default action.
+    status = 0
     with _stop_on_signals() as signals:
         try:
             _begin(args, settings, app, log, ctx, server, on_listening)
@@ -107,6 +110,10 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
         except KeyboardInterrupt:
             # A stop asked before the web server ran (which takes one itself, and closes).
             server.close()
+        except RelayStartFailed:
+            # Said in the line `relay_start_failed`; the stop below writes the rest.
+            server.close()
+            status = 1
         finally:
             # Once stopping, a second stop is ignored, so that the stop line and the log's
             # writing out of what it gathered always happen; a host that will not wait ends
@@ -114,7 +121,12 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
             signals.ignore()
             stopping.set()
             _end(follower, ctx, server, log, settings)
-    return 0
+    return status
+
+
+class RelayStartFailed(Exception):
+    """The relay's `start()` raised: the front server stops with status 1, after the line
+    `relay_start_failed` with its trace."""
 
 
 def _begin(args, settings, app, log, ctx, server, on_listening):
@@ -131,8 +143,17 @@ def _begin(args, settings, app, log, ctx, server, on_listening):
             log.write("relay_key_made", detail="no relay secret key given: one was made and "
                       "is kept in memory only, so after a restart every daemon's token fails "
                       "and each daemon must be paired again")
-        # Before the web server serves its first request, as the relay's contract asks.
-        ctx["relay"].start()
+        # Before the web server serves its first request, as the relay's contract asks. A
+        # start that fails stops the front server's start (`RelayStartFailed`): a front
+        # server that served pages but no printer would hide the fault, and a deploy that
+        # fails to start leaves the previous front server serving.
+        try:
+            ctx["relay"].start()
+        except Exception as exc:
+            log.write("relay_start_failed", trace="".join(traceback.format_exception(exc)),
+                      detail="the relay did not start; the front server stops")
+            raise RelayStartFailed() from exc
+        ctx["relay_started"] = True
     log.start()
     ctx["collector"].start()
     ctx["gatherer"].start()
@@ -151,7 +172,7 @@ def _end(follower, ctx, server, log, settings):
     follower.on_count = None
     # The relay first: it answers its held syncs at once and calls each delivery job's
     # listener with None, so its progress streams end with the pages' others below.
-    if ctx["relay"] is not None:
+    if ctx.get("relay_started"):
         stop_relay(ctx["relay"], log)
     ctx["collector"].stop()
     ctx["streams"].stop()
