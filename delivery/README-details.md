@@ -2284,7 +2284,11 @@ report handed to the listener against the reports of `printer-delivery-events.tx
 by stage, `fraction` and `expected_s` allowed to be left out when they cannot be known
 (the progress report's rule); `print_live` true for the final report of a delivery job
 while another of its slice is live; every wrong code alike; the four forms of a typed code; the limits
-reached on the fake clock and lifted; the repeat of a send past the ten sends; every
+reached on the fake clock and lifted; the repeat of a send past the ten sends; the same
+slice sent by another user is no repeat; a report made between `Subscription.first` and
+the subscription's joining the list (made by a sync run from the log function as the relay
+writes its `subscribe` line, which it writes at that moment) handed to the listener, a
+running report and a final one with `sliced_file_kept` alike; every
 `state` of the printer's own report and of a delivery job's stage; two users of one
 display name told apart by user key; `UnknownDelivery` for another user's, another
 group's and an unknown delivery job from every call that names one; the cancels and the
@@ -2359,7 +2363,15 @@ delivery job by listing `printer/deliveries/` (`find_download`).
 each writes with `if_marker` on the marker it last read, so of two gates only the one
 whose write holds gives the yes, and the other, reading the record again, answers
 `refused`; a cancel that meets a yes the other process wrote answers
-`delivery.start_being_sent`.
+`delivery.start_being_sent`; and a start that meets a cancel the other process wrote
+(`cancel_asked_at` in the record, unheard by this process's engine) answers
+`{start: false, outcome: 'cancelled'}` and writes no yes.
+
+A sync, an ack or a stop-following settles every delivery job the engine has touched
+since the last settle, not only the one it names: one whose write fails, or finds its
+record gone, makes that request `503` (or raise) though its own delivery job was written.
+The repeat is answered, since the touched set no longer names the failed one, and the
+relay's round writes that one again (or has forgotten it, its record gone).
 
 The live figures of a print (percent, layer, minutes left) and the printer's status are
 never in the record: they stay in the engine's memory and are back from the daemon's next
@@ -2370,9 +2382,11 @@ goes on from its record, its `sequence` one more, its figures `null` until the n
 a restart between the gate's yes and the command gives no second yes to another process; a
 cancel written before a restart ends the waiting job; the 3 minutes count from `sent_at`
 across a restart; a store that fails the write of the grant gets no yes; a record of
-format 2 or one that cannot be read is refused with its line; the records written are in
+format 2, one with an `ended` outside the five endings, or one that cannot be read is
+refused with its line; the records written are in
 the shape of the example records; a record is kept a day and removed after; two processes
-at the gate give one yes; a record gone under a write is `StoreUnavailable`, and a listener
+at the gate give one yes; a start that meets a cancel the other process wrote is refused
+`cancelled`; a record gone under a write is `StoreUnavailable`, and a listener
 of a delivery job whose record has gone is told `None` once, the daemon's next sync is
 handed nothing and a new send is taken; a sync, an ack or a stop-following whose write finds
 the record gone raises or answers `503`, and its repeat finds the delivery job unknown; a collection, a start sent

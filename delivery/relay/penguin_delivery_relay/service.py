@@ -1340,6 +1340,8 @@ class Relay:
         first = self._report(delivery)
         subscription.first = first
         subscription._last = first['sequence']
+        # This line is written between `first` and joining the list, outside the lock: the
+        # tests run a sync from the log function here to make a report in that window.
         self.log('subscribe', status=200, group=asker.group, user_key=asker.user_key,
                  delivery=delivery.id, sequence=first['sequence'])
         if first['state'] in dl.FINAL:

@@ -105,8 +105,12 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
     `cancel_asked_at` is written already, and a restart ends the delivery job cancelled from
     it. The ends no request brings (deadlines, the day without word) and the end at a fetch
     that met `SlicedFileGone` are written as they happen. Every refused moment is still
-    written again at each `tick`. To overrule: roll the engine back on a failed write, which
-    the engine as built cannot do.
+    written again at each `tick`. A strict settle writes every delivery job the engine has
+    touched since the last settle, not only the request's own (after the third review): a
+    sync, an ack or a stop-following can be answered `503` (or raise) because another
+    delivery job's write failed; its repeat is answered, and the round writes the other one
+    again. To overrule: roll the engine back on a failed write, which the engine as built
+    cannot do; or make the strict settle raise for the request's own delivery jobs only.
 15. **Two writers of one record are kept apart by the store's marker.** `_update` writes
     with `if_marker` on the marker last read; on `ConditionFailed` it reads the record
     again and works the change out again, up to three times, then raises
@@ -200,7 +204,9 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
     repeated ack `404`, and the printer takes a new send. The choice between raising
     `RecordGone` and raising `UnknownDelivery` at once was made for the first, because it is
     what the details file already said, and because the page's repeat of a `503` then meets
-    `UnknownDelivery` anyway. Reason: a record is gone only
+    `UnknownDelivery` anyway. As in decision 14, the strict settle raises for another
+    delivery job's gone record too (after the third review): the request is answered `503`
+    once, and its repeat is answered. Reason: a record is gone only
     after another process removed it a day after its end, or by hand; keeping the delivery
     job would have the relay try to write it at every round for ever. To overrule: write
     the record again from memory.
@@ -237,6 +243,25 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
     relying on that. Minor finding 3 is now written in decision 14. Minor finding 4 is
     declined as in decision 37. Minor finding 5: `origin/main` had moved by this round,
     and was merged into the branch.
+39. **The third review's findings** (Sat 2026-11-28). The code was right in each; the
+    tests were missing, and each new test was seen to fail under the reviewer's mutation.
+    Blocking finding 1: a start that meets a cancel another process wrote is now tested
+    (`test_a_start_that_meets_a_cancel_written_by_another_process_is_refused`, which fails
+    with the gate's `cancel_asked_at` check made `if False:`), and listed under "Two
+    processes at once" in the details file. Blocking finding 2: the test bench's log
+    function takes `once(event, action)`, which runs an action as the relay writes that
+    event's line; the relay already wrote its `subscribe` line between `first` and joining
+    the list, outside its lock, and a comment there now says the tests rely on it. Two
+    tests make a report in that window, a running one (downloading) and a final one, whose
+    `sliced_file_kept` is checked; both fail with the hand-over's condition made false.
+    Minor findings 1 and 2: a test of the same slice sent by another user (`409`
+    `delivery.job_in_flight`, no repeat) and one of a record ended `vanished` (refused,
+    `record_unreadable`); each fails with its check deleted. Minor finding 3: written in
+    decisions 14 and 33 and in the details file, not changed in the code. Minor finding 4:
+    the figures of Targets missed 8 measured again. Minor finding 5: declined as in
+    decision 37; Targets missed 1 now names this round. Minor finding 6 (`_restore`'s
+    cancel without `collected_at is None`) is equivalent today, as the reviewer says, and
+    has no test.
 
 ## For the other builders
 
@@ -283,7 +308,11 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
    Where the code was already right, the tests of findings 2 and 3 and of minor finding 2
    were seen to fail under the reviewer's mutations; the two of finding 1
    (`printer-free.json` and the events file) and those rewritten for minor findings 6 and 7
-   hold code that was right and were not seen to fail.
+   hold code that was right and were not seen to fail. The third review found two more
+   gaps of this kind by mutation (a start meeting another process's cancel, and a report
+   made inside `subscribe`) and two small ones; their tests were added and each was seen
+   to fail under its mutation (decision 39). The rest of `service.py` and `daemon_app.py`
+   has had no mutation pass of its own.
 2. **A print goes quiet after 20 seconds, not the contract's 40.** `current.stale` and a
    report's `stale` come from the engine's `STALE_AFTER_SECONDS`, which item 7 changes.
 3. **Ends that no request brings are written as they happen.** After the
@@ -309,7 +338,8 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
 7. **An idle daemon still syncs every five seconds**, about twelve requests a minute where
    the design wants about one: the held wait is item 7.
 8. **Branch coverage of the new modules is below the rest of the relay's**: `service.py`
-   90 %, `daemon_app.py` 84 %, `store.py` and `records.py` 89 %, against 97 % to 100 % for
+   92 %, `daemon_app.py` 86 %, `store.py` and `records.py` 89 % (measured Sat 2026-11-28
+   with `make -C delivery coverage`), against 97 % to 100 % for
    the modules as built; `relay.py` fell to 97 % with its new methods. The paths left are
    mostly store failures inside a store failure, the rate limits of the daemon's routes and
    the relay's own `500`.

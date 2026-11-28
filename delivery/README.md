@@ -837,7 +837,8 @@ unknown. The request whose write found the record gone is answered as one the st
 not serve, never as if its write had been made; the printer is then free for a new send.
 When the front server is replaced at a deploy, the old process
 and the new one may both answer for a moment; each writes a record only over the version
-it last read, so only one of them can give the start gate's yes.
+it last read, so only one of them can give the start gate's yes, and neither gives it
+once a cancel asked through the other one has been written.
 
 After a restart the relay reads a group's records the first time it needs them. A
 delivery job that had not ended goes on: one still waiting is handed to the daemon at its

@@ -258,8 +258,22 @@ class SlicedFiles:
 
 
 class Log(list):
+    """The caller's log function. `once(event, action)` runs `action` the next time the
+    relay writes that event's line, at the moment it writes it: a test puts something
+    between two steps of the relay without threads."""
+
+    def __init__(self):
+        super().__init__()
+        self._once = {}
+
+    def once(self, event, action):
+        self._once[event] = action
+
     def __call__(self, component, event, fields):
         self.append((component, event, dict(fields)))
+        action = self._once.pop(event, None)
+        if action is not None:
+            action()
 
     def events(self, event):
         return [fields for _component, name, fields in self if name == event]

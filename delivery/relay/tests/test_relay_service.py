@@ -380,6 +380,17 @@ def test_a_second_send_while_one_is_on_its_way_is_in_flight_unless_a_repeat(benc
     assert repeat.status == 202 and repeat.body['delivery']['id'] == job
 
 
+def test_the_same_slice_sent_by_another_user_is_no_repeat(bench):
+    # Step 3 of the page's contract: a repeat is the same user's send of the same slice.
+    # The front server cannot make this today (a slice is its user's own); the relay
+    # holds the rule all the same.
+    bench.paired()
+    job = bench.send()
+    answer = bench.relay.send(SAM, sliced_file(user=SAM))
+    assert (answer.status, answer.body['code']) == (409, 'delivery.job_in_flight')
+    assert bench.relay.delivery(ALEX, job).body['progress']['job'] == job
+
+
 def test_a_repeat_while_the_users_print_goes_on_is_202_never_busy(bench):
     bench.paired()
     job = bench.printing()
@@ -918,6 +929,37 @@ def test_a_subscription_never_hands_over_a_report_older_than_the_last(bench):
     assert [r['sequence'] for r in heard] == [5, 6]
 
 
+def test_a_report_made_between_first_and_joining_the_list_is_handed_over(bench):
+    # The relay writes its `subscribe` line after taking `first` and before the
+    # subscription joins the list: a sync made at that moment reaches no listener but
+    # this one's hand-over.
+    bench.paired()
+    job = bench.collected()
+    bench.log.once('subscribe', lambda: bench.sync(progress={
+        'id': job, 'stage': 'downloading', 'bytes_sent': 4718592, 'bytes_total': 9437184}))
+    heard = []
+    subscription = bench.relay.subscribe(ALEX, job, heard.append)
+    assert subscription.first['stage'] == 'waiting_for_daemon'
+    assert [report['stage'] for report in heard] == ['downloading']
+    assert heard[0]['sequence'] > subscription.first['sequence']
+    assert not subscription.closed
+    bench.uploading(job)
+    assert heard[-1]['stage'] == 'uploading'
+
+
+def test_a_final_report_made_between_first_and_joining_the_list_is_handed_over(bench):
+    bench.paired()
+    job = bench.printing()
+    bench.log.once('subscribe', lambda: bench.finish(job))
+    heard = []
+    subscription = bench.relay.subscribe(ALEX, job, heard.append)
+    assert subscription.first['state'] == 'running'
+    assert len(heard) == 1 and heard[0]['state'] == 'done'
+    assert heard[0]['sliced_file_kept']['slice'] == bench.record(job)['slice']
+    assert heard[0]['sequence'] > subscription.first['sequence']
+    assert subscription.closed
+
+
 def test_a_closed_subscription_hears_nothing(bench):
     bench.paired()
     job = bench.send()
@@ -1154,6 +1196,19 @@ def test_a_cancel_that_meets_a_yes_given_by_another_process_is_being_sent(bench)
     assert bench.record(job)['cancel_asked_at'] is None
 
 
+def test_a_start_that_meets_a_cancel_written_by_another_process_is_refused(bench):
+    bench.paired()
+    job = bench.collected()
+    other = bench.restarted()
+    other.sync()
+    answer = other.relay.cancel(ALEX, job)
+    assert answer.status == 202
+    assert bench.record(job)['cancel_asked_at'] is not None
+    # The first process's memory never heard the cancel; its record's marker is old.
+    assert bench.start(job).get_json() == {'start': False, 'outcome': 'cancelled'}
+    assert bench.record(job)['start_allowed_to'] is None
+
+
 def test_a_record_gone_under_a_write_is_store_unavailable(bench):
     bench.paired()
     job = bench.collected()
@@ -1241,6 +1296,20 @@ def test_a_deadline_counts_from_the_record_across_a_restart(bench):
     report = after.relay.delivery(ALEX, job).body['progress']
     assert report['state'] == 'failed'
     assert report['error']['code'] == 'delivery.job_not_picked_up'
+
+
+def test_a_record_with_an_unknown_ending_is_refused_with_a_line(bench):
+    bench.paired()
+    job = bench.send()
+    bench.relay.cancel(ALEX, job)
+    record = bench.record(job)
+    assert record['ended'] == 'cancelled'
+    record['ended'] = 'vanished'
+    bench.store.records[f'printer/deliveries/{GROUP}/{job}.json'] = rec.encode(record)
+    after = bench.restarted()
+    with pytest.raises(StoreUnavailable):
+        after.relay.printer(ALEX)
+    assert after.log.events('record_unreadable')
 
 
 def test_a_record_of_an_unknown_format_is_refused_with_a_line(bench):
