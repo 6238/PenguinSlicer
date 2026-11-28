@@ -93,6 +93,42 @@ def test_a_token_the_stand_in_for_onshape_issues_is_watched(watch):
     assert tokens["access_token"] in watch.secrets and tokens["refresh_token"] in watch.secrets
 
 
+def test_a_pairing_code_the_page_types_is_watched_in_each_form_it_could_be_written(
+        tmp_path, clock, watch):
+    from printer_helpers import open_, printer_app
+    from slice_standin import SliceStandIn
+
+    standin = SliceStandIn(clock)
+    standin.start()
+    app = printer_app(tmp_path, clock, Lines(), standin,
+                      FolderBucket(tmp_path / "state", clock))
+    try:
+        client = app.test_client()
+        sign_in(client)
+        assert open_(client, "POST", "/api/printer/pairing",
+                     json={"code": "b6mq-dn77"}).status_code == 201
+    finally:
+        from front_helpers import shut
+
+        shut(app, standin)
+    assert {"b6mq-dn77", "B6MQDN77", "B6MQ DN77"} <= watch.secrets
+    Lines().write("leak", detail="the code was B6MQ DN77")
+    assert watch.leaks() == [("a test's log", "B6MQ D…")]
+
+
+def test_a_daemons_token_reaching_the_relay_is_watched(tmp_path, clock, watch):
+    import relay_fake
+
+    relay = relay_fake.Relay(store=None, sliced_files=None, clock=clock, log=None,
+                             secret_keys=relay_fake.SecretKeys(current=bytes(32)),
+                             settings=relay_fake.RelaySettings())
+    environ = {"REQUEST_METHOD": "POST", "PATH_INFO": "/printer/daemon/sync",
+               "HTTP_AUTHORIZATION": "Bearer a-daemon-token-only-this-test-uses",
+               "wsgi.input": io.BytesIO(b"")}
+    relay.daemon_app(environ, lambda status, headers: None)
+    assert "a-daemon-token-only-this-test-uses" in watch.secrets
+
+
 def test_a_short_value_is_not_searched_for(watch):
     watch.secret("abc")
     watch.text("somewhere", json.dumps({"x": "abc"}))

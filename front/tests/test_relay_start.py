@@ -165,6 +165,46 @@ def test_a_key_made_at_start_is_watched_as_a_secret(tmp_path, clock):
     assert relay.made_with["secret_keys"].current.hex() in secret_watch.current.secrets
 
 
+def _every_text_of(key):
+    """The texts the relay might write a key as, each placed with no `=` after it."""
+    import base64
+    standard = base64.b64encode(key).decode()
+    url_safe = base64.urlsafe_b64encode(key).decode()
+    return {"hex": key.hex(), "HEX": key.hex().upper(), "bytes": key, "standard": standard,
+            "url_safe": url_safe, "standard_bare": f"k={standard.rstrip('=')}&x=1",
+            "url_safe_bare": f"k={url_safe.rstrip('=')}&x=1"}
+
+
+def _assert_withheld(lines, key):
+    import base64
+    text = json.dumps(lines)
+    for form in (key.hex(), key.hex().upper(), repr(key)[2:-1],
+                 base64.b64encode(key).decode().rstrip("="),
+                 base64.urlsafe_b64encode(key).decode().rstrip("=")):
+        assert form not in text, form
+
+
+@pytest.mark.parametrize("given", ["current and previous", "made at start"])
+def test_the_relay_made_withholds_each_of_its_keys_in_its_lines(tmp_path, clock, given):
+    # Through `make_relay`, not `relay_log` called by hand: the keys the relay is given are
+    # the keys its log withholds, the previous one too.
+    lines = Lines()
+    extra = {} if given == "made at start" else dict(
+        PENGUIN_RELAY_SECRET_KEY=RELAY_KEY, PENGUIN_RELAY_SECRET_KEY_PREVIOUS=RELAY_KEY_PREVIOUS)
+    _app, relay = made(tmp_path, clock, log=lines, **extra)
+    keys = relay.made_with["secret_keys"]
+    held = [key for key in (keys.current, keys.previous) if key is not None]
+    assert len(held) == (1 if given == "made at start" else 2)
+    for key in held:
+        relay.write("relay", "oops", _every_text_of(key))
+    written = [line for line in lines.lines if line["event"] == "oops"]
+    assert len(written) == len(held)
+    for line in written:
+        assert set(line["withheld"]) == set(_every_text_of(b"x"))
+    for key in held:
+        _assert_withheld(written, key)
+
+
 # What the front server supplies, as far as this batch builds it.
 
 def test_the_relays_log_writes_a_line_of_the_relays_component_with_its_fields():
@@ -295,6 +335,33 @@ def test_a_relay_whose_stop_fails_still_lets_the_stop_finish_with_a_line(tmp_pat
     [failed] = [line for line in lines if line["event"] == "relay_stop_failed"]
     assert "RuntimeError: the relay's stop failed" in failed["trace"]
     assert events[-1] == "stop"
+
+
+def test_a_relay_whose_start_fails_stops_the_start_with_a_line_and_status_1(
+        tmp_path, clock, monkeypatch):
+    def fail(self):
+        raise RuntimeError("the relay's start failed")
+
+    stopped = []
+    monkeypatch.setattr(relay_fake.Relay, "start", fail)
+    monkeypatch.setattr(relay_fake.Relay, "stop", lambda self: stopped.append(self))
+    stdout, listening = io.StringIO(), []
+    status = serve(parse_args(["serve", "--port", "0"]),
+                   environ=environ(tmp_path, PENGUIN_FRONT_THREADS="2"), stdout=stdout,
+                   stderr=io.StringIO(), clock=clock, on_listening=listening.append,
+                   relay_package=relay_fake)
+    assert status == 1 and listening == []  # it never told anyone it listens
+    lines = [json.loads(line) for line in stdout.getvalue().splitlines()]
+    events = [line["event"] for line in lines]
+    [failed] = [line for line in lines if line["event"] == "relay_start_failed"]
+    assert "RuntimeError: the relay's start failed" in failed["trace"]
+    assert events.index("start") < events.index("relay_start_failed") < events.index("stop")
+    assert events[-1] == "stop"
+    # A relay that did not start is never stopped (README-details.md, "Start and stop").
+    assert stopped == [] and "relay_stop_failed" not in events
+    written = [json.loads(text) for path in (tmp_path / "log").rglob("*.jsonl")
+               for text in path.read_text().splitlines()]
+    assert "relay_start_failed" in [line["event"] for line in written]
 
 
 def test_without_a_relay_package_the_server_starts_and_stops_as_before(tmp_path, clock, run):

@@ -23,16 +23,20 @@ once-a-minute line on how full the server is ([the log](#the-log)); and items 17
 collecting at start, the log's gathering and the page's reports, the tests across the whole
 (but for those that need a second release) and the joined suite in `together/`
 ([Running phase 2 on one machine](#running-phase-2-on-one-machine)).
-Of [Phase 5](#phase-5-the-printer), items 1 to 8 are built, against the stand-in relay: the
+Of [Phase 5](#phase-5-the-printer), items 1 to 9 are built, against the stand-in relay: the
 stand-in relay itself ([the fakes as built](#the-fast-suite)), the store for the relay's
-records, the relay's secret keys with the relay made at start and stopped first at a stop,
-routing the daemon's requests, the `/api/printer` requests, the one-line description and the
-SHA-256 beside each sliced file with the send's own checks, the sliced file's second rule
-and the sliced files the relay reads through, and progress streams for delivery jobs (the
-"As built" of [Running the relay](#running-the-relay-from-phase-5), of
-[Two hours](#two-hours-the-sweep-and-the-backstop) and of
-[Progress streams](#progress-streams)); no relay is made in production until item 10 joins
-printer delivery's package.
+records, the relay's secret keys with the relay made at start (a start that fails stopping
+the front server's) and stopped first at a stop, routing the daemon's requests, the
+`/api/printer` requests, the one-line description and the SHA-256 beside each sliced file
+with the send's own checks, the sliced file's second rule and the sliced files the relay
+reads through, progress streams for delivery jobs, and the relay's log lines and the
+daemons' telemetry written through the `log` it is given, with pairing codes and daemons'
+tokens in the search for secrets (the "As built" of
+[Running the relay](#running-the-relay-from-phase-5), of
+[Two hours](#two-hours-the-sweep-and-the-backstop), of
+[Progress streams](#progress-streams) and of [The log](#the-log)); no relay is made in
+production until item 10 joins printer delivery's package, and what needs the real relay,
+the real daemon or the real printer is item 10's and the hardware session's.
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -1896,7 +1900,9 @@ gathers for the others: the slice service's lines, fetched over the private netw
 last `n` received, asking again at once while `more` is true, starting again from `0` when
 the answer's `process` changes, and writing one line of its own whenever `dropped` is not 0);
 the page's [reports about itself](#the-pages-reports-about-itself); and from
-phase 5 the relay's lines and what the daemons report about themselves. It adds to each of
+phase 5 the relay's lines and what the daemons report about themselves, which the relay
+hands to the `log` the front server supplies, in its own process, so they are written at
+once rather than fetched (built, against the stand-in relay). It adds to each of
 the slice service's lines the group, which the slice service never knows, from the group
 noted beside the slice job ([Submitting](#submitting-a-plate-configuration)); a line whose
 slice job it cannot place keeps no group.
@@ -1970,7 +1976,9 @@ fails is ignored.
 
 **The writer as built** (`penguin_front.log.Log`): `write(event, **fields)` writes a line of
 the front server's own (component `front`); `write_as(component, event, **fields)` a line it
-writes for another component, as for the page's reports (component `wizard`); both print
+writes for another component, as for the page's reports (component `wizard`) and, from
+phase 5, for the relay that runs in its process (`relay` and `daemon`, through
+`relaying.relay_log`, [Running the relay](#running-the-relay-from-phase-5)); both print
 the line and keep it. `gather(lines)` keeps lines another component wrote, which already
 carry their component and are in that component's own output, so they are not printed again.
 A line's `time` is UTC, RFC 3339, to the millisecond, as the slice service's are; `time`,
@@ -2014,13 +2022,21 @@ request is not designed.
 - A stop writes the gathered lines before the process ends (phase 3).
 - No line written during the whole fast suite contains the cookie, an Onshape token, a cookie
   key, the relay's secret key, a daemon's token or a pairing code; the test searches every
-  line for the values the suite used (built for what phase 2 holds: after every test,
+  line for the values the suite used (built: after every test,
   `tests/conftest.py` with `tests/secret_watch.py` searches every line the log writes,
   prints or gathers, every line given to a test's stand-in for the log, and every answer of
   the front server, its headers but `Set-Cookie` and its body when held whole, for every
-  cookie key given or made, every cookie sealed and every token the stand-in for Onshape
-  issued; `tests/test_no_secrets.py` shows it finds one in each place. The relay's secret
-  key, a daemon's token and a pairing code join it in phase 5).
+  cookie key given or made, every cookie sealed, every token the stand-in for Onshape
+  issued, and from phase 5 every relay secret key given or made, every pairing code a page
+  typed, in its three forms, and every daemon's token that reached the stand-in relay;
+  `tests/test_no_secrets.py` shows it finds one in each place. The relay's answers to a
+  daemon bypass the web framework and are not searched: they are the relay's, and carry a
+  daemon's token by design when it collects one).
+- The relay's lines and the daemons' telemetry, handed to the `log` the front server
+  supplies, are written as the contract's two examples, field for field and in their order,
+  to standard output and the minute's file under the day in UTC; a daemon's telemetry
+  request over HTTP through the running server reaches both once (built:
+  `tests/test_relay_log.py`).
 - The log folder failing to be written leaves every answer unchanged (built).
 
 ## The page's reports about itself
@@ -2431,7 +2447,7 @@ The front server:
 - **Writes the relay's lines**: its `log(component, event, fields)` writes a line of that
   component with the front server's time, to standard output and the minute's file
   ([The log](#the-log)), for the relay's lines (`relay`) and the daemons' telemetry
-  (`daemon`) alike.
+  (`daemon`) alike, never as another component's and never with a secret in it.
 - **Starts and stops the relay**: `relay.start()` before it serves, and `relay.stop()` when
   it is asked to stop, before it stops taking requests ([Stopping](#stopping)).
 
@@ -2453,10 +2469,51 @@ The front server:
   development identity on and no key given, the current key is 32 random bytes made at start
   and kept in memory only, and the start writes the line `relay_key_made` after its `start`
   line, as for the cookie key.
-- **The log function** (`relaying.relay_log`): `log(component, event, fields)` writes one
-  line of that component through the log's `write_as`, which adds `time`, `component` and
-  `event` first, prints it and keeps it for the minute's file; it never raises. Which lines
-  the relay writes, and the daemons' telemetry, are item 9.
+- **The log function** (`relaying.relay_log`, item 9): `log(component, event, fields)`
+  writes one line through the log's `write_as`, which adds `time` (the front server's
+  clock), `component` and `event` first, keeps the relay's fields after them in the order it
+  gave them, prints the line on standard output at once and keeps it for the minute's file in
+  the log folder, with every other component's lines; so a line is the contract's example
+  field for field ([log-line-telemetry.json](../contracts/examples/relay-caller/log-line-telemetry.json),
+  [log-line-delivery-ended.json](../contracts/examples/relay-caller/log-line-delivery-ended.json)).
+  It writes only as `relay` or `daemon` (`RELAY_COMPONENTS`): any other component, whatever
+  its type, is written as `relay` with the name it gave in `component_named` (its text), so
+  that no line of the relay's passes for the front server's, the slice service's or the
+  page's. A field named `time`, `component` or `event` cannot replace them, as for every
+  line. The fields `component_named` and `withheld` are the front server's
+  (`FRONT_FIELDS`): a field of the relay's of either name is not written. Fields of any form
+  write one line: `None` is no field; fields that are not a mapping, or whose items cannot
+  be read, are the one field `fields_unreadable` naming their type; an event that is not
+  text is its text. The line is then made what the log writes (`log.jsonable`): a key or a
+  value that is not text, a number, `True`, `False` or `None` is its text (a set, an object
+  of any class), and a container met again inside itself, one at the log's `MAX_DEPTH` and
+  one whose items cannot be read are the log's notes, so nothing inside them is written and
+  no line takes long to write. Only then are secrets withheld, so that no text escapes the
+  search: the relay's secret keys in every text the line holds (its event,
+  `component_named`, the name of every field at any depth and every value), in each form
+  `relaying.key_texts` gives (hexadecimal in either case; standard and url-safe base64,
+  with their padding and without; and the text Python gives the key's bytes between the
+  quotes, which is what a `bytes` or `bytearray` of the key handed over as it is, as a
+  value, a field's name or an item of a list, becomes in the line), longest first, and
+  the value of a field whose name is, in any case, one of `WITHHELD_NAMES` (`token`,
+  `access_code`, `pairing_code`, `secret_key`, `download`, `authorization`, `cookie`,
+  `password`), at any depth of objects and lists, are written as `WITHHELD` ("<withheld by
+  the front server>"), and the line's `withheld` lists where, as dotted paths (`event`,
+  `component_named`, `request.headers.Authorization`, `tries.0.token`), a path naming a
+  field by its name as written; a line with nothing withheld has no such field. A field's
+  name that withholding changes into the name of another field of the same object takes
+  the first free name of `<name> 2`, `<name> 3`, ..., so no value is lost and no field
+  whose name was not changed moves. A path does not mark a dot inside a field's name
+  (`{"a.b": {"token": …}}` and `{"a": {"b": {"token": …}}}` both give `a.b.token`): the
+  field is withheld either way and the path only points a reader at it. The guard
+  is no wider than that: a secret of any other form, such as a daemon's token in a field of
+  another name (`daemon_token`) or inside a sentence (`"Authorization: Bearer …"`), is
+  written as given, and keeping it out is the relay's own duty (the contract's "The log").
+  It never raises, takes the log's lock only to print and to keep the line, and never calls
+  the relay. The relay's lines (one for each call and daemon request, each
+  refusal, each change of a delivery job, `delivery_ended`) and which telemetry reports it
+  accepts are the relay's own (the contract's "The log"); the front server checks only what
+  it writes.
 - **The store** (`penguin_front.relay_store.RelayStore`): `get`, `put` (bytes, `if_marker`,
   `if_absent`), `delete` and `list` (the names, sorted), each the bucket's own operation, with
   the bucket's `NotFound`, `ConditionFailed` and `BucketUnavailable` raised as the package's
@@ -2466,7 +2523,13 @@ The front server:
   fault of the relay can read or overwrite the front server's own records
   (`tests/test_relay_store.py`, the contract's table until `store_tests` can run, item 10).
 - **Start and stop** (`server._begin`, `server._end`): `relay.start()` after the `start`
-  line and before the web server serves its first request; at a stop, `relay.stop()` first,
+  line and before the web server serves its first request. A `relay.start()` that raises
+  (the contract does not say it may) writes the line `relay_start_failed` (`trace`,
+  `detail`), and the front server stops at once with status 1, never telling anyone it
+  listens: its stop writes the `stop` line and the log folder's file, and does not call
+  `relay.stop()` for a relay that did not start (`server.RelayStartFailed`). A front server
+  that served pages but no printer would hide the fault, and hosted, a deploy that fails to
+  start leaves the previous front server serving. At a stop, `relay.stop()` first,
   before the pages' progress streams are closed and the following stops, so that its
   listeners' `None` ends its streams with the rest. A stop that raises writes the line
   `relay_stop_failed` (`trace`) and the front server's own stop goes on to its `stop` line.
@@ -2587,7 +2650,14 @@ fakes for the daemons and a fake clock. Built so far, against the stand-in:
 calls and arguments, and its answers to the example files the examples' README gives each
 call's request, with the statuses the contract lists for it), `tests/test_relay_store.py`,
 `tests/test_relay_start.py` (the two settings, the relay made, started before serving and
-stopped first), `tests/test_daemon_routes.py` (the routing, through the test client and
+stopped first, a start that fails and is never stopped), `tests/test_relay_log.py` (the
+relay's `log`: the contract's two example lines field for field, in standard output and the
+minute's file, a component, fields and an event of every other form, the front server's own
+fields, the withheld fields and the keys in every text a line holds, handed over as bytes
+or in hexadecimal or base64, two fields that withholding makes alike, a line holding itself
+twice and one nested past the interpreter's limit, lines from
+many threads at once, and a daemon's telemetry over HTTP through the running server),
+`tests/test_daemon_routes.py` (the routing, through the test client and
 through waitress), `tests/test_printer_requests.py` (each request against every example
 answer of its call, the asker, the group check, the two exceptions and malformed bodies),
 `tests/test_printer_send.py` (the send's checks, storing afresh, the repeat, the SHA-256
@@ -3055,11 +3125,17 @@ order, any number of times. A test that fails once is fixed at its cause, never 
   lock, a final report or `None` closing the subscription, and `stop()` calls each open one
   with `None`; `daemon_app` records each request (`daemon_requests`) and answers
   `daemon_answer` or raises it; `calls` records every call with its arguments, `made_with`
-  the six arguments it was made with, and `on_stop` lets a test see the moment of the stop.
+  the six arguments it was made with, and `on_stop` lets a test see the moment of the stop;
+  `write(component, event, fields)` writes a line through the `log` it was made with, and
+  `on_daemon_request(request)` is called on a daemon request's thread before its answer, so
+  a test has it write a `daemon` line as the real relay does for a report it accepts; each
+  code given to `pair` (as typed, normalised and in its display form) and each token in a
+  daemon request's `Authorization` header is noted as a secret for the watch.
   `tests/test_relay_fake.py` holds it to the contract's text and examples.
 - `secret_watch.py`: the `Watch` that `conftest.py` gives every test, holding the secrets the
-  test used (the relay's secret keys among them, given or made) and every log line and
-  answer it wrote, searched after the test ([The log](#the-log), its tests).
+  test used (the relay's secret keys among them, given or made, and the pairing codes and
+  daemons' tokens the stand-in relay sees) and every log line and answer it wrote, searched
+  after the test ([The log](#the-log), its tests).
 - `conftest.py` gives every test a `standin` fixture on the test's clock, and
   `front_helpers.shut(app, standin)` ends what an application started: its collection at
   start and its gathering, its pages' progress streams and its followings, then the
@@ -3261,12 +3337,14 @@ The front server's builder builds against a stand-in relay first, made from the 
 the page's example files, since printer delivery's builder builds the relay at the same
 time; the last item joins the two. Build in this order, each item with its tests:
 
-Items 1 to 8 are built (the "As built" of [Running the relay](#running-the-relay-from-phase-5));
-the build records are
+Items 1 to 9 are built (the "As built" of [Running the relay](#running-the-relay-from-phase-5));
+item 10 waits for printer delivery's package. The build records are
 [front-p1-relay-standin-store-routing](../docs/orchestration/printer/records/front-p1-relay-standin-store-routing.md)
-(items 1 to 4) and
+(items 1 to 4),
 [front-p2-printer-requests-streams](../docs/orchestration/printer/records/front-p2-printer-requests-streams.md)
-(items 5 to 8).
+(items 5 to 8) and
+[front-p3-log-telemetry-whole](../docs/orchestration/printer/records/front-p3-log-telemetry-whole.md)
+(item 9, and the reading of the whole).
 
 1. **The stand-in relay** (built) in the fast suite (`tests/relay_fake.py`): every call of
    the contract, answering the page's example files, raising `UnknownDelivery` and
@@ -3294,8 +3372,12 @@ the build records are
    `front.sliced_file_expired`.
 8. **Progress streams for delivery jobs** (built), through `subscribe`, counted with slice
    streams toward the four.
-9. **The relay's log lines and the daemons' telemetry** written through `log`, components
-   `relay` and `daemon`.
+9. **The relay's log lines and the daemons' telemetry** (built) written through `log`,
+   components `relay` and `daemon`, with the stand-in writing through it, gathered into the
+   log folder's minute file like every other line, no secret in any line, and the pairing
+   codes and daemons' tokens joining the search for secrets; beside it, a `relay.start()`
+   that raises stops the start. The build record is
+   [front-p3-log-telemetry-whole](../docs/orchestration/printer/records/front-p3-log-telemetry-whole.md).
 10. **The joined test with the real relay**: the stand-in replaced by printer delivery's
     package, the tests of [Running the relay](#running-the-relay-from-phase-5) run against
     it, and a walk from pairing to a finished print against the simulated printer and a
