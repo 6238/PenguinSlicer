@@ -1,0 +1,139 @@
+{
+  "width": 680,
+  "steps": [
+    {
+      "n": 1,
+      "name": "parts-empty",
+      "file": "680-01-parts-empty.png",
+      "what": "The Parts step, empty, on opening",
+      "at": "16:54:07"
+    },
+    {
+      "n": 2,
+      "name": "parts-listed",
+      "file": "680-02-parts-listed.png",
+      "what": "Two real parts added and drawn, four of the block",
+      "at": "16:54:07"
+    },
+    {
+      "n": 3,
+      "name": "settings",
+      "file": "680-03-settings.png",
+      "what": "The Settings step",
+      "at": "16:54:08"
+    },
+    {
+      "n": 4,
+      "name": "layout",
+      "file": "680-04-layout.png",
+      "what": "The Layout step with the five instances placed",
+      "at": "16:54:08"
+    },
+    {
+      "n": 5,
+      "name": "slicing",
+      "file": "680-05-slicing.png",
+      "what": "The slicing card while the real Orca slices",
+      "at": "16:54:08"
+    },
+    {
+      "n": 6,
+      "name": "refreshed-mid-slice",
+      "file": "680-06-refreshed-mid-slice.png",
+      "what": "After a refresh mid-slice: the Preview step shows 'card'",
+      "at": "16:54:08"
+    },
+    {
+      "n": 7,
+      "name": "result",
+      "file": "680-07-result.png",
+      "what": "The result with the layer preview drawn: 344 / 344 \u00b7 82.6 mm",
+      "at": "16:54:14"
+    },
+    {
+      "n": 8,
+      "name": "send",
+      "file": "680-08-send.png",
+      "what": "The Send step with Download",
+      "at": "16:54:14"
+    },
+    {
+      "n": 9,
+      "name": "downloaded",
+      "file": "680-09-downloaded.png",
+      "what": "After Download: elevator-block-bottom-inner_plus1-20261128-1654.gcode.3mf, 4,231,873 bytes",
+      "at": "16:54:14"
+    },
+    {
+      "n": 10,
+      "name": "parts-quantity-changed",
+      "file": "680-10-parts-quantity-changed.png",
+      "what": "Back on Parts, the pulley's quantity raised to 2",
+      "at": "16:54:14"
+    },
+    {
+      "n": 11,
+      "name": "send-held",
+      "file": "680-11-send-held.png",
+      "what": "The Send circle pressed: 'Preview first: the plate is not sliced yet.', still on parts",
+      "at": "16:54:14"
+    },
+    {
+      "n": 12,
+      "name": "result-again",
+      "file": "680-12-result-again.png",
+      "what": "Sliced again with six instances: 344 / 344 \u00b7 82.6 mm",
+      "at": "16:54:21"
+    },
+    {
+      "n": 13,
+      "name": "send-again",
+      "file": "680-13-send-again.png",
+      "what": "The Send step for the new slice",
+      "at": "16:54:21"
+    },
+    {
+      "n": 14,
+      "name": "downloaded-again",
+      "file": "680-14-downloaded-again.png",
+      "what": "After Download: elevator-block-bottom-inner_plus1-20261128-1654.gcode.3mf, 4,324,122 bytes",
+      "at": "16:54:21"
+    }
+  ],
+  "kind_on_load": "idle",
+  "kind_after_refresh": "card",
+  "card_after_refresh": {
+    "stage": "Building the plate"
+  },
+  "first": {
+    "file": "elevator-block-bottom-inner_plus1-20261128-1654.gcode.3mf",
+    "size_bytes": 4231873,
+    "instances": 5,
+    "submissions_seen": null,
+    "readout": "344 / 344 \u00b7 82.6 mm",
+    "downloaded": {
+      "name": "elevator-block-bottom-inner_plus1-20261128-1654.gcode.3mf",
+      "bytes": 4231873
+    },
+    "notice": [
+      "Downloaded the sliced file of 5 instances (4.2 MB)."
+    ]
+  },
+  "send_after_change": {
+    "why": "Preview first: the plate is not sliced yet.",
+    "step": "parts"
+  },
+  "second": {
+    "file": "elevator-block-bottom-inner_plus1-20261128-1654.gcode.3mf",
+    "size_bytes": 4324122,
+    "instances": 6,
+    "downloaded": {
+      "name": "elevator-block-bottom-inner_plus1-20261128-1654.gcode.3mf",
+      "bytes": 4324122
+    },
+    "notice": [
+      "Downloaded the sliced file of 6 instances (4.3 MB)."
+    ]
+  },
+  "problems": []
+}
