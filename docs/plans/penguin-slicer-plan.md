@@ -2,7 +2,8 @@
 
 Written Tue 2026-11-24, Pacific time, from the owner's plan of attack of that evening, and
 revised Thu 2026-11-26, to bring it into line with the approved hosted architecture, and
-Fri 2026-11-27, with the owner's decisions of that day. It says what PenguinSlicer is,
+Fri 2026-11-27, with the owner's decisions of that day, and Sat 2026-11-28, to the state
+at the end of phase 2's building. It says what PenguinSlicer is,
 where each component stands, and the five phases of work that come next, in the owner's
 order. It is kept to the present state: when something is decided, the text says the
 result. It gives no time estimates. Where something is open, it says so.
@@ -15,9 +16,12 @@ result. It gives no time estimates. Where something is open, it says so.
   on the shapes in [contracts/](../../contracts/README.md).
 - **Built and tested:** the slice service (built and tested for one slice service process)
   and printer delivery (tested against the simulated printer only, never against the real
-  H2S). **Being built in phase 2:** the wizard (its build, the geometry of the Layout
-  step, retrying and the panel as a whole; not yet the five steps' contents) and the front
-  server. **Not started:** the Onshape integration. The wizard's mockup, version 8, which
+  H2S). **Built for phase 2 and awaiting the owner's review:** the wizard, all five steps,
+  and the front server, with the slice service extended for them and the joined suite
+  walking the phase's whole path in a browser over the two servers; only the tests that
+  run a previous release's page and slice service against the new front server wait, for
+  a second release. Whether phase 2 is done is the owner's to say. **Not started:** the
+  Onshape integration. The wizard's mockup, version 8, which
   the owner accepted as the last version on Thu 2026-11-26, is kept as the reference for
   how the wizard looks.
 - **How the components fit together when hosted is designed** and approved by the owner
@@ -38,7 +42,7 @@ result. It gives no time estimates. Where something is open, it says so.
 | Document | Read after | Explains |
 |---|---|---|
 | This plan | Nothing | What PenguinSlicer is, its terms, the standing requirements, where each component stands, and the phases |
-| [The architecture](../architecture.md) | This plan | The hosted design's terms, what runs where when hosted, where each piece of state lives, restarts and deploys, security, the log, and what is still to be confirmed |
+| [The architecture](../architecture.md) | This plan | The hosted design's terms, what runs where when hosted, where each piece of state lives, restarts and deploys, security, the log, what is still to be confirmed, and what is undecided across components |
 | A component's guide: [slice](../../slice/README.md), [delivery](../../delivery/README.md), [wizard](../../wizard/README.md), [front](../../front/README.md) (the Onshape integration has none yet) | This plan | For the person who decides: what the component must do and why, how it does the hard parts, its limits and its security, what is built and what is to be built, and, in its last part, what is undecided or unmeasured |
 | A component's details file: [slice](../../slice/README-details.md), [delivery](../../delivery/README-details.md), [wizard](../../wizard/README-details.md), [front](../../front/README-details.md) | Its guide | For the builder: everything someone building or changing the component needs, with the code-level names, every figure, rule, error code and required test |
 | [contracts/](../../contracts/README.md) | This plan | The list of the contracts and the rules every contract follows |
@@ -128,16 +132,18 @@ contracts.
   components, each with example files: the part set, the requests between the wizard and
   the front server, the configuration, the table of settings, the plate configuration,
   the sliced file, the slice service's HTTP interface, the error report and the progress
-  report. All are written; what phase 2 builds is marked in each as to be built.
+  report. All are written, and each describes the code as built unless it says
+  otherwise.
 - **The slice service**, in `slice/`, takes a plate configuration and its parts through
   its HTTP interface, runs Orca under the memory watchdog and returns the sliced file and
   its summary ([its guide](../../slice/README.md)).
 - **Printer delivery**, in `delivery/`, takes a sliced file from the caller and gets it
   printed: the relay inside the caller's process, the daemon on the daemon's computer, and
   the simulated printer for tests ([its guide](../../delivery/README.md)).
-- **The wizard**, in `wizard/`, is the user interface: the code in the browser. It is being
-  built in phase 2: its build, the geometry of the Layout step, retrying and the panel as
-  a whole exist, and the five steps' contents do not yet. [Its guide](../../wizard/README.md) is its design, every step included. The
+- **The wizard**, in `wizard/`, is the user interface: the code in the browser. Its five
+  steps are built for phase 2, opened directly in a browser with parts from files and the
+  Send step with Download as its one button. [Its guide](../../wizard/README.md) is its
+  design, every step included, and says what waits for a later phase. The
   wizard looks the same as the mockup, which is kept in
   [docs/mockups/print-wizard](../mockups/print-wizard/index.html), with every design choice
   in its [DECISIONS.md](../mockups/print-wizard/DECISIONS.md), as the reference for the
@@ -146,7 +152,8 @@ contracts.
   the model.
 - **The front server**, in `front/`, is everything behind the wizard's address: it serves
   the wizard's pages, signs users in, calls the slice service, keeps sliced files and
-  configurations, and from phase 5 runs the relay. None of it is built
+  configurations, and from phase 5 runs the relay. It is built for phase 2, on one machine
+  with the development identity and a folder for each bucket
   ([its guide](../../front/README.md)).
 - **The Onshape integration**, in `onshape/` (not yet created), makes PenguinSlicer work
   inside Onshape (phase 4): the Onshape app and its panel; the exchange with Onshape's page
@@ -291,11 +298,15 @@ and tries hostile inputs.
 
 ## Where things stand
 
-As of Fri 2026-11-27:
+As of Sat 2026-11-28:
 
-- **The slice service** is brought up to the standing requirements except Deploys, which
-  its guide lists as still to be built, and measured on real parts of the Popcorn
-  Penguins' robot. Its state is in [its guide](../../slice/README.md).
+- **Phase 2 is built and awaits the owner's review.** Its "Done when" is the owner's to
+  declare, from the guide for the owner that ends the phase.
+- **The slice service** is brought up to the standing requirements, Deploys included as
+  far as one machine can show it: its half of each row of the table of what a restart of
+  the slice container does is built and tested, and what hosting adds is phase 3's. It is
+  measured on real parts of the Popcorn Penguins' robot. Its state is in
+  [its guide](../../slice/README.md).
 - **Printer delivery** is brought up to the standing requirements except Deploys, which
   its guide lists as still to be built, and tested against the simulated printer only.
   Its state is in [its guide](../../delivery/README.md).
@@ -305,8 +316,11 @@ As of Fri 2026-11-27:
   the wizard's behaviour departs from it. The build records of each version are under
   `docs/orchestration/`.
 - **The hosted architecture** is designed and approved by the owner (Thu 2026-11-26):
-  [the architecture](../architecture.md). Almost none of it is built; each component's
-  guide says what it asks of that component and which phase builds it.
+  [the architecture](../architecture.md). What of it runs on one machine is built in
+  phase 2: the front server and the slice service with a folder for each bucket, the
+  browser's storage, coming back, restarts of either server and the log gathered into
+  the folder that stands in for the log bucket. Hosting, Onshape and printers are not built; each component's guide
+  says what the design asks of that component and which phase builds it.
 - **The four guides** (the slice service's, printer delivery's, the front server's and
   the wizard's) were reviewed by the owner on Fri 2026-11-27, except printer delivery's,
   which the owner has not yet read; it carries the decisions of the other reviews that
@@ -326,13 +340,19 @@ As of Fri 2026-11-27:
   running work; reloading for a new version; and its reports about itself. Its state is in
   [its guide](../../wizard/README.md).
 - **The front server** is built for phase 2 but for the tests of a previous release (its
-  guide says so), the joined suite runs the wizard in a browser over it and the slice service
-  (Sat 2026-11-28), and **the Onshape integration** has no code.
+  guide says so). Its state is in [its guide](../../front/README.md).
+- **The joined suite** runs the front server and the slice service together and drives
+  the wizard in Chromium over them, through the phase's "Done when", every row of the
+  table of what a restart of the slice container does, and a walk of each with the real
+  Orca ([its README](../../together/README.md)).
+- **The Onshape integration** has no code.
 
 **What is undecided.** The last part of each of the four guides, "What is undecided or
 unmeasured", holds what remains open in its component: what only a trial, the real host,
 real Onshape or the real printer can show, and the few choices still open, each with
-what is known, the options and a recommendation. Where such an item touches phase 2, the
+what is known, the options and a recommendation; what is open across two components is
+in [What is undecided](../architecture.md#what-is-undecided) of the architecture. Where
+such an item touches phase 2, the
 guide's recommendation or proposal is what is built until the item is decided.
 
 ## The phases
@@ -398,7 +418,7 @@ in the wizard; the rest of it waits for phase 5.
     following slice jobs and storing sliced files; refusing and deleting expired sliced
     files; the configuration, never served invalid, and the table of settings passed on
     from the slice service; a folder for each bucket; the log, gathered into the folder
-    for the log bucket, with the page's reports and the slice service's lines; the version
+    that stands in for the log bucket, with the page's reports and the slice service's lines; the version
     on every answer, for the wizard's reloading; the format number on the configuration and
     on every record the front server writes. The development identity and the folders
     exercise all of these on one machine.
@@ -415,7 +435,7 @@ in the wizard; the rest of it waits for phase 5.
     container's half of [Restarts and deploys](../architecture.md#what-a-restart-does),
     with the slice service's half of each row of the table "The slice container restarts"
     in its own suite.
-  - `contracts/`: what each contract marks as to be built in phase 2.
+  - `contracts/`: what phase 2 needs of each contract.
   - The joined suite, which runs the front server and the slice service together on one
     machine and drives the wizard in a browser, through the phase's "Done when" and each
     row of the table "The slice container restarts"
@@ -435,6 +455,9 @@ in the wizard; the rest of it waits for phase 5.
     ([the wizard's guide](../../wizard/README.md#a-quick-change-whose-value-is-not-on-its-menu));
   - the five proposals of the slice service's guide nobody has ruled on
     ([Proposals nobody has ruled on](../../slice/README.md#proposals-nobody-has-ruled-on));
+  - whether a deploy of the slice container may keep losing up to a minute of the slice
+    service's lines from the log bucket
+    ([the architecture](../architecture.md#the-slice-services-lines-at-a-deploy));
   - for the second trial, round parts exported from Onshape at its coarse and fine settings,
     which only the owner can supply; until they arrive the trial uses the real parts in the
     repository ([how the trials are run](../../wizard/README-details.md#how-the-trials-and-measurements-are-run));

@@ -251,7 +251,7 @@ None.
 ## For the owner to look at
 
 - The pictures of each kept part as its row will show it, at 88 pixels (44 at twice the density):
-  [docs/orchestration/phase-2/look/wizard-3/](../../look/wizard-3/), made again by
+  [docs/orchestration/phase-2/look/wizard-3/](../look/wizard-3/), made again by
   `make -C wizard look-parts`, which also prints the main thread's longest hold for each part.
 - `make -C wizard test` and `make -C wizard test-browser`; the new tests are
   `wizard/tests/storage.test.js`, `wizard/tests/opening.test.js`, `wizard/tests/reports.test.js`,
