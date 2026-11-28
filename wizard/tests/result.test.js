@@ -322,8 +322,8 @@ test('Download asks the details first, then saves the file by a plain link namin
   assert.equal(page.server.made('GET', SUMMARY)[0].headers['x-penguinslicer-group'], page.store.get().group);
   assert.deepEqual(page.saved, [{ href: `${FILE}?group=${encodeURIComponent(page.store.get().group)}`, name: 'Bracket_plus1-20261009-1432.gcode.3mf' }]);
   assert.equal(page.notices.length, 1);
-  assert.equal(page.notices[0].what, R.DOWNLOADED(3, '3.8 MB'));
-  assert.equal(page.notices[0].what, 'Downloaded the sliced file of 3 instances (3.8 MB).');
+  assert.equal(page.notices[0].what, R.DOWNLOADED(3, '4.0 MB'));
+  assert.equal(page.notices[0].what, 'Downloaded the sliced file of 3 instances (4.0 MB).');
 });
 
 test('Download refused as expired: the expired message in place of Send with the front server\'s sentence, and nothing saved', async () => {
@@ -514,7 +514,7 @@ test('a page that follows the plate\'s stored slice to done has the Send step\'s
   page.server.script('GET', SUMMARY, steps.answer(200, { sliced_file: details({ size_bytes: 3_984_588 }) }));
   assert.deepEqual(await result.download(), { ok: true });
   assert.equal(saved.length, 1);
-  assert.deepEqual(notices.map((n) => n.what), [R.DOWNLOADED(3, '3.8 MB')]);
+  assert.deepEqual(notices.map((n) => n.what), [R.DOWNLOADED(3, '4.0 MB')]);
 });
 
 test('the Send step\'s card names no part without an instance', () => {
@@ -571,10 +571,15 @@ test('the print time in hours and minutes, as the mockup writes it', () => {
   assert.equal(hoursMinutes(0), '0 min');
 });
 
-test('a file\'s size in the units of the contracts (a megabyte of 1,048,576 bytes)', () => {
+test('a file\'s size in megabytes of a million bytes, as a part\'s row and its refusal count them', () => {
   assert.equal(sizeText(1_843_207), '1.8 MB');
-  assert.equal(sizeText(52_428_800), '50.0 MB');
-  assert.equal(sizeText(40_960), '40 KB');
+  assert.equal(sizeText(7_500_084), '7.5 MB');                // the largest part reads as its refusal says
+  assert.equal(sizeText(52_428_800), '52.4 MB');
+  assert.equal(sizeText(1_000_000), '1.0 MB');
+  assert.equal(sizeText(999_999), '1.0 MB');                 // never "1000 KB"
+  assert.equal(sizeText(999_499), '999 KB');
+  assert.equal(sizeText(40_960), '41 KB');
+  assert.equal(sizeText(1000), '1 KB');
   assert.equal(sizeText(900), '900 bytes');
   assert.equal(sizeText(1), '1 byte');
 });

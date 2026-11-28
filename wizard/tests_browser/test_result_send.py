@@ -10,12 +10,14 @@ Time in the page is Playwright's fake clock, moved by the test; the layer previe
 frames, which run only as the test moves the clock, so a test that needs the view drawn moves it a
 frame at a time until the page says the first layer is drawn, an event. The last test walks the
 whole path on the page's real clock."""
+import hashlib
 import json
 
 from tests_browser.conftest import Wizard
 from tests_browser.fake_front_server import SLICED, error_report, example, progress_event, stream, version_event
-from tests_browser.test_parts_step import no_sideways_scroll
-from tests_browser.test_preview_step import PARTS, open_preview, running, submissions
+from tests_browser.test_parts_step import box_stl, no_sideways_scroll
+from tests_browser.test_preview_step import (PARTS, no_sideways_scroll_reading_and_drawn, open_preview, running,
+                                             submissions, until_drawn)
 
 JOB = "3f9a1c2b"
 EVENTS = f"/api/slices/{JOB}/events"
@@ -35,15 +37,6 @@ def sliced_stream(server, **details):
     server.script("GET", EVENTS, stream(version_event(server.version), progress_event(done(**details))))
 
 
-def until_drawn(w):
-    """Moves the page's clock a frame at a time until the layer preview has drawn its first layer."""
-    for _ in range(400):
-        if w.run("return !document.getElementById('btn-layer-up').disabled;"):
-            return
-        w.page.clock.run_for(50)
-    raise AssertionError("the layer preview never drew its first layer")
-
-
 def test_the_result_shows_the_figures_and_the_layer_preview_with_its_readout_and_buttons(page, front_server):
     w = open_preview(page, front_server)
     w.until("return wizard.slicing.model().kind === 'done';")
@@ -54,7 +47,12 @@ def test_the_result_shows_the_figures_and_the_layer_preview_with_its_readout_and
     assert [t.split("\n")[-1] for t in w.page.locator("#preview-stats .stat").all_inner_texts()] == ["Print time", "Filament"]
     assert w.page.locator("#preview-stats .stat-line").inner_text() == "3 instances · 200 layers · sliced in 0:52"
     assert not w.page.locator(".result-warnings").is_visible()
+    # while the file is read the view shows its own light background, never an opaque black canvas
+    canvas_seen = "return getComputedStyle(document.querySelector('#viewer-container canvas')).visibility;"
+    assert w.run(canvas_seen) == "hidden"
+    assert w.page.evaluate("getComputedStyle(document.getElementById('viewer-container')).backgroundColor") == "rgb(242, 244, 247)"
     until_drawn(w)
+    assert w.run(canvas_seen) == "visible"
     assert [p for (m, p, _) in front_server.bodies if p.startswith(FILE)] == [FILE]
     assert w.page.locator("#layer-slider").is_visible()
     readout = w.page.locator("#layer-readout")
@@ -117,18 +115,22 @@ def test_the_readout_stays_one_line_at_320_px_with_the_longest_figures(page, fro
     w = open_preview(page, front_server)
     w.until("return wizard.slicing.model().kind === 'done';")
     until_drawn(w)
-    for text in ("132 / 132 · 31.7 mm", "4250 / 4250 · 339.9 mm"):
-        lines = w.page.evaluate("""t => {
+    # the figures once drawn, and the words while the file is read (longer than any figure), each
+    # whole on one line beside Reset view and the "?"
+    for text, busy in (("132 / 132 · 31.7 mm", "false"), ("4250 / 4250 · 339.9 mm", "false"),
+                       ("Reading the sliced file", "true"), ("Reading the sliced file: 100%", "true")):
+        lines = w.page.evaluate("""([t, busy]) => {
             const r = document.getElementById('layer-readout');
             r.textContent = t;
+            r.setAttribute('aria-busy', busy);
             const row = document.querySelector('.layer-row');
             const range = document.createRange();
             range.selectNodeContents(r);
             const lines = new Set([...range.getClientRects()].map((b) => Math.round(b.top)));
             const right = Math.max(...[...row.children].filter((c) => c.offsetParent !== null).map((c) => c.getBoundingClientRect().right));
-            return {lines: lines.size, beyond: right > row.getBoundingClientRect().right + 0.5};
-        }""", text)
-        assert lines == {"lines": 1, "beyond": False}, text
+            return {lines: lines.size, beyond: right > row.getBoundingClientRect().right + 0.5, cut: r.scrollWidth > r.clientWidth};
+        }""", [text, busy])
+        assert lines == {"lines": 1, "beyond": False, "cut": False}, text
     assert no_sideways_scroll(page) == []
 
 
@@ -157,6 +159,31 @@ def test_the_warnings_show_in_amber_as_text(page, front_server):
     colour = w.page.evaluate("getComputedStyle(document.querySelector('.result-warnings')).color")
     assert colour == "rgb(154, 103, 0)"                       # the panel's amber, --warn
     assert "never shown" not in w.page.locator("#preview-result").inner_text()
+
+
+def test_past_three_warnings_the_rest_are_folded_so_the_layer_preview_stays_near_the_top(page, front_server):
+    lines = [f"It seems object Carriage #{n} has floating cantilever. Please re-orient the object or enable support generation."
+             for n in range(1, 12)]
+    sliced_stream(front_server, summary={**DONE["sliced_file"]["summary"], "warnings": lines, "part_warnings": []})
+    w = open_preview(page, front_server)
+    w.until("return wizard.slicing.model().kind === 'done';")
+    box = w.page.locator(".result-warnings")
+    shown = box.locator(":scope > li:not(.more-warnings)")
+    assert shown.all_inner_texts() == lines[:3]
+    more = box.locator("details")
+    assert more.get_attribute("open") is None
+    assert more.locator("summary").inner_text() == "8 more warnings"
+    assert not more.locator("li").first.is_visible()
+    more.locator("summary").click()
+    assert more.locator("li").all_inner_texts() == lines[3:]
+    assert no_sideways_scroll(page) == []
+    # the list drawn again (a step left and come back to) keeps the fold the user opened
+    w.page.click("#btn-back")
+    w.until("return wizard.store.get().step === 'layout';")
+    w.page.click("#btn-next")
+    w.until("return wizard.store.get().step === 'preview';")
+    assert more.get_attribute("open") is not None
+    assert more.locator("li").first.is_visible()
 
 
 def test_a_sliced_file_the_preview_cannot_read_is_an_amber_message_in_place_of_the_view(page, front_server):
@@ -196,7 +223,7 @@ def test_the_expired_message_replaces_the_result_at_its_moment_and_slice_again_s
     sent = submissions(front_server)
     assert len(sent) == 2
     assert sent[0]["submission_id"] != sent[1]["submission_id"]
-    assert no_sideways_scroll(page) == []
+    assert no_sideways_scroll_reading_and_drawn(w) == {"reading": [], "drawn": []}
 
 
 def open_send(page, server, **details):
@@ -367,6 +394,34 @@ def test_a_slice_that_ends_on_the_layout_step_draws_no_preview_until_the_step_is
     until_drawn(w)
     assert [p for (m, p, _) in front_server.bodies if p.startswith(FILE)] == [FILE]
     assert len(submissions(front_server)) == 1
+
+
+def test_a_part_in_inches_reads_in_inches_on_every_step_and_the_layer_readout_in_millimetres(page, front_server):
+    """The 6.35 mm Gusset Plate reads 0.250 in on the Parts step and on the Layout step; the layer
+    readout of its plate is in millimetres, as the sliced file is (wizard/README-details.md, "Units")."""
+    gusset = box_stl(b"gusset", (3.0, 2.0, 0.25))
+    record = {**example("wizard-front/part-record.json"), "sha256": hashlib.sha256(gusset).hexdigest(), "units": "in",
+              "warnings": [], "measurements": {"triangles": 12, "size_mm": [76.2, 50.8, 6.35], "volume_mm3": 24580.6}}
+    front_server.script("POST", "/api/parts", (201, record))
+    w = Wizard(page, front_server, width=320)
+    w.page.check("#upload-units input[value=in]")
+    w.page.set_input_files("#f-upload", [{"name": "Gusset Plate.stl", "mimeType": "application/octet-stream", "buffer": gusset}])
+    w.until("return wizard.parts.rows().length === 1 && wizard.parts.rows().every((r) => !r.arriving && r.drawn);")
+    assert w.page.locator("#parts-list .dims").inner_text() == "3.000 × 2.000 × 0.250 in"
+    w.page.click("#stepbar li[data-step=layout]")
+    w.until("return wizard.layout.model().instances.length === 1 && wizard.layout.model().instances.every((i) => i.bounds) "
+            "&& wizard.layout.model().status.ok;")
+    w.run("await wizard.layout.idle(); wizard.layout.select(wizard.layout.model().instances[0].id, 'only');")
+    w.page.clock.run_for(50)                     # the step draws on the next animation frame
+    assert w.page.locator("#layout-selection").inner_text() == "Gusset Plate #1 3.000 × 2.000 in, 0.250 in tall"
+    w.page.click("#stepbar li[data-step=preview]")
+    w.until("return wizard.store.get().step === 'preview' && wizard.slicing.model().kind === 'done';")
+    until_drawn(w)
+    readout = w.page.locator("#layer-readout").inner_text()
+    assert readout.endswith(" mm") and " in" not in readout
+    [sent] = submissions(front_server)
+    assert [p["units"] for p in sent["parts"].values()] == ["in"]
+    assert w.problems == []
 
 
 def test_the_whole_path_on_the_real_clock_parts_layout_slice_preview_and_download(page, front_server):

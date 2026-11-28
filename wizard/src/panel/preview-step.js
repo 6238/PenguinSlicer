@@ -154,7 +154,20 @@ export function createPreviewStep(section, { slicing, store, clock, result = nul
       box.append(el('strong', null, s.value), doc.createTextNode(s.label));
       return box;
     }), ...(r.line ? [el('div', 'stat-line', r.line)] : []));
-    warnings.replaceChildren(...r.warnings.map((w) => el('li', null, w)));
+    const kept = warnings.querySelector('details');
+    const wasOpen = Boolean(kept && kept.open);
+    warnings.replaceChildren(...r.warnings.slice(0, R.WARNINGS_SHOWN).map((w) => el('li', null, w)));
+    const rest = r.warnings.slice(R.WARNINGS_SHOWN);
+    if (rest.length) {
+      const item = el('li', 'more-warnings');
+      const more = el('details');
+      more.open = wasOpen;
+      const list = el('ul');
+      list.append(...rest.map((w) => el('li', null, w)));
+      more.append(el('summary', null, R.MORE_WARNINGS(rest.length)), list);
+      item.append(more);
+      warnings.append(item);
+    }
     warnings.hidden = r.warnings.length === 0;
     if (createView && store.get().step === 'preview' && (!shown || shown.slice !== m.slice)) {
       dropView();

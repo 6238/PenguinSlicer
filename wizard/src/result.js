@@ -12,8 +12,8 @@ import { badAnswer } from './sentences.js';
 
 export { STILL_HERE_NOTICE };
 
-const MB = 1_048_576;           // the contracts' megabyte: the 50 MB cap is 52,428,800 bytes
-const KB = 1024;
+const MB = 1_000_000;           // the megabyte a user reads (the contracts' 50 MB cap counts 1,048,576)
+const KB = 1000;
 const isNumber = (n) => typeof n === 'number' && Number.isFinite(n);
 
 // A print time as the mockup writes it: "3 h 12 min", "36 min"; any time above none is at least
@@ -24,10 +24,11 @@ export function hoursMinutes(seconds) {
   return h ? `${h} h ${minutes % 60} min` : `${minutes} min`;
 }
 
-// A file's size: megabytes to one decimal from a megabyte up, whole kilobytes from a kilobyte up,
-// else bytes.
+// A file's size: megabytes to one decimal from what would read 1000 KB up, whole kilobytes from a
+// kilobyte up, else bytes. A megabyte is a million bytes and a kilobyte a thousand, as a part's row
+// and the refusal of a part over 7.5 MB count them (units.js), so that "MB" means one size on the panel.
 export function sizeText(bytes) {
-  if (bytes >= MB) return `${(bytes / MB).toFixed(1)} MB`;
+  if (Math.round(bytes / KB) >= 1000) return `${(bytes / MB).toFixed(1)} MB`;
   if (bytes >= KB) return `${Math.round(bytes / KB)} KB`;
   return `${bytes} byte${bytes === 1 ? '' : 's'}`;
 }

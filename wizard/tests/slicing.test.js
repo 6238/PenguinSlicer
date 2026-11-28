@@ -497,6 +497,37 @@ test('done: the step holds the sliced file\'s details, the plate is sliced, and 
   assert.equal(page.view().kind, 'done');
 });
 
+test('a quantity changed after slicing makes the plate unsliced before the Layout step has placed or taken away an instance', async () => {
+  const page = await openPage();
+  feedStream(page, events.progress(progress()), events.progress(doneReport()));
+  await page.enter();
+  assert.equal(page.store.get().sliced, true);
+  await page.leave('parts');
+  const quantity = (n) => page.storage.update({ parts: page.storage.plate().parts.map((p, k) => (k === 0 ? { ...p, quantity: n } : p)) });
+  // the Parts step changes only the part's quantity; the instances are still the sliced plate's
+  for (const n of [3, 1]) {
+    await quantity(n);
+    page.slicing.plateChanged();
+    await page.clock.advance(0);
+    assert.equal(page.store.get().sliced, false, `quantity ${n}`);
+  }
+  await quantity(2);
+  page.slicing.plateChanged();
+  await page.clock.advance(0);
+  assert.equal(page.store.get().sliced, true);
+});
+
+test('a part added after slicing makes the plate unsliced while it has no instance yet', async () => {
+  const page = await openPage();
+  feedStream(page, events.progress(progress()), events.progress(doneReport()));
+  await page.enter();
+  await page.leave('parts');
+  await page.storage.addPart({ sha256: 'c'.repeat(64), units: 'mm', name: 'Gusset', quantity: 1, record: null }, A);
+  page.slicing.plateChanged();
+  await page.clock.advance(0);
+  assert.equal(page.store.get().sliced, false);
+});
+
 test('a page opened on a plate whose stored slice is the plate as it stands follows that slice and submits nothing', async () => {
   const page = await openPage();
   feedStream(page, events.progress(progress()));

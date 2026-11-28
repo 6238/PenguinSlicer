@@ -29,7 +29,7 @@ import { createParts } from './parts.js';
 import { createSettings } from './settings.js';
 import { createReports, watchUncaught } from './reports.js';
 import { createReloader } from './reloading.js';
-import { realClock } from './seams/clock.js';
+import { realClock, steadyClock } from './seams/clock.js';
 import { goTo, pageAddress, reloadPage } from './seams/location.js';
 import { createSignInTrip, quietMoments } from './signing-in.js';
 import { webLocks } from './seams/locks.js';
@@ -64,7 +64,8 @@ const storage = createStorage({
 const geometry = createGeometryClient(geometryWorker(), { report: (what, fields) => reports.failure(what, fields) });
 // the layer preview's worker, its code fetched now, while this release's files are served
 warmPreviewWorker();
-const holdMeter = createHoldMeter(realClock);
+// every heartbeat that measures a hold runs on the steady clock, which the wall clock's steps miss
+const holdMeter = createHoldMeter(steadyClock);
 
 const parts = createParts({ api, storage, geometry, store, panel, report: (what, fields) => reports.failure(what, fields) });
 const partsStep = createPartsStep(document.querySelector('section.step[data-step="parts"]'), { parts, geometry, panel, window });
@@ -72,7 +73,7 @@ const layout = createLayout({ geometry, storage, store, parts, panel });
 const layoutStep = createLayoutStep(document.querySelector('section.step[data-step="layout"]'), {
   layout, parts, geometry, frames: realFrames, store, reportDrawing,
   createView: (container, options) => createLayoutView(container, {
-    ...options, software: softwareDrawing(), clock: realClock, report: (what, fields) => reports.failure(what, fields),
+    ...options, software: softwareDrawing(), clock: steadyClock, report: (what, fields) => reports.failure(what, fields),
   }),
 });
 const settings = createSettings({ store, storage });
@@ -92,13 +93,14 @@ const opened = openWizard({ api, store, panel, storage }).then(async (outcome) =
   return outcome;
 });
 // The Preview step: submitting and following a plate, and every slice failure; the plate is
-// read as it stands once the page has opened and the Layout step's work is done.
+// read as it stands once the page has opened, its instances have followed the parts' quantities
+// (a tab click from the Parts step goes past the Layout step) and the Layout step's work is done.
 // Coming back: once opened on a stored plate, the page asks about its slice job and opens where the
 // user will want to be, saying nothing after its own reload for a new version or its own sign-in trip.
 const slicing = createSlicing({
   api, clock: realClock, storage, store, settings, layout, panel, newId: () => randomId(),
   report: (what, fields) => reports.failure(what, fields),
-  ready: () => opened.then(() => layout.idle()),
+  ready: () => opened.then(() => layout.catchUp()).then(() => layout.idle()),
   back: () => opened.then((outcome) => (outcome.opened ? { quiet: Boolean(outcome.selfReload) || signIn.cameBack() } : null)),
 });
 // The result around the layer preview, and the Send step with Download as its one button.
@@ -106,7 +108,7 @@ const result = createResult({ api, slicing, store, panel, geometry, save: saveLi
 const previewStep = createPreviewStep(document.querySelector('section.step[data-step="preview"]'), {
   slicing, store, clock: realClock, result, frames: realFrames, reportDrawing,
   createView: (container, options) => createLayerPreview(container, {
-    ...options, frames: realFrames, clock: realClock, startWorker: startPreviewWorker, software: softwareDrawing(),
+    ...options, frames: realFrames, clock: steadyClock, startWorker: startPreviewWorker, software: softwareDrawing(),
     printer: printerOf(store.get()) ?? undefined,
     report: (what, fields) => reports.failure(what, fields),
   }),

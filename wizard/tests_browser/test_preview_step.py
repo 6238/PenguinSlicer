@@ -40,6 +40,27 @@ def open_preview(page, server, width=320):
     return w
 
 
+def until_drawn(w):
+    """Moves the page's clock a frame at a time until the layer preview has drawn its first layer."""
+    for _ in range(400):
+        if w.run("return !document.getElementById('btn-layer-up').disabled;"):
+            return
+        w.page.clock.run_for(50)
+    raise AssertionError("the layer preview never drew its first layer")
+
+
+def no_sideways_scroll_reading_and_drawn(w):
+    """No sideways scroll in both states of a sliced plate's result, each reached on purpose: while
+    the layer preview reads the sliced file (it stays so until the clock moves a frame) and once its
+    first layer is drawn. Returns what reaches past the panel in each, and the readout when its
+    words are cut rather than whole."""
+    cut = "() => { const r = document.getElementById('layer-readout'); return r.scrollWidth > r.clientWidth ? ['layer-readout cut'] : []; }"
+    w.until("return document.getElementById('layer-readout').getAttribute('aria-busy') === 'true';")
+    reading = no_sideways_scroll(w.page) + w.page.evaluate(cut)
+    until_drawn(w)
+    return {"reading": reading, "drawn": no_sideways_scroll(w.page) + w.page.evaluate(cut)}
+
+
 def submissions(server):
     return [json.loads(body) for (method, path, body) in server.bodies if method == "POST" and path == "/api/slices"]
 
@@ -94,6 +115,30 @@ def test_a_sliced_plate_shows_its_result_and_next_goes_to_the_send_step(page, fr
     assert not w.page.locator("#btn-do").is_disabled()
 
 
+def test_a_quantity_changed_after_slicing_holds_the_send_tab_and_the_preview_tab_slices_the_new_quantity(page, front_server):
+    w = open_preview(page, front_server)
+    w.until("return wizard.slicing.model().kind === 'done' && wizard.store.get().sliced;")
+    w.page.click("#stepbar li[data-step=parts]")
+    w.until("return wizard.store.get().step === 'parts';")
+    for n in ("2", "1", "3"):          # raised, put back, raised again: only the last stands
+        qty = w.page.locator("#parts-list .part-qty").nth(0)
+        qty.fill(n)
+        qty.press("Tab")
+    w.until("return wizard.parts.rows()[0].quantity === 3 && !wizard.store.get().sliced;")
+    w.page.click("#stepbar li[data-step=send]")
+    assert w.page.locator("#step-why").inner_text() == "Preview first: the plate is not sliced yet."
+    assert w.run("return wizard.store.get().step;") == "parts"
+    # past the Layout step by its tab: the plate sliced is the one of the quantities as they stand
+    w.page.click("#stepbar li[data-step=preview]")
+    # sliced again: the plate was unsliced until the new slice's done report
+    w.until("return wizard.store.get().step === 'preview' && wizard.store.get().sliced;")
+    sent = submissions(front_server)
+    assert len(sent) == 2
+    assert sorted(i["ref"] for i in sent[1]["instances"]) == ["p1", "p1", "p1", "p2"]
+    assert len(w.run("return wizard.storage.plate().instances;")) == 4
+    assert w.problems == []
+
+
 def test_no_room_to_wait_is_an_amber_message_with_slice_again(page, front_server):
     busy = error_report("slice.busy", message="The slicer is busy, try again in a minute.", remedy="Wait a minute and slice again.", retryable=True)
     front_server.script("POST", "/api/slices", (503, busy))
@@ -106,7 +151,7 @@ def test_no_room_to_wait_is_an_amber_message_with_slice_again(page, front_server
     box.locator("button").click()
     w.until("return wizard.slicing.model().kind === 'done';")
     assert len(submissions(front_server)) == 2
-    assert no_sideways_scroll(page) == []
+    assert no_sideways_scroll_reading_and_drawn(w) == {"reading": [], "drawn": []}
 
 
 def test_a_failed_slice_is_a_red_message_with_its_buttons_and_orcas_sentence_under_details(page, front_server):

@@ -19,7 +19,7 @@ import { createParts } from '../src/parts.js';
 import { createStore } from '../src/state.js';
 import { createStorage } from '../src/storage.js';
 import { FakeClock, settle } from './fakes/clock.js';
-import { FakeFrontServer, example } from './fakes/front_server.js';
+import { FakeFrontServer, example, steps } from './fakes/front_server.js';
 import { stlFile } from './fakes/stl.js';
 import { FakeLocks, FakeRecords, FakeTab } from './fakes/storage.js';
 import { InThreadWorker } from './fakes/worker.js';
@@ -60,7 +60,7 @@ async function openPage(b = browser(), { profile = 'Standard' } = {}) {
   const layout = createLayout({ geometry, storage, store, parts, panel });
   await parts.resume();
   layout.resume();
-  return { b, store, storage, geometry, worker, panel, parts, layout };
+  return { b, store, api, storage, geometry, worker, panel, parts, layout };
 }
 
 const file = (name, bytes) => ({ name, size: bytes.byteLength, arrayBuffer: async () => bytes });
@@ -182,6 +182,63 @@ test('a raised quantity adds instances near the others, which stay where they ar
   page.parts.setQuantity(page.parts.rows()[0].key, 1);
   await enterLayout(page);
   assert.deepEqual(ids(page), [before[0].id]);
+});
+
+test('catching up from another step makes the instances follow the quantities, and the listeners are told once they are stored', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  page.store.set({ step: 'parts' });
+  page.parts.setQuantity(page.parts.rows()[0].key, 3);
+  await settleAll(page);
+  assert.equal(page.storage.plate().instances.length, 2, 'off the Layout step, nothing is joined by itself');
+  const told = [];
+  page.layout.subscribe(() => told.push(page.storage.plate().instances.length));
+  await page.layout.catchUp();
+  assert.equal(page.storage.plate().instances.length, 3);
+  assert.equal(page.layout.model().instances.length, 3);
+  assert.equal(told.at(-1), 3, 'the last telling comes after the instances are stored');
+  assert.equal(page.store.get().step, 'parts');
+  page.parts.setQuantity(page.parts.rows()[0].key, 1);
+  await page.layout.catchUp();
+  assert.equal(page.storage.plate().instances.length, 1);
+  assert.equal(told.at(-1), 1);
+});
+
+test('with the server unreachable past 300 s of retrying, the Layout step works throughout and the layout and settings are kept', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  const settings = { filament: 'PETG', profile: 'Standard', changes: { wall_loops: '4' } };
+  await page.storage.update({ settings });
+  await enterLayout(page);
+  // from here no request is answered: a second part's upload retries until the page gives up
+  page.b.server.script('POST', '/api/parts', ...Array.from({ length: 40 }, () => steps.drop()));
+  await page.parts.addFiles([file('Far.stl', boxPart('far', [20, 10, 5]))]);
+  const [first] = ids(page);
+  // the upload is never answered, so only the Layout step's own work is waited on
+  const layoutSettled = async () => { for (let k = 0; k < 5; k++) { await settle(); await page.layout.idle(); } };
+  for (const at of [10, 150, 290]) {
+    await page.b.clock.advance(at === 10 ? 10_000 : 140_000);
+    page.layout.place([{ id: first, x: 60 + at / 10, y: 60 }]);      // dragged, checked and stored meanwhile
+    await page.layout.endDrag();
+    await layoutSettled();
+    assert.equal(statusOf(page).ok, true, `at ${at} s`);
+  }
+  await page.b.clock.advance(30_000);                       // past 300 s: the page has stopped retrying
+  await layoutSettled();
+  assert.equal(page.api.board.state().kind, 'unreachable');
+  const kept = page.storage.plate();
+  assert.equal(kept.instances.length, 2);
+  assert.equal(kept.instances.find((i) => Math.abs(i.x - 89) < 1e-6 && Math.abs(i.y - 60) < 1e-6) !== undefined, true);
+  assert.deepEqual(kept.settings, settings);
+  assert.equal(page.parts.rows().find((r) => r.name === 'Far').arriving, true);
+  // and the step still works: Arrange lays the plate out again, kept in the stored plate
+  await page.layout.arrange();
+  await layoutSettled();
+  assert.equal(statusOf(page).ok, true);
+  assert.notEqual(page.storage.plate().instances[0].x, 89);
 });
 
 test('a part that arrives while the user is on the Layout step joins the plate at once', async () => {

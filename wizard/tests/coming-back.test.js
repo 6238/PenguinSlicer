@@ -163,7 +163,7 @@ async function sendsAndDownloads(page, back) {
   page.server.script('GET', `${ASK}/summary`, steps.answer(200, { sliced_file: { ...example('wizard-front/slice-summary.json').sliced_file, size_bytes: 3_984_588 } }));
   assert.deepEqual(await result.download(), { ok: true });
   assert.equal(saved.length, 1);
-  assert.deepEqual(told.map((n) => n.what), [R.DOWNLOADED(3, '3.8 MB')]);
+  assert.deepEqual(told.map((n) => n.what), [R.DOWNLOADED(3, '4.0 MB')]);
 }
 
 test('coming back to a finished slice: the Send step has its card, and Download saves and notifies once', async () => {

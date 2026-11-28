@@ -102,9 +102,27 @@ def test_the_upload_area_opens_the_file_chooser_on_a_click_and_on_enter(wizard):
     with w.page.expect_file_chooser() as chooser:
         w.page.click("#dropzone")
     assert chooser.value.is_multiple()
+    chooser.value.set_files([])                 # answered, as a user closes the dialog
+    # The Enter's chooser is seen because the page fixture keeps file-chooser interception on
+    # (see the test below and conftest.py's `page`).
     w.page.focus("#dropzone")
     with w.page.expect_file_chooser():
         w.page.keyboard.press("Enter")
+
+
+def test_file_chooser_interception_stays_on_between_two_choosers(wizard):
+    """Playwright for Python turns file-chooser interception on when the page's first
+    'filechooser' listener is added and off when the last one goes, at the end of each
+    `expect_file_chooser`, without waiting for the browser to hear it. A key pressed right after
+    can then reach Chromium while interception is off, and its chooser opens unseen: the flake of
+    the Enter's chooser on a busy machine. The page fixture holds a listener for the page's whole
+    life, so interception never goes off."""
+    w = wizard(320)
+    with w.page.expect_file_chooser() as chooser:
+        w.page.click("#dropzone")
+    chooser.value.set_files([])
+    # the count Playwright itself reads to decide (ChannelOwner.on and .remove_listener)
+    assert w.page._impl_obj.listener_count("filechooser") >= 1
 
 
 def test_files_dropped_on_the_upload_area_are_added(wizard):
@@ -116,6 +134,18 @@ def test_files_dropped_on_the_upload_area_are_added(wizard):
           {"a": list(box_stl(b"a")), "b": list(box_stl(b"b"))})
     rows_settled(w, 2)
     assert w.page.locator("#parts-list .name").all_inner_texts() == ["a", "b"]
+
+
+def test_the_upload_area_takes_the_mockups_drag_look_while_a_file_is_over_it(wizard):
+    w = wizard(320)
+    drag = "document.getElementById('dropzone').dispatchEvent(new DragEvent(arg, {dataTransfer: new DataTransfer(), bubbles: true, cancelable: true}));"
+    looks = "return document.getElementById('dropzone').classList.contains('drag');"
+    assert w.run(looks) is False
+    for over, gone in (("dragenter", "dragleave"), ("dragover", "drop")):
+        w.run(drag, over)
+        assert w.run(looks) is True, over
+        w.run(drag, gone)
+        assert w.run(looks) is False, gone
 
 
 def test_the_same_file_twice_is_one_row_with_quantity_2_and_the_other_units_another_row(wizard):

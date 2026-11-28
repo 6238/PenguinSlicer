@@ -1038,8 +1038,8 @@ minutes.
 
 **A slice goes on without its page.** Leaving the step, refreshing, losing the network or
 closing a laptop lid leaves the slice running in the slice service, and coming back with the same
-plate finds it still going or finished. A changed plate (a part moved, a setting changed)
-starts a new slice, which replaces that plate's own earlier unfinished slice. Coming back
+plate finds it still going or finished. A changed plate (a part moved, a quantity or a
+setting changed) starts a new slice, which replaces that plate's own earlier unfinished slice. Coming back
 to a plate that is already sliced shows the result without slicing again. Leaving does
 not stop the slice because the commonest reason to leave is to look at something and come
 back, and a slice thrown away is a wait repeated.
@@ -1150,7 +1150,10 @@ When the slice is done the step shows:
 - **Print time and filament,** the two numbers a user plans around, large ("3 h 12 min",
   "84 g PETG"). They are Orca's own figures from the sliced file's summary.
 - **One quiet line:** the instances, the layers and how long the slice took.
-- **Warnings** the slice service reported with the sliced file, if any, in amber.
+- **Warnings** the slice service reported with the sliced file, if any, in amber. Orca
+  often warns once for each instance, so the first three show and the rest are folded
+  under a line that counts them ("8 more warnings"), which keeps the layer preview near
+  the top of the panel.
 - **The layer preview:** a 3D view of the sliced plate with a layer bar at its right. The
   bar chooses the top layer shown; its readout under the view gives the layer and its
   height above the plate ("134 / 134 · 40.2 mm", one line even at 320 px). The bar moves
@@ -1937,31 +1940,24 @@ And a page loaded before a deploy
 must keep working against the front server deployed after it, until it reloads.
 
 **What the other components do not provide yet,** and the wizard as designed needs. Every
-ask in the table is now in the contracts, and remains to be built by the component named.
+ask of phase 2 is built by the component it was asked of: the moment a sliced file expires,
+the requests for the wizard's reports about itself, the sign-in trip of the
+development identity, the default configuration in place of one that
+cannot be read, no request to cancel a slice, a slice replaced only by the same plate's
+later slice, the report of a slice service asked to stop, the submission's own value, the
+answer while the slice service is stopping, the slice ended over 50 MB, units for each part,
+the general turn of an instance, the table of Orca's settings with every setting it accepts
+as a change, Orca's own sentence under Details, the shared plates of the two placement
+checks, "a new plate" in the slice service's sentences, and a slice that runs on without its
+page. What is left is in the table, each with the phase or the known future work it belongs
+to.
 
 | Needed | From | For |
 |---|---|---|
-| The moment a sliced file will be refused as expired, as the front server reckons it, sent with the sliced file's summary and again when a print of the plate ends, since the page's own clock may be wrong ([Telling the page when a sliced file expires](../front/README.md#telling-the-page-when-a-sliced-file-expires)) | The front server, and the contract | [A sliced plate that expires](#a-sliced-plate-that-expires) |
-| A request by which the page reports a failure in the browser or a summary of its drawing, each written as one log line, with a limit at the front server so that a broken page cannot fill the log ([the front server's guide](../front/README.md#what-the-wizards-guide-asks-of-the-front-server)) | The front server, and the contract | [What the wizard reports about itself](#what-the-wizard-reports-about-itself) |
-| Signing out, outside Onshape ([Sign-out](#sign-out)) | The front server, and the contract | A shared computer |
-| A sign-in made by a trip that the page starts itself and that returns to the same step; outside Onshape, a sign-in that lasts thirty days from its last use; inside the panel, the Connect button with its small window and a sign-in that lasts as long as Onshape's | The front server, and the contract | [Signing in](#signing-in) |
-| A user's groups read again by the front server itself, at every sign-in and when Onshape names a company the sign-in does not list; no request to sign in again | The front server, and the contract | [The current group](#the-current-group) |
-| The default configuration served in place of a saved one that cannot be read, with the name of the configuration in use; no error for the wizard to show | The front server, and the configuration's contract | [The current group](#the-current-group) |
-| No request to cancel a slice | The front server and the slice service, with the contract's requests | [Slicing](#slicing) |
-| No limit of one unfinished slice for each user; an unfinished slice replaced only by a later slice of the same plate, which the page's submissions name | The slice service and the front server, with the contract's requests | A plate for each tab ([Slicing](#slicing)) |
-| A report that tells a slice ended because the slice service was asked to stop from one replaced by a later slice of the same plate | The slice service and the front server, with the contract's requests | The slicing card starting again by itself ([Slicing](#slicing)) |
-| A value the page makes for each submission of a plate, by which a repeat is answered with the first attempt's slice | The slice service and the front server, with the contract's requests | A plate submitted twice ([Slicing](#slicing)) |
-| An answer of its own, passed on at once, to a plate submitted while the slice service is stopping, different from "no room to wait" | The slice service and the front server, with the contract's requests | The slice shown as waiting while the slicer restarts ([Slicing](#slicing)) |
-| A slice ended, with the slice service's own sentence, when its sliced file would be larger than 50 MB | The slice service | [When a slice fails](#when-a-slice-fails) |
-| Units for each part in the plate configuration, applied by the slice service | The slice service and the plate configuration's contract | Parts in inches |
-| A general turn of an instance in the plate configuration, so that a part laid on any face of its convex hull can be sliced | The slice service and the plate configuration's contract | [Laying an instance on a face](#laying-an-instance-on-a-face) |
-| Every setting of Orca's that is a parameter with a value accepted as a change; as built, four are | The slice service | Advanced mode |
-| The table of those settings, taken from Orca's source at each Orca version, with each one's label, group, explanation, kind, range and choices, and each profile's value for it | The slice service, which supplies it, and the front server, which passes it to the wizard ([Advanced mode](#advanced-mode)) | Advanced mode, the changes box |
-| Orca's own sentence with the heights, as a quotation for the user, marked as Orca's, in the error reports of the two slice failures that carry Details | The slice service and the error report's contract | [Orca's own sentence under Details](#orcas-own-sentence-under-details) |
-| The shared set of plates for the two placement checks, kept with the contracts and run by both components' tests | The slice service, with the wizard | [Arranging the plate](#arranging-the-plate) |
-| Sentences in the slice service's error reports that say "a new plate" and never "a second plate" | The slice service, phase 2 | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
+| Outside Onshape, a sign-in with Onshape that lasts thirty days from its last use; inside the panel, the Connect button with its small window and a sign-in that lasts as long as Onshape's | The front server, phases 3 and 4 | [Signing in](#signing-in) |
+| Signing out, outside Onshape | The front server, phase 3 | [Sign-out](#sign-out) |
+| A user's groups read again from Onshape by the front server itself: at every sign-in with Onshape, and inside the panel when a document's company is one the sign-in does not list | The front server, phases 3 and 4 | [The current group](#the-current-group) |
 | Sentences in the slice service's and printer delivery's error reports that say "your CAD program", and never a role word or "the print server" | The slice service and printer delivery, as their known future work | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
-| A slice that runs on when its page goes away, parts kept and named by hash, a waiting slice's place | The slice service, phase 2 | The Preview step and coming back |
 | The printer's own name, sent by the daemon when the printer is paired | Printer delivery, phase 5 | [The printer-status icon](#the-printer-status-icon) |
 | A request to stop following accepted only from the sender of the print | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 | Whether Onshape tells a panel the user and the company | The Onshape integration, phase 4 | [To be confirmed inside Onshape, in phase 4](#to-be-confirmed-inside-onshape-in-phase-4) |
@@ -1994,7 +1990,7 @@ card are confirmed.
 | Sending a part | The whole part within 60 seconds: about 1 Mbit/s of upload speed for a part of 7.5 MB | Adding a part not hanging on a lost connection | Set here. Not met below that speed: the largest parts cannot be added, since a browser does not tell the page how much of an upload has gone | Arithmetic from the two figures; unmeasured on a real connection |
 | A progress stream treated as failed | After 20 seconds of failing to reopen, or after 45 seconds open with nothing carried | A card never looking current when the server is lost | Set here; 45 seconds is three times the fifteen at which the front server keeps a stream alive | The same |
 | The main thread held | Never for more than 250 milliseconds, on any step, with any plate up to the limits, on the machine without a graphics card | A panel that never reads as frozen | Set here. Measured in Chrome's engine on the machine without a graphics card: reading a part and drawing its picture, at most 12 milliseconds, the largest part allowed included; a malformed file of the largest size, under 250 milliseconds to its notification; dragging an instance on the Layout step at 150 instances, missed: 0.28 to 0.29 seconds on the robot's real parts, at the press that starts the drag, 0.21 to 0.23 on 150 small spacers and under 0.1 on 150 of the largest part; the layer preview of the heaviest plate, missed in two runs of five: at most 0.16 to 0.34 seconds a run, over loading the file, turning the view and dragging the layer bar | Measured by the page itself in tests and in real use ([What the wizard reports about itself](#what-the-wizard-reports-about-itself)) |
-| A part's row says it is slow | After 4 seconds | Knowing the click registered | Accepted in the mockup. The moment is met by the code that makes every request; the row comes with the Parts step | The same |
+| A part's row says it is slow | After 4 seconds | Knowing the click registered | Accepted in the mockup. Met: the code that makes every request tells the part's row at that moment, and the row says so | The same |
 | One part | 7.5 MB, 150,000 triangles | The slice service | Someone else's | A file one byte over is refused with the sentence above |
 | Different parts on a plate | 25 | The slice service's disk | Someone else's | A twenty-sixth part |
 | Instances on a plate | 150 | The slice service | Someone else's | A hundred-and-fifty-first instance |
@@ -2002,11 +1998,11 @@ card are confirmed.
 | A stored plate | Dropped after 12 hours unused, once no tab holds it | The storage not filling with plates nobody will open again, and yesterday's plate not greeting today's user | Set here. Met | A test with a clock the test moves |
 | Faces found for a part | Patches appear within 100 ms of selecting an instance | Selecting feeling direct | Set here. Met: about a millisecond for the largest part allowed, its faces found when it arrived; about a quarter of a second (0.24 s) to find them from nothing | Timed on the real exported parts and the largest part allowed, in Chrome on the machine without a graphics card |
 | Auto-orient | A part lies its best way within one second of arriving | Parts arriving laid down, not jumping later | Set here. Met: at most 0.24 s for the largest part allowed as tried (a round hub of 150,000 triangles), and 0.15 to 0.67 s for it when measured again in Chromium on a machine shared with other builders, the slowest run a spike of that machine; at most 0.17 s for a real part. A part as large on which step 5 drops faces costs more, since the test for a first layer reads the whole part once for each face it drops: a twelve-pointed star bar of 144,000 triangles, its sides cut into thousands of thin strips, took at most 0.49 s on Node and 0.37 s in Chromium, an L-shaped bar as large at most 0.3 s on Node and 0.23 s in Chromium but for one run of twelve at 0.94 s, and a saw-toothed bar as large at most 0.33 s on Node and 0.55 s in Chromium | The same |
-| Arrange | Under 2 seconds for 150 instances | A button that feels like a button; anything longer would need progress and a way to cancel | Set here. Met: at most 0.06 s for 150 instances | The same |
-| The placement check | Keeps up with a drag, with 150 instances on the plate | The status line telling the truth while the user moves things | Set here. Met: at most 5 ms for each check, against a frame's 100 ms at 10 frames a second | The same |
+| Arrange | Under 2 seconds for 150 instances | A button that feels like a button; anything longer would need progress and a way to cancel | Set here. Met: at most 0.03 s for 150 small spacers, all placed, and 0.044 s for a mix of 150 real parts | The same |
+| The placement check | Keeps up with a drag, with 150 instances on the plate | The status line telling the truth while the user moves things | Set here. Met: at most 4.1 ms for each check, against a frame's 100 ms at 10 frames a second | The same |
 | The Layout view | At least 30 frames a second while an instance is dragged or the view turned, on the machine with a graphics card, and at least 10 on the one without, at the largest plate allowed: 150 instances of parts of up to 150,000 triangles | Dragging an instance feeling joined to the hand | Set here, the same figures as the layer preview, since the same hand does the dragging; a coarser look is allowed while the view moves. Measured without a graphics card, in Chromium: 150 instances of the robot's real parts dragged at 16 to 19 frames a second and turned at 17 to 20, and 150 of the largest part allowed dragged at 14 to 42; with a graphics card, unmeasured | Timed in Chrome on both machines, and reported by the page in real use |
 | The layer preview | In Chrome, at least 30 frames a second on the machine with a graphics card and at least 10 on the one without, while the view is turned or the layer bar dragged, on a 14.1 MB sliced file and on a plate at the 150-instance limit; a simpler look allowed while moving | Inspecting a plate being possible at all on a machine that draws in software | Set here. Measured: the mockup's method took many seconds a frame without a graphics card; the method chosen in the first trial of phase 2 kept 10 to 20 there, with a thin margin on a busy machine ([The risks to try first](#the-risks-to-try-first-in-phase-2)), and the view built on it kept 15 to 20 in the wizard's own page, though on the heaviest plate it held the page for longer than the quarter of a second allowed in two runs of five, 0.25 and 0.34 seconds (the row "The main thread held", above); with a graphics card, unmeasured | Timed in Chrome on both machines, reported by the page in real use, and test renders |
-| The first layer drawn | Within 5 seconds of opening the Preview step on a sliced plate, with the print time and filament shown at once | The numbers a user plans around not waiting for the picture | Set here. Measured in the first trial without a graphics card: 1.5 to 2.7 seconds from fetching the sliced file to the first layers on the screen, the full look 2.4 to 8.5 seconds; the view as built, 0.8 to 1.7 seconds, the full look 1.5 to 6.5 | The same |
+| The first layer drawn | Within 5 seconds of opening the Preview step on a sliced plate, with the print time and filament shown at once | The numbers a user plans around not waiting for the picture | Set here. Measured in the first trial without a graphics card: 1.5 to 2.7 seconds from fetching the sliced file to the first layers on the screen, the full look 2.4 to 8.5 seconds; the view as built, 0.8 to 1.7 seconds, the full look 1.5 to 6.5, both timed from the fetch of the sliced file before the view sat in the Preview step; from the opening of the step, with the result around the view, unmeasured | The same |
 | The page's memory | Under 1 GB for the page at the largest plate, with the layer preview of a 14.1 MB sliced file open | A laptop with 8 GB of memory, of which the browser has a share, not closing the page | Set here. The gigabyte is counted as 1,024 megabytes of 1,048,576 bytes each, as the memory is measured. Measured in the first trial: 839 such megabytes at the heaviest plate; with the view as built, in the wizard's own page, 992 to 1,016 over five runs, under the target by only 8 to 32 (in megabytes of a million bytes, 1,040 to 1,065). Twenty-five parts of 7.5 MB are about 190 MB before anything is drawn | Measured in Chrome at that plate |
 | Time since the user last interacted before a self-reload | 120 seconds, unless the user moves between steps | The page never refreshing under a person who is looking at it or touching it | Set here. Met | A test with a clock the test moves |
 | The wizard's reports about itself | At most a few a minute from one page | The log not filling from one broken page | Set here at four a minute, failures and drawing summaries together; the front server sets its own limit as well. Met | A test that makes failures faster than the limit |
@@ -2023,8 +2019,9 @@ two kinds of thing about itself, and the front server writes each to the log
 ([the front server's guide](../front/README.md#the-log)).
 
 **How it draws, in real use.** The wizard measures its own drawing and sends one summary
-for each use of the Layout view and of the Preview step, never frame by frame. A summary
-holds:
+for each use of the Layout view and of the Preview step, never frame by frame, when the
+user leaves the step. A use that ends with the tab closing sends none, so the log's
+drawing figures count fewer uses than there were. A summary holds:
 
 - frames a second, typical and worst;
 - the time from opening the Preview step to the first layer drawn;
@@ -2120,8 +2117,9 @@ not a goal of this version, and what that leaves out is said plainly below.
 is designed for it beyond the mockup's four keys (zoom to the instances, the view from
 above, select every instance, clear the selection). Its buttons are ordinary buttons,
 parts arrive lying their best way and Arrange places them, so a plate can be taken from
-the Parts step to the Send step by keyboard with the wizard's own layout; what cannot be
-done without a pointer is to choose another face or place an instance by hand. A screen
+the Parts step to the Send step by keyboard with the wizard's own layout. A test in a real
+browser does so, from choosing the file to downloading the sliced file, and finds the focus
+visible on every element it reaches on the way. What cannot be done without a pointer is to choose another face or place an instance by hand. A screen
 reader is told nothing of the plate, and nothing of the layer preview beyond the layer
 bar's layer. No conformance to a published accessibility standard is claimed or tested.
 
@@ -2472,9 +2470,11 @@ at one by one, are kept with the build records.
 The result is built as [The result](#the-result) describes it. Once the plate is sliced, the
 Preview step shows the print time and the grams of filament large, at once, and under them one
 quiet line of the instances, the layers and how long the slice took, leaving out any figure the
-slicer did not report; the slicer's warnings follow in amber. The layer preview takes its place
-below, its sliced file fetched for it and never kept, with "Reading the sliced file" and how far
-through while it is read; it stays drawn while the plate stays sliced, so coming back to the step
+slicer did not report; the slicer's warnings follow in amber, past three of them folded. The layer
+preview takes its place below, its sliced file fetched for it and never kept, with "Reading the
+sliced file" and how far through while it is read, the view showing its own light background
+meanwhile, and at 320 px the two small buttons, which can do nothing yet, giving those words their
+room; it stays drawn while the plate stays sliced, so coming back to the step
 does not fetch the file again. Under it, the readout of the layer and its height stays on one line
 even at 320 px with the longest figures a plate can have (the mockup's wraps there), beside the two
 small buttons, Reset view and the "?"; the colour key opens from the view's corner with its four
@@ -2493,7 +2493,8 @@ part, the print time and the grams of filament, and no printer), and one button,
 sliced file. Download first asks the front server about the sliced file, so that a file that has
 expired is told to the user on the step rather than in the browser's downloads, and then lets the
 browser save the file straight from the front server, so that the page never holds it; a
-notification then names the plate by its instances and gives the file's true size. While
+notification then names the plate by its instances and gives the file's true size, in megabytes
+of a million bytes, as a part's row counts them, so that a megabyte is one size on the panel. While
 Download is asking, its button looks busy (a lighter blue and the waiting pointer) and a second
 press does nothing. An answer that arrives after the plate has expired or been sliced again is
 set aside: nothing is saved from it. The whole path
@@ -2537,8 +2538,8 @@ the page asking the layout code for something wrong, which is reported as the pa
 
 | Phase | What of the wizard is built |
 |---|---|
-| 2, one machine | The page opened directly in a browser, with no sign-in. The panel, the header naming the configuration in use, and all five steps: parts from binary STL files, with the switch that says how they are read, and New plate; the Settings step and advanced mode; the Layout step with laying on a face, auto-orient, Arrange and the placement check; the Preview step with slicing, every slice failure and the layer preview; the Send step with Download as its one button. The workers. The browser's storage with a plate for each tab, sending each part once, coming back, progress streams, retrying, and reloading for a new version. The wizard's reports about itself. The mark on every request that changes something (checked by the front server from phase 3) |
-| 3, hosted | Signing in with Onshape by the page's own trip, Sign out, the stored work tied to its user, choosing a group for a user in several, and the message in place of the step for a page that comes back from a trip still not signed in. A trip that fails at Onshape ends on the front server's plain page, not the wizard's |
+| 2, one machine | The page opened directly in a browser, signed in by the front server's development identity through the page's own sign-in trip. The stored work tied to its user, every stored plate cleared for a different user. The panel, the header naming the configuration in use, and all five steps: parts from binary STL files, with the switch that says how they are read, and New plate; the Settings step and advanced mode; the Layout step with laying on a face, auto-orient, Arrange and the placement check; the Preview step with slicing, every slice failure and the layer preview; the Send step with Download as its one button. The workers. The browser's storage with a plate for each tab, sending each part once, coming back, progress streams, retrying, and reloading for a new version. The wizard's reports about itself. The mark on every request that changes something (checked by the front server from phase 3) |
+| 3, hosted | Signing in with Onshape by the page's own trip, Sign out, choosing a group for a user in several, and the message in place of the step for a page that comes back from a trip still not signed in. A trip that fails at Onshape ends on the front server's plain page, not the wizard's |
 | 4, inside Onshape | The page in Onshape's panel, with parts picked in Onshape and their units, its storage kept apart from a tab's, the Connect button with its small window and the sign-in that follows Onshape's, and the group that follows the document |
 | 5, the real printer | The printer-status icon and the printer details; pairing and unpairing; Send, the print card, the busy card, Cancel sending, Stop following; the last-print note; coming back to the Send step |
 

@@ -253,6 +253,7 @@ def test_leaving_the_preview_step_stops_the_layer_preview_measuring_its_holds(pa
 
 PAUSE_FRAMES = 120
 HOLD_MS = 1_000
+WALL_STEP_MS = 200
 
 
 def drag_across(w, dx, pause=False):
@@ -278,8 +279,15 @@ def test_a_second_use_of_the_layout_view_measures_its_figures_afresh(page, front
     w = open_layout(page, front_server, [spacer(), bracket()])
     drag_across(w, 30, pause=True)
     # the first use holds the main thread once, for HOLD_MS of the page's clock (a long task made
-    # on purpose, the stimulus measured, not a wait for something to happen)
-    w.run("const t = performance.now(); while (performance.now() - t < arg) { /* held */ }", HOLD_MS)
+    # on purpose, the stimulus measured, not a wait for something to happen). The wall clock is set
+    # back WALL_STEP_MS during the hold, as a machine's time keeping steps it (one here stepped it
+    # back 104 ms every 30 s): a hold is measured on a clock that never steps, so it still counts
+    # in full.
+    w.run("""
+        const t = performance.now(); const wall = Date.now.bind(Date);
+        Date.now = () => wall() - arg[1];
+        while (performance.now() - t < arg[0]) { /* held */ }
+    """, [HOLD_MS, WALL_STEP_MS])
     with w.page.expect_response(drawing_answered):
         w.page.click("#stepbar li[data-step=parts]")
     w.until("return wizard.store.get().step === 'parts';")
