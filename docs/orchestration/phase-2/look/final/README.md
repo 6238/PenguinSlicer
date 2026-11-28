@@ -1,4 +1,4 @@
-# Phase 2 walked by hand, with the real Orca
+# Phase 2 walked as a user by a script, with the real Orca
 
 One walk as a user, on Sat 2026-11-28 at 08:53 to 08:54 Pacific, at two panel widths, 320 px
 and 680 px, from adding parts to downloading the sliced file. The three components were

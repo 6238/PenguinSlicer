@@ -634,7 +634,10 @@ what each preview, download and print moves. The slice service ends a slice whos
 would be larger, as a failed slice with its own sentences
 ([the slice service's guide](../slice/README.md#when-things-go-wrong)), so that is what
 a user meets. The front server refuses to store a larger one all the same, as a second
-defence, and reports that slice job as failed with a sentence of its own.
+defence, and reports that slice job as failed with a sentence of its own. That sentence,
+like the slice service's, gives the limit as 52.4 MB, in the megabytes of a million bytes in
+which the panel shows every file size, so that it agrees with the size a user reads for a
+file at the limit.
 
 From then on the state bucket's copy is the one everything uses. The page fetches it
 through the front server to draw the Preview step and to offer the download, and from

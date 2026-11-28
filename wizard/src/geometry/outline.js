@@ -85,6 +85,7 @@ function overlap(a, b) {
       const s = p[i];
       const e = p[(i + 1) % n];
       const nx = e[1] - s[1], ny = s[0] - e[0];
+      // A shortcut only: on a zero normal every projection is 0, which never separates.
       if (nx === 0 && ny === 0) continue;
       let maxP = -Infinity;
       for (const c of p) maxP = Math.max(maxP, (c[0] - s[0]) * nx + (c[1] - s[1]) * ny);

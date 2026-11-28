@@ -187,8 +187,14 @@ on the code with every fix; nothing they run changed after them but documents.
    "no news" while it cannot reach the slice service.
 7. **The slice service's details file's phase 2 stubs.** CLAUDE.md says a built item's text
    moves into the body; the stubs only pointed to the body. Chosen: deleted, with the
-   subsection "Phase 2: one machine" kept as one paragraph, since three build records link to
-   its anchor. To overrule: delete the subsection too and mend those links.
+   subsection "Phase 2: one machine" kept as one paragraph, since the six slice service build
+   records (slice-0 to slice-5) and eleven lines of the details file itself ("Item 14 of
+   Phase 2, built" and the like) link to its anchor to name the phase. Two living documents
+   linked to it for one item each, which the stubs no longer hold: the HTTP interface's
+   contract (item 14, the stop) now links to "Asked to stop", and the decision map's row for
+   item 5 (every setting that is a parameter, all in advanced mode) to "The table of
+   settings". To overrule: delete the subsection too and mend the build records' and the
+   details file's links.
 8. **The sentence about the contracts in contracts/README.md.** Chosen: "what a later phase adds
    (hosting, signing in with Onshape and signing out in phase 3, the Onshape panel in phase 4,
    printers in phase 5) is marked where it appears, with its phase", which is what the
@@ -213,6 +219,19 @@ on the code with every fix; nothing they run changed after them but documents.
     environments synced, the Orca install checked), the wizard rebuilt by each target that
     needs it, and a clean `git status`; the environments and the 506 MB Orca were not deleted
     and made anew. To overrule: delete the `.venv` folders and `slice/tools/` first.
+13. **The review's findings.** The blocking finding (two links to the emptied "Phase 2: one
+    machine", and decision 7 counting three build records where there are six) was real and is
+    fixed as decision 7 says. Of the minor findings: the zero-length-edge skip in `overlap` is
+    an equivalent mutant, as said (on a zero normal both projections are 0, and `0 > 0` never
+    separates); kept as a shortcut, with a comment saying so, rather than a test that cannot
+    tell it apart. The front server's guide now says its sentence gives the limit as 52.4 MB.
+    The slice details file's paragraph on `slice.output_too_large` is wrapped; its lines near
+    167-168 were already wrapped, and its other long lines are table rows. The look page's
+    title now says a script drove the walk. Declined: the not-watertight sentence in
+    `contracts/examples/wizard-front/part-record.json` stays, for the reason of decision 3,
+    and because the two wizard tests that read it check that a warning of two sentences is
+    split into what is wrong and what to do, which the slice service's real sentence, one
+    sentence, would no longer test.
 
 ## Targets missed
 
