@@ -1,0 +1,126 @@
+"""The names that pass between the relay and its caller (contracts/relay-caller.md): the
+objects of its calls and the exceptions they and the caller's store raise. Nothing here
+does any work."""
+
+from dataclasses import dataclass, field
+from typing import Optional
+
+
+# -- the exceptions -------------------------------------------------------------------------
+
+class UnknownDelivery(LookupError):
+    """A delivery job not known, sent by another user than the asker, or of another group
+    than the asker's, the three alike. The front server answers `404`
+    `front.delivery_unknown`."""
+
+
+class StoreUnavailable(Exception):
+    """A read or a write of the store failed, or a record is of a format the relay does
+    not read. A call that raises it has changed nothing."""
+
+
+class NotFound(LookupError):
+    """The store holds no record of that name."""
+
+
+class ConditionFailed(Exception):
+    """A conditional write found its condition false; nothing was written."""
+
+
+class SlicedFileGone(Exception):
+    """The sliced file is no longer kept: its record missing or `expired`, or the file
+    itself gone."""
+
+
+# -- the objects ------------------------------------------------------------------------------
+
+#: The shortest secret key the relay takes, in bytes.
+MIN_KEY_BYTES = 32
+
+
+@dataclass(frozen=True)
+class SecretKeys:
+    """The relay's secret keys: the current one signs every new token; the previous one is
+    still accepted for a week after a replacement. Never shown in a repr."""
+
+    current: bytes = field(repr=False)
+    previous: Optional[bytes] = field(default=None, repr=False)
+
+
+@dataclass(frozen=True)
+class Asker:
+    """The signed-in user a page's request is made for, and the current group it acts for,
+    already checked against the cookie by the front server."""
+
+    user_key: str
+    user_name: str
+    group: str
+
+
+@dataclass(frozen=True)
+class SlicedFile:
+    """What a send hands the relay: the slice job's id, the user key under which the front
+    server keeps its sliced file, the sliced file's name, size and SHA-256, and the plate's
+    one-line description."""
+
+    slice: str
+    user_key: str
+    file: str
+    size_bytes: int
+    sha256: str
+    description: str
+
+
+@dataclass(frozen=True)
+class Answer:
+    """What a call hands back for a page: the status, the JSON body and the headers
+    (only `Retry-After`, on a `429`)."""
+
+    status: int
+    body: dict
+    headers: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class SliceUse:
+    """Whether a delivery job of the group that uses a slice job has not ended, and when
+    the latest one that used it ended (seconds since the epoch), None when none has."""
+
+    live: bool
+    last_ended_at: Optional[float]
+
+
+@dataclass(frozen=True)
+class RelaySettings:
+    """Every figure of the relay's, with its default. The front server sets `dev` and no
+    other field (`dev`: the daemon's requests are accepted over plain HTTP)."""
+
+    dev: bool = False
+    #: The held wait (built by phase 5's item 7; until then a sync is answered at once).
+    held_wait_s: float = 55.0
+    #: The rate limits, each a count per minute (README-details.md, "Limits on the rate of
+    #: requests").
+    status_per_minute: int = 120
+    progress_per_minute: int = 120
+    changes_per_minute: int = 10
+    wrong_codes_per_minute: int = 10
+    syncs_per_minute: int = 120
+    daemon_requests_per_minute: int = 60
+    offers_per_minute: int = 60
+    offers_per_address_per_minute: int = 10
+    downloads_per_address_per_minute: int = 30
+    #: A daemon is online while its last sync is at most this old.
+    online_s: float = 120.0
+    #: An offer of a pairing code counts as made now while it was last repeated within
+    #: this many seconds (the daemon repeats it every 30 s).
+    offer_fresh_s: float = 90.0
+    #: A paired-printer record whose token is not collected within this long of the typing
+    #: is removed.
+    token_collection_s: float = 15 * 60.0
+    #: How long a delivery job's record is kept after it ended.
+    record_keep_s: float = 24 * 60 * 60.0
+    #: How often the relay's own thread does its round (`tick`).
+    tick_s: float = 5.0
+    #: The version of the daemon printer delivery names as current; an older one reads
+    #: `outdated` in the printer object.
+    current_daemon_version: str = '1.1.0'

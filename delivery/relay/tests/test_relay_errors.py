@@ -7,7 +7,7 @@ import io
 
 import pytest
 
-from penguin_delivery_relay import SlicedFile, Team
+from penguin_delivery_relay import CallerFile, Team
 from penguin_delivery_relay import errors
 from penguin_delivery_relay import routes
 
@@ -73,7 +73,7 @@ def test_identity_unreadable(client, caller, tmp_path):
     caller.identify_error = RuntimeError('the cookie is from another key')
     report = refused_send(client, caller, tmp_path)
     assert report['code'] == 'delivery.identity_unreadable'
-    assert report['message'] == 'The printer service could not read which team sent this print.'
+    assert report['message'] == 'The printer service could not read who sent this print.'
     assert report['detail'] == ('Could not read who is asking: '
                                 'RuntimeError: the cookie is from another key')
     assert report['retryable'] is False
@@ -394,7 +394,7 @@ def test_the_guide_lists_exactly_the_codes_printer_delivery_can_report():
 def test_a_stream_send_refused_for_a_busy_printer_reports_busy(client, caller, relay):
     """The report does not depend on where the sliced file came from."""
     online(relay, running('x.gcode.3mf'))
-    caller.files['tok'] = SlicedFile(filename='s.gcode.3mf', stream=io.BytesIO(b'3mf'))
+    caller.files['tok'] = CallerFile(filename='s.gcode.3mf', stream=io.BytesIO(b'3mf'))
     report = client.post('/printer/jobs', json={'token': 'tok'}).get_json()['error_report']
     assert report['code'] == 'delivery.printer_busy'
 

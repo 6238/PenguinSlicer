@@ -236,9 +236,15 @@ class PrinterRelay:
     injected clock -- which is what makes the deadlines testable without sleeping.
     """
 
-    def __init__(self, clock=time.time):
+    def __init__(self, clock=time.time, key=normalize_code):
+        """`key` turns what a caller names a printer by into the key of its record, or
+        None: the normalised pairing code as built (`create_app`), the daemon id for the
+        contract's `Relay` (service.py)."""
         self._clock = clock
+        self._key = key
         self._lock = threading.RLock()
+        #: The ids of the delivery jobs that changed since the last `drain_touched`.
+        self._touched = set()
         # Signalled on every change of any delivery job, under the same lock, so a progress
         # stream waits on an event rather than polling.
         self._changed = threading.Condition(self._lock)
@@ -367,7 +373,15 @@ class PrinterRelay:
                                                 delivery.team_number, state, stage,
                                                 error_code))
         delivery.transitions.clear()
+        self._touched.add(delivery.job_id)
         self._changed.notify_all()
+
+    def drain_touched(self):
+        """Take and clear the ids of the delivery jobs that changed since the last call."""
+        with self._lock:
+            items = set(self._touched)
+            self._touched.clear()
+        return items
 
     def drain_transitions(self):
         """Take and clear the delivery jobs' transitions since the last call."""
@@ -404,7 +418,7 @@ class PrinterRelay:
         """The caller has presented this pairing code for a team it vouches for. The only way
         a code becomes known to the relay (besides seed_code in development). Returns the
         normalised code, or None if it was not one."""
-        code = normalize_code(code)
+        code = self._key(code)
         if code is None:
             return None
         with self._lock:
@@ -425,7 +439,7 @@ class PrinterRelay:
 
         Returns the normalised code, or None if it was not one -- a malformed code makes no
         record and raises nothing."""
-        code = normalize_code(code)
+        code = self._key(code)
         if code is None:
             return None
         with self._lock:
@@ -440,7 +454,7 @@ class PrinterRelay:
 
         Marking daemon_seen_at here is what refuses a SECOND computer carrying a copied config
         file while the first one is alive."""
-        code = normalize_code(code)
+        code = self._key(code)
         if code is None:
             return False
         with self._lock:
@@ -466,7 +480,7 @@ class PrinterRelay:
 
         The snapshot carries no timestamp: `age_seconds` is measured from when the sync
         arrived here, so a daemon's computer with a wrong clock changes nothing."""
-        code = normalize_code(code)
+        code = self._key(code)
         if code is None:
             return dict(self.UNPAIRED)
         with self._lock:
@@ -553,13 +567,18 @@ class PrinterRelay:
         return None
 
     def claim_job(self, code, *, job_id, download_path, filename, team_number, size=None,
-                  sha256=None):
+                  sha256=None, published=True):
         """Store a pending job, or refuse with a reason.
 
         The whole check-and-store is one lock acquisition, so two callers pressing Send at
         the same instant cannot both win. Returns (ok, reason, job). `size` and `sha256`
-        travel to the daemon, which checks the download against them."""
-        code = normalize_code(code)
+        travel to the daemon, which checks the download against them.
+
+        A job claimed with `published=False` holds the printer's slot but is handed to no
+        daemon until `publish_job`; `forget_job` takes it back as if it had never been
+        claimed. The contract's `Relay` claims so, writes the delivery job's record, and
+        only then publishes it (service.py)."""
+        code = self._key(code)
         with self._lock:
             record = self._get(code)
             if record is None:
@@ -571,7 +590,8 @@ class PrinterRelay:
             job = {'id': job_id, 'download_path': download_path, 'filename': filename,
                    'created_at': now, 'state': 'pending',
                    'team_number': team_number, 'handed_out_at': None, 'size': size,
-                   'sha256': sha256, 'cancel_requested': False, 'start_granted_to': None}
+                   'sha256': sha256, 'cancel_requested': False, 'start_granted_to': None,
+                   'published': bool(published)}
             record.job = job
             record.latest_delivery = job_id
             delivery = dl.Delivery(job_id, code, filename=filename, team_number=team_number,
@@ -588,7 +608,7 @@ class PrinterRelay:
         bytes_total}. Returns the job the daemon should act on -- a pending job promoted to
         handed_out, or the handed_out job again for a daemon that restarted mid-job -- else
         None."""
-        code = normalize_code(code)
+        code = self._key(code)
         if code is None:
             return None
         with self._lock:
@@ -610,7 +630,7 @@ class PrinterRelay:
                 record.last_result_at = None
             self._follow_prints(code, status, progress, now)
             job = record.job
-            if job is None:
+            if job is None or not job.get('published', True):
                 return None
             if job['state'] == 'pending':
                 job['state'] = 'handed_out'
@@ -657,7 +677,7 @@ class PrinterRelay:
 
         `error_code` is the daemon's code for the failure, `detail` its evidence, `fields`
         the figures that fill its sentence (errors.daemon_fields keeps the known ones)."""
-        code = normalize_code(code)
+        code = self._key(code)
         if code is None:
             return False, None
         with self._lock:
@@ -692,7 +712,7 @@ class PrinterRelay:
           start to one process: refused, and nothing is granted.
 
         From the grant on, a cancel is refused: the file may be printing."""
-        code = normalize_code(code)
+        code = self._key(code)
         with self._lock:
             record = self._get(code)
             if record is None or record.job is None or record.job['id'] != job_id:
@@ -727,7 +747,7 @@ class PrinterRelay:
 
         A later send is still guarded by the printer's own report: a printer that is busy,
         or that cannot be heard, refuses it."""
-        code = normalize_code(code)
+        code = self._key(code)
         with self._lock:
             delivery = self._deliveries.get(job_id)
             if delivery is None or delivery.code != code:
@@ -755,7 +775,7 @@ class PrinterRelay:
         was granted and the daemon has not yet said the command went: it may be going now),
         'too_late' (the start command was sent, or the printer showed the print), 'final'
         (already over), 'unknown'."""
-        code = normalize_code(code)
+        code = self._key(code)
         with self._lock:
             delivery = self._deliveries.get(job_id)
             if delivery is None or delivery.code != code:
@@ -784,7 +804,7 @@ class PrinterRelay:
 
     def delivery_report(self, code, job_id):
         """The latest progress report of one of this printer's delivery jobs, or None."""
-        code = normalize_code(code)
+        code = self._key(code)
         with self._lock:
             self._get(code)                  # applies the job slot's lazy deadlines
             delivery = self._deliveries.get(job_id)
@@ -863,7 +883,7 @@ class PrinterRelay:
 
         Stores nothing -- deliberately NOT recording daemon_seen_at, so a mentor running
         status while the service is down cannot block the service's next exchange."""
-        code = normalize_code(code)
+        code = self._key(code)
         with self._lock:
             record = self._get(code)
             if record is None:
@@ -876,9 +896,170 @@ class PrinterRelay:
         """The id of the job the relay holds for this code, or None. Applies the lazy
         deadlines like every other read. The routes use it to drop a sliced file once its
         job is no longer held."""
-        code = normalize_code(code)
+        code = self._key(code)
         with self._lock:
             record = self._get(code)
             if record is None or record.job is None:
                 return None
             return record.job['id']
+
+    # -- for the contract's Relay (service.py) --------------------------------------------
+
+    def publish_job(self, code, job_id):
+        """Let the daemon be handed a job claimed with `published=False`."""
+        code = self._key(code)
+        with self._lock:
+            record = self._get(code)
+            if record is not None and record.job is not None and record.job['id'] == job_id:
+                record.job['published'] = True
+
+    def forget_job(self, code, job_id):
+        """Take back a job claimed with `published=False` as if it had never been claimed:
+        its slot, its delivery job, its transitions and its touch."""
+        code = self._key(code)
+        with self._lock:
+            record = self._get(code)
+            if record is not None and record.job is not None and record.job['id'] == job_id:
+                record.job = None
+            self._deliveries.pop(job_id, None)
+            self._touched.discard(job_id)
+            kept = [step for step in self._transitions if step.job_id != job_id]
+            self._transitions.clear()
+            self._transitions.extend(kept)
+
+    def know(self, code):
+        """Make sure a record exists for this key, so that a claim can be refused for what
+        the record says rather than for having none."""
+        code = self._key(code)
+        if code is None:
+            return
+        with self._lock:
+            self._get(code, create=True)
+
+    def peek_start(self, code, job_id, instance):
+        """What `grant_start` would answer now, changing nothing: 'start' (and whether it
+        would be the first yes), 'cancelled', 'refused', 'unknown' or 'no_instance'.
+        Returns (outcome, first)."""
+        code = self._key(code)
+        with self._lock:
+            record = self._get(code)
+            if record is None or record.job is None or record.job['id'] != job_id:
+                return 'unknown', False
+            if not isinstance(instance, str) or not instance.strip():
+                return 'no_instance', False
+            job = record.job
+            if job['cancel_requested']:
+                return 'cancelled', False
+            instance = instance[:MAX_INSTANCE_CHARS]
+            if job['start_granted_to'] is None:
+                return 'start', True
+            return ('start' if job['start_granted_to'] == instance else 'refused'), False
+
+    def facts(self, job_id):
+        """What the contract's Relay records of one delivery job, as plain data, or None:
+        its state and stage, whether the daemon collected it, whether the start gate was
+        passed and the start command said sent, whether a cancel is marked, its report and,
+        once final, when it ended."""
+        with self._lock:
+            delivery = self._deliveries.get(job_id)
+            if delivery is None:
+                return None
+            record = self._records.get(delivery.code)
+            job = (record.job if record is not None and record.job is not None
+                   and record.job['id'] == job_id else None)
+            return {
+                'state': delivery.state,
+                'stage': delivery.stage,
+                'final': delivery.final,
+                'collected': delivery.state != dl.QUEUED or (
+                    job is not None and job['state'] == 'handed_out'),
+                'gate_passed': delivery.gate_passed,
+                'start_sent': delivery.start_sent,
+                'cancel_requested': delivery.cancel_requested or bool(
+                    job is not None and job['cancel_requested']),
+                'finished_at': delivery.finished_at,
+                'sequence': delivery.sequence,
+                'report': copy.deepcopy(delivery.report),
+            }
+
+    def printer_status(self, code):
+        """(the daemon's last snapshot or None, when it arrived or None), applying the lazy
+        deadlines first."""
+        code = self._key(code)
+        with self._lock:
+            record = self._get(code)
+            if record is None:
+                return None, None
+            return copy.deepcopy(record.status), record.status_received_at
+
+    def refusal_for(self, code):
+        """Why a send to this printer cannot go ahead now, as `claim_job` would say it, or
+        None. Changes nothing."""
+        code = self._key(code)
+        with self._lock:
+            record = self._get(code)
+            if record is None:
+                return 'No printer paired'
+            return self._refusal(record)
+
+    def restore(self, code, *, job_id, filename, size, sha256, download_path, sent_at,
+                collected_at, cancel_asked, start_allowed_to, start_allowed_at, start_sent,
+                sequence):
+        """Rebuild a delivery job that has not ended from its record, after a restart.
+
+        Its slot is held again while the start command has not been said sent, with the
+        deadlines counted from `sent_at` and `collected_at`; its report goes on from the
+        record's `sequence` plus one, with the print's figures left out until the daemon's
+        next sync. Nothing is noted for the log or the streams."""
+        code = self._key(code)
+        with self._lock:
+            if job_id in self._deliveries:
+                return
+            record = self._get(code, create=True)
+            now = self._clock()
+            delivery = dl.Delivery(job_id, code, filename=filename, team_number=None, now=now)
+            if collected_at is not None:
+                delivery.state = dl.RUNNING
+                delivery.running_since = collected_at
+            delivery.cancel_requested = bool(cancel_asked) and start_allowed_to is None
+            if start_allowed_to is not None:
+                delivery.gate_passed = True
+                delivery.start_granted_to = start_allowed_to
+                delivery.state = dl.RUNNING
+                delivery.stage = 'starting'
+            if start_sent:
+                delivery.start_sent = True
+                delivery.stage = 'printing'
+            delivery.sequence = int(sequence)
+            delivery.transitions.clear()
+            delivery._emit(now)
+            delivery.transitions.clear()
+            self._deliveries[job_id] = delivery
+            if start_allowed_at is not None:
+                if (record.last_grant is None or record.last_grant['at'] < start_allowed_at):
+                    record.last_grant = {'id': job_id, 'filename': filename,
+                                         'at': start_allowed_at}
+            if not start_sent and record.job is None:
+                record.job = {
+                    'id': job_id, 'download_path': download_path, 'filename': filename,
+                    'created_at': sent_at,
+                    'state': 'pending' if collected_at is None else 'handed_out',
+                    'team_number': None, 'handed_out_at': collected_at, 'size': size,
+                    'sha256': sha256, 'cancel_requested': bool(cancel_asked),
+                    'start_granted_to': start_allowed_to, 'published': True}
+                if start_allowed_at is not None:
+                    record.job['start_granted_at'] = start_allowed_at
+            record.latest_delivery = job_id
+            self._touch(record)
+
+    def tick(self):
+        """Apply every lazy deadline now, to every record and every delivery job that has
+        not ended, then sweep. What the contract's Relay does every five seconds."""
+        with self._lock:
+            now = self._clock()
+            for code in list(self._records):
+                self._get(code)
+            for delivery in list(self._deliveries.values()):
+                if not delivery.final and delivery.refresh(now):
+                    self._note(delivery)
+        self.sweep()

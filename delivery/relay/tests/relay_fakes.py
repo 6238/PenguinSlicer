@@ -1,7 +1,7 @@
 """Shared stand-ins for the relay's tests. Nothing here touches a socket, a file outside
 pytest's tmp_path, or the real clock."""
 
-from penguin_delivery_relay import SlicedFile, Team, create_app
+from penguin_delivery_relay import CallerFile, Team, create_app
 
 CODE = '7K3MQ9XW'
 SECRET = 'test-secret-key'
@@ -48,7 +48,7 @@ class Caller:
     """The caller's side of the interface, as plain data the tests change.
 
     `team` is what identify() answers (None: no identity); `files` maps a posted token to
-    the SlicedFile it names; `events` and `logged` collect what the relay reports."""
+    the CallerFile it names; `events` and `logged` collect what the relay reports."""
 
     def __init__(self, team=Team(pairing_code=CODE, team_number=6238,
                                  user='student@example.com')):
@@ -87,7 +87,7 @@ class Caller:
         """Register a sliced file on disk under `token`."""
         path = tmp_path / f'{token}-{filename}'
         path.write_bytes(content)
-        self.files[token] = SlicedFile(filename=filename, path=str(path),
+        self.files[token] = CallerFile(filename=filename, path=str(path),
                                        sliced_at=sliced_at)
         return str(path)
 

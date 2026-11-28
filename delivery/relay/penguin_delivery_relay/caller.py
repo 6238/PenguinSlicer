@@ -13,7 +13,7 @@ functions it gives create_app:
   poll into a 500), and a send is refused with `delivery.identity_unreadable`.
 - `find_sliced_file(token, team)` -- which sliced file does this send mean? `token` is the
   non-empty string posted as `{"token": ...}` (anything else is refused as not found
-  without asking). It returns a SlicedFile, or None when the token names nothing (the
+  without asking). It returns a CallerFile, or None when the token names nothing (the
   relay answers 404). If it raises, the send is refused with
   `delivery.sliced_file_unreadable`.
 
@@ -43,7 +43,7 @@ class Team:
 
 
 @dataclass(frozen=True)
-class SlicedFile:
+class CallerFile:
     """A sliced file the caller wants printed.
 
     Exactly one of `path` and `stream` is set:
@@ -69,4 +69,4 @@ class SlicedFile:
 
     def __post_init__(self):
         if (self.path is None) == (self.stream is None):
-            raise ValueError('a SlicedFile needs exactly one of path and stream')
+            raise ValueError('a CallerFile needs exactly one of path and stream')
