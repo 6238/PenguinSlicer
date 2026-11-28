@@ -17,7 +17,10 @@ A send is checked by the front server before the relay sees it (`_sliced_file_to
 slice job's sliced file must be the signed-in user's, submitted under the current group
 (`404` `front.slice_unknown` otherwise, the three cases alike in status and body), finished
 and stored (`409` `front.sliced_file_not_ready`) and not past its keeping (`410`
-`front.sliced_file_expired`). Unless the sliced file's `slice_use` is `live` (a repeat of the
+`front.sliced_file_expired`). The slice service is never asked: a slice job with no record
+of a stored, expired, failed or lost sliced file is `409` while its `submitted` record or its
+following says it is the user's, and `404` otherwise, so a send never answers
+`front.slice_unreachable` or another code its table does not list. Unless the sliced file's `slice_use` is `live` (a repeat of the
 user's own send, for which nothing is written) it is then stored afresh, which restarts R2's
 three days; and the relay is handed its id, name, size, SHA-256 and one-line description.
 
@@ -43,6 +46,9 @@ from .records import UnreadableRecord, read_record, write_record
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 #: The most of an id from the browser a detail or a line holds.
 _ID_CHARS = 64
+#: The states of a slice job's record that `asking.reckon` answers from the state bucket
+#: alone, never asking the slice service.
+_ANSWERED_BY_THE_RECORD = ("stored", "expired", "failed", "lost")
 
 
 def register(app):
@@ -199,6 +205,14 @@ def _sliced_file_to_send(who, job):
         ctx["follower"].group_of(who.user_key, job)[1]
     if submitted_under is not None and submitted_under != who.group:
         raise unknown("a slice job of this user submitted under another group")
+    state = record.get("state") if record is not None else None
+    if state not in _ANSWERED_BY_THE_RECORD:
+        # No sliced file stored, since every stored one has its record: decided here, never
+        # by asking the slice service, so a send answers only its table's codes.
+        if record is not None or ctx["follower"].whose(job) == who.user_key:
+            raise FrontError("front.sliced_file_not_ready",
+                             f"slice {job}: not finished, no sliced file stored")
+        raise unknown("no record of a sliced file of this id for this user, and not followed")
     try:
         reckoned = asking.reckon(job)
     except FrontError as exc:

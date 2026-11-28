@@ -164,10 +164,28 @@ def test_an_id_of_another_form_is_unknown(client, relay, job):
     assert refused(client, relay, job)[1]["code"] == "front.slice_unknown"
 
 
-def test_an_unfinished_slice_is_front_sliced_file_not_ready(client, relay, standin):
+@pytest.mark.parametrize("known_by", ["its submitted record", "its following"])
+def test_an_unfinished_slice_is_front_sliced_file_not_ready_without_asking_the_slice_service(
+        app, client, relay, bucket, clock, standin, known_by):
     standin.add_job("j-running", USER, "plate", "sub", queued("j-running"))
+    if known_by == "its submitted record":
+        sliced.note_submitted(bucket, USER, "j-running", GROUP, clock.now())
+    else:
+        app.extensions["penguin_front"]["follower"].follow(USER, "j-running", GROUP)
+    asked = len([r for r in standin.requests if r.path == "/slices/j-running"])
     status, body = refused(client, relay, "j-running")
     assert (status, body["code"]) == (409, "front.sliced_file_not_ready")
+    assert len([r for r in standin.requests if r.path == "/slices/j-running"]) == asked
+
+
+def test_a_slice_with_no_record_and_no_following_is_unknown_without_asking_the_slice_service(
+        client, relay, standin):
+    # Only a stored sliced file can be sent, and every stored one has its record: the slice
+    # service, which may still be slicing it, is not asked.
+    standin.add_job("j-running", USER, "plate", "sub", queued("j-running"))
+    status, body = refused(client, relay, "j-running")
+    assert (status, body["code"]) == (404, "front.slice_unknown")
+    assert [r for r in standin.requests if r.path.startswith("/slices/j-running")] == []
 
 
 def test_an_expired_slice_is_410_with_the_contracts_example_body(client, relay, bucket,
@@ -236,8 +254,10 @@ def test_a_record_the_sweep_expired_while_its_sha256_was_read_is_never_turned_ba
     assert "sha256" not in sliced.read(bucket, USER, JOB, Lines())
 
 
-def test_a_slice_service_that_does_not_answer_is_passed_as_its_own_refusal(
-        tmp_path, clock, log, bucket):
+@pytest.mark.parametrize("submitted", [False, True])
+def test_a_slice_service_that_does_not_answer_never_reaches_a_sends_answer(
+        tmp_path, clock, log, bucket, submitted):
+    # The send's answers are the contract's table alone: never `front.slice_unreachable`.
     class Nobody:
         url = nobody_listens()
 
@@ -245,8 +265,11 @@ def test_a_slice_service_that_does_not_answer_is_passed_as_its_own_refusal(
     try:
         client = app.test_client()
         sign_in(client)
+        if submitted:
+            sliced.note_submitted(bucket, USER, "j-unknown", GROUP, clock.now())
         status, body = refused(client, app.extensions["penguin_front"]["relay"], "j-unknown")
-        assert (status, body["code"]) == (503, "front.slice_unreachable")
+        assert (status, body["code"]) == ((409, "front.sliced_file_not_ready") if submitted
+                                          else (404, "front.slice_unknown"))
     finally:
         shut(app)
 

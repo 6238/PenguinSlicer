@@ -2521,9 +2521,14 @@ The front server:
   `stored` (a failed write is the line `sliced_sha256_unwritten`, and the send goes on).
 - **The send's own checks** (`printer._sliced_file_to_send`), in order: an id of another
   form, a record (or, without one, a following) of another group than the current one, and
-  a slice job `asking.reckon` answers unknown are `404` `front.slice_unknown` with one
-  `detail` for all three ("no sliced file of slice `<id>` for this user in group `<group>`")
-  and a `refused` line whose `why` tells them apart; then `reckon`'s answer: expired is
+  a slice job with no record and no following of the user's, or one `asking.reckon` answers
+  unknown, are `404` `front.slice_unknown` with one `detail` for all three ("no sliced file
+  of slice `<id>` for this user in group `<group>`") and a `refused` line whose `why` tells
+  them apart; a record in any state but `stored`, `expired`, `failed` and `lost` (a
+  `submitted` one), or a following with no record, is `409` `front.sliced_file_not_ready`.
+  The slice service is never asked, so a send answers only the codes of its table, never
+  `front.slice_unreachable`: `reckon` is called only for a record it answers from the state
+  bucket alone. Then `reckon`'s answer: expired is
   `410` `front.sliced_file_expired` with the expired report's `detail`, not stored `409`
   `front.sliced_file_not_ready`. Unless `reckon`'s `slice_use` was `live`, the file is then
   stored afresh (`copy_onto_itself`; gone is `410` and the record turned `expired`). Then
