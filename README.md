@@ -6,7 +6,7 @@ first users are FRC teams, and it is not limited to them.
 
 Where the work stands and what comes next is in [the plan](docs/plans/penguin-slicer-plan.md):
 phase 2, the wizard and the front server on one machine with the slice service, is built
-and awaits the owner's review.
+and awaits the owner's review, from [the guide for the owner's review](docs/phase-2-review-guide.md).
 How the components fit together when hosted is in [the architecture](docs/architecture.md).
 
 The repository holds five components. Each is developed as its own project: it has its own

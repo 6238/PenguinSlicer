@@ -302,7 +302,7 @@ and tries hostile inputs.
 As of Sat 2026-11-28:
 
 - **Phase 2 is built and awaits the owner's review.** Its "Done when" is the owner's to
-  declare, from the guide for the owner that ends the phase.
+  declare, from [the guide for the owner](../phase-2-review-guide.md) that ends the phase.
 - **The slice service** is brought up to the standing requirements, Deploys included as
   far as one machine can show it: its half of each row of the table of what a restart of
   the slice container does is built and tested, and what hosting adds is phase 3's. It is
@@ -472,7 +472,9 @@ in the wizard; the rest of it waits for phase 5.
   writes it down. The phase ends with a short guide for the owner, kept in the repository:
   what to look at and in what order, what is known to fall short of a target, and every
   decision a builder made that the owner may want to overrule. The owner reviews what is
-  built from that guide.
+  built from that guide: [the guide for the owner's review of phase 2](../phase-2-review-guide.md),
+  with the batches' records, the two records of the seams and the pictures beside the mockup
+  in [docs/orchestration/phase-2/](../orchestration/phase-2/README.md).
 - **Settled by [the architecture](../architecture.md#where-each-piece-of-state-lives):** how
   parts reach the slice service, where the sliced file is kept, how a page that has lost
   its state comes back to its work, and how the browser reaches the slice service
