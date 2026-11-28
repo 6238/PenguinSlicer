@@ -728,7 +728,7 @@ See [examples/wizard-front/slice-done.json](examples/wizard-front/slice-done.jso
 | Expired | `200` | `state` `failed`, with `error` `front.sliced_file_expired` | The sliced file was stored and has since expired | The plate as it was; the expired message on the Preview and Send steps |
 | Replaced | `200` | `state` `cancelled`, `cancel_reason` `replaced` | A later slice job of the same plate replaced it | Nothing: it follows the later one |
 | Ended because the slice service was asked to stop | `200` | `state` `cancelled`, `cancel_reason` `shutdown` | It was still waiting when the slice service was asked to stop | Submits the plate again by itself, with a new `submission_id` |
-| Unknown | `404` | none: the body is `front.slice_unknown` | Neither the slice service nor the state bucket knows it, or it is another user's | Decides from the time it kept: submitted less than two hours ago, the slice service restarted, so it uploads the parts and submits again; more, the sliced file has expired |
+| Unknown | `404` | none: the body is `front.slice_unknown` | Neither the slice service nor the state bucket knows it, or it is another user's, or the front server holds a `lost` record of it (a done slice job whose sliced file was gone before it was stored), while the slice service may still know it | Decides from the time it kept: submitted less than two hours ago, the slice service restarted, so it uploads the parts and submits again; more, the sliced file has expired |
 
 How a page tells the cancel at a stop from a replacement is the progress report's
 `cancel_reason` ([A slice job's reports](progress-report.md#a-slice-jobs-reports)); there is
