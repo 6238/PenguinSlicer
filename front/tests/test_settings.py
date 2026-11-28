@@ -13,6 +13,7 @@ from penguin_front.version import version_at
 REPOSITORY = Path(__file__).resolve().parents[2]
 DEV = {"PENGUIN_DEV_IDENTITY": "1"}
 KEY = "a-cookie-key-only-the-tests-use-7f3a"
+RELAY_KEY = "5a" * 32
 
 
 def test_with_no_setting_given_the_front_server_uses_the_tables_defaults():
@@ -40,6 +41,7 @@ def test_with_no_argument_given_the_front_server_listens_on_8600_of_the_loopback
 def test_each_setting_is_read():
     s = Settings.from_environ({
         "PENGUIN_DEV_IDENTITY": "", "PENGUIN_COOKIE_KEY": KEY,
+        "PENGUIN_RELAY_SECRET_KEY": RELAY_KEY,
         "PENGUIN_SLICE_URL": "http://slice.internal:8640/",
         "PENGUIN_STATE_DIR": "/srv/state", "PENGUIN_LOG_DIR": "/srv/log",
         "PENGUIN_WIZARD_DIST": "/srv/dist", "PENGUIN_VERSION": "20261127T221405Z-1a2b3c4",
@@ -48,6 +50,7 @@ def test_each_setting_is_read():
         "PENGUIN_FRONT_STOP_S": "25"})
     assert s.dev_identity is False
     assert s.cookie_key == KEY
+    assert s.relay_key == bytes.fromhex(RELAY_KEY)
     assert s.slice_url == "http://slice.internal:8640"
     assert (s.state_dir, s.log_dir, s.wizard_dist) == (Path("/srv/state"), Path("/srv/log"),
                                                        Path("/srv/dist"))
@@ -58,7 +61,7 @@ def test_each_setting_is_read():
 
 def test_the_development_identity_is_off_when_unset_or_zero():
     for value in (None, "", "0"):
-        env = {"PENGUIN_COOKIE_KEY": KEY}
+        env = {"PENGUIN_COOKIE_KEY": KEY, "PENGUIN_RELAY_SECRET_KEY": RELAY_KEY}
         if value is not None:
             env["PENGUIN_DEV_IDENTITY"] = value
         assert Settings.from_environ(env).dev_identity is False
@@ -114,7 +117,7 @@ def test_a_setting_of_the_wrong_form_stops_the_start_naming_it(name, value):
 def test_a_refused_secret_is_never_quoted():
     # The cookie key's only rule in this phase is that it is not empty, and its value is
     # never in a message or in the settings' printed form.
-    s = Settings.from_environ({"PENGUIN_COOKIE_KEY": KEY})
+    s = Settings.from_environ({"PENGUIN_COOKIE_KEY": KEY, "PENGUIN_RELAY_SECRET_KEY": RELAY_KEY})
     assert KEY not in repr(s) and KEY not in str(s)
 
 

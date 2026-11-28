@@ -156,6 +156,18 @@ def _no_secret_written(monkeypatch):
                 watch.text(where, response.get_data().decode("utf-8", "replace"))
         return response
 
+    from penguin_front import relaying
+
+    real_keys = relaying.secret_keys
+
+    def relay_keys(package, settings):
+        keys, made = real_keys(package, settings)
+        for key in (keys.current, keys.previous):
+            if key is not None:
+                watch.secret(key)
+        return keys, made
+
+    monkeypatch.setattr(relaying, "secret_keys", relay_keys)
     monkeypatch.setattr(CookieKey, "__init__", init)
     monkeypatch.setattr(CookieKey, "seal_bytes", seal)
     monkeypatch.setattr(Log, "_print", printed)

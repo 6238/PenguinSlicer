@@ -23,6 +23,12 @@ once-a-minute line on how full the server is ([the log](#the-log)); and items 17
 collecting at start, the log's gathering and the page's reports, the tests across the whole
 (but for those that need a second release) and the joined suite in `together/`
 ([Running phase 2 on one machine](#running-phase-2-on-one-machine)).
+Of [Phase 5](#phase-5-the-printer), items 1 to 4 are built, against the stand-in relay: the
+stand-in relay itself ([the fakes as built](#the-fast-suite)), the store for the relay's
+records, the relay's secret keys with the relay made at start and stopped first at a stop,
+and routing the daemon's requests (the "As built" of
+[Running the relay](#running-the-relay-from-phase-5)); no relay is made in production until
+item 10 joins printer delivery's package.
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -2210,7 +2216,8 @@ repeated submission is answered with the first attempt's slice job. For a repeat
 ## Stopping
 
 Guide: [Restarts and deploys](README.md#restarts-and-deploys). Phase 3. Built in phase 2:
-when the running server's serving ends, it ends every page's progress stream
+when the running server's serving ends, it stops the relay first, from phase 5, when one is
+made ([Running the relay](#running-the-relay-from-phase-5)), then ends every page's progress stream
 (`stream_closed` `why` `stopping`), then stops following and lets each sliced file being
 stored at that moment be stored, waiting for at most `FINISH_STORING_S` (10 s, *proposed*: in
 `together/tests/test_limits.py` a 52,428,800-byte file's stand-in slice, storing and download
@@ -2386,7 +2393,9 @@ The front server:
 - **Routes the daemon's requests:** every path beginning `/printer/` goes to
   `relay.daemon_app`, unchanged, with `REMOTE_ADDR` set to the client's address as the front
   server reckons it and `wsgi.url_scheme` to the scheme the client used; no sign-in, group,
-  mark or origin check, and no limit of its own. These are the only requests besides `/`,
+  mark or origin check, and no limit of its own but the web server's bound on any request's
+  body ([the limits](#limits), refused from 7,500,085 bytes, far above the relay's own 65,536), which a
+  daemon never meets. These are the only requests besides `/`,
   `/signin`, `/signin/callback`, `/api/signout` and `/signed-out` that need no sign-in.
 - **Holds the relay's secret keys**, `PENGUIN_RELAY_SECRET_KEY` and, during a replacement,
   `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`, each 64 hexadecimal digits
@@ -2399,6 +2408,66 @@ The front server:
   (`daemon`) alike.
 - **Starts and stops the relay**: `relay.start()` before it serves, and `relay.stop()` when
   it is asked to stop, before it stops taking requests ([Stopping](#stopping)).
+
+**As built** (items 1 to 4 of [Phase 5](#phase-5-the-printer), against the stand-in relay):
+
+- **The relay package.** The front server imports nothing of printer delivery's: it is
+  handed the relay's package, an object offering the names the contract's import lists
+  (`create_app(..., relay_package=)`, `server.build` and `server.serve` likewise), and makes
+  the one relay of an application from it (`penguin_front.relaying.make_relay`, kept as the
+  context's `relay`). Without a package no relay is made and no path under `/printer/` is
+  served (`404` `front.no_such_request`, as before). The fast suite passes the stand-in
+  (`tests/relay_fake.py`); production passes none until item 10 passes
+  `penguin_delivery_relay`.
+- **The relay made** with `store=RelayStore(state bucket, package)`, `sliced_files` a
+  placeholder that raises `NotImplementedError` naming item 7 (`SlicedFilesNotBuilt`, which
+  the stand-in never calls), `clock` the front server's, `log` the function below,
+  `secret_keys=SecretKeys(current, previous)` from the two settings, and
+  `settings=RelaySettings(dev=<the development identity>)` with no other field set. With the
+  development identity on and no key given, the current key is 32 random bytes made at start
+  and kept in memory only, and the start writes the line `relay_key_made` after its `start`
+  line, as for the cookie key.
+- **The log function** (`relaying.relay_log`): `log(component, event, fields)` writes one
+  line of that component through the log's `write_as`, which adds `time`, `component` and
+  `event` first, prints it and keeps it for the minute's file; it never raises. Which lines
+  the relay writes, and the daemons' telemetry, are item 9.
+- **The store** (`penguin_front.relay_store.RelayStore`): `get`, `put` (bytes, `if_marker`,
+  `if_absent`), `delete` and `list` (the names, sorted), each the bucket's own operation, with
+  the bucket's `NotFound`, `ConditionFailed` and `BucketUnavailable` raised as the package's
+  `NotFound`, `ConditionFailed` and `StoreUnavailable`. A name or a listing's prefix that does
+  not begin `printer/`, holds a part `.` or `..` or a character other than letters, digits,
+  `-`, `_`, `.` and `/`, or is over 1,024 bytes, is `ValueError` and reaches no bucket, so no
+  fault of the relay can read or overwrite the front server's own records
+  (`tests/test_relay_store.py`, the contract's table until `store_tests` can run, item 10).
+- **Start and stop** (`server._begin`, `server._end`): `relay.start()` after the `start`
+  line and before the web server serves its first request; at a stop, `relay.stop()` first,
+  before the pages' progress streams are closed and the following stops, so that its
+  listeners' `None` ends its streams with the rest. A stop that raises writes the line
+  `relay_stop_failed` (`trace`) and the front server's own stop goes on to its `stop` line.
+  The web server's loop has already ended when the stop begins (a signal, or
+  `server.stop_server`), so a held sync the relay answers at its stop is not delivered, as
+  the pages' streams are not: finishing work in flight is phase 3's ([Stopping](#stopping)).
+- **Routing** (`penguin_front.daemon_routes`, wrapping the application's WSGI entry): a
+  request goes to `relay.daemon_app` when its path begins `/printer/` as sent (the target,
+  as the rules for every request read it, not the path the web server decoded), so
+  `//printer/x` and `/printer%2Fx` stay the front server's to refuse; the relay gets the
+  method, path, query, headers and body unchanged, `REMOTE_ADDR` and `wsgi.url_scheme` from
+  `client_of` (on one machine the socket's address and the web server's scheme; the hosted
+  reckoning from Cloudflare's report is phase 3's, in that one function); the answer passes
+  back with `X-PenguinSlicer-Version` and `Cache-Control: no-store` put in place of any the
+  relay gave. Waitress itself drops the proxy headers (`X-Forwarded-For` and the rest) of a
+  client it does not trust before any application sees them, so a client's claim of its
+  address never reaches the relay. An exception escaping `daemon_app` before its answer
+  began is `500` `front.unexpected`, with the `error` line, its incident and trace (its path
+  cut to 200 characters, as every `error` line's); one after is raised to the web server. The
+  one limit of the front server's own that a daemon's request meets is the web server's bound
+  on any request's body (`MAX_BODY_BYTES`, kept for every path, [Limits](#limits)): a body of
+  7,500,085 bytes or more under `/printer/` is refused before it is read and never reaches the
+  relay, `400` `front.bad_request` with a `detail` that says it was the relay's path
+  (`server.large_body_refusal`). Without it waitress would spool up to 1 GiB to disk for any
+  client before the relay's own refusal over 65,536 bytes; every body the relay may take, and
+  every body up to the bound, reaches the relay whole (`tests/test_daemon_routes.py`, through
+  `server.serve`).
 
 **Built meanwhile** (each owned elsewhere, each the guide's recommendation as the contracts
 fix it):
@@ -2421,9 +2490,16 @@ fix it):
 
 First against a stand-in relay that meets [the relay and its caller](../contracts/relay-caller.md)
 (its answers the page's example files), then against the real relay on the folder form, with
-fakes for the daemons and a fake clock:
+fakes for the daemons and a fake clock. Built so far, against the stand-in:
+`tests/test_relay_fake.py` (the stand-in held to the contract's import, its tables'
+calls and arguments, and its answers to the example files the examples' README gives each
+call's request, with the statuses the contract lists for it), `tests/test_relay_store.py`,
+`tests/test_relay_start.py` (the two settings, the relay made, started before serving and
+stopped first) and `tests/test_daemon_routes.py` (the routing, through the test client and
+through waitress).
 
-- The front server's store passes the relay's own store tests.
+- The front server's store passes the relay's own store tests (built: the contract's table;
+  `store_tests` itself at item 10).
 - The relay is given the cookie's user and the checked current group, never the cookie; a
   request naming a group the cookie does not list never reaches the relay.
 - Each `/api/printer` request reaches its call and answers the relay's `Answer` unchanged,
@@ -2444,8 +2520,11 @@ fakes for the daemons and a fake clock:
   closes on a final report and on `None`; a fifth progress stream across slice and delivery
   jobs is refused `front.too_many_streams`.
 - Every path under `/printer/` reaches `daemon_app` without a cookie, with `REMOTE_ADDR` and
-  `wsgi.url_scheme` set; no other path does.
-- Asked to stop, the front server calls `relay.stop()` before it stops taking requests.
+  `wsgi.url_scheme` set; no other path does (built).
+- Asked to stop, the front server calls `relay.stop()` before it stops taking requests
+  (built in part: first in the stop, before the progress streams close and the `stop` line;
+  the web server's loop has already stopped taking requests by then, as the "As built"
+  above says, until phase 3 builds finishing work in flight).
 
 ## Secrets and settings
 
@@ -2484,7 +2563,13 @@ version's form and a real date and time. `PENGUIN_GROUPS_REREAD` is `never` (the
 seconds of at least 1. `PENGUIN_FRONT_THREADS` is a whole number from 1 to 1,000.
 `PENGUIN_FRONT_STOP_S` is unset or a whole number of at least 1. `PENGUIN_COOKIE_KEY`, when
 the development identity is off, must be set and not empty; its value never appears in the
-settings' printed form. In phase 2 an unset `PENGUIN_STATE_DIR` or `PENGUIN_LOG_DIR` means
+settings' printed form. From phase 5 (built), `PENGUIN_RELAY_SECRET_KEY`, when the
+development identity is off, must be set to 64 hexadecimal digits (either case), read as its
+32 bytes (`Settings.relay_key`); `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` likewise when set
+(`relay_key_previous`), and only beside the first; a value of another form is refused
+naming its length, never quoting it, and neither key appears in the settings' printed
+form. With the development identity on and no relay key, one is made at start
+([Running the relay](#running-the-relay-from-phase-5)). In phase 2 an unset `PENGUIN_STATE_DIR` or `PENGUIN_LOG_DIR` means
 the folder of the table below, since the R2 form is not built; phase 3 changes this to R2.
 
 Every secret can be replaced, and a planned replacement interrupts nobody who uses
@@ -2543,6 +2628,15 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_GROUPS_REREAD` | as [Groups](#groups-and-the-current-group) says | the same |
 | `PENGUIN_FRONT_THREADS` | 100 | 100 |
 | `PENGUIN_FRONT_STOP_S` | unset: no bound of its own | below Railway's, once known |
+| `PENGUIN_RELAY_SECRET_KEY` (phase 5) | unset with the development identity on: a key made at start and kept in memory | required, 64 hexadecimal digits |
+| `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` (phase 5) | unset | set during a replacement only, 64 hexadecimal digits |
+
+**The relay's key on one machine** (phase 5, built). With the development identity on and
+`PENGUIN_RELAY_SECRET_KEY` unset, the front server makes a random key of 32 bytes when it
+makes the relay, keeps it in memory only and writes `relay_key_made` after the `start` line.
+A restart then makes every daemon's token fail, so each daemon on the machine must be paired
+again, which on one machine is accepted; a key given in the setting keeps the pairings across
+restarts.
 
 **The cookie key on one machine.** With the development identity on and `PENGUIN_COOKIE_KEY`
 unset, the front server makes a random key at start, keeps it in memory only and writes one
@@ -2683,7 +2777,7 @@ of time is checked by a test with a fake clock.
 | A `lost` record kept | Two hours after the loss | Asking about it answering unknown, so the page slices again | The builder's | `LOST_RECORD_KEPT_S` |
 | An abandoned write removed | Ten minutes after it was last written, at the next sweep | Nothing of a sliced file outliving a stop | The builder's | `ABANDONED_WRITE_S` |
 | A stop waiting for storings | At most 10 s, or `PENGUIN_FRONT_STOP_S` if shorter | A sliced file being stored not cut short | The builder's | `FINISH_STORING_S` |
-| Any request's body | Under 7,500,085 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, `422` `front.configuration_invalid` naming rule 1's "larger than 256 KB" for a configuration, else `400` `front.bad_request`; `server.large_body_refusal`). On a chunked body waitress counts the chunks' framing too, so a chunked part a few bytes under the limit of data may be refused; no page sends a body chunked | The disk and time the web server spends on a body: waitress's default is 1 GiB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
+| Any request's body | Under 7,500,085 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, `422` `front.configuration_invalid` naming rule 1's "larger than 256 KB" for a configuration, else `400` `front.bad_request`, a daemon's request under `/printer/` among them, which then never reaches the relay; `server.large_body_refusal`). On a chunked body waitress counts the chunks' framing too, so a chunked part a few bytes under the limit of data may be refused; no page sends a body chunked | The disk and time the web server spends on a body: waitress's default is 1 GiB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
 | Connections held open at once | 400 | The process's open files | The builder's: four times the default threads | `CONNECTION_LIMIT` (waitress's `connection_limit`) |
 
 The relay's limits (the held wait of 55 seconds, offers of pairing codes, wrong codes, the
@@ -2810,8 +2904,9 @@ order, any number of times. A test that fails once is fixed at its cause, never 
 - **The slice service** is a stand-in that answers as its HTTP interface does and lets a test
   put its events in an exact order: a slice ending just before a restart, a fetch failing
   halfway, a stopping answer.
-- **The relay** (phase 5) is the real relay with fakes for the daemons, which put syncs in an
-  exact order.
+- **The relay** (phase 5) is a stand-in made from its contract and the page's example files
+  until item 10 of [Phase 5](#phase-5-the-printer), then the real relay with fakes for the
+  daemons, which put syncs in an exact order.
 - **The buckets** are the folder form, in a fresh temporary folder for each test.
 - **Time** is a fake clock the test moves: thirty days, two hours, a minute and fifteen
   seconds pass in an instant. A test waits on an event, never on a duration; a test that
@@ -2847,9 +2942,22 @@ order, any number of times. A test that fails once is fixed at its cause, never 
 - `onshape_standin.py`: `OnshapeStandIn`, Onshape's approval page and token exchange and the
   two calls of a sign-in, counting each call (`calls`); `refuse_approval`, `refuse_codes`,
   `unreachable`.
+- `relay_fake.py` (phase 5): the stand-in relay, a package of every name
+  [the relay and its caller](../contracts/relay-caller.md) imports. Each page's call answers
+  an example file of `contracts/examples/wizard-front/`, whole, with the status and
+  `Retry-After` its README gives (`answer(call, file)`, refusing a file that is not an answer
+  of that call's request; by default its first success); `fail(call, exception)` raises
+  `UnknownDelivery` (only from the four calls that name a delivery job), `StoreUnavailable`
+  or any planted fault; `uses` sets `slice_use`; `subscribe` gives the events example's first
+  report (or `firsts[delivery]`), `feed(delivery, report)` calls the listeners outside its
+  lock, a final report or `None` closing the subscription, and `stop()` calls each open one
+  with `None`; `daemon_app` records each request (`daemon_requests`) and answers
+  `daemon_answer` or raises it; `calls` records every call with its arguments, `made_with`
+  the six arguments it was made with, and `on_stop` lets a test see the moment of the stop.
+  `tests/test_relay_fake.py` holds it to the contract's text and examples.
 - `secret_watch.py`: the `Watch` that `conftest.py` gives every test, holding the secrets the
-  test used and every log line and answer it wrote, searched after the test
-  ([The log](#the-log), its tests).
+  test used (the relay's secret keys among them, given or made) and every log line and
+  answer it wrote, searched after the test ([The log](#the-log), its tests).
 - `conftest.py` gives every test a `standin` fixture on the test's clock, and
   `front_helpers.shut(app, standin)` ends what an application started: its collection at
   start and its gathering, its pages' progress streams and its followings, then the
@@ -3051,17 +3159,21 @@ The front server's builder builds against a stand-in relay first, made from the 
 the page's example files, since printer delivery's builder builds the relay at the same
 time; the last item joins the two. Build in this order, each item with its tests:
 
-1. **The stand-in relay** in the fast suite (*proposed* `tests/relay_fake.py`): every call of
+Items 1 to 4 are built (the "As built" of [Running the relay](#running-the-relay-from-phase-5));
+the build record is
+[front-p1-relay-standin-store-routing](../docs/orchestration/printer/records/front-p1-relay-standin-store-routing.md).
+
+1. **The stand-in relay** (built) in the fast suite (`tests/relay_fake.py`): every call of
    the contract, answering the page's example files, raising `UnknownDelivery` and
    `StoreUnavailable` on demand, a subscription the test feeds, a `daemon_app` that records
    what reached it.
-2. **The store for the relay's records**: the adapter over the state bucket, passing the
-   relay's store tests (run against the real package once it is there; until then the
-   contract's table).
-3. **The relay's secret keys and the relay made at start**: the two settings, the start's
-   `relay.start()`, the stop's `relay.stop()` before the last request
+2. **The store for the relay's records** (built: `RelayStore`): the adapter over the state
+   bucket, passing the relay's store tests (run against the real package once it is there;
+   until then the contract's table).
+3. **The relay's secret keys and the relay made at start** (built): the two settings, the
+   start's `relay.start()`, the stop's `relay.stop()` before the last request
    ([Secrets and settings](#secrets-and-settings), [Stopping](#stopping)).
-4. **Routing the daemon's requests**: every path under `/printer/` to `daemon_app`, with
+4. **Routing the daemon's requests** (built): every path under `/printer/` to `daemon_app`, with
    `REMOTE_ADDR` and `wsgi.url_scheme`, excepted from every rule of a page's request.
 5. **The `/api/printer` requests**: each mapped to its call with the asker; the two
    exceptions mapped to their answers; malformed bodies refused before the relay.
