@@ -31,13 +31,23 @@ The findings are numbered in the order of the file.
 | 7 | [minor] Small differences between the guide, the details file and the code | Fixed: the slow row's "comes with the Parts step", the phase table's "no sign-in", the stored work tied to its user listed for phase 3 in both files, the four constants that are not names in the code, the rounding of Arrange's and the placement check's figures. One part declined: the guide's section "What is to be built, by phase" keeps its heading (decision 10) |
 | 8 | [blocking] The guide and the details file listed built things as still to be built by other components | Fixed: both tables keep only the phase 3 to 5 rows and the known future work on words, and say in one sentence what was built |
 | 9 | [blocking] The required test of a plate taken from Parts to Send by keyboard alone was never written | Fixed: `tests_browser/test_keyboard.py`. It found nothing to change. A broken focus ring (an inline `outline: none` on Next) made it fail, so it checks what it says |
-| 10 | [blocking] The browser suite was not repeatable on a busy machine | Fixed at its cause, which is finding 2's: both tests measured the row right after the slice ended, inside the reading window, and with the reading words the "?" reached 7 px past the panel. Without the CSS fix the reworked check fails with `{'reading': ['btn-preview-help']}`. Both tests now measure on purpose in both states, and passed in all six runs. Another flake of the suite remains, the file chooser on Enter (Targets missed 1) |
+| 10 | [blocking] The browser suite was not repeatable on a busy machine | Fixed at its cause, which is finding 2's: both tests measured the row right after the slice ended, inside the reading window, and with the reading words the "?" reached 7 px past the panel. Without the CSS fix the reworked check fails with `{'reading': ['btn-preview-help']}`. Both tests now measure on purpose in both states. The other flake, the file chooser on Enter, is fixed at its cause in the second round (R1 below) |
 | 11 | [minor] The retrying test left for the Layout step was never written | Fixed: one fake-clock test in `tests/layout.test.js`: an upload never answered for 330 s, the Layout step dragged and checked throughout, the board unreachable at the end, the layout and settings kept, Arrange working |
 | 12 | [minor] The first layer within 5 s is reported met on a figure timed from the fetch | Left: unmeasured; both files now say so (Targets missed 3) |
 | 13 | [minor] One unit name, two sizes: a megabyte of 1,000,000 and of 1,048,576 bytes | Fixed: Download's notification counts a million bytes (decision 6) |
 | 14a | [minor] The upload area's drag look had no test | Fixed: a test in `tests_browser/test_parts_step.py` |
 | 14b | [minor] No drawing summary when a tab closes | Left: the guide now says the log counts fewer uses than there were (Not done 1) |
 | 14c | [minor] The units tests step by step with an inch part | Fixed: the 6.35 mm Gusset Plate read in inches through the Parts row and the Layout step's selection line, and the readout in millimetres, in `tests_browser/test_result_send.py` |
+
+### The second round: the reviewer's findings on this pull request
+
+| # | Finding | Outcome |
+|---|---|---|
+| R1 | [blocking] The file-chooser flake is still in the browser suite, and the keyboard walk has it too | Fixed at the reviewer's cause, which the code confirms: Playwright for Python's `ChannelOwner.on` and `.remove_listener` turn file-chooser interception on at the first `filechooser` listener and off at the last one's removal, by a `fire_and_forget(updateSubscription)` nobody waits for; `expect_file_chooser` removes its listener on leaving, so a key pressed soon after can reach Chromium before interception is on again, and the chooser opens unseen. The `page` fixture in `tests_browser/conftest.py` now holds a listener for the page's whole life. Test first: `test_parts_step.py::test_file_chooser_interception_stays_on_between_two_choosers` failed with `assert 0 >= 1` (no listener left after the first chooser), then passed. Reproduced and cured on the two flaking tests under four processor burners: before the fix 3 of 24 failed (each waiting 10 s for the chooser, load 5.0 to 6.2), after it 30 of 30 passed (load 5.8 to 6.6). The comment at `set_files([])`, which guessed a wrong cause, now says only that the chooser is answered as a user closes it. The suite's six runs are under Targets missed 1 |
+| R2 | [minor] No test that a list drawn again keeps the warnings fold open | Fixed: the folded-warnings test in `tests_browser/test_result_send.py` opens the fold, leaves the step and comes back, and checks it is still open; with `more.open = false` it failed (`assert None is not None`), then passed with the code restored |
+| R3 | [minor] Without the `:has(#layer-readout[aria-busy=true]) .btn.icon` rule both Slice again tests still pass | Fixed in part: `no_sideways_scroll_reading_and_drawn` now also reports the readout cut (`layer-readout cut`). With the rule removed, the expired test's Slice again now fails (`{'reading': ['layer-readout cut']}`) as well as the readout test; the busy message's Slice again in `test_preview_step.py` still passes, since its reading words fit there. Two tests catch the missing rule |
+| R4 | [minor] Decision 6: a file just under the 50 MB cap reads "52.4 MB" while the slice service speaks of 50 MB | Left for the owner's look (For the owner to look at); the decision stands as written, with its way to overrule it |
+| R5 | [minor] `layout.catchUp` runs before every Preview entry and adds to the unmeasured first-layer time | Left: unmeasured, added to Targets missed 3 |
 
 ## Decisions made
 
@@ -106,6 +116,13 @@ The findings are numbered in the order of the file.
     200 lines of what is built. Kept as it is: the plan links to its anchor, and the plan's
     documents are being changed by another builder at this moment. To overrule: rename it to say
     what is built, and change the plan's link in the same pull request.
+11. **File-chooser interception for every page of the browser suite** (finding R1). The documents
+    are silent. Chosen: the `page` fixture adds a listener that does nothing before any test runs,
+    so interception is on from the page's creation to its close and a chooser no test asks for is
+    left unanswered. Reason: it removes the race at its cause for every test, present and future,
+    instead of a guard in each test that opens two choosers; the reviewer's proof and this batch's
+    runs show it holds under load. To overrule: remove the listener and, in each test that opens a
+    chooser after another, add a lasting listener of its own.
 
 ## Targets missed
 
@@ -134,7 +151,10 @@ The findings are numbered in the order of the file.
    from the fetch by `make -C wizard measure-preview`, which shows the view alone. The frame rates
    and the memory in the step are unmeasured as well; memory had 8 to 32 MiB of margin before the
    result was added. Measuring them needs `measure_preview.py` to open the step, a change to the
-   tool this batch did not make.
+   tool this batch did not make. Since finding 1's fix, `layout.catchUp` runs before every entry to
+   the Preview step and on coming back: it waits for each part's orientation and, after a reload,
+   for a placement check before the plate is read. That time adds to the unmeasured figure and is
+   itself unmeasured (finding R5).
 
 ## Not done
 
@@ -158,3 +178,7 @@ The findings are numbered in the order of the file.
 - In the running page: slice a plate, go back to Parts, raise a quantity and click the Send circle;
   the panel line says "Preview first: the plate is not sliced yet." Click the Preview circle: the
   new instance is placed and the plate is sliced again.
+- Decision 6's effect (finding R4): with a million bytes to the megabyte, a sliced file just under
+  the slice service's 50 MB cap (52,428,800 bytes) reads "52.4 MB" on Download's notification,
+  while the slice service's refusal speaks of a file larger than 50 MB. Either keep it, or count
+  1,048,576 bytes everywhere as decision 6 says how.

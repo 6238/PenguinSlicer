@@ -449,8 +449,11 @@ def test_drawing_code_that_fails_after_the_first_layer_is_told_to_the_caller_and
     page.add_init_script(BREAK)
     w, opened = open_view(page, front_server, "spacer-1")
     assert opened["answer"]["ok"] is True
-    w.run("window.__break = 'drawElements';")
+    # The show answers on the first frame with a layer drawn, and the drawing goes on over the
+    # next frames (the real clock runs here), so the fault is armed only once the report is
+    # listened for: armed before, the next frame failed and sent the report unseen.
     with page.expect_request(lambda r: r.url.endswith("/api/reports/failure")) as sent:
+        w.run("window.__break = 'drawElements';")
         w.run("window.__preview.setLayer(3);")
         w.until("return window.__seen.failures.length > 0;")
     seen = w.run("return window.__seen;")
