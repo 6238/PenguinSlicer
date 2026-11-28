@@ -152,7 +152,7 @@ The review's findings declined:
 ## Targets missed
 
 Differences between the mockup's Parts step and the built one, seen in the pairs of
-[docs/orchestration/phase-2/look/wizard-4/](../../look/wizard-4/index.html), that were not removed:
+[docs/orchestration/phase-2/look/wizard-4/](../look/wizard-4/index.html), that were not removed:
 
 - **A refused part's notification starts with the part's name** ("bracket: Could not read
   bracket.stl …"), decision 1. The mockup's sentence is the wizard's own and names the file in
@@ -201,7 +201,7 @@ time of the full-plate storage test (decision 16), which has no target.
 - The pairs, mockup beside the built page, at 320, 480, 520 and 680 px, in each state of the
   Parts step the mockup shows and in New plate's confirmation, a part over the size limit, the
   twenty-sixth part and a part the page cannot draw:
-  [docs/orchestration/phase-2/look/wizard-4/index.html](../../look/wizard-4/index.html), made
+  [docs/orchestration/phase-2/look/wizard-4/index.html](../look/wizard-4/index.html), made
   again with `make -C wizard look-parts-step`.
 - `make -C wizard test` and `make -C wizard test-browser`; the new tests are
   `wizard/tests/parts.test.js`, `wizard/tests/parts-step.test.js`, `wizard/tests/units.test.js`, the stopped requests in
