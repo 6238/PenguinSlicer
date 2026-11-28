@@ -262,6 +262,28 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
     decision 37; Targets missed 1 now names this round. Minor finding 6 (`_restore`'s
     cancel without `collected_at is None`) is equivalent today, as the reviewer says, and
     has no test.
+40. **The fourth review's findings** (Sat 2026-11-28). The code was right in each; the
+    tests were missing, and each new test was seen to fail under the reviewer's mutation.
+    Blocking finding 1: a relay outside `dev`, its daemon paired over HTTPS, is sent a valid
+    token over plain HTTP on each of sync, ack, start and ping; each is answered `403`
+    `{"error": "HTTPS required"}` with one `https_required` line, and the same request over
+    HTTPS passes (four cases fail with `refusal = None` in `gate`). Blocking finding 2: a
+    start whose `instance` is missing, `null`, a number or a list is answered `400` with
+    `delivery.start_without_instance` and gives no yes, and a start of an unknown delivery
+    job is `404 {"error": "unknown job"}` (each fails with its branch made `if False:`).
+    Blocking finding 3: a ping is answered `{ok, waiting, online}`; a ping with no token or
+    a token that does not verify is `401 repair` (fails with the ping's refusal check
+    deleted); a ping to a daemon silent 121 s leaves the printer object `offline` and a
+    send refused `delivery.daemon_silent`, and a ping, an ack and a start from a daemon
+    that never synced leave a send refused `delivery.daemon_never_reported` (both fail with
+    `sync=True` in `gate`). Targets missed 8 is corrected and measured again. Minor finding
+    1: each `429` of the token routes and of the download, and each `503` of the gate, the
+    offer, a fetch whose job must be read from the store and a fetch whose sliced files
+    fail, has a test, on settings with a limit of one and on the failing fakes. Minor
+    finding 2 is declined: deleting `found[1] != daemon` from `offer` changes nothing a
+    caller can see, because `_update_paired` checks the daemon again under the record's
+    marker, so no test can tell the two apart; the check is kept because it refuses early,
+    without a write, and says what the offer requires.
 
 ## For the other builders
 
@@ -338,12 +360,19 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
 7. **An idle daemon still syncs every five seconds**, about twelve requests a minute where
    the design wants about one: the held wait is item 7.
 8. **Branch coverage of the new modules is below the rest of the relay's**: `service.py`
-   92 %, `daemon_app.py` 86 %, `store.py` and `records.py` 89 % (measured Sat 2026-11-28
-   with `make -C delivery coverage`), against 97 % to 100 % for
-   the modules as built; `relay.py` fell to 97 % with its new methods. The paths left are
-   mostly store failures inside a store failure, the rate limits of the daemon's routes and
-   the relay's own `500`.
+   92 %, `store.py` and `records.py` 89 % (measured again Sat 2026-11-28 after the fourth
+   review, with `make -C delivery coverage`, 1,405 tests), against 97 % to 100 % for
+   the modules as built; `relay.py` fell to 97 % with its new methods. `daemon_app.py` is at
+   98 %: of its lines only the relay's own `500` (lines 137 to 140) is never run. Before
+   the fourth review it was at 86 %, and its untested paths were not only store failures:
+   they were also the HTTPS refusal on the routes that carry a token, the start's `400`
+   and `404`, the whole ping route, the `429`s of the token routes and of the download, and
+   the `503`s of the gate, the offer and the fetch; each now has a test (decision 40). The
+   paths left in `service.py`, `store.py` and `records.py` are mostly store failures inside
+   a store failure and records refused for a malformed field.
 9. **`FolderStore`'s conditions hold within one process only** (decision 18).
+10. **The fourth review's fixes were merged without a further review.** That round was the
+    last: its new tests (decision 40) were checked by the fixer's own mutations only.
 
 ## Not done
 

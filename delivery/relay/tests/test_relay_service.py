@@ -1508,6 +1508,197 @@ def test_offers_past_ten_from_one_address_are_refused_while_others_pass(bench):
     assert other.status_code == 404
 
 
+HTTPS = 'https://relay.test'
+
+
+def hosted_and_paired():
+    """A relay outside `dev`, its daemon paired over HTTPS and synced once."""
+    hosted = Bench(settings=RelaySettings(dev=False))
+    body = {'code': CODE, 'daemon': DAEMON, 'printer_name': 'Shop H2S'}
+    post = hosted.client.post
+    assert post('/printer/daemon/pair', json=body, base_url=HTTPS).status_code == 404
+    assert hosted.relay.pair(ALEX, CODE).status == 201
+    answer = post('/printer/daemon/pair', json=body, base_url=HTTPS)
+    assert answer.status_code == 200
+    hosted.token = answer.get_json()['token']
+    assert post('/printer/daemon/sync', json=IDLE, headers=hosted.headers(),
+                base_url=HTTPS).status_code == 200
+    return hosted
+
+
+@pytest.mark.parametrize('method, path', [
+    ('POST', '/printer/daemon/sync'),
+    ('POST', '/printer/daemon/jobs/{job}/ack'),
+    ('POST', '/printer/daemon/jobs/{job}/start'),
+    ('GET', '/printer/daemon/ping'),
+])
+def test_a_valid_token_over_plain_http_is_refused_outside_dev_on_every_token_route(
+        method, path):
+    hosted = hosted_and_paired()
+    hosted.files.add(sliced_file())
+    job = hosted.relay.send(ALEX, sliced_file()).body['delivery']['id']
+    route = path.format(job=job)
+    kwargs = {'headers': hosted.headers()}
+    if method == 'POST':
+        kwargs['json'] = {'instance': hosted.instance, 'ok': True}
+    answer = hosted.client.open(route, method=method, **kwargs)
+    assert answer.status_code == 403
+    assert answer.get_json() == {'error': 'HTTPS required'}
+    refused = [line for line in hosted.log.events('daemon_request')
+               if line.get('code') == 'https_required']
+    assert len(refused) == 1 and refused[0]['status'] == 403
+    assert refused[0]['daemon'] == DAEMON
+    # The same request over HTTPS passes the gate.
+    assert hosted.client.open(route, method=method, base_url=HTTPS,
+                              **kwargs).status_code == 200
+    # Nothing the refused request carried was taken: the job was not collected by it.
+    assert hosted.relay.delivery(ALEX, job).status == 200
+
+
+def test_a_start_with_no_instance_is_the_start_without_instance_report(bench):
+    bench.paired()
+    job = bench.collected()
+    for body in ({}, {'instance': 7}, {'instance': None}, {'instance': ['a']}):
+        answer = bench.client.post(f'/printer/daemon/jobs/{job}/start', json=body,
+                                   headers=bench.headers())
+        assert answer.status_code == 400, body
+        report = answer.get_json()['error_report']
+        assert report['code'] == 'delivery.start_without_instance'
+        assert answer.get_json()['error']
+    lines = [line for line in bench.log.events('daemon_request') if line['route'] == 'start']
+    assert [line['outcome'] for line in lines] == ['no_instance'] * 4
+    assert bench.record(job)['start_allowed_at'] is None
+    assert bench.start(job).get_json()['start'] is True
+
+
+def test_a_start_of_an_unknown_delivery_job_is_404(bench):
+    bench.paired()
+    answer = bench.client.post('/printer/daemon/jobs/0123456789abcdef/start',
+                               json={'instance': bench.instance}, headers=bench.headers())
+    assert answer.status_code == 404
+    assert answer.get_json() == {'error': 'unknown job'}
+
+
+def test_a_ping_answers_ok_waiting_online(bench):
+    bench.paired()
+    answer = bench.client.get('/printer/daemon/ping', headers=bench.headers())
+    assert answer.status_code == 200
+    assert answer.get_json() == {'ok': True, 'waiting': False, 'online': True}
+    assert [line['status'] for line in bench.log.events('daemon_request')
+            if line['route'] == 'ping'] == [200]
+
+
+@pytest.mark.parametrize('headers', [{}, {'Authorization': 'Bearer nonsense'}])
+def test_a_ping_without_a_token_that_verifies_is_repair(bench, headers):
+    bench.paired()
+    answer = bench.client.get('/printer/daemon/ping', headers=headers)
+    assert answer.status_code == 401
+    assert answer.get_json() == {'error': 'repair'}
+
+
+def test_a_ping_from_an_offline_daemon_leaves_it_offline_and_a_send_refused(bench):
+    bench.paired()
+    bench.clock.advance(121)
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'offline'
+    assert bench.client.get('/printer/daemon/ping', headers=bench.headers()).status_code == 200
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'offline'
+    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.daemon_silent'
+
+
+def test_a_ping_ack_or_start_is_no_sync_for_a_daemon_that_never_synced(bench):
+    bench.offer()
+    bench.relay.pair(ALEX, CODE)
+    bench.offer()
+    assert bench.client.get('/printer/daemon/ping', headers=bench.headers()).status_code == 200
+    assert bench.ack('0123456789abcdef').status_code == 404
+    assert bench.start('0123456789abcdef').status_code == 404
+    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.daemon_never_reported'
+
+
+@pytest.mark.parametrize('route', ['sync', 'ack', 'start', 'ping'])
+def test_each_token_route_past_its_limit_is_429_with_a_line(route):
+    bench = Bench(settings=RelaySettings(dev=True, syncs_per_minute=1,
+                                         daemon_requests_per_minute=1))
+    bench.paired()
+    ask = {'sync': lambda: bench.sync(),
+           'ack': lambda: bench.ack('0123456789abcdef'),
+           'start': lambda: bench.start('0123456789abcdef'),
+           'ping': lambda: bench.client.get('/printer/daemon/ping',
+                                            headers=bench.headers())}[route]
+    if route != 'sync':
+        ask()
+    answer = ask()
+    assert answer.status_code == 429
+    assert int(answer.headers['Retry-After']) >= 1
+    assert [line for line in bench.log.events('daemon_request')
+            if line['route'] == route and line['status'] == 429][0]['code'] == 'rate_limited'
+
+
+def test_downloads_past_the_addresss_limit_are_429_with_a_line():
+    bench = Bench(settings=RelaySettings(dev=True, downloads_per_address_per_minute=1))
+    bench.paired()
+    bench.collected()
+    path = bench.sync().get_json()['job']['download_path']
+    assert bench.fetch(path).status_code == 200
+    answer = bench.fetch(path)
+    assert answer.status_code == 429
+    assert [line['code'] for line in bench.log.events('daemon_request')
+            if line['route'] == 'download' and line['status'] == 429] == ['rate_limited']
+
+
+def unavailable_lines(bench, route):
+    return [line for line in bench.log.events('daemon_request')
+            if line['route'] == route and line['status'] == 503]
+
+
+def test_a_token_route_on_a_failing_store_is_503_store_unavailable(bench):
+    bench.paired()
+    fresh = bench.restarted()
+    fresh.store.failing = True
+    answer = fresh.client.get('/printer/daemon/ping', headers=fresh.headers())
+    assert answer.status_code == 503
+    assert answer.get_json() == {'error': 'store unavailable'}
+    assert len(unavailable_lines(fresh, 'ping')) == 1
+    fresh.store.failing = False
+    assert fresh.client.get('/printer/daemon/ping', headers=fresh.headers()).status_code == 200
+
+
+def test_an_offer_on_a_failing_store_is_503_store_unavailable(bench):
+    bench.store.failing = True
+    answer = bench.offer()
+    assert answer.status_code == 503
+    assert answer.get_json() == {'error': 'store unavailable'}
+    assert len(unavailable_lines(bench, 'pair')) == 1
+
+
+def test_a_fetch_whose_job_must_be_read_from_a_failing_store_is_503(bench):
+    bench.paired()
+    bench.collected()
+    path = bench.sync().get_json()['job']['download_path']
+    fresh = bench.restarted()
+    fresh.store.failing = True
+    answer = fresh.fetch(path)
+    assert answer.status_code == 503
+    assert answer.get_json() == {'error': 'store unavailable'}
+    assert len(unavailable_lines(fresh, 'download')) == 1
+    fresh.store.failing = False
+    assert fresh.fetch(path).data == b'sliced file bytes'
+
+
+def test_a_fetch_whose_sliced_files_fail_is_503_and_the_job_goes_on(bench):
+    bench.paired()
+    job = bench.collected()
+    path = bench.sync().get_json()['job']['download_path']
+    bench.files.failing = True
+    answer = bench.fetch(path)
+    assert answer.status_code == 503
+    assert answer.get_json() == {'error': 'store unavailable'}
+    assert len(unavailable_lines(bench, 'download')) == 1
+    bench.files.failing = False
+    assert bench.record(job)['ended'] is None
+    assert bench.fetch(path).data == b'sliced file bytes'
+
+
 # -- the words ---------------------------------------------------------------------------
 
 def test_no_sentence_a_page_can_meet_uses_the_old_words():
