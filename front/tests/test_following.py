@@ -519,8 +519,15 @@ def test_the_state_bucket_not_read_before_storing_is_read_again(standin, followe
 
 # Over the limit.
 
-def test_the_limit_is_50_megabytes():
-    assert sliced.MAX_SLICED_FILE_BYTES == 50_000_000
+def test_the_limit_is_the_contracts_50_megabytes_of_1_048_576_bytes():
+    # contracts/sliced-file.md, "At most 50 MB", gives the bytes; the slice service holds the
+    # same figure (together/tests/test_limits.py checks the two components against it).
+    import re
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[2] / "contracts" / "sliced-file.md").read_text()
+    [figure] = re.findall(r"A sliced file larger than ([\d,]+) bytes", text)
+    assert sliced.MAX_SLICED_FILE_BYTES == int(figure.replace(",", "")) == 52_428_800
 
 
 @pytest.mark.parametrize("send_length", [True, False])

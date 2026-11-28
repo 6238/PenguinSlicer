@@ -1068,8 +1068,10 @@ sequenceDiagram
   the slice job as running.
 - **The slice container restarting before the file is stored** ends the following as
   above; that slice runs again when the page submits again.
-- **At most 50 MB.** A sliced file larger than 50 MB (`MAX_SLICED_FILE_BYTES`, *proposed*,
-  the same name and figure as the slice service's) is not stored: the front server reads
+- **At most 50 MB.** A sliced file larger than 52,428,800 bytes (50 MB of 1,048,576
+  bytes, `MAX_SLICED_FILE_BYTES`: the contract's figure,
+  [At most 50 MB](../contracts/sliced-file.md), and the slice service's name and figure,
+  which the joined suite checks the two against) is not stored: the front server reads
   its `Content-Length`, and counts the bytes as they pass in case it lies, stops at the
   limit, still tells the slice service to delete its copy, writes the slice job's record as
   failed, and passes the `done` report to the pages as `failed`, with the same `sequence`
@@ -2528,7 +2530,7 @@ of time is checked by a test with a fake clock.
 | Progress streams one user may hold | Four | One user not taking every thread | The guide's proposal | `MAX_STREAMS_PER_USER` |
 | One part | 7,500,084 bytes (7.5 MB) | The slice service's checks and memory | The plate configuration's contract | `MAX_PART_BYTES` |
 | One plate configuration | 1,048,576 bytes (1 MB) | What one submission makes the slice service read | The plate configuration's contract (*proposed* there) | `MAX_PLATE_CONFIGURATION_BYTES` |
-| A sliced file | 50 MB; 8.8 to 14.1 MB so far | Every fetch inside the 100 MB Cloudflare allows one request | The design's choice | `MAX_SLICED_FILE_BYTES` |
+| A sliced file | 52,428,800 bytes (50 MB); 8.8 to 14.1 MB so far | Every fetch inside the 100 MB Cloudflare allows one request | The design's choice | `MAX_SLICED_FILE_BYTES` |
 | A stream with nothing to report | A comment at least every 15 s | The stream staying open, and the page's 45 s | Cloudflare's 125 s and Railway's five minutes | `PROGRESS_KEEPALIVE_S` |
 | Any one request | Closed by Railway after 15 minutes | Nothing of ours | Railway | |
 | How long a sign-in lasts | Thirty days from its last use | Onshape's allowance | The design's choice | `COOKIE_LIFETIME_S` |

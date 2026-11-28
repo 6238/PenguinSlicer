@@ -619,7 +619,9 @@ server keeps trying; the slice container keeps its copy until it is told the fil
 stored, and the page goes on showing the slice job as running. If the slice container
 restarts before the file is stored, that slice runs again.
 
-**A sliced file is at most 50 MB.** The plates sliced so far gave 8.8 to 14.1 MB. The
+**A sliced file is at most 50 MB**, counted as the contracts count a megabyte, 1,048,576
+bytes, so 52,428,800 bytes; the slice service and the front server hold the same figure,
+and a test of the two together checks it. The plates sliced so far gave 8.8 to 14.1 MB. The
 limit keeps every fetch well inside the 100 MB Cloudflare allows one request and bounds
 what each preview, download and print moves. The slice service ends a slice whose file
 would be larger, as a failed slice with its own sentences

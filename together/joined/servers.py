@@ -55,11 +55,36 @@ def write_fake_orca(folder, kept=None):
     folder.mkdir(parents=True, exist_ok=True)
     mode_file = folder / "orca-mode"
     mode_file.write_text("ok\n")
+    pad_file = folder / PAD_FILE
+    pad_file.write_text("")
     wrapper = folder / "fake-orca"
     run = f'"{sys.executable}" -I -S "{FAKE_ORCA}" --mode "$mode" "$@"'
-    wrapper.write_text("#!/bin/sh\n" f'mode=$(cat "{mode_file}")\n' + _run_keeping(run, kept))
+    wrapper.write_text("#!/bin/sh\n" f'mode=$(cat "{mode_file}")\n'
+                       + _run_padding(run, pad_file) + _run_keeping(run, kept))
     wrapper.chmod(wrapper.stat().st_mode | stat.S_IXUSR)
     return wrapper, mode_file
+
+
+#: The file beside the stand-in's wrapper that holds, when it is not empty, the size in bytes
+#: each sliced file the stand-in writes is padded to (`SliceService.pad_sliced_files`).
+PAD_FILE = "orca-pad-to"
+PAD_SCRIPT = Path(__file__).with_name("pad_sliced.py")
+
+
+def _run_padding(run, pad_file):
+    """The shell lines that, while `pad_file` holds a size, run `run` as a child and then pad
+    each sliced file it wrote in its `--outputdir` to that size; otherwise nothing."""
+    return (f'pad=$(cat "{pad_file}")\n'
+            'if [ -n "$pad" ]; then\n'
+            '  out=""; previous=""\n'
+            '  for a in "$@"; do [ "$previous" = "--outputdir" ] && out="$a"; previous="$a"; done\n'
+            f"  {run}\n"
+            "  code=$?\n"
+            '  for f in "$out"/*.gcode.3mf; do\n'
+            f'    [ -f "$f" ] && "{sys.executable}" -I -S "{PAD_SCRIPT}" "$f" "$pad"\n'
+            "  done\n"
+            '  exit "$code"\n'
+            "fi\n")
 
 
 def write_keeping_orca(folder, orca, kept):
@@ -123,6 +148,11 @@ class SliceService:
     def orca_mode(self, mode):
         """How the stand-in Orca slices from the next slice on (slice/tests/fake_orca.py)."""
         self.mode_file.write_text(mode + "\n")
+
+    def pad_sliced_files(self, size_bytes):
+        """From the next slice on, each sliced file the stand-in Orca writes is padded to
+        `size_bytes` (None: left as written), for the limits on a sliced file's size."""
+        (self.mode_file.parent / PAD_FILE).write_text("" if size_bytes is None else f"{size_bytes}\n")
 
     def release_orca(self):
         """Let the one stand-in Orca held in mode `gate` go on and slice: one byte into the

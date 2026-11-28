@@ -35,9 +35,9 @@ SUBMITTED_RECORD_KEPT_S = 2 * 7200
 #: How long a `failed` record (a sliced file over the limit) is kept after its slice ended
 #: (*proposed*): as long as a stored file and its `expired` record together.
 FAILED_RECORD_KEPT_S = SLICED_FILE_KEPT_S + EXPIRED_RECORD_KEPT_S
-#: The largest sliced file the front server stores (*proposed*: the slice service's name and
-#: figure): 50 MB.
-MAX_SLICED_FILE_BYTES = 50_000_000
+#: The largest sliced file the front server stores: the contract's 50 MB of 1,048,576 bytes
+#: each (contracts/sliced-file.md, "At most 50 MB"), the slice service's name and figure.
+MAX_SLICED_FILE_BYTES = 52_428_800
 KIND = "sliced_file"
 PREFIX = "sliced/"
 
