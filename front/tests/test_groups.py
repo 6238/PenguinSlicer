@@ -7,9 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from front_helpers import KEY, Lines, front, sign_in
+import relay_fake
+from front_helpers import KEY, Lines, environ, front, sign_in
 from onshape_standin import OnshapeStandIn
+from penguin_front.app import create_app
 from penguin_front.cookie import COOKIE_NAME, CookieKey, Identity
+from penguin_front.settings import Settings
 from penguin_front.identity import acts_for_group, current_group, signed_in
 from test_rules import BUILT, offered
 
@@ -22,6 +25,22 @@ ACTS_FOR_GROUP = {
     ("GET", "/api/slices/<slice>/events"), ("GET", "/api/slices/<slice>/summary"),
     ("GET", "/api/slices/<slice>/file"),
 }
+#: The printer's requests (phase 5), every one of which acts for a group; offered only with
+#: a relay.
+PRINTER = {
+    ("GET", "/api/printer"), ("POST", "/api/printer/pairing"),
+    ("DELETE", "/api/printer/pairing"), ("POST", "/api/printer/deliveries"),
+    ("GET", "/api/printer/deliveries/<delivery>"),
+    ("GET", "/api/printer/deliveries/<delivery>/events"),
+    ("POST", "/api/printer/deliveries/<delivery>/cancel"),
+    ("POST", "/api/printer/deliveries/<delivery>/stop-following"),
+    ("GET", "/api/printer/mine"),
+}
+
+
+def with_relay(tmp_path, clock, log=None):
+    return create_app(Settings.from_environ(environ(tmp_path)), clock=clock,
+                      log=log if log is not None else Lines(), relay_package=relay_fake)
 EXAMPLE_ME = json.loads((EXAMPLES / "me.json").read_text())
 
 
@@ -230,6 +249,12 @@ def test_the_requests_marked_as_acting_for_a_group_are_the_details_files_built_s
     assert marked(app) <= offered(app)
 
 
+def test_with_a_relay_every_printer_request_is_marked_as_acting_for_a_group(tmp_path, clock):
+    app = with_relay(tmp_path, clock)
+    assert marked(app) == (ACTS_FOR_GROUP & BUILT) | PRINTER
+    assert marked(app) <= offered(app)
+
+
 #: Each way of naming the group: the header, the query, and whether a `GET` and a changing
 #: request are accepted (a changing request reads the header alone).
 NAMINGS = [
@@ -242,11 +267,16 @@ NAMINGS = [
 ]
 
 
+@pytest.mark.parametrize("relay", [False, True])
 @pytest.mark.parametrize("header, query, get_accepted, change_accepted", NAMINGS)
 def test_every_request_that_acts_for_a_group_checks_it(tmp_path, clock, header, query,
-                                                       get_accepted, change_accepted):
+                                                       get_accepted, change_accepted, relay):
     log = Lines()
-    app = front(tmp_path, clock, log)
+    app = with_relay(tmp_path, clock, log) if relay else front(tmp_path, clock, log)
+    if relay:
+        # A delivery job whose first report is final, so that an accepted stream ends at once.
+        app.extensions["penguin_front"]["relay"].firsts["j1"] = {
+            **relay_fake.events_first(), "state": "done", "sequence": 9}
     client = app.test_client()
     client.set_cookie(COOKIE_NAME, CookieKey(KEY).seal(identity_of(EXAMPLE_ME, clock.now())))
     headers = {"X-PenguinSlicer-Group": header} if header else {}

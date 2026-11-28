@@ -151,7 +151,25 @@ def test_after_acceptance_the_slice_jobs_record_holds_the_current_group(app, cli
     record, _ = read_record(state_bucket(app), sliced.record_name("dev-user", job),
                             "sliced_file", Lines())
     assert record == {"format": 1, "slice": job, "group": "dev-group", "state": "submitted",
-                      "submitted_at": sliced.utc(clock.now())}
+                      "submitted_at": sliced.utc(clock.now()),
+                      "description": "4 instances of Bracket and Spacer"}
+
+
+def test_a_plate_configuration_with_no_description_writes_none_in_the_record(
+        app, client, standin, clock):
+    # The slice service judges the plate configuration's form; one the front server cannot
+    # describe is passed on all the same, and its record holds no description.
+    standin.next_job_ids = ["j1"]
+    assert submit(client, plate(instances="not a list")).status_code == 202
+    record, _ = read_record(state_bucket(app), sliced.record_name("dev-user", "j1"),
+                            "sliced_file", Lines())
+    assert "description" not in record and record["state"] == "submitted"
+
+
+def test_the_description_reaches_the_stored_record(app, client, standin):
+    job = submit(client).get_json()["slice"]["id"]
+    record = end_done(app, standin, job)
+    assert record["description"] == "4 instances of Bracket and Spacer"
 
 
 def test_a_record_already_there_is_not_replaced(app, client, standin):

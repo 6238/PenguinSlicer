@@ -1538,7 +1538,7 @@ The phases are the plan's.
   stop or a kill cut short removed by the sweep; a request's body larger than the largest
   part refused before it is read, with the refusal its own request gives.
 
-**Built of phase 5,** the first four steps, against a stand-in for the relay, since printer
+**Built of phase 5,** the first eight steps, against a stand-in for the relay, since printer
 delivery's relay is being built at the same time and is not yet joined to the front server:
 
 - the stand-in itself, which answers each of the relay's calls exactly as the written seam
@@ -1561,10 +1561,40 @@ delivery's relay is being built at the same time and is not yet joined to the fr
   make the web server store gigabytes on disk: a larger body, which no daemon sends, is
   refused unread and never reaches the relay. Its answer goes back as the relay gave it, with only the version and the mark not to keep it
   added; the client's address the relay sees is the connection's own, never what a client
-  claims.
+  claims;
+- the page's printer requests: each passed to the relay with the signed-in user and the
+  checked current group, never the cookie, and the relay's answer passed back as it came; a
+  print that is not the user's, or that the relay does not know, answered alike as unknown;
+  the relay's store not answering told to the page as a quiet retry; a request of the wrong
+  form refused before the relay sees it; and no limit of the front server's own, since the
+  relay counts the page's limits;
+- each plate's one-line description, written from the plate as it is submitted and kept
+  with its sliced file (a plate sliced before this was built is described by its count of
+  instances), and the fingerprint of each sliced file, worked out as the file is stored so
+  that a send never reads the whole file again;
+- a send's own checks: only the user's own sliced file, sliced under the group the user is
+  now in, finished, stored and not expired, can be sent; anything else is refused before
+  the relay sees it, another user's and another group's alike with "unknown". A send that is
+  not a repeat stores the file afresh, so the backstop's three days count from it; a repeat
+  while its print is under way writes nothing;
+- the second half of the sliced file's rule, wherever the front server decides whether a
+  file has expired (its details, a request for it, a send, the sweep): a file a print still
+  uses is never expired and its details name no moment, and once the print ends the two
+  hours count from that end if it is later than the slice's. When the relay cannot say, the
+  file is kept and served, since refusing it could cut off a print. The relay reads a sliced
+  file for the daemon through the front server, in pieces, refused only when the file is
+  already gone and never by the two hours, since the relay only reads it for a print not yet
+  ended; the message of an expired file names both halves of the rule;
+- a print's progress stream, built like a slice's (the version, the latest report at once,
+  each new report once, the quiet line every fifteen seconds, closed after the last report
+  or when the relay stops), counted with the slice streams toward the four a user may hold;
+- the tests of each row of the restart tables that concerns a print, for the front server's
+  half: the relay's records and the sliced files survive the restart in the state bucket, a
+  file being printed is kept by the sweep at the new start, a page's print stream is closed
+  and opens again, and a print needs no slicer.
 
 Until the relay is joined, the front server started by its command makes no relay and
-answers nothing on the relay's paths. Two things wait for later steps: the held syncs a stop
+answers nothing on the relay's paths or on the page's printer requests. Two things wait for later steps: the held syncs a stop
 answers are not yet delivered, because the web server has stopped by the time the relay is
 told to stop, which is the same for the pages' progress streams until finishing work in
 flight is built in phase 3; and, hosted, the client's address as Cloudflare reports it is
