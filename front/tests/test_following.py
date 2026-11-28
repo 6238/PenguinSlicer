@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+import relay_fake
 from front_fakes import BACKSTOP_S, START, Announcer, FakeClock
 from front_helpers import Lines, environ, shut
 from penguin_front import following, sliced
@@ -18,6 +19,7 @@ from penguin_front.app import create_app
 from penguin_front.buckets import BucketUnavailable, FolderBucket, NotFound
 from penguin_front.errors import FRONT_REPORTS
 from penguin_front.following import Follower, held_back, reports_of
+from penguin_front.keeping import Keeping
 from penguin_front.records import read_record, write_record
 from penguin_front.settings import Settings
 from penguin_front.slice_client import SliceUnreachable, json_object
@@ -1049,6 +1051,44 @@ def test_a_done_report_seen_as_the_final_report_is_delivered_is_that_final_repor
     standin.report("j1", done("j1", 3))
     page.wait(lambda p: p.closed, "the following's end")
     assert seen == [page.reports[-1]] and "sliced_file" in seen[0]
+
+
+# A record stored before this following began, while a print uses its sliced file (phase 5):
+# the following asks the relay, so a page is never told the file expires while it prints.
+
+def kept_by_a_print(app, bucket):
+    """Give `app` a following that asks a stand-in relay, which says a print of `j1` is live;
+    write `j1`'s record `stored` three hours ago, past its slice's two hours."""
+    ctx = app.extensions["penguin_front"]
+    relay = relay_fake.Relay(None, None, None, None, relay_fake.SecretKeys(b"k" * 32), None)
+    relay.uses[(GROUP, "j1")] = relay_fake.SliceUse(live=True, last_ended_at=None)
+    ctx["follower"] = Follower(clock=ctx["clock"], slice_client=ctx["slice"],
+                               bucket=ctx["state_bucket"], log=ctx["log"],
+                               keeping=Keeping(relay, relay_fake, ctx["log"]))
+    write_record(bucket, sliced.record_name(USER, "j1"), "sliced_file", {
+        "slice": "j1", "group": GROUP, "state": "stored", "file": "x.gcode.3mf",
+        "size_bytes": 3, "summary": SUMMARY, "slice_ended_at": sliced.utc(START - 3 * 3600),
+        "report": done("j1", 2)})
+    return ctx["follower"], relay
+
+
+def test_a_file_stored_before_the_following_and_used_by_a_print_reaches_pages_kept(
+        app, standin, bucket):
+    follower, relay = kept_by_a_print(app, bucket)
+    page = start(standin, follower)
+    watch(follower, "j1", page)
+    standin.report("j1", done("j1", 2))
+    page.wait(lambda p: p.closed, "done")
+    kept = page.reports[-1]["sliced_file"]
+    assert kept["expires_at"] is None and kept["expires_in_s"] is None
+    assert ("slice_use", {"group": GROUP, "slice": "j1"}) in relay.calls
+
+
+def test_a_done_report_of_a_stored_file_a_print_uses_is_seen_kept(app, bucket):
+    follower, relay = kept_by_a_print(app, bucket)
+    kept = follower.as_pages_see(USER, "j1", done("j1", 2))["sliced_file"]
+    assert kept["expires_at"] is None and kept["expires_in_s"] is None
+    assert relay.calls == [("slice_use", {"group": GROUP, "slice": "j1"})]
 
 
 def test_a_done_report_is_held_back_when_the_state_bucket_cannot_be_read(follower, bucket):
