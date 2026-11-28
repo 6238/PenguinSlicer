@@ -9,10 +9,11 @@ sent back unchanged but for the two headers every answer of the front server car
 `X-PenguinSlicer-Version` and `Cache-Control: no-store`, which replace any of the relay's of
 those names.
 
-The path must begin `/printer/` both as sent (the request's target, still percent-encoded,
-as the rules for every request read it) and as the web server decoded it, so that a target
-such as `//printer/x` (whose leading slashes waitress drops) or `/printer%2Fx` (which it
-decodes into a slash) is the front server's to refuse, never the relay's to serve.
+The path must begin `/printer/` as sent (the request's target, still percent-encoded, as the
+rules for every request read it), so that a target such as `//printer/x` (whose leading
+slashes waitress drops) or `/printer%2Fx` (which it decodes into a slash) is the front
+server's to refuse, never the relay's to serve; a path that begins so as sent begins so as
+decoded too.
 
 The front server sets `REMOTE_ADDR` to the client's address as it reckons it and
 `wsgi.url_scheme` to the scheme the client used. On one machine those are the socket's
@@ -42,10 +43,8 @@ OWN_HEADERS = ("X-PenguinSlicer-Version", "Cache-Control")
 
 
 def is_daemon_request(environ):
-    """Whether the request is the relay's: its path begins `/printer/`, as sent and as
-    decoded."""
-    return target_path_of(environ).startswith(PREFIX) \
-        and environ.get("PATH_INFO", "").startswith(PREFIX)
+    """Whether the request is the relay's: its path, as sent, begins `/printer/`."""
+    return target_path_of(environ).startswith(PREFIX)
 
 
 def client_of(environ):

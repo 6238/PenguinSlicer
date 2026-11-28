@@ -130,7 +130,7 @@ def _begin(args, settings, app, log, ctx, server, on_listening):
         if ctx["relay_key_made"]:
             log.write("relay_key_made", detail="no relay secret key given: one was made and "
                       "is kept in memory only, so after a restart every daemon's token fails "
-                      "and each daemon is paired again")
+                      "and each daemon must be paired again")
         # Before the web server serves its first request, as the relay's contract asks.
         ctx["relay"].start()
     log.start()

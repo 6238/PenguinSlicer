@@ -1538,6 +1538,35 @@ The phases are the plan's.
   stop or a kill cut short removed by the sweep; a request's body larger than the largest
   part refused before it is read, with the refusal its own request gives.
 
+**Built of phase 5,** the first four steps, against a stand-in for the relay, since printer
+delivery's relay is being built at the same time and is not yet joined to the front server:
+
+- the stand-in itself, which answers each of the relay's calls exactly as the written seam
+  between the two and its example answers say, and which the tests hold to that text, so
+  that a stand-in drifting from the real relay fails a test rather than hiding a mismatch;
+- the place for the relay's records: the state bucket (a folder on one machine), each record
+  written whole or only if it has not changed, every failure of the bucket told to the relay
+  in the relay's own terms; the relay may reach only its own part of the bucket, so no fault
+  of the relay can read or overwrite the configurations or the sliced files' records;
+- the relay's secret key: read at start, never shown, and without it the front server does
+  not start, except on one machine with the development identity, where a key is made at
+  start and kept in memory, so a restart there means pairing each daemon again; the relay
+  made at start with what it needs, started before the first request is served, and stopped
+  first when the front server is asked to stop, a failure of its stop never keeping the
+  front server's own stop from finishing;
+- letting the daemons' requests in: every request under the relay's own paths goes to the
+  relay as it arrived, with no sign-in and none of the rules for a page's requests, and its
+  answer goes back as the relay gave it, with only the version and the mark not to keep it
+  added; the client's address the relay sees is the connection's own, never what a client
+  claims.
+
+Until the relay is joined, the front server started by its command makes no relay and
+answers nothing on the relay's paths. Two things wait for later steps: the held syncs a stop
+answers are not yet delivered, because the web server has stopped by the time the relay is
+told to stop, which is the same for the pages' progress streams until finishing work in
+flight is built in phase 3; and, hosted, the client's address as Cloudflare reports it is
+phase 3's.
+
 Measured while building: the cookie of a user in sixty groups with long names is about ten
 kilobytes, more than a browser keeps, so such a user could not sign in; whether real
 accounts come near that is still the open question
