@@ -64,12 +64,15 @@ would change.
    not counted; a plate configuration the front server cannot read as one (not JSON, no
    instance, an instance naming no part, a part with no name, a name that is not a string)
    has no description, is passed to the slice service all the same, and its record holds no
-   `description` field. The contract's rule assumes a well-formed plate configuration; the
+   `description` field. Only the parts an instance names are read, as the plate
+   configuration's contract says, so an unused part with no name leaves the description
+   whole (fixed in the review's round). The contract's rule assumes a well-formed plate configuration; the
    slice service judges the form, so the front server must never refuse on it. The
    description is cut to 200 characters after it is made, which names of at most 60 never
    reach. To overrule: `description.describe`.
 6. **A record without a description is described as `<n> instances`, `1 instance` for one,
-   and `A plate` when its summary has no whole-number `instances`.** The details give
+   and `A plate` when its summary has no whole-number `instances` of at least one.** The
+   details give
    `"<n> instances"` from the summary; the singular and the case with no count are mine
    (the relay requires a string). To overrule: `description.from_summary` and `NO_COUNT`.
 7. **A description reaches the stored record two ways:** given to the following at the
@@ -93,11 +96,23 @@ would change.
 10. **A send's group is checked against the record's `group`, or, with no record, the group
     its following noted;** a record with no group (none is written so) is not refused on
     it. To overrule: refuse a record without a group in `printer._sliced_file_to_send`.
-11. **The send's checks run through `asking.reckon`,** the one answer every request about a
-    slice job starts from, so a send of a slice job not yet followed starts its following,
-    and a send of a due file deletes it, as a `GET` of it would. The details list the codes
-    only. To overrule: a check of its own reading the record alone, and the send then never
-    learns of a slice still running that has no record.
+11. **The send's checks never ask the slice service** (changed in the review's fix round).
+    The contract's answer table for a send lists `404` `front.slice_unknown`, `409`
+    `front.sliced_file_not_ready` and `410` `front.sliced_file_expired` for step 1, and says
+    a page shows a code it does not list and does not retry it; so a send that could answer
+    `503` `front.slice_unreachable` (or pass on another refusal of the slice service's) would
+    be shown as a failure where the general table asks for a quiet retry. Every stored
+    sliced file has its record, so the record and the following decide alone: a record in
+    any state but `stored`, `expired`, `failed` and `lost` (a `submitted` one), or no record
+    and a following of this user's, is `409`; no record and no following is `404`. Only for a
+    record of those four states is `asking.reckon` called, which answers them from the state
+    bucket alone, so a send of a due file still deletes it as a `GET` of it would. The cost: a
+    send of a slice job still slicing, whose `submitted` record failed to be written and which
+    no following holds (a restart, before collecting at start finds it), is `404` with Slice
+    again where the slice service would have said it is running; a page sends only a plate it
+    has seen `done`, whose record is then `stored`, so it never meets this. To overrule: ask the
+    slice service again and list `front.slice_unreachable` under the send in the contract and
+    the wizard.
 12. **A `StoreUnavailable` from `slice_use` keeps the file: never due, its details' times
     `null`, and a send then stores the file afresh** (the use is not known to be `live`).
     The details say it "counts as not due", and are silent on the details and the send. A
@@ -112,7 +127,9 @@ would change.
 14. **The following asks `slice_use` too** for a record stored before it began (one a
     collecting at start or a repeated submission finds), whose details it hands to pages; a
     record it has just stored is reckoned without, since no print can use a file not yet
-    stored. The details list "the details, the send's own check, the sweep". To overrule:
+    stored. The details list "the details, the send's own check, the sweep". Both callers
+    (the storing's record found, and `as_pages_see`) have a test in `tests/test_following.py`
+    with a live use and a record past its two hours (the review's round). To overrule:
     `Follower._final_report`.
 15. **`sliced_files.open` raises `StoreUnavailable` for a sliced file's record of a format
     this front server does not read,** and `SlicedFileGone` for a user key or slice id that
@@ -137,7 +154,12 @@ would change.
     sentences, chosen by whether the file was printed.
 19. **`front.too_many_streams` now says "more slices and prints at once"**, and its remedy
     "slicing or printing", since a print's stream counts toward the four. The documents give
-    no sentence. The wizard shows nothing of this refusal. To overrule: `errors.py`.
+    no sentence. The wizard shows nothing of this refusal. Its `detail` is "N progress
+    streams held, the most one user may hold", or, for a stream asked for once the front
+    server is stopping, "the front server is stopping and opens no more streams" (the
+    review's round; `Streams.refusal`, for slice and delivery streams alike). The code stays
+    `429` `front.too_many_streams`, so the page falls back to asking, which the restart
+    answers. To overrule: `errors.py` and `Streams.refusal`.
 20. **A delivery job's stream is made before `subscribe` and counted after it,** so a
     listener the relay calls before `subscribe` returns loses no report; a refusal past the
     four closes the subscription. Its job in the count is `("delivery", <id>)`, so a slice
@@ -176,7 +198,9 @@ would change.
   them, or the front server's check of them waits for item 10.
 - **The wizard:** the sentence of `front.sliced_file_expired` is now phase 5's in every
   answer (the wizard shows its own sentence for an expired plate, so nothing changes on the
-  page), and `front.too_many_streams` names prints.
+  page), and `front.too_many_streams` names prints. A send answers only the codes of its
+  table and the general ones (`front.bad_request`, `front.state_bucket_unreachable`, ...),
+  never `front.slice_unreachable` (decision 11).
 
 No contract name or shape was found that could not be built as written.
 
@@ -201,10 +225,35 @@ No contract name or shape was found that could not be built as written.
 - **`relay.stop()` is still not called before the web server stops taking requests** (the
   batch before's first missed target, unchanged): a delivery stream closes at a stop as a
   slice stream does, without a final report, and the page reopens it.
-- **The joined suite (`together/`) was not run**: this batch changed nothing it drives
-  without a relay, and the task named only the front server's suite.
+- **In the review's fix round, two tests were written after their code:** a send of a
+  `lost` sliced file (`404`) and a state bucket failing at the send's second read (`503`),
+  added to keep branch coverage at 100% once the send stopped reaching the slice service;
+  they cover branches that were there already. Every other test of the round was seen to
+  fail first (the two of the following's `slice_use`, by restoring the mutations the
+  reviewer made; the send's four; the description's six; the stopping stream's one).
 - **The CLAUDE.md table's `front/` row** still lists only phase 2 as built: the task kept
   this batch to the front server's own two documents.
+
+## The review's fix round
+
+Done on Sat 2026-11-28, Pacific time, after the review of pull request #62. Each finding was
+checked against the code and the documents first.
+
+- **Blocking 1, the following's use of `slice_use` untested:** real. Two tests in
+  `tests/test_following.py`, one for each caller of `Follower._final_report` (the storing's
+  record found, and `as_pages_see`), each failing under the reviewer's mutation; decision 14.
+- **Blocking 2, a send answering `front.slice_unreachable`:** real. The send's check now
+  decides from the record and the following without asking the slice service; decision 11
+  says how, and what it costs.
+- **Minor 1, a part no instance names breaking the description:** real; fixed, decision 5.
+- **Minor 2, `0 instances` and `-2 instances`:** fixed, decision 6.
+- **Minor 3, the details' tests list under "Two hours":** fixed.
+- **Minor 4, a stream refused while stopping naming the count:** fixed, decision 19.
+- **Minor 5, the joined suite not run:** run after merging `main`: `make -C together test`,
+  37 passed. Nothing in it reads the changed sentences; the wizard keys on codes alone.
+
+None was declined. The fast suite after merging `main`: 1,510 tests, in random order on two
+workers twice, with branch coverage 100%.
 
 ## Not done
 
@@ -215,8 +264,8 @@ No contract name or shape was found that could not be built as written.
 ## For the owner to look at
 
 - The fast suite, in random order on two workers and with coverage:
-  `make -C front test`, `make -C front test-parallel`, `make -C front coverage` (1,496 tests,
-  100% branch coverage on Sat 2026-11-28).
+  `make -C front test`, `make -C front test-parallel`, `make -C front coverage` (1,510 tests
+  after the review's fix round, 100% branch coverage on Sat 2026-11-28).
 - A delivery job's stream, checked event for event against
   [printer-delivery-events.txt](../../../../contracts/examples/wizard-front/printer-delivery-events.txt):
   `front/tests/test_printer_streams.py`, the test
