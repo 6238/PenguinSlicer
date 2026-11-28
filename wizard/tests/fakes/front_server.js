@@ -273,6 +273,12 @@ export class FakeFrontServer {
     for (const script of this.scripts) {
       if (script.method === method && matches(script.path, path) && script.steps.length) return script.steps.shift();
     }
+    return this.unscripted(method, path, body, headers);
+  }
+
+  // The answer a request meets when no script gives it one: the printer's model, else the
+  // contract's example.
+  unscripted(method, path, body, headers = {}) {
     const printer = this.printer.answer(method, path, headers, body);
     if (printer && printer[0] === 'stream') return this.deliveryStream(printer[1]);
     if (printer) return steps.answer(printer[1], printer[2], printer[3]);
@@ -293,7 +299,7 @@ export class FakeFrontServer {
     if (step.kind === 'drop') return Promise.reject(new TypeError('Failed to fetch'));
     if (step.kind === 'hold') {
       return new Promise((resolve, reject) => {
-        record.held = { release: (next) => resolve(this.play(next ?? defaultStep(record.method, record.path, record.body), record, signal)) };
+        record.held = { release: (next) => resolve(this.play(next ?? this.unscripted(record.method, record.path, record.body, record.headers), record, signal)) };
         if (signal) signal.addEventListener('abort', () => reject(abortError()), { once: true });
       });
     }

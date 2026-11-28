@@ -1,0 +1,78 @@
+// The printer's status (wizard/README-details.md, "The printer, from phase 5"): GET /api/printer
+// asked when the page opens (start), every PRINTER_POLL_S after each answer, and at once when
+// asked to (refresh: after a pairing, an unpairing, a send, a refused send, a followed delivery
+// job's end, which later items call), its answer kept in the store as `printerStatus` for the
+// icon, the details and the Send step. A change of the current group forgets the printer shown
+// and asks at once.
+//
+// A 429 delivery.rate_limited to it is waited out by the module that makes every request, shown
+// nowhere (api.js), so the page keeps what it last showed. A front server without the printer's
+// requests (404 front.no_such_request, as a front server of phase 2 answers) hides the icon and
+// is not asked again; the page reloads itself for the front server's next version. Any other
+// refusal (a sign-in that could not be made among them), and an answer that holds no printer the
+// page can show, shows the state as not known yet, the grey dot and "…", and the asking goes on.
+import { PRINTER_POLL_S } from './page-constants.js';
+import { isPrinter } from './printer-model.js';
+
+const PATH = '/api/printer';
+
+export function createPrinterStatus({ api, clock, store }) {
+  let started = false;
+  let asking = false;
+  let again = false;
+  let timer = null;
+  let offered = true;
+  let controller = null;
+  let group = store.get().group;
+
+  function schedule() {
+    if (timer !== null) clock.cancel(timer);
+    timer = clock.after(PRINTER_POLL_S * 1000, () => { timer = null; ask(); });
+  }
+
+  async function ask() {
+    if (!offered) return;
+    if (asking) { again = true; return; }
+    if (timer !== null) { clock.cancel(timer); timer = null; }
+    asking = true;
+    again = false;
+    const askedFor = store.get().group;
+    controller = new AbortController();
+    const answer = await api.get(PATH, { signal: controller.signal });
+    asking = false;
+    controller = null;
+    if (answer.stopped) { if (offered) ask(); return; }
+    if (askedFor === store.get().group) {
+      const answeredAt = clock.now();
+      if (!answer.ok && answer.report && answer.report.code === 'front.no_such_request') {
+        offered = false;
+        store.set({ printerStatus: { offered: false, printer: null, answeredAt } });
+        return;
+      }
+      const printer = answer.ok && answer.body && isPrinter(answer.body.printer) ? answer.body.printer : null;
+      store.set({ printerStatus: { offered: true, printer, answeredAt } });
+    }
+    if (again) ask(); else schedule();
+  }
+
+  store.subscribe((state) => {
+    if (state.group === group) return;
+    group = state.group;
+    if (!started || !offered) return;
+    // the printer shown was another group's: forgotten, and asked for the new group at once
+    store.set({ printerStatus: { offered: true, printer: null, answeredAt: clock.now() } });
+    if (controller) controller.abort(); else ask();
+  });
+
+  return {
+    start() {
+      if (started) return;
+      started = true;
+      group = store.get().group;
+      ask();
+    },
+    refresh() {
+      if (started) ask();
+    },
+  };
+}

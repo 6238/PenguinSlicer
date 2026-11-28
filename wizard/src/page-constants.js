@@ -42,6 +42,16 @@ export const PART_MISSING_TRIES = 2;
 export const SLICED_FILE_KEEP_S = 7_200;
 export const RECONNECTED_LINE_S = 5;
 
+// The printer (phase 5; wizard/README-details.md, "The printer, from phase 5"): the printer's
+// status asked every PRINTER_POLL_S, within the user's 120 status requests a minute; the printer
+// details open after DETAILS_OPEN_MS of the pointer's rest on the icon and close DETAILS_CLOSE_MS
+// after it leaves the icon and the details (decision 44); the last print's line goes
+// LAST_PRINT_NOTE_H after the print finished (decision 60).
+export const PRINTER_POLL_S = 10;
+export const DETAILS_OPEN_MS = 150;
+export const DETAILS_CLOSE_MS = 300;
+export const LAST_PRINT_NOTE_H = 12;
+
 // Reloading for a new version (the guide, "The page reloading itself for a new version"): the
 // time since the user last interacted before the page reloads itself.
 export const RELOAD_IDLE_S = 120;
