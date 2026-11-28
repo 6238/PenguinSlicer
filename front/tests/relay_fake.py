@@ -21,7 +21,14 @@ What a test controls:
   subscription's first report (by default the first report of the events example);
   `relay.feed(delivery, report)`: a new report (or None, the record gone) to its listeners.
 - `relay.daemon_answer`: what `daemon_app` answers, `(status, headers, body)`, or an
-  exception it raises; `relay.daemon_requests` records each request that reached it.
+  exception it raises; `relay.daemon_requests` records each request that reached it, and
+  `relay.on_daemon_request(request)` is called on its thread before it is answered.
+- `relay.write(component, event, fields)`: a line through the `log` it was made with, as
+  the real relay writes its own lines and each daemon telemetry report it accepts.
+
+A pairing code given to `pair` and a daemon's token in a request's `Authorization` header
+are noted as secrets for the watch (tests/secret_watch.py), so a line or an answer of the
+front server holding one fails the test.
 
 Every call is recorded in `relay.calls` as `(name, {argument: value})`, in order. Nothing
 here reads the real clock or sleeps.
@@ -33,6 +40,8 @@ import re
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
+
+import secret_watch
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "wizard-front"
 
@@ -234,6 +243,9 @@ class Relay:
         self.started_at = None
         #: Called at the start of `stop()`, for a test to see the moment.
         self.on_stop = None
+        #: Called with each `DaemonRequest` on the request's thread before it is answered,
+        #: as the real relay writes a `daemon` line for each telemetry report it accepts.
+        self.on_daemon_request = None
 
     # Scripting.
 
@@ -271,6 +283,11 @@ class Relay:
         return self._answer("printer", {"asker": asker})
 
     def pair(self, asker, code):
+        # A pairing code is a secret: in no line and no answer, in each form it could be
+        # written (as typed, normalised, and in the display form of two groups of four).
+        normal = re.sub(r"[^0-9A-Za-z]", "", code).upper()
+        for form in (code, normal, f"{normal[:4]} {normal[4:]}"):
+            secret_watch.current.secret(form)
         return self._answer("pair", {"asker": asker, "code": code})
 
     def unpair(self, asker):
@@ -315,6 +332,13 @@ class Relay:
             if report is None or report.get("state") in FINAL:
                 subscription.close()
             listener(copy.deepcopy(report))
+
+    # The log.
+
+    def write(self, component, event, fields):
+        """One line through the `log` the front server supplied, as the relay writes each
+        of its lines (`relay`) and each daemon telemetry report it accepts (`daemon`)."""
+        self.made_with["log"](component, event, fields)
 
     # What the front server asks for itself.
 
@@ -362,13 +386,20 @@ class Relay:
         for key in ("CONTENT_TYPE", "CONTENT_LENGTH"):
             if environ.get(key):
                 headers[key.replace("_", "-").title()] = environ[key]
+        token = headers.get("Authorization", "")
+        if token.startswith("Bearer "):
+            secret_watch.current.secret(token[len("Bearer "):])  # a daemon's token
+        request = DaemonRequest(
+            method=environ["REQUEST_METHOD"], path=environ["PATH_INFO"],
+            query=environ.get("QUERY_STRING", ""), headers=headers, body=body,
+            remote_addr=environ.get("REMOTE_ADDR"),
+            url_scheme=environ.get("wsgi.url_scheme"))
         with self._lock:
-            self.daemon_requests.append(DaemonRequest(
-                method=environ["REQUEST_METHOD"], path=environ["PATH_INFO"],
-                query=environ.get("QUERY_STRING", ""), headers=headers, body=body,
-                remote_addr=environ.get("REMOTE_ADDR"),
-                url_scheme=environ.get("wsgi.url_scheme")))
+            self.daemon_requests.append(request)
             answer = self.daemon_answer
+            hook = self.on_daemon_request
+        if hook is not None:
+            hook(request)
         if isinstance(answer, BaseException):
             raise answer
         status, answer_headers, answer_body = answer

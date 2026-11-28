@@ -3,10 +3,11 @@ happened").
 
 Each line is one JSON object: `time` (UTC, RFC 3339, to the millisecond, as the slice
 service's lines are), `component`, `event`, then whatever the line concerns. The front
-server's own lines (`write`) and the lines it writes for the page's reports (`write_as`,
-component `wizard`) go to standard output at once; the lines it gathers from other
-components (`gather`: the slice service's, from phase 5 the relay's and the daemons') are
-already in their own component's output and are not printed again.
+server's own lines (`write`) and the lines it writes for another component (`write_as`:
+component `wizard` for the page's reports, and from phase 5 `relay` and `daemon` for the
+relay that runs in its process, through `relaying.relay_log`) go to standard output at once;
+the lines it gathers from the slice service (`gather`) are already in the slice service's
+own output and are not printed again.
 
 Every line is also kept, and about once a minute (`LOG_FLUSH_S`) everything kept since the
 last file is written as one new file of newline-separated JSON in the log bucket, named

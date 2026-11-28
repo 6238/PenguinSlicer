@@ -23,6 +23,7 @@ import traceback
 from . import sliced
 from .buckets import BadName, BucketUnavailable, NotFound
 from .keeping import Use
+from .log import MAX_DEPTH, _text
 from .records import UnreadableRecord, read_record
 from .relay_store import RelayStore
 
@@ -41,19 +42,103 @@ def secret_keys(relay_package, settings):
                                     previous=settings.relay_key_previous), made
 
 
-def relay_log(log):
+#: The components the relay writes as (contracts/relay-caller.md, "The log"): its own lines,
+#: and the daemons' telemetry it accepts.
+RELAY_COMPONENTS = ("relay", "daemon")
+#: The names of fields only a secret could fill, in any case: the contract says no line
+#: holds a pairing code, a token, a download address, a secret key or the printer's access
+#: code. A field of one of these names, at any depth, is written as `WITHHELD`.
+WITHHELD_NAMES = frozenset({"token", "access_code", "pairing_code", "secret_key", "download",
+                            "authorization", "cookie", "password"})
+#: What a withheld value is written as.
+WITHHELD = "<withheld by the front server>"
+
+
+def relay_log(log, keys=()):
     """The relay's `log(component, event, fields)`: one line of that component through the
     front server's log, which adds `time`, `component` and `event` first, prints it and
-    keeps it for the minute's file. It never raises, so no failure of the log reaches the
+    keeps it for the minute's file, as for the front server's own lines.
+
+    - A component other than `relay` and `daemon` is written as `relay`, with the name it
+      gave in `component_named`, so that no line of the relay's passes for the front
+      server's, the slice service's or the page's.
+    - Fields of any form write one line: keys that are not text are written as their text;
+      fields that are not a mapping, or whose items cannot be read, are the field
+      `fields_unreadable` naming their type.
+    - No secret is written, whatever the relay hands over: a field whose name is one of
+      `WITHHELD_NAMES`, at any depth, and the relay's secret keys (`keys`, in hexadecimal,
+      either case) inside any text, are written as `WITHHELD`, and the line's `withheld`
+      names where (`a.b.0.c`).
+
+    It never raises, so no failure of the log reaches the relay, and it never calls the
     relay."""
+    forms = [form for key in keys if key for form in (key.hex(), key.hex().upper())]
 
     def write(component, event, fields):
         try:
-            log.write_as(component, event, **dict(fields or {}))
+            items = _items(fields)
+            named = component if component in RELAY_COMPONENTS else "relay"
+            withheld = []
+            items = _withhold(items, forms, "", withheld, 0, set())
+            if named != component:
+                items = {"component_named": component if component is None else
+                         _text(component), **items}
+            if withheld:
+                items["withheld"] = withheld
+            log.write_as(named, event if isinstance(event, str) else _text(event), **items)
         except Exception:  # noqa: BLE001 - the log never fails the relay
             pass
 
     return write
+
+
+def _items(fields):
+    """`fields` as a dict of text keys, or the note of what could not be read."""
+    if fields is None:
+        return {}
+    try:
+        return {key if isinstance(key, str) else _text(key): value
+                for key, value in fields.items()}
+    except Exception:  # noqa: BLE001 - fields of any form still write a line
+        return {"fields_unreadable": type(fields).__name__}
+
+
+def _withhold(value, forms, where, withheld, depth, holding):
+    """`value` with every secret in it withheld, noting where in `withheld`. A container met
+    again inside itself, one past the log's `MAX_DEPTH`, and one whose items cannot be read
+    are their notes, as the log would write them, so nothing inside them is written."""
+    if isinstance(value, str):
+        cleaned = value
+        for form in forms:
+            cleaned = cleaned.replace(form, WITHHELD)
+        if cleaned != value:
+            withheld.append(where)
+        return cleaned
+    if not isinstance(value, (dict, list, tuple)):
+        return value
+    kind = type(value).__name__
+    if id(value) in holding:
+        return f"<{kind} holding itself>"
+    if depth > MAX_DEPTH:
+        return f"<{kind} nested past {MAX_DEPTH} levels>"
+    holding.add(id(value))
+    try:
+        if isinstance(value, dict):
+            out = {}
+            for key, item in value.items():
+                path = f"{where}.{_text(key)}" if where else _text(key)
+                if isinstance(key, str) and key.lower() in WITHHELD_NAMES:
+                    out[key] = WITHHELD
+                    withheld.append(path)
+                else:
+                    out[key] = _withhold(item, forms, path, withheld, depth + 1, holding)
+            return out
+        return [_withhold(item, forms, f"{where}.{n}", withheld, depth + 1, holding)
+                for n, item in enumerate(value)]
+    except Exception:  # noqa: BLE001 - a container whose items cannot be read
+        return f"<{kind} that cannot be read>"
+    finally:
+        holding.discard(id(value))
 
 
 class SlicedFiles:
@@ -165,7 +250,7 @@ def make_relay(relay_package, *, settings, bucket, clock, log):
         store=RelayStore(bucket, relay_package),
         sliced_files=SlicedFiles(bucket, clock, relay_package, log),
         clock=clock,
-        log=relay_log(log),
+        log=relay_log(log, keys=(keys.current, keys.previous)),
         secret_keys=keys,
         settings=relay_package.RelaySettings(dev=settings.dev_identity),
     )

@@ -1,0 +1,312 @@
+"""The relay's log lines and the daemons' telemetry, written through the `log` the front
+server supplies (README-details.md, "Running the relay, from phase 5", "The log" and "Phase
+5: the printer", item 9; contracts/relay-caller.md, "The log" of what the front server
+supplies and "The log").
+
+The relay calls `log(component, event, fields)` for each of its own lines (`relay`) and for
+each daemon telemetry report it accepts (`daemon`). The front server adds `time`,
+`component` and `event` first, writes the line to standard output and keeps it for the
+minute's file in the log bucket, as for its own lines; it never raises, and never calls the
+relay."""
+
+import io
+import json
+import threading
+
+import pytest
+
+import relay_fake
+import secret_watch
+from front_fakes import FakeClock, loopback_client
+from front_helpers import RELAY_KEY, Lines, environ
+from penguin_front.buckets import FolderBucket
+from penguin_front.log import Log
+from penguin_front.relaying import RELAY_COMPONENTS, WITHHELD, relay_log
+from penguin_front.server import serve, stop_server
+from penguin_front.__main__ import parse_args
+
+EXAMPLES = relay_fake.EXAMPLES.parent / "relay-caller"
+#: The moments of the two examples' lines (2026-11-28T18:02:10.204Z and 15:58:00.412Z),
+#: half a millisecond on, so that the float's last digit cannot round the millisecond down.
+TELEMETRY_AT = 1_795_888_930.204 + 0.0005
+DELIVERY_ENDED_AT = 1_795_881_480.412 + 0.0005
+
+
+def example(name):
+    return json.loads((EXAMPLES / name).read_text())
+
+
+@pytest.fixture
+def stdout():
+    return io.StringIO()
+
+
+def written(stdout):
+    return [json.loads(line) for line in stdout.getvalue().splitlines()]
+
+
+def a_log(tmp_path, clock, stdout):
+    return Log(clock, stdout, FolderBucket(tmp_path / "log", clock))
+
+
+def files(tmp_path):
+    folder = tmp_path / "log"
+    return sorted(p for p in folder.rglob("*.jsonl")) if folder.is_dir() else []
+
+
+def file_lines(path):
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+# The contract's two examples, line for line.
+
+@pytest.mark.parametrize("name, at", [("log-line-telemetry.json", TELEMETRY_AT),
+                                      ("log-line-delivery-ended.json", DELIVERY_ENDED_AT)])
+def test_the_line_written_is_the_contracts_example_field_for_field_in_its_order(
+        tmp_path, stdout, name, at):
+    given = example(name)
+    clock = FakeClock(at)
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log)(given["component"], given["event"], given["fields"])
+    [line] = written(stdout)
+    assert line == given["line"]
+    assert list(line) == list(given["line"])  # the order too: time, component, event first
+
+
+@pytest.mark.parametrize("name, at", [("log-line-telemetry.json", TELEMETRY_AT),
+                                      ("log-line-delivery-ended.json", DELIVERY_ENDED_AT)])
+def test_the_line_reaches_the_minutes_file_under_its_day_in_utc(tmp_path, stdout, name, at):
+    given = example(name)
+    clock = FakeClock(at)
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log)(given["component"], given["event"], given["fields"])
+    log.write("beside", detail="a line of the front server's own")
+    name_written = log.flush()
+    assert name_written.startswith("2026/11/28/")
+    [path] = files(tmp_path)
+    assert file_lines(path) == [given["line"]] + written(stdout)[1:]
+
+
+def test_the_two_components_are_relay_and_daemon():
+    assert RELAY_COMPONENTS == ("relay", "daemon")
+
+
+# A line of another form: still written, never as another component's.
+
+@pytest.mark.parametrize("component", ["front", "slice", "wizard", "", None, 5, "Relay"])
+def test_a_line_naming_another_component_is_written_as_the_relays_with_the_name_it_gave(
+        tmp_path, clock, stdout, component):
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log)(component, "start", {"group": "g"})
+    [line] = written(stdout)
+    assert line["component"] == "relay" and line["event"] == "start"
+    assert line["component_named"] == (component if isinstance(component, str) or
+                                       component is None else str(component))
+    assert line["group"] == "g"
+
+
+def test_a_field_cannot_replace_the_time_the_component_or_the_event(tmp_path, clock, stdout):
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log)("daemon", "boot", {"time": "then", "component": "front", "event": "x",
+                                      "n": 1})
+    [line] = written(stdout)
+    assert (line["component"], line["event"], line["n"]) == ("daemon", "boot", 1)
+    assert line["time"] != "then"
+
+
+@pytest.mark.parametrize("fields, kept", [
+    (None, {}),
+    ({}, {}),
+    ({1: "a", ("t",): "b"}, {"1": "a", "('t',)": "b"}),
+    (["not", "a", "mapping"], {"fields_unreadable": "list"}),
+    ("text", {"fields_unreadable": "str"}),
+])
+def test_fields_of_any_form_still_write_one_line(tmp_path, clock, stdout, fields, kept):
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log)("relay", "odd", fields)
+    [line] = written(stdout)
+    assert {k: v for k, v in line.items() if k not in ("time", "component", "event")} == kept
+
+
+def test_an_event_that_is_not_text_is_written_as_its_text(tmp_path, clock, stdout):
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log)("relay", 42, {})
+    assert written(stdout)[0]["event"] == "42"
+
+
+def test_a_mapping_whose_items_cannot_be_read_still_writes_one_line(tmp_path, clock, stdout):
+    class Unreadable(dict):
+        def items(self):
+            raise RuntimeError("no items")
+
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log)("relay", "odd", Unreadable(a=1))
+    relay_log(log)("relay", "odder", {"inner": Unreadable(token="t0k3n-inside-it"), "n": 2})
+    first, second = written(stdout)
+    assert first["fields_unreadable"] == "Unreadable"
+    assert second["inner"] == "<Unreadable that cannot be read>" and second["n"] == 2
+    assert "t0k3n-inside-it" not in stdout.getvalue()
+
+
+# No secret in any line.
+
+@pytest.mark.parametrize("name", ["token", "Token", "access_code", "pairing_code",
+                                  "secret_key", "download", "authorization", "cookie",
+                                  "password"])
+def test_a_field_only_a_secret_fills_is_withheld_and_named(tmp_path, clock, stdout, name):
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log)("relay", "sync", {"daemon": "d0123456789abcdef", name: "s3cr3t-value-42"})
+    [line] = written(stdout)
+    assert line[name] == WITHHELD and line["withheld"] == [name]
+    assert "s3cr3t-value-42" not in stdout.getvalue()
+
+
+def test_a_field_only_a_secret_fills_is_withheld_at_any_depth(tmp_path, clock, stdout):
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log)("relay", "sync", {"request": {"headers": {"Authorization": "Bearer x9y8z7w6"}},
+                                     "tries": [{"token": "t0k3n-abcdef"}]})
+    [line] = written(stdout)
+    assert line["request"]["headers"]["Authorization"] == WITHHELD
+    assert line["tries"][0]["token"] == WITHHELD
+    assert line["withheld"] == ["request.headers.Authorization", "tries.0.token"]
+    assert "x9y8z7w6" not in stdout.getvalue() and "t0k3n" not in stdout.getvalue()
+
+
+def test_the_relays_secret_key_in_any_text_of_a_line_is_withheld(tmp_path, clock, stdout):
+    log = a_log(tmp_path, clock, stdout)
+    key = bytes.fromhex(RELAY_KEY)
+    secret_watch.current.secret(key)
+    relay_log(log, keys=[key, None])("relay", "oops", {
+        "detail": f"signed with {RELAY_KEY} by mistake",
+        "upper": RELAY_KEY.upper(), "nested": [{"k": RELAY_KEY}]})
+    [line] = written(stdout)
+    assert line["detail"] == f"signed with {WITHHELD} by mistake"
+    assert line["upper"] == WITHHELD and line["nested"][0]["k"] == WITHHELD
+    assert line["withheld"] == ["detail", "upper", "nested.0.k"]
+
+
+def test_a_line_holding_itself_or_nested_deep_is_still_written(tmp_path, clock, stdout):
+    looped = {"a": 1}
+    looped["self"] = looped
+    deep = cursor = {}
+    for _ in range(200):
+        cursor["d"] = {}
+        cursor = cursor["d"]
+    cursor["token"] = "deep-t0k3n-value"
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log)("relay", "odd", {"looped": looped, "deep": deep})
+    [line] = written(stdout)
+    assert line["looped"]["a"] == 1
+    assert "deep-t0k3n-value" not in stdout.getvalue()
+
+
+def test_a_line_with_nothing_secret_carries_no_withheld_field(tmp_path, clock, stdout):
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log, keys=[bytes.fromhex(RELAY_KEY)])("relay", "pair", {"code": None,
+                                                                      "status": 201})
+    assert "withheld" not in written(stdout)[0]
+
+
+# Never raises, never calls the relay, safe from many threads.
+
+def test_the_log_never_raises():
+    class Broken:
+        def write_as(self, *args, **kwargs):
+            raise RuntimeError("the log failed")
+
+    relay_log(Broken())("relay", "x", {})
+
+
+def test_writing_a_line_calls_nothing_of_the_relay(clock):
+    lines = Lines()
+    relay = relay_fake.Relay(store=None, sliced_files=None, clock=clock,
+                             log=relay_log(lines), secret_keys=relay_fake.SecretKeys(
+                                 current=bytes(32)), settings=relay_fake.RelaySettings())
+    relay.write("relay", "tick", {"swept": 0})
+    assert relay.calls == []
+    assert lines.lines == [{"component": "relay", "event": "tick", "swept": 0}]
+
+
+def test_lines_from_many_threads_at_once_each_reach_the_file_whole(tmp_path, clock, stdout):
+    log = a_log(tmp_path, clock, stdout)
+    write = relay_log(log)
+    begin = threading.Barrier(8)
+
+    def many(t):
+        begin.wait()
+        for n in range(100):
+            write("daemon" if n % 2 else "relay", "line", {"thread": t, "n": n})
+
+    threads = [threading.Thread(target=many, args=(t,)) for t in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    log.flush()
+    [path] = files(tmp_path)
+    lines = file_lines(path)
+    assert sorted((line["thread"], line["n"]) for line in lines) == \
+        [(t, n) for t in range(8) for n in range(100)]
+    assert len(written(stdout)) == 800
+
+
+# The running front server: a daemon's telemetry over HTTP, gathered with every other line.
+
+def test_a_daemons_telemetry_and_the_relays_own_lines_reach_the_log_folder_once(tmp_path,
+                                                                                stdout):
+    import penguin_front.server as server_module
+
+    clock = FakeClock(TELEMETRY_AT)
+    given = example("log-line-telemetry.json")
+    token = "tok-only-this-test-uses-7c1e9a"
+    built, listening, servers, result = [], threading.Event(), [], []
+    real_build = server_module.build
+
+    def keep(*args, **kwargs):
+        app, log = real_build(*args, **kwargs)
+        built.append(app)
+        return app, log
+
+    def ready(server):
+        servers.append(server)
+        listening.set()
+
+    server_module.build = keep
+    try:
+        thread = threading.Thread(target=lambda: result.append(serve(
+            parse_args(["serve", "--port", "0"]),
+            environ=environ(tmp_path, PENGUIN_FRONT_THREADS="2"), stdout=stdout,
+            stderr=io.StringIO(), clock=clock, on_listening=ready,
+            relay_package=relay_fake)))
+        thread.start()
+        assert listening.wait(10)
+    finally:
+        server_module.build = real_build
+    relay = built[0].extensions["penguin_front"]["relay"]
+    # As the real relay does for a report it accepts: one `daemon` line, on the request's
+    # thread; and a line of its own from a thread of its own.
+    relay.on_daemon_request = lambda request: relay.write(
+        "daemon", given["event"], given["fields"])
+    try:
+        with loopback_client(f"http://127.0.0.1:{servers[0].effective_port}") as client:
+            answer = client.post("/printer/daemon/telemetry",
+                                 headers={"Authorization": f"Bearer {token}"},
+                                 json={"reports": [{"event": given["event"]}]})
+        assert answer.status_code == 200
+        own = threading.Thread(target=relay.write,
+                               args=("relay", "tick_swept", {"records": 2}))
+        own.start()
+        own.join()
+    finally:
+        stop_server(servers[0])
+        thread.join(10)
+    assert result == [0]
+    assert token in secret_watch.current.secrets  # a daemon's token is watched
+    printed = written(stdout)
+    daemon_lines = [line for line in printed if line["component"] == "daemon"]
+    assert daemon_lines == [given["line"]]
+    in_files = [line for path in files(tmp_path) for line in file_lines(path)]
+    assert [line for line in in_files if line["component"] == "daemon"] == [given["line"]]
+    assert [line["event"] for line in in_files if line["component"] == "relay"] == \
+        ["tick_swept"]
+    assert {line["event"] for line in in_files} >= {"start", "stop"}
