@@ -74,30 +74,44 @@ signs in a made-up user, "Development User", at once; there is no Onshape and no
 ### 1.2 The walk to take as a user
 
 The real parts of the Popcorn Penguins' robot are in
-[contracts/examples/parts/real/](../contracts/examples/parts/real/). This is the walk batch
-closing-leftovers took with the real Orca, step by step:
+[contracts/examples/parts/real/](../contracts/examples/parts/real/).
+
+**The walk batch closing-leftovers took.** On Sat 11-28 08:53 to 08:54 PT a script drove
+Chromium through this path with the real Orca, once with the panel at 320 px and once at
+680 px; nobody walked it by hand
+([the walk's page](orchestration/phase-2/look/final/README.md),
+[closing-leftovers, decision 11](orchestration/phase-2/records/closing-leftovers.md#decisions-made)).
+To take it as a user:
 
 1. On the Parts step, with "millimetres" chosen, add `elevator-block-bottom-inner.stl` and
    `pulley-v3.stl`; raise the block's quantity to 4.
-2. Press Next to the Settings step and leave it as it is; then the Layout step, where the
-   page has placed the five instances. Drag one, turn one with Shift, select one and lay it
-   on one of the patches its faces show, press Arrange.
+2. Press Next to the Settings step and leave it as it is; press Next to the Layout step,
+   where the page has placed the five instances. Leave them where they are.
 3. Press Next to the Preview step. While the slicing card runs (about 5.5 s with the real
-   Orca), refresh the
-   tab: the page comes back on the Preview step, says the plate was still slicing when you
-   left, and follows the same slice job.
-4. Look at the result: the layer preview of the real sliced file, its layer bar, the colour
-   key and the "?".
+   Orca), refresh the tab: the page comes back on the Preview step, says the plate was still
+   slicing when you left, and follows the same slice job.
+4. Look at the result: the layer preview of the real sliced file (344 layers).
 5. Press Next to the Send step and press "Download the sliced file". The browser saves it;
-   the notification names the instances and the size.
-6. Go back to Parts, raise the pulley to 2, and press the Send step's circle: the page stays
-   and says "Preview first: the plate is not sliced yet." Press the Preview circle: the new
-   pulley is placed clear of the blocks and the plate is sliced again.
-7. In advanced mode, set First layer height to 9 mm and slice: the failure says "The slicer
-   cannot use these print settings together on this printer. This plate changes First layer
-   height from the profile.", with Back to Settings
-   ([final-fixes-slice-contracts, For the owner to look at](orchestration/phase-2/records/final-fixes-slice-contracts.md#for-the-owner-to-look-at)).
-8. Choose the narrowest panel (320 px) and walk it again.
+   the notification reads "Downloaded the sliced file of 5 instances (4.2 MB)."
+6. Go back to Parts and raise the pulley to 2, then press the Send step's circle: the page
+   stays and says "Preview first: the plate is not sliced yet." Press the Preview circle: the
+   new pulley is placed clear of the blocks and the six instances are sliced again.
+7. Press Next to the Send step and download again: "Downloaded the sliced file of 6
+   instances (4.3 MB)."
+
+**Steps this guide adds, which no walk of phase 2 took.** Each was built and tested in its
+own batch, and none was walked against the real servers:
+
+- On the Layout step: drag an instance; turn one with the round handle beside the selection
+  (holding Shift snaps it to 45°); select one and click one of the blue patches its faces
+  show to lay it there; press Arrange
+  ([the wizard's guide, Moving, turning and looking](../wizard/README.md#moving-turning-and-looking)).
+- On the result: drag the layer bar, open the colour key and the "?".
+- In advanced mode, set First layer height to 9 mm and slice: the failure says "The slicer
+  cannot use these print settings together on this printer. This plate changes First layer
+  height from the profile.", with Back to Settings. The real-Orca suite slices this case
+  ([final-fixes-slice-contracts, For the owner to look at](orchestration/phase-2/records/final-fixes-slice-contracts.md#for-the-owner-to-look-at)).
+- Walk it again at another panel width; the script took it at 320 px and 680 px only.
 
 ### 1.3 The pictures of each step beside the mockup
 
@@ -244,7 +258,7 @@ a choice are set out in full in Part 4.
 | The main thread held by the layer preview of the heaviest plate | over 250 ms in two runs of five: 251 ms loading, 340 ms turning ([wizard-7](orchestration/phase-2/records/wizard-7-layer-preview-view.md#targets-missed)) | never over 250 ms | `make -C wizard measure-preview` | A short stall now and then on the heaviest plate |
 | The page's memory at the heaviest plate | 992 to 1,016 MiB over five runs ([wizard-7](orchestration/phase-2/records/wizard-7-layer-preview-view.md#targets-missed)) | under 1,024 MiB | the layer preview alone, not inside the Preview step | Met with 8 to 32 MiB to spare; see [Part 4](#the-layer-previews-memory-at-the-heaviest-plate) |
 | The first layer drawn within 5 s of opening the Preview step | not measured from the step's opening; 0.8 to 1.7 s from the fetch of the sliced file | 5 s | the view alone | Unknown; the time the Preview step spends before the fetch is not in the figure ([final-fixes-wizard, Targets missed 3](orchestration/phase-2/records/final-fixes-wizard.md#targets-missed)) |
-| The layer preview's worst frame rate | 8.6 frames a second on two paths ([wizard-7](orchestration/phase-2/records/wizard-7-layer-preview-view.md#targets-missed)) | 10 typical (met: 15 to 30); no target for the worst | `make -C wizard measure-preview` | A frame or two that lag |
+| The layer preview's worst frame rate | 8.6 frames a second on two paths ([wizard-7](orchestration/phase-2/records/wizard-7-layer-preview-view.md#targets-missed)) | 10 typical (met: 15 to 20 on the three heavy plates, 29.9 on a small one); no target for the worst | `make -C wizard measure-preview` | A frame or two that lag |
 | The full look at rest of the heaviest plate | 6.5 s from opening, 1.1 s after a turn | none set | the same | The finer look arrives after the first layer, which comes in 1.7 s |
 | The look while the view moves | infill shows on the sides of round parts | the full look, at rest | by eye | Only while turning or dragging the layer bar |
 | 30 frames a second with a graphics card, in both 3D views | not measured | 30 | only on the Mac | The owner's part ([1.4](#14-the-owners-part-of-each-of-the-two-trials)) |
@@ -301,7 +315,7 @@ slice service never sends such an answer
 |---|---|---|---|---|
 | The four text settings (notes, extra solid infill layers, the two infill rotation templates) | accept at most one character each ([slice-2](orchestration/phase-2/records/slice-2-settings.md#targets-missed)) | "keep every slicing setting reachable" | the table of settings | Yes, in advanced mode; see [Part 4](#the-four-text-settings-take-one-character) |
 | A value inside a setting's bounds that Orca refuses against another setting | now answered with the slice service's own sentence naming the settings the plate changes, and Back to Settings; only one such refusal of Orca's was measured (a first layer higher than the nozzle is wide) ([final-fixes-slice-contracts](orchestration/phase-2/records/final-fixes-slice-contracts.md#targets-missed)) | "fails at once, not inside Orca" | the real-Orca suite | The failure comes after Orca has started, and does not say which setting Orca refused |
-| A remedy that offers to try again on a failure the contract marks not worth repeating | three remedies (an unreadable profile, an output folder that cannot be written, a request not offered) | "a remedy never proposes an action that cannot help" | by reading | Yes, rarely; see [Part 4](#remedies-that-offer-to-try-again) |
+| A remedy that offers to try again on a failure the contract marks not worth repeating | five remedies (profiles that cannot be read, a sliced file that cannot be saved, a request not offered, a request that names no user, a failure nobody foresaw), checked on `main` | "a remedy never proposes an action that cannot help" | by reading | Yes, rarely; see [Part 4](#remedies-that-offer-to-try-again) |
 | A deploy of the slice container | loses up to 60 s of the slice service's lines from the log bucket ([together-1](orchestration/phase-2/records/together-1-front-slice-seam.md#targets-missed)) | lines lost only at a crash | the joined suite | No; the owner's choice, [Part 4](#the-slice-services-lines-at-a-deploy) |
 | The part store's limit of 1,024 MB | chosen without a measurement; the disk the part store takes is not measured ([slice-1](orchestration/phase-2/records/slice-1-parts-arrive.md#targets-missed)) | measured before phase 3 | none | No, on one machine |
 | The shared set of plates for the placement checks | the height plates sit 0 and 1 mm from the 340 mm figure, not 0.01 mm; the margin plates try the left edge only ([slice-0](orchestration/phase-2/records/slice-0-shared-plates.md#targets-missed)) | each plate 0.01 mm from its rule's figure | the set | No; a check with a fault there would not be caught |
@@ -316,8 +330,16 @@ volume of such a part is empty, and its warning's sentence is not the one the sl
 writes ([closing-leftovers, decision 3](orchestration/phase-2/records/closing-leftovers.md#decisions-made));
 and the example of a progress report
 ([progress-report.json](../contracts/examples/progress-report.json)) names the stage
-"Generating supports" where the contract's table says "Checking and generating supports".
-Neither is read by anything a user meets.
+"Generating supports" where the contract's table says "Checking and generating supports";
+and the example of the table of settings
+([settings-table.json](../contracts/examples/settings-table.json)) differs from the real
+table: it gives the 0.30 mm Standard profile an outer wall speed of 500 mm/s where the real
+table has 120, marks the outer wall speed as varying with the nozzle where the real table
+does not, and uses labels and groups of its own ("Sparse infill" where Orca says "Infill").
+That example is written by hand, and its test holds it to the real table's kinds, forms,
+fields and names only
+([slice-2, Targets missed 3](orchestration/phase-2/records/slice-2-settings.md#targets-missed)).
+None of the three is read by anything a user meets.
 
 ### Tests written after their code
 
@@ -354,7 +376,11 @@ since the two servers are real processes with no fake clock, and one joined test
 - **Not measured:** the layer preview at 150 instances of large parts; several tabs' full
   plates in the browser's storage, and Chrome on the Mac at all; advanced mode's drawing time
   for the 338 settings; a second run of the browser tests in Edge (there is no Edge on the
-  machine); a late part's notification in Chromium (tested in the wizard's fast suite only).
+  machine); a late part's notification in Chromium (tested in the wizard's fast suite only);
+the time to find the faces to lay a part on, in Chromium, for a large part whose faces the
+new step of the oracle test's fix drops (on Node, 0.31 to 0.39 s for a 144,048-triangle
+star prism, against auto-orient's target of 1 s;
+[oracle-offered-faces, Not done](orchestration/phase-2/records/oracle-offered-faces.md#not-done)).
 - **The plate configuration's contract** still holds its form before phase 2 beside the form
   built in phase 2, marked as such
   ([final-fixes-slice-contracts, decision 7](orchestration/phase-2/records/final-fixes-slice-contracts.md#decisions-made)).
@@ -402,8 +428,9 @@ sentences
 
 #### The slice service's failure sentences reworded
 
-Every sentence and remedy the slice service writes was reworded in phase 2, so that none says
-"ask a mentor" or "the print server". The plan had listed this as known future work; the
+The slice service's sentences and remedies in the table below were reworded in phase 2, so
+that none of its sentences still says "ask a mentor" or "the print server"; its other
+sentences were already free of both and are unchanged. The plan had listed this as known future work; the
 wizard shows these sentences to a user unchanged, so phase 2 is the first time a user reads
 them. The rule followed: the slice service is "the slicer", the machine is "the server", no
 sentence names a person to ask, and where nothing on the plate can help, the remedy says what
@@ -446,7 +473,7 @@ The slice service still says "in CAD" where the wizard's guide also allows "your
 #### The joined suite: two steps, more scenarios, the real Orca
 
 - **Built in two steps.** Batch together-1 (Fri 11-27) joined the front server and the slice
-  service over HTTP, before the wizard's steps existed; batch together-2 (Sat 11-28) added the
+  service over HTTP, before the wizard's Preview and Send steps were built; batch together-2 (Sat 11-28) added the
   real wizard in Chromium over them. Each wrote the record of its seam.
 - **More scenarios than the two or three asked for.** Beside the "Done when" and the restart
   rows, the browser half has the owner's three (a slice that fails, with its action; a plate
@@ -623,19 +650,77 @@ change made in advanced mode is off the list, the menu as built shows that value
 entry at its top, chosen; the other options are a line sending the user to advanced mode, or
 the nearest value on the list. None of the pinned Orca's 16 process profiles meets the case;
 it comes from a configuration's own profile (the hand-written example's 35 percent infill) and
-from advanced mode. To see it, choose the hand-written configuration's PETG-CF. The whole
-choice is in
+from advanced mode. To see it on one machine, put the hand-written configuration where the
+front server reads its group's configuration before starting the front server (it serves the
+built-in default when nothing is there), from the repository's root:
+
+```
+mkdir -p /var/tmp/penguin-front/state/config
+cp contracts/examples/configuration-hand-written.json /var/tmp/penguin-front/state/config/dev-group.json
+```
+
+Then choose PETG-CF on the Settings step: the Infill menu shows 35 percent at its top. That
+configuration starts the Parts step in inches; delete the copied file to go back to the
+default. The whole choice is in
 [the wizard's guide](../wizard/README.md#a-quick-change-whose-value-is-not-on-its-menu).
 
 ### The five proposals of the slice service's guide
 
-Five small rules of the slice service's guide are built as proposals nobody has ruled on: a
-part is checked on arrival against the largest printer of the profile catalog; a part
-without a units label is refused rather than read as millimetres; no warning that every side
-is under 5 mm for a part labelled in inches; a plate configuration is at most 1 MB without its
-files; and the hosted memory ceiling starts at 6,000 MB. Each can change without changing
-anything else. They are listed in
-[Proposals nobody has ruled on](../slice/README.md#proposals-nobody-has-ruled-on).
+**What it is.** Five small rules of the slice service's guide are written as proposals: each
+is stated in the guide's body as the design and is what is built until the owner rules on
+it, and each can change without changing anything else
+([Proposals nobody has ruled on](../slice/README.md#proposals-nobody-has-ruled-on)). For
+each, what the code does on `main`, the other way, its cost and what a user sees:
+
+1. **A part is checked on arrival against the largest printer of the profile catalog.** A
+   part arrives before any plate names a printer, so the fit test on arrival uses the
+   largest printer the slice service knows, 340 by 320 by 340 mm today, and runs again
+   against the plate's own printer when a plate names the part
+   ([Check a part when it arrives](../slice/README.md#check-a-part-when-it-arrives)). A part
+   too large for every printer is refused on the Parts step; one too large only for the
+   plate's printer is refused when the plate is sliced. *The other way:* the upload names the
+   group's printer and the part is tested against it on arrival. It needs a new field in the
+   upload, a change to two contracts and to the wizard; a user then learns on the Parts step
+   that a part is too large for the group's printer. *Today the two are the same:* the
+   default configuration and the hand-written example both name the H2S.
+2. **A part that arrives without a units label is refused,** not read as millimetres
+   ([Units](../slice/README.md#units)). The wizard always sends a label (the user's choice
+   on the Parts step), so no user meets the refusal. *The other way:* read a missing label
+   as millimetres. Nothing to build but the rule; a part in inches sent without a label
+   would then be sliced 25.4 times too small, without a word.
+3. **No warning that every side is under 5 mm for a part labelled in inches.** The warning
+   exists to catch a file in inches read as millimetres, and a part labelled in inches
+   cannot be that ([Units](../slice/README.md#units)). *The other way:* warn whatever the
+   label. One rule; a user with a truly tiny part in inches is warned about a mistake they
+   cannot have made.
+4. **A plate configuration without its files is at most 1 MB** (1,048,576 bytes), chosen
+   without a measurement ([The limits](../slice/README.md#the-limits)). No plate of 150
+   instances has been measured against it. Worked out from
+   [the example](../contracts/examples/plate-configuration-phase-2.json), not measured: an
+   instance turned by a rotation takes about 120 bytes, so 150 instances take about 18 KB,
+   and the settings a plate changes add tens of bytes each. *The other way:* a lower or
+   higher figure. One figure, in the slice service and the front server's own check; a user
+   meets the refusal only past it.
+5. **The memory ceiling on the hosted slice service starts at 6,000 MB** of the slice
+   container's 8 GB. 6,000 MB, plus the 502 MB Orca can rise between two readings, plus
+   400 MB for the slice service, is 6,902 MB, under the 8 GB (a calculation, not a
+   measurement; [The limits](../slice/README.md#the-limits)). A plate whose slice passes the
+   ceiling fails with "This plate is too large to slice", and a container that passes 8 GB is
+   stopped by Railway with every slice job in it. On one machine the ceiling is 2,000 MB.
+   *The other way:* a lower ceiling, such as two slices at about 3,000 MB each, so two users
+   slice at once and the largest plates are refused. The figure is one setting of the slice
+   container.
+
+**The recommendation.** Rule on the first four as built: each is cheap to change later, and
+the other ways either need new fields between components (1) or hide a mistake from a user
+(2, 3), while the figure of 4 is far above any plate worked out. Leave the fifth open until
+phase 3 measures the slice container, as its guide says
+([Unmeasured](../slice/README.md#unmeasured)).
+
+**What is not known.** The size of a real heavy plate configuration (4, never measured); how
+much memory a slice takes on the slice container and what Orca does with its processors
+there (5); and whether a group will ever name a printer smaller than the largest in the
+profile catalog (1), which happens only when the catalog gains printers.
 
 ### The slicing card's blank stage line for a moment
 
@@ -669,16 +754,53 @@ been fixed (Part 3).
 
 ### A user in sixty groups whose cookie passes 4 KB
 
-The front server signs a user in with a cookie that carries the identity, every group's id
-and name, and two tokens, encrypted. A user in sixty groups with 80-character names and two
-40-character tokens (made-up figures) gets a cookie of 10,360 bytes, against a browser's limit
-of about 4,096; such a user could not sign in, and the front server writes a line when a
-cookie is large ([front-2](orchestration/phase-2/records/front-2-identity-pages-configuration.md#targets-missed)).
-Phase 2 has one made-up user in one group, so no user meets it before phase 3. The options and
-what depends on them are in
-[the front server's guide, Whether the cookie fits](../front/README.md#whether-the-cookie-fits):
-if a real account's cookie does not fit, the tokens leave the cookie until phase 4 needs them.
-A real account's tokens and group count decide it.
+**What it is.** The front server keeps nothing about a sign-in on the server: the whole
+sign-in is a cookie, encrypted, carrying the user's identity, every group's id and name, and
+the two tokens Onshape issues. A browser silently drops a cookie over about 4,096 bytes, so a
+user whose cookie is larger could never sign in. The front server's guide leaves the size to
+be learned with a real account
+([Whether the cookie fits](../front/README.md#whether-the-cookie-fits)).
+
+**What the code does on `main`.** A user in sixty groups with 80-character names and two
+40-character tokens (made-up figures) gets a cookie of 10,360 bytes; the front server sets it
+anyway and writes a log line for any cookie over 3,800 bytes
+([front-2](orchestration/phase-2/records/front-2-identity-pages-configuration.md#targets-missed)).
+Phase 2 has one made-up user in one group, well under the line, so no user meets it before
+phase 3 signs in through Onshape. Worked out for this guide with the front server's own
+sealing (a script outside the repository, on Sat 11-28): the groups' names take most of the
+room. Without the tokens the same user's cookie is still 10,224 bytes. Under 4,096 bytes fit
+at most 22 groups of 80-character names, 32 of 40-character names, or 42 of 20-character
+names, with tokens of 40 characters; two tokens of 1,000 characters each take about 2,700
+bytes on their own. With the groups' names left out and the same tokens, the sixty-group
+user's cookie is 3,960 bytes.
+
+**The options.**
+
+- **Leave it and measure in phase 3.** Nothing to build now. If real accounts stay within
+  the figures above, nobody is affected.
+- **Take the tokens out of the cookie until phase 4 needs them,** as the front server's guide
+  says. Saves only what the tokens take: 136 bytes with 40-character tokens, about 2,700
+  with tokens of 1,000 characters. A user in many groups with long names still cannot sign
+  in.
+- **Keep only the groups' ids in the cookie** and ask Onshape for the names when a page
+  needs them. The sixty-group user's cookie falls from 10,360 to 3,960 bytes, just under the
+  limit; one more request to Onshape for each page opened, and a page that cannot name the
+  groups while Onshape does not answer.
+- **Split the cookie into several cookies.** Browsers keep many cookies for one address, so
+  a user of any group count can sign in. Every request then carries the whole sign-in, up to
+  about 10 KB for the sixty-group user, against the host's limit on a request's headers.
+- **Keep the group list on the server,** in the state bucket, under the user key. The cookie
+  stays small whatever the groups; the front server gives up "no sessions" for that part, and
+  each request reads the bucket.
+
+**Recommendation.** Leave it and measure in phase 3 with real accounts, as the front server's
+guide says; if a real cookie passes 3,800 bytes, keep only the groups' ids in the cookie,
+since the groups, not the tokens, take the room. That holds to about sixty groups; a user in
+more would need the group list kept on the server.
+
+**What is not known.** How long Onshape's tokens are, how many groups a real user is in and
+how long their names are; and the host's limit on a request's headers, which bounds the
+split cookie.
 
 ### The front server's fast suite at 7 to 10 seconds
 
@@ -700,8 +822,8 @@ The slice service's fast suite takes 18 to 20 s and the wizard's 18 to 21 s, for
 - **Accept 7 to 10 s as "seconds".** Nothing to build. A builder waits that long for each run.
 - **Run it on two workers by default.** 4.6 to 4.8 s, measured at 1,084 tests. The suite already passes so; the cost is
   two processors for each run on a shared machine.
-- **Cut the time of building the application.** Keeping werkzeug's compiled routes between
-  tests would save about 1.2 s for the application and as much for the stand-ins, by
+- **Cut the time of building the application.** Keeping the web framework's prepared routes
+  between tests would save about 1.2 s for the application and as much for the stand-ins, by
   replacing part of the framework's routing under every test with the suite's own code,
   against a private interface of the library that may change at any release.
 - **Build the stand-ins' applications once for each run.** Saves part of the stand-ins'
@@ -724,7 +846,8 @@ starts a drag holds the main thread 0.28 to 0.29 s, three runs on Sat 11-28
 ([wizard-9](orchestration/phase-2/records/wizard-9-back-reload-reports-whole.md#targets-missed)).
 The press draws two frames at rest back to back (the selection, then its patches), of 150 and
 133 ms. Once the drag runs, the view keeps 19 to 20 frames a second against a target of 10. On
-150 spacers the hold is 0.21 to 0.23 s, and on 150 of the largest part under 0.1 s, both met.
+150 spacers the hold is 0.21 to 0.23 s, and on 150 instances of a made-up part of 150,000
+triangles 0.07 to 0.09 s, both met.
 A profile of an earlier run put over 95 % of the main thread's time outside the page's own
 code, most likely in Chromium's drawing
 ([wizard-5b](orchestration/phase-2/records/wizard-5b-layout-step.md#targets-missed)).
@@ -809,26 +932,45 @@ Nothing is lost.
 
 **What it is.** The error report's contract says a remedy never proposes an action that
 cannot help, and each report says whether the same request may succeed if sent again
-unchanged. Three of the slice service's new remedies offer a retry on a failure marked not
-worth repeating: a request the slice service does not offer ("Try again; …"), an output
-folder that cannot be written and profiles that cannot be read ("Slice again …").
+unchanged. Five of the slice service's remedies offer a retry on a failure marked not worth
+repeating. Checked on `main`, in the slice service's table of every failure it can report:
 
-**What the code does on `main`.** The sentences are as in Part 3's table. The reviewer of batch
-final-fixes-slice-contracts found it; the builder declined, since "slice again later" can help
-a user once the server is mended, and left it for the owner
+| The failure | Its remedy | Reworded in phase 2 |
+|---|---|---|
+| The printer's profiles cannot be read | "Slice again later; if it fails again, the server needs fixing." | Yes |
+| The sliced file cannot be saved | "Slice again in a few minutes; if it fails again, the server needs fixing." | Yes |
+| A request the slice service does not offer | "Try again; if it happens again, the server needs fixing." | Yes |
+| A request that names no user | "Try again; if it happens again, the server needs fixing." | No: written so by batch slice-1 |
+| A failure nobody foresaw | "Slice again; if it fails again, the server needs fixing." | Yes |
+
+The last shares its sentence with four failures that are marked worth repeating (the slicer
+stopped by something on the server, and the three where the slicer wrote no output, an
+unreadable one or one without G-code); for those the retry is right. A user meets any of the
+five only through a fault on the server's side: the profiles or the output folder broken, a
+fault in the front server's requests, or a fault in the slice service's own code.
+
+**What the code does on `main`.** The sentences are as above. The reviewer of batch
+final-fixes-slice-contracts found three of them; the builder declined, since "slice again
+later" can help a user once the server is mended, and left it for the owner
 ([final-fixes-slice-contracts, Targets missed](orchestration/phase-2/records/final-fixes-slice-contracts.md#targets-missed)).
+The other two were not named by any review; this guide found them on `main`.
 
 **The options.**
 
-- **Keep the sentences.** A user may slice again and meet the same failure until the server
-  is mended.
-- **Reword the three to say only that the server needs fixing.** Three sentences. The user is
-  not told to retry.
-- **Mark the two failures of the server's folders as worth repeating.** The user is offered a
-  retry the contract then allows; a change to the error codes' table and to the wizard's
-  buttons for them.
+- **Keep the sentences.** Nothing to build. A user may slice again and meet the same failure
+  until the server is mended.
+- **Reword the five to say only that the server needs fixing,** as the remedy of a slicer
+  that is missing already does ("Nothing on the plate can fix this: the server needs fixing
+  before anything can be sliced."). Five sentences in the slice service and the tests that
+  state them; the failure nobody foresaw gets a sentence of its own, apart from the four that
+  keep "Slice again". The user is not told to retry.
+- **Mark the failures where a retry can help as worth repeating,** for example the two of the
+  server's folders and the failure nobody foresaw. The user is offered a retry the contract
+  then allows; a change to the error codes' table, its tests, and the wizard's handling of
+  those codes. The other two still need new words.
 
-**Recommendation.** The second: the cheapest, and it keeps the contract's rule.
+**Recommendation.** The second: five sentences, no change to a contract, and it keeps the
+contract's rule for every code.
 
 **What is not known.** Nothing that bears on it.
 
@@ -886,26 +1028,34 @@ configuration of phase 2 uses those profiles by default.
 Thirty-five batches built phase 2, this guide's among them, from Fri 11-27 15:20 PT to
 Sat 11-28. Each batch was built by one agent on its own branch, test first, and reviewed by
 an agent that did not write it, in up to three review rounds; the builder fixed each round's
-findings. The fixes of a third round merged without a fourth reading. Two batches
-(check-last-fixes-wizard and check-last-fixes-servers, merged Sat 11-28 04:34 and 04:38 PT)
-then looked again at every such fix: each fix was undone by hand to see a test fail, and
-where a fix was missing or untested it was made, test first. Then the components were joined
-(together-1 and together-2), and four reviewers, each reading from its own angle (running it,
-the documents, the code, and completeness against the plan), read the whole of `main` at
-7c91112 on Sat 11-28. Their fifteen blocking findings were fixed by four batches working at
-once, one each for the wizard, the front server, the slice service with the contracts, and
-the documents; batch closing-leftovers then took what those four left to one another, walked
-the whole path by hand with the real Orca, and ran every suite.
+findings. The fixes of a third round merged without a fourth reading.
+
+The components were joined in two steps. Batch together-1 joined the front server and the
+slice service over HTTP and merged Fri 11-27 23:16 PT. Two batches then looked again at every fix that had merged after a third
+round: check-last-fixes-servers (merged Sat 11-28 04:34 PT) and check-last-fixes-wizard
+(merged Sat 11-28 04:38 PT). Each fix was undone by hand to see a test fail, and where a fix
+was missing or untested it was made, test first. Batch together-2 then added the real wizard
+in Chromium and merged Sat 11-28 05:23 PT. Four reviewers, each reading from its own angle
+(running it, the documents, the code, and completeness against the plan), read the whole of
+`main` at 7c91112, the merge of together-2. Their fifteen blocking findings were fixed by four
+batches working at once, one each for the wizard, the front server, the slice service with
+the contracts, and the documents; batch closing-leftovers then took what those four left to
+one another, walked the path as a user with a script driving Chromium and the real Orca, and
+ran every suite.
 
 ```mermaid
 flowchart TB
-  A["Batches, each built and reviewed<br/>up to three rounds"] --> B["Third-round fixes<br/>checked again"]
-  B --> C["Joining: two seam reviews"]
-  C --> D["Final review: four reviewers"]
-  D --> E["Final fixes: four batches"]
-  E --> F["Closing leftovers:<br/>walk and every suite"]
-  F --> G["This guide"]
+  A["Batches, each built and reviewed<br/>up to three rounds"] --> B["Joining, step 1:<br/>front server and slice service"]
+  B --> C["Third-round fixes<br/>checked again"]
+  C --> D["Joining, step 2:<br/>the wizard in Chromium"]
+  D --> E["Final review: four reviewers"]
+  E --> F["Final fixes: four batches"]
+  F --> G["Closing leftovers:<br/>walk and every suite"]
+  G --> H["This guide"]
 ```
+
+The diagram simplifies one point: the wizard's batches 5b to 9 merged after together-1,
+between the first step of the joining and the checks of the third-round fixes.
 
 ### The final review's fifteen blocking findings
 
