@@ -36,10 +36,10 @@ class Bench:
     """One relay app, one daemon, one stand-in printer, and the two fake clocks moved
     together: the relay's wall clock and the daemon's monotonic one."""
 
-    def __init__(self, tmp_path, printer=None, executor=None):
+    def __init__(self, tmp_path, printer=None, executor=None, mono=None):
         self.tmp_path = tmp_path
         self.wall = relay_fakes.FakeClock()
-        self.mono = daemon_fakes.FakeClock()
+        self.mono = mono or daemon_fakes.FakeClock()
         self.caller = relay_fakes.Caller()
         self.sliced_path = self.caller.offer(tmp_path, content=CONTENT)
         self.app = relay_fakes.make_app(self.caller, self.wall)
@@ -259,10 +259,11 @@ def test_a_real_h2s_report_is_recognised_as_our_running_print(tmp_path):
         holder['bambu'].report_after_start = as_the_h2s_reports
         return holder['bambu']
 
+    mono = daemon_fakes.FakeClock()
     link = daemon_printer.PrinterLink('10.0.0.42', '01P00A', 'not-a-real-code',
-                                      printer_factory=factory)
+                                      printer_factory=factory, clock=mono)
     link.connect()
-    b = Bench(tmp_path, printer=link)
+    b = Bench(tmp_path, printer=link, mono=mono)
     b.online()
     b.send()
     b.sync()

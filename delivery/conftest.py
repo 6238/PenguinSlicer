@@ -13,13 +13,21 @@ unbounded sleep in its place.
 Two more layers sit outside every test: the fake clocks count their steps and fail past
 daemon_fakes.CLOCK_STEP_LIMIT (so a spinning loop cannot grow without limit), and
 pytest-timeout ends any test that runs past the limit set in pyproject.toml.
+
+No test waits on the wall clock: tests/wall_clock.py's GUARD, installed here for the whole
+session, fails any test that reaches `time.sleep`, `time.monotonic` or `time.time` from
+printer delivery's code or its tests, and any test that leaves a run loop to sleep on a real
+`threading.Event` (its default sleep); such a test is given daemon_fakes.ThreadClock's event
+instead.
 """
 
 import functools
+import threading
 
 import pytest
 
 from daemon_fakes import SleepBound
+from wall_clock import GUARD
 
 
 def _bounded(function, what):
@@ -31,14 +39,44 @@ def _bounded(function, what):
     return call
 
 
+def _noted_real_wait(wait):
+    """The run loop's default sleep, a timed wait on a real threading.Event: each call is a
+    wait on the wall clock, noted for the guard, and then made."""
+    def sleep(seconds):
+        GUARD.note('the run loop sleeping on a real threading.Event')
+        return wait(seconds)
+    return sleep
+
+
 def _get_sleep(loop):
     return loop.__dict__['_bounded_sleep']
 
 
 def _set_sleep(loop, value):
+    if (getattr(value, '__name__', None) == 'wait'
+            and isinstance(getattr(value, '__self__', None), threading.Event)):
+        value = _noted_real_wait(value)
     if not isinstance(value, SleepBound):
         value = SleepBound(value, 'the run loop')
     loop.__dict__['_bounded_sleep'] = value
+
+
+@pytest.fixture(autouse=True, scope='session')
+def wall_clock_guard():
+    GUARD.install()
+    yield GUARD
+    GUARD.uninstall()
+
+
+@pytest.fixture(autouse=True)
+def no_wall_clock(wall_clock_guard):
+    """Fails the test if it, or printer delivery's code on any thread, reached the wall
+    clock (tests/wall_clock.py). Modules imported since the last test have their real-clock
+    defaults swapped first."""
+    wall_clock_guard.refresh()
+    wall_clock_guard.take()          # what a thread left over from an earlier test did
+    yield
+    wall_clock_guard.check()
 
 
 @pytest.fixture(autouse=True)

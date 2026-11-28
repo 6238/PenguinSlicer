@@ -26,7 +26,7 @@ from penguin_delivery_daemon.relay_client import (
 
 from daemon_fakes import (
     H2S, IDLE, JOB, SUFFIXED, FakeBambuPrinter, FakeClock, FakePrinter, FakeRelay,
-    StepExecutor, running,
+    StepExecutor, ThreadClock, running,
 )
 
 
@@ -650,7 +650,7 @@ class KnownFaultsWithTheRealPrinterReport(RunLoopTestCase):
             return self.bambu
 
         self.printer = pr.PrinterLink('10.0.0.42', '01P00A', '12345678',
-                                      printer_factory=factory)
+                                      printer_factory=factory, clock=self.clock)
         self.printer.connect()
         self.bambu.report = dict(H2S['idle'])
 
@@ -912,28 +912,42 @@ class TestFailureFigures(RunLoopTestCase):
 
 class TestStoppingWithAJobInFlight(RunLoopTestCase):
     """Defect 7: stop() ends the job thread's waits at once, on a real thread, and the
-    file is never started afterwards."""
+    file is never started afterwards.
 
-    def test_stop_ends_a_job_waiting_for_the_printer_promptly_and_never_starts_it(self):
+    The job runs on a real worker thread with the loop's own default sleep, a wait on its
+    stop event; the event and the clock are ThreadClock's, so nothing waits on the wall
+    clock. The order is the test's: the job thread reaches its wait, then stop() arrives,
+    with the fake clock never moved; a wait that stop() did not end would hold the thread
+    until the fake clock's ceiling and fail the test."""
+
+    def run_until_waiting_then_stop(self, printer, *, minutes_waited=0):
         import threading
         from concurrent.futures import ThreadPoolExecutor
-        waiting = threading.Event()
-
-        class Unreachable(FakePrinter):
-            def snapshot(self):
-                waiting.set()
-                return dict(IDLE, state=pr.UNREACHABLE)
-
-        self.printer = Unreachable()
+        clock = ThreadClock()
+        self.printer = printer
         executor = ThreadPoolExecutor(max_workers=1)
-        loop = self.make_paired(executor=executor, sleep=None, clock=__import__('time').monotonic)
+        loop = self.make_paired(executor=executor, sleep=None, clock=clock,
+                                stopping=clock.event())
         self.deliver(loop)
-        self.assertTrue(waiting.wait(10))              # the job thread is in its wait
+        clock.wait_for_waiters(1)                      # the job thread is in its wait
+        for _ in range(minutes_waited):               # time passes in the wait ...
+            clock.advance(60)
+            clock.wait_for_waiters(1)                  # ... and the thread waits again
+        before = clock()
         loop.stop()
         finished = threading.Event()
         threading.Thread(target=lambda: (executor.shutdown(wait=True), finished.set()),
                          daemon=True).start()
-        self.assertTrue(finished.wait(10), 'the job thread did not stop')
+        self.assertTrue(finished.wait(10), 'the job thread did not stop')   # a ceiling
+        self.assertEqual(clock(), before)              # stop() ended it, not the clock
+        return loop
+
+    def test_stop_ends_a_job_waiting_for_the_printer_promptly_and_never_starts_it(self):
+        class Unreachable(FakePrinter):
+            def snapshot(self):
+                return dict(IDLE, state=pr.UNREACHABLE)
+
+        loop = self.run_until_waiting_then_stop(Unreachable(), minutes_waited=1)
         self.assertEqual(self.printer.starts, [])
         self.assertEqual(self.printer.uploads, [])
         self.assertEqual(self.relay.acks, [])          # left for the next run
@@ -944,28 +958,13 @@ class TestStoppingWithAJobInFlight(RunLoopTestCase):
         """Round 3, defect 6: Ctrl-C while the daemon waits for the printer to report the
         file it started, the printer unreachable since the command: on a real thread, the
         job thread ends at once and nothing is sent twice."""
-        import threading
-        import time
-        from concurrent.futures import ThreadPoolExecutor
-        in_start_wait = threading.Event()
-
         class GoneAfterTheStart(FakePrinter):
             def snapshot(self):
                 if self.starts:
-                    in_start_wait.set()
                     return dict(IDLE, state=pr.UNREACHABLE)
                 return super().snapshot()
 
-        self.printer = GoneAfterTheStart()
-        executor = ThreadPoolExecutor(max_workers=1)
-        loop = self.make_paired(executor=executor, sleep=None, clock=time.monotonic)
-        self.deliver(loop)
-        self.assertTrue(in_start_wait.wait(10), 'the job never reached the start wait')
-        loop.stop()
-        finished = threading.Event()
-        threading.Thread(target=lambda: (executor.shutdown(wait=True), finished.set()),
-                         daemon=True).start()
-        self.assertTrue(finished.wait(5), 'the start wait did not end on stop()')
+        loop = self.run_until_waiting_then_stop(GoneAfterTheStart())
         self.assertEqual(self.printer.starts, [SUFFIXED])
         self.assertEqual(self.relay.acks, [])          # left for the next run
         self.assertIsNone(loop.running_job_id)
