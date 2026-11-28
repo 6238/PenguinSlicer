@@ -502,6 +502,7 @@ class TestPlateSlice:
     @pytest.mark.parametrize("code, error_code, message", [
         (-101, "slice.orca_too_close", TOO_CLOSE),
         (-52, "slice.crosses_edge", "A part crosses the edge of the plate."),
+        (-51, "slice.bad_overrides", "The slicer cannot use these print settings together on this printer."),
         (-100, "slice.orca_failed", "The slicer could not slice this plate."),
         (-50, "slice.nothing_on_plate", "No part is fully on the plate."),
         (-6, "slice.orca_failed", "The slicer could not slice this plate."),
@@ -516,10 +517,11 @@ class TestPlateSlice:
         assert "orca says no" in caught.value.details
         assert caught.value.reason == "x"
 
-    def test_code_table_is_the_four_known_codes(self):
+    def test_code_table_is_the_five_known_codes(self):
         assert slicer.ORCA_RETURN_CODES == {
             -101: ("slice.orca_too_close", TOO_CLOSE),
             -52: ("slice.crosses_edge", "A part crosses the edge of the plate."),
+            -51: ("slice.bad_overrides", "The slicer cannot use these print settings together on this printer."),
             -100: ("slice.orca_failed", "The slicer could not slice this plate."),
             -50: ("slice.nothing_on_plate", "No part is fully on the plate."),
         }

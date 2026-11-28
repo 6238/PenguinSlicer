@@ -19,7 +19,8 @@ from penguin_slice.slicer import GCODE_ENTRY, PLATE_JSON_ENTRY, SLICE_INFO_ENTRY
 
 PLATE_CONFIGURATION_DOC = (CONTRACTS / "plate-configuration.md").read_text()
 SLICED_FILE_DOC = (CONTRACTS / "sliced-file.md").read_text()
-PLATE_CONFIGURATION_EXAMPLE = CONTRACTS / "examples" / "plate-configuration.json"
+# The contract's example in the form before phase 2, which the sliced file's example was made from.
+PLATE_CONFIGURATION_EXAMPLE = CONTRACTS / "examples" / "plate-configuration-before-phase-2.json"
 EXAMPLE_PARTS = CONTRACTS / "examples" / "parts"          # the files the example's `stl` names are sent from
 SLICED_FILE_EXAMPLE = CONTRACTS / "examples" / "sliced-file.json"
 
@@ -48,7 +49,7 @@ OLD_OVERRIDES = {"infill": lambda v: ("sparse_infill_density", f"{v}%"), "walls"
 
 
 def phase_2_of_the_example():
-    """examples/plate-configuration.json, the plate of the contract's Example, in its phase 2
+    """examples/plate-configuration-before-phase-2.json, the plate of the contract's earlier example, in its phase 2
     form: each part named by the hash of its file and "mm", with a plate id and a submission,
     and its overrides under Orca's own names."""
     data = json.loads(PLATE_CONFIGURATION_EXAMPLE.read_text())
@@ -141,6 +142,34 @@ class TestPlateConfigurationExample:
         built = phase_2_of_the_example()
         assert example["parts"] == built["parts"] and example["instances"][:3] == built["instances"]
         assert "rotation" in example["instances"][3]
+
+    def test_every_current_plate_configuration_example_is_read_by_the_real_reader(self, tmp_path):
+        """Found by the final review: the contract's main example, in the form before phase 2,
+        was refused by the slice service. Every plate configuration under contracts/examples/
+        (a JSON object with `parts` and `instances`, or a shared plate's `plate_configuration`)
+        is presented as current unless its file is named for the form before phase 2, and the
+        real reader takes each once its parts are uploaded: accepted, or for a shared plate
+        that fails, refused with the code its `expected` names."""
+        parts = example_parts(tmp_path)
+        found = []
+        for path in sorted(CONTRACTS.joinpath("examples").rglob("*.json")):
+            data = json.loads(path.read_text())
+            if isinstance(data, dict) and "plate_configuration" in data:
+                configuration, expected = data["plate_configuration"], data["expected"].get("code")
+            elif isinstance(data, dict) and {"parts", "instances"} <= set(data) and isinstance(data["parts"], dict):
+                configuration, expected = data, None
+            else:
+                continue
+            if "before-phase-2" in path.name:
+                continue
+            found.append(path.relative_to(CONTRACTS).as_posix())
+            try:
+                parts.read(configuration)
+                code = None
+            except service.PlateConfigurationRefused as exc:
+                code = exc.error_code
+            assert code == expected, f"{path.name}: {code}"
+        assert "examples/plate-configuration-phase-2.json" in found and len(found) >= 14, found
 
     def test_example_parts_are_small(self):
         for part in json.loads(PLATE_CONFIGURATION_EXAMPLE.read_text())["parts"].values():

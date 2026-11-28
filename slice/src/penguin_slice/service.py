@@ -121,8 +121,8 @@ PART_NOT_LISTED_MESSAGE = "An instance on the plate names a part this plate conf
 PARTS_MISSING_MESSAGE = "The slicer no longer has {count} of this plate's parts."
 PART_MISSING_MESSAGE = "The slicer no longer has one of this plate's parts."
 PARTS_MISSING_REMEDY = "Add the parts again and slice again."
-OUTPUT_UNWRITABLE_MESSAGE = "The print server could not save the sliced file."
-PROFILE_UNREADABLE_MESSAGE = "The print server's settings for this printer could not be read."
+OUTPUT_UNWRITABLE_MESSAGE = "The slicer could not save the sliced file."
+PROFILE_UNREADABLE_MESSAGE = "The slicer could not read its settings for this printer."
 PLACEMENT_CODES = {"off_plate": "slice.placement_off_plate", "too_tall": "slice.placement_too_tall",
                    "too_close": "slice.placement_too_close"}
 

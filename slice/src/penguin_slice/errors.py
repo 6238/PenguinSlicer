@@ -21,7 +21,11 @@ from .slicer import UNSTARTABLE_MESSAGE, SliceCancelled, SliceError
 BUSY_MESSAGE = "The slicer is busy, try again in a minute."
 # A submission while the slice service stops (contracts/examples/slice-http/stopping.json).
 STOPPING_MESSAGE = "The slicer is restarting."
-SERVER_REMEDY = "Slice again; if it fails again, ask a mentor to check the print server."
+# The remedies of a failure no change to the plate can fix: what the user can do (slice again,
+# later), then that "the server needs fixing", the words of the upload's remedies
+# (service.UPLOAD_REMEDIES). No sentence names a person to ask or the slice service itself.
+SERVER_REMEDY = "Slice again; if it fails again, the server needs fixing."
+SERVER_BROKEN_REMEDY = "Nothing on the plate can fix this: the server needs fixing before anything can be sliced."
 REEXPORT_REMEDY = "Export the part again and send a new slice."
 
 # code -> (stage, retryable, action, remedy). Every code the slice service can produce;
@@ -37,14 +41,13 @@ CODES = {
     "slice.too_many_parts": ("checking", False, None,
                              "Use fewer different parts on this plate and print the rest on a new plate."),
     "slice.unknown_printer": ("checking", False, None,
-                              "Choose a printer from the list, or ask a mentor to add this one."),
+                              "Choose a printer from the list, and slice again."),
     "slice.profiles_not_offered": ("checking", False, "choose_profiles",
                                    "Choose a filament and print settings from the lists and slice again."),
     "slice.bad_overrides": ("checking", False, "choose_profiles",
                             "Change that setting to a value it takes, or back to the profile's, and slice again."),
     "slice.profile_unreadable": ("checking", False, None,
-                                 "Ask a mentor to check the print server's profiles; `make upgrade-orca` with the "
-                                 "pinned version writes them again."),
+                                 "Slice again later; if it fails again, the server needs fixing."),
     "slice.part_missing": ("checking", False, "refresh_parts",
                            "Load the parts again and send a new slice."),
     "slice.bad_units": ("checking", False, None,
@@ -71,12 +74,10 @@ CODES = {
     "slice.stopping": ("queued", True, None,
                        "Your plate will be sliced as soon as the slicer is back."),
     "slice.scratch_unwritable": ("building", True, None,
-                                 "Ask a mentor to check the print server's free disk space and its work folder, "
-                                 "then slice again."),
-    "slice.orca_missing": ("slicing", False, None,
-                           "Ask a mentor to check the print server; slicing is not set up on it."),
-    "slice.orca_unstartable": ("slicing", False, None,
-                               "Ask a mentor to check the print server; the slicer will not start on it."),
+                                 "Slice again in a few minutes; if it fails again, the server needs more free disk "
+                                 "space."),
+    "slice.orca_missing": ("slicing", False, None, SERVER_BROKEN_REMEDY),
+    "slice.orca_unstartable": ("slicing", False, None, SERVER_BROKEN_REMEDY),
     "slice.timeout": ("slicing", True, "lower_quantities",
                       "Try again, or slice fewer instances at once."),
     "slice.cancelled": ("slicing", True, None,
@@ -84,8 +85,8 @@ CODES = {
     "slice.out_of_memory": ("slicing", False, "lower_quantities",
                             "Remove some instances or the largest part and print them on a new plate."),
     "slice.orca_crashed": ("slicing", False, None,
-                           "Try another orientation or other print settings; if it crashes again, ask a mentor "
-                           "to check the part."),
+                           "Try another orientation or other print settings; if it crashes again, check the part "
+                           "in CAD."),
     "slice.orca_killed": ("slicing", True, None, SERVER_REMEDY),
     "slice.orca_too_close": ("slicing", False, "arrange", TOO_CLOSE_REMEDY),
     "slice.crosses_edge": ("slicing", False, "arrange",
@@ -114,8 +115,7 @@ CODES = {
     "slice.left_off_plate": ("slicing", False, "arrange",
                              "Move every instance fully onto the plate, or press Arrange, and slice again."),
     "slice.output_unwritable": ("saving", False, None,
-                                "Ask a mentor to check that the print server can write to its output folder, "
-                                "then slice again."),
+                                "Slice again in a few minutes; if it fails again, the server needs fixing."),
     "slice.output_too_large": ("saving", False, None,
                                "Remove some instances, or move some of them to a new plate, and slice again."),
     "slice.unknown_job": ("fetching", False, None,
@@ -125,8 +125,7 @@ CODES = {
     "slice.file_gone": ("fetching", False, None,
                         "Send the slice again."),
     "slice.bad_request": ("fetching", False, None,
-                          "Ask a mentor to check the program that sent this request; the print server does not "
-                          "offer it."),
+                          "Try again; if it happens again, the server needs fixing."),
     "slice.unexpected": ("slicing", False, None, SERVER_REMEDY),
 }
 

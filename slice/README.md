@@ -1109,8 +1109,9 @@ one exception described under
 | A part arrives without its units, or the request without its user key | That the slicer was not told the units, or whose request it is: faults of the page or of the front server, never of the user | Choose the units and add the part again; or try again |
 | The plate is not acceptable | Which instance is off the plate or too tall, or which two instances are closer than the spacing | Move them, press Arrange, turn supports off, or use a new plate |
 | A profile or setting is not accepted | To choose from the lists. From phase 2 a refused setting is named | Choose again |
+| Orca refuses settings that each passed the table of settings but do not work together or on this printer (a first layer higher than the nozzle is wide, for one) | That the slicer cannot use these print settings together on this printer, naming the settings the plate changes from its profile. Orca's own reason goes to the log only | Put one of those settings back to the profile's value; the wizard offers Back to Settings |
 | The slicer is busy: all three places are taken | "The slicer is busy, try again in a minute." | Slice again; the same plate may succeed unchanged. The page does not try again by itself |
-| The plate needs too much memory | "This plate is too large to slice: the slicer needed more than the 2,000 MB of memory the print server allows." | Fewer instances or a new plate; for a single instance, split or simplify the part |
+| The plate needs too much memory | "This plate is too large to slice: the slicer needed more than the 2,000 MB of memory it may use." | Fewer instances or a new plate; for a single instance, split or simplify the part |
 | The slice ran out of time | "The slicer took too long on this plate." | The same remedies |
 | Orca found two instances' paths would meet | Which two, and that supports are the likely cause when they are on | Spread them out, turn supports off, or use a new plate |
 | A part has a gap with nothing under it | Which instance, and between which heights nothing would be printed. The error report also carries Orca's own sentence | Turn supports on, offered as the single action. With supports already on, the part must be repaired |
@@ -1121,7 +1122,8 @@ one exception described under
 | Orca crashed, or something on the server killed it | That the slicer crashed, or was stopped before it finished | Slice again |
 | Orca finished but its file is missing, damaged or incomplete | That the sliced file is damaged or missing | Slice again |
 | The sliced file is larger than 50 MB | That the sliced file is too large, and how large it may be | Fewer instances or a new plate; for a single instance, split or simplify the part |
-| The server could not write into the slice job's folder (a full disk, for one) | That the print server could not write the slicer's working files | Slice again; if it persists it is for the owner to fix |
+| The server could not write into the slice job's folder (a full disk, for one) | That the slicer could not write its working files | Slice again in a few minutes; if it fails again, the server needs more free disk space |
+| Orca is missing from the server or will not start on it | That the slicer could not be started | Nothing on the plate can fix it: the server needs fixing |
 | An uploaded part cannot be kept (a full disk, for one), or arrives without its size | That the slicer could not keep the part, or was not told how large it is | Add the part again; if it fails again, the server needs fixing (more free disk space, for the first). This arrives on the Parts step |
 | The slice service has a bug | "The slicer failed unexpectedly." The full trace goes to the log | Slice again |
 | The slice job is not known (it expired, or the slice service restarted) | From phase 2: if the slice was waiting or running and was submitted less than two hours ago, nothing, the page submits it again by itself. If it had finished, nothing: the page finds its sliced file through the front server, which keeps it until two hours after the slice ended or two hours after its last print ended, whichever is later. Once the sliced file itself has expired, the page keeps the plate and, on its Preview or Send step, says that the slice has expired | Nothing, or slice again |
@@ -1134,8 +1136,10 @@ the first, and of the second only what
 [What a user sees while the slice service stops](#what-a-user-sees-while-the-slice-service-stops)
 describes.
 
-In these sentences "the print server" is the old word for the slice service. Where a
-remedy is another plate, the sentences say "a new plate", the words of the wizard's
+The sentences call the slice service "the slicer" and the machine it runs on "the server".
+None names a person to ask: where nothing the user can change would help, the remedy says
+what the user can still do (slice again, or later) and then that the server needs fixing.
+Where a remedy is another plate, the sentences say "a new plate", the words of the wizard's
 panel.
 
 Two failures have a known weak spot. A part whose very first layer is empty because the
@@ -1145,8 +1149,6 @@ the slice service can read. That is a known limit and stays as it is: no check i
 such a part and Orca is not patched for it. The one empty first layer the slice service
 explains is a part resting on no face of its own, as described under the placement check
 above, found by the slice service's own measure and never by a reason Orca did not give.
-And the sentences that tell a user to ask someone for help still use the old words
-for people; changing them is known future work.
 
 ### Orca's own sentence in an error report
 
@@ -1437,11 +1439,14 @@ hostile inputs are tried.
 - Orca's own sentence in the error reports of the two failures about a gap with nothing
   under it;
 - "a new plate" in every sentence whose remedy is another plate;
+- plain words in every sentence: none names a role or sends the user to a person, and the
+  slice service is "the slicer";
 - finishing the running slice when asked to stop, ending the waiting ones, answering new
   submissions meanwhile with an answer of its own, and stopping the running slice too on a
   second request to stop;
 - its log lines kept for the front server to collect, each carrying the component's name,
-  the time and the user key;
+  the time and the user key, and its output made of those lines alone, with none of the web
+  server's lines for each request among them;
 - a test of its own part in each row of the architecture's table of what a restart of the
   slice container does.
 
@@ -1588,10 +1593,6 @@ else of the design.
 file, or Orca's own export of it. The size of that work is unknown until the format is
 examined. Until then the slice service stays on 2.4.2 and takes no fixes from newer
 versions.
-
-**The words in the sentences users read.** Some sentences still say whom to ask in the old
-words for people and call the service "the print server". The wizard shows the slice service's sentences as
-they are, so they are mended here. Changing them is a change of its own, with its tests.
 
 **More than one slice container.** The design has one, and one slice service process in
 it. Because slice jobs live in that process's memory, growing beyond one is new design,

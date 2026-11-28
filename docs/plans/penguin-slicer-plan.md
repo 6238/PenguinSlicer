@@ -226,8 +226,9 @@ nothing of PenguinSlicer's internals.
 
 **Words.** No sentence a user sees says "student", "mentor" or "team": PenguinSlicer is
 used by people who are not FRC teams. Where a difference in permissions must be named, the
-word is "administrator". The sentences the slice service and printer delivery write today
-still use the old words; changing them is known future work.
+word is "administrator". The slice service's sentences meet this from phase 2; printer
+delivery's sentences and the text its daemon prints still use the old words, and changing
+them is known future work.
 
 **Progress.** Every job that can take more than a few seconds sends progress reports from
 start to finish: the stage, how far through when that can be known (never invented), the
@@ -680,7 +681,7 @@ Not part of the phases, and in no order.
 
 | Item | Why it waits, or what it needs |
 |---|---|
-| **The words the components write** | The sentences of the slice service's and printer delivery's error reports, the text the daemon prints when it pairs, and names in printer delivery's log and in its interface to its caller still say "student", "mentor" or "team". Changing them is its own change, with its tests. |
+| **The words printer delivery writes** | The sentences of printer delivery's error reports, the text the daemon prints when it pairs, and names in printer delivery's log and in its interface to its caller still say "student", "mentor" or "team". Changing them is its own change, with its tests; it is needed by phase 5, the first time a user sees them. The slice service's sentences were changed in phase 2. |
 | **Taking Orca 2.5.x** | Orca 2.5.x packs the Bambu Lab profiles in a file the script building the profile catalog cannot read yet, so the slice service stays on Orca 2.4.2 until it can; the size of the work is unknown until the format is examined. |
 | **Moving the daemon to Rust or Go**, as one lightweight executable | Checked against the simulated printer, the tests built here and the telemetry protocol. |
 | **Returning to PenguinCAM** | A possible direction, not decided, which the design keeps open ([The repository](#the-repository)). |
