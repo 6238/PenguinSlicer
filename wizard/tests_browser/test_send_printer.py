@@ -90,10 +90,15 @@ def test_the_caret_menu_changes_what_the_button_does_and_never_acts(page, printe
     with w.page.expect_download():
         w.page.click("#btn-do")
     assert sends(printer_server) == []
-    # a click elsewhere closes an open menu
+    # a click elsewhere closes an open menu, and so does Escape with the focus still on the caret
     w.page.click("#btn-do-caret")
     w.page.click("#send-summary")
     assert menu.is_hidden()
+    w.page.click("#btn-do-caret")
+    assert menu.is_visible()
+    w.page.keyboard.press("Escape")
+    assert menu.is_hidden()
+    assert w.page.locator("#btn-do-caret").get_attribute("aria-expanded") == "false"
 
 
 def test_the_caret_menu_by_keyboard(page, printer_server):

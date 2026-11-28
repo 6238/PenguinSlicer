@@ -80,6 +80,10 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     }
   });
   document.addEventListener('click', () => { if (!menu.hidden) setMenu(false); });
+  // Escape with the focus still on the caret (the menu opened by the pointer) closes it too
+  caret.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !menu.hidden) { event.preventDefault(); event.stopPropagation(); setMenu(false); }
+  });
 
   function dl(grid, term, ...content) {
     grid.append(el('dt', null, term));
