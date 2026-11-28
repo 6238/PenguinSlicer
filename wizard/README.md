@@ -8,9 +8,9 @@ step with advanced mode, the Layout step, the Preview step's slicing with every 
 failure and its result with the layer preview, a sliced plate that expires, the Send step
 with Download as its one button, coming back to running work, the page reloading itself for
 a new version and the wizard's reports about itself: phase 2 is built. Of phase 5, the
-printer-status icon with the printer details is built, against a stand-in for the front
-server that answers as the contract says, with the page's following of a print's progress
-underneath it; what waits for later phases is listed in
+printer-status icon with the printer details, pairing and unpairing, and the Send step with
+a printer are built, against a stand-in for the front server that answers as the contract
+says, with the page's following of a print's progress underneath them; what waits for later phases is listed in
 [What is to be built, by phase](#what-is-to-be-built-by-phase).
 This guide is its design: what a user sees and does at
 every step, what the code in the browser must do and how well, and what is still undecided.
@@ -1312,7 +1312,7 @@ estimate".
 
 | The printer | What the step shows |
 |---|---|
-| Busy with another user's plate | A **busy card**: "Shop H2S is busy: printing for Alex Chen.", what it is ("8 instances of Gusset Plate"), how far (percent, layer), the time left and the expected finish. One line: "Send comes back when the printer is free; nothing queues." Send is off and the sliced plate stays ready |
+| Busy with another user's plate | A **busy card**: "Shop H2S is busy: printing for Alex Chen." ("receiving a plate from Alex Chen." while it is on its way, "waiting for a person, printing for Alex Chen." while it waits, as the mockup words them, with what to do at the printer in amber), what it is ("8 instances of Gusset Plate"), how far (percent, layer), the time left and the expected finish, each figure left out while the printer has not reported it. One line: "Send comes back when the printer is free; nothing queues." Send is off and the sliced plate stays ready |
 | Busy with a print nobody sent from PenguinSlicer | The busy card with what the printer itself reports: "Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.", with the percent, layer, time left and expected finish, and no sender or description, since there is none. The same line about nothing queuing |
 | Offline | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", with Download. No guess at the cause |
 | Out of the daemon's reach | An amber message: "Shop H2S does not answer the computer beside it, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download |
@@ -2576,9 +2576,30 @@ contract and its examples say, so that the two meet when they are joined. Built 
   Pictures of the icon and the details beside the mockup's, in its eight printer states and in the
   ten it never drew, at four widths, are kept with the build records; the header with its icon is
   now as tall as the mockup's at every width. Against a front server that has no printer yet (one
-  of phase 2) the icon is hidden, and the page does not ask again. The pairing form, Unpair and
-  Stop following, which the details also hold, come with pairing and with a print that has gone
-  quiet.
+  of phase 2) the icon is hidden, and the page does not ask again. Stop following, which the
+  details also hold, comes with a print that has gone quiet.
+- **Pairing and unpairing**, as [Pairing a printer](#pairing-a-printer) describes them: the
+  pairing form at the bottom of the printer details with no printer paired, each answer in its
+  place, the field and Pair off for the wait printer delivery names after too many wrong codes,
+  and a code whose answer was lost and whose second sending met the wrong-code answer shown as the
+  success when the group now has a printer. A code being typed, and the focus in its field, outlive
+  the page's asking for the printer's status every ten seconds. Unpair this printer asks in a
+  confirmation, is off with its line while a print PenguinSlicer follows is going on, and shows
+  the relay's refusal under it.
+- **The Send step with a printer**, as [The Send step](#the-send-step) and
+  [When Send is not offered](#when-send-is-not-offered) describe it: the printer's name on the
+  card, the plate-clear line above Send to the printer's name with its caret, whose menu offers
+  Download and changes what the button does without acting (by pointer and by keyboard); the busy
+  card, the three amber messages with Download, the line of a printer not heard from yet, and with
+  no printer paired the message whose link Pair a printer opens the printer details on the field,
+  Download alone and nothing naming a printer. A send refused is shown in printer delivery's
+  sentences above what the printer's status then shows, and the page never sends again by itself;
+  a send whose answer was lost and whose second sending met the answer that a print is already on
+  its way follows that print when it is the same sliced plate. Until the print card is built, an
+  accepted send leaves the button off, following the plate's stage. Pictures of the step beside
+  the mockup's in its five printer states, and of the screens the mockup never drew (the form,
+  Unpair, a refused send), at four widths, are kept with
+  [the build record](../docs/orchestration/printer/records/wizard-p2-pairing-send.md).
 - **Following a print**: the page follows a print's progress as it follows a slice's, and takes the
   first report after a restart of the front server as the current one, since the server may then
   number its reports from lower than the page saw. When the front server says the page asks about

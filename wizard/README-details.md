@@ -21,11 +21,14 @@ worker's reading of a part and its picture ([The geometry, in a worker](#the-geo
 [The Send step](#the-send-step) in its phase 2 form; [When a user comes back](#when-a-user-comes-back)
 but for the printer's row; and [Reloading for a new version](#reloading-for-a-new-version):
 every item of phase 2 in [By phase](#by-phase) but item 19, which needs a second release. Of
-phase 5, items 1 to 3 are built: the fake front servers' printer requests, following a delivery
+phase 5, items 1 to 5 are built: the fake front servers' printer requests, following a delivery
 job ([Progress streams](#progress-streams), the exception for the printer's polling in
 [Retrying](#retrying)) and [The printer-status icon](#the-printer-status-icon) with the printer
 details, each as its "As built" paragraph under [The printer, from phase 5](#the-printer-from-phase-5)
-says.
+says; [Pairing a printer](#pairing-a-printer) with unpairing, as its "As built" paragraph says; and
+[The Send step](#the-send-step) with a printer, with [When Send is not offered](#when-send-is-not-offered)
+and the answers to Send of [After Send](#after-send), as "As built, phase 5" under The Send step
+says (the print card, Cancel sending and the rest of After Send are item 6).
 Everything else here is the design to build in later phases: every screen, state and message of the guide, in
 the builder's terms, with the names the guide leaves out (requests, fields, error codes,
 constants, stored records, tests), the figures, the tests each part needs, and an order in
@@ -170,7 +173,7 @@ retrying and of a part's picture (`PANEL_MIN_PX` to `PANEL_LINE_PASSING_S`, `ROW
 streams (`STREAM_REOPEN_FAIL_S`, `STREAM_SILENT_S`, `POLL_S`) and of submitting a plate
 (`MAX_PLATE_CONFIGURATION_BYTES`, `PART_MISSING_TRIES`, `SLICED_FILE_KEEP_S`,
 `RECONNECTED_LINE_S`), of reloading (`RELOAD_IDLE_S`) and of the printer (`PRINTER_POLL_S`,
-`DETAILS_OPEN_MS`, `DETAILS_CLOSE_MS`, `LAST_PRINT_NOTE_H`) are in `wizard/src/page-constants.js`; `MAX_PART_BYTES`, `MAX_PART_TRIANGLES`, `MAX_PARTS` and
+`DETAILS_OPEN_MS`, `DETAILS_CLOSE_MS`, `LAST_PRINT_NOTE_H`, `PAIRING_RATE_LIMIT_FALLBACK_S`) are in `wizard/src/page-constants.js`; `MAX_PART_BYTES`, `MAX_PART_TRIANGLES`, `MAX_PARTS` and
 `MAX_INSTANCES` in `wizard/src/geometry/constants.js`; `PLATE_UNUSED_H` is in `wizard/src/storage.js`, `REPORTS_PER_MIN`
 in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and the geometry's in
 `wizard/src/geometry/constants.js` and, for the picture, `wizard/src/geometry/picture.js`.
@@ -199,6 +202,7 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `PLATE_UNUSED_H` | 12 | A stored plate no tab holds, unused this long, is dropped; a new tab takes up only a plate used more recently | The guide |
 | `SLICED_FILE_KEEP_S` | 7,200 | Two hours: the page's rule for telling the two "unknown" rows of a returning page apart | The guide |
 | `LAST_PRINT_NOTE_H` | 12 | The last-print note and "Last print finished…" go | [decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7) |
+| `PAIRING_RATE_LIMIT_FALLBACK_S` | 60 | The pairing form, or Send, off after a `429` `delivery.rate_limited` whose `Retry-After` is missing or cannot be read: the longest the contract names (1 to 60) | This file |
 | `STALE_S`, `OFFLINE_S` | 40, 120 | A print gone quiet; a printer Offline. The page shows what `GET /api/printer` and the delivery job's reports say (`stale`, `offline`) and does not time these itself | Printer delivery's figures |
 | `MAX_PART_BYTES`, `MAX_PART_TRIANGLES` | 7,500,084, 150,000 | One part | [The plate configuration's limits](../contracts/plate-configuration.md#limits) |
 | `MAX_PARTS`, `MAX_INSTANCES` | 25, 150 | Different parts, and instances, on one plate | The same |
@@ -590,6 +594,10 @@ answer counts as the front server's answer (the panel line goes and every waitin
 again, as for any answer), and the same request is made again after the `Retry-After`, or after one
 second (`RATE_LIMITED_FALLBACK_S`, *proposed*) when the header is missing or cannot be read; its
 caller's `signal` ends the wait at once. Tested in `tests/printer-following.test.js`.
+For those shown, a refusal whose answer has a `Retry-After` carries its seconds to the caller
+(`retryAfterS`), which keeps the pairing form or Send off that long; and a caller that must know
+whether its request was sent again after a lost answer (a pairing, a send) passes `onAttempt`,
+told before each attempt (both tested in `tests/api.test.js`).
 `slice.stopping` is resubmitted by its own rule
 ([While the slice service is stopping](#while-the-slice-service-is-stopping)). The page's
 reports about itself are never retried, and a progress stream is reopened, not retried.
@@ -2529,6 +2537,80 @@ the summary is held doing nothing (one summary, one save, one notification) and 
 until the summary is in, and a refused
 Download's message gone once a changed plate is sliced.
 
+**As built, phase 5** (items 4 and 5 of [phase 5](#phase-5-the-real-printer)).
+`wizard/src/sending.js` works out the printer's part of the step and sends; `send-step.js` draws it.
+With no printer the page can show (`printerStatus` null or `offered` false, or its `printer` null)
+the step is exactly phase 2's above, and Download is phase 2's in every state.
+
+- **`sendView(printerStatus, {now, group, filament, offsetMin})`** gives `kind`: `none` (phase 2's
+  step), `unpaired`, `ready` (`free` and `failed`: the plate-clear line, the mockup's `.clear-plate`,
+  "Check that the plate is clear" in bold, then " and PETG is loaded. Send starts the print at once.",
+  the filament the stored plate's), `waiting` (`not_heard_from`: the line, a `p.hint`), `offline`,
+  `unreachable`, `not_understood` (the amber messages, each with the action Download the sliced
+  file), `busy` (a `current` that is not the user's, whatever the `state`: the print's rows win),
+  `mine` (`current.sender.you`: the button off and following the stage, "Sending…" for `sending`
+  and `starting`, "Heating…", "Waiting for a person…", else "Printing…") and `held` (a print's state
+  with no `current`, which the contract never sends: Send off, nothing shown). The offline minutes
+  count on from the answer as the details' do, and say "at least" with `silent_at_least` true.
+- **The busy card** is the mockup's `.busy-card`: its title "Shop H2S is busy: printing for Alex
+  Chen.", "receiving a plate from Alex Chen." for `sending` and `starting`, "waiting for a person,
+  printing for Alex Chen." for `waiting_for_person` (the mockup's words), or for a print started at
+  the printer "printing something that was started at the printer, not from PenguinSlicer."; the
+  `description` (none at the printer); the cells percent done, layer of total, time left and
+  expected finish (counted as the details count it), each left out while its figure is `null`;
+  `waiting_label` and `at_the_printer` in amber, joined as the details join them; then "Send comes
+  back when the printer is free; nothing queues."
+- **No printer paired:** the amber message, its `.todo` holding "Anyone in 6238 (Popcorn Penguins)
+  can pair one: …", the link Pair a printer (a `.linkish` button, `printerIcon.openPairing()`:
+  the details opened, pinned and the field focused) and "Meanwhile, download the file and print it
+  from Orca Slicer or Bambu Studio."; no action button in the message, since the footer's button,
+  right under it, is Download the sliced file with no caret. The group's name is the current
+  group's from `GET /api/me`, "your group" when none is known (`groupName` in `pairing.js`).
+- **The button** (`model().button`): with a printer paired, "Send to Shop H2S" and the mockup's
+  `#btn-do-caret` and `#do-menu` (built by `send-step.js` and put in `#final-action` only then,
+  so that phase 2's step has no caret), its items "Send to Shop H2S" and "Download the sliced
+  file". Choosing an item changes `action` and the button's words, never acts, and puts the focus
+  on the button. By keyboard, Enter or Space on the caret opens the menu on its first item, the
+  arrow keys move round it, Escape closes it with the focus back on the caret; a click elsewhere,
+  or Escape with the focus still on the caret, closes it. Send is off unless the view is `ready`,
+  while a send waits for its answer (`aria-busy`), during a rate limit's wait and from a send's
+  `202` until the printer's status next answers ("Sending…"); Download chosen from the menu is on
+  whenever the plate is sliced. The panel turns `#btn-do` on with the sliced plate at each change of
+  the store; the step puts its own state back after it.
+- **Send** (`sending.send()`) is `POST /api/printer/deliveries` with `{"slice"}`, with
+  `onAttempt` counting its attempts. `202`: `sent` is kept, the button says "Sending…", and the
+  status is asked at once (`printerStatus.refresh()`), after whose answer the view decides; a
+  `202` arriving once the plate is no longer this sliced plate keeps nothing. `409`
+  `delivery.job_in_flight` to a send made more than once (its first answer lost) asks
+  `GET /api/printer/mine` and takes `live` as the `202` when its `slice` is this one. `404`
+  `front.slice_unknown` and `410` `front.sliced_file_expired` are `slicing.expire(report, slice)`:
+  the expired message, in the refusal's sentences, with Slice again, in place of Send. Every other
+  `409` of a `delivery.*` code (the table's nine and any the page does not know) is the refusal,
+  a warn message in printer delivery's sentences at the top of `#send-printer`, above what the
+  printer's status shows; it goes when the user presses Send again, when the plate is no longer
+  this sliced plate, when the current group changes, and once a status answer shows the printer
+  able to take a plate (`ready`) after one that showed it unable, so that it never vanishes under
+  the busy card it explains. `429` `delivery.rate_limited` is a red message in `#send-errors`, Send
+  off for its `Retry-After` (`retryAfterS`, or `PAIRING_RATE_LIMIT_FALLBACK_S`), then both gone.
+  `front.sliced_file_not_ready` and any other code are a red message in `#send-errors`, the button
+  kept. After every refusal the status is asked at once; nothing is sent again by itself.
+- The printer's part of the step is drawn afresh only when what it says changes, so that no button
+  is replaced under the pointer at each answer of `GET /api/printer`.
+
+Tests: `tests/sending.test.js` (every `kind` of `sendView` from the example files, the busy card's
+title in each case and its cells, the button and its menu, Send and each answer: `202`, a second
+press, the nine refusals each asking the status at once and never sent again, the refusal that
+stands beside the busy card and the one that goes once the printer can take a plate, the repeat
+after a lost answer both ways, the slice unknown and expired, a fault of the page, the rate
+limit's wait on the fake clock, a late `202`) and `tests_browser/test_send_printer.py` in Chromium
+(the card's printer row, the plate-clear line, the split button, the menu by pointer and by
+keyboard, Send's request and the button following the user's plate, the busy cards, the three amber
+messages each downloading, the line, no printer paired naming none, a refusal above the busy card,
+expired in place of Send, the rate limit's wait, and no sideways scroll at 320, 480, 520 and 680
+px). `make -C wizard look-pairing-send` writes the step beside the mockup's in its five printer
+states and the caret's menu, and the screens the mockup never drew, at the four widths, into
+`docs/orchestration/printer/look/wizard-p2-pairing-send/`.
+
 ### After Send
 
 Send is `POST /api/printer/deliveries` with `{"slice": "<id>"}` and nothing else: the front server
@@ -2587,7 +2669,7 @@ news and the press, is shown with printer delivery's sentence in the same place.
 
 | The printer (`state`, `current`) | What the step shows | Mockup |
 |---|---|---|
-| Busy with another user's plate (`current.from_penguinslicer` true, not the user's) | A **busy card**: "Shop H2S is busy: printing for Alex Chen.", what it is (`description`, "8 instances of Gusset Plate"), percent, layer, time left and expected finish; the line "Send comes back when the printer is free; nothing queues."; Send off; the sliced plate stays ready | [decision 41](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
+| Busy with another user's plate (`current.from_penguinslicer` true, not the user's) | A **busy card**: "Shop H2S is busy: printing for Alex Chen." ("receiving a plate from" while `sending` or `starting`, "waiting for a person, printing for" while `waiting_for_person`, the mockup's words), what it is (`description`, "8 instances of Gusset Plate"), percent, layer, time left and expected finish; the line "Send comes back when the printer is free; nothing queues."; Send off; the sliced plate stays ready | [decision 41](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
 | Busy with a print nobody sent from PenguinSlicer (`from_penguinslicer` false) | The busy card: "Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.", with percent, layer, time left and expected finish, no sender or description; the same line | None: designed in the guide |
 | `offline`, no print followed | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", the minutes from `silent_for_s`, with Download. No guess at the cause | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
 | `unreachable`, no print followed | An amber message: "Shop H2S does not answer the computer beside it, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
@@ -2698,8 +2780,11 @@ tables of codes and checks the shared table's statuses and `retryable` against t
 
 **As built, the printer's status.** `createPrinterStatus` in `wizard/src/printer.js` asks
 `GET /api/printer` once the page has opened (`main.js`), `PRINTER_POLL_S` after each answer, and at
-once on `refresh()` (for the later items: after a pairing, an unpairing, a send, a refusal of a
-send and a followed delivery job's end), never two at a time; a change of the current group
+once on `refresh()` (after a pairing, an unpairing, a send and a refusal of a send, and for item 6
+a followed delivery job's end), never two at a time; `refresh()` resolves with `printerStatus`
+once the answer asked for is shown (one asked after any ask under way), so that a pairing whose
+answer was lost decides from it, and `show(printer)` puts the printer of a pairing's or an
+unpairing's answer on the icon at once; a change of the current group
 forgets the printer shown and asks at once. It keeps `printerStatus` in the store:
 `{offered, printer, answeredAt}`. `404` `front.no_such_request` (a front server of phase 2) is
 `offered` false: the icon is hidden and the page does not ask again, since the front server's next
@@ -2818,9 +2903,10 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   group at once; an answer that arrives for the group asked about after the group has changed is
   never shown.
 
-Not built yet, with the items that bring them: the pairing form and Unpair this printer (item 4),
-Stop following (item 7), and the last-print line going at the user's own next send (items 6 and 8;
-it goes at 12 hours now). Tests: `tests/printer-status.test.js` (the asking, every `state`'s icon,
+The pairing form and Unpair this printer (item 4) are built, as
+[Pairing a printer](#pairing-a-printer) says. Not built yet, with the items that bring them: Stop
+following (item 7), and the last-print line going at the user's own next send (items 6 and 8; it
+goes at 12 hours now). Tests: `tests/printer-status.test.js` (the asking, every `state`'s icon,
 every example's details and the lines under them, on the fake clock with times read in UTC) and
 `tests_browser/test_printer_icon.py` in Chromium (every state drawn, the details of each example,
 150 and 300 ms on the page's fake clock, a touch pointer's rest opening nothing, pinning and each
@@ -2870,6 +2956,53 @@ the requirement as printer delivery's guide does.
 Tests: each answer of the table; the field accepts "b6mq dn77" and "B6MQ-DN77"; a lost answer
 followed by a wrong-code answer shows the success when the printer is paired; Unpair asks, is off
 during a followed print with its line, and leaves No printer.
+
+**As built.** `wizard/src/pairing.js` (`createPairing`) makes the requests and keeps what the form
+and the link show; `panel/printer-icon.js` draws them below the details' rows, the form with no
+printer paired and Unpair this printer with any other state, both built once and kept (the rows
+above them are drawn afresh in a `.pp-main` that adds nothing to the layout), so that a code being
+typed, and the focus in its field, outlive each answer of `GET /api/printer`. Settled while
+building (each *proposed*):
+
+- **The form** (designed here: the mockup never drew it) is the label "Pairing code", then the
+  field (`#pp-code`, no autocomplete, capitals offered on a touch keyboard) and Pair (a small blue
+  button) on one line, then a red line under them (`.pp-error`, `role="alert"`, the field's
+  `aria-describedby`). It stands under the details' line "PenguinSlicer needs to be paired with a
+  printer. How to pair a printer", which keeps the mockup's link where item 3 put it. Pair is off
+  while the field holds no letter or digit; Enter in the field is Pair. The code is sent as typed,
+  trimmed, since the front server and the relay read it as printer delivery does.
+- **Each answer:** `201` puts the answer's printer on the icon at once (`printerStatus.show`),
+  notifies "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it." and asks
+  the status at once (`refresh`); the form goes with the `no_printer` state, its field emptied. A
+  refusal is its `message` and `remedy` as one line under the field; typing takes it away, except
+  a rate limit's. `409` `delivery.already_paired` also asks the status. `429`
+  `delivery.rate_limited` turns the field and Pair off for its `Retry-After` (`retryAfterS`, from
+  the module that makes every request, or `PAIRING_RATE_LIMIT_FALLBACK_S`), then takes the line
+  away. While Pair waits for its answer it is off and busy and the field keeps its focus and text.
+- **The recovery after a lost answer:** the module that makes every request sends a pairing again
+  when its answer is lost (`onAttempt` counts the attempts); a `404`
+  `delivery.pairing_code_unknown` to a pairing sent more than once waits for the next answer of
+  `GET /api/printer` (`refresh()`, which resolves with it) and shows the success when its `state`
+  is not `no_printer`, else the wrong-code line.
+- **Unpair this printer** is a `.linkish` button under a hairline at the bottom of the details. It
+  asks in the panel's confirmation ("Unpair Shop H2S? Nobody in 6238 (Popcorn Penguins) can send to
+  it until it is paired again.", Keep and Unpair); a click in the confirmation does not close the
+  details, and Escape in it keeps. `200` puts the answer's printer (No printer) on the icon at once
+  and asks the status. It is off while `current.from_penguinslicer` is true, with the line "Shop
+  H2S is printing; unpair it when the print has ended." (a print started at the printer does not
+  hold it); a refusal (`delivery.unpair_while_printing`, which also asks the status, a rate limit,
+  any other) is its line under the link, in red, the link off, until the details close.
+- A change of the current group takes away the form's line and an unpairing's refusal; a rate
+  limit's wait, the user's own, stays.
+
+Tests: `tests/pairing.test.js` (each answer, the code as typed, the busy form, the recovery after a
+lost answer both ways and a resend answered `201`, the rate limit's wait on the fake clock with and
+without a `Retry-After`, the group's name, Unpair's answers and when it is off, a change of group)
+and `tests_browser/test_pairing.py` in Chromium (the form at each width, pairing in small letters
+and in capitals, a wrong code with the focus kept, already paired, the rate limit's wait, a code
+and its focus outliving a status answer, the Send step's link opening the details on the field,
+Unpair's confirmation with Keep and Escape, Unpair confirmed, off during a followed print, and its
+refusal).
 
 ## When a user comes back
 
@@ -3857,9 +3990,12 @@ its tests and, where it draws something, its pictures beside the mockup's at eac
    hold of items 4 and 7.
 4. **Pairing and unpairing**: the form in the details, each answer, the recovery after a lost
    answer, Unpair with its confirmation and its refusal ([Pairing a printer](#pairing-a-printer)).
+   Built ([Pairing a printer](#pairing-a-printer), "As built").
 5. **The Send step with a printer**: the plate-clear line, Send with its caret and Download, every
    state of When Send is not offered and every refusal ([The Send step](#the-send-step),
-   [When Send is not offered](#when-send-is-not-offered)).
+   [When Send is not offered](#when-send-is-not-offered)). Built ([The Send step](#the-send-step),
+   "As built, phase 5"); until item 6, an accepted send shows no print card, only the button off
+   following the plate's stage.
 6. **After Send**: the print card on its track, Cancel sending and its refusals, waiting for a
    person, failed and finished, Send again while the sliced file is kept ([After Send](#after-send)).
 7. **A print that has gone quiet** and Stop following ([A print that has gone quiet](#a-print-that-has-gone-quiet)).
