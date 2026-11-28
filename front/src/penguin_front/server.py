@@ -17,7 +17,7 @@ from waitress.channel import HTTPChannel
 from waitress.task import ErrorTask
 from waitress.utilities import RequestEntityTooLarge
 
-from . import parts, slices
+from . import configuration, parts, slices
 from .app import EXTENSION, VERSION_HEADER, create_app
 from .errors import error_report
 from .parts import MAX_PART_BYTES
@@ -30,8 +30,10 @@ from .settings import Settings, SettingError
 from .version import version_at
 
 #: The largest body the web server reads for any request, before the front server's code
-#: sees it: the largest any request may hold, a part (`parts.MAX_PART_BYTES`), so every
-#: request's own limit is still met by its own refusal. Waitress refuses a body of this
+#: sees it: the largest any request may hold, a part (`parts.MAX_PART_BYTES`). A body this
+#: large or larger is answered by `large_body_refusal` with the refusal the request's own
+#: check gives a body over its limit (a part's, a plate configuration's, a configuration's,
+#: and `front.bad_request` for the rest, a report's own). Waitress refuses a body of this
 #: many bytes or more, so the setting is one more.
 MAX_BODY_BYTES = MAX_PART_BYTES
 #: The most connections the web server holds open at once (*proposed*): four times the
@@ -42,8 +44,9 @@ MAX_BODY_BYTES = MAX_PART_BYTES
 CONNECTION_LIMIT = 400
 
 #: The longest a stop waits for the sliced files being stored to be stored (*proposed*), or
-#: the stop's own bound (`PENGUIN_FRONT_STOP_S`) when that is shorter: a 50 MB file takes
-#: under a second from a slice service on the same machine or the same private network.
+#: the stop's own bound (`PENGUIN_FRONT_STOP_S`) when that is shorter. Measured on one
+#: machine (together/tests/test_limits.py, 52,428,800 bytes): the stand-in's slice, the
+#: storing and the download back took 0.89 s together.
 FINISH_STORING_S = 10
 
 
@@ -184,6 +187,8 @@ def large_body_refusal(method, path, length):
     if (method, path) == ("POST", "/api/slices"):
         return 413, slices.over_size(f"plate configuration Content-Length {length:,} bytes, "
                                      f"cap {slices.MAX_PLATE_CONFIGURATION_BYTES:,}")
+    if (method, path) == ("PUT", "/api/configuration"):
+        return 422, configuration.over_size(length)
     return 400, error_report("front.bad_request",
                              f"a body of {length:,} bytes or more, over the "
                              f"{MAX_BODY_BYTES:,} any request may hold; it was not read")

@@ -155,6 +155,8 @@ def _report(kind):
                          f"more than {REPORTS_PER_PAGE_PER_MINUTE} reports from page "
                          f"{fields['page']} in a minute")
     if ctx["reports_of_user"].take(identity.user_id) is not None:
+        # Refused for the user's limit: the page's use just counted is given back.
+        ctx["reports"].give_back((identity.user_id, fields["page"]))
         raise FrontError("front.too_many_reports",
                          f"more than {REPORTS_PER_USER_PER_MINUTE} reports from one user in a "
                          "minute")

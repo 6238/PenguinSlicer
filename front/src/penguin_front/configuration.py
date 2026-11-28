@@ -27,7 +27,7 @@ from pathlib import Path
 from .answers import json_body
 from .buckets import BucketUnavailable, ConditionFailed, NotFound
 from .context import context
-from .errors import FrontError
+from .errors import FrontError, error_report
 from .identity import acts_for_group, current_group, signed_in
 from .records import FORMATS, record_bytes
 
@@ -114,10 +114,8 @@ def write_configuration():
     else:
         data, broken = None, NOT_AN_OBJECT
     if broken is not None:
-        raise FrontError("front.configuration_invalid",
-                         f"rule {broken.rule}, at {broken.path or 'the document'}: "
-                         f"{broken.why}",
-                         message=f"The configuration was not saved, because {broken.why}.")
+        raise FrontError("front.configuration_invalid", _broken_detail(broken),
+                         message=_broken_message(broken))
     ctx = context()
     bucket, name = ctx["state_bucket"], _name(group)
     try:
@@ -201,6 +199,23 @@ class Broken:
 
 TOO_LARGE = Broken(1, "", f"it is larger than {MAX_CONFIGURATION_BYTES // 1024} KB")
 NOT_AN_OBJECT = Broken(1, "", "it is not a JSON object")
+
+
+def _broken_detail(broken):
+    return f"rule {broken.rule}, at {broken.path or 'the document'}: {broken.why}"
+
+
+def _broken_message(broken):
+    return f"The configuration was not saved, because {broken.why}."
+
+
+def over_size(length):
+    """The refusal of a write whose body of `length` bytes the web server would not read
+    (server.large_body_refusal): the report a configuration over the limit is refused with,
+    since no body that large holds one under it but by padding."""
+    return error_report("front.configuration_invalid",
+                        f"{_broken_detail(TOO_LARGE)} (a body of {length:,} bytes, not read)",
+                        message=_broken_message(TOO_LARGE))
 
 
 def parse(raw):

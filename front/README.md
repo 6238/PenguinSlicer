@@ -924,8 +924,10 @@ ended while the front server was down is stored a moment after it comes back.
 uploads and downloads in progress finish, closes its progress streams and, from phase
 5, answers the held syncs, so that pages and daemons reconnect to its replacement; and
 it writes the log lines it has gathered to the log bucket. A sliced file it is storing at
-that moment is let finish first, for up to ten seconds (a 50 MB file takes about a second
-from a slice service close by). Should the stop cut a storing short anyway, or the process
+that moment is let finish first, for up to ten seconds (measured on one machine, a slice
+of a 50 MB file by the stand-in for Orca, its storing and its download back together took
+under nine tenths of a second; a slice service on the same private network adds the
+network's time). Should the stop cut a storing short anyway, or the process
 be killed outright, the part already written is kept in a hidden file that no listing
 shows; the front server removes every such leftover ten minutes after it was last
 written, at its next start or at the regular sweep within ten minutes after that, so no

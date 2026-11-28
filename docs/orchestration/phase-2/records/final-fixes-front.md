@@ -100,6 +100,37 @@ is number 14.
     `front.sliced_file_too_large`, which is the check that would have caught the two sides
     differing.
 
+## The second review's findings
+
+A reviewer who did not write the batch looked at the pull request; each finding was checked
+against the code first.
+
+1. **A report the user's limit refuses is still counted against its page** (blocking):
+   fixed. Reproduced by a test (a user at thirty, six refused reports on a new page, then
+   the thirty leave the window: the page's six were spent). The report's handler now gives
+   back the page's use when the user's limit refuses (`RateLimit.give_back`), so the
+   sentences "a refused report is not counted" in `reports.py` and the details file are
+   true; the details file now says so of both limits.
+2. **The body bound does not give `PUT /api/configuration` its own refusal** (blocking):
+   fixed in the code, not in the words. A configuration body of 7,500,085 bytes or more is
+   now answered `422` `front.configuration_invalid`, with rule 1's "larger than 256 KB",
+   the same report as one read and refused but for its detail; the test compares the two.
+   The comment on `MAX_BODY_BYTES` and the details file's row name every request's answer.
+3. **The bucket test cannot see the hidden-folder rule** (minor): fixed. The planted file
+   is as old as the one removed; with the folder filter deleted by hand the test now fails.
+4. **The contract's row Unknown** (minor): left to the contracts' fixer, outside this
+   batch's folders. [The wizard's contract](../../../../contracts/wizard-front-server.md),
+   table of asking, row `Unknown`, says unknown means neither the slice service nor the
+   state bucket knows the slice job; it should add "or the front server holds a `lost`
+   record of it (a done slice job whose sliced file was gone before it was stored), while
+   the slice service may still know it".
+5. **The storing time is not measured** (minor): fixed. Timed in
+   `together/tests/test_limits.py`: the 52,428,800-byte file's stand-in slice, storing and
+   download back took 0.89 s together on this machine; the guide, the details file and the
+   comment on `FINISH_STORING_S` now give that figure, not "about a second".
+6. **A chunked body's framing counts toward the bound** (minor): fixed in the details
+   file's row of limits. No page sends a body chunked, so the code is unchanged.
+
 Beyond the findings: the range "8.8 to 14.1 MB" of a sliced file in the front server's two
 documents, which [the documents batch](final-fixes-documents.md) left to this one, now
 reads 0.08 to 14.1 MB with a link to the architecture.
@@ -128,9 +159,17 @@ reads 0.08 to 14.1 MB with a link to the architecture.
 - **The bound on a request's body.** The finding suggested a little over 7,500,084 bytes.
   I chose exactly the largest part plus one (`MAX_BODY_BYTES + 1`, since waitress refuses
   at or above its figure), and answered the refusal with the refusal of that request's own
-  check, so a caller sees the same answer at any size above a limit, instead of waitress's
-  plain text 413, which is no error report. To overrule: `server.MAX_BODY_BYTES` and
+  check (a part's, a plate configuration's, a configuration's, `front.bad_request` for the
+  rest), so a caller sees the same code at any size above a limit, instead of waitress's
+  plain text 413, which is no error report. A configuration's body that large is refused
+  as a configuration over 256 KB though its document might, padded with spaces, be under
+  it: no honest page sends such a body. To overrule: `server.MAX_BODY_BYTES` and
   `large_body_refusal`.
+- **How a report refused by the user's limit is left uncounted.** Silent on the means. The
+  page's use is counted first and given back on the user's refusal (`RateLimit.give_back`),
+  rather than a look at both limits before counting, which two separate locks could not make
+  exact either. Two reports of one page at once may give back each other's use; the count
+  is the same. To overrule: `reports._report`.
 - **The connection limit.** Silent. 400 (`CONNECTION_LIMIT`), four times the default
   threads, under a usual limit of 1,024 open files. To overrule: the constant.
 - **The per-user limit on the page's reports.** The contract says "each page"; the
@@ -170,6 +209,8 @@ reads 0.08 to 14.1 MB with a link to the architecture.
   a fault of the wizard, left to the wizard's fixer, as said above; `wizard/` was not
   edited.
 - The slice service's guide line 1082 (finding 4): another batch's folder.
+- The contract's row `Unknown` (the second review's finding 4): the contracts' folder, left
+  to their fixer with the words above.
 - The R2 form of `remove_abandoned` (finding 7): phase 3, when the R2 form is built; check
   then whether a bucket lifecycle rule on unfinished multipart uploads does it instead.
 
@@ -178,4 +219,4 @@ reads 0.08 to 14.1 MB with a link to the architecture.
 - The joined suite, the two new tests of the limit among them:
   `make -C together test` (about two and a half minutes; 37 passed here).
 - The fast suite with its new guards: `make -C front test` and `make -C front coverage`
-  (1,116 passed, coverage 100 %).
+  (1,119 passed after the second review, coverage 100 %).

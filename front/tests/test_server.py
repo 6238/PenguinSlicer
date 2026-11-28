@@ -511,7 +511,7 @@ def head_only(port, method, path, length):
 @pytest.mark.parametrize("method, path, status, code", [
     ("POST", "/api/parts", 413, "slice.part_too_detailed"),
     ("POST", "/api/slices", 413, "slice.bad_plate_configuration"),
-    ("PUT", "/api/configuration", 400, "front.bad_request"),
+    ("PUT", "/api/configuration", 422, "front.configuration_invalid"),
     ("GET", "/nothing", 400, "front.bad_request"),
 ])
 def test_a_body_larger_than_any_request_may_hold_is_refused_before_it_is_read(

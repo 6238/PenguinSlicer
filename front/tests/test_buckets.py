@@ -234,10 +234,13 @@ def test_an_abandoned_write_is_removed_once_older_than_the_moment_given(bucket, 
     os.utime(old, (now - 601, now - 601))
     os.utime(new, (now - 599, now - 599))
     (tmp_path / "bucket" / ".hidden-folder").mkdir()
-    (tmp_path / "bucket" / ".hidden-folder" / ".tmp-in-a-hidden-folder").write_bytes(b"z")
+    hidden = tmp_path / "bucket" / ".hidden-folder" / ".tmp-0011223344556677"
+    hidden.write_bytes(b"z")
+    # As old as the removed one, so that only its folder's being hidden keeps it.
+    os.utime(hidden, (now - 601, now - 601))
     removed = bucket.remove_abandoned(now - 600)
     assert removed == [("sliced/u/.tmp-0123456789abcdef", 1000)]
-    assert not old.exists() and new.exists()
+    assert not old.exists() and new.exists() and hidden.exists()
     assert [e.name for e in bucket.list("")] == ["sliced/u/j1.json"]
     assert bucket.remove_abandoned(now - 600) == []
 

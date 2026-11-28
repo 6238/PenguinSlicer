@@ -356,6 +356,18 @@ def test_a_wait_of_part_of_a_second_is_rounded_up_to_the_next_whole_second(clock
     assert limit.take("a") is None
 
 
+def test_a_use_given_back_is_no_longer_counted(clock):
+    limit = RateLimit(clock, 2)
+    assert limit.take("a") is None and limit.take("a") is None
+    limit.give_back("a")
+    assert limit.users() == 1 and limit.take("a") is None and limit.take("a") == 60
+    limit.take("b")
+    limit.give_back("b")
+    assert limit.users() == 1
+    limit.give_back("c")  # nothing counted: nothing to give back
+    assert limit.users() == 1
+
+
 def test_the_limit_forgets_a_user_whose_minute_has_passed(clock):
     limit = RateLimit(clock, 2)
     limit.take("a")

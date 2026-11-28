@@ -310,6 +310,20 @@ def test_a_refused_report_is_not_counted(client):
     assert send(client, "failure", EXAMPLE).status_code == 204
 
 
+def test_a_report_refused_by_the_users_limit_leaves_its_pages_count_untouched(client, clock):
+    # The user's thirty used on other pages: a report on a new page is refused for the
+    # user's limit, and that refusal uses none of the new page's six.
+    for n in range(reports.REPORTS_PER_USER_PER_MINUTE):
+        assert send(client, "failure", EXAMPLE | {"page": f"page-{n}"}).status_code == 204
+    clock.advance(30)
+    for _ in range(reports.REPORTS_PER_PAGE_PER_MINUTE):
+        too_many(send(client, "failure", EXAMPLE | {"page": "new-page"}))
+    # The thirty leave the window while the refused six would still be in it.
+    clock.advance(31)
+    for _ in range(reports.REPORTS_PER_PAGE_PER_MINUTE):
+        assert send(client, "failure", EXAMPLE | {"page": "new-page"}).status_code == 204
+
+
 def test_the_limit_is_counted_for_the_user_and_the_page(tmp_path, clock, log):
     app = front(tmp_path, clock, log)
     first, second = app.test_client(), app.test_client()

@@ -2026,7 +2026,10 @@ nothing taken from the body, and one sent without `Content-Length` is read no fu
 one byte past it. As for every request, waitress has by then received the whole body
 (keeping one over 512 KB in a temporary file, as under "Uploading a part"); what the limit
 bounds is what the front server's code takes into its memory for a report. The limit counts the signed-in user and the report's `page` together on a sliding
-minute (`penguin_front.ratelimit.RateLimit`); a refused report is not counted. A group the
+minute (`penguin_front.ratelimit.RateLimit`); a refused report is not counted, by either
+limit: one the user's limit refuses gives back the use its page's limit had just counted
+(`RateLimit.give_back`;
+`test_a_report_refused_by_the_users_limit_leaves_its_pages_count_untouched`). A group the
 cookie does not list is left out of the line and writes no `refused` line, since the report
 is not refused.
 
@@ -2189,8 +2192,9 @@ repeated submission is answered with the first attempt's slice job. For a repeat
 Guide: [Restarts and deploys](README.md#restarts-and-deploys). Phase 3. Built in phase 2:
 when the running server's serving ends, it ends every page's progress stream
 (`stream_closed` `why` `stopping`), then stops following and lets each sliced file being
-stored at that moment be stored, waiting for at most `FINISH_STORING_S` (10 s, *proposed*;
-the stop's own bound `PENGUIN_FRONT_STOP_S` when that is shorter; past it the line
+stored at that moment be stored, waiting for at most `FINISH_STORING_S` (10 s, *proposed*: in
+`together/tests/test_limits.py` a 52,428,800-byte file's stand-in slice, storing and download
+together took 0.89 s on one machine; the stop's own bound `PENGUIN_FRONT_STOP_S` when that is shorter; past it the line
 `stop_storing_cut` (`bound_s`), and what was cut short is removed by a later sweep, as
 [Two hours](#two-hours-the-sweep-and-the-backstop) says), then stops the sweep and the
 once-a-minute line, and writes the `stop` line and what the log has gathered; it does not
@@ -2604,7 +2608,7 @@ of time is checked by a test with a fake clock.
 | A `lost` record kept | Two hours after the loss | Asking about it answering unknown, so the page slices again | The builder's | `LOST_RECORD_KEPT_S` |
 | An abandoned write removed | Ten minutes after it was last written, at the next sweep | Nothing of a sliced file outliving a stop | The builder's | `ABANDONED_WRITE_S` |
 | A stop waiting for storings | At most 10 s, or `PENGUIN_FRONT_STOP_S` if shorter | A sliced file being stored not cut short | The builder's | `FINISH_STORING_S` |
-| Any request's body | Under 7,500,085 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, else `400` `front.bad_request`) | The disk and time the web server spends on a body: waitress's default is 1 GiB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
+| Any request's body | Under 7,500,085 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, `422` `front.configuration_invalid` naming rule 1's "larger than 256 KB" for a configuration, else `400` `front.bad_request`; `server.large_body_refusal`). On a chunked body waitress counts the chunks' framing too, so a chunked part a few bytes under the limit of data may be refused; no page sends a body chunked | The disk and time the web server spends on a body: waitress's default is 1 GiB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
 | Connections held open at once | 400 | The process's open files | The builder's: four times the default threads | `CONNECTION_LIMIT` (waitress's `connection_limit`) |
 
 The relay's limits (the held wait of 55 seconds, offers of pairing codes, wrong codes, the
