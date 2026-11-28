@@ -12,7 +12,10 @@ its standing requirement "Words" that names the same work).
 
 Checked at the end: the slice service's fast suite, 1,744 tests, three times in random order,
 twice of them on two workers; branch coverage 100%; the real-Orca suite once, under the
-shared real-Orca lock, 122 tests passed in 6 minutes 26 seconds.
+shared real-Orca lock, 122 tests passed in 6 minutes 26 seconds. After the review's fixes:
+the fast suite, 1,757 tests, twice in random order on two workers and once for coverage
+(branch coverage 100%); `origin/main` had nothing new to merge; the real-Orca suite once
+more under the lock, 122 tests passed in 6 minutes 31 seconds.
 
 ## The findings, one by one
 
