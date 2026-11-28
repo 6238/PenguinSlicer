@@ -174,7 +174,13 @@ def make_daemon_app(relay):
         progress = progress if isinstance(progress, dict) else None
         relay.engine.note_daemon(daemon)
         job = relay.engine.store_status(daemon, body, progress)
-        relay._settle()
+        try:
+            # Each moment the sync brought (a collection, an end) is written before it is
+            # answered; the daemon repeats a 503, and a repeated sync hands out the same job.
+            relay._settle(relay.live_of_daemon(daemon), strict=True)
+        except StoreUnavailable as error:
+            return unavailable('sync', error, daemon=daemon, group=group,
+                               delivery=(job or {}).get('id'))
         kept = bounded_snapshot(body) or {}
         line('sync', 200, daemon=daemon, group=group, state=kept.get('state'),
              delivery=(job or {}).get('id'), stage=(progress or {}).get('stage'))
@@ -195,7 +201,17 @@ def make_daemon_app(relay):
         found, _team = relay.engine.finish_job(daemon, job_id, ok=ok, reason=reason,
                                                error_code=code, detail=detail,
                                                fields=body.get('fields'))
-        relay._settle()
+        # A repeat of an acknowledgement answered 503: the engine took it the first time and
+        # holds the job no more; its moment is written now.
+        repeat = not found and relay.ack_unwritten(daemon, job_id)
+        try:
+            relay._settle([job_id] if found or repeat else (), strict=found or repeat)
+        except StoreUnavailable as error:
+            relay.note_ack_unwritten(job_id, written=False)
+            return unavailable('ack', error, daemon=daemon, group=group, delivery=job_id[:16])
+        if found or repeat:
+            relay.note_ack_unwritten(job_id, written=True)
+            found = True
         if not found:
             line('ack', 404, daemon=daemon, group=group, delivery=job_id[:16], ok=ok,
                  code_reported=code)
@@ -276,7 +292,10 @@ def make_daemon_app(relay):
         response = Response(pieces(), mimetype='application/octet-stream',
                             direct_passthrough=True)
         response.headers['Content-Length'] = str(reader.size_bytes)
-        response.headers['Content-Disposition'] = f'attachment; filename="{record["file"]}"'
+        # The name is quoted and escaped, with control characters left out, so that no name
+        # can break the header (Werkzeug adds `filename*` for a name beyond ASCII).
+        name = ''.join(ch for ch in record['file'] if ch >= ' ' and ch != '\x7f')
+        response.headers.set('Content-Disposition', 'attachment', filename=name)
         return response
 
     return app

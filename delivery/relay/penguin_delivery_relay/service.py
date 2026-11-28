@@ -20,6 +20,7 @@ are what keeps two writers of one record apart (`_update`).
 """
 
 import copy
+import functools
 import hashlib
 import hmac
 import re
@@ -114,6 +115,32 @@ class _Abort(Exception):
     def __init__(self, outcome):
         super().__init__(outcome)
         self.outcome = outcome
+
+
+class RecordGone(StoreUnavailable):
+    """A delivery job's record was gone from the store when the relay wrote it."""
+
+
+def _uncounted_on_store_failure(method):
+    """A call that raises StoreUnavailable has changed nothing (contracts/relay-caller.md),
+    its count toward a limit included: each request `_hit` counted during it is taken
+    back."""
+
+    @functools.wraps(method)
+    def call(self, *args, **kwargs):
+        counted = []
+        outer = getattr(self._counting, 'hits', None)
+        self._counting.hits = counted
+        try:
+            return method(self, *args, **kwargs)
+        except StoreUnavailable:
+            for name, key in counted:
+                self.limiter.give_back(name, key)
+            raise
+        finally:
+            self._counting.hits = outer
+
+    return call
 
 
 @dataclass
@@ -237,6 +264,8 @@ class Relay:
         self._hashes = None             # code hash -> (group, daemon), once scanned
         self._used = set()              # the hashes of the codes whose token was collected
         self._subscriptions = {}        # delivery id -> [Subscription]
+        self._acks_unwritten = set()    # delivery ids whose ack was answered 503
+        self._counting = threading.local()   # the limit hits of the call on this thread
         self._started_at = None
         self._stopping = threading.Event()
         self._stopped = False
@@ -336,6 +365,7 @@ class Relay:
                 continue
             with self._lock:
                 self._deliveries.pop(delivery.id, None)
+                self._acks_unwritten.discard(delivery.id)
                 group = self._groups.get(delivery.group)
                 if group is not None:
                     group.deliveries.discard(delivery.id)
@@ -463,7 +493,8 @@ class Relay:
             except ConditionFailed:
                 fresh, fresh_marker = self._read(name, 'delivery job\'s record')
                 if fresh is None:
-                    raise StoreUnavailable(f'{name} is gone') from None
+                    self._record_gone(delivery)
+                    raise RecordGone(f'{name} is gone') from None
                 with self._lock:
                     delivery.record, delivery.marker = fresh, fresh_marker
                 continue
@@ -471,6 +502,24 @@ class Relay:
                 delivery.record, delivery.marker = new, written
             return new
         raise StoreUnavailable(f'{name} kept changing under the relay')
+
+    def _record_gone(self, delivery):
+        """A delivery job's record has gone from the store (removed by another front server
+        process a day after the delivery job ended, or by hand): the relay forgets the
+        delivery job, and each of its listeners is told `None` once."""
+        with self._lock:
+            known = self._deliveries.pop(delivery.id, None) is not None
+            self._acks_unwritten.discard(delivery.id)
+            group = self._groups.get(delivery.group)
+            if group is not None:
+                group.deliveries.discard(delivery.id)
+            subscriptions = self._subscriptions.pop(delivery.id, [])
+        self.engine.forget_job(delivery.daemon, delivery.id)
+        if known:
+            self.log('record_gone', group=delivery.group, delivery=delivery.id,
+                     daemon=delivery.daemon, listeners=len(subscriptions))
+        for subscription in subscriptions:
+            subscription._give(None)
 
     def _update_paired(self, group_id, change):
         """The same for a group's paired-printer record."""
@@ -532,10 +581,14 @@ class Relay:
 
     # -- after the engine moved: the records, the log and the listeners -----------------
 
-    def _settle(self, ids=()):
+    def _settle(self, ids=(), *, strict=False):
         """Write each changed delivery job's new moments to its record, write its lines,
-        and give each listener its new report."""
+        and give each listener its new report. With `strict`, a moment the store did not
+        take raises StoreUnavailable once everything else is done, so that the request that
+        brought it is not answered as if it were written (the relay's round writes it
+        again)."""
         touched = self.engine.drain_touched() | set(ids)
+        unwritten = []
         for step in self.engine.drain_transitions():
             delivery = self._deliveries.get(step.job_id)
             self.log('delivery_stage', delivery=step.job_id, daemon=step.code,
@@ -550,8 +603,15 @@ class Relay:
             facts = self.engine.facts(delivery_id)
             if facts is None:
                 continue
-            self._write_moments(delivery, facts)
+            written = self._write_moments(delivery, facts)
+            if written == 'gone':
+                continue
+            if written == 'failed':
+                unwritten.append(delivery_id)
             self._tell(delivery, facts)
+        if strict and unwritten:
+            raise StoreUnavailable(f'the moments of delivery jobs {", ".join(unwritten)} '
+                                   'were not written')
 
     def _ending(self, delivery, facts):
         state = facts['state']
@@ -565,7 +625,10 @@ class Relay:
         return 'failed'
 
     def _write_moments(self, delivery, facts):
+        """'written' (or nothing to write), 'failed' when the store did not take it, or
+        'gone' when the record had gone (its listeners told None, the job forgotten)."""
         now = self.clock.now()
+        outcome = 'written'
 
         def change(record):
             changed = False
@@ -589,9 +652,12 @@ class Relay:
 
         try:
             self._update(delivery, change)
+        except RecordGone:
+            return 'gone'
         except StoreUnavailable as error:
             self.log('record_write_failed', group=delivery.group, delivery=delivery.id,
                      error=str(error))
+            outcome = 'failed'
         if facts['final'] and not delivery.ended_logged:
             delivery.ended_logged = True
             record = delivery.record
@@ -605,6 +671,7 @@ class Relay:
                      to_printer_s=None if start is None else int(round(start - sent)),
                      printed_s=None if start is None else int(round(end - start)),
                      size_bytes=record.get('size_bytes'))
+        return outcome
 
     def _tell(self, delivery, facts):
         report = facts['report']
@@ -638,8 +705,12 @@ class Relay:
 
     def _hit(self, name, asker, count):
         """None when the request is within its limit, else the whole seconds to wait."""
-        retry = self.limiter.hit(name, f'user:{asker.user_key}', Limit(count, 60.0))
+        key = f'user:{asker.user_key}'
+        retry = self.limiter.hit(name, key, Limit(count, 60.0))
         if retry is None:
+            hits = getattr(self._counting, 'hits', None)
+            if hits is not None:
+                hits.append((name, key))
             return None
         return max(1, min(60, int(-(-retry // 1))))
 
@@ -909,6 +980,7 @@ class Relay:
 
     # -- the calls for a page's requests -------------------------------------------------
 
+    @_uncounted_on_store_failure
     def printer(self, asker):
         limited = self._status_limited('printer', asker)
         if limited is not None:
@@ -993,6 +1065,7 @@ class Relay:
                    f'{paired["daemon"]}')
         return self._refused('pair', asker, 409, report, daemon=paired['daemon'])
 
+    @_uncounted_on_store_failure
     def unpair(self, asker):
         limited = self._changes_limited('unpair', asker)
         if limited is not None:
@@ -1016,6 +1089,7 @@ class Relay:
             self.log('unpair', status=200, group=asker.group, user_key=asker.user_key)
         return Answer(200, {'printer': self._printer_object(asker, group)})
 
+    @_uncounted_on_store_failure
     def send(self, asker, sliced_file):
         group = self._group(asker.group)
         live = self._live(asker.group)
@@ -1106,6 +1180,7 @@ class Relay:
                 detail=f'delivery job {live.id} of this group has not ended'))
         return None
 
+    @_uncounted_on_store_failure
     def delivery(self, asker, delivery_id):
         retry = self._hit('progress', asker, self.settings.progress_per_minute)
         if retry is not None:
@@ -1120,6 +1195,7 @@ class Relay:
                  delivery=delivery.id, state=report['state'], stage=report['stage'])
         return Answer(200, {'progress': report})
 
+    @_uncounted_on_store_failure
     def cancel(self, asker, delivery_id):
         limited = self._changes_limited('cancel', asker)
         if limited is not None:
@@ -1192,6 +1268,7 @@ class Relay:
                  delivery=delivery.id, state=report['state'], stage=report['stage'])
         return Answer(status, {'progress': report})
 
+    @_uncounted_on_store_failure
     def stop_following(self, asker, delivery_id):
         limited = self._changes_limited('stop_following', asker)
         if limited is not None:
@@ -1199,11 +1276,15 @@ class Relay:
         delivery = self._own(asker, delivery_id)
         if delivery.ended is not None:
             return self._stop_following_ended(asker, delivery)
+        stopped_before = delivery.stopped_by_sender     # a repeat after a failed write
         delivery.stopped_by_sender = True
         outcome = self.engine.stop_following(delivery.daemon, delivery.id)
-        if outcome != 'stopped':
+        if outcome != 'stopped' and not (outcome == 'final' and stopped_before):
             delivery.stopped_by_sender = False
-        self._settle([delivery.id])
+        # The end is written before the stop-following is answered; a store that does not
+        # take it raises, and the page's repeat finds the delivery job ended in memory and
+        # writes it then.
+        self._settle([delivery.id], strict=True)
         if outcome == 'stopped':
             return self._ok('stop_following', asker, delivery, 200)
         if outcome == 'final':
@@ -1225,13 +1306,14 @@ class Relay:
 
     def _stop_following_ended(self, asker, delivery):
         if delivery.ended is None:
-            self._settle([delivery.id])
+            self._settle([delivery.id], strict=True)
         if delivery.ended == 'stopped_following':
             return self._ok('stop_following', asker, delivery, 200)
         return self._refused('stop_following', asker, 409, errors.report_for_code(
             'delivery.already_finished', detail=f'delivery job {delivery.id} has ended '
                                                 f'{delivery.ended}'), delivery=delivery.id)
 
+    @_uncounted_on_store_failure
     def mine(self, asker):
         limited = self._status_limited('mine', asker)
         if limited is not None:
@@ -1444,6 +1526,30 @@ class Relay:
         outcome = self.engine.grant_start(daemon, delivery_id, instance)
         self._settle([delivery_id] if delivery is not None else ())
         return outcome
+
+    def live_of_daemon(self, daemon):
+        """The ids of this daemon's delivery jobs whose record has not ended: a sync settles
+        them all, so that a repeat of a sync answered 503 writes the moment the first one
+        brought, which the engine no longer counts as a change."""
+        with self._lock:
+            return [d.id for d in self._deliveries.values()
+                    if d.daemon == daemon and d.ended is None]
+
+    def ack_unwritten(self, daemon, delivery_id):
+        """Is this a repeat of the daemon's acknowledgement of a delivery job of its own
+        whose moment the store did not take, which was answered 503?"""
+        with self._lock:
+            delivery = self._deliveries.get(delivery_id) if isinstance(delivery_id, str) \
+                else None
+            return (delivery_id in self._acks_unwritten and delivery is not None
+                    and delivery.daemon == daemon)
+
+    def note_ack_unwritten(self, delivery_id, *, written):
+        with self._lock:
+            if written:
+                self._acks_unwritten.discard(delivery_id)
+            elif delivery_id in self._deliveries:
+                self._acks_unwritten.add(delivery_id)
 
     def fetch_gone(self, delivery, error):
         """The sliced file of a delivery job was gone at the daemon's fetch: the delivery

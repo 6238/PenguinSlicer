@@ -87,14 +87,23 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
     reserves the slot (so two sends cannot both win), the record is written with
     `if_absent`, then `publish_job` lets the daemon have it; a failed write takes it back
     with `forget_job`. To overrule: hold a lock for each group across the write.
-14. **Which moments are written before their answer.** The contract says every moment that
-    must outlast a restart is written before it is answered. Chosen: the send, the cancel
-    (`cancel_asked_at`, before the engine is told) and the gate's yes are written first and
-    refuse on a failing store; `collected_at`, `start_sent_at` and the end are written when
-    the engine moves, before the request is answered, and one the store refuses is written
-    again at each `tick`. Reason: those three come from a daemon's report or the printer,
-    which cannot be refused or rolled back. See Targets missed. To overrule: refuse a
-    daemon's request whose moment could not be written (the daemon then repeats it).
+14. **Which moments are written before their answer** (settled again after the review).
+    The contract says every moment that must outlast a restart is written before it is
+    answered. Chosen: the send, the cancel (`cancel_asked_at`, before the engine is told)
+    and the gate's yes are written first and refuse on a failing store; `collected_at`,
+    `start_sent_at` and an end that a sync or an ack brings are written before the daemon is
+    answered, and a refused write answers it `503 {"error": "store unavailable"}`, which it
+    repeats after its wait; the end a `stop_following` makes raises `StoreUnavailable` when
+    it is not written. The engine has moved by then and is not rolled back: a repeated sync
+    is handed the same job, and settles every delivery job of its daemon whose record has
+    not ended (`live_of_daemon`), which writes the moment; a repeated ack, which the engine
+    no longer recognises (it holds the job no more), is known by `_acks_unwritten` and is
+    answered `200` once its moment is written. A cancel's end is not made strict: its
+    `cancel_asked_at` is written already, and a restart ends the delivery job cancelled from
+    it. The ends no request brings (deadlines, the day without word) and the end at a fetch
+    that met `SlicedFileGone` are written as they happen. Every refused moment is still
+    written again at each `tick`. To overrule: roll the engine back on a failed write, which
+    the engine as built cannot do.
 15. **Two writers of one record are kept apart by the store's marker.** `_update` writes
     with `if_marker` on the marker last read; on `ConditionFailed` it reads the record
     again and works the change out again, up to three times, then raises
@@ -166,6 +175,43 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
 31. **The tests use a daemon id of sixteen digits where the examples have fifteen.** The
     examples' `d3f8a61c09b27e45` has fifteen hexadecimal digits; the contract says sixteen,
     and the contract wins. See For the other builders.
+32. **A call that raises `StoreUnavailable` takes back its counts toward the limits**
+    (after the review). The contract says such a call "has changed nothing". Chosen: each
+    page's call that counts (`printer`, `mine`, `send`, `delivery`, `cancel`,
+    `stop_following`, `unpair`) runs under `_uncounted_on_store_failure`, which notes the
+    counts `_hit` makes on its thread and hands them back (`RateLimiter.give_back`, new)
+    when the call raises. A window that closed in between is left alone. Wrong codes are
+    counted after every store read of `pair`, so they need nothing. To overrule: count after
+    the write, which would move each limit's check below the reads it guards.
+33. **A delivery job whose record has gone is forgotten** (after the review). The contract
+    says `listener(None)` is called once "when the delivery job's record has gone". Chosen:
+    when a write finds the record gone, `_record_gone` drops the delivery job from the
+    relay's memory and the engine's (`forget_job`), writes `record_gone` and tells each
+    listener `None`; the call raises `StoreUnavailable` (`RecordGone`), and a later call
+    naming the delivery job raises `UnknownDelivery`, as for any delivery job not known. A
+    daemon then holding it meets `404` at its fetch or ack. Reason: a record is gone only
+    after another process removed it a day after its end, or by hand; keeping the delivery
+    job would have the relay try to write it at every round for ever. To overrule: write
+    the record again from memory.
+34. **A stop-following repeated after a failed write keeps its sender's end.** The engine
+    answers a repeat `final`, and the relay as first built then cleared
+    `stopped_by_sender`, which would have recorded the end `given_up`. Chosen: a repeat of
+    a stop-following keeps it. To overrule: nothing; it is the fix of a bug the new test
+    found.
+35. **The sliced file's name in `Content-Disposition` is quoted by Werkzeug** with its
+    control characters left out (after the review's minor finding 4). To overrule: one line
+    in `daemon_app.py`.
+36. **The subscription test against `printer-delivery-events.txt` compares by shape, with
+    `fraction` and `expected_s` allowed to be absent.** The example's `starting` report has
+    a `fraction` the engine leaves out, since it cannot know it; the progress report's
+    contract says such a field is left out, never invented. To overrule: give the
+    `starting` stage a fraction in the engine.
+37. **The review's minor finding 1 (tests written after the code) is declined as a change.**
+    A test cannot be written first after its code exists; what can be done is to find the
+    gaps the order left, which the review's mutations did, and close each with a test seen
+    to fail under its mutation (findings 2 and 3, and minor finding 2's two guards). It
+    stays under Targets missed 1. To overrule: a mutation pass over the rest of
+    `service.py` and `daemon_app.py`.
 
 ## For the other builders
 
@@ -189,6 +235,13 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
   `400` for a code that is not a string comes first.
 - **The printer object's `daemon` is `null` while `pairing` is `awaiting_daemon`.**
 - **`stop()` may raise `RuntimeError`** when the relay's thread has not ended within 10 s.
+- **A user's tenth wrong code in a minute blocks even the right code** for the rest of
+  that minute (decision 20): the wizard shows `429` "Too many wrong codes." to a user who
+  then types the right one. That is within the contract; the wizard's builder should
+  know it.
+- **`stop_following` may raise `StoreUnavailable`** when its end could not be written, and
+  a listener is told `None` when its delivery job's record has gone; the page's repeat of
+  either is the usual one.
 
 ## Targets missed
 
@@ -199,17 +252,22 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
    `silent_at_least` of a restart (one) and the sender's check in `_own` (one). Nine tests
    did fail at their first run, against the code as it then was (the example's `daemon`
    field, the used code, the body limit, the failed layer), and the code was changed.
+   After the review, every test added for a fault (the review's findings 4, 5 and 6 and
+   minor findings 4 and 5) was written first and seen to fail for the finding's reason.
+   Where the code was already right, the tests of findings 2 and 3 and of minor finding 2
+   were seen to fail under the reviewer's mutations; the two of finding 1
+   (`printer-free.json` and the events file) and those rewritten for minor findings 6 and 7
+   hold code that was right and were not seen to fail.
 2. **A print goes quiet after 20 seconds, not the contract's 40.** `current.stale` and a
    report's `stale` come from the engine's `STALE_AFTER_SECONDS`, which item 7 changes.
-3. **Three moments may be answered before the store has taken them.** `collected_at`,
-   `start_sent_at` and a delivery job's end come from a daemon's report or the printer;
-   when the store refuses the write, the request is answered and the write is tried again
-   at each `tick` (every 5 s). A restart in that window loses the moment: a job collected
-   is restored as waiting (handed out again at the next sync, or failed as not collected
-   once three minutes from its send have passed), one whose start command
-   went is restored as started but not sent, and one that ended is followed again until the
-   printer's next report ends it. The contract asks for each to be written before its
-   answer.
+3. **Ends that no request brings are written as they happen.** After the
+   review, every moment a daemon's request or a page's call brings is written before it is
+   answered (decision 14). Still written as they happen, and tried again every 5 s when the
+   store refuses: a deadline passed, the day without word, the end at a fetch that met a
+   sliced file gone, and the end of a cancelled delivery job (whose `cancel_asked_at`
+   is written first, so a restart still ends it cancelled). A restart between the refusal
+   and the next round loses that end: the delivery job is followed again from its record
+   until the engine ends it again.
 4. **Several sentences differ from the example files.** The busy refusal names the file
    with its extension ("…-1625.gcode.3mf" where the example has "…-1625"), and
    `delivery.outcome_unknown` says "the printer service" where the example says

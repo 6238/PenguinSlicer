@@ -244,7 +244,7 @@ class Delivery:
     def daemon_progress(self, progress, now):
         """A stage the daemon reports for the job it holds. Anything else is ignored."""
         stage = progress.get('stage')
-        if stage not in DAEMON_STAGES or self.stage in FOLLOWING:
+        if not isinstance(stage, str) or stage not in DAEMON_STAGES or self.stage in FOLLOWING:
             return
         extras = {}
         sent, total = _number(progress.get('bytes_sent')), _number(progress.get('bytes_total'))

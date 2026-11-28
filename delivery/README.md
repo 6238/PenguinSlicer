@@ -819,9 +819,21 @@ collected and the fifteen to the start count from them across a restart.
 Each moment is written before the request that brought it is answered. The yes of the
 start gate and a cancel are written before anything else happens, so that a store that
 cannot be written gives no yes and cancels nothing; a send whose record cannot be written
-sends nothing, and the page is told the server's store could not be reached. The other moments (collected, the start command sent, the
-end) are written as they happen, and one the store refused is written again every five
-seconds until it is taken. When the front server is replaced at a deploy, the old process
+sends nothing, and the page is told the server's store could not be reached. The moments
+a daemon's request brings (collected, the start command sent, the end of a print it
+reports) and the end a Stop following makes are written before that request is answered:
+when the store refuses the write, the daemon is told the store is unavailable and asks
+again after its wait, and the page is told the store could not be reached and asks again
+quietly; the repeat writes the moment and is answered as the first would have been. A
+cancel's end follows its cancel mark, which is already written, so a restart ends the
+delivery job cancelled from the mark. The moments no request brings (a deadline passed, a
+day without word from the printer) are written as they happen; any moment the store
+refused is written again every five seconds until it is taken. A request that the store
+could not serve has changed nothing, and is not counted toward the user's limits on the
+rate of requests. When a delivery job's record has gone from the store (removed by
+another front server process a day after it ended), the relay forgets the delivery job
+and a page following it is told to reopen its stream, which then finds the delivery job
+unknown. When the front server is replaced at a deploy, the old process
 and the new one may both answer for a moment; each writes a record only over the version
 it last read, so only one of them can give the start gate's yes.
 

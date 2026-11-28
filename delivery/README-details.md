@@ -2279,7 +2279,11 @@ whole where the story allows (`printer-no-printer.json`, `printer-paired.json`,
 `printer-delivery-rate-limited.json`, `printer-cancel-too-late.json`,
 `printer-stop-following-refused.json`, `printer-send-accepted.json` but for the random id),
 and in shape (`same_shape`: the same keys at every level and the same kind of each value
-not null) for the rest; every wrong code alike; the four forms of a typed code; the limits
+not null) for the rest, `printer-free.json` among them; `Subscription.first` and each
+report handed to the listener against the reports of `printer-delivery-events.txt`, stage
+by stage, `fraction` and `expected_s` allowed to be left out when they cannot be known
+(the progress report's rule); `print_live` true for the final report of a delivery job
+while another of its slice is live; every wrong code alike; the four forms of a typed code; the limits
 reached on the fake clock and lifted; the repeat of a send past the ten sends; every
 `state` of the printer's own report and of a delivery job's stage; two users of one
 display name told apart by user key; `UnknownDelivery` for another user's, another
@@ -2306,11 +2310,22 @@ so that every name is one the store takes; the record holds the id as given.
 | Moment | Written | Before the answer? |
 |---|---|---|
 | The whole record | At the send, with `if_absent`, while the job holds the printer's slot unpublished; a failure takes the job back (`forget_job`) and raises `StoreUnavailable` | Yes |
-| `collected_at` | At the sync that hands the job out | Before the sync is answered; a failed write is written in the log and tried again at each `tick` |
+| `collected_at` | At the sync that hands the job out | Yes: a failed write is a `record_write_failed` line and the sync's `503 {"error": "store unavailable"}`; the daemon's repeat is handed the same job and writes it |
 | `cancel_asked_at` | Before the engine is told of the cancel; a record that already shows the start allowed makes it `delivery.start_being_sent` or `delivery.cancel_too_late` | Yes |
 | `start_allowed_at`, `start_allowed_to` | Before the gate answers yes; a store that fails gives `503`, and no yes | Yes |
-| `start_sent_at` | When the daemon said the command went, or the printer showed the print | Before the request is answered; tried again at each `tick` |
-| `ended`, `ended_at`, `final_report` | When the delivery job reaches a final state | Before the request is answered; tried again at each `tick` |
+| `start_sent_at` | When the daemon said the command went, or the printer showed the print | Yes: a failed write is the ack's or the sync's `503`; the repeated ack (`Relay.ack_unwritten`) writes it and is `200 {"ok": true}` |
+| `ended`, `ended_at`, `final_report` | When the delivery job reaches a final state | Yes for the ending a sync, an ack or `stop_following` brings (`503`, or `StoreUnavailable` from `stop_following`, whose repeat writes it); a cancel's end follows its written `cancel_asked_at`; an end no request brings (a deadline, the day without word) and the end at a fetch that met `SlicedFileGone` are written as they happen |
+
+Every moment the store refused is written again at each `tick` (`_settle` of every delivery
+job whose record has not ended). A sync settles every delivery job of its daemon whose
+record has not ended (`Relay.live_of_daemon`), so that its repeat writes a moment the engine
+no longer counts as a change. A call that raises `StoreUnavailable` has changed nothing,
+its count toward a limit included: each count `_hit` made during it is taken back
+(`RateLimiter.give_back`). When a write finds the delivery job's record gone (another
+process removed it a day after it ended, or it was removed by hand), `_record_gone` forgets
+the delivery job in the relay and the engine (`forget_job`), writes a `record_gone` line and
+tells each listener `None` once; the call that wrote raises `StoreUnavailable` (`RecordGone`),
+and a later call naming the delivery job raises `UnknownDelivery`.
 
 `ended` is `done`, `cancelled`, `failed`, `stopped_following` (a `delivery.outcome_unknown`
 end by its sender's call) or `given_up` (the same end by the day without word, or by its
@@ -2351,7 +2366,13 @@ cancel written before a restart ends the waiting job; the 3 minutes count from `
 across a restart; a store that fails the write of the grant gets no yes; a record of
 format 2 or one that cannot be read is refused with its line; the records written are in
 the shape of the example records; a record is kept a day and removed after; two processes
-at the gate give one yes; a record gone under a write is `StoreUnavailable`.
+at the gate give one yes; a record gone under a write is `StoreUnavailable`, and a listener
+of a delivery job whose record has gone is told `None` once; a collection, a start sent
+and an end are each written before the sync or ack that brought them is answered (`503`
+on a failing store, then written by the repeat), and a stop-following's end before it is
+answered; a call that raises `StoreUnavailable` (`send`, `cancel`, `unpair`,
+`stop_following`, `delivery`, `printer`, `mine`) past its limit's count is not counted,
+and changed nothing.
 
 ### The daemon's requests to the contract's Relay
 
@@ -2379,9 +2400,12 @@ with the token naming the daemon id and the group (`{"daemon", "group"}`, salt
 - `GET /printer/download/<delivery>/<download>` streams the sliced file through
   `sliced_files.open(sender's user key, slice)`, its pieces passed on as they come and
   the reader closed at the end, with `Content-Length` from `reader.size_bytes`; 30 a
-  minute for an address. A wrong `<download>` or an ended delivery job is
-  `404 {"error": "File not found or expired"}`; `SlicedFileGone` is the same `404` and
-  fails the delivery job unstarted with `delivery.download_failed`.
+  minute for an address, and `Content-Disposition: attachment` with the sliced file's
+  name quoted by Werkzeug (`filename*` beside it for a name beyond ASCII) and its control
+  characters left out. A wrong `<download>` or an ended delivery job (cancelled, done or
+  failed) is `404 {"error": "File not found or expired"}`; `SlicedFileGone` is the same
+  `404` and fails the delivery job unstarted with `delivery.download_failed`.
+- A sync's `job_progress.stage` that is not a string is ignored like an unknown stage.
 - A body over 65,536 bytes is `413` with `delivery.request_too_large` before anything else
   is looked at; an unknown path is `404 {"error": "not found"}`; an exception that
   escapes is the relay's own `500` with an error report.
@@ -2393,12 +2417,15 @@ leaving out fields that are `None`: one for each page's call (event the call's n
 change of a delivery job's state or stage, `delivery_ended` with `to_printer_s`,
 `printed_s`, `ended`, `code` and `size_bytes`, and `relay_started`, `relay_stopped`,
 `token_collected`, `delivery_restored`, `delivery_unknown`, `pairing_undone`,
-`record_unreadable`, `record_write_failed`, `record_removed`, `record_remove_failed`,
-`listener_closed` and `tick_failed`. No line holds a pairing code, a token or a download
+`record_unreadable`, `record_write_failed`, `record_gone`, `record_removed`,
+`record_remove_failed`, `listener_closed` and `tick_failed`. No line holds a pairing code, a token or a download
 address (a test searches every line of a whole delivery for them).
 
 *Tests:* the fetch through the caller's sliced files, the reader closed; a sliced file
-gone at the fetch fails the job; a fetch after a restart; `repair`, `unpaired` and plain
+gone at the fetch fails the job; the sliced file of a cancelled and of a done delivery job
+not fetched; a name with a double quote, a CR LF or a letter beyond ASCII fetched with a
+header that parses back to it; a sync whose stage is not a string; an old token of a
+daemon paired again `unpaired` until it collects its new one; a fetch after a restart; `repair`, `unpaired` and plain
 HTTP refused outside `dev`; a token under the previous key accepted, and
 `previous_key_daemons` naming its daemon; a body too large; offers past ten from one
 address while another address passes; the line that ends a delivery job with its figures;

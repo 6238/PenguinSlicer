@@ -64,6 +64,15 @@ class RateLimiter:
                 return None
             return max(0.0, window[0] + window[1] - now)
 
+    def give_back(self, name, key):
+        """Take back one request counted by `hit` that turned out to change nothing (a call
+        that raised StoreUnavailable). A window that has closed since is left alone."""
+        now = self._clock()
+        with self._lock:
+            window = self._windows.get((name, key))
+            if window is not None and now - window[0] < window[1] and window[2] > 0:
+                window[2] -= 1
+
     def _prune(self, now):
         for k in [k for k, w in self._windows.items() if now - w[0] >= w[1]]:
             del self._windows[k]
