@@ -161,8 +161,11 @@ be run beside a running daemon when the wizard says the printer is offline.
 
 **What the daemon's screen shows while it runs.** Lines of plain words, one for each
 thing it does or waits for. When it starts: its version, the relay it talks to, the
-printer's address and the folder it keeps its files in. Until it is paired: that it is
-waiting for the pairing code to be entered. Then that it is paired, and every ten
+printer's address and the folder it keeps its files in. Until it is paired: the pairing
+code to type into PenguinSlicer, once a minute that it is waiting for it, and a new code
+when the old one has run out. With no code at all (never paired, or unpaired), every ten
+minutes that it is not paired and that its pair command is to be run. Once unpaired: one
+line saying that it has been unpaired and how to pair it again. Then that it is paired, and every ten
 minutes while nothing is happening one line saying the printer's state, that the relay
 is answering and that it is waiting for a print. During a delivery job: what it is
 waiting for at each stage (the printer to answer, the relay's permission, the printer
@@ -188,10 +191,14 @@ person or two people on the telephone.
    things: a **pairing code**, eight letters and digits shown as two groups of four
    (forty random bits, with the letters that are easily misread left out), and a **daemon
    id**, a random id it keeps for good. It also reads **the printer's name**: the name
-   the printer itself reports, which its owner gave it at the printer. The daemon shows
-   the code and, every thirty seconds, offers the relay the code, its daemon id and the
-   printer's name. The relay remembers, in its memory only, which daemon is offering
-   which code.
+   the printer itself reports, which its owner gave it at the printer. The printer
+   reports its name and model only when it announces itself on the network; a printer
+   whose address had to be typed has neither, and PenguinSlicer then names it "Bambu
+   Lab printer". The pair command shows the code and keeps it in a small file of its own
+   beside the daemon's settings, never in the settings themselves, until the daemon has
+   its token. The daemon's run command shows the code too and, every thirty seconds,
+   offers the relay the code, its daemon id and the printer's name and model. The relay
+   remembers, in its memory only, which daemon is offering which code.
 2. **A user types the code into PenguinSlicer, once.** Any signed-in user of the group
    may do it, from any computer, in the pairing form, which is in the printer details
    (the small box that opens from the printer-status icon) and nowhere else. If a daemon
@@ -210,7 +217,8 @@ person or two people on the telephone.
 
 A code is good for fifteen minutes and for one use. A daemon still unpaired after the
 fifteen minutes makes a new one and shows it, so a code left on a screen overnight opens
-nothing. A wrong code gets the same answer whatever was wrong with it (never offered,
+nothing; the relay counts the same fifteen minutes from the first offer it hears, so a
+code stays dead even if something offers it again. A wrong code gets the same answer whatever was wrong with it (never offered,
 expired, already used), so that a guesser learns nothing, and wrong attempts are limited
 for each signed-in user ([Limits on the rate of requests](#limits-on-the-rate-of-requests)).
 
@@ -232,10 +240,18 @@ a group. Unpairing is off while a print is being followed, that is, while a deli
 of the group has not ended: the wizard shows the link switched off and says why. Whether
 the relay itself also refuses an unpairing then is undecided
 ([Unpairing while a delivery job has not ended](#unpairing-while-a-delivery-job-has-not-ended)).
-After an unpairing the daemon's next request is refused; the daemon says plainly on its
-own screen that it has been unpaired, and waits for its pair command to be run again. It
-sends nothing more until then but its reports about itself, which are kept marked as
-unproven ([Daemon telemetry](#daemon-telemetry)).
+After an unpairing the daemon's next request is refused: the relay gives an unpaired
+daemon an answer of its own, apart from the one for a token it cannot read. The daemon says plainly on its
+own screen that it has been unpaired, forgets its token, and waits for its pair command
+to be run again; once that is run and the new code typed, the same daemon is paired
+again under its same daemon id. It sends nothing more until then but its reports about
+itself, which are kept marked as unproven ([Daemon telemetry](#daemon-telemetry)); those
+reports are not built yet, so today it sends nothing at all.
+
+**Pair run again on a paired daemon** says that it is already paired, names the relay
+and the printer, asks nothing and changes nothing. To pair it again on purpose, someone
+unpairs it in PenguinSlicer and runs the pair command with its option to start afresh,
+which keeps the daemon id and shows a new code.
 
 **Pairing again** after unpairing is pairing: the pair command is run on the daemon's
 computer and a user types the new code. Three cases of pairing again are undecided: a
@@ -263,6 +279,11 @@ its code; the link between a group and a daemon lives in the paired-printer reco
 there is unpairing, which as built does not exist (a token that verifies is accepted,
 whatever else is true).
 
+The daemon's side of phase 5 is built, so the daemon no longer keeps a lasting code: a
+daemon installed before it, whose settings still hold one, offers that code once more
+and then drops it from its settings. The older relay still pairs it, as long as its
+caller presents the code the daemon shows.
+
 ## A daemon that was switched off
 
 The daemon's computer may be restarted, put to sleep, or switched off for a summer. Once
@@ -271,8 +292,10 @@ the daemon is started again it reconnects and works, with no pairing again.
 - **Its token has no end date.** The relay accepts a token by its signature and, in phase
   5, by the paired-printer record naming that daemon, however long the daemon was silent.
   The one exception is a replacement of the relay's secret key while the daemon was off
-  for more than a week ([Replacing the relay's secret key](#replacing-the-relays-secret-key)).
-  Built: the token already has no end date.
+  for more than a week ([Replacing the relay's secret key](#replacing-the-relays-secret-key)):
+  the daemon is then refused, shows a new pairing code at once and says to unpair the
+  printer in PenguinSlicer and type the new code. Built, and tested with a daemon off for
+  a week, with and without a restart of the front server meanwhile.
 - **While the daemon is silent** the printer-status icon shows Offline, the printer
   details say how long the printer has not been heard from
   ([How long a printer has been silent](#how-long-a-printer-has-been-silent)), and Send
@@ -297,7 +320,8 @@ it:
 
 | What | Why it is there | How long |
 |---|---|---|
-| A settings file: the relay's address, the daemon's token, and the printer's address, serial number and access code. In phase 5 also the daemon id; as built also the lasting pairing code, which phase 5 removes | Everything needed to reconnect after any time off | Until paired again |
+| A settings file: the relay's address, the daemon id, the daemon's token, and the printer's address, serial number, access code, name and model. Never a pairing code | Everything needed to reconnect after any time off | Until paired again |
+| The pairing code being offered | So that the run command offers the code the pair command showed, and shows a new one when it runs out | From the pair command until the daemon collects its token; each code lasts fifteen minutes |
 | The start note: which print the daemon was about to start, or has started, and has not yet seen settle | So that a restart can never lead to a second start | The minutes between a start command and the printer showing what became of it |
 | The sliced file being delivered | It is fetched from the relay, then uploaded to the printer | The length of one delivery; anything left by a daemon that stopped is removed when it next starts |
 | Recordings of the printer's status documents | Made only when someone runs the daemon's record command, to give the simulated printer real sequences | Until someone deletes them |
@@ -1459,10 +1483,14 @@ from any page of the caller.
 server runs, with its records in the store the front server gives it
 ([In phase 5: records in a store the front server supplies](#in-phase-5-records-in-a-store-the-front-server-supplies)),
 and an answer for each of the page's printer requests in the page's contract's shapes.
-With it, the relay's half of: pairing with a code typed once into the printer details,
-the paired-printer record, and a pairing whose daemon never collects its token undone
-after fifteen minutes; unpairing, refused while a print is followed, and the daemon
-refused after it; the delivery job's record with the start gate's answer in it, read back
+With it, on both halves: pairing with a code typed once into the printer details, the
+daemon id kept for good, the printer's name and model sent with the code, a new code
+every fifteen minutes counted by both halves, the paired-printer record, a pairing whose
+daemon never collects its token undone after fifteen minutes, and the pair command that
+changes nothing on a paired daemon unless asked to start afresh; unpairing, refused while
+a print is followed, and the daemon refused after it, saying so on its screen and sending
+nothing more; a daemon off for any time reconnecting with its saved token. And the
+relay's half of: the delivery job's record with the start gate's answer in it, read back
 after a restart; the sliced file read through the front server at the daemon's fetch;
 Stop following accepted from the sender only; the sender, the plate's description, the end
 time and the failed layer; a page finding its user's delivery job; how long a printer has
@@ -1474,9 +1502,6 @@ asked to stop; and its lines handed to the front server's log.
 download as its one button; everything of the printer on it waits for this list.
 
 - The front server running the relay, which is the front server's own later piece.
-- The daemon's half of pairing: its daemon id kept for good, the printer's name read and
-  sent with its code, a new code every fifteen minutes, and the command that starts
-  afresh; the daemon's own words when it has been unpaired.
 - The held wait and the three rhythms; the random wait after a restart; a print gone
   quiet after 40 seconds rather than the 20 as built.
 - Writing the time a daemon went silent into its record, and clearing it.
@@ -1494,8 +1519,8 @@ daemon on another machine.
 for a group. A queue of prints. Checking the printer's certificate. Starting the daemon
 at boot.
 
-**Known wart.** Some sentences the daemon prints on its own screen, and some names in the
-relay's older interface to its caller, still say "team" for what is now a group or a user
+**Known wart.** Some names in the relay's older interface to its caller, and some
+comments in the daemon's code, still say "team" for what is now a group or a user
 (the sentences of the relay's error reports no longer do);
 changing them is a change of its own with its tests.
 
