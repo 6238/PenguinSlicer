@@ -573,6 +573,11 @@ error report with code `front.slice_unreachable`, `front.state_bucket_unreachabl
 `front.unexpected`. An answer with `Retry-After` is not tried again before that many
 seconds. Every other error report, `retryable` or not, is shown and not retried by itself:
 `slice.busy` above all, and printer delivery's refusals of a send, since nothing queues.
+One exception, from phase 5: a `429` `delivery.rate_limited` to `GET /api/printer`,
+`GET /api/printer/mine` or `GET /api/printer/deliveries/<delivery>` is shown nowhere and asked
+again once its `Retry-After` has passed, as the contract's table of codes says, since these are
+the page's own polling; it neither counts toward `RETRY_TOTAL_S` nor brings up the panel line.
+The same code to a send, cancel, stop-following, unpairing or pairing is shown, as below.
 `slice.stopping` is resubmitted by its own rule
 ([While the slice service is stopping](#while-the-slice-service-is-stopping)). The page's
 reports about itself are never retried, and a progress stream is reopened, not retried.
@@ -2624,7 +2629,9 @@ and the card goes on.
 
 The page asks `GET /api/printer` when it opens, every `PRINTER_POLL_S` (10 s) after, and at once
 after each pairing, unpairing and send, after a refusal of a send, and when a delivery job it
-follows ends. It shows what that answer says, the printer object of
+follows ends. A `429` `delivery.rate_limited` to it, to `GET /api/printer/mine` or to a delivery
+job's report shows nothing: the page keeps what it last showed and asks again once the
+`Retry-After` has passed ([Retrying](#retrying)). It shows what that answer says, the printer object of
 [the contract](../contracts/wizard-front-server.md#the-printer-object), each of whose fields is
 always present, `null` where it does not apply; a delivery job of the user's own is followed on
 its progress stream as well. A delivery job's stream is followed as a slice job's
@@ -3706,7 +3713,9 @@ its tests and, where it draws something, its pictures beside the mockup's at eac
    [The codes of the printer requests](../contracts/wizard-front-server.md#the-codes-of-the-printer-requests)
    on demand, and a restart that closes every stream and lowers a delivery job's `sequence`.
 2. **Following a delivery job**: `followJob` for a delivery job, the first report of every opened
-   stream taken as current, asking every `POLL_S` on `front.too_many_streams`
+   stream taken as current, asking every `POLL_S` on `front.too_many_streams`, and a `429`
+   `delivery.rate_limited` to a status request or a delivery job's report asked again after its
+   `Retry-After` with nothing shown and no panel line
    ([Progress streams](#progress-streams), [The printer, from phase 5](#the-printer-from-phase-5)).
 3. **The printer-status icon and the printer details**: every `state` of the contract, the
    lines of a print no longer followed and of an old daemon, `PRINTER_POLL_S`

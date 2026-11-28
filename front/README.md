@@ -717,7 +717,9 @@ crash at the wrong moment, or a fault in the sweep. It is set at **three days**.
 because R2 counts from when the file was stored, and the file must still be there two
 hours after the longest print ends. So that a file sent late in its life is not caught
 by the backstop, **sending a sliced file stores it afresh,** which starts R2's count
-again; the three days therefore run from the last send.
+again; the three days therefore run from the last send. A send repeated while its print is
+still under way stores nothing, since that print already holds the file, so resending
+cannot make the front server write to storage over and over.
 
 What follows for a user and for privacy:
 

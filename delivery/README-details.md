@@ -468,8 +468,9 @@ server first checks that the slice job's sliced file is the signed-in user's, by
 and was submitted under the current group (`404` `front.slice_unknown` otherwise, alike for
 another user's, another group's and one not known), that its slice has finished and its file
 is stored (`409` `front.sliced_file_not_ready`), and that it is not expired or gone (`410`
-`front.sliced_file_expired`, the plate must be sliced again); it stores the sliced file
-afresh, which restarts the backstop's three days at Cloudflare R2; then it calls
+`front.sliced_file_expired`, the plate must be sliced again); unless `slice_use` found the
+sliced file in use by a live delivery job (a repeat, for which it writes nothing), it stores
+the sliced file afresh, which restarts the backstop's three days at Cloudflare R2; then it calls
 `send(asker, SlicedFile(slice, user_key, file, size_bytes, sha256, description))`, with the
 one-line description the front server wrote from the plate configuration at the submission
 ([the rule](../contracts/wizard-front-server.md#the-one-line-description-of-a-plate)). The
@@ -482,11 +483,12 @@ The relay accepts a send only when it can see that the print could start now; no
 queues. A send is accepted when the current group has a paired-printer record, and its
 delivery job goes to the daemon that record names. A daemon holds one delivery job at a
 time. Each refusal is an error report, `409`, whose sentence says what is in the way; the
-page shows it in place of Send and never retries it. They are tried in this order, and the
-first that holds is the answer:
+page shows it in place of Send and never retries it. After the repeat (below), they are
+tried in this order, and the first that holds is the answer:
 
 | What is in the way | Code | Send again unchanged? |
 |---|---|---|
+| Too many sends from this user | `429` `delivery.rate_limited` | yes |
 | The current group has no paired-printer record | `delivery.not_paired`, its meaning changed from "the request's identity has no pairing code" | no |
 | Paired, and no sync since the token was collected or since the front server started | `delivery.daemon_never_reported`, its meaning changed from "no daemon heard since the relay started" | yes |
 | The daemon's last sync is more than two minutes old | `delivery.daemon_silent` with the minutes, as built | yes |
@@ -495,7 +497,6 @@ first that holds is the answer:
 | A main state this version does not know | `delivery.printer_state_unrecognised`, as built | yes |
 | The printer is printing, or has a paused print (whoever started it) | `delivery.printer_busy`, `delivery.printer_paused`, as built | yes |
 | Another delivery job of the group has not ended, and this is not a repeat | `delivery.job_in_flight`, as built | yes |
-| Too many sends from this user (tried before the rows above, after the repeat) | `429` `delivery.rate_limited` | yes |
 
 A printer is free for a send when it reports no print, or reports that its last print
 ended, well or badly; the `state` `failed` of
@@ -505,12 +506,17 @@ is a free printer for a send.
 **A send repeated while its delivery job is live** is answered `202` with that delivery job
 and starts nothing: a send of the same slice job by the same user, while the delivery job
 of that slice job's earlier send has not ended, is checked first, before the user's limit
-and before the refusals of the table, and is not counted toward the limit; so the relay's
-order is the repeat, then the limit (`429`), then the table from `delivery.not_paired` down
+and before the refusals of the table, and is not counted toward the limit of sends; it is
+counted with the user's status requests (`printer` and `mine`, 120 a minute), and past them
+is `429`. So the relay's order is the repeat (`202`, or `429` past the status requests'
+limit), then the limit of sends (`429`), then the table from `delivery.not_paired` down
 ([the contract's order](../contracts/wizard-front-server.md#post-apiprinterdeliveries--send)).
+The front server stores nothing for a repeat, so a repeat costs one read of the sliced
+file's record and the relay's look-up, never a write to the state bucket.
 *Tests:* a repeat while the user's own delivery job prints answers `202` with it, not
 `delivery.printer_busy` or `delivery.job_in_flight`; a repeat after the user's tenth send of
-the minute answers `202`, not `429`. **Built meanwhile:** that answer, the guide's recommendation
+the minute answers `202`, not `429`; a repeat after the user's 120th status request of the
+minute answers `429`, and the 121st repeat in a minute with no status request does too. **Built meanwhile:** that answer, the guide's recommendation
 ([A send repeated while its delivery job is live](README.md#a-send-repeated-while-its-delivery-job-is-live)).
 
 Unpairing removes the paired-printer record: the page sends `DELETE /api/printer/pairing`
@@ -888,9 +894,9 @@ relay counts them for the asker's user key, and the front server counts none of 
 
 | Counted for | Requests | Each minute |
 |---|---|---|
-| A user | `printer` and `mine` together (`GET /api/printer`, `GET /api/printer/mine`) | 120 |
+| A user | `printer` and `mine` together (`GET /api/printer`, `GET /api/printer/mine`), and a `send` that is a repeat of a live send | 120 |
 | A user | `delivery` (`GET /api/printer/deliveries/<delivery>`), apart from the status requests, since a page that cannot have a stream asks every two seconds | 120 |
-| A user | `send`, `cancel`, `stop_following` and `unpair` together | 10 |
+| A user | `send` that is not a repeat, `cancel`, `stop_following` and `unpair` together | 10 |
 | A user | `pair` answered with a wrong code | 10 |
 | A daemon, by daemon id | syncs (`/printer/daemon/sync`) | 120 |
 | A daemon | every other daemon route with a token (ack, start, ping) | 60 |
@@ -1029,8 +1035,12 @@ when the daemon has a token. The body, at most 32,768 bytes:
 |---|---|
 | `daemon` | The daemon id, `d` and sixteen lowercase hexadecimal digits, made at the first `pair` and kept (a daemon with none yet makes it at its first start) |
 | `boot` | Eight lowercase hexadecimal digits the daemon makes at each start of its process |
-| `version` | The daemon's version |
+| `version` | The daemon's version, a string of at most 32 characters |
 | `platform` | `os` (`Windows`, `macOS`, `Linux` or the system's own name), `os_version`, `machine` (the processor's kind as the system names it) and `runtime` (the language and its version, `CPython 3.12.7`); each a string of at most 64 characters |
+
+The relay cuts `version` to 32 characters and each `platform` field to 64, and replaces in
+these five any character outside printable ASCII by `?`, so that each of them is at most as
+many bytes as characters in the line.
 | `reports` | 1 to 50 reports, in rising `n` |
 | `reports[].n` | Rises by one with each report the daemon notes since its process started, from 1 |
 | `reports[].at` | When the daemon noted it, by the daemon's own clock, UTC, RFC 3339 to the millisecond |
@@ -1056,6 +1066,15 @@ the body's `boot`; the key of an unverified request is the request's address wit
 claiming a real daemon's id and `boot` with a high `n` changes nothing of what the relay
 takes from that daemon with its token. After a restart of the front server a report may be
 written twice, and the reader tells the two apart by `boot` and `n`.
+
+This memory is bounded. For a verified daemon the relay keeps the key of its latest `boot`
+only, since a daemon runs one process at a time: a request of another `boot` than the one
+kept replaces it. Unverified keys are
+kept at most 2,000 (*proposed* `RelaySettings.telemetry_unverified_keys`), the one used
+longest ago forgotten first, and each is forgotten an hour after its last request. A
+forgotten key only lets a resent unverified request be written twice, marked `verified`
+false like the first; so a stranger who varies `boot` grows the memory to at most 2,000 keys
+(well under a megabyte) and no further.
 
 **What proves a report comes from a paired daemon.** The daemon's token: one that verifies
 with either secret key, names the body's `daemon`, and is named by its group's paired-printer
@@ -1139,9 +1158,10 @@ report until the day is out, writing one line `telemetry_day_full` with `daemon`
 the count. A day is the UTC day of the front server's clock. Each figure is a field of
 `RelaySettings`.
 
-**What the limits allow into the log.** A line is at most about 2,500 bytes: the report's
-2,048 and about 450 of the fields the relay puts before it (the ids, the version, the four
-platform fields of at most 64 characters, the two times). So one paired daemon writes at
+**What the limits allow into the log.** A line is at most about 2,550 bytes: the report's
+2,048 and at most about 500 of the fields the relay puts before it (the ids, the version of
+at most 32 characters, the four platform fields of at most 64, the two times, with their
+names), less the report's own wrapping, which the line does not repeat; about 2.5 KB. So one paired daemon writes at
 most about 12.5 MB a day (5,000 lines); one address without a token at most about 2.5 MB a
 day (1,000 lines); and all unverified reports together, from however many addresses, at
 most about 25 MB a day (10,000 lines), which is the most a stranger can add. The log bucket
@@ -1184,7 +1204,11 @@ unverified reports past 30 from one address are refused while another address st
 the whole relay stops at 300 a minute, and the 10,001st unverified report of a day from any
 address is dropped with its one line; a repeated request is written once; an unverified
 request naming a verified daemon's id and `boot` with `n` 10,000 is written as unverified,
-and that daemon's next verified reports, from `n` 18, are still written. In the daemon, on fake clocks and a fake relay: each situation of the
+and that daemon's next verified reports, from `n` 18, are still written; unverified requests
+of 2,001 different `boot`s keep 2,000 keys, the first forgotten, and a key unused for an hour
+on the fake clock is forgotten; a verified daemon's request of a new `boot` leaves one key for
+it; a `version` of 40 characters is written cut to 32, and a non-ASCII character in a
+platform field as `?`. In the daemon, on fake clocks and a fake relay: each situation of the
 table notes its report (a refused connection, a reconnect, a cut-off previous run, a clock
 that jumps, a wait that runs late, a fetch and an upload failing then passing, a gate
 answer, an exception in each `doing`); no report holds the access code, the token or a

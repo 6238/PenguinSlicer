@@ -16,4 +16,6 @@ whose examples are the printer's files in [wizard-front/](../wizard-front/README
 The ids, names and times are those of the printer's files in
 [wizard-front/](../wizard-front/README.md): the group 6238 (Popcorn Penguins), its printer
 Shop H2S and Alex Chen's delivery jobs `j5b20e7c4` and `j19a3f6b0`. A SHA-256 here is the hash
-of no real file.
+of no real file. The paired-printer record's `token_key` is `0123456789abcdef`, sixteen
+hexadecimal digits as the contract requires and plainly a placeholder: it names no real key,
+and the record holds no secret (a `token_key` is a fingerprint of a key, never the key).

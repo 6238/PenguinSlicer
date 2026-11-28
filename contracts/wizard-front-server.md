@@ -981,9 +981,9 @@ names it.
 
   | Requests | Each minute, for one user |
   |---|---|
-  | `GET /api/printer` and `GET /api/printer/mine`, together | 120 |
+  | `GET /api/printer`, `GET /api/printer/mine` and a `POST /api/printer/deliveries` that is a repeat of a live send, together | 120 |
   | `GET /api/printer/deliveries/<delivery>` | 120 |
-  | `POST /api/printer/deliveries`, `POST …/cancel`, `POST …/stop-following` and `DELETE /api/printer/pairing`, together | 10 |
+  | `POST /api/printer/deliveries` that is not a repeat, `POST …/cancel`, `POST …/stop-following` and `DELETE /api/printer/pairing`, together | 10 |
   | `POST /api/printer/pairing` answered with a wrong code | 10 |
 
   A progress stream counts toward the user's four progress streams, on slice jobs and
@@ -1181,7 +1181,8 @@ request is then refused, and the daemon says on its own screen that it has been 
 | `409` | A delivery job of the group has not ended | `delivery.unpair_while_printing`, `retryable` true | [printer-unpair-while-printing.json](examples/wizard-front/printer-unpair-while-printing.json) |
 
 **Mark:** yes. **Repeat:** safe; unpairing a group with no record answers the same `200`.
-**Limit:** with sends, cancels and stop-followings, 10 a minute for each user.
+**Limit:** with sends that are not repeats, cancels and stop-followings, 10 a minute for
+each user.
 
 ### `POST /api/printer/deliveries` — send
 
@@ -1202,15 +1203,22 @@ field is ignored; a page of phase 5 sends no other. A body that is not a JSON ob
    `front.sliced_file_not_ready`; one past its keeping, or gone from the state bucket, is
    `410` `front.sliced_file_expired`, whose remedy is to slice the plate again. So a delivery
    job always belongs to the group its sliced file was sliced under.
-2. It stores the sliced file afresh, which restarts the backstop's three days at Cloudflare
-   R2, and hands the relay the slice job's id, the sliced file's name, size and SHA-256, and
-   the plate's one-line description.
+2. When the check of step 1 found the sliced file in use by a delivery job that has not
+   ended (the relay's `slice_use` answered `live`), the send is a repeat, since only the
+   user who sliced a plate can send it, and the front server stores nothing. Otherwise it
+   stores the sliced file afresh, which restarts the backstop's three days at Cloudflare
+   R2. Either way it then hands the relay the slice job's id, the sliced file's name, size
+   and SHA-256, and the plate's one-line description. So a repeat writes nothing to the
+   state bucket.
 3. **A send repeated while its delivery job is live,** checked by the relay first, before
-   the user's limit and before any refusal of the table: a send of the same slice job by the
-   same user in the same group, while the delivery job that slice job's earlier send created
-   has not ended, is answered `202` with that delivery job, and starts nothing. It is not
-   counted toward the user's limit. So a repeat of a user's own send while it prints is
-   `202`, never `delivery.printer_busy` or `delivery.job_in_flight`.
+   the user's limit of sends and before any refusal of the table: a send of the same slice
+   job by the same user in the same group, while the delivery job that slice job's earlier
+   send created has not ended, is answered `202` with that delivery job, and starts
+   nothing. It is not counted toward the user's limit of sends; it is counted with the
+   user's status requests (`GET /api/printer` and `GET /api/printer/mine`, 120 a minute),
+   past which it too is `429` `delivery.rate_limited`. So a repeat of a user's own send
+   while it prints is `202`, never `delivery.printer_busy` or `delivery.job_in_flight`, and
+   a page that resends without limit is stopped at 120 a minute.
 4. Otherwise the user's limit is counted (`429` past it), and the relay accepts the send when
    the current group has a paired-printer record, the daemon has synced within two minutes,
    its printer's status is known, the printer is free (rules 9 and 10 of `state`) and no
@@ -1235,14 +1243,16 @@ field is ignored; a page of phase 5 sends no other. A body that is not a JSON ob
 | `409` | The printer is printing (whoever started it) | `delivery.printer_busy`, `retryable` true, naming the file and its percent when known | [printer-send-refused-busy.json](examples/wizard-front/printer-send-refused-busy.json) |
 | `409` | The printer has a paused print | `delivery.printer_paused`, `retryable` true | |
 | `409` | Another delivery job of the group has not ended (never a repeat, 3) | `delivery.job_in_flight`, `retryable` true | |
-| `429` | The user's limit (4) | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | |
+| `429` | The user's limit of sends (4), or for a repeat the user's limit of status requests (3) | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | |
 
 The order, whole: the front server's `400`, `404`, `409` and `410` (step 1); then the
-repeat, `202` (step 3); then the user's limit, `429`; then the relay's `409` refusals in the
-order the table lists them, from `delivery.not_paired` to `delivery.job_in_flight` (step 4).
+repeat, `202` (step 3), or `429` past the status requests' limit; then the user's limit of
+sends, `429`; then the relay's `409` refusals in the order the table lists them, from
+`delivery.not_paired` to `delivery.job_in_flight` (step 4).
 
-**Mark:** yes. **Repeat:** step 3. **Limit:** with cancels, stop-followings and unpairing, 10
-a minute for each user.
+**Mark:** yes. **Repeat:** step 3. **Limit:** a send that is not a repeat, with cancels,
+stop-followings and unpairing, 10 a minute for each user; a repeat, with the status
+requests, 120 a minute for each user.
 
 #### The one-line description of a plate
 
@@ -1530,7 +1540,7 @@ the page is inside Onshape. "Quiet retry" is defined under
 | `front.not_from_wizard` | `403` | A changing request without the wizard's mark, or from another address | false | Nothing, in honest use |
 | `front.configuration_changed` | `409` | A write whose `based_on` is no longer the saved document | false | Reload and edit again |
 | `front.configuration_invalid` | `422` | A write of a document that breaks the configuration's rules | false | Shown |
-| `front.slice_unknown` | `404` | No such slice job for this user, or another user's | false | As [Asking about a slice job](#asking-about-a-slice-job) says |
+| `front.slice_unknown` | `404` | No such slice job for this user, or another user's; on a send, also one the user submitted under another group than the current one | false | As [Asking about a slice job](#asking-about-a-slice-job) says |
 | `front.sliced_file_not_ready` | `409` | The sliced file of a slice job not yet finished or not yet stored | false | A fault of the page; shown |
 | `front.sliced_file_expired` | `410` | The sliced file is past both its two hours, or has gone from the state bucket | false | The expired message, with Slice again |
 | `front.sliced_file_too_large` | (in a report) | A sliced file over 50 MB reached the front server, which refuses to store it; it arrives as the `error` of a `failed` progress report | false | The failure, with no Slice again |

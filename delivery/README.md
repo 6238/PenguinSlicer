@@ -1195,9 +1195,16 @@ minute, twice what an honest one makes, so that a daemon keeping to its pace is 
 refused. A paired daemon may have 60 reports a minute kept and 5,000 a day; past the
 minute's figure the relay keeps the first sixty and the daemon sends the rest later, and
 past the day's the relay keeps nothing more from that daemon until the day is out, saying so
-in one line. Reports without a token are kept at most 30 a minute and 1,000 a day for each
-address, and, for the whole relay, 300 a minute and 10,000 a day, past which the relay keeps
-no report without a token until the day is out. An honest daemon is far inside these: a
+in one line. Requests without a token are taken at most 30 a minute from one address,
+enough for five unpaired daemons behind one school's address, and their reports kept at most
+30 a minute and 1,000 a day for each address, and, for the whole relay, 300 a minute and
+10,000 a day, past which the relay keeps no report without a token until the day is out.
+That last figure has a cost: a stranger sending from ten or more addresses can use up the
+whole relay's day, and then every honest daemon not yet paired has its reports dropped until
+the day ends (midnight in UTC). Paired daemons are not touched, and the relay's own lines
+about an unpaired daemon's offers of a pairing code are still written, so the trouble of a
+daemon that cannot pair is still visible, only with less detail. The cap is kept because it
+is what bounds what strangers can add to the log. An honest daemon is far inside these: a
 delivery job makes about a dozen reports, and a printer that keeps refusing a connection
 makes at most one a few seconds.
 
@@ -1594,6 +1601,12 @@ leaves guessing hopeless, and a stricter limit costs a user who mistypes. The se
 user over the limit reads is printer delivery's to write, and it names the wait the
 figure gives; with ten a minute it is of this kind, which the wizard's guide quotes as
 its example: "Too many wrong codes. Wait a minute, then try again."
+
+A send repeated while its print is live (below) starts nothing, so it is not counted among
+the ten sends: it is counted with the user's status requests, 120 a minute, since it costs
+what a status request costs. The front server stores the sliced file afresh only for a send
+that is not a repeat, so a page that resends without pause writes nothing to the state
+bucket and is stopped at 120 a minute.
 
 #### A send repeated while its delivery job is live
 

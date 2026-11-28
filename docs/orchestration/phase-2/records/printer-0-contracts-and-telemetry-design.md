@@ -301,6 +301,64 @@ added at the head of printer delivery's list says phase 5 builds the recommendat
 Declined: none of the review's findings. Each was checked against the documents and found
 real.
 
+### Fixes after the second review of pull request #58
+
+45. **The front server learns of a print's end only by asking `slice_use`.** Its details still
+    said, in "Two hours, the sweep and the backstop", that the relay tells it when a delivery
+    job ends and that it writes `last_print_ended_at` into the sliced file's record; the
+    contract has no such call, and the same file's relay section and phase 5 list already
+    used `slice_use`. The bullet and the record's field list now say `slice_use`, and the
+    record keeps no time of a print (its phase 5 fields are `description` and `sha256`). To
+    overrule: add to [the relay and its caller](../../../../contracts/relay-caller.md) a
+    listener for a delivery job's end, and the record's field back.
+46. **`sliced_files.open` never applies the two-hour rule.** The contract said it raises
+    `SlicedFileGone` "expired or gone", which a builder could read as reckoning the rule from
+    the record's times, refusing the fetch of a plate sliced 1 h 55 min before its send and
+    fetched at 2 h 05 min. The relay calls `open` only for a delivery job that has not ended,
+    whose sliced file the rule always keeps; so `open` refuses only a sliced file already
+    removed (record missing or `expired`, or file gone). Chosen over passing `print_live` to
+    `open` because `open` then needs no argument that is always true. To overrule: give `open`
+    a `print_live` argument as `expiry` has.
+47. **A send repeated while its print is live stores nothing and counts with the status
+    requests (120 a minute).** The reviewer found that a repeat, checked first and counted
+    toward no limit, was still preceded by a fresh store of up to 50 MB at R2, so one user
+    could make unbounded writes. Both of the reviewer's fixes are taken: the front server
+    stores afresh only when the send's own `slice_use` was not `live` (a live use of a sliced
+    file is always its owner's earlier send, since only the owner can send it), and the relay
+    counts a repeat with `printer` and `mine`, so a page that resends without pause is
+    stopped at 120 a minute while its resends never use up the ten sends. Consequence: if the
+    live delivery job ends between the front server's check and the relay's `send`, the send
+    is accepted as new without a fresh store, and its backstop counts from the earlier send
+    (accepted: the earlier send was at most one print ago). To overrule: count repeats with
+    the ten sends (a page's resends can then lock its user out) or store on every send.
+48. **The relay bounds its memory of telemetry keys**: one key for a verified daemon (its
+    latest `boot`), and at most 2,000 unverified keys, the least recently used forgotten first
+    and each forgotten an hour after its last request. A forgotten key only lets a resent
+    unverified request be written twice, marked unverified. My figures. To overrule:
+    `RelaySettings.telemetry_unverified_keys` and the hour.
+49. **The daemon's `version` is at most 32 characters,** and the relay cuts it and each
+    platform field to its length and writes any character outside printable ASCII in those
+    five as `?`, so that the line's size figure (now about 2,550 bytes, still "about 2.5 KB")
+    holds for any input. The daily figures of decision 28 are unchanged.
+50. **The whole relay's 10,000 unverified reports a day is kept, with its cost stated** in the
+    guide: a stranger with ten or more addresses can use it up, after which every unpaired
+    daemon's reports are dropped until midnight UTC; paired daemons are not affected and the
+    relay's own lines about pairing offers are still written. Kept because it is the one
+    figure that bounds what strangers add to the log. To overrule: raise the figure, or drop
+    the whole-relay cap and accept an unbounded share of strangers' lines.
+51. Smaller fixes, no decision: the examples README names `sliced_file_kept`; the general
+    table's `front.slice_unknown` names another group's slice job on a send; the wizard's
+    details say a `429` to its status requests and a delivery job's report is asked again
+    after `Retry-After` with nothing shown (an exception to its general rule, as the
+    contract's table of codes already said); printer delivery's send table puts its `429` row
+    first; the guide's telemetry limits name the 30 requests a minute for an address without
+    a token; the example paired-printer record's `token_key` is the visible placeholder
+    `0123456789abcdef`, and its README says it is no secret, so that a secret scanner stops
+    flagging it.
+
+Declined after the second review: none. Each finding was checked against the documents and
+found real.
+
 ## Targets missed
 
 - **No automated check that the example files agree with the contract's tables.** Every file

@@ -121,10 +121,19 @@ An object with two methods. The relay reads a sliced file only through it and ke
 
 | Method | Does | Raises |
 |---|---|---|
-| `open(user_key, slice) -> reader` | Opens the sliced file of that user's slice job: `reader.size_bytes` (int), `reader.chunks()` (its bytes in pieces of at most 1 MB, never held whole), `reader.close()`; usable as a context manager | `SlicedFileGone` (expired or gone from the state bucket), `StoreUnavailable` |
+| `open(user_key, slice) -> reader` | Opens the sliced file of that user's slice job: `reader.size_bytes` (int), `reader.chunks()` (its bytes in pieces of at most 1 MB, never held whole), `reader.close()`; usable as a context manager | `SlicedFileGone` (only when the sliced file's record is missing or already `expired`, or the file itself is gone from the state bucket; never from the two-hour rule), `StoreUnavailable` |
 | `expiry(user_key, slice, *, print_live: bool, last_print_ended_at: float \| None) -> dict \| None` | The value of the `sliced_file_kept` field of a delivery job's final report: `{"slice", "expires_at", "expires_in_s"}`, reckoned at this moment by the front server's rule for how long a sliced file is kept, given whether a delivery job that uses it has not ended and when the last one that used it ended (seconds since the epoch); `None` when the sliced file is no longer kept | `StoreUnavailable` |
 
 Neither method calls the relay.
+
+`open` never reckons the two-hour rule. The relay calls it only for the fetch of a delivery
+job that has not ended, and a sliced file that such a delivery job uses is never due by the
+rule, however long ago its slice ended: a plate sliced 1 h 55 min before its send and
+fetched at 2 h 05 min, after the daemon waited for the printer, is opened. `open` refuses
+only a sliced file already removed: its record missing or `expired`, or its file gone (the
+backstop at R2, or a removal the front server made before the send). A sliced file the
+sweep would find due is removed only by the sweep and by a refused request, each of which
+asks `slice_use` first.
 
 ### The clock
 
@@ -167,7 +176,7 @@ answers a status or a body other than those the page's contract lists for its re
 | `printer(asker)` | `GET /api/printer` | `200` `{"printer": …}`; `429` `delivery.rate_limited` (counted with `mine`) |
 | `pair(asker, code: str)` | `POST /api/printer/pairing` | `201` `{"printer": …}`; `404` `delivery.pairing_code_unknown`; `409` `delivery.already_paired`; `429` `delivery.rate_limited` |
 | `unpair(asker)` | `DELETE /api/printer/pairing` | `200` `{"printer": …}`; `409` `delivery.unpair_while_printing`; `429` |
-| `send(asker, sliced_file: SlicedFile)` | `POST /api/printer/deliveries`, after the front server's own checks | `202` `{"delivery": …}` (a repeat is found first, before the limit and the refusals); `429`; `409` with the refusals of the send, in the contract's order |
+| `send(asker, sliced_file: SlicedFile)` | `POST /api/printer/deliveries`, after the front server's own checks | `202` `{"delivery": …}` (a repeat is found first, before the limit of sends and the refusals, and is counted with `printer` and `mine`); `429`; `409` with the refusals of the send, in the contract's order |
 | `delivery(asker, delivery_id: str)` | `GET /api/printer/deliveries/<delivery>` | `200` `{"progress": …}`; `429` |
 | `cancel(asker, delivery_id: str)` | `POST /api/printer/deliveries/<delivery>/cancel` | `200` or `202` `{"progress": …}`; `409` with its refusals; `429` |
 | `stop_following(asker, delivery_id: str)` | `POST /api/printer/deliveries/<delivery>/stop-following` | `200` `{"progress": …}`; `409` with its refusals; `429` |
@@ -207,8 +216,11 @@ in bytes, at most 52,428,800; the SHA-256 of its bytes, 64 lowercase hexadecimal
 which the daemon checks its fetch against; and the one-line description of the plate, at
 most 200 characters, which the front server wrote at the submission
 ([the rule](wizard-front-server.md#the-one-line-description-of-a-plate)). The front server
-has already found the sliced file the asker's and not expired, and has stored it afresh,
-before it calls `send`. Every final report the relay hands back, by any call or to any
+has already found the sliced file the asker's and not expired, and has stored it afresh
+unless its `slice_use` was `live` (a repeat, which writes nothing), before it calls `send`.
+In the moment between that check and `send` the live delivery job may end; the relay then
+accepts the send as new, and its sliced file's backstop counts from the earlier send, which
+is accepted. Every final report the relay hands back, by any call or to any
 listener, already carries `sliced_file_kept`, from `sliced_files.expiry`, which the relay
 calls with `print_live` and `last_print_ended_at` it reckons from its own records; the front
 server adds nothing to it.
