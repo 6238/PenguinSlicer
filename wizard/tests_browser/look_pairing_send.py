@@ -97,6 +97,9 @@ def wizard_pictures(browser, server, width):
     def show(body):
         server.set_printer(body)
         w.run("await wizard.printerStatus.refresh();")
+        # Escape out of the caret's menu leaves the focus on the caret, as it should; the
+        # mockup's pictures have no focus, so neither do these
+        w.run("if (document.activeElement) document.activeElement.blur();")
         w.page.mouse.move(1, 1)
 
     for kind, _ in MOCKUP_STATES + BUILT_ONLY:

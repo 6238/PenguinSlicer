@@ -216,6 +216,29 @@ test('a 201 whose printer the page cannot read, with no printer in the status af
   assert.equal(pairing.model().error, 'The server gave an answer this page cannot read. Reload the page to try again.');
 });
 
+test('a pairing whose success rests on the status, the group changed while the status was asked, takes nothing of it: no notification', async () => {
+  const OTHER = '6202bb11c0ffee0098765432';
+  const cases = [
+    ['an unreadable 201', (server) => server.script('POST', PAIRING, steps.answer(201, { printer: { name: 7 } }))],
+    ['a lost answer', (server) => server.script('POST', PAIRING, steps.drop(), steps.report(file('printer-pairing-code-unknown.json'), { status: 404 }))],
+  ];
+  for (const [name, script] of cases) {
+    const { clock, server, store, notices, pairing } = await setUp();
+    script(server);
+    server.setPrinter(file('printer-paired.json'));
+    server.script('GET', '/api/printer', steps.hold());
+    const outcome = pairing.pair('b6mq dn77');
+    await clock.advance(5000);
+    // the change of group stops the status asked for the old group and asks the new group's,
+    // whose answer is the paired printer of the fake
+    store.set({ group: OTHER });
+    await clock.advance(0);
+    assert.deepEqual(await outcome, { ok: false }, name);
+    assert.deepEqual(notices, [], `${name}: no notification about the other group's printer`);
+    assert.equal(pairing.model().error, null, name);
+  }
+});
+
 test('a group of no known name is named "your group" in the notification', async () => {
   const { store, notices, pairing } = await setUp();
   store.set({ groups: [] });
@@ -352,6 +375,26 @@ test('a pairing or an unpairing answered after a change of the current group tak
   assert.equal(pairing.model().error, 'Too many wrong codes. Wait a minute, then try again.');
   await clock.advance(30_000);
   assert.equal(pairing.model().off, false);
+});
+
+test('an unpairing\'s rate limit answered after a change of the current group keeps its wait: Unpair sends nothing until the Retry-After ends', async () => {
+  const OTHER = '6202bb11c0ffee0098765432';
+  const { clock, server, store, pairing } = await setUp({ printer: file('printer-free.json') });
+  server.script('DELETE', PAIRING, steps.hold());
+  const outcome = pairing.unpair();
+  await clock.advance(0);
+  store.set({ group: OTHER });
+  server.refuse('unpair', 'delivery.rate_limited', { retryAfter: 30 });
+  server.made('DELETE', PAIRING)[0].held.release();
+  assert.deepEqual(await outcome, { ok: false });
+  assert.equal(pairing.model().unpairRefused?.code, 'delivery.rate_limited', 'the wait is kept');
+  assert.equal(unpairModel(file('printer-free.json').printer, pairing.model().unpairRefused).off, true);
+  assert.deepEqual(await pairing.unpair(), { ok: false }, 'Unpair does nothing during the wait');
+  assert.equal(server.made('DELETE', PAIRING).length, 1);
+  await clock.advance(30_000 - 1);
+  assert.ok(pairing.model().unpairRefused);
+  await clock.advance(1);
+  assert.equal(pairing.model().unpairRefused, null);
 });
 
 test('a change of the current group keeps a rate limit\'s wait and its sentence: the wait is the user\'s', async () => {

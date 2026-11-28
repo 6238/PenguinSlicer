@@ -183,7 +183,8 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     }
     const { report } = answer;
     if (answer.stopped || !report) { tell(); return { ok: false }; }
-    if (doneSlice() === slice) {
+    // the limit is the user's, so its wait is taken even when the plate changed meanwhile
+    if (doneSlice() === slice || report.code === 'delivery.rate_limited') {
       if (AGAIN_FROM_PREVIEW.has(report.code)) slicing.expire(report, slice);
       else if (report.code === 'delivery.rate_limited') {
         // the limit is the user's: its sentence outlives the plate and the group, and ends with the wait

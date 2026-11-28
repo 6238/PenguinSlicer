@@ -164,6 +164,25 @@ Decided while fixing the second review of pull request #63:
     group's icon would be wrong. The relay did pair (or unpair) the old group, which that group's
     status shows when the user goes back to it. To overrule: `moved()` in `pairing.js`.
 
+Decided while fixing the third review of pull request #63:
+
+32. **A pairing whose success rests on the status** (an unreadable `201`, decision 26, or the
+    recovery after a lost answer) **takes nothing of that status when the current group changed
+    while it was asked**: no notification, no line under the field, `{ok: false}`. The status the
+    page then holds is the new group's and says nothing of this pairing. Decision 31 had closed
+    only the window of the `POST`'s own answer. To overrule: the two group checks after
+    `printerStatus.refresh()` in `pair()`.
+33. **A send's `429` `delivery.rate_limited` is taken whatever the plate is when it arrives**: its
+    wait and its sentence start even when the sliced plate changed while the send was asked, as
+    decision 30 already kept them across such a change once started. Every other answer to a send
+    still counts only for the plate it was about. To overrule: the `rate_limited` exception on the
+    `doneSlice() === slice` check in `send()` in `sending.js`.
+34. **The pictures of the Send step are taken with nothing focused.** Escape out of the caret's
+    menu hands the focus back to the caret (decision 24), and the pictures taken after the menu's
+    carried its focus ring, which the mockup's do not have. The picture script now takes the
+    focus off before each state; the page is unchanged. To overrule: the `blur()` in `show()` of
+    `look_pairing_send.py`.
+
 ### For the other builders
 
 - The page reads the `Retry-After` header of a `429` `delivery.rate_limited` to a pairing, a send
@@ -220,6 +239,21 @@ Decided while fixing the second review of pull request #63:
   as the contract has it (the details file did not carry the wrong wording). Declined: mutation 7
   ("Sending…" over the user's own print), close to equivalent as the reviewer says, since `sent`
   clears on the same status answer that shows `mine`.
+- **Third review of pull request #63.** The blocking finding was real: no test held decision 31's
+  rate-limit exception for an unpairing. A new Node test holds a `DELETE`, changes the group,
+  answers `429` with `Retry-After: 30`, and checks that `unpairRefused` and the wait stay, that
+  Unpair sends nothing, and that both end at 30 s; with the reviewer's mutation (`limited(answer)`
+  dropped from `unpair()`) it failed on `unpairRefused` undefined. The second-review record's
+  claim that the exception was "seen to fail with it removed" was true of the pairing half alone.
+  Minor findings fixed: the status-backed success of a pairing after a change of group (decision
+  32, one Node test over both paths, seen to fail with `{ok: true}` for each path in turn); a
+  `delivery.*` code with a status other than `409` (a Node test at `400` and `503`, seen to fail
+  with `&& answer.status === 409` removed); a send's `429` after a new sliced plate (decision 33,
+  a Node test seen to fail on Send left on); the focus ring in the pictures (decision 34: the
+  Send step's wizard pictures rendered again, the mockup's pictures, changed only by rendering
+  noise, left as they were). Declined: the `following && !refused` mutation in `unpairModel`,
+  which is equivalent in the page, since `printer-icon.js` draws `u.refused ?? u.line`; adding a
+  test that tells the two apart would test a value nothing reads.
 
 ## Not done
 

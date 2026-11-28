@@ -419,6 +419,19 @@ test('a refusal of printer delivery\'s that the page does not know is shown in p
   assert.equal(sending.model().error, null);
 });
 
+test('a code of printer delivery\'s the page does not know, answered with a status other than 409, is a red message, the button kept', async () => {
+  for (const status of [400, 503]) {
+    const { server, sending } = await setUp();
+    const report = errorReport('delivery.something_new');
+    server.script('POST', SEND, steps.report(report, { status }));
+    await sending.send();
+    const m = sending.model();
+    assert.deepEqual(m.error, report, `${status}`);
+    assert.equal(m.refusal, null, `${status}`);
+    assert.equal(m.button.disabled, false, `${status}`);
+  }
+});
+
 test('the sliced file not ready, a fault of the page, and a code of the front server\'s the page does not know are shown as red messages, the button kept', async () => {
   for (const code of ['front.sliced_file_not_ready', 'front.something_new']) {
     const { server, sending } = await setUp();
@@ -475,6 +488,28 @@ for (const [what, change] of [
     assert.equal(m.button.disabled, false);
   });
 }
+
+test('a send\'s rate limit answered after a new sliced plate keeps its wait and its sentence: the limit is the user\'s', async () => {
+  const ctx = await setUp();
+  const { clock, server, slicing, sending } = ctx;
+  server.script('POST', SEND, steps.hold());
+  const outcome = sending.send();
+  await clock.advance(0);
+  slicing.set({ kind: 'done', slice: 'other', body: { instances: [{}], parts: {} }, details: {} });
+  server.refuse('send', 'delivery.rate_limited', { retryAfter: 50 });
+  server.made('POST', SEND)[0].held.release();
+  assert.deepEqual(await outcome, { ok: false });
+  await clock.advance(0);
+  let m = sending.model();
+  assert.equal(m.button.disabled, true, 'Send off for the wait');
+  assert.equal(m.error && m.error.code, 'delivery.rate_limited', 'Send off says why');
+  assert.deepEqual(await sending.send(), { ok: false }, 'Send sends nothing during the wait');
+  assert.equal(server.made('POST', SEND).length, 1);
+  await clock.advance(50_000);
+  m = sending.model();
+  assert.equal(m.error, null);
+  assert.equal(m.button.disabled, false);
+});
 
 test('Send does nothing with no sliced plate, or while the printer cannot take a plate', async () => {
   const { server, sending, slicing } = await setUp({ printer: 'printer-offline-at-least.json' });

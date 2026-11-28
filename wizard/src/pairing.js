@@ -112,6 +112,7 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
         }
         // a 201 whose printer the page cannot read: the status says whether the group is paired
         const shown = await printerStatus.refresh();
+        if (store.get().group !== asked) return { ok: false };
         const now = shown && shown.printer;
         if (now && now.state !== 'no_printer') { paired(now); return { ok: true }; }
         error = sentenceOf(badAnswer(PATH, answer.status, JSON.stringify(answer.body ?? null)));
@@ -122,6 +123,8 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
       if (report.code === WRONG_CODE && attempts > 1) {
         // the answer to the first send was lost: the group may be paired by it
         const shown = await printerStatus.refresh();
+        // the status came back about another group: it says nothing of this pairing
+        if (store.get().group !== asked) return { ok: false };
         const printer = shown && shown.printer;
         if (printer && printer.state !== 'no_printer') { paired(printer); return { ok: true }; }
       }
