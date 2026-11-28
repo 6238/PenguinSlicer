@@ -140,15 +140,16 @@ class TestExchange(RunLoopTestCase):
         self.assertIsNone(loop.last_error_kind)          # the success cleared it
         self.assertEqual(loop.backoff, rl.BACKOFF_START)
 
-    def test_a_401_on_sync_blanks_the_token_and_re_exchanges(self):
-        loop = self.make_paired()
+    def test_a_401_on_sync_blanks_the_token_and_offers_a_new_code_at_once(self):
+        """The old code was used once and is dead: the daemon pairs again with a new one."""
+        loop = self.make_paired(new_code=lambda: 'NEWC0DE1')
         self.relay.sync_error = TokenRejected('repair')
         loop.tick()                        # the sync that gets rejected
         self.assertIsNone(self.relay.token)
         self.assertEqual(self.config.token, '')
         self.assertEqual(self.saved_tokens, [('', self.config.path)])
-        loop.tick()                        # re-exchanges at once: the clock was reset
-        self.assertEqual(self.relay.exchanges, ['7K3MQ9XW'])
+        loop.tick()                        # offers at once: the clock was reset
+        self.assertEqual(self.relay.exchanges, ['NEWC0DE1'])
 
 
 class TestSync(RunLoopTestCase):

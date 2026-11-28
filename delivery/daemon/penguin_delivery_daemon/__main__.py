@@ -4,8 +4,10 @@ A plain Python program, started by hand, with the same commands on Windows, macO
 Linux. Everything it keeps is in one directory, its home (`--home DIR`; the default is in
 paths.py):
 
-- `pair` finds the printer, checks it answers, writes the configuration and prints the
-  pairing code to give to the print server;
+- `pair` finds the printer, checks it answers, writes the configuration with the daemon
+  id, and shows a pairing code to type into PenguinSlicer (kept in its own file until the
+  daemon collects its token; pairing.py); on a paired daemon it changes nothing unless
+  given `--fresh`;
 - `run` is the daemon itself: it talks to the relay and to the printer until stopped;
 - `status` reports on the configuration, the printer and the relay, and posts nothing,
   so it cannot disturb a running daemon;
@@ -16,7 +18,6 @@ paths.py):
 import argparse
 import json
 import os
-import secrets
 import signal
 import sys
 import time
@@ -24,17 +25,17 @@ from urllib.parse import urlparse
 
 from penguin_delivery_daemon import VERSION
 from penguin_delivery_daemon import config as cfg
-from penguin_delivery_daemon import paths
+from penguin_delivery_daemon import pairing, paths
+from penguin_delivery_daemon.pairing import (  # noqa: F401  (named here as before)
+    ALPHABET, CODE_LENGTH, format_pairing_code, generate_pairing_code, is_pairing_code,
+)
 from penguin_delivery_daemon.printer import PrinterLink, discover
 from penguin_delivery_daemon.relay_client import ChallengeDetected, RelayClient, RelayError
 from penguin_delivery_daemon.run_loop import RunLoop
 
-# Crockford base32 without I, L, O and U. Deliberately duplicated from the relay's
-# penguin_delivery_relay/relay.py: the relay is not installed beside the daemon, which never
-# imports it. A test in delivery/tests pins the two literals together, so a change to one is
-# caught.
-ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-CODE_LENGTH = 8
+#: The one model printer delivery supports so far (README.md, "Which printers are
+#: supported"). A printer reporting another is paired all the same, with a warning.
+SUPPORTED_MODEL = 'H2S'
 
 CONNECT_WAIT_SECONDS = 20.0
 CONNECT_POLL_SECONDS = 0.5
@@ -51,23 +52,10 @@ def resolve_paths(args):
     args.download_dir = home.downloads
     args.recordings = home.recordings
     # Beside the configuration, wherever that is, so it lives in the daemon's home.
-    args.start_record = paths.DaemonHome(os.path.dirname(os.path.abspath(args.config))
-                                         ).start_record
+    beside = paths.DaemonHome(os.path.dirname(os.path.abspath(args.config)))
+    args.start_record = beside.start_record
+    args.pairing_code = beside.pairing_code
     return args
-
-
-def generate_pairing_code():
-    """Forty bits, never all digits -- an all-digit code would load out of an unquoted YAML
-    value as an int."""
-    while True:
-        code = ''.join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
-        if not code.isdigit():
-            return code
-
-
-def format_pairing_code(code):
-    """Display form: two groups of four separated by a dash."""
-    return f"{code[:4]}-{code[4:]}"
 
 
 def _connect_and_identify(link, *, wait=CONNECT_WAIT_SECONDS, clock=time.monotonic,
@@ -131,8 +119,23 @@ def _choose_printer(prompt, say):
     return ip, _ask_until_answered(prompt, "printer serial: "), None, None
 
 
+def _printer_named(config):
+    """The printer as a person knows it: its name, else its model, else its address."""
+    if config.printer_name:
+        return config.printer_name
+    if config.printer_model:
+        return f"Bambu Lab {config.printer_model}"
+    return f"the printer at {config.printer_ip}" if config.printer_ip else "the printer"
+
+
+def _supported(model):
+    return not model or SUPPORTED_MODEL in model.upper().replace(' ', '')
+
+
 def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
-    """Find the printer, confirm it answers, write the config file, print the YAML lines."""
+    """Find the printer, confirm it answers, write the config file and the pairing code's
+    file, and show the code to type into PenguinSlicer. On a paired daemon, say so and
+    change nothing, unless `--fresh`."""
     def say(*parts):
         print(*parts, file=out)
 
@@ -160,9 +163,20 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
     try:
         existing = cfg.load_config(args.config)
     except (OSError, ValueError):
-        # Missing is the normal case; unreadable or half-written means the old pairing code
-        # is gone either way, and this run writes a whole new file over it.
+        # Missing is the normal case; unreadable or half-written means this run writes a
+        # whole new file over it.
         existing = None
+
+    fresh = bool(getattr(args, 'fresh', False))
+    if existing is not None and existing.token and not fresh:
+        say(f"This daemon is already paired: it talks to the relay at {existing.backend_url} "
+            f"for {_printer_named(existing)} (serial {existing.printer_serial or 'unknown'}).")
+        say("Nothing was changed.")
+        say("To pair it again, unpair the printer in PenguinSlicer, in the printer details,")
+        say(f"then run `{cfg.PAIR_COMMAND} --fresh`.")
+        return 0
+    daemon_id = (existing.daemon_id if existing is not None
+                 and pairing.is_daemon_id(existing.daemon_id) else pairing.new_daemon_id())
 
     try:
         mqtt_port, ftps_port = parse_printer_ports(getattr(args, 'printer_ports', None))
@@ -202,31 +216,43 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
         say("in any other mode.")
         return 1
 
+    # The printer's name and model are the ones it reported (its announcement on the
+    # network); nobody types them, and a printer found by its typed address has neither.
     identity = snapshot.get('printer') or {}
-    say(f"Connected to {identity.get('model') or model or 'the printer'} "
-        f"{identity.get('name') or name or ''} ({serial}).")
+    model = pairing.printer_text(identity.get('model') or model) or ''
+    name = pairing.printer_text(identity.get('name') or name) or ''
+    say(f"Connected to {model or 'the printer'} {name} ({serial}).")
+    if not _supported(model):
+        say(f"Only the Bambu Lab {SUPPORTED_MODEL} is supported so far; this printer "
+            f"reports itself as {model}. Pairing it all the same.")
 
-    code = cfg.resolve_pairing_code(existing.pairing_code if existing else None,
-                                    new_code=bool(args.new_code),
-                                    generate=generate_pairing_code)
+    code = generate_pairing_code()
     config = cfg.DaemonConfig(backend_url=backend, printer_ip=ip, printer_serial=serial,
-                              access_code=access_code, pairing_code=code, token='',
-                              dev=dev, path=args.config, printer_mqtt_port=mqtt_port,
-                              printer_ftps_port=ftps_port)
+                              access_code=access_code, token='', dev=dev, path=args.config,
+                              printer_mqtt_port=mqtt_port, printer_ftps_port=ftps_port,
+                              daemon_id=daemon_id, printer_name=name, printer_model=model)
     cfg.save_config(config, path=args.config)
+    try:
+        pairing.save_code(args.pairing_code, code)
+    except OSError as e:
+        say(f"error: could not write {args.pairing_code} ({e}); run pair again")
+        return 1
 
+    minutes = int(pairing.PAIRING_CODE_SECONDS // 60)
     say("")
-    say(f"Relay:   {config.backend_url}")
-    say(f"Config:  {args.config}")
+    say(f"Relay:    {config.backend_url}")
+    say(f"Config:   {args.config}")
     say("")
-    say("Give this pairing code to your team's print server, where it asks for the")
-    say("printer's pairing code (for a team configuration file, these two lines):")
+    say(f"Pairing code:  {format_pairing_code(code)}")
     say("")
-    say("printing:")
-    say(f'  pairing_code: "{format_pairing_code(code)}"')
+    if fresh:
+        say("Unpair the printer in PenguinSlicer first, so that the new code can be typed.")
+    say("Type this code into PenguinSlicer, in the printer details (the box that opens")
+    say(f"from the printer-status icon), within {minutes} minutes. The running daemon offers")
+    say("it to the relay, and shows a new code if this one runs out.")
     say("")
     home = ['--home', os.path.dirname(os.path.abspath(args.config))]
-    say("Then start the daemon and leave it running:")
+    say("Start the daemon, if it is not running, and leave it running:")
     say(f"  python -m penguin_delivery_daemon run {' '.join(home)}")
     return 0
 
@@ -243,35 +269,46 @@ def parse_printer_ports(text):
     return int(parts[0]), int(parts[1])
 
 
-def is_pairing_code(value):
-    """True for the eight symbols `pair` writes. Anything else -- an empty field, a
-    hand-edited YAML paste with its dash still in it, a truncated line -- is not a code the
-    relay could ever recognise."""
-    return (isinstance(value, str) and len(value) == CODE_LENGTH
-            and all(ch in ALPHABET for ch in value))
+def wait_for_paired_config(path, *, code_path=None, log=print, sleep=time.sleep,
+                           clock=time.monotonic, interval=5.0, log_every=60.0):
+    """Block until the config file is there AND the daemon can talk to the relay: it holds
+    a token, or a pairing code is waiting to be offered (in the pairing code's file, or the
+    lasting code of a config written by the daemon as built).
 
-
-def wait_for_paired_config(path, *, log=print, sleep=time.sleep, clock=time.monotonic,
-                           interval=5.0, log_every=60.0):
-    """Block until the config file is there AND carries a usable pairing code.
-
-    A config with no code cannot pair, so starting the loop on one would only fill the
-    log with exchanges the backend answers 404. Waiting beats exiting for the same reason
-    wait_for_config waits: whoever started it sees the one message a mentor needs. Logs
+    A daemon with neither could only offer nothing. Waiting beats exiting for the same
+    reason wait_for_config waits: whoever started it sees the one message they need. Logs
     once at the start and then once a minute."""
     started = clock()
     last_log = None
     while True:
         config = cfg.wait_for_config(path, log=log, sleep=sleep, clock=clock,
                                      interval=interval, log_every=log_every)
-        if is_pairing_code(config.pairing_code):
+        if config.token or is_pairing_code(config.pairing_code) or (
+                code_path is not None and pairing.load_code(code_path) is not None):
             return config
         now = clock()
         if last_log is None or now - last_log >= log_every:
-            log(f"{path} has no pairing code -- run `{cfg.PAIR_COMMAND}` first "
-                f"(waited {int(now - started)}s)")
+            log(f"{path} holds no token and no pairing code is waiting -- run "
+                f"`{cfg.PAIR_COMMAND}` first (waited {int(now - started)}s)")
             last_log = now
         sleep(interval)
+
+
+def _settle_daemon_id(config, code_path, log):
+    """A config without a daemon id (one written by the daemon as built) is given one, kept
+    for good; its lasting pairing code moves to the pairing code's file, so that a restart
+    before the pairing still finds it, and leaves the settings file."""
+    if pairing.is_daemon_id(config.daemon_id) and not config.pairing_code:
+        return
+    if not pairing.is_daemon_id(config.daemon_id):
+        config.daemon_id = pairing.new_daemon_id()
+    try:
+        if config.pairing_code and not config.token and pairing.load_code(code_path) is None:
+            pairing.save_code(code_path, config.pairing_code)
+        cfg.save_config(config, path=config.path)
+    except OSError as e:
+        log(f"could not write {config.path} ({e}); the daemon id {config.daemon_id} is "
+            "kept for this run only")
 
 
 def _ensure_download_dir(path):
@@ -333,7 +370,8 @@ def _run(args, *, out, download_dir, clock, sleep):
     resolve_paths(args)
     download_dir = download_dir or args.download_dir
     try:
-        config = wait_for_paired_config(args.config, log=log, clock=clock, sleep=sleep)
+        config = wait_for_paired_config(args.config, code_path=args.pairing_code, log=log,
+                                        clock=clock, sleep=sleep)
     except KeyboardInterrupt:
         # Ctrl-C while waiting, from a mentor running this by hand: not a crash.
         log("stopping")
@@ -346,13 +384,15 @@ def _run(args, *, out, download_dir, clock, sleep):
     except ValueError as e:
         log(f"error: {e}")
         return 2
+    _settle_daemon_id(config, args.pairing_code, log)
 
     printer = PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
                           log=log, ports=config.printer_ports(), clock=clock)
     relay = RelayClient(config.backend_url, token=config.token or None)
     loop = RunLoop(config, relay, printer, log=log, clock=clock,
                    download_dir=_ensure_download_dir(download_dir),
-                   start_record_path=args.start_record)
+                   start_record_path=args.start_record,
+                   pairing_code_path=args.pairing_code)
     log(f"penguincam-printer {VERSION} running against {config.backend_url}; "
         f"printer at {config.printer_ip}; files in {os.path.dirname(args.config)}")
     status = 0
@@ -401,8 +441,11 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
     say(f"backend: {config.backend_url}")
     say(f"printer IP: {config.printer_ip}")
     say(f"serial: {config.printer_serial}")
-    code = format_pairing_code(config.pairing_code) if config.pairing_code else '(none)'
-    say(f"pairing code: {code}")
+    say(f"printer: {_printer_named(config)}")
+    say(f"daemon id: {config.daemon_id or '(none yet)'}")
+    waiting = pairing.load_code(args.pairing_code) or (
+        config.pairing_code if is_pairing_code(config.pairing_code) else None)
+    say(f"pairing code: {format_pairing_code(waiting) if waiting else '(none)'}")
     # The token itself is a secret and is never printed, here or anywhere else.
     say(f"token: {'set' if config.token else 'not set'}")
     say(f"dev mode: {'yes' if config.dev else 'no'}")
@@ -498,10 +541,12 @@ def build_parser():
     # would shadow the subparser's value with its own default.
     sub = parser.add_subparsers(dest='command', required=False)
 
-    pair = sub.add_parser('pair', help='find the printer and mint a pairing code')
+    pair = sub.add_parser('pair', help='find the printer and show a pairing code')
     _common(pair)
-    pair.add_argument('--new-code', action='store_true',
-                      help='mint a fresh pairing code instead of keeping the existing one')
+    pair.add_argument('--fresh', action='store_true',
+                      help='pair a paired daemon again: keep its daemon id, forget its token '
+                           'and show a new pairing code (unpair the printer in '
+                           'PenguinSlicer first)')
     pair.add_argument('--backend', default=None,
                       help='relay URL (defaults to the hosted service)')
     pair.add_argument('--dev', action='store_true',
