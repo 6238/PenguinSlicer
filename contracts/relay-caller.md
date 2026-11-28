@@ -218,9 +218,20 @@ most 200 characters, which the front server wrote at the submission
 ([the rule](wizard-front-server.md#the-one-line-description-of-a-plate)). The front server
 has already found the sliced file the asker's and not expired, and has stored it afresh
 unless its `slice_use` was `live` (a repeat, which writes nothing), before it calls `send`.
-In the moment between that check and `send` the live delivery job may end; the relay then
-accepts the send as new, and its sliced file's backstop counts from the earlier send, which
-is accepted. Every final report the relay hands back, by any call or to any
+Two races sit in the moment between that check and `send`, and both are accepted, since the
+moment is one request long:
+
+- The live delivery job may end. The relay then accepts the send as new, and the sliced
+  file's three-day backstop at Cloudflare R2 counts from the earlier send, since this one
+  stored nothing.
+- The sweep may remove a sliced file that the check found not live and just under its two
+  hours. Removed before the fresh store, the store finds it gone and the front server answers
+  the send `410` `front.sliced_file_expired`, calling no `send`. Removed after the fresh store
+  and before `send` records the delivery job, the relay accepts the send, the daemon's fetch
+  meets `SlicedFileGone`, and the delivery job fails unstarted with
+  `delivery.download_failed`; the user slices the plate again, as after a `410`.
+
+Every final report the relay hands back, by any call or to any
 listener, already carries `sliced_file_kept`, from `sliced_files.expiry`, which the relay
 calls with `print_live` and `last_print_ended_at` it reckons from its own records; the front
 server adds nothing to it.

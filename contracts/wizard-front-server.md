@@ -1409,7 +1409,8 @@ Neither `409` of the start says the print started; the page goes on following.
 
 **Mark:** yes. **Repeat:** a cancel of a delivery job already cancelled answers `200` with its
 final report, and one already marked answers `202` with its latest report, never
-`delivery.already_finished`. **Limit:** with sends, 10 a minute for each user.
+`delivery.already_finished`. **Limit:** with sends that are not repeats, stop-followings and
+unpairing, 10 a minute for each user.
 
 #### `POST /api/printer/deliveries/<delivery>/stop-following` — stop following
 
@@ -1428,7 +1429,8 @@ delivery job past the start whose report is stale ([Stop following](../delivery/
 | `404` | Not known, or not the user's | `front.delivery_unknown` | |
 
 **Mark:** yes. **Repeat:** a repeat after it was accepted answers `200` with the same final
-report. **Limit:** with sends, 10 a minute for each user.
+report. **Limit:** with sends that are not repeats, cancels and unpairing, 10 a minute for
+each user.
 
 ### The user's own delivery jobs
 

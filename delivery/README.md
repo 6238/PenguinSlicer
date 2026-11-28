@@ -1195,8 +1195,9 @@ minute, twice what an honest one makes, so that a daemon keeping to its pace is 
 refused. A paired daemon may have 60 reports a minute kept and 5,000 a day; past the
 minute's figure the relay keeps the first sixty and the daemon sends the rest later, and
 past the day's the relay keeps nothing more from that daemon until the day is out, saying so
-in one line. Requests without a token are taken at most 30 a minute from one address,
-enough for five unpaired daemons behind one school's address, and their reports kept at most
+in one line. Requests without a token are taken at most 60 a minute from one address, twice
+what five unpaired daemons behind one school's address make, so that none of them is
+refused while it keeps to its pace, and their reports kept at most
 30 a minute and 1,000 a day for each address, and, for the whole relay, 300 a minute and
 10,000 a day, past which the relay keeps no report without a token until the day is out.
 That last figure has a cost: a stranger sending from ten or more addresses can use up the

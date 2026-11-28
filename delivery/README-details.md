@@ -824,8 +824,9 @@ in `run_loop.py`, up to three attempts (`DOWNLOAD_ATTEMPTS`) with backoff.
 *Error report:* a send of a sliced file no longer kept, or gone from the state bucket, is
 the front server's `410` `front.sliced_file_expired`; `delivery.sliced_file_too_old` and
 its forty-minute rule go. A sliced file that the store no longer holds when the daemon
-fetches it fails the delivery job, unstarted (*proposed*: `delivery.download_failed`, as
-built, with the store's answer in `detail`); a fetch that fails three times is
+fetches it fails the delivery job, unstarted, with `delivery.download_failed`, as built, and
+the store's answer in `detail` (the same end as the race of a sweep with a send,
+[the relay and its caller](../contracts/relay-caller.md#the-calls-for-a-pages-requests)); a fetch that fails three times is
 `delivery.download_failed`, and three that arrive damaged `delivery.download_corrupt`, as
 built.
 
@@ -904,7 +905,7 @@ relay counts them for the asker's user key, and the front server counts none of 
 | The whole relay | offers of a pairing code (`EXCHANGE_LIMIT`) | 60 |
 | An address | offers of a pairing code (*proposed* `EXCHANGE_PER_ADDRESS_LIMIT`) | 10, which leaves room for five unpaired daemons behind one school's address |
 | An address | fetches of a sliced file (`DOWNLOAD_LIMIT`) | 30 |
-| An address, and the whole relay | daemon telemetry without a token | 30 requests and 30 reports an address (1,000 reports a day), 300 reports for the relay (10,000 a day) |
+| An address, and the whole relay | daemon telemetry without a token | 60 requests and 30 reports an address (1,000 reports a day), 300 reports for the relay (10,000 a day) |
 
 **Built meanwhile:** those figures, the guide's recommendations
 ([The rate limits of phase 5](README.md#the-rate-limits-of-phase-5)); and the progress
@@ -1037,16 +1038,16 @@ when the daemon has a token. The body, at most 32,768 bytes:
 | `boot` | Eight lowercase hexadecimal digits the daemon makes at each start of its process |
 | `version` | The daemon's version, a string of at most 32 characters |
 | `platform` | `os` (`Windows`, `macOS`, `Linux` or the system's own name), `os_version`, `machine` (the processor's kind as the system names it) and `runtime` (the language and its version, `CPython 3.12.7`); each a string of at most 64 characters |
-
-The relay cuts `version` to 32 characters and each `platform` field to 64, and replaces in
-these five any character outside printable ASCII by `?`, so that each of them is at most as
-many bytes as characters in the line.
 | `reports` | 1 to 50 reports, in rising `n` |
 | `reports[].n` | Rises by one with each report the daemon notes since its process started, from 1 |
 | `reports[].at` | When the daemon noted it, by the daemon's own clock, UTC, RFC 3339 to the millisecond |
 | `reports[].event` | One of the events below |
 | `reports[].level` | `info`, `warning` or `error`, as the event's row gives it |
 | `reports[].fields` | That event's fields, and only those |
+
+The relay cuts `version` to 32 characters and each `platform` field to 64, and replaces in
+these five any character outside printable ASCII by `?`, so that each of them is at most as
+many bytes as characters in the line.
 
 **The answers.**
 
@@ -1150,9 +1151,10 @@ once after a start are never refused; 60 reports kept a minute (the rest of a re
 answered by an `accepted_through` that stops before them, so the daemon sends them later);
 5,000 reports a day (past them the relay takes and drops the rest of the day's, writing one
 line `telemetry_day_full` with the daemon and the count when the day ends or at the first
-report of the next). Unverified, counted for the request's address: 30 requests a minute
-(five unpaired daemons behind one address, as for the offers of a pairing code, each at
-six), 30 reports kept a minute and 1,000 a day; and for the whole relay, 300 unverified
+report of the next). Unverified, counted for the request's address: 60 requests a minute
+(twice the thirty that five unpaired daemons behind one address make at six each, so that,
+as for a verified daemon, a sliding window and the requests sent at once after a start
+never refuse them), 30 reports kept a minute and 1,000 a day; and for the whole relay, 300 unverified
 reports a minute and 10,000 a day, past which the relay takes and drops every unverified
 report until the day is out, writing one line `telemetry_day_full` with `daemon` `null` and
 the count. A day is the UTC day of the front server's clock. Each figure is a field of

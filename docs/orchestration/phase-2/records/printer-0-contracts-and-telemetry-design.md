@@ -359,6 +359,43 @@ real.
 Declined after the second review: none. Each finding was checked against the documents and
 found real.
 
+### Fixes after the third review of pull request #58
+
+52. **The telemetry request's field table is whole again.** The paragraph on cutting
+    `version` and the platform fields, added in round 2, sat inside the table, so the six
+    `reports` rows rendered as text. It now follows the table. A throwaway check (markdown-it,
+    CommonMark with tables, flagging any line beginning with `|` that is in no rendered table)
+    flagged those six lines before the fix and none after, in every file this batch changed.
+    No decision.
+53. **The second race of a send, with the sweep, is stated beside the first and accepted,**
+    in [the relay and its caller](../../../../contracts/relay-caller.md#the-calls-for-a-pages-requests).
+    A sliced file found not live and just under its two hours may be removed by the sweep
+    between the send's check and `send`: before the fresh store, the send is `410`
+    `front.sliced_file_expired`; after it, the relay accepts, the fetch meets `SlicedFileGone`
+    and the delivery job fails unstarted with `delivery.download_failed`. Either way the user
+    slices again, as after a `410`. Accepted because the window is one request long and only
+    for a file at the edge of its two hours; `delivery.download_failed` for a file gone at the
+    fetch loses its *proposed* mark in printer delivery's details, since the contract now names
+    it. To overrule (close it): refuse a send whose sliced file has less than a margin (a
+    minute, say) of its two hours left, as a new rule of the send's step 1, or have the sweep
+    skip a file whose send is in progress.
+54. **Unverified telemetry requests from one address: 60 a minute, not 30.** Thirty is
+    exactly what five honest unpaired daemons make at six a minute, the same edge round 1
+    found for one paired daemon, and a sliding window can count more. Sixty is twice that, as
+    the paired daemon's twelve is twice its six. The reports kept for an address (30 a minute,
+    1,000 a day) are unchanged, so the log's figures of decisions 28 and 49 stand. This
+    replaces decision 41's thirty. To overrule: the field of `RelaySettings`, and the guide's
+    and details' figures.
+55. Smaller fixes, no decision: the limits of cancel and stop-following in the contract now
+    say, as the rules table does, "sends that are not repeats", with unpairing; the sentence
+    of decision 47's consequence in the relay's contract no longer reads as if the earlier
+    send were accepted; the decision map's rows 2.2 and 2.3 no longer call the route names
+    *proposed*; and the decision map's blank line inside the table of "Decided after the
+    spec", already on `main`, is removed so that rows D363 to D372 render as the table's rows.
+
+Declined after the third review: none. Each finding was checked against the documents and
+found real.
+
 ## Targets missed
 
 - **No automated check that the example files agree with the contract's tables.** Every file
@@ -374,7 +411,11 @@ found real.
 - **Printer delivery's guide is still unread by the owner**, and this batch adds to it the
   telemetry design.
 - **No fast suite exercises any of this.** The batch writes no code; printer delivery's fast suite
-  was run twice in random order on two workers (1,123 passed each time) to show it is untouched.
+  was run in random order on two workers after each round of fixes (after the third: three
+  times on the branch and once after merging `main`, 1,123 passed each time) to show it is
+  untouched.
+- **The fixes after the third review were merged without a further review.** That was the
+  last review round; they are decisions 52 to 55.
 
 ## Not done
 
