@@ -48,6 +48,7 @@ The findings are numbered in the order of the file.
 | R3 | [minor] Without the `:has(#layer-readout[aria-busy=true]) .btn.icon` rule both Slice again tests still pass | Fixed in part: `no_sideways_scroll_reading_and_drawn` now also reports the readout cut (`layer-readout cut`). With the rule removed, the expired test's Slice again now fails (`{'reading': ['layer-readout cut']}`) as well as the readout test; the busy message's Slice again in `test_preview_step.py` still passes, since its reading words fit there. Two tests catch the missing rule |
 | R4 | [minor] Decision 6: a file just under the 50 MB cap reads "52.4 MB" while the slice service speaks of 50 MB | Left for the owner's look (For the owner to look at); the decision stands as written, with its way to overrule it |
 | R5 | [minor] `layout.catchUp` runs before every Preview entry and adds to the unmeasured first-layer time | Left: unmeasured, added to Targets missed 3 |
+| R6 | (found while running the suite for R1) `test_layer_preview.py::test_drawing_code_that_fails_after_the_first_layer_is_told_to_the_caller_and_reported_once` failed once under load, waiting 10 s for the failure report | Fixed at its cause: the show answers on the first frame with a layer drawn while the drawing goes on over the next frames (state after the answer: `complete: False, more: True, scheduled: True`), and the test armed the fault before it listened for the report, so the drawing's next frame could fail and send the report unseen. Shown on purpose: two animation frames let pass between arming and listening made it fail every time (`failures after two frames 1`, then the 10 s wait). The fault is now armed inside `expect_request`. The other two armed faults of the file fire only on a build, which nothing starts before they listen |
 
 ## Decisions made
 
@@ -126,20 +127,17 @@ The findings are numbered in the order of the file.
 
 ## Targets missed
 
-1. **The browser suite, any number of times** (finding 10's requirement): six runs of
-   `make -C wizard test-browser` on the final code (198 tests), runs 1 to 3 alone on a machine
-   shared with other builders (load average 2.7, 4.1 and 10.0 at their start) and runs 4 to 6 with
-   four more processes each burning a processor (load 7.8 to 9): five passed whole; run 5 (seed
-   92687527) failed two tests, both waiting 10 s for the file chooser that the upload area opens on
-   Enter: `test_parts_step.py::test_the_upload_area_opens_the_file_chooser_on_a_click_and_on_enter`
-   (the second of its two choosers) and the new `test_keyboard.py` walk. The two tests that failed
-   for the reviewer passed in all six. The same seed failed once more in three runs (the first
-   test, at its 38th place), then passed twice; that test alone passed 20 of 20 under load, and the
-   three files around it 6 of 6 under load. Cause not found: the click's chooser always opens, the
-   Enter's sometimes does not. One guess acted on: the first test now answers its first chooser
-   before asking for the second, in case the browser refuses a chooser while another is open; it
-   does not explain the keyboard walk's single chooser. Not retried and not given a longer wait.
-   The suite was not run six more times after that change.
+1. **The browser suite, any number of times** (finding 10's requirement): met on the final code,
+   with no target missed; kept here with its figures because the first round missed it. The first
+   round's flake, the file chooser on Enter, had the cause the reviewer found (R1), not the guess
+   the first round acted on. On the second round's code, after merging `origin/main` on
+   Sat 2026-11-28, `make -C wizard test-browser` (199 tests) ran six times: runs 1 to 3 on the
+   machine as other builders left it (load average 2.4, 2.0 and 3.1 at their start), runs 4 to 6
+   with four more processes each burning a processor (load 3.1, 7.5 and 9.7): five passed whole
+   and run 6 (seed 4109909268) failed one test, the drawing fault of R6. After R6's fix, six more
+   runs: 1 to 3 at load 2.8, 2.7 and 2.3, 4 to 6 under the four burners at load 4.2, 7.0 and 7.5
+   (seeds 145068917, 3500347592, 4052698612, 3723661597, 1746187102, 1117943623): all six passed
+   whole, 199 of 199 each. No test was retried or given a longer wait.
 2. **A slice service that dies mid-slice** (finding 6): the card keeps its last figure for about
    30 s (22 s down and 10 s after it was back, in the reviewer's walk), with no line. The cause is
    the front server's: it reopens the slice service's stream with waits of 1, 2, 4, 8 and 16 s,
