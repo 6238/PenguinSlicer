@@ -23,10 +23,15 @@ on [contracts/](contracts/README.md).
   builder's document and holds those names, with every figure, rule, error code and
   required test; a detail marked *proposed* there is the builder's to settle while
   building, and is never a name or a shape that passes between components, which the
-  contracts fix. In a component that has code, everything
-  in the details file outside the section "To be built" is true of the code as built;
-  when you build an item of "To be built", move its text into the body and update the
-  `README.md` to match. Never let the two files disagree.
+  contracts fix. In a component that has code, the details file says which of its text is
+  true of the code as built. In the slice service's and printer delivery's, that is
+  everything outside the section "To be built"; when you build an item of "To be built",
+  move its text into the body. In the wizard's and the front server's, which hold the
+  design of every phase in their body, it is the sections their opening paragraph names
+  as built, the rest being design, with the work of each phase listed under "By phase";
+  when you build an item of "By phase", say so there and add its sections to the opening
+  paragraph's list. Either way, update the `README.md` to match. Never let the two files
+  disagree.
 - The project is deployed continuously: a deploy at any moment must interrupt no user.
   Treat a restart at any moment as normal in every design and change (the plan's
   standing requirement "Deploys").
@@ -49,8 +54,8 @@ on [contracts/](contracts/README.md).
   [the sliced file](contracts/sliced-file.md),
   [the slice service's HTTP interface](contracts/slice-http-interface.md),
   [the error report](contracts/error-report.md) and
-  [the progress report](contracts/progress-report.md). What phase 2 builds is marked in
-  each as to be built.
+  [the progress report](contracts/progress-report.md). Each describes the code as built
+  unless it says otherwise.
 - **The wizard looks like the mockup.**
   [docs/mockups/print-wizard](docs/mockups/print-wizard/index.html), at version 8, is the
   reference for the look and is kept; it is never edited and never thrown away. The
@@ -76,7 +81,7 @@ on [contracts/](contracts/README.md).
 | `slice/` | `make -C slice test` | `install`, `test-parallel`, `test-flakes RUNS=20 WORKERS=2`, `coverage`, `test-upstream` (real Orca Slicer; `test-orca` is the same), `upgrade-orca VERSION=x.y.z`, `orca-source` (the pinned Orca's source, for the table of settings), `settings-table` |
 | `delivery/` | `make -C delivery test` | `install`, `test-parallel`, `test-repeat`, `slowest`, `coverage`, `test-properties`, `test-sim` (simulated printer), `test-upstream`, `upgrade-printer-library`, `test-together`, `together`, `daemon-tarball`, `hardware-smoke` |
 | `wizard/` (phase 2 built but for the previous release's page against the new front server, which waits for a second release: its project, build, trials, geometry, retrying, the panel as a whole, who the user is and the configuration, the browser's storage, the worker's part pictures, the Parts step, the Layout step, the Settings step with advanced mode, the Preview step's submitting, following and failures, the layer preview with the result around it, a sliced plate that expires, the Send step with Download, coming back, reloading for a new version and the reports about itself) | `make -C wizard test` | `install`, `test-browser`, `build` (writes `wizard/dist/`), `look` (the panel's pictures beside the mockup's), `look-parts` (the kept parts' pictures), `look-parts-step` (the Parts step's pictures beside the mockup's), `look-layout-step` (the Layout step's), `look-settings-step` (the Settings step's and advanced mode's pictures beside the mockup's), `look-preview-step` (the slicing card's and the failures' pictures beside the mockup's), `look-result-send` (the result's, the expired message's and the Send step's pictures beside the mockup's), `measure-layout` (the Layout view's frame rate at 150 instances), `measure-preview` (the layer preview's figures and test renders on the first trial's plates), `offered-faces` (the poses the slice service's real-Orca suite slices), `trials` (runs `trials-preview` and `trials-geometry`), `trials-parts`, `trials-serve` |
-| `front/` (phase 2, being built: the project, the buckets' folder form, the rules for every request, the log's writer, the development identity and the cookie, the pages, the current group's check, the configuration, the table of settings, the user key, uploading a part, submitting a plate configuration, following every slice job to its stored sliced file, asking about a slice job, progress streams, the sliced file and its details, the two-hour rule with its sweep, collecting at start, the log's gathering of the slice service's lines, the page's reports about itself and the tests across the whole exist) | `make -C front test` | `install`, `test-parallel`, `coverage`; outside the fast suite `test-r2` and `test-hosted` (phase 3, to be built) |
+| `front/` (phase 2 built but for the tests that run the previous release's page and the previous slice service against the new front server, which wait for a second release: the project, the buckets' folder form, the rules for every request, the log's writer, the development identity and the cookie, the pages, the current group's check, the configuration, the table of settings, the user key, uploading a part, submitting a plate configuration, following every slice job to its stored sliced file, asking about a slice job, progress streams, the sliced file and its details, the two-hour rule with its sweep, collecting at start, the log's gathering of the slice service's lines, the page's reports about itself and the tests across the whole) | `make -C front test` | `install`, `test-parallel`, `coverage`; outside the fast suite `test-r2` and `test-hosted` (phase 3, to be built) |
 | `together/` (phase 2, built: the front server and the slice service run together over HTTP, and the wizard's build driven in Chromium over them, with a walk of each with the real Orca) | none: it is the joined suite, `make -C together test` (builds the wizard first) | `install`, `wizard-build`, `test-orca` (the two walks with the real Orca; it takes the real-Orca lock itself) |
 
 ## Terms

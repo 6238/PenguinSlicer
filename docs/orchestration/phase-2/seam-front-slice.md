@@ -149,7 +149,8 @@ them seven days, not ninety. A deploy, unlike a crash, was meant to lose nothing
 **Evidence.** Reading the two; the joined log test shows the gathering happening only at a
 front server's start, and nothing gathers between a slice service's stop and its exit.
 
-**Done.** Not fixed: the choice is the owner's (below).
+**Done.** Not fixed: the choice is the owner's (below), and is stated with its backing in
+[the architecture's What is undecided](../../architecture.md#the-slice-services-lines-at-a-deploy).
 
 ### 6. A stopping slice service exits before answering the DELETE that drained it
 

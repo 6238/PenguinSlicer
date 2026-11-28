@@ -4,7 +4,9 @@ PenguinSlicer is 3D printing from Onshape: it takes parts, lays them out on a pr
 plate, slices them with Orca on a server and sends the sliced file to the printer. Its
 first users are FRC teams, and it is not limited to them.
 
-Where the work stands and what comes next is in [the plan](docs/plans/penguin-slicer-plan.md).
+Where the work stands and what comes next is in [the plan](docs/plans/penguin-slicer-plan.md):
+phase 2, the wizard and the front server on one machine with the slice service, is built
+and awaits the owner's review.
 How the components fit together when hosted is in [the architecture](docs/architecture.md).
 
 The repository holds five components. Each is developed as its own project: it has its own
@@ -16,8 +18,8 @@ holds everything someone changing the component needs.
 |---|---|---|
 | [slice/](slice/README.md) | Slice service | Takes a plate configuration, runs Orca Slicer, returns a sliced file, through its HTTP interface |
 | [delivery/](delivery/README.md) | Printer delivery | Sends a sliced file to a printer and reports how the print goes |
-| [wizard/](wizard/README.md) | Wizard | The step-by-step user interface: the code in the browser (being built in phase 2: its build, both opening trials, the Layout step's geometry, retrying and the panel as a whole; the steps' contents to come) |
-| [front/](front/README.md) | Front server | Serves the wizard's pages, signs users in, calls the slice service, keeps sliced files and configurations, runs the relay (not started) |
+| [wizard/](wizard/README.md) | Wizard | The step-by-step user interface: the code in the browser (built for phase 2: all five steps, opened directly in a browser with parts from files, ending in a downloaded sliced file) |
+| [front/](front/README.md) | Front server | Serves the wizard's pages, signs users in, calls the slice service, keeps sliced files and configurations, and from phase 5 runs the relay (built for phase 2: on one machine, with a made-up development identity and a folder for each bucket) |
 | `onshape/` | Onshape integration | Makes PenguinSlicer work inside Onshape: the Onshape app and its panel, what is selected, and the export of the selected parts with the document's units to the wizard (not started) |
 
 The shapes that pass between the components are the [contracts](contracts/README.md):
