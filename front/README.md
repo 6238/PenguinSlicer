@@ -1051,7 +1051,12 @@ size, and who is using it.
 
 Every line about a slice or a send carries the user key and the current group. No line
 holds a secret, a token, a pairing code, the cookie or a part's shape. Lines do hold
-users' names and parts' names, which is why the log bucket is private.
+users' names and parts' names, which is why the log bucket is private. From phase 5 the
+relay's lines and the daemons' reports are written the same way. Keeping secrets out of
+those lines is the relay's duty. The front server adds a narrow guard behind it: it
+withholds a field that only a secret could fill and the relay's own secret key, but a
+secret in any other form, such as a daemon's token in a field of another name or inside a
+sentence, is written as given, so a fault of the relay can still put one in the log.
 
 ### What the wizard's guide asks of the front server
 
@@ -1538,7 +1543,7 @@ The phases are the plan's.
   stop or a kill cut short removed by the sweep; a request's body larger than the largest
   part refused before it is read, with the refusal its own request gives.
 
-**Built of phase 5,** the first eight steps, against a stand-in for the relay, since printer
+**Built of phase 5,** the first nine steps, against a stand-in for the relay, since printer
 delivery's relay is being built at the same time and is not yet joined to the front server:
 
 - the stand-in itself, which answers each of the relay's calls exactly as the written seam
@@ -1553,7 +1558,10 @@ delivery's relay is being built at the same time and is not yet joined to the fr
   start and kept in memory, so a restart there means pairing each daemon again; the relay
   made at start with what it needs, started before the first request is served, and stopped
   first when the front server is asked to stop, a failure of its stop never keeping the
-  front server's own stop from finishing;
+  front server's own stop from finishing; a relay that fails to start stops the front
+  server's start, with the failure in the log, since a front server serving pages but no
+  printer would hide the fault, and hosted, a deploy that cannot start leaves the previous
+  front server serving;
 - letting the daemons' requests in: every request under the relay's own paths goes to the
   relay as it arrived, with no sign-in and none of the rules for a page's requests; the one
   limit of the front server's own it meets is the bound on every request's body (about
@@ -1588,13 +1596,35 @@ delivery's relay is being built at the same time and is not yet joined to the fr
 - a print's progress stream, built like a slice's (the version, the latest report at once,
   each new report once, the quiet line every fifteen seconds, closed after the last report
   or when the relay stops), counted with the slice streams toward the four a user may hold;
+- the relay's log lines and what the daemons report about themselves: each written at once,
+  on standard output and in the minute's file, with every other component's lines, exactly
+  in the form the written seam gives and with the front server's own time beside the
+  daemon's; the relay can write only as itself or as a daemon, never as the front server,
+  the slice service or the page; and whatever the relay hands over, a field that only a
+  secret could fill (a token, a pairing code, an access code, a download address, a key) is
+  written as withheld, and so is the relay's own secret key wherever it appears in the line,
+  in its event, a field's name or any value, whether handed over as its bytes or written
+  in hexadecimal or base64, with the line saying where; two fields that withholding would
+  give one name are both kept, the changed one under a numbered name. That guard is
+  narrow on purpose: a secret in any other form, such as a daemon's token in a field of
+  another name or inside a sentence, is written as given, so keeping secrets out of its
+  lines stays the relay's own duty. The everyday tests' search for secrets
+  now also looks for every pairing code a page typed and every daemon's token that reached
+  the relay;
 - the tests of each row of the restart tables that concerns a print, for the front server's
   half: the relay's records and the sliced files survive the restart in the state bucket, a
   file being printed is kept by the sweep at the new start, a page's print stream is closed
   and opens again, and a print needs no slicer.
 
 Until the relay is joined, the front server started by its command makes no relay and
-answers nothing on the relay's paths or on the page's printer requests. Two things wait for later steps: the held syncs a stop
+answers nothing on the relay's paths or on the page's printer requests. The last step of
+phase 5 joins printer delivery's relay and runs these tests against it: until then,
+nothing shows that the front server's place for the relay's records passes the relay's own
+tests of such a place, nor what the relay holds in memory across a restart (the codes on
+offer, a printer's status, a daemon's silence), nor the three rows of the restart table
+that need a real relay, nor fifty idle daemons' held syncs beside forty progress streams,
+nor a walk from pairing to a finished print against the simulated printer. What only the
+real printer can show is the session at the printer's. Two things wait for later steps: the held syncs a stop
 answers are not yet delivered, because the web server has stopped by the time the relay is
 told to stop, which is the same for the pages' progress streams until finishing work in
 flight is built in phase 3; and, hosted, the client's address as Cloudflare reports it is

@@ -3,10 +3,11 @@ happened").
 
 Each line is one JSON object: `time` (UTC, RFC 3339, to the millisecond, as the slice
 service's lines are), `component`, `event`, then whatever the line concerns. The front
-server's own lines (`write`) and the lines it writes for the page's reports (`write_as`,
-component `wizard`) go to standard output at once; the lines it gathers from other
-components (`gather`: the slice service's, from phase 5 the relay's and the daemons') are
-already in their own component's output and are not printed again.
+server's own lines (`write`) and the lines it writes for another component (`write_as`:
+component `wizard` for the page's reports, and from phase 5 `relay` and `daemon` for the
+relay that runs in its process, through `relaying.relay_log`) go to standard output at once;
+the lines it gathers from the slice service (`gather`) are already in the slice service's
+own output and are not printed again.
 
 Every line is also kept, and about once a minute (`LOG_FLUSH_S`) everything kept since the
 last file is written as one new file of newline-separated JSON in the log bucket, named
@@ -45,7 +46,14 @@ def line_text(line):
     text, and as a note a value or key with no text (an integer too long for its digits, an
     object whose text fails), a container whose items cannot be read, a value met again
     inside itself, and one nested past `MAX_DEPTH`, so writing a line never fails."""
-    return json.dumps(_jsonable(line, 0, set()), allow_nan=False)
+    return json.dumps(jsonable(line), allow_nan=False)
+
+
+def jsonable(value):
+    """`value` as the log writes it, taken as a line (level 0): only text, numbers, `True`,
+    `False`, `None`, objects of text keys and lists, new, with no value met twice inside
+    itself and nothing past `MAX_DEPTH`. `line_text` of it is `line_text` of `value`."""
+    return _jsonable(value, 0, set())
 
 
 #: How deep a value is written before the rest of it is a note.
@@ -62,7 +70,7 @@ def _too_long(value):
     return None
 
 
-def _text(value):
+def as_text(value):
     """`value` as text, or a note when it has none: an integer too long for its digits, or
     an object whose `__str__` fails."""
     if isinstance(value, int) and (note := _too_long(value)) is not None:
@@ -81,7 +89,7 @@ def _jsonable(value, depth, holding):
     if value is None or isinstance(value, str):
         return value
     if not isinstance(value, (dict, list, tuple)):
-        return _text(value)
+        return as_text(value)
     if id(value) in holding:
         return f"<{type(value).__name__} holding itself>"
     if depth >= MAX_DEPTH:
@@ -89,7 +97,7 @@ def _jsonable(value, depth, holding):
     holding.add(id(value))
     try:
         if isinstance(value, dict):
-            return {k if isinstance(k, str) else _text(k): _jsonable(v, depth + 1, holding)
+            return {k if isinstance(k, str) else as_text(k): _jsonable(v, depth + 1, holding)
                     for k, v in value.items()}
         return [_jsonable(v, depth + 1, holding) for v in value]
     except Exception:  # noqa: BLE001 - a container whose items cannot be read; never fails

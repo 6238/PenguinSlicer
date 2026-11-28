@@ -342,7 +342,13 @@ As of Sat 2026-11-28:
   running work; reloading for a new version; and its reports about itself. Its state is in
   [its guide](../../wizard/README.md).
 - **The front server** is built for phase 2 but for the tests of a previous release (its
-  guide says so). Its state is in [its guide](../../front/README.md).
+  guide says so). Of phase 5, its half of the printer work is built against a stand-in for
+  the relay only, all but the last step: the relay's records, keys, start and stop, the
+  daemon's requests let in, the page's printer requests, the send's checks, the sliced
+  file's second rule, a print's progress stream, and the relay's lines and the daemons'
+  telemetry in the log. Joining printer delivery's real relay, and everything that needs
+  it, the real daemon or the H2S, is not built. Its state is in
+  [its guide](../../front/README.md).
 - **The joined suite** runs the front server and the slice service together and drives
   the wizard in Chromium over them, through the phase's "Done when", every row of the
   table of what a restart of the slice container does, and a walk of each with the real
