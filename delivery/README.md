@@ -1249,9 +1249,8 @@ waits on an event and never on a duration, and anything that depends on the orde
 events on a network is tested with fakes that let the test put those events in an exact
 order.
 
-**What the fast suite proves.** It opens no network connection and, apart from two
-tests, uses no real time
-([Tests that wait on the real clock](#tests-that-wait-on-the-real-clock)).
+**What the fast suite proves.** It opens no network connection and uses no real time
+([No test waits on the wall clock](#no-test-waits-on-the-wall-clock)).
 The relay and the daemon each take their clock, their waiting and their randomness from
 outside, so a test can make ten minutes pass in a line. The daemon's real code for
 talking to the relay is run against the relay's real code inside one process, through a
@@ -1292,28 +1291,40 @@ under the newer version of TLS; both are covered.
 invented. It shows that the daemon does the right thing if the H2S behaves as imagined,
 and nothing about whether it does.
 
-### Tests that wait on the real clock
+### No test waits on the wall clock
 
-Six tests, as built, do not meet the standing rule:
+No test of printer delivery, in any of its suites, sleeps, waits a number of seconds, or
+reads the time of day to decide anything: such a test is slower than it need be and can
+fail on a loaded machine for no fault of the code.
 
-- two in the fast suite, which let the daemon's loop run on the real clock until the
-  test stops it;
-- two in the suite that uses the simulated printer: one waits out the printer library's
-  own delay of a second before it reconnects, and one plays a whole print in real time;
-- two in the run that joins the relay and the daemon on real threads, which runs on a
-  real clock made to go faster.
+Code that runs on its own threads is tested on a fake clock made for threads. A thread
+that waits on it waits until the test moves the clock past its deadline, or until the
+event it waits on happens, so "the daemon is waiting for the printer, then it is told to
+stop" is an order the test writes down, and the test checks that no time passed. The run
+that joins the relay and the daemon keeps its real threads, and its clock moves only when
+every one of them is waiting on it, jumping to the next moment one of them is due; a
+thread busy talking over the network holds time still.
 
-Such tests are slower than they need be and can fail on a loaded machine for no fault
-of the code.
+Between the daemon and the simulated printer, every status document is sent when the test
+says, and the test waits for it to arrive. After the connection drops, the printer
+library reconnects only when the test lets it, so "the connection drops, five minutes
+pass, the library reconnects, the printer says nothing" is a sequence, not a race with
+the library's own timer.
 
-Rewriting them is the first piece of phase 5's work on printer delivery: each is made
-to use a fake clock and fakes that put the network's events in an exact order,
-including the events between the daemon and the simulated printer, which today arrive
-in whatever order the machine delivers them. Everything else phase 5 builds (the held
-wait, the rhythms, the records, the restarts of the front server, the key replacement)
-is then built on those fakes, so that "a send arrives during a held wait" or "the front
-server restarts between the gate's yes and the daemon's report" is a sequence a test
-writes down, not a race it hopes to win.
+A check runs after every test of every suite and fails any test that slept, measured
+time on the real clock or read the time of day, whether in the test or in printer
+delivery's code it ran, on any thread, or that drove a library, such as the printer
+library, into sleeping.
+Two readings of the time of day are allowed, because they only label something for a
+person to read and decide nothing: the time a daemon's credential was issued, and the
+time written on the daemon's note of a start command. What the check cannot see is a wait
+for an event with a limit on how long it may take; each such limit in the suites is far
+above the time the event takes, and is reached only by a test that is already failing.
+
+Everything else phase 5 builds (the held wait, the rhythms, the records, the restarts of
+the front server, the key replacement) is built on these fakes, so that "a send arrives
+during a held wait" or "the front server restarts between the gate's yes and the daemon's
+report" is a sequence a test writes down, not a race it hopes to win.
 
 ### What only the session at the H2S can settle
 
@@ -1372,7 +1383,9 @@ note and the rule that an end counts only if it is the end of this print; stop
 following; restarts of the daemon, with
 or without the relay; every error report; the plain-text log lines; the simulated printer
 and its scenarios; the upstream check and the command that takes a new version of the
-printer library.
+printer library. From phase 5, its first piece: every test on fake clocks and fakes that
+put the network's events in order, and the check that no test waits on the wall clock
+([No test waits on the wall clock](#no-test-waits-on-the-wall-clock)).
 
 **Built, and replaced or extended in phase 5.** The lasting pairing code; a token that
 carries it; everything in the relay's memory; the relay's own copy of the sliced file;
@@ -1383,7 +1396,6 @@ from any page of the caller.
 **Not built, all phase 5.** Of the wizard, the Send step exists from phase 2 with the
 download as its one button; everything of the printer on it waits for this list.
 
-- Rewriting the six tests that wait on the real clock, which comes first.
 - The relay inside the front server, with a store supplied by its caller.
 - Pairing with a code typed once into the printer details, the daemon id, the printer's
   name sent by the daemon, the paired-printer record, unpairing, and whatever is decided

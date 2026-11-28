@@ -7,9 +7,14 @@ waits on an event, never on a duration. `GUARD` enforces it for every test of ev
 - `time.sleep`, `time.monotonic` and `time.time` are replaced by stand-ins. A call made from
   printer delivery's own code or its tests (any file under `delivery/` outside its `.venv`)
   is recorded with where it was made, on whichever thread made it; a sleep then returns at
-  once rather than waiting. Calls from anywhere else (the standard library, the printer
-  library, paho, werkzeug, pytest) go to the real functions: their timeouts are ceilings
-  and their timestamps are not waits of a test.
+  once rather than waiting. Calls from anywhere else go to the real functions: their
+  timeouts are ceilings and their timestamps are not waits of a test. The one exception
+  is a sleep of more than nothing by a third-party library a test drove (paho's own
+  reconnect delay, say): it is a wait on the wall clock, so it is recorded, and slept, so
+  the library runs as written. The standard library's sleeps (subprocess polling a
+  child's exit) and the test tools' are left alone.
+- Two reads of the wall clock are stamps for people that decide nothing (STAMPS), and are
+  left alone.
 - Printer delivery's functions that take a real clock as a default argument
   (`clock=time.monotonic`, `wall=time.time`, `sleep=time.sleep`), bound when their module
   was imported, have those defaults swapped for the same stand-ins, so a test that leaves
