@@ -167,6 +167,66 @@ def _no_secret_written(monkeypatch):
     assert not leaks, f"a secret was written: {leaks[:5]}"
 
 
+class PartStored(AssertionError):
+    """A part's bytes were found in a bucket: parts pass through and are never stored."""
+
+
+#: The shortest stretch of a part's bytes the watch looks for; and the one it looks for in a
+#: longer part, its first `PART_NEEDLE_BYTES` and its last, so that a part stored only in
+#: part, as a write cut short leaves it, is found too.
+PART_NEEDLE_BYTES = 64
+
+
+def parts_found(roots, parts):
+    """[(file, part's first bytes)] for each file under `roots` holding a needle of a part."""
+    from pathlib import Path
+
+    needles = set()
+    for body in parts:
+        if len(body) >= PART_NEEDLE_BYTES:
+            needles.update({body[:PART_NEEDLE_BYTES], body[-PART_NEEDLE_BYTES:]})
+    found = []
+    for root in {Path(r) for r in roots}:
+        if not root.is_dir():
+            continue
+        for path in sorted(p for p in root.rglob("*") if p.is_file()):
+            data = path.read_bytes()
+            found.extend((str(path), needle[:16]) for needle in needles if needle in data)
+    return found
+
+
+@pytest.fixture(autouse=True)
+def _no_part_stored(monkeypatch):
+    """No part's bytes are in the state bucket or the log bucket (README-details.md, "Where
+    the front server sits", Tests): every part body the front server passed on during the
+    test is looked for, at the test's end, in every file under every bucket folder the test
+    made, temporary files included. Being per test, it holds after the whole fast suite."""
+    from penguin_front import buckets, parts
+
+    roots, uploaded = [], []
+    real_init, real_pieces = buckets.FolderBucket.__init__, parts._pieces
+
+    def init(self, root, *args, **kwargs):
+        real_init(self, root, *args, **kwargs)
+        roots.append(self.root)
+
+    def pieces(stream, length):
+        body = []
+        try:
+            for piece in real_pieces(stream, length):
+                body.append(piece)
+                yield piece
+        finally:
+            uploaded.append(b"".join(body))
+
+    monkeypatch.setattr(buckets.FolderBucket, "__init__", init)
+    monkeypatch.setattr(parts, "_pieces", pieces)
+    yield uploaded, roots
+    found = parts_found(roots, uploaded)
+    if found:
+        raise PartStored(f"a part's bytes are in a bucket: {found[:5]}")
+
+
 @pytest.fixture
 def clock():
     return FakeClock()

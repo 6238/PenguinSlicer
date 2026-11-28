@@ -161,6 +161,11 @@ syncs) belongs to one process.
 - Every answer other than a page file carries `Cache-Control: no-store`; the test
   enumerates the front server's requests from the application itself.
 - No part's bytes are in the state bucket or the log bucket after the whole fast suite.
+  Built as a watch on every test (`tests/conftest.py`, `_no_part_stored`): each part body
+  the front server passes to the slice service is noted, and at the test's end every file
+  under every bucket folder the test made, temporary files included, is searched for the
+  part's first and last 64 bytes; `tests/test_project.py` shows the watch finding a part
+  stored whole and one cut short.
 
 ## Rules for every request
 

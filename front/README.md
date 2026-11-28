@@ -1354,10 +1354,15 @@ Rules a manager can hold the builder to:
   server is stopped at that moment and started again, and the result is checked.
 - The previous version's page is run against the new front server, and the previous
   version of each container's stand-in against the new version of the other.
-- The target for users at once is held open in a test: fifty idle daemons and forty
-  progress streams against the stand-ins, with short requests still answered.
+- The target for users at once is held open in a test: forty progress streams, the
+  streams of ten users each on a slice job of their own, so ten followings beside them,
+  against the stand-ins, with short requests still answered. From phase 5 the same test
+  adds the fifty idle daemons.
 - No log line written during the whole run contains the cookie, a token or a key; a
   test searches every line for the values the run used.
+- No part's bytes are ever in the state bucket or the log bucket: every test ends by
+  searching every file of its buckets, unfinished writes included, for the parts it
+  uploaded.
 - The folder form and the R2 form of the buckets pass the same set of tests. The R2
   form's run is outside the everyday tests, because it needs R2.
 - From phase 5, the front server's place for the relay's records passes the relay's own
