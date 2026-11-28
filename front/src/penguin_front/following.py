@@ -43,6 +43,7 @@ import httpx
 from . import sliced
 from .buckets import CHUNK_BYTES, BucketUnavailable
 from .errors import error_report
+from .keeping import NO_USE, Keeping
 from .records import write_record
 from .slice_client import SliceUnreachable, json_object, slice_report, user_key_header
 
@@ -131,7 +132,9 @@ class Subscription:
 
 class Follower:
     def __init__(self, *, clock, slice_client, bucket, log,
-                 max_file_bytes=sliced.MAX_SLICED_FILE_BYTES):
+                 max_file_bytes=sliced.MAX_SLICED_FILE_BYTES, keeping=None):
+        #: The relay's word on a stored sliced file's prints, for its details (phase 5).
+        self._keeping = keeping if keeping is not None else Keeping(None, None, log)
         self._clock = clock
         self._slice = slice_client
         self._bucket = bucket
@@ -258,7 +261,7 @@ class Follower:
         except BucketUnavailable:
             record = None
         if record is not None and record.get("state") in ("stored", "failed"):
-            return sliced.final_report(record, self._clock.now())
+            return self._final_report(record)
         if latest is not None:
             return latest
         return held_back(report)
@@ -425,7 +428,7 @@ class Follower:
             self._delete(followed)
             self._line("sliced_file_already_stored", followed,
                        state=storing.found.get("state"))
-            self._publish(followed, sliced.final_report(storing.found, self._clock.now()))
+            self._publish(followed, self._final_report(storing.found))
             return
         if storing.summary is None:
             storing.summary = self._summary(followed)
@@ -448,6 +451,11 @@ class Follower:
         self._line("sliced_file_stored", followed, size_bytes=storing.size_bytes,
                    stored_after_s=int(self._clock.now() - ended))
         self._publish(followed, sliced.final_report(storing.recorded, self._clock.now()))
+
+    def _final_report(self, record):
+        """A record stored before now, as pages see it: a print may use it already."""
+        use = self._keeping.use(record) if record.get("state") == "stored" else NO_USE
+        return sliced.final_report(record, self._clock.now(), use)
 
     def _ended_at(self, followed):
         """When the slice ended, as the record is to keep it: the moment the `done` report

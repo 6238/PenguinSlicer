@@ -37,6 +37,7 @@ from .cookie import CookieKey
 from .errors import FrontError, PassedReport, error_report
 from .following import Follower
 from .gathering import Gatherer
+from .keeping import Keeping
 from .ratelimit import RateLimit
 from .relaying import make_relay
 from .slice_client import SliceClient
@@ -81,24 +82,27 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         "submissions_per_minute": slices.SUBMISSIONS_PER_MINUTE,
     }
     ctx = app.extensions[EXTENSION]
+    # The relay, made here and started by the running server before it serves.
+    ctx["relay"], ctx["relay_key_made"] = (None, False) if relay_package is None else \
+        make_relay(relay_package, settings=settings, bucket=ctx["state_bucket"], clock=clock,
+                   log=log)
+    ctx["relay_package"] = relay_package
+    # The relay's word on a sliced file's prints, wherever the front server reckons expiry.
+    ctx["keeping"] = Keeping(ctx["relay"], relay_package, log)
     ctx["follower"] = Follower(clock=clock, slice_client=ctx["slice"],
-                               bucket=ctx["state_bucket"], log=log)
+                               bucket=ctx["state_bucket"], log=log, keeping=ctx["keeping"])
     ctx["streams"] = Streams(clock)
     # Started by the running server (`server.serve`), not here: an application built for a
     # test sweeps only when the test asks.
     ctx["sweeper"] = Sweeper(clock=clock, bucket=ctx["state_bucket"],
                              follower=ctx["follower"], log=log,
-                             log_bucket=getattr(log, "bucket", None))
+                             log_bucket=getattr(log, "bucket", None), keeping=ctx["keeping"])
     # Started by the running server too: what the slice service holds, found again at start.
     ctx["collector"] = Collector(clock=clock, slice_client=ctx["slice"],
                                  bucket=ctx["state_bucket"], follower=ctx["follower"], log=log)
     # And the gathering of the slice service's log lines, once a minute.
     ctx["gatherer"] = Gatherer(clock=clock, slice_client=ctx["slice"],
                                bucket=ctx["state_bucket"], follower=ctx["follower"], log=log)
-    # The relay, made here and started by the running server before it serves.
-    ctx["relay"], ctx["relay_key_made"] = (None, False) if relay_package is None else \
-        make_relay(relay_package, settings=settings, bucket=ctx["state_bucket"], clock=clock,
-                   log=log)
     for part in (pages, identity, configuration, settings_table, parts, slices, asking,
                  streams, reports):
         part.register(app)

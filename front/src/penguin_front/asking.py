@@ -41,6 +41,7 @@ from .context import context
 from .errors import FrontError
 from .following import FINAL_STATES
 from .identity import acts_for_group, current_group, signed_in
+from .keeping import NO_USE, Use
 from .slice_client import SliceUnreachable, json_object, refusal, slice_report, user_key_header
 
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -66,6 +67,8 @@ class Reckoned:
     job: str
     report: dict
     record: dict | None = None
+    #: What the relay said of the stored sliced file's prints (`keeping.Use`), with `record`.
+    use: Use = NO_USE
 
     @property
     def expired(self):
@@ -86,12 +89,14 @@ def reckon(job):
         record = sliced.read(bucket, user_key, job, ctx["log"])
         state = record.get("state") if record is not None else None
         if state == "stored":
-            why = "due" if sliced.due(record, now) else \
+            use = ctx["keeping"].use(record)
+            why = "due" if sliced.due(record, now, use) else \
                 None if sliced.file_present(bucket, user_key, job) else "gone"
             if why is None:
-                return Reckoned(user_key, group, job, sliced.final_report(record, now), record)
-            _expire(ctx, user_key, record, now, why)
-            return Reckoned(user_key, group, job, sliced.expired_report(record))
+                return Reckoned(user_key, group, job, sliced.final_report(record, now, use),
+                                record, use)
+            _expire(ctx, user_key, record, now, why, use)
+            return Reckoned(user_key, group, job, sliced.expired_report(record, use))
     except BucketUnavailable as exc:
         raise FrontError("front.state_bucket_unreachable", str(exc)) from None
     if state == "expired":
@@ -142,10 +147,10 @@ def _unknown(ctx, user_key, group, job, why):
     return FrontError("front.slice_unknown", f"slice {job[:64]!r}: {why}")
 
 
-def _expire(ctx, user_key, record, now, why):
+def _expire(ctx, user_key, record, now, why, use=NO_USE):
     try:
         sliced.expire(ctx["state_bucket"], user_key, record, now, ctx["log"], by="request",
-                      why=why)
+                      why=why, use=use)
     except BucketUnavailable as exc:
         ctx["log"].write("sliced_file_expire_failed", user_key=user_key,
                          group=record.get("group"), slice=record["slice"], why=str(exc))
@@ -188,7 +193,7 @@ def file(slice):  # noqa: A002
     try:
         stored = ctx["state_bucket"].open(name)
     except NotFound:
-        _expire(ctx, reckoned.user_key, record, ctx["clock"].now(), "gone")
+        _expire(ctx, reckoned.user_key, record, ctx["clock"].now(), "gone", reckoned.use)
         raise FrontError("front.sliced_file_expired",
                          f"slice {reckoned.job}: its sliced file is gone") from None
     except BucketUnavailable as exc:
