@@ -22,6 +22,7 @@ import argparse
 import contextlib
 import ctypes
 import json
+import logging
 import os
 import queue
 import signal
@@ -40,6 +41,52 @@ STOP, DRAINED = "stop", "drained"     # what run_until_stopped waits for, in its
 # Once stopped, the longest serve waits for the answers being written to finish (*proposed*):
 # every answer after the drain is short (each slice job has ended), so this bounds a hang.
 STOP_ANSWERS_S = 10
+# A message of the web server's own (werkzeug's), as a log line carries it, at most (*proposed*).
+HTTP_SERVER_MESSAGE_CHARS = 2000
+
+
+class _ToTheLog(logging.Handler):
+    """While serve runs, werkzeug's logger's one handler: its access lines (INFO, one for each
+    request, the POST ones wrapped in terminal colour codes) are dropped, since every refusal
+    and transition already writes its own line; anything louder (a failure inside the web
+    server itself) becomes a JSON line `http_server_message` through the slice service's log.
+    It takes every level and drops the access lines itself: werkzeug adds its own coloured
+    handler when no handler of its logger takes INFO."""
+
+    def __init__(self, log):
+        super().__init__()
+        self._log = log
+
+    def emit(self, record):
+        if record.levelno < logging.WARNING:
+            return
+        try:
+            message = record.getMessage()
+        except Exception as exc:                  # noqa: BLE001 - a bad format never stops the server
+            message = f"(unformattable: {exc!r})"
+        self._log({"event": "http_server_message", "level": record.levelname.lower(),
+                   "message": message[:HTTP_SERVER_MESSAGE_CHARS]})
+
+
+@contextlib.contextmanager
+def _werkzeug_to_the_log(log):
+    """werkzeug's logger writes only through `log` while the block runs, then as before."""
+    logger = logging.getLogger("werkzeug")
+    before = (list(logger.handlers), logger.propagate, logger.level)
+    for handler in before[0]:
+        logger.removeHandler(handler)
+    handler = _ToTheLog(log)
+    logger.addHandler(handler)
+    logger.propagate = False
+    if logger.level == logging.NOTSET:
+        logger.setLevel(logging.INFO)             # what werkzeug sets itself on its first line
+    try:
+        yield
+    finally:
+        logger.removeHandler(handler)
+        for old in before[0]:
+            logger.addHandler(old)
+        logger.propagate, logger.level = before[1], before[2]
 
 
 def cap_malloc_arenas(libc=None):
@@ -147,7 +194,7 @@ def serve(args, stderr):
     pool, log = app.extensions["penguin_slice_pool"], app.extensions["penguin_slice_log"]
     answering = InFlight()
     events = queue.SimpleQueue()          # put() is safe in a signal handler
-    with _on_signals(lambda _signum, _frame: events.put(STOP)):
+    with _on_signals(lambda _signum, _frame: events.put(STOP)), _werkzeug_to_the_log(log):
         try:
             server = make_server(args.host, args.port, app, threaded=True, request_handler=answering.handler)
         except OSError as exc:

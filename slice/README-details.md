@@ -505,7 +505,15 @@ instances the plate slices.
 `serve` writes one JSON log line per slice job transition, and one for each of its own
 (`slice_service_started` with the host, the port it listens on, which with `--port 0` the
 system chooses, and its process id; `slice_service_stopping`; `slice_service_stopped`), on
-stderr. Ctrl-C and SIGTERM (what a container host sends) ask it to stop, as
+stderr, and nothing else once it listens: werkzeug's access line for each request is
+dropped, since every refusal and transition writes its own line, and any louder message of
+the web server's own (a failure inside the server itself) becomes a JSON line
+`http_server_message` with its `level` and its `message`, cut to
+`HTTP_SERVER_MESSAGE_CHARS` (2,000; *proposed*), through the same log, so the front server
+gathers it too (`__main__._ToTheLog`; tests: `tests/test_serve_stop.py`
+`test_the_output_is_json_lines_only_with_no_access_lines`, `tests/test_cli.py`
+`TestTheWebServersOwnMessages`). The two lines it writes when it refuses to start, below,
+are plain text, before any JSON line. Ctrl-C and SIGTERM (what a container host sends) ask it to stop, as
 [Asked to stop](#asked-to-stop) says: the first lets the running slice job finish and waits
 for its sliced file to be collected, the second ends it too. By hand, with no front server
 to collect a sliced file, a slice service that has sliced anything waits for the second

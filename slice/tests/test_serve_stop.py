@@ -7,6 +7,7 @@ written, a progress report, the process's own return) behind FAILSAFE_S. A drive
 sends two stops, so that `serve` returns and the test fails with the driver's error."""
 import io
 import json
+import logging
 import os
 import queue
 import signal
@@ -27,10 +28,12 @@ class LogWatch(io.TextIOBase):
 
     def __init__(self):
         self.lines = []
+        self.raw = []                 # every line written, JSON or not (print writes its newline alone)
         self._changed = threading.Condition()
 
     def write(self, text):
         with self._changed:
+            self.raw.extend(line for line in text.splitlines() if line)
             for line in text.splitlines():
                 if line.startswith("{"):
                     self.lines.append(json.loads(line))
@@ -319,3 +322,50 @@ def test_a_second_stop_while_a_sliced_file_is_uncollected_exits_at_once(tmp_path
     assert failure is None, failure
     assert code == 0 and seen["still_serving"]
     assert log.lines[-1]["how"] == "second_stop" and log.lines[-1]["files_lost"] == [seen["job"]]
+
+
+class Kept(logging.Handler):
+    """A handler already on werkzeug's logger, as werkzeug's own coloured one is once any
+    server of this process has logged a request: it keeps what reaches it."""
+
+    def __init__(self):
+        super().__init__()
+        self.messages = []
+
+    def emit(self, record):
+        self.messages.append(record.getMessage())
+
+
+def test_the_output_is_json_lines_only_with_no_access_lines(tmp_path, monkeypatch):
+    # Found by the final review: werkzeug wrote an access line for every request, POST ones
+    # wrapped in terminal colour codes, among the JSON lines. Its access lines are dropped and
+    # its other messages (a failure inside the web server itself) become JSON lines.
+    install_fake_orca(tmp_path, monkeypatch, "ok")
+    werkzeug, kept = logging.getLogger("werkzeug"), Kept()
+    werkzeug.addHandler(kept)
+    before = (list(werkzeug.handlers), werkzeug.propagate)
+    seen = {}
+
+    def drive(client, log, returned):
+        job = submitted(client, "s1")
+        client.until(job, lambda r: r["state"] == "done")
+        seen["missing"] = client.request("GET", "/nothing")[0]
+        logging.getLogger("werkzeug").error("Error on request:\nTraceback (most recent call last): " + "x" * 3000)
+        log.wait_for(event("http_server_message"))
+        os.kill(os.getpid(), signal.SIGTERM)
+        log.wait_for(event("slice_service_stopping", stop=1))
+        os.kill(os.getpid(), signal.SIGTERM)
+    try:
+        code, log, failure = serve_with(tmp_path, monkeypatch, drive)
+        after = (list(werkzeug.handlers), werkzeug.propagate)
+    finally:
+        werkzeug.removeHandler(kept)
+    assert failure is None, failure
+    assert code == 0 and seen["missing"] == 404
+    assert log.raw and all(line.startswith("{") for line in log.raw), [l for l in log.raw if not l.startswith("{")]
+    assert not any("HTTP/1.1" in line or "\x1b[" in line for line in log.raw)
+    assert kept.messages == []                    # nothing went to werkzeug's own handlers while serving
+    assert after == before                        # and they are back once serve returns
+    message = next(line for line in log.lines if line["event"] == "http_server_message")
+    assert message["level"] == "error" and message["message"].startswith("Error on request:\nTraceback")
+    assert len(message["message"]) == cli.HTTP_SERVER_MESSAGE_CHARS

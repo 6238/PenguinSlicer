@@ -1441,7 +1441,8 @@ hostile inputs are tried.
   submissions meanwhile with an answer of its own, and stopping the running slice too on a
   second request to stop;
 - its log lines kept for the front server to collect, each carrying the component's name,
-  the time and the user key;
+  the time and the user key, and its output made of those lines alone, with none of the web
+  server's lines for each request among them;
 - a test of its own part in each row of the architecture's table of what a restart of the
   slice container does.
 
