@@ -246,7 +246,9 @@ ODD_KEY = bytes([0x27, 0x22, 0x5C, 0xFB, 0xFF, 0xBF]) + bytes(range(26))
 @pytest.mark.parametrize("key", [bytes.fromhex(RELAY_KEY), ODD_KEY], ids=["key", "odd key"])
 @pytest.mark.parametrize("place", ["bytes value", "bytes field name", "bytes in a list",
                                    "bytearray", "text of the bytes", "base64",
-                                   "url-safe base64", "inside an object's text"])
+                                   "url-safe base64", "base64 without its padding",
+                                   "url-safe base64 without its padding",
+                                   "inside an object's text"])
 def test_the_relays_secret_key_handed_over_as_bytes_or_base64_is_withheld(
         tmp_path, clock, stdout, place, key):
     import base64
@@ -257,11 +259,18 @@ def test_the_relays_secret_key_handed_over_as_bytes_or_base64_is_withheld(
               "text of the bytes": {"k": f"key={key!r}"},
               "base64": {"k": base64.b64encode(key).decode()},
               "url-safe base64": {"k": base64.urlsafe_b64encode(key).decode()},
+              # No `=` after the key, so that only the unpadded form can match.
+              "base64 without its padding":
+                  {"k": f"k={base64.b64encode(key).decode().rstrip('=')}&x=1"},
+              "url-safe base64 without its padding":
+                  {"k": f"k={base64.urlsafe_b64encode(key).decode().rstrip('=')}&x=1"},
               "inside an object's text": {"k": Shows(f"holder({key!r})")}}[place]
     relay_log(log, keys=(key, None))("relay", "e", fields)
     [line] = written(stdout)
     if place in ("base64", "url-safe base64"):  # the padding goes with the key
         assert line["k"] == WITHHELD
+    if place.endswith("without its padding"):
+        assert line["k"] == f"k={WITHHELD}&x=1"
     texts = list(_texts(line))
     for text in _key_texts(key):
         assert not any(text in held for held in texts), (text, line)

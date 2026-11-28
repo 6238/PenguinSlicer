@@ -26,7 +26,8 @@ The details file's body says what is built (the "As built" of
 says it in plain words, with what waits for the real relay and the real printer. The root
 `CLAUDE.md` table's `front/` row and the plan's "Where things stand" now name the phase 5
 work as built against a stand-in only, with item 10 not built. The fast suite went from 1,510
-tests to 1,582 by the end of the third round of review, with branch coverage still 100%.
+tests to 1,582 by the end of the third round of review, 1,583 by the end of the fourth and
+1,589 by the end of the fifth (decision 19), with branch coverage still 100%.
 
 ## Decisions made
 
@@ -54,7 +55,8 @@ would change.
    the printer's access code, and makes that the relay's duty. I chose to check it again at
    the writer: a field whose name is, in any case, `token`, `access_code`, `pairing_code`,
    `secret_key`, `download`, `authorization`, `cookie` or `password`, at any depth, and the
-   relay's own secret keys in hexadecimal inside any text, are written as
+   relay's own secret keys inside any text (in hexadecimal, base64 and their bytes' text,
+   as decision 15 widened it), are written as
    "<withheld by the front server>", and the line's `withheld` lists the dotted paths. The
    front server is the last writer before the log bucket, which keeps lines ninety days;
    the names are those the contract's records and requests use for secrets. It cannot know a
@@ -182,6 +184,28 @@ would change.
     it passes. Minor finding 1 (no seed for the first run of the third round) is fixed by
     giving this round's runs with their seeds; the first run's seed was not kept and cannot
     be recovered.
+19. **Fifth round: the keys `make_relay` hands to the relay's log, and the unpadded base64,
+    are held by tests.** Both blocking findings were right: `log=relay_log(log)` and
+    `keys=(keys.current,)` in `relaying.make_relay`, and dropping either `rstrip("=")` form
+    from `relaying.key_texts`, each left every test passing. The code was already right, so
+    only tests were added. `test_the_relay_made_withholds_each_of_its_keys_in_its_lines`
+    (`tests/test_relay_start.py`) makes the relay through the application with
+    `relay_package=relay_fake`, once with a current and a previous key given and once with
+    the key made at start, has the stand-in's `relay.write` put each key in a line in every
+    form (hexadecimal in both cases, bytes, both base64 forms padded, and both unpadded with
+    no `=` after them), and asserts every place is withheld and no form of any key is
+    written. `test_the_relays_secret_key_handed_over_as_bytes_or_base64_is_withheld`
+    (`tests/test_relay_log.py`) gains the places "base64 without its padding" and "url-safe
+    base64 without its padding" (`k=<base64 unpadded>&x=1`), for `RELAY_KEY` and `ODD_KEY`.
+    Each mutant was run by hand: `keys=(keys.current,)` fails the given-keys case;
+    `relay_log(log)` fails both cases; removing `standard.rstrip("=")` fails the new standard
+    place for `ODD_KEY`, and removing `url_safe.rstrip("=")` the new url-safe place for
+    `ODD_KEY` (for `RELAY_KEY`, whose bytes have no `+` or `/`, the two base64 forms are one
+    text, so one form covers the other). Restored, all pass. Minor findings 1 and 2 are
+    fixed in this record (decision 4 now points to decision 15; the suite's size and
+    coverage are restated after this round). Minor finding 3 is recorded under "Targets
+    missed", not changed: the guide's guard covers the relay's lines, and a trace of the
+    relay's start or stop failing is the front server's own line.
 
 ### For the other builders
 
@@ -239,6 +263,13 @@ No contract name or shape was found that could not be built as written.
   stop answers is not delivered; the relay's own store tests are not run (item 10); the
   restart rows are tested for the front server's half only; no relay runs in production
   until item 10.
+- **The traces `relay_start_failed` and `relay_stop_failed` are not searched for the relay's
+  keys:** they are the front server's own lines, written with `log.write`, not through
+  `relay_log`, so an exception from the relay whose text holds a key would write that key
+  in the trace. The guide's guard is stated for the relay's lines only, so this agrees with
+  it; widening it would mean passing the keys to `server._begin` and `relaying.stop_relay`.
+- **The fifth round's fixes (decision 19) were merged without a further review:** that round
+  was the last, and the pull request was merged once the suites passed.
 - **The joined suite (`together/`) was not run:** the task named only the front server's
   suite, and the joined suite runs no relay.
 
