@@ -23,12 +23,16 @@ once-a-minute line on how full the server is ([the log](#the-log)); and items 17
 collecting at start, the log's gathering and the page's reports, the tests across the whole
 (but for those that need a second release) and the joined suite in `together/`
 ([Running phase 2 on one machine](#running-phase-2-on-one-machine)).
-Of [Phase 5](#phase-5-the-printer), items 1 to 4 are built, against the stand-in relay: the
+Of [Phase 5](#phase-5-the-printer), items 1 to 8 are built, against the stand-in relay: the
 stand-in relay itself ([the fakes as built](#the-fast-suite)), the store for the relay's
 records, the relay's secret keys with the relay made at start and stopped first at a stop,
-and routing the daemon's requests (the "As built" of
-[Running the relay](#running-the-relay-from-phase-5)); no relay is made in production until
-item 10 joins printer delivery's package.
+routing the daemon's requests, the `/api/printer` requests, the one-line description and the
+SHA-256 beside each sliced file with the send's own checks, the sliced file's second rule
+and the sliced files the relay reads through, and progress streams for delivery jobs (the
+"As built" of [Running the relay](#running-the-relay-from-phase-5), of
+[Two hours](#two-hours-the-sweep-and-the-backstop) and of
+[Progress streams](#progress-streams)); no relay is made in production until item 10 joins
+printer delivery's package.
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -221,13 +225,16 @@ below: [The cookie](#the-cookie), [Groups and the current group](#groups-and-the
   `front.unexpected`, `front.not_signed_in`, `front.group_not_allowed`,
   `front.configuration_changed`, `front.configuration_invalid`, `front.slice_unreachable`,
   `front.state_bucket_unreachable`, `front.too_many_requests`, `front.slice_unknown`,
-  `front.sliced_file_not_ready`, `front.sliced_file_expired`, `front.too_many_streams` and
+  `front.sliced_file_not_ready`, `front.sliced_file_expired`, `front.too_many_streams`,
+  `front.delivery_unknown` (phase 5) and
   `front.sliced_file_too_large` (whose status is `None`: it is only ever the `error` of a
   `failed` report). A report whose sentence must say what in particular
   went wrong (`front.configuration_invalid`) passes its own `message`; a refusal that needs
   a header beside its report passes `headers` (`Retry-After` on `front.too_many_requests`).
   Another component's report is passed by raising `PassedReport(status, body, report)`,
-  answered with its bytes unchanged.
+  answered with its bytes unchanged, with `headers` beside it when it has any (the relay's
+  `Retry-After`). From phase 5 the sentence of `front.too_many_streams` names slices and
+  prints, since a print's stream counts toward the four.
 - **Not offered** includes an `OPTIONS` request to any path, a request target whose path
   does not start with a slash (`GET x`, or `GET http://host` with no path at all), a path
   with a doubled slash anywhere in it, its start included, a path holding an encoded slash
@@ -1339,7 +1346,9 @@ close another's stream, which reopens in its turn, until the slice job ends; no 
 refused, and each sees its reports, with a reconnection between them.
 
 **As built** (`penguin_front.streams`): `Streams` holds the count (`open`, `close`, `held`,
-`count`, `stop`), and each accepted stream is fed by `Follower.subscribe`.
+`count`, `stop`), and each accepted stream is fed by `Follower.subscribe`; from phase 5 a
+delivery job's stream is fed by the relay's `subscribe` and counted with them
+([Running the relay](#running-the-relay-from-phase-5), "As built").
 
 - The second event is `reckon`'s answer, or the following's latest report when that is
   newer; later reports are sent only with a `sequence` above the last sent, so a report
@@ -1515,6 +1524,19 @@ clock):
 
 - A sliced file is due when the front server's clock reaches `slice_ended_at` plus
   `SLICED_FILE_KEPT_S`: served one second before, refused at that second.
+- **From phase 5** (`penguin_front.keeping`): `Keeping.use(record)` asks
+  `relay.slice_use(<the record's group>, slice)` and gives a `Use` (`live`, `last_ended_at`,
+  `known`); without a relay, or for a record with no group, it asks nothing and the rule is
+  phase 2's. `sliced.expires(record, use)` is the later of the slice's end and
+  `last_ended_at`, plus `SLICED_FILE_KEPT_S`, or None while `live` or not `known` (a
+  `StoreUnavailable`, written as `slice_use_failed`), which is never due and whose details
+  carry `expires_at` and `expires_in_s` `null`. It is asked by `asking.reckon` for every
+  `stored` record (so by the details, the `done` report, `/file`, a progress stream and the
+  send), by the following for a record stored before it began, and by the sweep only for a
+  file its slice's two hours already make due. `sliced_file_expired` carries
+  `last_print_ended_at`, and the expired report's `detail` names the last print's end or
+  "was never printed". The sentence of `front.sliced_file_expired` is phase 5's in every
+  answer.
 - The running server starts the sweep (`server.serve`): once at start, so a file that fell
   due while the front server was down goes at once, then every `SWEEP_INTERVAL_S`. An
   application built for a test sweeps only when the test calls `sweep()`.
@@ -2409,7 +2431,7 @@ The front server:
 - **Starts and stops the relay**: `relay.start()` before it serves, and `relay.stop()` when
   it is asked to stop, before it stops taking requests ([Stopping](#stopping)).
 
-**As built** (items 1 to 4 of [Phase 5](#phase-5-the-printer), against the stand-in relay):
+**As built** (items 1 to 8 of [Phase 5](#phase-5-the-printer), against the stand-in relay):
 
 - **The relay package.** The front server imports nothing of printer delivery's: it is
   handed the relay's package, an object offering the names the contract's import lists
@@ -2419,9 +2441,9 @@ The front server:
   served (`404` `front.no_such_request`, as before). The fast suite passes the stand-in
   (`tests/relay_fake.py`); production passes none until item 10 passes
   `penguin_delivery_relay`.
-- **The relay made** with `store=RelayStore(state bucket, package)`, `sliced_files` a
-  placeholder that raises `NotImplementedError` naming item 7 (`SlicedFilesNotBuilt`, which
-  the stand-in never calls), `clock` the front server's, `log` the function below,
+- **The relay made** with `store=RelayStore(state bucket, package)`,
+  `sliced_files=SlicedFiles(state bucket, clock, package, log)` (below), `clock` the front
+  server's, `log` the function below,
   `secret_keys=SecretKeys(current, previous)` from the two settings, and
   `settings=RelaySettings(dev=<the development identity>)` with no other field set. With the
   development identity on and no key given, the current key is 32 random bytes made at start
@@ -2468,6 +2490,65 @@ The front server:
   client before the relay's own refusal over 65,536 bytes; every body the relay may take, and
   every body up to the bound, reaches the relay whole (`tests/test_daemon_routes.py`, through
   `server.serve`).
+- **The page's requests** (`penguin_front.printer`): the nine requests of the contract's
+  table, registered only when the application has a relay, so that without one each is `404`
+  `front.no_such_request` as before. Each is marked as acting for a group, makes
+  `Asker(user_key, user_name, group)` from the cookie and the checked group, and calls its
+  call (`printer.call`); the `Answer` goes out as JSON with its status and its headers
+  (`Retry-After`), and an answer of status 400 or more whose body is an error report goes
+  out through the application's handler for another component's report (`PassedReport`,
+  which now carries headers), so that it writes the `error` line with its code and status.
+  `UnknownDelivery` is `404` `front.delivery_unknown`, whose sentences are its example's and
+  whose `detail` is "no delivery job `<id>` sent by this user in group `<group>`";
+  `StoreUnavailable` is `503` `front.state_bucket_unreachable`; any other exception is `500`
+  `front.unexpected` with its trace. The pairing's `code` and the send's `slice` must be
+  strings in a JSON object, or `400` `front.bad_request` before any call; the code passes to
+  `pair` as the page typed it and is in no line. No limit of the front server's own applies.
+- **The one-line description** (`penguin_front.description`): `describe_bytes` of the body
+  the submission passes to the slice service, by the contract's rule, at most 200
+  characters; a body the front server cannot describe (not JSON, no instance, an instance
+  naming no part, a part with no name) has none, and is passed on all the same for the slice
+  service to judge. It is written into the `submitted` record and given to the following
+  (`Follower.follow(..., description=)`), and the following keeps it in the `stored` record;
+  a following started without one (collecting at start, a page's asking) takes the
+  `submitted` record's when it stores the file. A record without one is described at the
+  send as `<n> instances` (`1 instance` for one) from its summary's `instances`, or
+  `A plate` when that is missing (`description.from_summary`).
+- **The SHA-256** is counted as the sliced file's pieces pass to the state bucket
+  (`following._Counted`) and kept in the `stored` record as `sha256`. A record without one
+  has it computed at its first send, by reading the file from the state bucket in pieces,
+  and written into the record only if the record is unchanged since it was read and still
+  `stored` (a failed write is the line `sliced_sha256_unwritten`, and the send goes on).
+- **The send's own checks** (`printer._sliced_file_to_send`), in order: an id of another
+  form, a record (or, without one, a following) of another group than the current one, and
+  a slice job `asking.reckon` answers unknown are `404` `front.slice_unknown` with one
+  `detail` for all three ("no sliced file of slice `<id>` for this user in group `<group>`")
+  and a `refused` line whose `why` tells them apart; then `reckon`'s answer: expired is
+  `410` `front.sliced_file_expired` with the expired report's `detail`, not stored `409`
+  `front.sliced_file_not_ready`. Unless `reckon`'s `slice_use` was `live`, the file is then
+  stored afresh (`copy_onto_itself`; gone is `410` and the record turned `expired`). Then
+  `send` with `SlicedFile(slice, user_key, file, size_bytes, sha256, description)`, and the
+  line `sliced_file_sent` (`repeat`, `stored_afresh`, `size_bytes`).
+- **The sliced files** (`penguin_front.relaying.SlicedFiles`): `open` reads the record and
+  the file through the bucket interface, in pieces of at most `CHUNK_BYTES` (1 MB), and
+  refuses with `SlicedFileGone` only a record missing or not `stored` (an `expired` one, or
+  one that never had a file), a user key or slice id that cannot name one, or the file gone;
+  never by the two-hour rule. Closing its reader writes `sliced_file_served` with `to`
+  `daemon`. `expiry` reckons `{"slice", "expires_at", "expires_in_s"}` from the record and
+  its two arguments alone, with `null` times while `print_live`, and None once the file is
+  due or its record not `stored`; it does not look for the file itself. A failing bucket,
+  or a record of a format this front server does not read, is the package's
+  `StoreUnavailable`. Neither calls the relay.
+- **Progress streams for delivery jobs** (`streams.delivery_stream`): the relay's
+  `subscribe` is called with a stream's `deliver` as its listener before the stream is
+  counted, so that no report is lost; a first report already final is sent at once, the
+  subscription closed, and never counted; otherwise the stream is counted with the user's
+  slice streams (its job `("delivery", <id>)`, so no slice job's id can name it) or refused
+  `429` `front.too_many_streams`, its subscription closed. Reports pass by the same loop as a
+  slice job's (`streams.follow`): once each and in rising `sequence`, a comment line after
+  fifteen seconds of quiet, closed after a final report; the listener's `None` closes it
+  with `why` `relay_ended`. `stream_opened` and `stream_closed` carry `delivery` in place of
+  `slice`. A `HEAD` subscribes, closes at once and answers the stream's headers.
 
 **Built meanwhile** (each owned elsewhere, each the guide's recommendation as the contracts
 fix it):
@@ -2495,8 +2576,16 @@ fakes for the daemons and a fake clock. Built so far, against the stand-in:
 calls and arguments, and its answers to the example files the examples' README gives each
 call's request, with the statuses the contract lists for it), `tests/test_relay_store.py`,
 `tests/test_relay_start.py` (the two settings, the relay made, started before serving and
-stopped first) and `tests/test_daemon_routes.py` (the routing, through the test client and
-through waitress).
+stopped first), `tests/test_daemon_routes.py` (the routing, through the test client and
+through waitress), `tests/test_printer_requests.py` (each request against every example
+answer of its call, the asker, the group check, the two exceptions and malformed bodies),
+`tests/test_printer_send.py` (the send's checks, storing afresh, the repeat, the SHA-256
+and the description), `tests/test_description.py`, `tests/test_keeping.py` (the second
+rule wherever expiry is reckoned, and the sliced files), `tests/test_printer_streams.py`
+(a delivery job's stream, event for event against its example, and the four streams across
+slice and delivery jobs) and `tests/test_printer_restarts.py` (the restart rows that concern
+a print). Every bullet below is built against the stand-in, the first and the last in the
+part they say.
 
 - The front server's store passes the relay's own store tests (built: the contract's table;
   `store_tests` itself at item 10).
@@ -2521,6 +2610,8 @@ through waitress).
   jobs is refused `front.too_many_streams`.
 - Every path under `/printer/` reaches `daemon_app` without a cookie, with `REMOTE_ADDR` and
   `wsgi.url_scheme` set; no other path does (built).
+- Each row of the restart tables of [the architecture](../docs/architecture.md#what-a-restart-does)
+  that concerns a print: the front server's half, against the stand-in (built).
 - Asked to stop, the front server calls `relay.stop()` before it stops taking requests
   (built in part: first in the stop, before the progress streams close and the `stop` line;
   the web server's loop has already stopped taking requests by then, as the "As built"
@@ -3159,9 +3250,12 @@ The front server's builder builds against a stand-in relay first, made from the 
 the page's example files, since printer delivery's builder builds the relay at the same
 time; the last item joins the two. Build in this order, each item with its tests:
 
-Items 1 to 4 are built (the "As built" of [Running the relay](#running-the-relay-from-phase-5));
-the build record is
-[front-p1-relay-standin-store-routing](../docs/orchestration/printer/records/front-p1-relay-standin-store-routing.md).
+Items 1 to 8 are built (the "As built" of [Running the relay](#running-the-relay-from-phase-5));
+the build records are
+[front-p1-relay-standin-store-routing](../docs/orchestration/printer/records/front-p1-relay-standin-store-routing.md)
+(items 1 to 4) and
+[front-p2-printer-requests-streams](../docs/orchestration/printer/records/front-p2-printer-requests-streams.md)
+(items 5 to 8).
 
 1. **The stand-in relay** (built) in the fast suite (`tests/relay_fake.py`): every call of
    the contract, answering the page's example files, raising `UnknownDelivery` and
@@ -3175,20 +3269,20 @@ the build record is
    ([Secrets and settings](#secrets-and-settings), [Stopping](#stopping)).
 4. **Routing the daemon's requests** (built): every path under `/printer/` to `daemon_app`, with
    `REMOTE_ADDR` and `wsgi.url_scheme`, excepted from every rule of a page's request.
-5. **The `/api/printer` requests**: each mapped to its call with the asker; the two
+5. **The `/api/printer` requests** (built): each mapped to its call with the asker; the two
    exceptions mapped to their answers; malformed bodies refused before the relay.
-6. **The one-line description and the SHA-256** written beside each slice job's sliced
+6. **The one-line description and the SHA-256** (built) written beside each slice job's sliced
    file, and the send's own checks (`404`, `409`, `410`), storing afresh unless the send
    is a repeat (`slice_use` `live`), and `send`.
-7. **The sliced file's second rule**: `slice_use` wherever the front server reckons expiry
+7. **The sliced file's second rule** (built): `slice_use` wherever the front server reckons expiry
    for itself (never inside `sliced_files.expiry`, which takes the relay's arguments), the
    send refusing a slice job of another group, the details'
    `expires_at` `null` while a print is live, the sweep keeping a printing file,
    `sliced_files.open` (refusing only a file removed, never by the two-hour rule) and
    `sliced_files.expiry` for the relay, and the phase 5 sentence of
    `front.sliced_file_expired`.
-8. **Progress streams for delivery jobs**, through `subscribe`, counted with slice streams
-   toward the four.
+8. **Progress streams for delivery jobs** (built), through `subscribe`, counted with slice
+   streams toward the four.
 9. **The relay's log lines and the daemons' telemetry** written through `log`, components
    `relay` and `daemon`.
 10. **The joined test with the real relay**: the stand-in replaced by printer delivery's
