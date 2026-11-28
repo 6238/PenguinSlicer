@@ -24,7 +24,7 @@ the **real Orca** is Orca Slicer 2.4.2, the pinned version. The **mockup** is
 [the print wizard mockup](mockups/print-wizard/index.html), version 8, the reference for the
 look. All other terms are those of [the plan's Terms](plans/penguin-slicer-plan.md#terms).
 
-The guide has three parts and two short sections after them:
+The guide has five parts:
 
 1. [What to look at, and in what order](#1-what-to-look-at-and-in-what-order)
 2. [What falls short of a target](#2-what-falls-short-of-a-target)
@@ -529,12 +529,12 @@ batch together-1, Fri 11-27:
 |---|---|---|---|
 | 1 | The report in the answer to a submission: "first" or "latest" | The contracts' words | Fixed in the words (above) |
 | 2 | Times with a fraction where the wizard's contract says whole seconds | The contract's general rule | Fixed in the words (above) |
-| 3 | Parts that no instance names were listed as missing | The front server's stand-in for the slice service | Fixed in the stand-in |
-| 4 | The repeat and the "stopping" answer given before the plate's form is read | The stand-in | Fixed in the stand-in |
+| 3 | Parts that no instance names were listed as missing | The front server's stand-in for the slice service | Fixed in that stand-in |
+| 4 | The repeat and the "stopping" answer given before the plate's form is read | The front server's stand-in for the slice service | Fixed in that stand-in |
 | 5 | The slice service's last lines before it stops never reach the log bucket | Neither contract; the architecture's promise | Left: the owner's choice ([Part 4](#the-slice-services-lines-at-a-deploy)) |
 | 6 | A stopping slice service exited before answering the request that let it stop, so the page waited for a new slice service | The slice service | Fixed: it waits up to 10 s for the answers it is writing |
 | 7 | A stop at the moment the front server said it listened ended it without its stop line or its gathered log | The front server | Fixed |
-| 8 | While stopping, a body that cannot be read: refused, or "stopping" | The stand-in; the contract was silent | Fixed in the stand-in and the words |
+| 8 | While stopping, a body that cannot be read: refused, or "stopping" | The front server's stand-in for the slice service; the contract was silent | Fixed in that stand-in and the words |
 
 [The seam between the wizard and the front server](orchestration/phase-2/seam-wizard-front.md#mismatches),
 batch together-2, Sat 11-28:
@@ -674,14 +674,14 @@ each, what the code does on `main`, the other way, its cost and what a user sees
 
 1. **A part is checked on arrival against the largest printer of the profile catalog.** A
    part arrives before any plate names a printer, so the fit test on arrival uses the
-   largest printer the slice service knows, 340 by 320 by 340 mm today, and runs again
+   largest printer the slice service knows, 340 by 320 by 340 mm on `main`, and runs again
    against the plate's own printer when a plate names the part
    ([Check a part when it arrives](../slice/README.md#check-a-part-when-it-arrives)). A part
    too large for every printer is refused on the Parts step; one too large only for the
    plate's printer is refused when the plate is sliced. *The other way:* the upload names the
    group's printer and the part is tested against it on arrival. It needs a new field in the
    upload, a change to two contracts and to the wizard; a user then learns on the Parts step
-   that a part is too large for the group's printer. *Today the two are the same:* the
+   that a part is too large for the group's printer. *On `main` the two are the same:* the
    default configuration and the hand-written example both name the H2S.
 2. **A part that arrives without a units label is refused,** not read as millimetres
    ([Units](../slice/README.md#units)). The wizard always sends a label (the user's choice
