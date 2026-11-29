@@ -12,7 +12,7 @@ import json
 import pytest
 
 from tests_browser.conftest import DIST
-from tests_browser.fake_front_server import FakeFrontServer
+from tests_browser.fake_front_server import FakeFrontServer, held
 from tests_browser.test_panel import no_sideways_scroll
 from tests_browser.test_printer_icon import example
 from tests_browser.test_result_send import JOB, sliced_stream
@@ -160,6 +160,35 @@ def test_the_plate_clear_line_goes_while_sending_shows_and_comes_back_when_the_p
     w.until("return wizard.printing.live() === null;")
     w.until("return document.querySelector('#send-printer .clear-plate') !== null;")
     assert text_of(w, "#send-printer .clear-plate").replace("\n", "") == CLEAR
+    assert text_of(w, "#btn-do") == "Send to Shop H2S"
+    assert w.problems == []
+
+
+def test_the_plate_clear_line_stays_while_the_send_awaits_its_answer_and_goes_with_sending_when_no_print_card_follows(page, printer_server):
+    # The guide ("The Send button"): the line goes once the send is accepted, while the button says
+    # "Sending…", until the printer's status next answers. Before the answer nothing is accepted, so
+    # the line stays above a button that is off. A 202 whose delivery job the page cannot read
+    # follows no print card, so only the rule of "Sending…" keeps the line away until the status
+    # answers.
+    w = open_send_with(page, printer_server, example("printer-free.json"))
+    post = held(202, {})
+    printer_server.script("POST", "/api/printer/deliveries", post)
+    gate = printer_server.hold_printer_status()
+    w.page.click("#btn-do")
+    assert post.arrived.wait(timeout=30), "the send reaches the front server"
+    w.until("return wizard.sending.model().busy === true;")
+    assert w.page.locator("#send-printer .clear-plate").count() == 1
+    assert w.page.locator("#btn-do").is_disabled()
+    assert text_of(w, "#btn-do") == "Send to Shop H2S"
+    post.release()
+    w.until("return wizard.sending.model().sent !== null;")
+    assert gate.arrived.wait(timeout=30), "the status is asked at once after the 202"
+    w.until("return wizard.printing.live() === null;")
+    assert text_of(w, "#btn-do") == "Sending…"
+    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    gate.release()
+    w.until("return wizard.sending.model().sent === null;")
+    w.until("return document.querySelector('#send-printer .clear-plate') !== null;")
     assert text_of(w, "#btn-do") == "Send to Shop H2S"
     assert w.problems == []
 

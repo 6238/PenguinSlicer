@@ -2584,7 +2584,8 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   whenever the plate is sliced. The panel turns `#btn-do` on with the sliced plate at each change of
   the store; the step puts its own state back after it.
 - **Send** (`sending.send()`) is `POST /api/printer/deliveries` with `{"slice"}`, with
-  `onAttempt` counting its attempts. `202`: `sent` is kept, the button says "Sending…", the
+  `onAttempt` counting its attempts. While it waits for its answer (`busy`) the button keeps its
+  words, off, and the plate-clear line stays. `202`: `sent` is kept, the button says "Sending…", the
   plate-clear line goes (Send has been pressed, so its check is past) and a press of Send sends
   nothing, until the status's next answer, after which the line and Send come back only if the
   view is `ready` again; the status is asked at once (`printerStatus.refresh()`), after whose answer the view decides; a
@@ -2617,8 +2618,10 @@ stands beside the busy card and the one that goes once the printer can take a pl
 after a lost answer both ways, the slice unknown and expired, a fault of the page, the rate
 limit's wait on the fake clock, a late `202`) and `tests_browser/test_send_printer.py` in Chromium
 (the card's printer row, the plate-clear line, the split button, the menu by pointer and by
-keyboard, Send's request and the button following the user's plate, the plate-clear line gone
-while "Sending…" shows and back once the status shows the printer free, the busy cards, the three amber
+keyboard, Send's request and the button following the user's plate, the plate-clear line kept
+while the send waits for its answer, gone while "Sending…" shows (also after a `202` whose delivery
+job the page cannot read, so that no print card follows it) and back once the status shows the
+printer free, the busy cards, the three amber
 messages each downloading, the line, no printer paired naming none, a refusal above the busy card,
 expired in place of Send, the rate limit's wait, and no sideways scroll at 320, 480, 520 and 680
 px). `make -C wizard look-pairing-send` writes the step beside the mockup's in its five printer
