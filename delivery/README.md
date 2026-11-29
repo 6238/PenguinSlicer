@@ -331,6 +331,7 @@ it:
 | The start note: which print the daemon was about to start, or has started, and has not yet seen settle | So that a restart can never lead to a second start | The minutes between a start command and the printer showing what became of it |
 | The sliced file being delivered | It is fetched from the relay, then uploaded to the printer | The length of one delivery; anything left by a daemon that stopped is removed when it next starts |
 | Recordings of the printer's status documents | Made only when someone runs the daemon's record command, to give the simulated printer real sequences | Until someone deletes them |
+| A one-word marker of the last run: running, or stopped on purpose. Never a secret | So that the next start reports whether the previous run was cut off ([Daemon telemetry](#daemon-telemetry)) | Rewritten at each start and stop |
 
 The settings file is readable only by the daemon's own user. It is not protected further:
 the token and the printer's access code are stored as plain text, with no use of the
@@ -1296,9 +1297,12 @@ group. No line holds a pairing code, a token, the address a daemon fetches a fil
 secret key or a printer's access code: every test of the suite fails if a line the relay
 writes during it holds any of those that passed through the test. The daemon's lines on
 its own screen are held to the same rule but for the pairing code, which the screen shows
-on purpose so that an administrator can type it.
+on purpose so that an administrator can type it. No line of either half, and no sentence
+a user or an administrator reads, says "student", "mentor" or "team"; a test reads every
+sentence of printer delivery's code, and every line a daemon prints in any test, for them.
 
-**Daemon telemetry** is the missing half, designed here and built in phase 5.
+**Daemon telemetry** is the other half, built in phase 5 on both halves and tested against
+stand-ins for the printer library and the front server only.
 
 ### Daemon telemetry
 
@@ -1617,9 +1621,13 @@ each user and each daemon, and an offer for its address before the whole relay
 of a delivery job leaving the print whole, the daemon waiting for a relay that does not
 answer, its fetch included; each daemon's version in the log and the printer details, and
 the refusal of daemons below a stated version, set to refuse none
-([Daemon versions](#daemon-versions)); and its lines handed to the front server's log,
+([Daemon versions](#daemon-versions)); its lines handed to the front server's log,
 with no secret in any of them
-([The log, and daemon telemetry](#the-log-and-daemon-telemetry)).
+([The log, and daemon telemetry](#the-log-and-daemon-telemetry)); daemon telemetry, each
+daemon's short reports about itself proven by its token, kept within their limits and
+written in the log as the daemon's ([Daemon telemetry](#daemon-telemetry)); and every
+sentence, name and line of printer delivery said without the old words for users, the
+computer next to the printer named "the computer beside the printer" in what a user reads.
 
 **Not built, all phase 5.** Of the wizard, the Send step exists from phase 2 with the
 download as its one button; everything of the printer on it waits for this list.
@@ -1629,21 +1637,15 @@ download as its one button; everything of the printer on it waits for this list.
   has measured the front server's memory with fifty held syncs.
 - The front server's command that lists the daemons still to be given a new token after a
   replacement of the relay's secret key; the relay's answer it prints is built.
-- Daemon telemetry, as [designed above](#daemon-telemetry).
-- The words of printer delivery's sentences, without the old words for users.
 - The session at the H2S, and recordings in place of invented scenarios.
 
 **Never done.** Run against the real printer by this code. Run on Windows. Reached by a
-daemon on another machine.
+daemon on another machine. A report of daemon telemetry sent by a real daemon, or about a
+real printer's connection: its tests play the printer library's side on a stand-in.
 
 **Not handled, by design.** Stopping or pausing a running print. More than one printer
 for a group. A queue of prints. Checking the printer's certificate. Starting the daemon
 at boot.
-
-**Known wart.** Some names in the relay's older interface to its caller, and some
-comments in the daemon's code, still say "team" for what is now a group or a user
-(the sentences of the relay's error reports no longer do);
-changing them is a change of its own with its tests.
 
 ## What is undecided or unmeasured
 
