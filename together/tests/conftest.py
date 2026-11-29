@@ -24,6 +24,8 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "scenario(name): the simulated printer's scenario")
     config.addinivalue_line("markers", "printer_step(seconds): the simulated printer's seconds "
                                        "between the status documents of a print")
+    config.addinivalue_line("markers", "upload_rate(bytes_per_second): the simulated printer "
+                                       "reads an upload no faster")
 
 
 @pytest.fixture
@@ -65,8 +67,10 @@ def simulated_printer(tmp_path, request):
 
     marker = request.node.get_closest_marker("scenario")
     step = request.node.get_closest_marker("printer_step")
+    rate = request.node.get_closest_marker("upload_rate")
     printer = SimulatedPrinter(tmp_path / "printer", *(marker.args if marker else ()),
-                               step_s=step.args[0] if step else STEP_S)
+                               step_s=step.args[0] if step else STEP_S,
+                               upload_rate=rate.args[0] if rate else None)
     try:
         yield printer.start()
     finally:
@@ -80,6 +84,19 @@ def daemon(tmp_path, front_server, simulated_printer):
     from joined.printer import Daemon
 
     daemon = Daemon(tmp_path / "daemon-home", front_server.url, simulated_printer)
+    try:
+        yield daemon
+    finally:
+        daemon.close()
+
+
+@pytest.fixture
+def wizard_daemon(tmp_path, wizard_front, simulated_printer):
+    """A daemon beside the simulated printer relaying to the front server that serves the
+    wizard's build; not yet paired or started."""
+    from joined.printer import Daemon
+
+    daemon = Daemon(tmp_path / "daemon-home", wizard_front.url, simulated_printer)
     try:
         yield daemon
     finally:

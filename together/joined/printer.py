@@ -35,15 +35,23 @@ LOOPBACK = "127.0.0.1"
 #: (`--step-seconds`; 3 by default): short, so a print of the scenario's seven documents
 #: takes a few seconds.
 STEP_S = 0.5
+#: Seconds between the daemon's offers of its pairing code (`run --pairing-offer-seconds`; 30
+#: by default, printer delivery's EXCHANGE_INTERVAL): six, so that a pairing waits at most six
+#: seconds for the offer after the code is typed, and an idle daemon's offers stay within the
+#: relay's ten a minute from one address. A test that needs the thirty seconds passes them.
+OFFER_S = 6
 
 
 class SimulatedPrinter:
-    def __init__(self, folder, scenario="whole_print", step_s=STEP_S):
+    def __init__(self, folder, scenario="whole_print", step_s=STEP_S, upload_rate=None):
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
         self.kept = self.folder / "received"
         self.scenario = scenario
         self.step_s = step_s
+        #: `--upload-bytes-per-second`: an upload read no faster, so that its share sent is
+        #: seen; None reads as fast as it comes.
+        self.upload_rate = upload_rate
         self.mqtt_port = self.ftps_port = 0
         self.serial = self.access_code = None
         self.running = None
@@ -58,6 +66,8 @@ class SimulatedPrinter:
         argv = [DELIVERY_PYTHON, "-m", "simulator", "--scenario", self.scenario,
                 "--mqtt-port", self.mqtt_port, "--ftps-port", self.ftps_port,
                 "--step-seconds", self.step_s, "--keep-files", self.kept]
+        if self.upload_rate:
+            argv += ["--upload-bytes-per-second", self.upload_rate]
         self.running = Running(f"printer-{self.starts}", argv, cwd=DELIVERY,
                                env=_clean_environ({}), log_path=self.folder / "printer.log")
         listening = self.running.wait_for_line(
@@ -128,10 +138,13 @@ class Daemon:
         self.code = found.group(1)
         return self.code
 
-    def start(self):
-        """`run`, the daemon itself, from its home."""
+    def start(self, offer_s=OFFER_S):
+        """`run`, the daemon itself, from its home, offering its pairing code every `offer_s`
+        seconds until it is typed."""
         self.starts += 1
-        self.running = Running(f"daemon-{self.starts}", self._command("run"), cwd=DELIVERY,
+        self.running = Running(f"daemon-{self.starts}",
+                               self._command("run", "--pairing-offer-seconds", offer_s),
+                               cwd=DELIVERY,
                                env=_clean_environ({}), log_path=self.home / "daemon.log")
         return self
 

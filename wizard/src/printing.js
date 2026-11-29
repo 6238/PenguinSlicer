@@ -67,10 +67,12 @@ function kindOf(r) {
   return ['sending', 'starting', 'heating', 'printing'][trackOf(r).at] ?? 'printing';
 }
 
-// The share the card's big figure and bar show: of the file moved while it is fetched or
-// uploaded, else the printer's own percent; null when neither is known.
+// The share the card's big figure and bar show: of the file uploaded to the printer while it
+// uploads (the share sent, as `current.sent_percent` of the printer object reckons it; nothing has
+// reached the printer while the file is fetched), else the printer's own percent; null when
+// neither is known.
 function shareOf(r, kind) {
-  if ((r.stage === 'downloading' || r.stage === 'uploading') && isNumber(r.bytes_sent) && isNumber(r.bytes_total) && r.bytes_total > 0) {
+  if (r.stage === 'uploading' && isNumber(r.bytes_sent) && isNumber(r.bytes_total) && r.bytes_total > 0) {
     return Math.min(1, Math.max(0, r.bytes_sent / r.bytes_total));
   }
   if ((kind === 'printing' || kind === 'waiting' || kind === 'failed') && isNumber(r.percent)) return Math.min(1, Math.max(0, r.percent / 100));
@@ -127,9 +129,12 @@ export function printCard(job, { name, offsetMin } = {}) {
   }
   let failure = null;
   if (kind === 'failed') {
+    // under the folded Details, what the printer reported of the fault, in printer delivery's
+    // words (`failure_details`), when the report carries it
+    const details = typeof r.failure_details === 'string' && r.failure_details ? r.failure_details : null;
     failure = isErrorReport(r.error)
-      ? { what: r.error.message, todo: typeof r.error.remedy === 'string' ? r.error.remedy : null, sliceAgain: r.error.action === 'slice_again' }
-      : { what: `${T.CARD_HEAD.failed}.`, todo: null, sliceAgain: false };
+      ? { what: r.error.message, todo: typeof r.error.remedy === 'string' ? r.error.remedy : null, sliceAgain: r.error.action === 'slice_again', details }
+      : { what: `${T.CARD_HEAD.failed}.`, todo: null, sliceAgain: false, details };
   }
   return {
     id: job.id,

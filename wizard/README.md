@@ -2666,15 +2666,14 @@ contract and its examples say, so that the two meet when they are joined. Built 
   first report after a restart of the front server as the current one, since the server may then
   number its reports from lower than the page saw. When the front server says the page asks about
   the printer too often, the page waits as long as it is told and asks again, showing nothing.
-- Three gaps between the mockup and what the contract carries are listed with the build records
-  ([the first](../docs/orchestration/printer/records/wizard-p1-fake-following-icon.md#targets-missed),
-  [the third](../docs/orchestration/printer/records/wizard-p3-after-send-quiet-last-print-whole.md#targets-missed)):
-  while a plate is on its way to the printer, the printer's status gives no share sent, so the
-  icon says "Sending" with no percent and the details show no time left, finish or bar; the print
-  card shows the share sent only once the file is moving, and no layer, time left or finish until
-  the printer reports them, where the mockup showed figures from the slice's own estimate from the
-  start; and a failed print's card has no folded Details, since printer delivery's error report
-  carries no sentence for them.
+- Two gaps between the mockup and what can be known remain
+  ([the record of the batch that closed the rest](../docs/orchestration/printer/records/printer-join-2-wizard-browser.md#decisions-made)):
+  while a plate is on its way to the printer, the icon, the details, the busy card and the print
+  card all show the share of the file the printer has received, with its bar, but no time left or
+  expected finish, and no layer, until the printer itself reports them, where the mockup showed
+  figures from the slice's own estimate from the start; and a failed print's folded Details say
+  what the printer reported (its own error code, and that its screen shows the fault with its own
+  help), not what to check, which only the printer's own help knows.
 
 What waits for the real front server, the real relay and the real printer. Everything above is
 built and tested against the stand-in, which answers exactly as the contract and its examples say.

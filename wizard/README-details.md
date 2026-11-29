@@ -2703,9 +2703,11 @@ printed. Settled while building (each *proposed*):
   filament ran out", "Print stopped"); under the track one line gives `stage_label`, with
   `printer_stage_label` after a colon when it says more, left out when it says what the head says and
   on a failure, whose red step says where it stopped.
-- **The figures:** the big figure and the bar are the share of the file moved while it is fetched or
-  uploaded (`bytes_sent` of `bytes_total`), else the printer's `percent`; none while heating or while
-  neither is known. The cells, the mockup's, each left out while its figure is `null`: layer of total,
+- **The figures:** the big figure and the bar are the share sent, of the file uploaded to the
+  printer while it uploads (`bytes_sent` of `bytes_total` on a report of the stage `uploading`, the
+  same share as `current.sent_percent` of the printer object), else the printer's `percent`; none
+  while the file is fetched (nothing has reached the printer), while heating or while neither is
+  known. The cells, the mockup's, each left out while its figure is `null`: layer of total,
   time left and expected finish (`remaining_min` from the report's arrival, or from its last news
   when it has gone quiet; both left out when `remaining_min` is negative), sent at (the delivery job's `sent_at`); on a failure, layer reached and
   stopped at (the delivery job's `ended_at`, or the moment its final report arrived). Between two
@@ -2724,8 +2726,11 @@ printed. Settled while building (each *proposed*):
 - **Waiting for a person:** an amber message, `waiting_label` with a full stop, then
   `at_the_printer`; without a `waiting_label` string, `at_the_printer` alone, and without either,
   `stage_label` with a full stop. **Failed:** a red message in the error report's sentences, with Slice again
-  (to the Preview step, which slices) when its `action` is `slice_again`; no folded Details, since an
-  error report carries nothing for a user beyond `message` and `remedy` (`detail` is never shown).
+  (to the Preview step, which slices) when its `action` is `slice_again`, and the mockup's folded
+  Details holding the report's `failure_details` as text when it carries them: what the printer
+  reported of the fault, its own error code and where to look, printer delivery's words. A failure the
+  printer did not report (a fetch, an upload or a start that failed) has no Details, and `detail` is
+  never shown.
   **Finished:** no card, the last-print note ([The user's last print](#the-users-last-print)).
 - **Every final report** moves the sliced file's keeping (`slicing.kept(slice, sliced_file_kept)`:
   the expiry counted afresh on the page's clock, or the expired message when it is `null`); a send
@@ -2885,7 +2890,10 @@ status's `state` shows (`not_heard_from` is `delivery.daemon_never_reported` whi
 `awaiting_daemon` or `daemon` is `null`, nothing heard since the pairing or the front server's
 start, else `delivery.no_printer_status`; `sending` and `starting` are `delivery.job_in_flight`, a
 delivery job of the group in flight while the printer is not printing; `heating` and `printing`
-are `delivery.printer_busy`), refused `delivery.job_in_flight` beside another live one, else
+are `delivery.printer_busy`, but for `printing` of a delivery job of the group whose figures of
+the print are all `null`, which is `delivery.job_in_flight`: the relay reads "printing" as the
+printer's own report, and a print whose stage turned `printing` on the daemon's word has none yet
+([the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md))), refused `delivery.job_in_flight` beside another live one, else
 accepted as `printer-send-accepted.json` with the request's `slice`; a known delivery job's report, stream, cancel and stop-following follow
 its latest report by the contract's rules (a stream sends the `version` and the latest report at
 once, then each report fed, and ends after a final one); an unknown one is
@@ -2984,9 +2992,9 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
 `wizard/src/printer-sentences.js`. Settled while building (each *proposed*):
 
 - **The icon's word for each state:** `starting` says Printing (with the percent when the printer
-  gives one), as the table's "Heating, or Printing 61%" row has it; `sending` says Sending with no
-  percent, since the printer object carries no share sent (`current.percent` is `null` while
-  sending); `not_understood` is the class `s-unknown` and `not_heard_from` and no status `s-pending`,
+  gives one), as the table's "Heating, or Printing 61%" row has it; `sending` says Sending with the
+  share sent, `current.sent_percent` rounded down ("Sending 40%"), and Sending alone while it is
+  `null` (before the upload begins); `not_understood` is the class `s-unknown` and `not_heard_from` and no status `s-pending`,
   both grey by the style sheet's default dot. The percent is rounded down.
 - **What a screen reader hears** is the icon's accessible name (`aria-label`), one sentence: "Shop
   H2S is free", "Sending to Shop H2S", "Shop H2S is printing", "Shop H2S is getting ready to print",
@@ -2997,7 +3005,11 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   paired", "Waiting to hear from Shop H2S", and with no status "The printer's status is not known
   yet". The icon has no `title`, so no tooltip.
 - **The details' figures** are the mockup's labels (Sending, Sent by, Done, Time left, Expected
-  finish, Stopped), a row left out when its figure is `null`, as the Send step's card does. Time
+  finish, Stopped), a row left out when its figure is `null`, as the Send step's card does. While
+  sending, Done is "sending 40%" and the bar is the share sent (`current.sent_percent`), never the
+  printer's own percent; Time left and Expected finish, which the mockup shows while sending, are
+  left out then, since nothing reports how long the rest of the upload or the print will take
+  before the printer does. Time
   left is the mockup's "1 h 35 min"; Expected finish is the answer's moment plus `remaining_min`
   (for a print gone quiet, the moment of the last news, `stale_age_s` before the answer); times of
   day are the mockup's "11:25 am" in the browser's time zone (`timeOfDay`). "Not heard from for 7
@@ -4265,13 +4277,16 @@ contract as it stands; each is in its build record's "Targets missed"):
   percent, time left, finish or bar: the printer object carries no share sent
   ([The printer-status icon](#the-printer-status-icon), "As built").
 - **The print card while the plate is on its way** ([decision 37](../docs/mockups/print-wizard/DECISIONS.md#send-step))
-  shows the share sent only once the file is fetched or uploaded, and no layer, time left or
+  shows the share sent only once the upload to the printer has begun, and no layer, time left or
   finish until the printer reports them; the mockup's showed 0 %, "0 of 134" and a time from the
-  slice's estimate. Under the track it gives printer delivery's words for the stage, which the
-  mockup's never did ([After Send](#after-send), "As built").
-- **A failed print's card** ([decision 40](../docs/mockups/print-wizard/DECISIONS.md#send-step)) has
-  no folded Details: an error report carries no sentence for a user beyond its `message` and
-  `remedy`.
+  slice's estimate. The icon, the printer details and the busy card show the same share sent
+  (`current.sent_percent`), with no time left or finish, which nothing reports before the printer
+  does. Under the track it gives printer delivery's words for the stage, which the mockup's never
+  did ([After Send](#after-send), "As built").
+- **A failed print's Details** ([decision 40](../docs/mockups/print-wizard/DECISIONS.md#send-step))
+  hold what the printer reported (its error code, and that its screen shows the fault and its own
+  help), not the mockup's "check the filament path … and the nozzle for a clog": what to check is
+  known only from the printer's own help, which printer delivery does not have.
 - **The plate is not numbered** on the card ("2 instances, on Shop H2S"), as the guide departs from
   decision 37 above.
 

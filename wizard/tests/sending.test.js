@@ -163,6 +163,14 @@ test('busy with another user\'s plate: the busy card with whose, what, the figur
   assert.equal(view(starting).busy.title, 'Shop H2S is busy: receiving a plate from Sam Rivera.');
 });
 
+test('busy receiving another user\'s plate: the share sent is its first figure, as the mockup has it', () => {
+  const v = view(status('printer-sending.json'));
+  assert.equal(v.kind, 'busy');
+  assert.equal(v.busy.title, 'Shop H2S is busy: receiving a plate from Sam Rivera.');
+  assert.equal(v.busy.description, '4 instances of L Bracket');
+  assert.deepEqual(v.busy.cells, [['40%', 'sent']]);
+});
+
 test('busy with a print started at the printer: the busy card with no sender or description', () => {
   const v = view(status('printer-busy-at-the-printer.json'));
   assert.equal(v.kind, 'busy');

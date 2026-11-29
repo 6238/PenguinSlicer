@@ -194,6 +194,12 @@ class FakePrinter:
             # front server's start (daemon null), else the printer's status not yet known
             never = printer["pairing"] == "awaiting_daemon" or printer.get("daemon") is None
             return refuse("delivery.daemon_never_reported" if never else "delivery.no_printer_status")
+        current = printer.get("current")
+        if state == "printing" and current and current.get("from_penguinslicer") \
+                and all(current.get(f) is None for f in ("percent", "layer", "total_layers", "remaining_min")):
+            # busy only once the printer's own report shows the print, as the relay reads it: a
+            # delivery job of the group printing on the daemon's word alone is still in flight
+            return refuse("delivery.job_in_flight")
         if state in BY_STATE:
             return refuse(BY_STATE[state])
         if live:

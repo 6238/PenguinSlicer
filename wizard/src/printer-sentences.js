@@ -92,7 +92,7 @@ export const BUSY_WAITING_FOR = (name, who) => `${name} is busy: waiting for a p
 export const BUSY_AT_PRINTER = (name) => `${name} is busy: printing something that was started at the printer, not from PenguinSlicer.`;
 export const SOMEONE = 'another user';
 export const NOTHING_QUEUES = 'Send comes back when the printer is free; nothing queues.';
-export const CELL = { done: 'done', layer: 'layer', timeLeft: 'time left', finish: 'expected finish' };
+export const CELL = { sent: 'sent', done: 'done', layer: 'layer', timeLeft: 'time left', finish: 'expected finish' };
 export const LAYER_OF = (layer, total) => `${layer} of ${total}`;
 export const OFFLINE_WHAT = (name, minutes, atLeast) => `${name} has not been heard from for ${atLeast ? 'at least ' : ''}${minutesText(minutes)}, so Send waits.`;
 export const OFFLINE_TODO = 'Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.';

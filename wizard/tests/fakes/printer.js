@@ -146,7 +146,14 @@ export class FakePrinter {
     // The first refusal of the send's table that the state shows. not_heard_from: never reported
     // when nothing has been heard from the daemon since the pairing or the front server's start
     // (`daemon` null), else the printer's status not yet known. sending and starting: a delivery
-    // job of the group in flight while the printer is not (yet) printing.
+    // job of the group in flight while the printer is not (yet) printing. printing: busy once the
+    // printer's own report shows the print, as the relay reads it (the contract's paragraph after
+    // the send's order); a delivery job of the group whose stage turned printing on the daemon's
+    // word, before its next sync brings the printer's report (every figure of the print still
+    // null), is still in flight.
+    const { current } = this.printer.printer;
+    const reportShowsNoPrint = current && current.from_penguinslicer
+      && ['percent', 'layer', 'total_layers', 'remaining_min'].every((f) => current[f] === null || current[f] === undefined);
     const byState = {
       no_printer: 'delivery.not_paired',
       not_heard_from: pairing === 'awaiting_daemon' || daemon === null ? 'delivery.daemon_never_reported' : 'delivery.no_printer_status',
@@ -156,7 +163,7 @@ export class FakePrinter {
       sending: 'delivery.job_in_flight',
       starting: 'delivery.job_in_flight',
       heating: 'delivery.printer_busy',
-      printing: 'delivery.printer_busy',
+      printing: reportShowsNoPrint ? 'delivery.job_in_flight' : 'delivery.printer_busy',
       waiting_for_person: 'delivery.printer_paused',
     };
     if (byState[state]) return refuse(byState[state]);

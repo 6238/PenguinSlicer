@@ -35,6 +35,7 @@ import struct
 import subprocess
 import tempfile
 import threading
+import time
 
 SCENARIOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scenarios')
 
@@ -130,8 +131,17 @@ def _encode_string(text):
 class SimulatedPrinter:
     """Start with `start()`, stop with `stop()`; or use it as a context manager."""
 
-    def __init__(self, scenario, *, serial='SIM00H2S0001', access_code='12345678'):
+    def __init__(self, scenario, *, serial='SIM00H2S0001', access_code='12345678',
+                 upload_bytes_per_second=None, clock=None, wait=None):
         self.scenario = load_scenario(scenario) if isinstance(scenario, str) else scenario
+        #: With a figure, an upload is read no faster than this many bytes a second, so that
+        #: an upload over loopback lasts long enough for its share sent to be seen (`python
+        #: -m simulator --upload-bytes-per-second`); None reads as fast as it comes. `clock`
+        #: and `wait(seconds)` measure and pace it, a test's fakes or, by default, the
+        #: monotonic clock and a wait on the printer's own stop.
+        self.upload_bytes_per_second = upload_bytes_per_second
+        self._clock = clock
+        self._wait = wait
         self.serial = serial
         self.access_code = access_code
         self.files = {}                    # name -> bytes, what the FTPS server holds
@@ -500,14 +510,33 @@ class SimulatedPrinter:
             else:
                 reply('502 Not implemented.')
 
+    def _paced(self, began, received):
+        """Wait, while an upload is paced, until `received` bytes are due since `began`."""
+        rate = self.upload_bytes_per_second
+        if not rate:
+            return
+        due = began + received / rate
+        while not self._stopping.is_set():
+            left = due - self._clock()
+            if left <= 0:
+                return
+            self._wait(left)
+
     def _receive(self, data, upload):
         received = b''
         limit = upload.get('cut_bytes')
+        paced = bool(self.upload_bytes_per_second)
+        if paced:
+            if self._clock is None:
+                self._clock = time.monotonic
+            if self._wait is None:
+                self._wait = self._stopping.wait
+            began = self._clock()
         try:
             while True:
                 if limit is not None and len(received) >= limit:
                     break                        # the printer drops the connection
-                chunk = data.recv(65536)
+                chunk = data.recv(16384 if paced else 65536)
                 if not chunk:
                     # The client's TLS close (the library's `unwrap`): answer it, as a
                     # well-behaved server does, so the client's close completes.
@@ -517,6 +546,8 @@ class SimulatedPrinter:
                         pass
                     break
                 received += chunk
+                if paced:
+                    self._paced(began, len(received))
         except (OSError, ssl.SSLError):
             pass
         finally:

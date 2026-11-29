@@ -269,6 +269,34 @@ test('failed: the card says so in printer delivery\'s sentences, the track red w
   assert.equal(s.following, false);
 });
 
+test('a failure the printer reported carries its details for the folded Details, as printer delivery wrote them; one without has none', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, report(57));
+  const failed = file('printer-delivery-failed.json').progress;
+  await feed(t, failedReport(70, { failure_details: failed.failure_details }));
+  assert.equal(card(t).failure.details, "The printer reported error 0300 4002. The printer's screen shows the fault and its own help for it.");
+  const u = await setUp();
+  await sent(u);
+  u.server.feedDelivery(ID, failedReport(70));
+  await u.clock.advance(0);
+  assert.equal(card(u).failure.details, null);
+  const v = await setUp();
+  await sent(v);
+  v.server.feedDelivery(ID, failedReport(70, { failure_details: 42 }));
+  await v.clock.advance(0);
+  assert.equal(card(v).failure.details, null, 'details that are not text are not shown');
+});
+
+test('the card\'s big figure and bar are the share uploaded while the file goes to the printer; nothing while it is fetched', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, stage(10, 'downloading', { bytes_sent: 500, bytes_total: 1000 }));
+  assert.deepEqual([card(t).pct, card(t).bar], ['', 0]);
+  await feed(t, stage(11, 'uploading', { bytes_sent: 400, bytes_total: 1000 }));
+  assert.deepEqual([card(t).pct, card(t).bar], ['40%', 0.4]);
+});
+
 test('a failure whose action is slice_again offers Slice again, which goes to the Preview step and slices', async () => {
   const t = await setUp();
   await sent(t);
