@@ -334,7 +334,8 @@ def _channel_refusing_large_bodies(log, version):
             self.content_length = len(body)
             self.write(body)
             log.write("error", code=report["code"], status=status, method=method,
-                      path=path[:200], detail=report.get("detail"))
+                      path=daemon_routes.logged_path({"PATH_INFO": path}),
+                      detail=report.get("detail"))
 
     class Channel(HTTPChannel):
         error_task_class = RefusingTask

@@ -60,6 +60,15 @@ under the same mutation. Minor 5, a fast test pipelines a page's request and a d
 one write, which kills the `all()` mutation of the connection's mark. Declined: minor 2
 (decision 26 says why).
 
+### The third review of pull request #73, and what was done
+
+Fixed: blocking 1, the seam's record now says the joined suite compares seven of the relay's
+codes word for word and names them. Blocking 2, "Targets missed" now lists the second
+review's three tests that passed at their first run. Minor 1, `logged_path`'s arm decoding
+the target by hand is dropped, since `PATH_INFO` covers it (decision 25). Minor 2, the web
+server's large-body `error` line hides a download's secret (decision 27), test first.
+Minor 3 asked for no change: decision 23 stands.
+
 ## Mismatches between the two sides
 
 Each is told in full in [the seam's record](../seam-front-relay.md#mismatches).
@@ -223,9 +232,11 @@ The second review's fixes (Sun 2026-11-29) decided these:
     to the relay when it begins `/printer/` as sent, and the relay routes on the decoded
     `PATH_INFO`, so `/printer/%64ownload/…`, `/printer/download%2F…` and
     `/printer//download/…` could all reach its download route. Chosen: `logged_path` hides
-    the rest of the path when the target as sent, the target decoded or `PATH_INFO`, each
-    with its runs of slashes made one, begins `/printer/download/`; each of the three has a
-    test. To overrule: refuse such targets in the routing instead.
+    the rest of the path when the target as sent or the decoded `PATH_INFO`, each with its
+    runs of slashes made one, begins `/printer/download/`; the three spellings each have a
+    test. The third review found a third arm, the target decoded by hand, the same as
+    `PATH_INFO` under waitress and the test client (both decode `%2F` too), so it was
+    dropped. To overrule: refuse such targets in the routing instead.
 26. **A client that never reads a `/printer/` answer can hold the stop (the second review's
     minor 2), declined.** Any client, daemon or not, can send a request under `/printer/` and
     leave its answer unread, and the stop then waits for that connection's buffer for the
@@ -238,6 +249,16 @@ The second review's fixes (Sun 2026-11-29) decided these:
     held buffer is one the client chose not to read. To overrule: mark a connection a
     daemon's only once the relay has accepted a token on it, which needs a word from the
     relay's answer (a header) that the contract does not have.
+27. **The web server's refusal of a large body writes the download's path through the same
+    rule (the third review's minor 2).** `RefusingTask.execute` in `server.py` wrote
+    `path[:200]`, so a `/printer/download/<id>/<secret>` request stating a body of
+    `MAX_BODY_BYTES` or more put the secret in the log; only someone holding the secret could
+    cause it, and it was on `main` since 51418f3. The documents say no line holds the
+    secret (contracts/relay-caller.md) and are silent on this line. Chosen: the line's path
+    is `logged_path({"PATH_INFO": path})`, waitress's decoded path, so it is hidden like the
+    backstop's; a test over HTTP, written first and seen failing with the secret in the
+    line, holds it for the plain and the `%64ownload` spellings. To overrule: nothing short
+    of deciding the secret may be logged.
 
 ## Targets missed
 
@@ -250,7 +271,15 @@ The second review's fixes (Sun 2026-11-29) decided these:
   `429` through the front server, the status not known after a restart and the large fetch
   at the stop passed at their first run (the code was right; the `429` test was seen to
   fail with the relay's headers dropped by hand in `printer.py`, then restored); the test of
-  `newly_received` was written before the fix but not run between them.
+  `newly_received` was written before the fix but not run between them. Of the second
+  review's fixes, three passed at their first run because they guard code that was already
+  right, and were seen failing only under a mutation: the fast test of a cancel of a job the
+  real relay's daemon holds (`test_a_cancel_of_a_job_the_real_relays_daemon_holds_is_202_then_cancelled`,
+  failing under `if True:` in `Relay.cancel`); the pipelined connection's mark
+  (`test_a_connection_whose_daemons_request_follows_a_pages_in_one_read_is_marked`, failing
+  under `all()` in place of the `any()` the code already used); and the joined comparisons of
+  the unrecognised state's message and the paused printer's message in
+  `together/tests/test_printer.py`, which hold relay sentences that did not change.
 - **The stop's own bound is not the whole stop's.** `PENGUIN_FRONT_STOP_S` now bounds the
   front server's own waits as one deadline, but the relay's `stop()` (no bound in the
   contract; its thread's join up to `STOP_CEILING_S`, 10 s) and waitress's shutdown (up to

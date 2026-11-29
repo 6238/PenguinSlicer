@@ -35,7 +35,6 @@ import json
 import re
 import secrets
 import traceback
-from urllib.parse import unquote
 
 from .answers import target_path_of
 from .errors import error_report
@@ -58,11 +57,13 @@ def logged_path(environ):
     """The path a line of the front server's may hold: cut to 200 characters, and for a
     daemon's download, the route alone, since what follows it is the download's secret,
     which no line holds (contracts/relay-caller.md). A download is known by the target as
-    sent, by the target decoded and by the decoded `PATH_INFO` the relay routes on, each with
-    its runs of slashes made one, so that no spelling of the route (`/printer/%64ownload/`,
-    `/printer/download%2F`, `/printer//download/`) brings its secret into a line."""
+    sent and by the decoded `PATH_INFO` the relay routes on (which both waitress and the test
+    client decode from the target, `%2F` included), each with its runs of slashes made one,
+    so that no spelling of the route (`/printer/%64ownload/`, `/printer/download%2F`,
+    `/printer//download/`) brings its secret into a line. The web server's refusal of a large
+    body, which has no environment, passes its decoded path as `PATH_INFO`."""
     path = target_path_of(environ)
-    spellings = (path, unquote(path), environ.get("PATH_INFO", ""))
+    spellings = (path, environ.get("PATH_INFO", ""))
     if any(re.sub("/+", "/", spelling).startswith(DOWNLOAD_PREFIX) for spelling in spellings):
         return DOWNLOAD_PREFIX + "…"
     return path[:200]

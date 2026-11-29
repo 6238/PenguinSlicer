@@ -294,6 +294,22 @@ def test_over_http_a_body_over_the_web_servers_bound_is_refused_before_the_relay
     assert (error["code"], error["path"]) == ("front.bad_request", "/printer/daemon/telemetry")
 
 
+@pytest.mark.parametrize("target", ["/printer/download/j7d03a9e5/Zq3x9secretpart",
+                                    "/printer/%64ownload/j7d03a9e5/Zq3x9secretpart"])
+def test_over_http_the_large_bodys_error_line_never_holds_a_download_address_secret(
+        running, target):
+    # The web server's refusal of a body over its bound writes its own `error` line, outside
+    # the relay's routing: it too names the download's route alone (contracts/relay-caller.md).
+    from penguin_front.server import MAX_BODY_BYTES
+
+    port, relay, lines = running
+    status, _, _ = head_only(port, "POST", target, MAX_BODY_BYTES + 1)
+    assert status in (400, 413)
+    [error] = [line for line in lines() if line["event"] == "error"]
+    assert error["path"] == "/printer/download/…", error
+    assert "Zq3x9secretpart" not in json.dumps(lines())
+
+
 @pytest.mark.parametrize("target", ["//printer/daemon/sync", "/printer%2Fdaemon/sync",
                                     "/printer%2fdaemon"])
 def test_over_http_a_target_not_beginning_printer_as_sent_does_not_reach_the_relay(

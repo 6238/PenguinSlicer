@@ -2593,14 +2593,15 @@ and then printer delivery's real one):
   address never reaches the relay. An exception escaping `daemon_app` before its answer
   began is `500` `front.unexpected`, with the `error` line, its incident and trace (its path
   cut to 200 characters, as every `error` line's, and a daemon's download named by its route
-  alone, `/printer/download/…`, whether the target as sent, the target decoded or the decoded
-  `PATH_INFO` spells it, slashes doubled or not, so the download's secret is in no line); one
+  alone, `/printer/download/…`, whether the target as sent or the decoded `PATH_INFO` spells
+  it, slashes doubled or not, so the download's secret is in no line); one
   after is raised to the web server. The
   one limit of the front server's own that a daemon's request meets is the web server's bound
   on any request's body (`MAX_BODY_BYTES`, kept for every path, [Limits](#limits)): a body of
   7,500,085 bytes or more under `/printer/` is refused before it is read and never reaches the
   relay, `400` `front.bad_request` with a `detail` that says it was the relay's path
-  (`server.large_body_refusal`). Without it waitress would spool up to 1 GiB to disk for any
+  (`server.large_body_refusal`), and its `error` line names a download by its route alone
+  as the backstop's does. Without it waitress would spool up to 1 GiB to disk for any
   client before the relay's own refusal over 65,536 bytes; every body the relay may take, and
   every body up to the bound, reaches the relay whole (`tests/test_daemon_routes.py`, through
   `server.serve`).
