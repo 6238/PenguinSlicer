@@ -112,6 +112,10 @@ Each is told in full in [the seam's record](../seam-front-relay.md#mismatches).
     test controls, off by default, so no earlier test changed.
 14. **The watch also notes the download addresses** the real relay makes, which the contract
     names as a secret of the log; the stand-in made none.
+15. **The joined suite's time limit.** `make -C together test` took 820 s with the printer's
+    tests in it (52 passed), close to its limit of 900 s on pytest's process. Chosen:
+    `RUN_LIMIT_S` 1800 in `together/Makefile`. To overrule: split the printer's tests into
+    a target of their own.
 
 ## Targets missed
 
@@ -125,7 +129,8 @@ Each is told in full in [the seam's record](../seam-front-relay.md#mismatches).
   tested against the stand-in and the relay's half in printer delivery's suite.
 - **The joined printer tests take 30 to 98 s each, about twelve minutes for the fifteen,**
   most of it the daemon's thirty seconds between offers of its pairing code; the slowest,
-  the replaced key, 88 s; a daemon switched off and on, 98 s on a loaded machine.
+  the replaced key, 88 s; a daemon switched off and on, 98 s on a loaded machine. The whole
+  of `make -C together test` took 820 s (13 min 40 s), 52 tests.
 - **Running it by hand** was done on ports above 20000 (the front server on 23418, the
   simulated printer on 23419 and 23420) rather than the documented defaults, which the
   machine's rules keep for other agents, and without a slice service: pairing and the
