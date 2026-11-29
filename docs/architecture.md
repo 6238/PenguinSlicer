@@ -21,7 +21,10 @@ full explanation:
 What of this design runs on one machine is built, in phase 2: the front server and the
 slice service with a folder standing in for each bucket, the browser's storage, coming
 back, the restarts of either server and the log gathered into the folder for the log
-bucket. Hosting, signing in with Onshape and printers are not built. Each guide says what
+bucket. The printer's part (the relay inside the front server, the daemon, pairing, the
+syncs, the records of delivery jobs and the restarts around them) is built too, in phase
+5, and run on one machine against a simulated printer only; nothing of it has met a real
+printer. Hosting and signing in with Onshape are not built. Each guide says what
 of its component is built, and [the plan](plans/penguin-slicer-plan.md) says which phase
 builds the rest. The design
 was approved by the owner on Thu 2026-11-26, Pacific time, as
@@ -363,8 +366,9 @@ record, one write at that moment, so the wizard can say how long a printer has b
 silent even after a restart of the front server. A daemon that went silent just before
 a restart has no time noted; after the restart, a paired daemon not heard from within two
 minutes, for which the record holds no offline time, is shown as silent for at least the
-time since the front server started. Whether the relay clears the noted time when the
-daemon syncs again, and what it does when that clearing fails, are undecided
+time since the front server started. The relay clears the noted time at the daemon's
+next sync, and tries a clearing the bucket refused again at each following sync; that is
+the recommendation of an item still open to the owner
 ([Clearing the recorded time of silence](../delivery/README.md#clearing-the-recorded-time-of-silence)).
 
 Pairing, sending and unpairing, the syncs and every limit are in printer delivery's guide:
@@ -637,7 +641,8 @@ limit on the disk it may take in all, and the front server limits how fast one u
 upload parts, so one user cannot fill the slice container's disk. Limits on the rate of
 requests are counted for the signed-in user or the daemon. The one request that has neither, a daemon without a
 token offering its pairing code, is counted for the address Cloudflare reports it came
-from, as well as for the whole relay, so one stranger cannot use up the offers of
+from (as built on one machine, the connection's own address; reading Cloudflare's is the
+front server's work in phase 3), as well as for the whole relay, so one stranger cannot use up the offers of
 everyone.
 
 **Users' models.** Outside the browser, a part exists only in the slice container, for
@@ -707,15 +712,16 @@ at any deploy.
 | Secret | How a planned replacement loses nothing |
 |---|---|
 | The cookie key | The front server holds two keys: the current one, and the previous one for reading only. A cookie read with the previous key is written back with the current one |
-| The relay's secret key | The relay accepts a token signed with either key, and answers a daemon whose token was signed with the previous key by giving it a new one, which the daemon saves. Each paired-printer record notes which key its daemon's token was last issued under |
+| The relay's secret key | The relay accepts a token signed with either key, and answers a daemon whose token was signed with the previous key by giving it a new one, which the daemon saves. Each paired-printer record notes which key signed the token its daemon is known to use, moved to the current key once the daemon has used its new token ([the procedure](../delivery/README-details.md#replacing-the-relays-secret-key)) |
 | The buckets' credentials | A new credential is made at Cloudflare and given to the front server, or for the read-only one to the owner's secrets, and the old one is then cancelled |
 | The Onshape app's secret | Onshape's developer portal makes a new secret for the same app. No cookie depends on it, so nobody is signed out |
 | The owner's sign-in to Cloudflare | Changed at Cloudflare; nothing in PenguinSlicer holds it |
 
 The previous key of either pair is removed after one week, or sooner for the relay's
 secret key once every paired-printer record shows the current key. The front server
-writes a log line each time a previous key is used, and a command lists the daemons
-still to be given a new token. So a daemon switched off for the whole week after the
+writes a log line each time a previous key is used, and the relay can list the daemons
+still to be given a new token; a command that prints that list is not built, so until it
+is the relay's previous key is removed after the week. So a daemon switched off for the whole week after the
 relay's secret key is replaced must be paired again. Likewise a user who does not open
 PenguinSlicer in the week after the cookie key is replaced signs in again. With no
 replacement under way neither limit applies.

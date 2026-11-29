@@ -7,19 +7,22 @@ first users are FRC teams, and it is not limited to them.
 Where the work stands and what comes next is in [the plan](docs/plans/penguin-slicer-plan.md):
 phase 2, the wizard and the front server on one machine with the slice service, is built
 and awaits the owner's review, from [the guide for the owner's review](docs/phase-2-review-guide.md).
+Phase 5's printer work is built and joined on one machine against a simulated printer,
+and unproven at the real printer, the Bambu Lab H2S.
 How the components fit together when hosted is in [the architecture](docs/architecture.md).
 
 The repository holds five components. Each is developed as its own project: it has its own
-folder, its own tests and its own guide, and it runs without the other four. A component's
+folder, its own tests and its own guide, and it runs without the other four, but for the
+front server, which runs printer delivery's relay inside its own process. A component's
 guide is the `README.md` in its folder, written for a person; `README-details.md` beside it
 holds everything someone changing the component needs.
 
 | Folder | Component | What it does |
 |---|---|---|
 | [slice/](slice/README.md) | Slice service | Takes a plate configuration, runs Orca Slicer, returns a sliced file, through its HTTP interface |
-| [delivery/](delivery/README.md) | Printer delivery | Sends a sliced file to a printer and reports how the print goes |
-| [wizard/](wizard/README.md) | Wizard | The step-by-step user interface: the code in the browser (built for phase 2: all five steps, opened directly in a browser with parts from files, ending in a downloaded sliced file) |
-| [front/](front/README.md) | Front server | Serves the wizard's pages, signs users in, calls the slice service, keeps sliced files and configurations, and from phase 5 runs the relay (built for phase 2: on one machine, with a made-up development identity and a folder for each bucket) |
+| [delivery/](delivery/README.md) | Printer delivery | Sends a sliced file to a printer and reports how the print goes: the relay inside the front server and the daemon beside the printer (built, and tested against a simulated printer only; unproven at the H2S) |
+| [wizard/](wizard/README.md) | Wizard | The step-by-step user interface: the code in the browser (built for phase 2: all five steps, opened directly in a browser with parts from files, ending in a downloaded sliced file; and for phase 5, the printer-status icon, pairing, sending to the printer and the print card, joined against a simulated printer and unproven at the H2S) |
+| [front/](front/README.md) | Front server | Serves the wizard's pages, signs users in, calls the slice service, keeps sliced files and configurations, and runs the relay (built for phase 2: on one machine, with a made-up development identity and a folder for each bucket; and for phase 5, running the relay, joined against a simulated printer and unproven at the H2S) |
 | `onshape/` | Onshape integration | Makes PenguinSlicer work inside Onshape: the Onshape app and its panel, what is selected, and the export of the selected parts with the document's units to the wizard (not started) |
 
 The shapes that pass between the components are the [contracts](contracts/README.md):
@@ -30,6 +33,7 @@ The shapes that pass between the components are the [contracts](contracts/README
 [the plate configuration](contracts/plate-configuration.md),
 [the sliced file](contracts/sliced-file.md),
 [the slice service's HTTP interface](contracts/slice-http-interface.md),
+[the relay and its caller](contracts/relay-caller.md),
 [the error report](contracts/error-report.md) and
 [the progress report](contracts/progress-report.md).
 
@@ -43,8 +47,11 @@ methods, and never copies its code.
 
 ## Rules that keep the components separate
 
-- A component depends only on [contracts/](contracts/README.md), never on another
-  component's code.
+- A component depends on [contracts/](contracts/README.md), and on another component's
+  code only where a contract says so: the front server runs printer delivery's relay in
+  its own process and imports only the names
+  [the relay and its caller](contracts/relay-caller.md) lists. Nothing else depends on
+  another component's code.
 - Every component can be exercised through its interface with the example files in
   `contracts/examples/`; for the slice service that is its HTTP interface, with `curl`
   ([the slice service's details file](slice/README-details.md), "Use").
@@ -59,6 +66,7 @@ methods, and never copies its code.
   Node's own test runner, with no npm package
   ([its details file](wizard/README-details.md#the-project-and-its-tools)).
 - The components are run together in one place only: the joined suite in `together/`,
-  which starts the front server and the slice service and drives the wizard through their
-  interfaces alone
-  ([the front server's details file](front/README-details.md#running-phase-2-on-one-machine)).
+  which starts the front server and the slice service, and for the printer the daemon and
+  the simulated printer beside them, and drives the wizard through their interfaces alone
+  ([the front server's details file](front/README-details.md#running-phase-2-on-one-machine),
+  [the printer on one machine](front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
