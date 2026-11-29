@@ -80,6 +80,7 @@ for (const entry of PRINTER_CODES.examples) {
       const got = await ask(server, OF_KIND[kind]);
       assert.equal(got.status, PRINTER_CODES.codes[entry.code].status);
       assert.deepEqual(got.body, printerExample(entry.file));
+      assert.equal(got.body.code, entry.code, `${entry.file} is an answer of ${entry.code}`);
       assert.equal(got.header('Retry-After'), entry.retry_after === undefined ? null : String(entry.retry_after));
       // once: the next request of the kind meets the model again
       assert.equal(server.printer.refusals.length, 0);
@@ -177,8 +178,10 @@ test('every error report the examples give as an answer is in the fakes\' table,
       assert.ok(refusals.some((r) => r.file === entry.file && r.kinds.includes(kind)), `${entry.file} answers ${kind}`);
     }
   }
-  // and no entry of the table names a file the README does not give for that request
+  // and no entry of the table names a file the README does not give for that request, or a file
+  // of another code
   for (const entry of PRINTER_CODES.examples) {
+    assert.equal(printerExample(entry.file).code, entry.code, `${entry.file} is an answer of ${entry.code}`);
     const row = refusals.find((r) => r.file === entry.file);
     assert.ok(row, `${entry.file} is in the README`);
     for (const kind of entry.kinds) assert.ok(row.kinds.includes(kind), `${entry.file} answers ${kind}`);

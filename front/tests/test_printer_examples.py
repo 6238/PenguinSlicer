@@ -59,6 +59,41 @@ def contract_answers():
     return answers
 
 
+def contract_codes():
+    """{code: (retryable, action or None)}, as the contract's rows give them: a request's row
+    ("`delivery.not_started`, `retryable` false, `action` `cancel`"), the table of the codes
+    of the printer requests and the table of the front server's error reports. Two rows that
+    give one code a different `retryable` or `action` fail the reading."""
+    text = PAGE.read_text()
+    found = {}
+
+    def give(code, retryable, action):
+        if code in found:
+            assert found[code] == (retryable, action), f"the contract gives {code} two ways"
+        found[code] = (retryable, action)
+
+    printer = text.split("## The printer, from phase 5", 1)[1].split("\n## ", 1)[0]
+    for row in re.finditer(r"^\| `\d{3}` \| [^|]+ \| ([^|]+) \|", printer, re.M):
+        code = re.search(f"`({CODE})`", row.group(1))
+        retryable = re.search(r"`retryable` (true|false)", row.group(1))
+        if code and retryable:
+            action = re.search(r"`action` `([a-z_]+)`", row.group(1))
+            give(code.group(1), retryable.group(1) == "true", action.group(1) if action else None)
+    tables = printer.split("### The codes of the printer requests", 1)[1]
+    tables += text.split("## The front server's error reports", 1)[1].split("\n## ", 1)[0]
+    for line in tables.splitlines():
+        cells = [cell.strip() for cell in line.split("|")[1:-1]]
+        if len(cells) != 5 or cells[3] not in ("true", "false"):
+            continue
+        action = re.search(r"`action` `([a-z_]+)`", cells[4])
+        for code in re.findall(f"`({CODE})`", cells[0]):
+            give(code, cells[3] == "true", action.group(1) if action else None)
+    return found
+
+
+CODES = contract_codes()
+
+
 def readme_rows():
     """[(file, status, {(method, path)}, retry_after or None)] of the README's phase 5 answers,
     a request written `POST …/cancel` read as the printer request whose path ends so."""
@@ -86,7 +121,7 @@ def body(file):
 
 
 def test_the_contract_is_read():
-    answers = contract_answers()
+    answers = CONTRACT_ANSWERS
     assert len(answers) == 9
     assert (409, "delivery.printer_paused") in answers[("POST", "/api/printer/deliveries")]
     assert (429, "delivery.rate_limited") in answers[("DELETE", "/api/printer/pairing")]
@@ -97,7 +132,8 @@ def test_the_contract_is_read():
     assert sum(len(found) for found in answers.values()) >= 50
 
 
-ANSWERS = sorted((request, answer) for request, found in contract_answers().items()
+CONTRACT_ANSWERS = contract_answers()
+ANSWERS = sorted((request, answer) for request, found in CONTRACT_ANSWERS.items()
                  for answer in found)
 
 
@@ -116,12 +152,12 @@ ROWS = readme_rows()
 @pytest.mark.parametrize("file, status, requests, retry", ROWS, ids=[r[0] for r in ROWS])
 def test_each_example_answer_is_complete_and_one_the_contract_lists(file, status, requests,
                                                                     retry):
-    answers = contract_answers()
     got = body(file)
     code = got.get("code")
     assert requests, f"{file} names no printer request"
     for request in requests:
-        assert (status, code) in answers[request], f"{file}: {request} lists no {status} {code}"
+        assert (status, code) in CONTRACT_ANSWERS[request], \
+            f"{file}: {request} lists no {status} {code}"
     # The relay's limits send `Retry-After`; the front server's four streams do not.
     assert (retry is not None) == (code == "delivery.rate_limited"), file
     if code is not None:
@@ -129,6 +165,20 @@ def test_each_example_answer_is_complete_and_one_the_contract_lists(file, status
             assert isinstance(got.get(field), kind), f"{file}: {field}"
             assert got[field] != "", f"{file}: {field} is empty"
         assert set(got) <= set(REPORT_FIELDS) | {"where", "action"}, file
+        # `retryable` and `action` as the contract's row for the code gives them
+        assert code in CODES, f"{file}: the contract gives no retryable for {code}"
+        retryable, action = CODES[code]
+        assert got["retryable"] is retryable, f"{file}: retryable"
+        assert got.get("action") == action, f"{file}: action"
+
+
+def test_the_contract_codes_are_read():
+    assert CODES["delivery.not_started"] == (False, "cancel")
+    assert CODES["delivery.start_being_sent"] == (False, None)
+    assert CODES["delivery.rate_limited"] == (True, None)
+    assert CODES["front.bad_request"] == (False, None)
+    assert CODES["front.state_bucket_unreachable"] == (True, None)
+    assert len(CODES) >= 30
 
 
 def test_every_printer_example_answer_is_named_in_the_readme():

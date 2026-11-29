@@ -102,6 +102,8 @@ def test_on_demand_a_code_with_an_example_file_is_that_file(server, entry, kind)
     status, headers, got = ask(server, *OF_KIND[kind])
     assert status == PRINTER_CODES["codes"][entry["code"]]["status"]
     assert got == example(entry["file"])
+    # the file is one of this code: the table cannot lend a code another code's answer
+    assert got["code"] == entry["code"]
     assert headers.get("Retry-After") == (None if entry.get("retry_after") is None else str(entry["retry_after"]))
     assert server.refusals == []
 
