@@ -62,10 +62,11 @@ def test_a_previous_daemon_refused_as_outdated_backs_off_and_goes_on_when_accept
     assert not any(line.startswith('outdated:') for line in shop.logged)
     # Backed off, doubling to its cap of 60 s less the jitter: 15 syncs in ten minutes, where
     # one every five seconds (its idle rhythm against a relay that does not hold) is 120.
-    assert len(refusals) < 20, len(refusals)
+    assert len(refusals) == 15, len(refusals)
     assert shop.loop.relay.token == token               # nothing blanked
     # A deploy that lowers the setting again: the daemon goes on with the same token.
-    shop.start_new_relay()
+    shop.start_new_relay(RelaySettings(dev=True))
+    assert shop.bench.relay.settings.oldest_daemon_version != CURRENT
     for _ in range(600):
         shop.advance(1)
         shop.loop.tick()

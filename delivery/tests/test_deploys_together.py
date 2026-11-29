@@ -188,8 +188,9 @@ class DeployShop:
         else:
             self.link.pending_switch = True
 
-    def start_new_relay(self):
-        self.bench = self.bench.restarted()
+    def start_new_relay(self, settings=None):
+        """The replacement, with the same settings unless the deploy brings `settings`."""
+        self.bench = self.bench.restarted(settings)
         self.relays.append(self.bench)
         self.link.use_app(self.relay.daemon_app)
 

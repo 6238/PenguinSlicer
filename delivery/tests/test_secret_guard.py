@@ -6,7 +6,9 @@ so that the test itself passes."""
 import pytest
 
 from penguin_delivery_daemon.config import DaemonConfig
+from penguin_delivery_daemon.run_loop import RunLoop
 
+from daemon_fakes import FakePrinter, FakeRelay
 from service_fakes import ALEX, KEY, Bench, sliced_file
 
 
@@ -67,6 +69,31 @@ def test_a_secret_set_in_a_daemons_settings_after_their_creation_is_found(
     config = DaemonConfig(backend_url='https://relay.test')
     setattr(config, field, value)
     assert planted(no_secret_in_a_line, paired, detail=f'refused {value}')
+
+
+def daemon_said(guard, text, config=None):
+    """A line the daemon's run loop writes to its screen, through the `log` it was given."""
+    shown = []
+    config = config or DaemonConfig(backend_url='https://relay.test', token='signed-token-0123',
+                                    access_code='40917253', pairing_code='B6MQDN77')
+    loop = RunLoop(config, FakeRelay(token=config.token), FakePrinter(), log=shown.append)
+    loop.log(text)
+    assert shown == [text]                 # the line still reaches the screen
+    hits = guard.found()
+    guard.reset()
+    return hits
+
+
+@pytest.mark.parametrize('secret', ['signed-token-0123', '40917253', 'key'])
+def test_a_token_access_code_or_key_on_the_daemons_screen_is_found(
+        no_secret_in_a_line, paired, secret):
+    text = KEY.decode() if secret == 'key' else secret
+    assert daemon_said(no_secret_in_a_line, f'refused {text}')
+
+
+def test_the_pairing_code_on_the_daemons_screen_is_not_a_finding(no_secret_in_a_line):
+    """The screen shows the code on purpose, for the administrator to type it."""
+    assert daemon_said(no_secret_in_a_line, 'Pairing code: B6MQ-DN77') == []
 
 
 def test_a_line_without_a_secret_is_not_found(no_secret_in_a_line, paired):

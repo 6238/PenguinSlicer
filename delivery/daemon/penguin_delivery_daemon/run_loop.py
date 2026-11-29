@@ -1326,6 +1326,8 @@ class RunLoop:
                 continue
             except RelayError as e:
                 attempt += 1
+                # An answered fetch shows the relay is back: a later outage is waited for
+                # its own ten minutes. Three answered fetches bound the whole.
                 unreachable_since = None
                 corrupt = isinstance(e, DownloadCorrupt)
                 if attempt == DOWNLOAD_ATTEMPTS:

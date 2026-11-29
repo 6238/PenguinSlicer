@@ -299,10 +299,12 @@ class Bench:
             # The relay's start without its thread: `tick` is called by the tests.
             self.relay._started_at = self.clock.now()
 
-    def restarted(self):
+    def restarted(self, settings=None):
         """A new relay on the same store, clock and sliced files: a restart of the front
-        server."""
-        bench = Bench(store=self.store, clock=self.clock, files=self.files, keys=self.keys)
+        server. It keeps this relay's settings unless the deploy brings others
+        (`settings`), as a deploy that changes a setting does."""
+        bench = Bench(store=self.store, clock=self.clock, files=self.files, keys=self.keys,
+                      settings=settings or self.relay.settings)
         bench.token = self.token
         return bench
 

@@ -16,7 +16,7 @@ import requests
 from penguin_delivery_daemon import USER_AGENT
 from penguin_delivery_daemon.relay_client import (
     Cancelled, ChallengeDetected, DownloadCorrupt, RateLimited, RelayClient, RelayError,
-    TokenRejected,
+    RelayUnreachable, TokenRejected,
 )
 
 
@@ -178,10 +178,10 @@ class TestSync(unittest.TestCase):
         with self.assertRaises(ChallengeDetected):
             client.sync(self.SNAPSHOT)
 
-    def test_a_server_error_raises_a_plain_relay_error(self):
+    def test_a_server_error_raises_the_relay_unreachable(self):
         session = FakeSession(FakeResponse(502, payload={'error': 'bad gateway'}))
         client = RelayClient('https://example.test', token='signed', session=session)
-        with self.assertRaises(RelayError):
+        with self.assertRaises(RelayUnreachable):
             client.sync(self.SNAPSHOT)
 
     def test_a_connection_error_becomes_a_relay_error(self):
@@ -322,6 +322,30 @@ class TestPingAndDownload(unittest.TestCase):
                 fh.write('')
             with self.assertRaises(RelayError):
                 client.download('/download/tok', os.path.join(blocker, 'job.3mf'))
+
+    def test_a_5xx_on_download_or_sync_is_the_relay_unreachable_never_a_plain_failure(self):
+        """A deploy of the front server: the proxy in front answers 502 or 503, or the
+        relay itself 500, for a moment. The run loop waits for an unreachable relay and
+        counts no attempt; a plain RelayError would spend one of the fetch's three."""
+        for status in (500, 502, 503):
+            for page in ({'error': 'bad gateway'}, None):     # JSON or a proxy's HTML page
+                with self.subTest(status=status, json=page is not None):
+                    headers = ({'Content-Type': 'application/json'} if page else
+                               {'Content-Type': 'text/html'})
+                    text = None if page else '<!DOCTYPE html><html>502</html>'
+                    session = FakeSession(
+                        FakeResponse(status, payload=page, text=text, headers=headers),
+                        FakeResponse(status, payload=page, text=text, headers=headers))
+                    client = RelayClient('https://example.test', token='signed',
+                                         session=session)
+                    with tempfile.TemporaryDirectory() as tmp:
+                        with self.assertRaises(RelayUnreachable) as caught:
+                            client.download('/printer/download/tok',
+                                            os.path.join(tmp, 'job.3mf'))
+                        self.assertEqual(os.listdir(tmp), [])
+                    self.assertIn(f'download answered {status}', str(caught.exception))
+                    with self.assertRaises(RelayUnreachable):
+                        client.sync(TestSync.SNAPSHOT)
 
     def test_a_failed_download_raises(self):
         session = FakeSession(FakeResponse(404, payload={'error': 'gone'}))

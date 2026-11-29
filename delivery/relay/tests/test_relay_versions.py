@@ -98,3 +98,15 @@ def test_the_printer_object_names_the_version_and_whether_it_is_outdated():
     ask(bench, 'sync', '1.1.0')
     assert bench.relay.printer(ALEX).body['printer']['daemon'] == {
         'version': '1.1.0', 'outdated': False}
+
+
+def test_a_restart_keeps_the_relays_settings_unless_the_deploy_brings_others():
+    """The test bench's restart: a refusal set before it is still in force after it, and a
+    deploy that lowers the setting says so."""
+    bench = Bench(settings=RelaySettings(dev=True, oldest_daemon_version='1.1.0')).paired()
+    after = bench.restarted()
+    after.relay._started_at = bench.clock.now()
+    assert ask(after, 'sync', '1.0.9').status_code == 403
+    lowered = after.restarted(RelaySettings(dev=True))
+    lowered.relay._started_at = bench.clock.now()
+    assert ask(lowered, 'sync', '1.0.9').status_code == 200

@@ -1039,7 +1039,9 @@ Built and kept: the daemon checks the fetched file against the length and checks
 with the delivery job, and fetches again from the start a file whose fetch was cut off or
 arrived damaged, up to three attempts. A fetch that gets no answer from the relay at all,
 as during a deploy of the front server, is not one of the three: the daemon waits and asks
-again for up to ten minutes, as it does for the start gate. It uploads the file to the printer under its own
+again for up to ten minutes, as it does for the start gate. A fetch the relay answers
+between two such outages shows it was back, so the next outage is given its own ten
+minutes; the three attempts still bound the whole. It uploads the file to the printer under its own
 name with the delivery job's id added, which is how it recognises its print in the
 printer's status documents; the sliced file's contract guarantees that a sliced file's
 name can never be mistaken for one that already carries such an id.
@@ -1292,7 +1294,9 @@ inside the relay with where in the code it happened; every daemon's request with
 daemon, its group and the daemon's version; every line about a send with the user and the
 group. No line holds a pairing code, a token, the address a daemon fetches a file from, a
 secret key or a printer's access code: every test of the suite fails if a line the relay
-writes during it holds any of those that passed through the test.
+writes during it holds any of those that passed through the test. The daemon's lines on
+its own screen are held to the same rule but for the pairing code, which the screen shows
+on purpose so that an administrator can type it.
 
 **Daemon telemetry** is the missing half, designed here and built in phase 5.
 

@@ -35,8 +35,9 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
 `daemon/tests/test_daemon_job_flow.py`, and the guard `tests/secret_guard.py` installed by
 `delivery/conftest.py` around every test, and the client of the previous version
 `tests/previous_daemon.py`. The fast suite went from 1,563 tests to 1,664 (and 266
-subtests, from 180) as first pushed, and to 1,675 tests (338 subtests as pytest-subtests
-counts them in a full run) after the fixes of the review.
+subtests, from 180) as first pushed, to 1,679 tests after the fixes of the second review,
+and to 1,686 tests (344 subtests as pytest-subtests counts them in a full run) after the
+fixes of the third (decisions 29 to 33).
 
 ## Decisions made
 
@@ -197,9 +198,10 @@ counts them in a full run) after the fixes of the review.
     every line naming the group. Chosen: `40917253` in `test_pairing_together.py` and in the
     simulated printer's pairing test; the simulated printer's default is left alone.
 
-20. **The guard watches the contract's `Relay` only, and the daemon's screen not at all.**
-    The daemon's screen shows the pairing code on purpose, and the older relay's lines are
-    held by their own tests. Chosen: the lines handed to the caller's `log` by `Relay`.
+20. **The guard watches the contract's `Relay` and the daemon's screen, and not the older
+    relay.** The older relay's lines are held by their own tests. The daemon's screen shows
+    the pairing code on purpose, so its lines are searched for every secret but the pairing
+    code (third review, minor 4: decision 32).
 
 21. **A refused send is not `delivery.job_in_flight` while the printer prints another
     user's job.** Seen while writing the log test: the refusals' order gives
@@ -280,6 +282,50 @@ Decisions made while fixing the second review of pull request #70:
 28. **The test of the refusal names its routes (review, minor 2):**
     `test_a_daemon_below_the_oldest_version_is_refused_on_every_route_with_a_token_and_the_offer`,
     since the fetch is left out (decision 23). No finding of the second review was declined.
+29. **A `5xx` on the fetch is held by a client test (third review, blocking 1).** The
+    finding was real: turning `_check`'s `RelayUnreachable` for a `5xx` back into a plain
+    `RelayError` passed every test, while the details (step 4, and Stopping) say such a
+    fetch counts no attempt. The code was right; the test was missing.
+    `test_a_5xx_on_download_or_sync_is_the_relay_unreachable_never_a_plain_failure` sends
+    `download` and `sync` a 500, 502 and 503, each with a JSON body and with a proxy's HTML
+    page, and requires `RelayUnreachable` with no file left; the older
+    `test_a_server_error_raises_a_plain_relay_error` asked only for the base class and is
+    now `test_a_server_error_raises_the_relay_unreachable`. Under the mutation six subtests
+    fail (tried by hand).
+30. **The fetch's ten minutes are bounded from above (third review, blocking 2).** Real:
+    `>= GATE_WAIT_SECONDS * 3` passed. The test of a relay unreachable for ten minutes now
+    also requires the failure before `1000 + GATE_WAIT_SECONDS + BACKOFF_CAP` and exactly 14
+    fetches (with no jitter the waits are 5, 10, 20, 40 and then 60 s, so the fetch at or
+    after ten minutes is the 14th, 615 s after the first). The mutation fails it.
+31. **An answered fetch between two outages starts the ten minutes again (third review,
+    minor 1).** The documents were silent. Chosen: the behaviour as built (`unreachable_since
+    = None` on an answered fetch), because the answer shows the relay was back, so the next
+    outage is a new deploy; the three answered attempts still bound the whole wait (at most
+    about three times ten minutes and the backoffs). Held by
+    `test_a_fetch_the_relay_answers_starts_the_ten_minutes_again` (an outage, an answered
+    failure 435 s in, a second outage, the file 855 s in all), which fails when the reset is
+    removed, and written in the details' step 4 and the guide. To overrule: one ten minutes
+    per fetch, counted from the first unanswered fetch whatever came between; that test is
+    then inverted.
+32. **The guard searches the daemon's screen lines (third review, minor 4).** Each line a
+    `RunLoop` writes through `log` is noted (the guard makes `RunLoop.log` a property while
+    it is installed, as the conftest does for `sleep`, so that `__init__` and its defaults
+    stay as written for the wall-clock guard), and searched for every secret but the
+    pairing code, which the guard now keeps apart from the others. Three tests in
+    `tests/test_secret_guard.py` plant a token, an access code and a secret key on the
+    daemon's screen, and one shows the pairing code there is not a finding. The whole fast
+    suite, the threads and the property tests pass under it: no daemon line of the suite
+    held a secret. Lines the daemon's `__main__` prints outside a run loop (its pairing
+    screen, `status`) are not watched; `status` is held by its own tests.
+33. **The test bench keeps its settings across a restart (third review, minor 2), and the
+    back-off test holds 15 syncs exactly (minor 5).** `Bench.restarted(settings=None)` now
+    keeps the relay's settings unless a deploy brings others;
+    `test_a_restart_keeps_the_relays_settings_unless_the_deploy_brings_others` fails when it
+    does not. `DeployShop.start_new_relay(settings)` passes them on, and the back-off test
+    lowers the setting by name (`RelaySettings(dev=True)`) and checks it is lowered. The
+    refusals are deterministic (`rand` 0.5): `== 15`, where it was `< 20`. Minor 3, the count
+    in the opening paragraph, is brought up to date. No finding of the third review was
+    declined.
 
 ## For the other builders
 

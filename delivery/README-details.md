@@ -1002,7 +1002,9 @@ cannot know whether the command went never says it did, so the relay keeps answe
    a timeout before an answer, a `5xx`: `RelayUnreachable`), most often a deploy of the
    front server, counts as no attempt and is asked again with the same backoff for up to
    ten minutes (`GATE_WAIT_SECONDS`, as the start gate), then fails
-   `delivery.download_failed` ([Stopping](#stopping)).
+   `delivery.download_failed` ([Stopping](#stopping)). The ten minutes run from the first
+   unanswered fetch since the last answered one: an answered fetch between two outages
+   starts them again, and the three answered attempts bound the whole.
 5. Upload, judged by the size the printer lists for the file afterwards, not by the FTP
    reply. Three attempts (`UPLOAD_ATTEMPTS`) with backoff, waiting for the printer between
    them; a failed upload's file is removed from the printer. A removal always sends the
@@ -2815,7 +2817,10 @@ of the previous version, each as whole, every request of its delivery naming ver
 replacement that answers nothing for 90 s, at four moments, waited for; a deploy while the
 daemon's computer is off during the print, the daemon following it to its end once back.
 On the daemon: a relay that does not answer the fetch is waited for and counts no attempt;
-one unreachable for ten minutes fails the fetch with `delivery.download_failed`. Versions:
+a `5xx` on the fetch or a sync is `RelayUnreachable` (`test_daemon_relay_client.py`); one
+unreachable for ten minutes fails the fetch with `delivery.download_failed` at the 14th
+fetch, before ten minutes and one capped wait; an answered fetch between two outages
+starts the ten minutes again. Versions:
 every daemon line carries the version; by default no daemon is refused; a daemon below the
 oldest version is refused on each route with its line, and changes nothing; its fetch
 of a sliced file is answered; one at or above
@@ -2873,7 +2878,10 @@ that test: the secret keys given to `Relay` (as given and in hexadecimal), every
 issues, every pairing code offered or typed (normalised, in its display form and in lower
 case), every unguessable part of a download address, and every access code, pairing code
 and token a daemon's settings hold, at their creation or set afterwards. At the test's end
-it fails the test when a line holds any of them whole; a secret shorter than eight
+it fails the test when a line holds any of them whole. It notes too every line a daemon's
+`RunLoop` writes through its `log` (a property while the guard is installed), and fails a
+test when one holds any of them but a pairing code, which the screen shows on purpose; a
+secret shorter than eight
 characters is not looked for, and neither is a part of one. The examples' group id holds the
 digits `12345678`, so the tests that pass a daemon's settings through the relay use another
 access code.

@@ -233,8 +233,25 @@ class TestDownload(FlowTestCase):
         ok, reason, code = self.outcome()
         self.assertEqual((ok, code), (False, 'delivery.download_failed'))
         self.assertIn('could not be reached for 10 minutes', self.relay.ack_details[0])
+        # Ten minutes, and no longer than one more wait between fetches: with no jitter the
+        # waits are 5, 10, 20, 40 and then 60 s, so the fetch ten minutes after the first
+        # unanswered one is the 14th, 615 s after it.
         self.assertGreaterEqual(self.clock(), 1000.0 + rl.GATE_WAIT_SECONDS)
+        self.assertLess(self.clock(), 1000.0 + rl.GATE_WAIT_SECONDS + rl.BACKOFF_CAP)
+        self.assertEqual(len(self.relay.downloads), 14)
         self.assertEqual(self.printer.uploads, [])
+
+    def test_a_fetch_the_relay_answers_starts_the_ten_minutes_again(self):
+        """Two deploys with an answered (failed) fetch between them are two outages, each
+        waited for up to ten minutes: the answer shows the relay was back. Here the answer
+        comes 435 s after the first unanswered fetch and the file 360 s after the next
+        unanswered one: 855 s in all, more than ten minutes, and the delivery job goes on."""
+        unreachable = RelayUnreachable('download answered 502')
+        self.relay.download_errors = ([unreachable] * 10 + [RelayError('reset')]
+                                      + [unreachable] * 6 + [None])
+        self.run_job()
+        self.assertEqual(self.outcome(), (True, None, None))
+        self.assertEqual(len(self.relay.downloads), 18)
 
     def test_wrong_content_three_times_fails_as_corrupt(self):
         self.relay.download_errors = [DownloadCorrupt('checksum')] * 3
