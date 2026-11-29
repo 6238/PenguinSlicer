@@ -154,7 +154,11 @@ Each is told in full in [the seam's record](../seam-wizard-front-printer.md#mism
     (the typed code, the grey dot after pairing). To overrule: take them afresh from the mockup.
 16. **The joined suite's time limit** is unchanged at 1,800 s; the suite is shorter.
 
-Decided while fixing the review's findings (Sun 2026-11-29):
+Decided while fixing the review's findings (Sun 2026-11-29). After the fixes: the wizard's,
+the front server's and printer delivery's fast suites each passed twice in random order; the
+wizard's browser suite, 292 passed; the joined browser printer file, 9 passed in 295 s. The
+whole joined suite and `test-orca` were not run again; the walk with the real Orca was made three
+times by hand for the look (decision 20).
 
 17. **A `printing` report with none of the printer's word stands under Starting** (mismatch 7).
     The documents are silent on a `printing` report that carries no `printer_stage` and no
