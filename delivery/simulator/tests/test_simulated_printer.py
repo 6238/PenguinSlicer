@@ -189,8 +189,12 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
     library over loopback sockets to the simulated printer, and the contract's Relay behind
     the stand-in caller (together/caller.py), reached through an in-process session. The
     daemon offers its pairing code, the page types it, the daemon collects its token, the
-    page sends the sliced file, and the delivery job goes through every stage the relay
-    records to a finished print, which the page reads as `done`."""
+    page sends the sliced file, and the delivery job goes through each stage of a delivery
+    to a free printer (waiting for the daemon, downloading, uploading, starting, printing,
+    with each of the scenario's printer stages) to a finished print, which the page reads
+    as `done`. (`waiting_for_printer`, `waiting_for_earlier_print`, `start_not_shown` and
+    `waiting_for_person` are stages of a busy, slow or waiting printer, held by the shop
+    of faults in tests/test_link_faults.py and tests/test_start_decided.py.)"""
     # Not part of the examples' group id, which tests/secret_guard.py finds in every line.
     access_code = '40917253'
 
@@ -244,6 +248,37 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
             relay.tick()
             loop.tick()
 
+        # The job runs inside the loop's tick (InlineExecutor). On a computer beside a
+        # printer the fetch and the upload take time, while the loop's own thread syncs the
+        # job's stage; here each takes one second of both clocks, during which the loop
+        # ticks once, as that thread would.
+        during = {'depth': 0}
+
+        def one_second_of_the_loop():
+            if during['depth']:
+                return
+            during['depth'] += 1
+            try:
+                tick(1)
+            finally:
+                during['depth'] -= 1
+
+        fetch = session.get
+
+        def slow_fetch(url, **kwargs):
+            if '/printer/download/' in url:
+                one_second_of_the_loop()
+            return fetch(url, **kwargs)
+
+        session.get = slow_fetch
+        upload = self.link.upload
+
+        def slow_upload(*args, **kwargs):
+            one_second_of_the_loop()
+            return upload(*args, **kwargs)
+
+        self.link.upload = slow_upload
+
         # Pairing: offered, typed on the page, collected, the first sync.
         loop.tick()
         self.assertEqual(relay.pair(USER, 'b6mq-dn77').status, 201)
@@ -269,8 +304,10 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
         while self.step():
             tick(10)                             # a printing daemon syncs every 10 s
         stages = [(r['state'], r['stage']) for r in reports if r is not None]
-        self.assertEqual(stages[:3], [('queued', 'waiting_for_daemon'),
+        self.assertEqual(stages[:5], [('queued', 'waiting_for_daemon'),
                                       ('running', 'waiting_for_daemon'),
+                                      ('running', 'downloading'),
+                                      ('running', 'uploading'),
                                       ('running', 'starting')])
         self.assertEqual(stages[-1][0], 'done')
         # Each of the scenario's printer stages and figures reached the page in order.
