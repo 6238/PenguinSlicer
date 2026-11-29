@@ -17,6 +17,13 @@ body { background: #f6f8fa; }
    decision 2), so it keeps the line's own colour. */
 .config-status #config-name { color: inherit; }
 
+/* Phase 5: Send names the printer ("Send to Bambu Lab printer"), which may be longer than the
+   panel holds at 320 px; the label is cut with an ellipsis rather than pushing the caret past the
+   panel's edge (found joined with the real relay, which names a printer found by its typed
+   address "Bambu Lab printer"). The button's accessible name stays whole. */
+#wizard .split-btn { min-width: 0; }
+#wizard .split-btn #btn-do { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Phase 2: the Send step's one button, Download the sliced file, without the printer's menu. */
 .split-btn #btn-do:only-child { border-radius: 6px; }
 /* While a Download asks the sliced file's details (designed here: the mockup never draws it), the

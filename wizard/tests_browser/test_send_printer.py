@@ -53,6 +53,25 @@ def mine_sending():
     return body
 
 
+@pytest.mark.parametrize("width", [320, 680])
+def test_send_with_a_long_printer_name_stays_inside_the_panel_and_is_cut_with_an_ellipsis(page, printer_server, width):
+    # Found joined: a printer found by its typed address is "Bambu Lab printer", and at 320 px
+    # "Send to Bambu Lab printer" pushed the caret past the panel's edge.
+    body = example("printer-free.json")
+    body["printer"]["name"] = "Bambu Lab printer in the north shop"
+    w = open_send_with(page, printer_server, body, width=width)
+    assert no_sideways_scroll(w.page) == []
+    group = w.page.locator("#final-action").bounding_box()
+    caret = w.page.locator("#final-action .split-caret").bounding_box()
+    assert caret["x"] + caret["width"] <= width - 14 + 0.5, (caret, width)
+    assert group["x"] + group["width"] <= width - 14 + 0.5, (group, width)
+    label = w.page.locator("#btn-do")
+    assert label.inner_text() == "Send to Bambu Lab printer in the north shop", "the whole name, cut only on screen"
+    if width == 320:
+        assert label.evaluate("(b) => b.scrollWidth > b.clientWidth"), "cut, not wrapped"
+    assert w.problems == []
+
+
 def test_a_free_printer_shows_its_name_the_plate_clear_line_and_send_with_its_caret(page, printer_server):
     w = open_send_with(page, printer_server, example("printer-free.json"))
     card = w.page.locator("#send-summary .card")
