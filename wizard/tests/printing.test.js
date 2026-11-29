@@ -15,7 +15,7 @@ import { LAST_PRINT_NOTE_H } from '../src/page-constants.js';
 import { createPrinterStatus } from '../src/printer.js';
 import { detailsOf, iconOf, stopFollowingOf } from '../src/printer-model.js';
 import * as T from '../src/printer-sentences.js';
-import { createPrinting, trackOf } from '../src/printing.js';
+import { createPrinting, printCard, trackOf } from '../src/printing.js';
 import { createSending } from '../src/sending.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
@@ -120,13 +120,27 @@ test('each of printer delivery\'s nine stages stands under its word of the track
   assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: 'heating_bed' }), { at: 2, mark: 'now' });
   assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: 'heating_nozzle' }), { at: 2, mark: 'now' });
   assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: 'printing' }), { at: 3, mark: 'now' });
-  assert.deepEqual(trackOf({ state: 'running', stage: 'printing' }), { at: 3, mark: 'now' });
+  // `printing` from the daemon's acknowledgment of the start, before the printer's own report
+  // (no printer_stage and no percent): still under Starting, never Heating lit as done before
+  // the printer has heated; the printer's first word takes it on
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing' }), { at: 1, mark: 'now' });
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: null, percent: null }), { at: 1, mark: 'now' });
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing', percent: 0 }), { at: 3, mark: 'now' });
   assert.deepEqual(trackOf({ state: 'running', stage: 'waiting_for_person' }), { at: 3, mark: 'wait' });
   assert.deepEqual(trackOf({ state: 'done', stage: 'printing' }), { at: 4, mark: 'done' });
   assert.deepEqual(trackOf({ state: 'failed', stage: 'printing' }), { at: 3, mark: 'bad' });
   assert.deepEqual(trackOf({ state: 'failed', stage: 'uploading' }), { at: 0, mark: 'bad' });
   // a stage the page does not know stands under Sending, shown by its stage_label alone
   assert.deepEqual(trackOf({ state: 'running', stage: 'a_new_stage' }), { at: 0, mark: 'now' });
+});
+
+test('the start acknowledged before the printer reports it: Starting the print, Sending…, no "Printing" under the track', () => {
+  const r = stage(40, 'printing', { stage_label: 'Printing' });
+  const c = printCard({ id: ID, report: r, arrivedAt: 0, sentAt: null, endedAt: null, busy: null, limited: false, cancelGone: false, refusal: null, instances: 2 }, { name: 'Shop H2S', offsetMin: UTC });
+  assert.equal(c.kind, 'starting');
+  assert.equal(c.head, T.CARD_HEAD.starting);
+  assert.equal(c.stage, null);
+  assert.deepEqual(c.track.map((s) => s.state), ['done', 'now', '', '', '']);
 });
 
 // ---- after Send: the print card

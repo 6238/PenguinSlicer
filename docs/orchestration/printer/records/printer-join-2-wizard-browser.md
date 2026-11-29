@@ -60,6 +60,11 @@ Each is told in full in [the seam's record](../seam-wizard-front-printer.md#mism
    Fixed: the label cut with an ellipsis, test first.
 6. **No share between the upload's end and the start.** Both sides as written; not changed
    (Targets missed).
+7. **Printing before the printer has reported the print** (found in the review). The relay
+   reports `printing` from the daemon's acknowledgment of the start, before the printer's first
+   report; the card lit Printing with Heating done, then went back to Heating. The relay departs
+   from the stage table's words; fixed in the wizard, which keeps such a report under Starting
+   (decision 17).
 
 ## Decisions made
 
@@ -114,9 +119,13 @@ Each is told in full in [the seam's record](../seam-wizard-front-printer.md#mism
 9. **The daemon's pairing rhythm in the joined suite.** The task allowed a setting the component's
    guide gives or one added and documented. Chosen: `run --pairing-offer-seconds SECONDS` (at
    least 1, default 30) and 6 s in the suite (`joined.printer.OFFER_S`). Reason: the relay takes
-   ten offers a minute from one address; six seconds is the shortest that never meets it. The test
-   of a code typed across a restart keeps the thirty, which it is about. To overrule: change
-   `OFFER_S`, or drop the setting and wait the thirty.
+   ten offers a minute from one address, counted in a fixed window that opens at the first offer
+   and lasts 60 s (`limits.RateLimiter`); six seconds puts the eleventh offer at 60 s or later,
+   just at the window's edge, so it meets the limit only if an earlier offer reached the relay
+   late, and then the daemon's handling of the `429` waits and offers again. A pairing in the
+   suite needs one or two offers, never ten. The test of a code typed across a restart keeps the
+   thirty, which it is about. To overrule: change `OFFER_S` (seven seconds would leave a margin),
+   or drop the setting and wait the thirty.
 10. **Seeing the share sent across real processes.** An upload over loopback is over in a moment.
     Chosen: the simulated printer reads an upload at a pace (`--upload-bytes-per-second`, its own
     setting, none by default), and the joined walk pads its sliced file to 8 MiB at 512 KiB a
@@ -145,6 +154,39 @@ Each is told in full in [the seam's record](../seam-wizard-front-printer.md#mism
     (the typed code, the grey dot after pairing). To overrule: take them afresh from the mockup.
 16. **The joined suite's time limit** is unchanged at 1,800 s; the suite is shorter.
 
+Decided while fixing the review's findings (Sun 2026-11-29):
+
+17. **A `printing` report with none of the printer's word stands under Starting** (mismatch 7).
+    The documents are silent on a `printing` report that carries no `printer_stage` and no
+    `percent`. Chosen: the card keeps a running one under Starting ("Starting the print", Send
+    reading "Sending…", no "Printing" line under the track); a final one is unchanged. Reason:
+    the card then follows the stages in the order the mockup draws them and never shows Heating
+    done before the printer has heated; the wizard is the cheap side, and the printer object's
+    state table is not touched, so the icon may read Printing in that moment as before. To
+    overrule: have the relay stay in `starting` until the printer's report shows the print
+    (`Delivery.started`, which the cancel and the start gate also read), or revert `trackOf` in
+    `wizard/src/printing.js`.
+18. **The joined walk asserts every stage of the card in order:** "none, sending, starting,
+    heating, printing, none", exactly. It holds because the simulated printer's `whole_print`
+    heats the bed in its first step and plays each step for 3 s, far longer than the page needs to
+    draw it. To overrule: a scenario without heating would need its own expected order.
+19. **A share sent outside 0 to 100 is an answer the page cannot show** (the grey dot and "…"),
+    as a share that is not a number already was. The contract fixes 0 to 100; clamping would hide
+    a broken relay. To overrule: clamp in `printer-model.js` instead.
+20. **The look's printing details are pictured during the print:** the simulated printer was run
+    with `--step-seconds 15` (each status document 15 s, about two minutes for the print) and
+    the walk checks before step 16's picture that the icon still says Printing and the details do
+    not say "Nothing is printing.", stopping with a message otherwise. Reason: with the default
+    3 s the real Orca's print is over in about 20 s, and the icon follows ten seconds behind, so
+    the first run pictured the details after the print under step 16's name. To overrule: a
+    different step length; the owner's own commands keep the default.
+21. **The minor findings of the review:** `failure_details`' 300 characters and the cut of
+    the printer's code to 120 are now held by a test of their own; the relay's guard that an ended
+    delivery job gives no share sent by a test of its own; the wizard's own browser test draws the
+    failed card's folded Details. The pairing rhythm of six seconds was kept and decision 9's
+    reason corrected (the limit's window edge), rather than changed to seven seconds, which would
+    touch every document that names six.
+
 ## Targets missed
 
 - **Each test written first and seen to fail:** the simulated printer's pacing was written before
@@ -168,23 +210,33 @@ Each is told in full in [the seam's record](../seam-wizard-front-printer.md#mism
   the batch before.
 - **The differences the look shows,** each pair at 320 and 680 px
   ([look/final/index.html](../look/final/index.html)), the walk's figures and names being this
-  run's: the printer is "Bambu Lab printer", the relay's name for a printer found by its typed
-  address, where the mockup has "Shop H2S"; the configuration is the built-in default, "Config:
-  PenguinSlicer default", where the mockup names a group's ("6238 (Popcorn Penguins)") as a link;
-  at 320 px Send reads "Send to Bambu Lab p…", cut, where "Send to Shop H2S" fits; the card's
-  heading "Sending to Bambu Lab printer" wraps onto two lines at 320 px; the card does not number
-  its plate ("2 instances, on Bambu Lab printer", not "Plate 1, …"), as the guide departs; while
-  sending, the card shows "100%" at once and only "sent at", since the kernel's buffers took the
-  real Orca's small file whole and no layer or time is known, where the mockup shows "0%", "0 of
-  134", "47 min" and a finish; the details while sending show no "Done: sending …" row when the
-  page's last ask came before the upload, and they hold Unpair this printer with "Bambu Lab
-  printer is printing; unpair it when the print has ended.", which the mockup's details never
-  draw; on Starting the card already reads "Printing" with no figure while the icon still says
-  "Sending 100%"; the printing card's figures are the simulated printer's ("12 of 50", "13 min");
-  the pairing form, the typed code and the grey dot after pairing have no picture in the mockup;
+  run's (the pictures retaken Sun 2026-11-29 between 00:55 and 01:10 Pacific, after the review
+  found that the first run's step 16 was the details after the print, byte for byte the same
+  file as step 18): the printer is "Bambu Lab printer", the relay's name for a printer found by
+  its typed address, where the mockup has "Shop H2S"; the configuration is the built-in default,
+  "Config: PenguinSlicer default", where the mockup names a group's ("6238 (Popcorn Penguins)")
+  as a link; at 320 px Send reads "Send to Bambu Lab p…", cut, where "Send to Shop H2S" fits; the
+  card's heading "Sending to Bambu Lab printer" wraps onto two lines at 320 px; the card does not
+  number its plate ("2 instances, on Bambu Lab printer", not "Plate 1, …"), as the guide departs;
+  while sending (steps 11 to 13), the card shows "0%" and only "sent at", where the mockup shows
+  "0 of 134", "47 min" and a finish, and a line under the track in printer delivery's words
+  ("Waiting for the computer beside the printer", "Sending the file to the printer") that the
+  mockup never drew; the icon says "Sending" with no percent and the details no "Done: sending
+  …" row nor bar, the page's last ask having come before the upload began, where the mockup's
+  say "Sending 49%" with its bar, time left and finish; the details hold Unpair this printer with
+  "Bambu Lab printer is printing; unpair it when the print has ended.", which the mockup's
+  details never draw; on Starting (step 14) the card has no big figure and only "sent at", where
+  the mockup's shows "100%", "0 of 134", time left and finish, and the icon still says "Sending
+  100%" as the mockup's does; on Printing (steps 15 and 16) the icon says "Printing 0%" beside
+  the card's "25%", ten seconds behind, and the details "Done 0%" where the mockup's say 61%,
+  with the card still visible below them at 320 px where the mockup pictures the details box
+  alone; the printing card's figures are the simulated printer's ("12 of 50", "13 min"); the
+  pairing form, the typed code and the grey dot after pairing have no picture in the mockup;
   after a details box closes by Escape the icon keeps a focus ring in the picture, and the Send
   button its focused colour. The Parts, Settings, Layout and Preview steps differ from the
-  mockup's pictures only in their parts, figures and the configuration's name.
+  mockup's pictures only in their parts, figures and the configuration's name. Step 14's Send
+  read "Printing…" in the first run where the mockup's reads "Sending…" (the review's minor
+  finding 5); with decision 17 it reads "Sending…".
 - **The joined suite's time** is not the "about fourteen minutes" the task feared, but neither is
   it short: before, 54 tests in 960 s (16 min 0 s); after, `make -C together test` on Sun
   2026-11-29 00:05 to 00:18 Pacific, seed 3710809308, **62 passed in 785 s (13 min 5 s)**, with
@@ -252,3 +304,14 @@ same commands with `HOST=127.0.0.1 PORT=23600 BASE=http://127.0.0.1:23600 SLICE_
 MQTT=23883 FTPS=23990` and folders in the scratch space, `uv run --project` and `--directory`
 given absolute paths; each worked as written. Every process was stopped (`SIGINT`, the front
 server `SIGTERM`) and none was left running.
+
+Run again for the retaken pictures (Sun 2026-11-29 00:45 to 01:10 Pacific, three times as the
+fixes went in, the last run's pictures committed): the same commands with `HOST=127.0.0.1
+PORT=24600 BASE=http://127.0.0.1:24600 SLICE_PORT=24640 MQTT=24883 FTPS=24990`, the slice
+service under the real-Orca lock, and the simulated printer given `--step-seconds 15` so that
+the print lasts long enough to picture its details; the walk itself, at each width, once `pair`
+has shown a code and `run` is running:
+`together/.venv/bin/python together/look_printer_walk.py http://127.0.0.1:24600 320 <code> <folder>`,
+then `pair` again for the second width's code, then
+`together/.venv/bin/python together/look_printer_walk.py index <folder>`. Every process was
+stopped and none was left running.

@@ -916,6 +916,15 @@ def test_an_upload_report_without_its_total_gives_no_share(bench):
     assert bench.relay.printer(ALEX).body['printer']['current']['sent_percent'] is None
 
 
+@pytest.mark.parametrize('state', ['failed', 'cancelled', 'done'])
+def test_a_delivery_job_that_has_ended_in_its_upload_gives_no_share_sent(state):
+    # An upload cut off keeps its stage and its bytes on the final report; the share sent is of
+    # a plate still on its way, so an ended delivery job gives none.
+    report = {'state': state, 'stage': 'uploading', 'bytes_sent': 40, 'bytes_total': 100}
+    assert Relay._sent_percent(report) is None
+    assert Relay._sent_percent({**report, 'state': 'running'}) == 40
+
+
 def test_a_print_started_at_the_printer_has_no_share_sent(bench):
     bench.paired()
     bench.sync(running('someone-else.gcode.3mf', 20))

@@ -2696,7 +2696,10 @@ printed. Settled while building (each *proposed*):
   cancel's or a stop-following's answer and `GET /api/printer/mine` alike; one naming another job is
   dropped, never shown on the card.
 - **The track** (`trackOf`): the three waits, the fetch, the upload and a stage the page does not know
-  under Sending; `starting` and `start_not_shown` under Starting; `printing` under Heating while
+  under Sending; `starting` and `start_not_shown` under Starting, and so is a running `printing`
+  that carries none of the printer's own word yet (no `printer_stage` and no `percent`: the
+  relay's report of the daemon's acknowledgment of the start, before the printer's first report),
+  with no stage line under the track; `printing` under Heating while
   `printer_stage` is `heating_bed` or `heating_nozzle`, else under Printing, as is
   `waiting_for_person` (the step amber, `wait`); `done` lights every step; a failure is red (`bad`)
   on the step it stopped in. The card's head is the mockup's words for the step ("Sending to Shop
@@ -3040,7 +3043,8 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   hear from the printer." in the details: a state outside the contract's twelve, or a field the
   icon or the details read that is not of the contract's type (a `last_print` without its sender
   or with an `ended_at` that is not a time, a figure of `current` or `silent_for_s` that is not a
-  number, `current` or `daemon` not an object), so that nothing throws or shows "NaN".
+  number, a `current.sent_percent` outside 0 to 100, `current` or `daemon` not an object), so that
+  nothing throws or shows "NaN" or "Sending 150%".
 - **A change of the current group while an ask is under way** stops that ask and asks for the new
   group at once; an answer that arrives for the group asked about after the group has changed is
   never shown.
@@ -4277,9 +4281,10 @@ M23, M25, M26 and the 11 px pointer line as the mockup has them. M18 is a depart
 **Where what is built still differs from the mockup, the guide unchanged** (phase 5, against the
 contract as it stands; each is in its build record's "Targets missed"):
 
-- **The printer-status icon and the details while a plate is on its way** say "Sending" with no
-  percent, time left, finish or bar: the printer object carries no share sent
-  ([The printer-status icon](#the-printer-status-icon), "As built").
+- **The printer-status icon and the details while a plate is on its way** say the share sent
+  ("Sending 40%", from `current.sent_percent`) but no time left and no finish, which nothing
+  reports before the printer does ([The printer-status icon](#the-printer-status-icon), "As
+  built").
 - **The print card while the plate is on its way** ([decision 37](../docs/mockups/print-wizard/DECISIONS.md#send-step))
   shows the share sent only once the upload to the printer has begun, and no layer, time left or
   finish until the printer reports them; the mockup's showed 0 %, "0 of 134" and a time from the

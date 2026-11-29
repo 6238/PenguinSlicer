@@ -9,7 +9,10 @@ The pairing code is the one the daemon's `pair` showed; the daemon's `run` must 
 the printer must not be paired. Each step's picture is `<width>-<nn>-<step>-wizard.png` in the
 folder. It waits on the page's own state, as the joined suite does, behind a backstop; it is not
 a test and asserts only what it must to know that a step has settled. Run it with the real Orca
-under the real-Orca lock, as the slice service it drives slices with it.
+under the real-Orca lock, as the slice service it drives slices with it. The simulated printer
+must play its print slowly enough for the walk to picture the printer details during it
+(`--step-seconds 15`, about two minutes for `whole_print`); the walk stops with a message rather
+than picture the details after the print under that step's name.
 """
 
 import sys
@@ -106,6 +109,17 @@ def main(url, width, code, folder):
         icon("/^Printing/.test(t)")
         page.click("#pstat")
         page.wait_for_selector("#pstat-pop:not([hidden])")
+        # The details must show the print itself, never the printer free after it: a print too
+        # short for this step (the simulated printer's --step-seconds) ends the walk here.
+        print_shown = page.evaluate(
+            "() => { const p = document.querySelector('#pstat-pop'); "
+            "return /^Printing/.test(document.querySelector('#pstat .ptext').textContent) "
+            "&& !p.textContent.includes('Nothing is printing.'); }")
+        if not print_shown:
+            browser.close()
+            print("the print ended before the printer details could be pictured during it: "
+                  "start the simulated printer with a longer --step-seconds", file=sys.stderr)
+            return 1
         shot("printing-details")
         page.keyboard.press("Escape")
         until("const n = document.querySelector('#last-print'); return n && !n.hidden && n.textContent;")

@@ -50,10 +50,14 @@ const timeOf = (iso) => {
 // amber while waiting for a person, 'bad' red where a failed one stopped, 'done' when it finished).
 // The three waits, the fetch and the upload stand under Sending, and so does a stage the page does
 // not know; starting and "start not shown yet" under Starting; printing under Heating while the
-// printer heats its bed or nozzle, else under Printing, with waiting for a person.
+// printer heats its bed or nozzle, else under Printing, with waiting for a person. A running
+// `printing` that carries none of the printer's own word yet (no printer_stage, no percent: the
+// daemon has acknowledged the start, the printer has not reported it) stays under Starting.
 export function trackOf(r) {
   let at = 0;
+  const printerSaid = r.printer_stage != null || isNumber(r.percent);
   if (r.stage === 'starting' || r.stage === 'start_not_shown') at = 1;
+  else if (r.stage === 'printing' && r.state === 'running' && !printerSaid) at = 1;
   else if (r.stage === 'printing') at = HEATING.has(r.printer_stage) ? 2 : 3;
   else if (r.stage === 'waiting_for_person') at = 3;
   if (r.state === 'done') return { at: 4, mark: 'done' };
@@ -110,6 +114,8 @@ export function printCard(job, { name, offsetMin } = {}) {
   if (stage && typeof r.printer_stage_label === 'string' && r.printer_stage_label && r.printer_stage_label !== stage) stage = `${stage}: ${r.printer_stage_label}`;
   // (a failure's stage is the one it stopped in, which its red step on the track already shows)
   if (stage && (kind === 'failed' || stage.toLowerCase() === head.toLowerCase())) stage = null;
+  // (nor printer delivery's "Printing" while the card waits under Starting for the printer's word)
+  if (kind === 'starting' && r.stage === 'printing') stage = null;
   const live = !FINAL.has(r.state);
   const beforeStart = r.state === 'queued' || (r.state === 'running' && BEFORE_START.has(r.stage));
   const cancelling = r.cancel_requested === true;

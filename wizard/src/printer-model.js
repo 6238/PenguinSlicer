@@ -44,6 +44,8 @@ function isCurrent(c) {
     && optional(c.sender, isSender)
     && optional(c.description, isString)
     && ['percent', 'sent_percent', 'layer', 'total_layers', 'remaining_min', 'stale_age_s'].every((f) => optional(c[f], isNumber))
+    // the share sent is 0 to 100 (contracts/wizard-front-server.md): never "Sending 150%"
+    && optional(c.sent_percent, (v) => v >= 0 && v <= 100)
     && optional(c.waiting_label, isString)
     && optional(c.at_the_printer, isString);
 }

@@ -70,11 +70,14 @@ def test_a_user_pairs_slices_sends_and_follows_the_print_to_the_last_print_note(
     assert note.startswith("Your print finished at "), note
     wait_icon(w, "t === 'Free'", "the icon Free after the print")
     shown = seen(w)
-    # The card's kinds in order, from no card before the send to no card after the print.
+    # The card's kinds in order, from no card before the send to no card after the print, through
+    # every stage of the delivery job: Sending, Starting (the start command sent, the printer not
+    # yet showing it), Heating (the simulated printer's first print step heats the bed) and
+    # Printing. The relay reports `printing` as soon as the daemon acknowledges the start, before
+    # the printer's first report; the card keeps that moment under Starting, never lighting
+    # Printing before Heating.
     shown_kinds = kinds(shown["card"])
-    assert shown_kinds[:2] == ["none", "sending"], shown["card"]
-    assert "printing" in shown_kinds and shown_kinds[-1] == "none", shown["card"]
-    assert shown_kinds.index("sending") < shown_kinds.index("printing"), shown["card"]
+    assert shown_kinds == ["none", "sending", "starting", "heating", "printing", "none"], (shown_kinds, shown["card"])
     # The icon, from before the pairing to after the print: No printer, the grey dot while the
     # pairing finishes, Free, then Sending (with its share), Printing, and Free again.
     icons = shown["icon"]

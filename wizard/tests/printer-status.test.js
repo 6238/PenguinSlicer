@@ -373,6 +373,14 @@ test('a share sent that is not a number is an answer the page cannot show', () =
   assert.equal(isPrinter(printerIn('sending', { sent_percent: null })), true);
 });
 
+test('a share sent outside 0 to 100 is an answer the page cannot show, never "Sending 150%"', () => {
+  assert.equal(isPrinter(printerIn('sending', { sent_percent: 150 })), false);
+  assert.equal(isPrinter(printerIn('sending', { sent_percent: -1 })), false);
+  assert.equal(iconOf(printerIn('sending', { sent_percent: 150 })).text, '…');
+  assert.equal(isPrinter(printerIn('sending', { sent_percent: 0 })), true);
+  assert.equal(isPrinter(printerIn('sending', { sent_percent: 100 })), true);
+});
+
 test('waiting for a person: who sent it, percent done, and what to do at the printer, in amber', () => {
   const d = details(printerOf('printer-waiting-for-person.json'));
   assert.deepEqual(text(d), ['Sent by: Sam Rivera | Done: 54%',

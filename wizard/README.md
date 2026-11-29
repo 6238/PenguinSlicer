@@ -1295,7 +1295,10 @@ person…"). Under the track the card gives the stage in the words of printer de
 progress report, whose nine stages are in
 [printer delivery's guide](../delivery/README.md#the-stages-what-a-user-sees-and-what-can-be-cancelled).
 The three waits (for the daemon, for the printer, for an earlier print), the fetch and
-the upload stand under Sending, and starting and "start not shown yet" under Starting.
+the upload stand under Sending, and starting and "start not shown yet" under Starting. Printer
+delivery calls a print printing as soon as the computer beside the printer says the start went
+through; until the printer's own first report arrives, the card still stands under Starting, so
+that it never shows Heating as done before the printer has heated.
 
 | State | What the user sees and can do |
 |---|---|

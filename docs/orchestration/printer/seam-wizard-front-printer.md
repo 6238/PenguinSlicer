@@ -30,7 +30,7 @@ front server's rules. Joined in Chromium, every request the wizard makes reached
 came back as the wizard reads it: pairing from the daemon's code, the status every ten seconds,
 a send and its refusal, the delivery job's stream through a restart of the front server, a
 refresh, a cancel in time and too late, Stop following of a print gone quiet, and unpairing.
-Six mismatches were found:
+Seven mismatches were found, the seventh in the batch's review:
 
 | # | What | Which side departs | Done |
 |---|---|---|---|
@@ -40,6 +40,7 @@ Six mismatches were found:
 | 4 | The print card's share counted the fetch as sent | The wizard, against the new field's meaning | The card's share is the upload's alone |
 | 5 | Send with a long printer name overflowed the panel at 320 px | The wizard | The label is cut with an ellipsis; a browser test at 320 and 680 px |
 | 6 | The share sent is not known between the upload's end and the start | Neither (both as written) | Kept; the icon reads "Sending 78%", then "Sending", then "Printing" |
+| 7 | The card lit Printing, then went back to Heating, before the printer had reported the print | The relay, by the stage table's words | The wizard keeps such a report under Starting |
 
 ## Mismatches
 
@@ -127,6 +128,26 @@ Six mismatches were found:
 - **Done:** nothing. Saying 100 % there would need the relay to remember that this delivery
   job's upload ended whole, a field of the delivery job's own; the moment lasts a second or two
   on one machine. A target missed in the record.
+
+### 7. Printing before the printer has reported the print
+
+- **The contract:** the delivery job's stage `printing` is "the printer's reports", with
+  `printer_stage` and the printer's figures beside it; the print card stands under Heating while
+  `printer_stage` is `heating_bed` or `heating_nozzle`, else under Printing.
+- **The relay** moves a delivery job to `printing` as soon as the daemon acknowledges the start
+  (`Delivery.started` in `deliveries.py`), before the printer's first report: a report with no `printer_stage`
+  and no `percent`. **The wizard** read it as Printing, with Heating lit as done, and went back
+  to Heating a moment later when the printer's report named its stage.
+- **Evidence:** the joined walk's print card, once its stages were asserted in order (the
+  review of the batch): "none, sending, starting, printing, heating, printing, none"; the look's
+  step 14 showed the card at Printing with Starting and Heating green, the button "Printing…".
+- **Which side departs:** the relay, by the stage table's words; the wizard is the cheaper side
+  to change, and the printer object's state table (rule 5) is untouched, so the icon may still
+  read Printing in that moment.
+- **Done:** the wizard keeps a running `printing` report that carries none of the printer's own
+  word (no `printer_stage`, no `percent`) under Starting, with no "Printing" line under the track
+  and Send reading "Sending…" (`printing.js`, `trackOf`; Node tests seen failing first). The
+  joined walk now asserts "none, sending, starting, heating, printing, none".
 
 ## Request by request
 
