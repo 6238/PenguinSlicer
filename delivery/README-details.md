@@ -328,8 +328,9 @@ requests is not checked (the daemon already names a challenge when it meets one,
 when the connection drops mid-way, up to three attempts (see
 [The sliced file](#the-sliced-file)).
 
-Each of these waits for a measurement, in the guide; phase 5 builds today's figures and
-rules meanwhile, each figure a setting, and the measurement changes the value:
+Each of these waits for a measurement, in the guide. What is built until it is made is
+today's figures and rules, each figure a setting, and the measurement changes the value
+("Built meanwhile" below):
 
 - **Built meanwhile:** [Whether Cloudflare challenges a daemon](README.md#whether-cloudflare-challenges-a-daemon):
   no exception at Cloudflare; the daemon names a challenge (`ChallengeDetected`) and reports

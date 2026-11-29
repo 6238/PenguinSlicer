@@ -7,8 +7,8 @@ half of phase 5 is built too: it runs printer delivery's relay in its own proces
 on one machine with the real daemon, a simulated printer and the wizard in a browser, and
 never yet at a real printer. Every other sentence of this guide describes the design, and the section
 [What is built in which phase](#what-is-built-in-which-phase) says which phase of
-[the plan](../docs/plans/penguin-slicer-plan.md) builds each piece of it and what is built
-so far. This
+[the plan](../docs/plans/penguin-slicer-plan.md) builds each piece of it and what is built.
+This
 guide is for the person who decides whether the design is right;
 [README-details.md](README-details.md) holds what a builder needs: the names, the rules
 one by one and the tests each needs.
@@ -958,8 +958,8 @@ fifteen seconds below Railway's.
 **Every request is safe to repeat.** The page retries every request it makes. A request
 sent twice because its first answer was lost must leave the same result as one sent
 once: uploading the same part again gives the same answer; a repeated submission is
-answered with the first attempt's slice job. For a repeated send the recommendation is
-the same delivery job as its answer, and that is open
+answered with the first attempt's slice job. A repeated send is answered with the same
+delivery job, the recommendation of an item still open for the owner, and what is built
 ([printer delivery's guide](../delivery/README.md#a-send-repeated-while-its-delivery-job-is-live)).
 
 What the user sees is the wizard's doing: nothing at all if the gap is under 20
@@ -1953,9 +1953,10 @@ Gusset Plate") is written either by the page, with its send, or by the front ser
 from the plate configuration. The item is the wizard's, with both options
 ([Who writes the one-line description of a plate](../wizard/README.md#who-writes-the-one-line-description-of-a-plate)),
 and its recommendation is the front server, so that another user's panel never shows
-text a page made up. For the front server that means keeping the description, or what
-it is made from, beside the sliced file until the send, and handing it to the relay
-with the send.
+text a page made up. That recommendation is what is built: the front server writes the
+description from the plate configuration when the plate is submitted, keeps it beside the
+sliced file until the send, and hands it to the relay with the send; the page sends none.
+The owner may overrule it.
 
 #### The fifth progress stream
 

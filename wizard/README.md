@@ -1313,9 +1313,10 @@ under Starting until that next report.
 | Failed | The card says so, in printer delivery's sentences, of this kind: "The print stopped at layer 51 of 134 (38%): the printer reported a filament tangle or a clogged nozzle. Clear the plate and check the filament path at the printer, then send the plate again from here. The sliced file is still here." Details, when the printer itself reported the failure: the printer's own error code and that its screen shows the fault with its own help for it. What to check is left to that help, since printer delivery does not know it |
 | Finished | No card. One line takes its place at the top of the step: "Your print finished at 11:25 am." ([The user's last print](#the-users-last-print)) |
 
-What a printer really reports while it waits and when it fails is unknown until it has
-been recorded in phase 5, so the two quoted sentences are examples and not printer
-delivery's wording.
+What a printer really reports while it waits and when it fails is unknown until the
+session at the H2S has recorded it: printer delivery's sentences are written from Bambu's
+published tables and the simulated printer's invented sequences, so the two quoted
+sentences are examples and not printer delivery's wording.
 
 After a print that finished or failed, Send is enabled again for the same sliced plate,
 under the plate-clear line, for as long as the sliced file is kept. So a user whose long
@@ -1375,9 +1376,11 @@ holds the printer until the daemon reports again or until the relay gives the pr
 by its own rule, after a day without word. A plate that the relay had not yet allowed to
 start needs none of this: Cancel sending is still offered.
 
-What the printer-status icon and the printer details show after Stop following, or after
-the relay gives a print up, is undecided. The icon's "Failed" means a fault at the
-printer that someone has to see to, and here nothing is known to have failed
+After Stop following, or after the relay gives a print up, the printer details carry one
+line until the next print, saying that how the print ended is not known, and never that it
+failed: the icon's "Failed" means a fault at the printer that someone has to see to, and
+here nothing is known to have failed. That is the recommendation of an item still open to
+the owner, and what is built
 ([After a print is no longer followed](#after-a-print-is-no-longer-followed)).
 
 ## The printer-status icon
@@ -1477,7 +1480,7 @@ What happens when a code is typed into the form:
 |---|---|
 | The code is one a daemon is showing | The form goes. A notification says "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it." The icon shows a grey dot and "…" until the daemon first reports, within about half a minute, and then the printer's state |
 | No daemon is showing that code | At once, in red under the field, printer delivery's sentence, of this kind: "No computer beside a printer is showing that code right now. Check the code and try again in a moment." Every wrong code gets this one answer, whether it was mistyped, has run out or was already used, so that a guesser learns nothing from the answer. It is also the answer for a right code typed in the half minute after the front server restarts, which is why it says "in a moment" |
-| Too many wrong codes from this user | The field and the button are off, with printer delivery's sentence, of this kind: "Too many wrong codes. Wait a minute, then try again." The wait it names follows from printer delivery's limit, proposed at ten wrong codes a minute for each user |
+| Too many wrong codes from this user | The field and the button are off, with printer delivery's sentence, of this kind: "Too many wrong codes. Wait a minute, then try again." The wait it names follows from printer delivery's limit, built at ten wrong codes a minute for each user |
 | The group already has a printer paired | In red under the field, printer delivery's sentence, of this kind: "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code." The form is offered only when no printer is paired, so a user meets this only when another page paired one a moment before |
 
 **Unpairing.** At the bottom of the printer details, and nowhere else, whenever a printer
@@ -1977,8 +1980,9 @@ by the component that failed and are shown by the wizard as they are, and whose 
 detail the wizard never shows
 ([Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure)). Every
 request can safely be sent twice, because the page retries: a send repeated because its
-first answer was lost must not start a second print, and what such a repeat is answered
-with is open in printer delivery's guide
+first answer was lost must not start a second print. Such a repeat is answered with the
+delivery job already under way, the recommendation of an item still open to the owner in
+printer delivery's guide, and what is built
 ([A send repeated while its delivery job is live](../delivery/README.md#a-send-repeated-while-its-delivery-job-is-live)).
 And a page loaded before a deploy
 must keep working against the front server deployed after it, until it reloads.
@@ -2922,42 +2926,44 @@ and the slice service's
 
 #### The limit on wrong pairing codes
 
-Wrong codes are limited for each user, and the figure is not set. It is printer
-delivery's to settle in phase 5, and its guide proposes ten a minute for each user, with
-the reasoning
-([The rate limits](../delivery/README.md#the-rate-limits)). The
-sentence is printer delivery's to write and must name the wait that the figure gives:
-with that proposal the wait is under a minute, as in the example quoted under
+Wrong codes are limited for each user. The figure is printer delivery's, and is built at
+ten a minute for each user, with the reasoning in its guide
+([The rate limits](../delivery/README.md#the-rate-limits)). The sentence is printer
+delivery's and names the wait that the figure gives, at most a minute: "Too many wrong
+codes. Wait a minute, then try again.", as quoted under
 [Pairing a printer](#pairing-a-printer). Nothing here is the wizard's to decide beyond
 showing the sentence.
 
 #### Open items of the other guides that would change the panel
 
-- **A user's fifth progress stream.** The front server's guide proposes that one user
-  may hold at most four progress streams, on slices and on prints together, and refuses
-  a fifth
+- **A user's fifth progress stream.** One user may hold at most four progress streams, on
+  slices and on prints together, and the front server refuses a fifth, as built, with the
+  figure open to the owner in its guide
   ([The fifth progress stream](../front/README.md#the-fifth-progress-stream)). With a
   plate for each tab, a user with several tabs slicing or following a print could meet
   that limit, and what the fifth tab shows is not designed. It is the wizard's to
   settle once the figure is ruled on. One answer needs nothing new of the front server:
   the page without a stream asks for the latest progress report by a short request
   every second or two, and the user sees progress up to two seconds late.
-- **A send repeated while its delivery job is live.** What the repeat is answered with
-  is undecided in printer delivery's guide; its recommendation is the delivery job
-  already under way, which the page follows as if its first answer had arrived
+- **A send repeated while its delivery job is live.** The repeat is answered with the
+  delivery job already under way, which the page follows as if its first answer had
+  arrived. That is printer delivery's recommendation, and what is built
   ([A send repeated while its delivery job is live](../delivery/README.md#a-send-repeated-while-its-delivery-job-is-live)).
-- **Unpairing while a print is followed.** The wizard withholds Unpair then; whether the
-  relay also refuses it is undecided in printer delivery's guide
+- **Unpairing while a print is followed.** The wizard withholds Unpair then, and the
+  relay refuses it too, naming the printer. That is printer delivery's recommendation,
+  and what is built
   ([Unpairing while a delivery job has not ended](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended)).
-- **Pairing again.** A group that types a code while it has a printer, and a pairing
-  whose daemon never finishes it, are undecided in printer delivery's guide; its
-  recommendations add a refusal with printer delivery's sentence (the group already has
-  a printer, unpair it first) and a state in which the panel says that the PenguinSlicer
-  program on the computer beside the printer has not finished pairing
+- **Pairing again.** A group that types a code while it has a printer is refused with
+  printer delivery's sentence (the group already has a printer, unpair it first), and
+  until a pairing's daemon finishes it the printer details say that the PenguinSlicer
+  program on the computer beside the printer has not finished pairing; a pairing not
+  finished within fifteen minutes is removed. Those are printer delivery's
+  recommendations, and what is built
   ([Pairing again: three cases](../delivery/README.md#pairing-again-three-cases)).
-- **An old daemon.** Printer delivery's guide recommends that the printer details tell
-  the group when its daemon is older than the current one, with how to install the new
-  one ([Daemon versions](../delivery/README.md#daemon-versions)).
+- **An old daemon.** The printer details tell the group when its daemon is older than the
+  current one, with how to install the new one. That is printer delivery's
+  recommendation, and what is built
+  ([Daemon versions](../delivery/README.md#daemon-versions)).
 - **What the printer's required mode costs a group,** which the page on how to pair a
   printer must state once it is known
   ([The printer's required mode](../delivery/README.md#the-printers-required-mode)).

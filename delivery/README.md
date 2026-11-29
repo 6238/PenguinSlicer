@@ -372,8 +372,8 @@ a cancel still reaches it within a second.
 **Built,** on both halves, tested on fake clocks, and run inside the front server on one
 machine; never yet held through Cloudflare and Railway, since nothing is hosted yet (the
 plan's phase 3). Each sync says whether the daemon wants it held, and only an idle
-daemon's is: a daemon of version 1.0.0, which never asks, is answered at once and keeps
-its 5-second rhythm. Each answer says whether
+daemon's is: a daemon that never asks, as the first daemons built did (none is installed),
+is answered at once and keeps its 5-second rhythm. Each answer says whether
 the relay holds idle syncs, and the daemon follows the rhythms above only with a relay
 that says so; otherwise it keeps the 5-second rhythm
 ([Without the held wait](#without-the-held-wait)). It reads this from every answer, so a
@@ -438,8 +438,8 @@ and prints together; the figure and what a page beyond it is told are in
 
 ### Without the held wait
 
-A daemon whose relay does not say that it holds idle syncs, and a daemon of version 1.0.0,
-which never asks, have no held wait. Such a daemon syncs every 5 seconds when
+A daemon whose relay does not say that it holds idle syncs, and a daemon that never asks
+for it, as the first daemons built did, have no held wait. Such a daemon syncs every 5 seconds when
 nothing changes, at most once a second while a delivery job's progress is moving, and at
 once when the printer changes state; the relay answers every sync immediately. A send
 therefore reaches it within 5 seconds, and an idle daemon costs twelve requests a minute.
@@ -793,7 +793,7 @@ replacement takes over; and with a replacement that answers nothing for a minute
 half. Each time the print is started once and runs to its end, the delivery job ends as
 done with every moment in its record, and a page that was following it is told to
 reconnect and follows it again to its end. The same deploys are run again with a daemon
-that reads the relay's answers as a daemon of version 1.0.0 does, ignoring every field
+that reads the relay's answers as the first daemons built did, ignoring every field
 added since, with the same result; that daemon also goes on working through a replacement
 of the relay's secret key for as long as the previous key is kept. In the joined suite, on
 one machine against the simulated printer, the real front server is stopped and started
@@ -1844,8 +1844,11 @@ printer and treat what goes wrong as findings. A user of an unsupported printer 
 see sends refused because its state is not understood, or prints reported wrongly.
 Recommendation: support the H2S only until the session at the H2S is done, and have the
 pair command say so, without refusing, for any other model. What is built is that
-recommendation; a printer whose address was typed reports no model, so the pair command
-cannot warn about it.
+recommendation. The pair command learns the model only from the printer's announcement on
+the network, so it cannot warn about a printer whose address was typed: the administrator
+types the address when no printer was heard announcing itself (the usual case on networks
+that block that announcement), when the printer is not on the list of those heard, and
+always with the simulated printer.
 
 #### The rate limits
 

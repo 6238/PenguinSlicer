@@ -90,6 +90,19 @@ not listed; they follow from the build.
     server without the printer's requests. Says: the icon is hidden, and the page does not ask
     again. Why: a front server of phase 2 has no printer to show. Decided by
     [wizard-p1](records/wizard-p1-fake-following-icon.md#decisions-made), decision 2.
+13. **A pairing not finished yet.** Said: under "Not heard from yet", the printer details read
+    only "Waiting to hear from Shop H2S." Says: just after a code was typed, they read "The
+    PenguinSlicer program on the computer beside the printer has not finished pairing."
+    instead. Why: printer delivery's recommendation for the third case of
+    [Pairing again: three cases](../../../delivery/README.md#pairing-again-three-cases), a
+    pairing whose daemon has not yet collected its token, which the relay builds and reports
+    in the printer's status. The line came with the printer-0 batch's contract (commit 1d7bafa);
+    no record decides its wording: a search of the records found none.
+14. **A full stop after "Pair a printer".** Said: the no-printer message ran its link into the
+    next sentence ("… **Pair a printer**, which opens the printer details, then 'Meanwhile,
+    …'"). Says: a full stop follows the link, outside it ("… Pair a printer. Meanwhile, …").
+    Why: the link ends a sentence of its own. Decided by
+    [wizard-p2](records/wizard-p2-pairing-send.md#decisions-made), decision 29.
 
 ## The front server's guide: what something costs
 
@@ -140,3 +153,8 @@ not listed; they follow from the build.
    Cloudflare reports, which is the hosted design; both now say what is built on one machine.
    Decided by [front-p1](records/front-p1-relay-standin-store-routing.md#decisions-made),
    decision 16.
+10. **A relay that fails to start stops the front server's start.** Said: nothing. Says: the
+    failure is written to the log and the front server does not start, since a front server
+    serving pages but no printer would hide the fault; hosted, a deploy that cannot start
+    leaves the previous front server serving. Decided by
+    [front-p3](records/front-p3-log-telemetry-whole.md#decisions-made), decision 9.
