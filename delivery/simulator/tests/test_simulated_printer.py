@@ -155,7 +155,6 @@ class TestWholePrint(SimTestCase):
 
     def test_the_relay_follows_the_print_to_done_from_the_daemons_snapshots(self):
         relay = PrinterRelay(clock=FakeClock())
-        relay.note_code('7K3MQ9XW')
         relay.note_daemon('7K3MQ9XW')
         relay.store_status('7K3MQ9XW', self.link.snapshot())
         relay.claim_job('7K3MQ9XW', job_id='j8f3a2c1', download_path='/d',
@@ -710,7 +709,6 @@ class FollowedByTheRelay(SimTestCase):
     def follow(self):
         relay = PrinterRelay(clock=FakeClock())
         code = '7K3MQ9XW'
-        relay.note_code(code)
         relay.note_daemon(code)
         relay.store_status(code, self.link.snapshot())
         relay.claim_job(code, job_id='j8f3a2c1', download_path='/d',
