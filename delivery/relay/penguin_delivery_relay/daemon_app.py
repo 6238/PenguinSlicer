@@ -172,8 +172,15 @@ def make_daemon_app(relay):
         body = dict(json_object())
         progress = body.pop('job_progress', None)
         progress = progress if isinstance(progress, dict) else None
+        # The daemon's request to be held: only `true` asks, so a daemon as built, which
+        # sends no such field, is answered at once as it expects.
+        hold = body.pop('hold', None) is True
         relay.engine.note_daemon(daemon)
         job = relay.engine.store_status(daemon, body, progress)
+        relay.clear_silence(daemon, group)
+        held_s = None
+        if hold and relay.may_hold(daemon, body, progress, job):
+            job, held_s = held_wait(daemon)
         try:
             # Each moment the sync brought (a collection, an end) is written before it is
             # answered; the daemon repeats a 503, and a repeated sync hands out the same job.
@@ -183,8 +190,31 @@ def make_daemon_app(relay):
                                delivery=(job or {}).get('id'))
         kept = bounded_snapshot(body) or {}
         line('sync', 200, daemon=daemon, group=group, state=kept.get('state'),
-             delivery=(job or {}).get('id'), stage=(progress or {}).get('stage'))
-        return jsonify({'job': wire_job(job)})
+             delivery=(job or {}).get('id'), stage=(progress or {}).get('stage'),
+             held_s=held_s)
+        # `holds` tells the daemon that this relay holds an idle sync it asks to be held
+        # (the older relay, `create_app`, does not say so); `stopping`, that the relay is
+        # stopping for a deploy, after which the daemon waits a short random time.
+        return jsonify({'job': wire_job(job), 'holds': True, 'stopping': relay.stopping})
+
+    def held_wait(daemon):
+        """The held wait: up to `held_wait_s` on the clock, ended at once by a delivery job
+        published for this daemon, an unpairing of its group or the relay's stop. Returns
+        the job to answer with (or None) and the whole seconds held. A job published
+        between the sync's look and the wait's start is found by the look made after the
+        wait's event is registered, so no send is missed."""
+        event = relay.hold_begin(daemon)
+        if event is None:
+            return None, None
+        began = relay.clock.now()
+        try:
+            job = relay.engine.hand_out(daemon)
+            if job is None:
+                relay.clock.sleep(settings.held_wait_s, event)
+                job = relay.engine.hand_out(daemon)
+        finally:
+            relay.hold_end(daemon, event)
+        return job, int(relay.clock.now() - began)
 
     @app.route('/printer/daemon/jobs/<job_id>/ack', methods=['POST'])
     def ack(job_id):

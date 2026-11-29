@@ -171,13 +171,13 @@ class RelayClient:
                              f"({payload!r:.120})")
         return True
 
-    def _request(self, method, path, *, authorized=True, **kwargs):
+    def _request(self, method, path, *, authorized=True, timeout=None, **kwargs):
         # A download path carries its token: the message names the route, not the path.
         shown = '/printer/download/<token>' if path.startswith('/printer/download/') else path
         try:
             fn = self._session.post if method == 'POST' else self._session.get
             return fn(self._url(path), headers=self._headers(authorized=authorized),
-                      timeout=self.timeout, **kwargs)
+                      timeout=self.timeout if timeout is None else timeout, **kwargs)
         except requests.RequestException as e:
             raise RelayError(f"{method} {shown} failed: {_reason(e)}") from e
 
@@ -220,17 +220,35 @@ class RelayClient:
     def sync(self, snapshot, job_progress=None):
         """Post the status snapshot (and the daemon's word on the job it holds); return the
         job to act on, or None."""
+        return self.sync_answer(snapshot, job_progress)['job']
+
+    #: A held sync's time limit: the relay holds it up to 55 s, so the daemon waits that
+    #: and twenty seconds more for its answer before it counts the sync as failed.
+    HELD_SYNC_TIMEOUT = 75.0
+
+    def sync_answer(self, snapshot, job_progress=None, *, hold=False):
+        """The sync's whole answer: {"job", "holds", "stopping"}. With `hold`, the sync asks
+        to be held (`"hold": true`) and waits up to HELD_SYNC_TIMEOUT for its answer.
+        `holds` is true when the relay says it holds an idle sync (the older relay says
+        nothing, which is false), `stopping` when it is stopping for a deploy; anything but
+        `true` is false."""
         body = dict(snapshot)
         if job_progress is not None:
             body['job_progress'] = job_progress
-        response = self._request('POST', '/printer/daemon/sync', json=body)
+        timeout = self.timeout
+        if hold:
+            body['hold'] = True
+            timeout = max(self.timeout, self.HELD_SYNC_TIMEOUT)
+        response = self._request('POST', '/printer/daemon/sync', json=body, timeout=timeout)
         self._refused(response, 'sync')
         self._check(response, 'sync')
-        job = self._payload(response).get('job')
+        payload = self._payload(response)
+        job = payload.get('job')
         if job is not None and not (isinstance(job, dict) and isinstance(job.get('id'), str)
                                     and job.get('id')):
             raise RelayError(f"sync answered a job of the wrong shape ({job!r:.120})")
-        return job
+        return {'job': job, 'holds': payload.get('holds') is True,
+                'stopping': payload.get('stopping') is True}
 
     def ack(self, job_id, ok, error=None, *, code=None, detail=None, fields=None):
         """Report a job's outcome, with the failure's code, evidence and the figures that
