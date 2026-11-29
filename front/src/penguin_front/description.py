@@ -5,13 +5,13 @@ The front server writes it when a plate configuration is submitted, from the pla
 configuration it passes to the slice service, and keeps it in the slice job's record until a
 send hands it to the relay; no page writes it. It counts the instances of each part by the
 part's `name`, orders the names by their count, most first, a tie in the order the plate
-configuration lists its parts, and names the first, the first two, or the first and how many
-others:
+configuration lists its parts, and names the one part, the first two, or the first and how
+many others; with several parts the count, which is the plate's, stands before a colon:
 
     1 instance of Gusset Plate
     8 instances of Gusset Plate
-    12 instances of Gusset Plate and L Bracket
-    16 instances of Gusset Plate and 2 other parts
+    12 instances: Gusset Plate and L Bracket
+    16 instances: Gusset Plate and 2 other parts
 
 A name longer than `MAX_NAME_CHARS` is cut to one fewer and ends in `…`. A plate
 configuration of another form, which the slice service will refuse, has no description
@@ -66,11 +66,15 @@ def describe(plate_configuration):
     for ref in refs:
         counts[names[ref]] += 1
     ordered = sorted((name for name in counts if counts[name]), key=lambda n: -counts[n])
-    text = f"{_instances(len(instances))} of {_name(ordered[0])}"
-    if len(ordered) == 2:
-        text += f" and {_name(ordered[1])}"
-    elif len(ordered) > 2:
-        text += f" and {len(ordered) - 1} other parts"
+    count = _instances(len(instances))
+    # One part: the count is its own. Several: the count is the plate's, before a colon, so
+    # that it never reads as a count of the first part named.
+    if len(ordered) == 1:
+        text = f"{count} of {_name(ordered[0])}"
+    elif len(ordered) == 2:
+        text = f"{count}: {_name(ordered[0])} and {_name(ordered[1])}"
+    else:
+        text = f"{count}: {_name(ordered[0])} and {len(ordered) - 1} other parts"
     return text[:MAX_DESCRIPTION_CHARS]
 
 

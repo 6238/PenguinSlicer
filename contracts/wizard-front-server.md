@@ -1281,11 +1281,12 @@ order the plate configuration lists them:
 |---|---|
 | One part, one instance | `1 instance of Gusset Plate` |
 | One part, several instances | `8 instances of Gusset Plate` |
-| Two parts | `12 instances of Gusset Plate and L Bracket` |
-| Three parts or more | `16 instances of Gusset Plate and 2 other parts` |
+| Two parts | `12 instances: Gusset Plate and L Bracket` |
+| Three parts or more | `16 instances: Gusset Plate and 2 other parts` |
 
 A part's name longer than 60 characters is cut to 59 and ends in `…`. The count is of all the
-plate's instances.
+plate's instances; with more than one part it stands before a colon, so that it never reads
+as a count of the first part named.
 
 ### A delivery job
 

@@ -35,19 +35,29 @@ def test_one_part_several_instances():
 
 def test_two_parts_most_first():
     assert describe(plate(("L Bracket", 4), ("Gusset Plate", 8))) == \
-        "12 instances of Gusset Plate and L Bracket"
+        "12 instances: Gusset Plate and L Bracket"
 
 
 def test_three_parts_or_more():
     assert describe(plate(("Spacer", 3), ("Gusset Plate", 9), ("L Bracket", 4))) == \
-        "16 instances of Gusset Plate and 2 other parts"
+        "16 instances: Gusset Plate and 2 other parts"
     assert describe(plate(("A", 1), ("B", 1), ("C", 1), ("D", 1))) == \
-        "4 instances of A and 3 other parts"
+        "4 instances: A and 3 other parts"
+
+
+def test_the_count_of_a_plate_of_several_parts_reads_as_the_plates_not_the_first_parts():
+    # The final review's plate: one instance of each of three parts. "3 instances of
+    # clamp-plate-inner and 2 other parts" read as three of the clamp plate.
+    text = describe(plate(("clamp-plate-inner", 1), ("pulley-v3", 1), ("outer-clamp", 1)))
+    assert text == "3 instances: clamp-plate-inner and 2 other parts"
+    assert "instances of" not in text
+    assert describe(plate(("pulley-v3", 1), ("inner-spacer", 1))) == \
+        "2 instances: pulley-v3 and inner-spacer"
 
 
 def test_a_tie_keeps_the_order_the_plate_configuration_lists_the_parts():
     assert describe(plate(("L Bracket", 2), ("Gusset Plate", 2))) == \
-        "4 instances of L Bracket and Gusset Plate"
+        "4 instances: L Bracket and Gusset Plate"
 
 
 def test_parts_are_counted_by_name_so_two_parts_of_one_name_are_one():
@@ -77,12 +87,57 @@ def test_a_name_of_61_characters_is_cut_to_59_and_an_ellipsis():
 def test_two_long_names_stay_within_the_200_characters_the_relay_takes():
     text = describe(plate(("A" * 200, 99_999), ("B" * 200, 99_999)))
     assert len(text) <= MAX_DESCRIPTION_CHARS
-    assert text == f"199998 instances of {'A' * 59}… and {'B' * 59}…"
+    assert text == f"199998 instances: {'A' * 59}… and {'B' * 59}…"
 
 
 def test_the_contracts_phase_2_plate_configuration():
     configuration = json.loads((EXAMPLES / "plate-configuration-phase-2.json").read_text())
-    assert describe(configuration) == "4 instances of Bracket and Spacer"
+    assert describe(configuration) == "4 instances: Bracket and Spacer"
+
+
+def contract_table():
+    """The contract's table of descriptions, as (what the plate holds, the description)."""
+    text = (EXAMPLES.parent / "wizard-front-server.md").read_text()
+    section = text.split("#### The one-line description of a plate", 1)[1].split("\n### ", 1)[0]
+    return [tuple(cell.strip().strip("`") for cell in row.strip("|").split("|"))
+            for row in section.splitlines()
+            if row.startswith("| ") and "`" in row]
+
+
+def test_the_contracts_table_is_what_the_front_server_writes():
+    rows = dict(contract_table())
+    assert rows == {
+        "One part, one instance": describe(plate(("Gusset Plate", 1))),
+        "One part, several instances": describe(plate(("Gusset Plate", 8))),
+        "Two parts": describe(plate(("Gusset Plate", 8), ("L Bracket", 4))),
+        "Three parts or more": describe(plate(("Gusset Plate", 9), ("L Bracket", 4),
+                                              ("Spacer", 3))),
+    }
+
+
+def test_every_example_description_of_several_parts_has_the_contracts_form():
+    # A description in the examples of the page's and the relay's contracts names one part
+    # with "of", or several after a colon: never a count before the first of several.
+    found = []
+    for path in sorted([*(EXAMPLES / "relay-caller").glob("*.json"),
+                        *(EXAMPLES / "wizard-front").glob("printer*.json")]):
+        found += [(path.name, text) for text in _descriptions(json.loads(path.read_text()))]
+    assert found, "the examples hold descriptions"
+    for name, text in found:
+        several = " and " in text
+        assert (": " in text) == several and (" of " in text) != several, (name, text)
+
+
+def _descriptions(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "description" and isinstance(item, str):
+                yield item
+            else:
+                yield from _descriptions(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _descriptions(item)
 
 
 # A plate configuration the slice service will judge: never a failure here.
