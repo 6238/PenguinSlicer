@@ -360,6 +360,7 @@ def test_a_delivery_job_notes_each_stage_to_the_first_status_after_the_start(dae
                                     None]
     printer.upload_errors = [pr.UploadFailed('the printer has 3 of 9 bytes', detail='426'),
                              None]
+    printer.upload_tls_version = 'TLSv1.2'      # as PrinterLink keeps it from the upload
     loop.tick()
     events = [e for e in daemon.events() if e not in ('relay_unreachable',)]
     assert events == ['job_received', 'fetch_failed', 'fetch_done', 'upload_failed',
@@ -371,6 +372,7 @@ def test_a_delivery_job_notes_each_stage_to_the_first_status_after_the_start(dae
     assert daemon.reports('fetch_done')[0]['bytes'] == 9
     assert daemon.reports('upload_failed')[0]['reason'] == 'the printer has 3 of 9 bytes'
     assert daemon.reports('upload_done')[0]['attempts'] == 2
+    assert daemon.reports('upload_done')[0]['tls_version'] == 'TLSv1.2'
     assert daemon.reports('gate_answered') == [{'delivery': 'j8f3a2c10', 'outcome': 'start',
                                                 'took_ms': 0}]
     assert daemon.reports('start_sent') == [{'delivery': 'j8f3a2c10', 'after_gate_ms': 0}]
@@ -714,6 +716,53 @@ def test_a_body_is_filled_to_32768_bytes_exactly_and_never_one_byte_more(tmp_pat
     assert [r['n'] for r in daemon.telemetry.pending()] == ([49] if over else [])
 
 
+class WireSession:
+    """A session that builds each request as `requests` puts it on the wire and keeps its
+    body's bytes, answering every telemetry request `200 {"accepted_through": n}`."""
+
+    def __init__(self):
+        self.bodies = []
+        self.headers = {}
+
+    def post(self, url, *, json=None, data=None, headers=None, **_kwargs):
+        import requests
+        prepared = requests.Request('POST', url, json=json, data=data,
+                                    headers=headers).prepare()
+        self.bodies.append(prepared.body)
+        last = len(self.bodies) * 1000             # accepts every report it was sent
+        response = requests.Response()
+        response.status_code = 200
+        response.headers['Content-Type'] = 'application/json'
+        response._content = b'{"accepted_through": %d}' % last
+        return response
+
+
+def test_the_body_filled_to_the_limit_is_32768_bytes_on_the_wire(tmp_path):
+    """The daemon's measure is of the bytes the real relay client hands `requests`: a body
+    the daemon filled to 32,768 bytes is 32,768 bytes as `requests` sends it, never one
+    more, so the relay's 400 for a larger body never meets an honest daemon."""
+    trace = ' > '.join(f'penguin_delivery_daemon.run_loop:f{i}:{i}' for i in range(10))
+    daemon = Daemon(tmp_path / 'wire')
+    wire = WireSession()
+    daemon.telemetry.relay = RelayClient('https://relay.test', token=TOKEN, session=wire)
+    probe = Daemon(tmp_path / 'probe')
+    for each in (probe, daemon):
+        lengths = [0] * 49
+        if each is daemon:
+            bare = _as_sent({**HEAD, 'reports': probe.telemetry.pending()})
+            room = tm.MAX_BODY_BYTES - bare
+            for index in range(49):
+                lengths[index] = min(tm.MAX_TEXT_CHARS, room)
+                room -= lengths[index]
+        for length in lengths:
+            each.telemetry.note('error', doing='uploading', kind='OSError',
+                                message='m' * length, where='penguin_delivery_daemon.x:f:1',
+                                trace=trace)
+    daemon.telemetry.send_due()
+    assert [len(body) for body in wire.bodies] == [tm.MAX_BODY_BYTES]
+    assert daemon.telemetry.pending() == []
+
+
 def test_accepted_through_forgets_only_what_it_names(daemon):
     for n in range(5):
         daemon.telemetry.note('computer_slept', slept_s=n)
@@ -722,20 +771,100 @@ def test_accepted_through_forgets_only_what_it_names(daemon):
     assert [r['n'] for r in daemon.telemetry.pending()] == [4, 5]
 
 
-def test_the_501st_report_drops_the_oldest_and_a_reports_dropped_is_sent(daemon):
+def test_the_501st_report_drops_the_oldest_and_a_reports_dropped_begins_the_next_request(
+        daemon):
     for n in range(501):
         daemon.telemetry.note('computer_slept', slept_s=n)
     pending = daemon.telemetry.pending()
     assert len(pending) == 500 and pending[0]['n'] == 2
     daemon.relay.telemetry_answers = [('accepted', 0)]
     daemon.telemetry.send_due()
-    # Noting the report itself, in a full memory, drops one more, said in its turn.
-    [dropped] = daemon.reports('reports_dropped')
-    assert dropped == {'count': 1, 'why': 'memory_full', 'since': '2026-11-28T18:02:00.000Z'}
-    assert daemon.telemetry.pending()[-1]['event'] == 'reports_dropped'
+    # The report of the drop takes the `n` of the report it says was dropped, so it begins
+    # the request; holding it in a full memory drops one more, said in the next.
+    body, _ = daemon.relay.telemetry_bodies[0]
+    first, second = body['reports'][:2]
+    assert (first['n'], first['event']) == (1, 'reports_dropped')
+    assert first['fields'] == {'count': 1, 'why': 'memory_full',
+                               'since': '2026-11-28T18:02:00.000Z'}
+    assert second['n'] == 3
     daemon.clock.advance(10)
     daemon.telemetry.send_due()
+    body, _ = daemon.relay.telemetry_bodies[1]
+    assert [(r['n'], r['event']) for r in body['reports'][:3]] == [
+        (1, 'reports_dropped'), (2, 'reports_dropped'), (4, 'computer_slept')]
     assert [f['count'] for f in daemon.reports('reports_dropped')] == [1, 1]
+
+
+def test_a_drop_said_after_the_relay_took_past_its_n_is_said_with_a_new_n(daemon):
+    """The second drop of a full memory (n 2) is said after the relay took through 51:
+    the relay would skip a report numbered 2, so it is said with a new `n`."""
+    for n in range(501):
+        daemon.telemetry.note('computer_slept', slept_s=n)
+    daemon.telemetry.send_due()                  # accepted through its last, 51
+    assert daemon.relay.telemetry_bodies[0][0]['reports'][-1]['n'] == 51
+    daemon.clock.advance(10)
+    daemon.telemetry.send_due()
+    [dropped] = [r for r in daemon.telemetry.pending() if r['event'] == 'reports_dropped']
+    assert dropped['n'] == 502 and dropped['fields']['count'] == 1
+
+
+def test_a_report_dropped_while_its_request_is_in_flight_is_said_with_a_new_n(daemon):
+    """A report the memory drops while a request holding it is in flight may yet be taken
+    by the relay, which then skips any later report of its `n`: the drop is said with a new
+    `n`, in its turn."""
+    for n in range(500):
+        daemon.telemetry.note('computer_slept', slept_s=n)
+
+    def in_flight(body):
+        daemon.telemetry.note('computer_slept', slept_s=500)    # drops n 1, in this body
+        return 'accepted', body['reports'][-1]['n']
+
+    daemon.relay.telemetry_answers = [in_flight]
+    daemon.telemetry.send_due()
+    assert [r['n'] for r in daemon.relay.telemetry_bodies[0][0]['reports']] == \
+        list(range(1, 51))
+    daemon.clock.advance(10)
+    daemon.telemetry.send_due()
+    [dropped] = [r for r in daemon.telemetry.pending() if r['event'] == 'reports_dropped']
+    assert dropped['n'] == 502 and dropped['fields']['count'] == 1
+    assert daemon.telemetry.pending()[-1] == dropped
+
+
+def test_a_drop_of_the_very_n_the_relay_took_through_is_said_with_a_new_n(daemon):
+    """The boundary: the relay took through n 1, and n 1 is the report the memory dropped
+    while that request was in flight. The relay skips a later report numbered 1, so the
+    drop is said with a new `n`."""
+    daemon.telemetry.note('computer_slept', slept_s=0)
+
+    def in_flight(body):
+        for n in range(500):                      # the 501st report drops n 1
+            daemon.telemetry.note('computer_slept', slept_s=n + 1)
+        return 'accepted', 1
+
+    daemon.relay.telemetry_answers = [in_flight]
+    daemon.telemetry.send_due()
+    daemon.clock.advance(10)
+    daemon.telemetry.send_due()
+    [dropped] = daemon.reports('reports_dropped')
+    sent = [r for body, _ in daemon.relay.telemetry_bodies[1:] for r in body['reports']]
+    held = daemon.telemetry.pending()
+    [report] = [r for r in sent + held if r['event'] == 'reports_dropped']
+    assert report['n'] == 502 and dropped['count'] == 1
+
+
+def test_a_429_frees_the_numbers_it_sent_so_a_drop_begins_the_next_request(daemon):
+    """A 429 took nothing: the numbers of its request are free again, so a report the
+    memory then drops is said in its own `n`, at the head of the next request."""
+    for n in range(500):
+        daemon.telemetry.note('computer_slept', slept_s=n)
+    daemon.relay.telemetry_answers = [('rate_limited', 10.0)]
+    daemon.telemetry.send_due()
+    daemon.telemetry.note('computer_slept', slept_s=500)      # drops n 1
+    daemon.clock.advance(10)
+    daemon.relay.telemetry_answers = [('accepted', 0)]
+    daemon.telemetry.send_due()
+    body, _ = daemon.relay.telemetry_bodies[1]
+    assert (body['reports'][0]['n'], body['reports'][0]['event']) == (1, 'reports_dropped')
 
 
 def test_a_429_waits_its_retry_after_and_keeps_its_reports(daemon):
@@ -756,10 +885,13 @@ def test_a_400_drops_its_reports_and_counts_them_in_the_next(daemon):
     daemon.relay.telemetry_answers = [('refused', None)]
     daemon.telemetry.send_due()
     assert daemon.telemetry.pending() == []
+    daemon.telemetry.note('computer_slept', slept_s=3)
     daemon.clock.advance(10)
     daemon.telemetry.send_due()
     body, _ = daemon.relay.telemetry_bodies[1]
-    assert [r['event'] for r in body['reports']] == ['reports_dropped']
+    # The report of the drop begins the request, in the `n` of the first report refused.
+    assert [(r['n'], r['event']) for r in body['reports']] == [
+        (1, 'reports_dropped'), (4, 'computer_slept')]
     assert body['reports'][0]['fields']['count'] == 3
     assert body['reports'][0]['fields']['why'] == 'refused'
 

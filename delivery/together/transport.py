@@ -46,7 +46,13 @@ class InProcessSession:
     client's base URL, so `https://relay.test` arrives as a secure request."""
 
     def __init__(self, app):
-        self._client = app.test_client()
+        # A Flask application's own test client, or werkzeug's for any WSGI application.
+        if hasattr(app, 'test_client'):
+            self._client = app.test_client()
+        else:
+            from werkzeug.test import Client
+            from werkzeug.wrappers import Response
+            self._client = Client(app, Response)
         self.calls = []
 
     def _send(self, method, url, headers=None, json=None, **_ignored):

@@ -21,9 +21,11 @@ request to the relay app in the same process, unless a scripted fault says other
 The link can also be down until a time on the shared clock, or flap. Faults are queued per
 exchange (`pair`, `sync`, `ack`, `start`, `download`) and each is used once.
 
-`Shop` puts a relay, one or more daemons (the real RunLoop and RelayClient), the stand-in
-printer and a caller on two fake clocks that move together, and `drive` runs them second by
-second with no real waiting.
+`Shop` puts the contract's Relay (on the fakes of service_fakes, its round every five
+seconds of the shop's clock), one or more daemons (the real RunLoop and RelayClient), the
+stand-in printer and the page's calls on two fake clocks that move together, and `drive`
+runs them second by second with no real waiting. The daemon pairs as the contract says: it
+offers its code, a user types it (`online`), and it collects its token.
 """
 
 import json as json_module
@@ -35,14 +37,23 @@ from hypothesis import HealthCheck, Phase, settings
 from penguin_delivery_daemon.config import DaemonConfig
 from penguin_delivery_daemon.relay_client import RelayClient
 from penguin_delivery_daemon.run_loop import InlineExecutor, RunLoop
-from penguin_delivery_relay import relay_of
+from penguin_delivery_relay import RelaySettings, UnknownDelivery
 
 import daemon_fakes
-import relay_fakes
+from service_fakes import ALEX, CODE, DAEMON, Bench, sliced_file
 from together.stand_in import StandInPrinter
 from together.transport import InProcessResponse
 
 BASE = 'https://relay.test'
+#: The relay's settings in the shop: development mode, and the page's own limits out of the
+#: way, since the shop's page asks after the delivery job every second it changes. The
+#: daemon's limits are the contract's.
+SHOP_SETTINGS = RelaySettings(dev=True, status_per_minute=10 ** 6,
+                              progress_per_minute=10 ** 6, changes_per_minute=10 ** 6)
+#: The name of the shop's sliced file; the daemon uploads it as `sample_part-<id>...`.
+SLICED_NAME = 'sample_part.gcode.3mf'
+#: The printer object's states before the daemon is heard with a picture understood.
+UNHEARD = ('no_printer', 'not_heard_from', 'offline', 'not_understood')
 
 #: The settings of the random sequences (`make test-properties`, marker `properties`).
 #: The same examples every run (`derandomize`, no example database). No shrinking: a
@@ -523,21 +534,24 @@ class LinkedPrinter:
 class Shop:
     """`linked`: the daemon hears the printer through the real PrinterLink over
     ShopLibrary (merged documents, reconnects, partial documents for `whole_after` seconds
-    of each connection), instead of reading the stand-in's snapshot directly."""
+    of each connection), instead of reading the stand-in's snapshot directly.
+
+    The relay is the contract's `Relay` of a `Bench`, on one store kept across its restarts
+    (`restart_relay`, a deploy of the front server), and does its round (`tick`) every
+    `tick_s` seconds of the shop's clock, as its thread would. The page's calls are made as
+    `ALEX`, the sliced file is `SLICED_NAME` holding `CONTENT`."""
 
     def __init__(self, tmp_path, *, daemon_clock_offset=0.0, rand=lambda: 0.5,
                  linked=False, whole_after=0):
         self.tmp_path = tmp_path
-        self.wall = relay_fakes.FakeClock()
+        self.bench = Bench(settings=SHOP_SETTINGS)
+        self.next_round = self() + SHOP_SETTINGS.tick_s
         self.mono = daemon_fakes.FakeClock(now=1000.0 + daemon_clock_offset)
         self.timers = []
-        self.caller = relay_fakes.Caller()
-        self.caller.offer(tmp_path, content=CONTENT)
-        self.app = self.new_relay()
-        self.link = FaultyLink(self.app, self)
-        self.pages = self.app.test_client()
+        self.sent = 0
+        self.link = FaultyLink(self.relay.daemon_app, self)
         self.printer = CountingPrinter(self)
-        self.config = DaemonConfig(backend_url=BASE, pairing_code=relay_fakes.CODE,
+        self.config = DaemonConfig(backend_url=BASE, pairing_code=CODE, daemon_id=DAEMON,
                                    path=str(tmp_path / 'config.toml'))
         self.rand = rand
         self.linked = linked
@@ -555,16 +569,20 @@ class Shop:
         self.errors = []
         self.loops = [self.new_daemon()]
         self.reports = []
+        self.report_relays = []
         self._last_seen = {}
 
     # the clocks
     def __call__(self):
-        return self.wall()
+        return self.bench.clock.now()
 
     def advance(self, seconds):
-        self.wall.advance(seconds)
+        self.bench.clock.advance(seconds)
         self.mono.advance(seconds)
-        due = [entry for entry in self.timers if entry[0] <= self.wall()]
+        while self() >= self.next_round:
+            self.next_round += SHOP_SETTINGS.tick_s
+            self.relay.tick()
+        due = [entry for entry in self.timers if entry[0] <= self()]
         for entry in due:
             self.timers.remove(entry)
             entry[1]()
@@ -572,18 +590,25 @@ class Shop:
     def at(self, seconds_from_now, action):
         """Run `action` once the shared clock has moved on this far, wherever the daemon
         is at that moment (in a sync, or in its job's wait)."""
-        self.timers.append((self.wall() + seconds_from_now, action))
+        self.timers.append((self() + seconds_from_now, action))
 
     # the parts
-    def new_relay(self):
-        return relay_fakes.make_app(self.caller, self.wall,
-                                    spool_dir=str(self.tmp_path / 'spool'))
+    @property
+    def relay(self):
+        """The contract's Relay now answering."""
+        return self.bench.relay
+
+    @property
+    def engine(self):
+        return self.bench.relay.engine
 
     def restart_relay(self):
+        """A deploy: the front server asked to stop, then its replacement started on the
+        same store, clock and sliced files, answering at the same address."""
         self.relay_restarts.append(self())
-        self.app = self.new_relay()
-        self.link.use_app(self.app)
-        self.pages = self.app.test_client()
+        self.relay.stop()
+        self.bench = self.bench.restarted()
+        self.link.use_app(self.relay.daemon_app)
 
     def job_sleep(self, seconds):
         """The job thread sleeps; meanwhile the daemon's tick thread goes on syncing. With
@@ -641,30 +666,44 @@ class Shop:
             self.gate_at[job] = self()
 
     def relay_granted(self, job_id):
-        """Has the relay granted this job's start (as far as this relay process knows)?"""
-        record = self.relay._get(relay_fakes.CODE)
-        job = record.job if record is not None else None
-        return bool(job and job['id'] == job_id and job.get('start_granted_to'))
+        """Has the relay granted this job's start (as far as the relay answering knows)?"""
+        facts = self.engine.facts(job_id)
+        return bool(facts and facts['gate_passed'])
 
-    @property
-    def relay(self):
-        return relay_of(self.app).relay
-
-    # the caller
+    # the page's calls
     def status(self):
-        return self.pages.get('/printer/status', base_url=BASE).get_json()
+        """The printer object, as the page reads it."""
+        return self.relay.printer(ALEX).body['printer']
+
+    def send_answer(self):
+        """A send of a new slice of the sliced file: the relay's answer."""
+        self.sent += 1
+        sliced = sliced_file(f'{self.sent:08x}', name=SLICED_NAME, data=CONTENT,
+                             description='1 instance of sample part')
+        self.bench.files.add(sliced, CONTENT)
+        return self.relay.send(ALEX, sliced)
 
     def send(self):
-        resp = self.pages.post('/printer/jobs', json={'token': 'tok'}, base_url=BASE)
-        assert resp.status_code == 202, resp.get_json()
-        return resp.get_json()['job_id']
+        answer = self.send_answer()
+        assert answer.status == 202, answer.body
+        return answer.body['delivery']['id']
+
+    def cancel(self, job_id):
+        return self.relay.cancel(ALEX, job_id)
+
+    def stop_following(self, job_id):
+        return self.relay.stop_following(ALEX, job_id)
 
     def report(self, job_id):
-        resp = self.pages.get(f'/printer/jobs/{job_id}', base_url=BASE)
-        if resp.status_code == 404:
+        """The delivery job's progress report, as the page asks for it; None for one the
+        relay does not know."""
+        try:
+            answer = self.relay.delivery(ALEX, job_id)
+        except UnknownDelivery:
             return None
-        report = resp.get_json()
+        report = answer.body['progress']
         self.reports.append(report)
+        self.report_relays.append(len(self.relay_restarts))     # which relay answered
         return report
 
     # driving
@@ -693,21 +732,27 @@ class Shop:
             self.tick()
         return until() if until is not None else None
 
+    def offered(self):
+        """Has an offer of the daemon's code reached the relay?"""
+        return any(path == '/printer/daemon/pair' for _method, path in self.link.delivered)
+
     def online(self, seconds=120):
-        self.status()                               # the caller presents the code
-        assert self.drive(seconds, lambda: self.relay.status_for(relay_fakes.CODE)['online']), \
-            'never came online'
-        assert self.status()['online']
-        if self.linked:
-            # Until the printer's whole document arrives, the relay rightly refuses a send.
-            assert self.drive(seconds, lambda: (self.status().get('status') or {}).get(
-                'state') not in (None, 'unrecognised')), 'no whole picture'
+        """The daemon paired as the contract says, and heard: the daemon offers its code, a
+        user types it, the daemon collects its token and syncs a picture the relay
+        understands. (Until the printer's whole document arrives, the printer is not
+        understood and the relay rightly refuses a send.)"""
+        assert self.drive(seconds, self.offered), 'the daemon never offered its code'
+        answer = self.relay.pair(ALEX, CODE)
+        assert answer.status == 201, answer.body
+        assert self.drive(seconds, lambda: self.status()['state'] not in UNHEARD), \
+            ('never came online', self.status())
 
     def observe(self, job_ids):
         """Note each job's state and stage as the relay reports it now (the property
         tests' record of what a caller saw, and when)."""
         for job_id in job_ids:
-            report = self.relay.delivery_report(relay_fakes.CODE, job_id)
+            facts = self.engine.facts(job_id)
+            report = facts['report'] if facts is not None else None
             if report is not None:
                 self.observed.append((self(), job_id, report['state'], report.get('stage'),
                                       (report.get('error') or {}).get('code')))
@@ -723,7 +768,8 @@ class Shop:
         the same process, and fetches the caller's report through the route (recording it
         for assert_truthful) only when that report has changed: the same reports a caller
         polling every second would see, without an HTTP request per second."""
-        seen = self.relay.delivery_report(relay_fakes.CODE, job_id)
+        facts = self.engine.facts(job_id)
+        seen = facts['report'] if facts is not None else None
         if seen is None or seen != self._last_seen.get(job_id):
             self._last_seen[job_id] = seen
             report = self.report(job_id)

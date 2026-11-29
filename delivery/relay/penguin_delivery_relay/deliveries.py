@@ -81,6 +81,12 @@ PRINTER_QUIET_SECONDS = 60
 #: idle with ours still named), for this long, has vanished. Only reports count: an
 #: unreachable printer or a silent daemon never makes a print vanish.
 PRINT_VANISH_SECONDS = 120
+#: A print taken up from its record after a restart, its start command said sent, that this
+#: process has not yet seen under way: the command may have gone a moment before the
+#: restart, and a printer has the daemon's five minutes to show it (START_SETTLE_SECONDS of
+#: run_loop.py), so it vanishes only after this long of reports that do not show it. Once
+#: seen under way, PRINT_VANISH_SECONDS again.
+RESTORED_VANISH_SECONDS = 300
 #: The printer states in which a print of ours is under way or has ended with a report.
 _FOLLOWED = frozenset({'running', 'paused', 'finished', 'error'})
 #: The snapshot state of a printer whose main state the daemon does not know. A followed
@@ -125,6 +131,10 @@ class Delivery:
         self.printer_unreachable = False
         self.printer_unrecognised = False
         self.not_seen_since = None
+        #: How long the printer's reports may not show the print before it has vanished:
+        #: PRINT_VANISH_SECONDS, or RESTORED_VANISH_SECONDS for a print taken up from its
+        #: record after a restart until this process has seen it under way.
+        self.vanish_after_s = PRINT_VANISH_SECONDS
         self.finished_at = None
         self.stale_age = None
         self.cancel_requested = False
@@ -330,13 +340,14 @@ class Delivery:
             # is not under way. Counted only while the printer reports.
             if self.not_seen_since is None:
                 self.not_seen_since = now
-            elif now - self.not_seen_since >= PRINT_VANISH_SECONDS:
+            elif now - self.not_seen_since >= self.vanish_after_s:
                 self.fail(now, errors.report_for_code(
                     'delivery.print_vanished',
                     detail=f"printer reports state {state!r}, file "
                            f"{snapshot.get('job_name') or snapshot.get('file')!r}"))
             return
         self.not_seen_since = None
+        self.vanish_after_s = PRINT_VANISH_SECONDS          # seen: the usual rule from here
         extras = {
             'printer_stage': snapshot.get('stage'),
             'printer_stage_label': snapshot.get('stage_label'),

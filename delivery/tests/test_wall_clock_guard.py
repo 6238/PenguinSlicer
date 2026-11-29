@@ -199,11 +199,10 @@ def test_a_real_clock_default_deep_in_the_daemon_is_caught_and_names_the_test():
 
 
 def test_a_stamp_for_people_is_no_wait(tmp_path):
-    """The two reads of the wall clock that only label something for a person to read:
-    the start note's `written_at` and a token's issue time."""
+    """The read of the wall clock that only labels something for a person to read: the
+    start note's `written_at`."""
     start_record.save(str(tmp_path / 'note.json'), job_id='j1', remote_name='p.gcode.3mf',
                       printer='S', phase='sent')
-    relay_module.issue_token('7K3MQ9XW', 'a-key')
     assert GUARD.take() == []
 
 

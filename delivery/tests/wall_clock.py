@@ -19,7 +19,7 @@ test):
 - `asyncio.sleep` (and `asyncio.tasks.sleep`, the same function under its module's name)
   of more than nothing, called from printer delivery or its tests, is recorded the same way and only yields to the event loop; `asyncio.sleep(0)` is a yield,
   not a wait. (No code of printer delivery uses asyncio today.)
-- Two reads of the wall clock are stamps for people that decide nothing (STAMPS), and are
+- One read of the wall clock is a stamp for people that decides nothing (STAMPS), and is
   left alone.
 - Printer delivery's functions that take a real clock as a default argument
   (`clock=time.monotonic`, `wall=time.time`, `sleep=time.sleep`), bound when their module
@@ -83,10 +83,9 @@ REAL_ASYNCIO_SLEEP = asyncio.sleep
 
 #: The reads of the wall clock that are stamps for people, never compared with any clock
 #: and never deciding anything: (file name, function) of the read. Each is said so where it
-#: is made (the token's issue time, "for logging only"; the note's `written_at`, which
-#: `load` hands back for the log and nothing reads further).
+#: is made (the note's `written_at`, which `load` hands back for the log and nothing reads
+#: further).
 STAMPS = {
-    ('relay.py', 'issue_token'): 'time.time',
     ('start_record.py', 'save'): 'time.time',
 }
 

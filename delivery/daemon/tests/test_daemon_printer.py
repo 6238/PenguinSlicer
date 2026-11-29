@@ -442,6 +442,50 @@ class TestPrinterLink(TempDirTestCase):
                          ('sample_part-j8f3a2c1.gcode.3mf', b'3mf-bytes'))
         self.assertEqual(link._printer.ftp_client.ftps.timeout, pr.UPLOAD_SOCKET_TIMEOUT)
 
+    def test_the_upload_keeps_the_tls_version_of_its_data_connection(self):
+        """The version the printer's FTPS data connection was made under, read as the
+        library opens it, for telemetry's `upload_done`; nothing of the library's FTPS is
+        left changed afterwards."""
+        link = self.link()
+        printer = link.connect()
+        printer.ftp_client.ftps.data_tls_version = 'TLSv1.2'
+        link.upload(self.sliced_file(), 'sample_part-j8f3a2c1.gcode.3mf')
+        self.assertEqual(link.upload_tls_version, 'TLSv1.2')
+        self.assertNotIn('ntransfercmd', vars(printer.ftp_client.ftps))
+        printer.ftp_client.ftps.data_tls_version = None       # a connection with no TLS
+        link.upload(self.sliced_file(), 'sample_part-j8f3a2c1.gcode.3mf')
+        self.assertIsNone(link.upload_tls_version)
+
+    def test_a_version_that_is_not_text_is_kept_as_none(self):
+        link = self.link()
+        printer = link.connect()
+        printer.ftp_client.ftps.data_tls_version = b'TLSv1.2'
+        link.upload(self.sliced_file(), 'sample_part-j8f3a2c1.gcode.3mf')
+        self.assertIsNone(link.upload_tls_version)
+
+    def test_an_ntransfercmd_of_the_objects_own_is_left_as_it_was(self):
+        """An FTPS object that already carries an `ntransfercmd` of its own (wrapped by
+        someone else) is neither wrapped again nor stripped of it after the upload."""
+        link = self.link()
+        printer = link.connect()
+        ftps = printer.ftp_client.ftps
+        own = ftps.ntransfercmd                        # bound, now an attribute of its own
+        ftps.ntransfercmd = own
+        link.upload(self.sliced_file(), 'sample_part-j8f3a2c1.gcode.3mf')
+        self.assertIs(vars(ftps).get('ntransfercmd'), own)
+        self.assertIsNone(link.upload_tls_version)
+
+    def test_an_upload_refused_before_its_data_connection_names_no_tls_version(self):
+        link = self.link()
+        printer = link.connect()
+        printer.ftp_client.ftps.data_tls_version = 'TLSv1.3'
+        link.upload(self.sliced_file(), 'sample_part-j8f3a2c1.gcode.3mf')
+        printer.upload_raises = ConnectionRefusedError('refused')
+        with self.assertRaises(pr.UploadFailed):
+            link.upload(self.sliced_file(), 'sample_part-j8f3a2c1.gcode.3mf')
+        self.assertIsNone(link.upload_tls_version)
+        self.assertNotIn('ntransfercmd', vars(printer.ftp_client.ftps))
+
     def test_a_swallowed_failure_with_nothing_on_the_printer_is_an_upload_failure(self):
         """Known fault 2, fixed: the library's None is no longer passed on as a result."""
         link = self.link()
