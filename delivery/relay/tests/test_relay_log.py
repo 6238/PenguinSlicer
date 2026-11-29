@@ -8,10 +8,12 @@ import builtins
 import io
 import json
 import logging
+import traceback
 
 import pytest
 
 from penguin_delivery_relay import RelaySettings, SecretKeys
+from penguin_delivery_relay.service import MAX_TRACE_CHARS, trace_text
 
 from service_fakes import ALEX, GROUP, SAM, Bench, running, sliced_file
 
@@ -118,6 +120,31 @@ def test_an_exception_on_a_daemon_route_is_logged_with_its_stack_trace(bench, mo
     assert 'KeyError' in line['error']
     assert 'Traceback' in line['trace'] and 'broken' in line['trace']
     assert len(line['trace']) <= 4000
+
+
+def test_a_long_stack_trace_keeps_its_end_the_innermost_frame_and_the_exception():
+    def chained(depth):
+        """An exception caused by a chain of others: the trace prints the causes first,
+        and the exception being handled last."""
+        if depth == 0:
+            raise KeyError('the first cause')
+        try:
+            chained(depth - 1)
+        except Exception as cause:
+            if depth == 40:
+                raise ValueError('the innermost fault') from cause
+            raise RuntimeError(f'cause {depth}') from cause
+
+    try:
+        chained(40)
+    except ValueError:
+        full = traceback.format_exc()
+        kept = trace_text()
+    assert len(full) > MAX_TRACE_CHARS == 4000
+    assert len(kept) == MAX_TRACE_CHARS
+    assert kept.endswith('ValueError: the innermost fault\n')
+    assert kept[1:] == full[-(MAX_TRACE_CHARS - 1):]
+    assert 'the first cause' in full and 'the first cause' not in kept   # the start is cut
 
 
 def test_an_exception_in_the_relays_round_is_logged_with_its_stack_trace():

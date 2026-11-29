@@ -60,6 +60,15 @@ def test_a_printers_access_code_is_found(no_secret_in_a_line, paired):
     assert planted(no_secret_in_a_line, paired, detail='access code 40917253 refused')
 
 
+@pytest.mark.parametrize('field, value', [('access_code', '58203917'),
+                                          ('token', 'a-token-saved-later-0123')])
+def test_a_secret_set_in_a_daemons_settings_after_their_creation_is_found(
+        no_secret_in_a_line, paired, field, value):
+    config = DaemonConfig(backend_url='https://relay.test')
+    setattr(config, field, value)
+    assert planted(no_secret_in_a_line, paired, detail=f'refused {value}')
+
+
 def test_a_line_without_a_secret_is_not_found(no_secret_in_a_line, paired):
     paired.files.add(sliced_file())
     paired.relay.send(ALEX, sliced_file())

@@ -77,6 +77,43 @@ def test_a_new_token_that_cannot_be_saved_is_not_used_and_is_taken_at_the_next_s
     assert relay.token == 'new-token'
 
 
+class PairedAgainMeanwhileRelay(HoldingRelay):
+    """A relay whose one sync, sent with the old pairing's token, is answered with a new
+    token after the user paired the printer again: between the send and the answer, the
+    daemon's token became the new pairing's (which may belong to another group)."""
+
+    def __init__(self):
+        super().__init__(token='old-token')
+
+    def sync_answer(self, snapshot, job_progress=None, *, hold=False):
+        answer = super().sync_answer(snapshot, job_progress, hold=hold)
+        self.token = 'new-pairing-token'
+        answer['token'] = 'renewed-old-token'
+        return answer
+
+
+def test_a_token_the_user_replaced_by_pairing_again_meanwhile_is_kept(tmp_path):
+    relay = PairedAgainMeanwhileRelay()
+    saved = []
+    loop, _clock, logged = make_loop(tmp_path, relay, lambda token, path: saved.append(token))
+    loop.tick()
+    assert saved == []
+    assert relay.token == 'new-pairing-token'
+    assert not any('new token' in line for line in logged)
+
+
+def test_a_settings_file_that_no_longer_parses_leaves_the_old_token_in_use(tmp_path):
+    relay = RenewingRelay()
+
+    def save_token(token, path):
+        raise ValueError('Invalid value (at line 3, column 9)')   # tomllib.TOMLDecodeError
+
+    loop, _clock, logged = make_loop(tmp_path, relay, save_token)
+    loop.tick()
+    assert loop.config.token == 'old-token' and relay.token == 'old-token'
+    assert any('could not save the new token' in line for line in logged)
+
+
 def test_a_token_that_is_not_a_string_is_ignored(tmp_path):
     relay = HoldingRelay(token='old-token')
     relay.answers = [{'token': 17}, {'token': ''}]

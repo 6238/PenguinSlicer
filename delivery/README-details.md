@@ -156,8 +156,11 @@ browser. The **state bucket** is the object store that holds what must outlast a
 of the front server; on one machine a folder stands in for it. The **user key** is the
 signed-in user's Onshape id. A **paired-printer record** is one small document per group
 in the state bucket holding the id of the group's daemon, the printer's name as the daemon
-sent it, who paired it and when, which of the relay's secret keys the daemon's token was
-last issued under, the time of the daemon's last sync written when the daemon goes
+sent it, who paired it and when, which of the relay's secret keys signed the token the
+daemon is known to use (`token_key`: set at the collection, and moved to the current key
+at the daemon's first request with a token under it, not when the token is issued:
+[Replacing the relay's secret key](#replacing-the-relays-secret-key)), the time of the
+daemon's last sync written when the daemon goes
 offline, and, until the daemon has its token, a hash of the pairing code. A **daemon id**
 is a random id a daemon makes for itself when its `pair` command is run, and keeps; it
 names the daemon in its token, in the paired-printer record and in the relay's memory.
@@ -2575,8 +2578,13 @@ and "Replacing a secret" under [Security](../docs/architecture.md#security) in t
 architecture. The relay accepts a token signed with either of its two secret keys,
 `SecretKeys(current, previous)`, the current one tried first (`read_token_and_key`, which
 names the key that verified it). Each paired-printer record notes, in `token_key`, the
-first sixteen hexadecimal digits of the SHA-256 of the key its daemon's token was last
-issued under (`records.key_fingerprint`).
+first sixteen hexadecimal digits of the SHA-256 (`records.key_fingerprint`) of the key
+that signed the token its daemon is known to use: the key of the token collected at
+pairing, moved to the current key when the daemon first uses a token under it (below).
+The contract defines the field as the key the token was "last issued under"; the two
+differ only between the issue of a new token and its first use, and the difference is
+handed to the contract's owner in
+[the batch's record](../docs/orchestration/printer/records/delivery-5-keys-limits-stop-log.md#for-the-other-builders).
 
 - **A token under the previous key** passes the gate of every route with a token, as one
   under the current key does, and each use writes one line `previous_key_used`
@@ -2588,7 +2596,8 @@ issued under (`records.key_fingerprint`).
 - **The daemon saves it first** (`RunLoop._take_new_token`): the new token is written to
   its settings file by `save_token`, then used for every later request, with one line on
   its screen, "the relay's secret key was replaced: saved the new token it gave this
-  daemon". A token it cannot save (an `OSError`) is not used: the daemon goes on with the
+  daemon". A token it cannot save (an `OSError`, or a `ValueError` from a settings file
+  that no longer parses, which `save_token` reads back) is not used: the daemon goes on with the
   old one, which the relay still accepts, says so, and is handed the token again at its
   next sync; so it never runs on a token its next start would not read. Decided under the
   loop's lock: the loop's sync and a held sync may both carry it, and a token the user
@@ -2646,15 +2655,21 @@ renewed; a renewed token verifies across a restart of the front server; a store 
 the move answers the sync and the next sync moves it; an unpairing meanwhile is refused and
 writes nothing; a daemon paired after the replacement collects a token under the current
 key; no line holds either key or either token; the hosted relay hands the new token only
-over HTTPS. In the daemon: the new token is saved and used from then on, saved once; one
-that cannot be saved is not used and is taken at the next sync; a token that is not a
+over HTTPS; a record that names another daemon by the time the move is written is not
+moved. In the daemon: the new token is saved and used from then on, saved once; one
+that cannot be saved is not used and is taken at the next sync; a settings file that no
+longer parses leaves the old token in use; a token the user replaced by pairing again
+between the sync's send and its answer is kept; a token that is not a
 string is ignored; the client hands the answer's token on without switching. Together,
 with the daemon started from its files: a planned replacement renews the token in the
 settings file, moves the record, and after the previous key is removed the daemon still
 syncs and a send is printed, with no pairing again; a daemon restarted after the renewal
 starts with the new token; two replacements in a row leave a daemon that synced between
 them paired; after an emergency replacement the daemon says it must be paired again, and
-unpairing and typing its new code pairs it under the new key.
+unpairing and typing its new code pairs it under the new key; a daemon with the client of
+the previous version goes on with its old token while the previous key is kept, a send is
+printed, it stays listed by `previous_key_daemons`, and once the previous key is removed it
+is refused `repair`.
 
 ### Limits on the rate of requests
 
@@ -2711,14 +2726,19 @@ syncs and of other requests, each lifting after its minute; a daemon's syncs and
 requests are counted apart; a token that does not verify is counted for its address, not a
 daemon's; one address past its offers does not use up the whole relay's; the whole relay
 stops at sixty offers a minute and lifts after it; an address past its ten is refused
-while another passes; the figures are the guide's.
+while another passes; an offer the whole relay refuses is given back to its address, which
+has its ten once the relay's minute lifts; the figures are the guide's.
 
 ### Stopping
 
 Implements "A deploy" under
 [When the daemon, the relay or the printer goes away](README.md#when-the-daemon-the-relay-or-the-printer-goes-away),
 the plan's standing requirement "Deploys", and [Restarts and deploys](../front/README.md#restarts-and-deploys)
-in the front server's guide. The caller calls `stop()` when it is asked to stop
+in the front server's guide. The front server, asked to stop, takes no new requests and
+lets the uploads and downloads in progress finish
+([Restarts and deploys](../front/README.md#restarts-and-deploys)); that half is the front
+server's, and is not exercised by printer delivery's tests. The caller calls `stop()` when
+it is asked to stop
 ([the contract](../contracts/relay-caller.md#start-restart-and-stop)): every held sync is
 answered at once with no delivery job and `stopping` true, every subscription's listener is
 called with `None`, the relay's thread ends, and from then on no sync is held and every
@@ -2743,7 +2763,11 @@ middle of a fetch never fails the delivery job.
 **An installed daemon keeps working.** A change to the relay may add to what it sends a
 daemon and never remove or change what an installed daemon relies on: the sync's answer
 gained `holds`, `stopping` and `token`, each read by a daemon of phase 5 only when present
-and ignored by a daemon as built.
+and ignored by a daemon as built. The deploy tests run every deploy again with
+`tests/previous_daemon.PreviousVersionClient`, a client that reads the sync's answer as the
+daemon made for the previous version (1.0.0) does, its `job` only, and names itself
+`penguincam-printer/1.0.0`; the run loop driving it is this version's, since what the rule
+asks of the relay is that it never removes or changes what an installed daemon reads.
 
 **Daemon versions,** built on the guide's recommendation
 ([Daemon versions](README.md#daemon-versions)): the relay reads the daemon's version from
@@ -2752,13 +2776,16 @@ memory for each daemon, writes it as `daemon_version` on every `daemon_request` 
 (`unknown` when the `User-Agent` names none), and answers it in the printer object's
 `daemon` `{"version", "outdated"}`, `outdated` true below
 `RelaySettings.current_daemon_version` (`1.1.0`) and for `unknown`. A daemon below
-`RelaySettings.oldest_daemon_version` is refused on every route, the offer of a pairing
-code among them, after the limits and the check of HTTPS and before the token:
+`RelaySettings.oldest_daemon_version` is refused on every route with a token and on the
+offer of a pairing code, after the limits and the check of HTTPS and before the token:
 `403 {"error": "outdated", "version", "oldest"}`, with a `daemon_request` line whose `code`
 is `outdated`; a version that cannot be read is never refused, since a proxy may rewrite
 the `User-Agent`; versions are compared as up to four numbers, a missing one counting as
-0. The setting is `None`, refusing nothing; a value that is not a version refuses nothing
-either. A daemon of phase 5 names the refusal on its screen as "outdated: the relay
+0. The fetch of a sliced file (`/printer/download/<delivery>/<download>`) is not refused
+for the version: it carries no token, its address is its whole authority, a daemon refused
+at the sync is handed no delivery job to fetch, and one that holds a delivery job from
+before the setting was raised fetches it rather than failing a print already sent. The
+setting is `None`, refusing nothing; a value that is not a version refuses nothing either. A daemon of phase 5 names the refusal on its screen as "outdated: the relay
 accepts this daemon from version Y on, and this one is X: install the new version of the
 daemon on this computer", backs off and tries again, keeping its token; a daemon as built
 reads it as a plain failure and tries again. Self-updating is left to the design of the
@@ -2777,13 +2804,16 @@ process answering that one request before the new one takes over: each time the 
 started once and runs to its end, the record ends `done` with its moments, no record of the
 group is left unended, the daemon keeps its token, the page told `None` follows the
 delivery job again to `done` with `sliced_file_kept`, its sequences rising within each
-stream, and the printer takes the next send; two deploys in one delivery job; a
+stream, and the printer takes the next send; the same deploys, both ways, with the client
+of the previous version, each as whole, every request of its delivery naming version
+1.0.0; two deploys in one delivery job; a
 replacement that answers nothing for 90 s, at four moments, waited for; a deploy while the
 daemon's computer is off during the print, the daemon following it to its end once back.
 On the daemon: a relay that does not answer the fetch is waited for and counts no attempt;
 one unreachable for ten minutes fails the fetch with `delivery.download_failed`. Versions:
 every daemon line carries the version; by default no daemon is refused; a daemon below the
-oldest version is refused on each route with its line, and changes nothing; one at or above
+oldest version is refused on each route with its line, and changes nothing; its fetch
+of a sliced file is answered; one at or above
 it, or naming none, passes; an oldest version that is not one refuses nothing; the printer
 object names the version and `outdated`; the daemon's client names the refusal on each
 route, another `403` stays a plain failure, and the run loop says to install the new
@@ -2832,9 +2862,10 @@ around every test of every suite (`no_secret_in_a_line`), notes every line the c
 `Relay` hands its caller's `log`, and every secret that passes through printer delivery in
 that test: the secret keys given to `Relay` (as given and in hexadecimal), every token it
 issues, every pairing code offered or typed (normalised, in its display form and in lower
-case), every unguessable part of a download address, and every access code and token a
-daemon's settings hold. At the test's end it fails the test when a line holds any of them;
-a secret shorter than eight characters is not looked for. The examples' group id holds the
+case), every unguessable part of a download address, and every access code, pairing code
+and token a daemon's settings hold, at their creation or set afterwards. At the test's end
+it fails the test when a line holds any of them whole; a secret shorter than eight
+characters is not looked for, and neither is a part of one. The examples' group id holds the
 digits `12345678`, so the tests that pass a daemon's settings through the relay use another
 access code.
 
@@ -2844,12 +2875,14 @@ plain JSON fields without the caller's own; the relay opens no file and writes n
 log of its own; a send's lines carry the user key and the group; every error a user is
 shown is logged with its code, the user key and name and the group, and a refusal about a
 delivery job names it; an exception on a daemon route and in the relay's round is logged
-with its stack trace; a daemon's request lines name the daemon, the group and the version;
+with its stack trace; a long stack trace keeps its last 4,000 characters, the exception
+at its end; a daemon's request lines name the daemon, the group and the version;
 the key lines are plain JSON; a print going on writes one line per sync and no stage line;
 the line that ends a delivery job carries its figures (in `test_relay_service.py`). The
 guard sees every line of a whole delivery, and finds a token, a pairing code in each of
 its forms, a code typed wrong, a download address, a secret key raw and in hexadecimal and
-an access code, each planted on purpose, and nothing in a line without one.
+an access code, and an access code or a token set in a daemon's settings after their
+creation, each planted on purpose, and nothing in a line without one.
 
 ## The interface the relay offers its caller
 

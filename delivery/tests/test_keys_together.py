@@ -10,8 +10,9 @@ import pytest
 from penguin_delivery_daemon import config as cfg
 from penguin_delivery_relay import SecretKeys
 
+from previous_daemon import PreviousVersionClient
 from service_fakes import ALEX, SAM, Bench
-from test_pairing_together import Shop
+from test_pairing_together import BASE, DAEMON, Shop
 from together.transport import InProcessSession
 
 NEW_KEY = b'n' * 32
@@ -55,6 +56,32 @@ def test_a_planned_replacement_renews_the_daemons_token_and_interrupts_nothing(s
     shop.tick(5)
     assert len(shop.printer.started) == 1
     assert shop.lines('pairing code:')[1:] == []  # never asked to pair again
+
+
+def test_a_daemon_made_for_the_previous_version_keeps_working_while_the_previous_key_is_kept(
+        shop):
+    """A daemon that reads the sync's answer as the previous version does never takes the
+    new token: it goes on with its old one, a send is printed, and it stays listed among
+    the daemons still to be given a new token. Once the previous key is removed it must be
+    paired again (the record's "Targets missed")."""
+    old_key = shop.relay_bench.keys.current
+    old_token = shop.loop.relay.token
+    deployed(shop, SecretKeys(current=NEW_KEY, previous=old_key))
+    shop.loop.relay = PreviousVersionClient(BASE, token=old_token, session=shop.session)
+    shop.tick(5)
+    shop.tick(5)
+    assert shop.loop.relay.token == old_token
+    assert cfg.load_config(shop.config_path).token == old_token
+    assert shop.relay_bench.log.events('daemon_request')[-1]['status'] == 200
+    assert [d['daemon'] for d in shop.relay.previous_key_daemons()] == [DAEMON]
+    assert shop.send().status == 202
+    for _ in range(10):
+        shop.tick(5)
+    assert len(shop.printer.started) == 1
+    deployed(shop, SecretKeys(current=NEW_KEY))
+    shop.loop.relay = PreviousVersionClient(BASE, token=old_token, session=shop.session)
+    shop.tick(5)
+    assert shop.relay_bench.log.events('daemon_request')[-1]['status'] == 401
 
 
 def test_a_daemon_restarted_after_the_renewal_starts_with_the_new_token(shop):

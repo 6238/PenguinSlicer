@@ -129,7 +129,9 @@ class RelaySettings:
     #: `outdated` in the printer object.
     current_daemon_version: str = '1.1.0'
     #: The oldest daemon version the relay accepts: a daemon below it is refused on every
-    #: route, `403 {"error": "outdated"}`. None, the default, refuses no daemon (the
+    #: route with a token and on the offer of a pairing code, `403 {"error": "outdated"}`;
+    #: the fetch of a sliced file, whose address is its whole authority, is not refused.
+    #: None, the default, refuses no daemon (the
     #: guide's recommendation, "Daemon versions"); a daemon whose version cannot be read is
     #: never refused.
     oldest_daemon_version: Optional[str] = None

@@ -57,6 +57,18 @@ def test_a_daemon_below_the_oldest_version_is_refused_on_every_route(route):
         route, 403, 'outdated', '1.0.9')
 
 
+def test_the_fetch_of_a_sliced_file_is_not_refused_for_the_daemons_version():
+    """The fetch carries no token and names no daemon: its address is its whole authority.
+    A daemon below the oldest version is never handed a delivery job (its sync is refused),
+    and one that holds a job from before the setting was raised fetches it."""
+    bench = Bench(settings=RelaySettings(dev=True, oldest_daemon_version='1.1.0')).paired()
+    job = bench.collected()
+    download = bench.record(job)['download']
+    answer = bench.client.get(f'/printer/download/{job}/{download}', headers=agent('1.0.9'))
+    assert answer.status_code == 200
+    assert bench.log.events('daemon_request')[-1]['daemon_version'] == '1.0.9'
+
+
 def test_a_refused_daemon_changes_nothing():
     bench = Bench(settings=RelaySettings(dev=True, oldest_daemon_version='1.1.0')).paired()
     bench.clock.advance(100)

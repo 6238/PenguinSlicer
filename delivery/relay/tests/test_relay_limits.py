@@ -203,6 +203,22 @@ def test_an_address_past_its_ten_offers_is_refused_while_another_passes_and_both
     assert offer_from(bench, '203.0.113.7').status_code == 404
 
 
+def test_an_offer_the_whole_relay_refuses_is_given_back_to_its_address():
+    """An address refused by the relay's sixty, not by its own ten, still has its ten once
+    the relay's minute lifts: the relay's refusals are not counted for the address."""
+    bench = Bench()
+    for number in range(6):
+        for _ in range(10):
+            assert offer_from(bench, f'198.51.100.{number}').status_code == 404
+    bench.clock.advance(30)
+    for _ in range(15):
+        assert offer_from(bench, '203.0.113.7').status_code == 429
+    bench.clock.advance(30)                               # the relay's minute lifts
+    for _ in range(10):
+        assert offer_from(bench, '203.0.113.7').status_code == 404
+    assert offer_from(bench, '203.0.113.7').status_code == 429
+
+
 def test_the_figures_are_the_guides():
     settings = RelaySettings()
     assert (settings.status_per_minute, settings.progress_per_minute,

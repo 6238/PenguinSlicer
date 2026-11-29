@@ -772,7 +772,9 @@ class RunLoop:
                 return
             try:
                 self.save_token(token, self.config.path)
-            except OSError as e:
+            except (OSError, ValueError) as e:
+                # ValueError: a settings file that no longer parses (tomllib's
+                # TOMLDecodeError, or bytes that are not UTF-8), read back by save_token.
                 self.log(f"could not save the new token the relay gave this daemon ({e}); "
                          "using the old one, which the relay still accepts, and trying "
                          "again at the next sync")

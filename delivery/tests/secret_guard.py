@@ -5,10 +5,13 @@ the contract's `Relay` hands to the caller's `log` (component `relay` and `daemo
 every secret that passes through printer delivery: the relay's secret keys (as given, and in
 hexadecimal), every token the relay issues, every pairing code the relay is offered or a
 user types (as normalised, in its display form and in lower case), every unguessable part
-of a download address, and every printer access code a daemon's settings hold. At the
-test's end it fails the test when any line holds any of them.
+of a download address, and every printer access code, pairing code and token a daemon's
+settings take, at their creation or set afterwards. At the test's end it fails the test
+when any line holds any of them whole.
 
-A secret shorter than eight characters is not looked for: it would be found by chance."""
+A secret shorter than eight characters is not looked for: it would be found by chance. Nor
+is a part of one: no part has a length that is both safe to show and sure not to be found
+by chance in an id, and no line is built from a cut secret."""
 
 import json
 import threading
@@ -130,13 +133,17 @@ def install(monkeypatch):
 
     monkeypatch.setattr(service, 'normalize_code', normalize_code)
 
-    config_init = daemon_config.DaemonConfig.__init__
+    # Every value a daemon's settings take, at their creation and each time one is set
+    # afterwards (a token saved after a pairing or a renewal, an access code typed later):
+    # the dataclass's own __init__ sets each field through __setattr__ too.
+    config_setattr = daemon_config.DaemonConfig.__setattr__
 
-    def daemon_config_init(self, *args, **kwargs):
-        config_init(self, *args, **kwargs)
-        GUARD.note_secret(getattr(self, 'access_code', None))
-        GUARD.note_code(getattr(self, 'pairing_code', None) or None)
-        GUARD.note_secret(getattr(self, 'token', None) or None)
+    def daemon_config_setattr(self, name, value):
+        config_setattr(self, name, value)
+        if name in ('access_code', 'token'):
+            GUARD.note_secret(value or None)
+        elif name == 'pairing_code':
+            GUARD.note_code(value or None)
 
-    monkeypatch.setattr(daemon_config.DaemonConfig, '__init__', daemon_config_init)
+    monkeypatch.setattr(daemon_config.DaemonConfig, '__setattr__', daemon_config_setattr)
     return GUARD

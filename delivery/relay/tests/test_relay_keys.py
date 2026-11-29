@@ -74,6 +74,17 @@ def test_the_record_moves_to_the_current_key_once_the_daemon_uses_the_new_token(
     assert (moved['daemon'], moved['group']) == (DAEMON, GROUP)
 
 
+def test_a_record_that_names_another_daemon_by_the_write_is_not_moved(bench):
+    """The race the gate cannot see: a request whose daemon passed the gate, the group's
+    record naming another daemon by the time the move is written (paired again meanwhile).
+    The move is the record's daemon's alone."""
+    bench.paired()
+    after = replaced(bench)
+    assert after.relay.key_used(SECOND_DAEMON, GROUP, 'current', 'sync') is None
+    assert after.paired_record()['token_key'] == fingerprint(KEY)
+    assert after.log.events('token_key_moved') == []
+
+
 def test_a_token_under_the_current_key_is_answered_with_no_new_one(bench):
     bench.paired()
     assert 'token' not in bench.sync().get_json()

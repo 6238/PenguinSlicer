@@ -1,9 +1,11 @@
 """Phase 5's item 13 with both halves together: the plan's standing requirement "Deploys".
 The front server is stopped and started again (a deploy) at every moment of a delivery job:
 before each request the daemon makes, from the send to the print's end. After each, the print
-goes on, the daemon made for this version keeps working, nothing is left in an unknown
-state, and the page that followed the delivery job, told `None` at the stop, follows it
-again on the new relay to its end.
+goes on, the daemon keeps working, nothing is left in an unknown state, and the page that
+followed the delivery job, told `None` at the stop, follows it again on the new relay to its
+end. Each deploy is run with the daemon made for this version and again with a client that
+reads the relay as the daemon made for the previous version does
+(previous_daemon.PreviousVersionClient).
 
 The daemon is the real RunLoop and RelayClient, its job's waits ticking the loop as the job
 thread and the loop's thread would interleave (as in link_faults.Shop); the relay is the
@@ -19,6 +21,7 @@ from penguin_delivery_daemon.run_loop import InlineExecutor, RunLoop
 
 import daemon_fakes
 from link_faults import BASE, CountingPrinter, FaultyLink
+from previous_daemon import PREVIOUS_VERSION, PreviousVersionClient
 from service_fakes import ALEX, DAEMON, GROUP, Bench, sliced_file
 
 #: Long enough for any delivery job here to end: the print is two minutes.
@@ -87,8 +90,9 @@ class Page:
 
 
 class DeployShop:
-    def __init__(self, tmp_path):
+    def __init__(self, tmp_path, client=RelayClient):
         self.tmp_path = tmp_path
+        self.client_class = client
         self.bench = Bench()
         self.bench.paired()
         self.mono = daemon_fakes.FakeClock()
@@ -149,7 +153,7 @@ class DeployShop:
         return self.bench.relay
 
     def new_daemon(self):
-        client = RelayClient(BASE, token=self.config.token, session=self.link)
+        client = self.client_class(BASE, token=self.config.token, session=self.link)
 
         def save_token(token, path):
             self.config.token = token
@@ -212,8 +216,9 @@ class DeployShop:
         return self.bench.record(self.page.delivery)['ended'] is not None
 
 
-def one_delivery(tmp_path, deploy_before=None, how='restart', stages=True):
-    shop = DeployShop(tmp_path)
+def one_delivery(tmp_path, deploy_before=None, how='restart', stages=True,
+                 client=RelayClient):
+    shop = DeployShop(tmp_path, client)
     shop.link.deploy_before = deploy_before
     shop.link.how = how
     for _ in range(3):                                     # the daemon syncs idle first
@@ -256,11 +261,11 @@ def check_whole(shop, delivery):
 
 def test_a_delivery_with_no_deploy_is_whole(tmp_path):
     shop, delivery = one_delivery(tmp_path)
+    # The number of requests a delivery makes, from the send to its end, which the next
+    # tests deploy before each of (read before check_whole, whose own sync is not one).
+    assert shop.link.counted == 43, shop.link.counted
     check_whole(shop, delivery)
     assert shop.deploys == []
-    # The number of requests a delivery makes, from the send to its end, which the next
-    # tests deploy before each of.
-    assert 10 <= shop.link.counted <= 80, shop.link.counted
 
 
 @pytest.mark.parametrize('how', ['restart', 'stop_first'])
@@ -281,6 +286,26 @@ def test_a_deploy_before_any_request_of_a_delivery_leaves_it_whole(tmp_path, how
     # The deploys fell at every stage the delivery job passes through.
     assert {'waiting_for_daemon', 'waiting_for_printer', 'downloading', 'uploading',
             'starting', 'printing'} <= stages, stages
+
+
+@pytest.mark.parametrize('how', ['restart', 'stop_first'])
+def test_a_daemon_made_for_the_previous_version_keeps_working_through_a_deploy(
+        tmp_path, how, subtests):
+    """The same deploys, before each request of a delivery job, with a daemon that reads the
+    sync's answer as the previous version does: `job` only, never `holds`, `stopping` or
+    `token` (previous_daemon.PreviousVersionClient)."""
+    clean, delivery = one_delivery(tmp_path / 'clean', client=PreviousVersionClient)
+    moments = clean.link.counted        # before check_whole, whose own sync is not one
+    check_whole(clean, delivery)
+    # Every request of the delivery came from it (the bench's own pairing sync is 1.1.0's).
+    agents = [line['daemon_version'] for line in clean.bench.log.events('daemon_request')]
+    assert agents[-moments:] == [PREVIOUS_VERSION] * moments
+    for number in range(moments):
+        with subtests.test(deploy_before=number, how=how):
+            shop, delivery = one_delivery(tmp_path / f'{how}-{number}', number, how,
+                                          client=PreviousVersionClient)
+            assert len(shop.deploys) == 1
+            check_whole(shop, delivery)
 
 
 def test_two_deploys_in_one_delivery_leave_it_whole(tmp_path):

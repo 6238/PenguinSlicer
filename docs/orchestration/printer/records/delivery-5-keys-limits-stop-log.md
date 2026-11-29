@@ -33,8 +33,10 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
 `daemon/tests/test_daemon_versions.py`, `tests/test_keys_together.py`,
 `tests/test_deploys_together.py` and `tests/test_secret_guard.py`, with two tests added to
 `daemon/tests/test_daemon_job_flow.py`, and the guard `tests/secret_guard.py` installed by
-`delivery/conftest.py` around every test. The fast suite went from 1,563 tests to 1,664
-(and 266 subtests, from 180).
+`delivery/conftest.py` around every test, and the client of the previous version
+`tests/previous_daemon.py`. The fast suite went from 1,563 tests to 1,664 (and 266
+subtests, from 180) as first pushed, and to 1,675 tests (338 subtests as pytest-subtests
+counts them in a full run) after the fixes of the review.
 
 ## Decisions made
 
@@ -43,8 +45,9 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
    with a new one, which the daemon saves", and are silent on which answer carries it.
    Chosen: the sync's, since every daemon syncs (at least once a held wait), and an answer
    of the ack, the start gate or the ping that changed shape would risk an installed
-   daemon's reading of it; a daemon as built ignores the extra field. To overrule: add it
-   to the other answers in `daemon_app.py`.
+   daemon's reading of it; a daemon as built ignores the extra field (tested with the
+   client of the previous version, decision 22). To overrule: add it to the other answers
+   in `daemon_app.py`.
 
 2. **The record's `token_key` moves when the daemon first uses the new token, not when the
    relay issues it.** The documents say the record "notes which key its daemon's token was
@@ -53,11 +56,16 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
    owner remove the previous key while a daemon that was handed a token and failed to save
    it still depends on it. Chosen: a request verified under the current key moves the
    record (`token_key_moved`), so the record shows the key of the token the daemon really
-   uses. To overrule: write the move in `key_used` at the issue.
+   uses. This departs from the contract's wording of the field, "last issued under"
+   ([the relay and its caller](../../../../contracts/relay-caller.md)), between a token's
+   issue and its first use; the departure is handed to the contract's owner under "For
+   the other builders", and the details file and the guide now state the field's meaning
+   as built. To overrule: write the move in `key_used` at the issue.
 
 3. **The daemon uses the new token only once it is saved.** The documents say "which the
    daemon saves" and are silent on a save that fails. Chosen: an `OSError` from
-   `save_token` leaves the old token in use, says so on the screen, and the relay hands the
+   `save_token`, or a `ValueError` (a settings file that no longer parses, which
+   `save_token` reads back through `load_config`; added at review), leaves the old token in use, says so on the screen, and the relay hands the
    token again at the next sync; a daemon never runs on a token that its next start would
    not read. To overrule: `RunLoop._take_new_token`.
 
@@ -98,7 +106,8 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
 9. **The deploy test deploys before each request the daemon makes, from the send to the
    print's end, in two ways.** The task asks for a stop and a restart "at every stage of a
    delivery job". Chosen: rather than a hand-picked moment per stage, a clean run counts the
-   daemon's requests (43, with a printer off for 20 s when the job arrives and a fetch and
+   daemon's requests (43, now asserted exactly in `test_a_delivery_with_no_deploy_is_whole`
+   before `check_whole`, whose own sync after the end is not a moment of the delivery, with a printer off for 20 s when the job arrives and a fetch and
    an upload of three seconds each, so that every stage lasts long enough to be met), and
    the test deploys before each of them: once with the new process answering that request,
    once with the stopping process answering it and the new one the next. The test asserts
@@ -133,7 +142,8 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
     mid-way, counts toward the three. To overrule: `_download` in `run_loop.py`.
 
 13. **`RelaySettings.oldest_daemon_version` (`None`) refuses a daemon below it with `403
-    {"error": "outdated", "version", "oldest"}` on every route, the offer included.** The
+    {"error": "outdated", "version", "oldest"}` on every route with a token and on the
+    offer; the fetch of a sliced file is not refused (decision 23).** The
     details proposed the field; the answer's shape, where the check sits and how versions
     compare were the builder's. Chosen: after the limits and the HTTPS check, before the
     token, so that a refused daemon changes nothing (it is not even heard); versions
@@ -142,7 +152,10 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
     version refuses nothing. A daemon of phase 5 raises `Outdated`, says "outdated: the relay
     accepts this daemon from version Y on, and this one is X: install the new version of
     the daemon on this computer" and backs off, keeping its token; a daemon as built reads
-    a plain `403` and backs off. To overrule: `outdated_refused` in `daemon_app.py`.
+    a plain `403` and backs off (its client's `_check` raises a plain `RelayError` for a
+    `403` it does not know; not run end to end with the previous version's client, whose
+    run loop is not reproduced: decision 22). To overrule: `outdated_refused` in
+    `daemon_app.py`.
 
 14. **Every `daemon_request` line carries `daemon_version`.** The details said the version
     is written "on the daemon's log lines", without a name. Chosen: `daemon_version`, the
@@ -193,6 +206,50 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
     `delivery.printer_busy` first, as the contract orders them; the test was changed, not
     the code.
 
+Decisions made while fixing the review of pull request #70:
+
+22. **"A daemon made for the previous version" is tested with a client that reads the
+    relay as the previous version does.** The plan's "Deploys" asks that such a daemon keep
+    working; the documents do not say how to test it, and the previous version's code is
+    not kept as a package to run. Chosen: `tests/previous_daemon.PreviousVersionClient`,
+    the client of this branch with its sync reading only `job` (so `holds`, `stopping` and
+    `token` never reach the run loop, which then neither holds, nor waits at a stop, nor
+    renews) and naming itself `penguincam-printer/1.0.0`. Every deploy of
+    `test_deploys_together.py` is run again with it, both ways (86 subtests, all whole), and
+    `test_keys_together.py` runs it through a planned replacement: old token kept, a send
+    printed, listed by `previous_key_daemons`, refused `repair` once the previous key is
+    removed. The run loop driving it is this version's: the requirement on the relay is that
+    it never removes or changes what an installed daemon reads, which a client dropping the
+    new fields tests; how the previous run loop itself behaved at a deploy (for instance the
+    fetch's three attempts before decision 12) is not reproduced. To overrule: vendor the
+    released daemon's code as a test fixture and drive it instead.
+
+23. **The fetch of a sliced file is not refused for the daemon's version.** The review found
+    the documents saying "every route" while the fetch had no check. Chosen: keep the code
+    and correct the documents. The fetch carries no token and names no daemon; its address
+    is its whole authority. A daemon below the oldest version is refused at its sync and so
+    is handed no delivery job; one that already holds a delivery job when the setting is
+    raised fetches its file instead of failing a print already sent with
+    `delivery.download_failed` (its start gate is still refused). A test now holds it
+    (`test_the_fetch_of_a_sliced_file_is_not_refused_for_the_daemons_version`). To
+    overrule: call `outdated_refused('download')` at the top of `fetch` in `daemon_app.py`,
+    and decide what the daemon does with a refused fetch.
+
+24. **The secret guard notes a daemon's settings each time a field is set**, not only at
+    their creation (review, minor 4): `DaemonConfig.__setattr__` is wrapped, which the
+    dataclass's own `__init__` goes through too. It does not look for a part of a secret:
+    no part has a length both safe to show and sure not to be found by chance in an id, and
+    no line of the relay is built from a cut secret. To overrule: `tests/secret_guard.py`.
+
+25. **The review's finding that the clean run counts 44 requests, not 43, is declined.**
+    The reviewer read `shop.link.counted` in `test_a_delivery_with_no_deploy_is_whole`
+    after `check_whole`, which advances the clock and ticks the loop once more to see the
+    printer free for the next send: that sync after the delivery's end is the 44th. The
+    deploy test reads `clean.link.counted` without `check_whole` and deploys before each of
+    43 requests (43 subtests each way). The test now asserts `== 43` before `check_whole`,
+    so the documents' figure is held by a test. Every other finding of the review was
+    fixed.
+
 ## For the other builders
 
 - **The front server's command that lists the daemons still to be given a new token** is
@@ -210,6 +267,17 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
   on passing the defaults with `dev`.
 - **The daemon's sync answer may carry `token`.** Printer delivery's own route; nothing of
   the front server reads it.
+- **The contract's `token_key` and `previous_key_daemons()` mean the key of the token the
+  daemon uses, not the key it was last issued under** (decision 2).
+  [The relay and its caller](../../../../contracts/relay-caller.md) defines the
+  paired-printer record's `token_key` as the key the token was "last issued under", and
+  `previous_key_daemons()` as the daemons "whose token was last issued under the previous
+  secret key". As built, the record moves only when the daemon first sends a request with
+  a token under the current key, so a daemon handed a new token that it has not yet used
+  (or failed to save) is still listed. The field's name and shape are unchanged. Whoever
+  owns the contract should change the two sentences to "the key that signed the token the
+  daemon last used", or rule that the move happens at the issue (then `key_used` writes it
+  there).
 - **The architecture's "Replacing a secret"** says the procedure is written in the
   repository; for the relay's key it is now in printer delivery's details. Whoever owns the
   architecture may link to it, or move it there.
@@ -252,6 +320,14 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
 7. **A daemon as built, on the previous key, is never renewed:** it ignores `token`, so the
    record keeps the previous key and `previous_key_daemons` lists it for the whole week;
    after the key's removal it must be paired again. Only daemons of this version renew.
+   (Now tested in `test_keys_together.py` with the client of the previous version.)
+8. **"A daemon made for the previous version keeps working" is tested on its protocol, not
+   on its whole code** (decision 22): the client drops what phase 5 added to the sync's
+   answer, but the run loop is this version's, so a behaviour of the previous run loop
+   that this branch changed (the fetch that waited only about thirteen seconds for a relay
+   that did not answer, before decision 12) is not run against a deploy. A previous daemon
+   whose fetch meets a deploy lasting more than about thirteen seconds may still fail the
+   delivery job `delivery.download_failed`.
 
 ## Not done
 

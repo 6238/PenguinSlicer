@@ -72,8 +72,10 @@ def make_daemon_app(relay):
     oldest = padded(settings.oldest_daemon_version)
 
     def outdated_refused(route, **fields):
-        """A daemon below `oldest_daemon_version` is refused on every route; one whose
-        version cannot be read is not (a proxy may rewrite the User-Agent)."""
+        """A daemon below `oldest_daemon_version` is refused on every route with a token
+        and on the offer; one whose version cannot be read is not (a proxy may rewrite the
+        User-Agent). The fetch is not checked: its address is its whole authority, and a
+        daemon refused at the sync is handed no delivery job to fetch."""
         own = padded(version())
         if oldest is None or own is None or own >= oldest:
             return None

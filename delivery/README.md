@@ -785,7 +785,10 @@ stopping front server answering one more request before its replacement takes ov
 with a replacement that answers nothing for a minute and a half. Each time the print is
 started once and runs to its end, the delivery job ends as done with every moment in its
 record, and a page that was following it is told to reconnect and follows it again to its
-end. The older relay, kept for trying printer delivery on one machine, does nothing when
+end. The same deploys are run again with a daemon that reads the relay's answers as the
+daemon made for the previous version does, ignoring everything phase 5 added to them,
+with the same result; that daemon also goes on working through a replacement of the
+relay's secret key for as long as the previous key is kept. The older relay, kept for trying printer delivery on one machine, does nothing when
 asked to stop.
 
 **Stopping the daemon** on purpose ends its waits at once. A delivery job it was taking
@@ -954,8 +957,10 @@ and are back within seconds of a restart from the daemon's next sync.
 
 **The paired-printer record**, one for each group, holds the id of the group's daemon,
 the printer's name as the daemon sent it, who paired it and when, which of the relay's
-secret keys the daemon's token was last issued under (there are two, the current one and
-the previous one: [Replacing the relay's secret key](#replacing-the-relays-secret-key)),
+secret keys signed the token the daemon is known to use (there are two, the current one
+and the previous one: [Replacing the relay's secret key](#replacing-the-relays-secret-key);
+a daemon handed a new token is counted as using it only once it has sent a request with
+it),
 the time of the daemon's last sync, written once when the daemon goes offline, and, from
 the moment a user types the pairing code until the daemon collects its token, a hash of
 that code. It is kept until the group unpairs.
@@ -1282,7 +1287,7 @@ ran, and how it ended.
 Built on the relay that the front server is to run. The relay opens no file and prints
 nothing: every line goes to the front server, as names and values that the front server
 writes as one line each, with the time. Every error a user is shown is written with its
-code, the user's id and name, the group and the delivery job; every unexpected fault
+code, the user key and the user's name, the group and the delivery job; every unexpected fault
 inside the relay with where in the code it happened; every daemon's request with the
 daemon, its group and the daemon's version; every line about a send with the user and the
 group. No line holds a pairing code, a token, the address a daemon fetches a file from, a
@@ -1791,7 +1796,9 @@ executable.
 What is built meanwhile is that recommendation: the relay writes each daemon's version on
 the lines of its requests and gives it, with whether it is older than the current one
 (1.1.0), in the printer details. The refusal is a setting, empty, which refuses no daemon;
-set to a version, it refuses every request of a daemon below it, and a daemon of phase 5
+set to a version, it refuses every request of a daemon below it but the fetch of a file
+already sent to it (that address is its own authority, and a daemon refused at its next
+request is sent nothing more), and a daemon of phase 5
 says on its screen to install the new version and keeps trying, so that it goes on the
 moment the setting is lowered or the new version is installed. A daemon whose version
 cannot be read is never refused.
