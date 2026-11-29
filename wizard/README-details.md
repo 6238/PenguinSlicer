@@ -4224,8 +4224,8 @@ its tests and, where it draws something, its pictures beside the mockup's at eac
    the delivery job through every stage (the share sent on both while the file uploads) to the
    last-print note; a send refused because another user's plate got there first, with the busy
    card after it; Cancel sending in time and too late; a refresh, a restart of the front server
-   and the daemon switched off during a print (the print gone quiet, Stop following); and
-   unpairing. `together/tests_orca/test_real_orca_printer.py` makes the walk with the real Orca.
+   and the daemon switched off during a print (the print gone quiet, Stop following); a print
+   the printer reports failed, with its Details folded on the card; and unpairing. `together/tests_orca/test_real_orca_printer.py` makes the walk with the real Orca.
    What the joining found is [the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md).
 
 **What waits for the real printer.** Items 1 to 9 are built and joined against the simulated

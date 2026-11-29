@@ -185,18 +185,24 @@ Each is told in full in [the seam's record](../seam-wizard-front-printer.md#mism
   after a details box closes by Escape the icon keeps a focus ring in the picture, and the Send
   button its focused colour. The Parts, Settings, Layout and Preview steps differ from the
   mockup's pictures only in their parts, figures and the configuration's name.
-- **The joined suite's time:** before, 54 tests in 960 s; after, see "For the owner to look at"
-  (the HTTP printer file alone went from 883 s, the batch before's figure, to 460 s).
+- **The joined suite's time** is not the "about fourteen minutes" the task feared, but neither is
+  it short: before, 54 tests in 960 s (16 min 0 s); after, `make -C together test` on Sun
+  2026-11-29 00:05 to 00:18 Pacific, seed 3710809308, **62 passed in 785 s (13 min 5 s)**, with
+  the eight new browser tests in it and some of the fast suites running beside it for part of
+  the time; the ninth browser test (a failed print, 22 s) was added after and run alone. The
+  HTTP printer file alone went from 883 s (the batch before's figure) to 460 s; its slowest
+  tests (60 to 75 s) wait for the daemon's other real timers, not for pairing.
 
 ## Not done
 
 - **The Offline icon after two minutes of a switched-off daemon, `delivery.daemon_silent` and
   `delivery.no_printer_status`** across the real processes: each needs the relay's real 120 s or
   a daemon that never sends a status (decision 13).
-- **A failed print with Details at another width than the walk's,** and **the share sent rising on
-  the icon in the look's pictures:** the look's walk ran with the real Orca's small file, which
-  the kernel's buffers take whole, so its pictures show "Sending 100%"; the joined test with the
-  padded file holds the rising share.
+- **A failed print in the look's pictures,** and **the share sent rising on the icon there:** the
+  look walks the whole print to its end with the real Orca's small file, which the kernel's
+  buffers take whole, so its pictures show "100%" and "Sending 100%"; the joined tests hold the
+  rising share (with a padded file) and the failed card's Details (the scenario
+  `error_mid_print`), without pictures.
 - **The H2S:** everything here is against the simulated printer; phase 5 is not done.
 
 ## For the owner to look at

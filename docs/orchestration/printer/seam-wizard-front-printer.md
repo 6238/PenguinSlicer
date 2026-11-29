@@ -89,9 +89,11 @@ Six mismatches were found:
   printer's own error code as a person reads it and where to look
   ([printer-delivery-failed.json](../../../contracts/examples/wizard-front/printer-delivery-failed.json));
   the print card folds it under Details as text. What to check is not known to printer
-  delivery and is not said. No joined test produces a failed print: the simulated printer's
-  scenario `error_mid_print` would, and it is held in the relay's and the wizard's own suites
-  (Not done in the record).
+  delivery and is not said. Joined: the simulated printer's scenario `error_mid_print` fails
+  the print on 0x07008011, and the card reads "The print failed partway through: the filament
+  ran out." with "The printer reported error 0700 8011. The printer's screen shows the fault
+  and its own help for it." under Details, Send back for the same plate
+  (`test_a_print_the_printer_reports_failed_shows_its_details_folded_and_send_comes_back`).
 
 ### 4. The print card's share counted the fetch
 

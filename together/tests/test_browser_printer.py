@@ -6,7 +6,7 @@ printer, each started by its own start command on ports the system chooses, with
 The walk a user takes, from a wizard with no printer paired to the last-print note, and the
 common cases around it: a send refused because the printer has become busy, Cancel sending in
 time and too late, a refresh during a print, the front server restarted during a print, the
-daemon switched off during a print, and unpairing. A test acts as a user does (the icon and its
+daemon switched off during a print, a print the printer reports failed, and unpairing. A test acts as a user does (the icon and its
 printer details, the pairing form, Send, the print card's buttons) and reads the wizard's state
 only to know when something has settled.
 

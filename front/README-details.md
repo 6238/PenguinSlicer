@@ -3081,7 +3081,9 @@ refused because a second user's plate got there first, the refusal's sentence in
 and the busy card after it; Cancel sending in time, and too late (the page's stream held, as on
 a slow network, while the print starts); a refresh during a print, back to its print card; the
 front server restarted during a print, the stream back and the print on to its end; the daemon
-switched off during a print, gone quiet after the relay's 40 s, Stop following; and unpairing.
+switched off during a print, gone quiet after the relay's 40 s, Stop following; a print the
+printer reports failed (the scenario `error_mid_print`), with its Details folded on the card and
+Send back; and unpairing.
 With the real Orca, `tests_orca/test_real_orca_printer.py` in `make -C together test-orca`. What
 the joining found is in [the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md).
 
