@@ -74,7 +74,8 @@ Sat 11-28 09:55 PT:
 | [owner-review-guide](records/owner-review-guide.md) | The guide for the owner's review |
 
 The printer work the owner directed on Sat 11-28, the plan's phase 5 built against the
-simulated printer, keeps its records here too, its batches named "printer-N":
+simulated printer, keeps its first record here; every later record of it, with its index,
+is in [the printer work's folder](../printer/README.md):
 
 | Record | What the batch built |
 |---|---|
