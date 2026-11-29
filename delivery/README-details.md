@@ -1790,7 +1790,7 @@ sixty a minute for the whole relay and ten a minute for the address it came from
 Every refused offer is `404 {"error": "not paired"}`. Six addresses offering without
 pause, or thirty unpaired daemons at their own thirty seconds, use up the whole relay's
 sixty: pairing then waits until the minute has passed, for everybody. That is accepted in
-phase 5 ([The rate limits of phase 5](README.md#the-rate-limits-of-phase-5)).
+phase 5 ([The rate limits](README.md#the-rate-limits)).
 
 A settings file written by a daemon of an earlier version holds a lasting `pairing_code`
 and no daemon id. `load_config` reads that code into `DaemonConfig.pairing_code`, in memory;
