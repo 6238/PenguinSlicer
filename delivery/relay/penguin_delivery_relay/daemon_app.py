@@ -30,7 +30,7 @@ from .contract import SlicedFileGone, StoreUnavailable
 from .errors import MAX_DETAIL_CHARS, error_report, exception_text, reason_text, report_for_code
 from .limits import Limit
 from .relay import bounded_snapshot
-from .service import parse_version, version_from_agent
+from .service import parse_version, trace_text, version_from_agent
 
 #: The largest request body the relay reads (as built).
 MAX_REQUEST_BYTES = 64 * 1024
@@ -162,7 +162,7 @@ def make_daemon_app(relay):
             return jsonify({'error': error.name.lower()}), error.code
         text = f'The printer service failed: {exception_text(error)}'
         relay.log('daemon_request_failed', path=request.path,
-                  error=exception_text(error))
+                  error=exception_text(error), trace=trace_text())
         return jsonify({'error': text, 'error_report': error_report(text)}), 500
 
     @app.route('/printer/daemon/pair', methods=['POST'])

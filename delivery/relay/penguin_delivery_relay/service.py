@@ -26,6 +26,7 @@ import hmac
 import re
 import secrets
 import threading
+import traceback
 import unicodedata
 from dataclasses import dataclass, field
 from typing import Optional
@@ -74,6 +75,17 @@ HEATING_STAGES = frozenset({'heating_bed', 'heating_nozzle'})
 FREE_STATES = frozenset({'idle', 'finished'})
 #: The ways a delivery job ended, as `last_print.ended` and a record's `ended` say.
 ENDINGS = frozenset({'done', 'failed', 'cancelled', 'stopped_following', 'given_up'})
+
+
+#: The most characters of a stack trace a line carries: its innermost frames are kept.
+MAX_TRACE_CHARS = 4000
+
+
+def trace_text():
+    """The stack trace of the exception being handled, cut to its last MAX_TRACE_CHARS
+    characters (the innermost frames and the exception itself)."""
+    text = traceback.format_exc()
+    return text if len(text) <= MAX_TRACE_CHARS else '…' + text[-(MAX_TRACE_CHARS - 1):]
 
 
 def daemon_key(value):
@@ -338,7 +350,8 @@ class Relay:
             try:
                 self.tick()
             except Exception as error:      # the thread must outlive any one round
-                self.log('tick_failed', error=errors.exception_text(error))
+                self.log('tick_failed', error=errors.exception_text(error),
+                         trace=trace_text())
 
     #: How long `stop` waits for the relay's thread to end before it says it did not.
     STOP_CEILING_S = 10.0
@@ -883,7 +896,7 @@ class Relay:
                   'remedy': wait_sentence(retry), 'retryable': True,
                   'detail': f'{detail}; retry after {retry} s'}
         self.log(call, status=429, code='delivery.rate_limited', group=asker.group,
-                 user_key=asker.user_key)
+                 user_key=asker.user_key, user_name=asker.user_name)
         return Answer(429, report, {'Retry-After': str(retry)})
 
     def _status_limited(self, call, asker):
@@ -905,8 +918,10 @@ class Relay:
                              'minute, the limit')
 
     def _refused(self, call, asker, status, report, **fields):
+        """Every error a user is shown is logged with its code, the user key and name, the
+        group and the delivery job when there is one."""
         self.log(call, status=status, code=report['code'], group=asker.group,
-                 user_key=asker.user_key, **fields)
+                 user_key=asker.user_key, user_name=asker.user_name, **fields)
         return Answer(status, report)
 
     def _own(self, asker, delivery_id):

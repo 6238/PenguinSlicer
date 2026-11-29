@@ -101,6 +101,22 @@ def no_wall_clock(wall_clock_guard, request):
 
 
 @pytest.fixture(autouse=True)
+def no_secret_in_a_line(monkeypatch):
+    """Fails the test when a line the relay handed its caller's log holds a secret the test
+    passed through printer delivery: a secret key, a token, a pairing code, a download
+    address or a printer's access code (tests/secret_guard.py)."""
+    import secret_guard
+
+    guard = secret_guard.install(monkeypatch)
+    yield guard
+    hits = guard.found()
+    if hits:
+        secret, line = hits[0]
+        pytest.fail(f'{len(hits)} line(s) handed to the log hold a secret; the first, '
+                    f'{line!r:.300}, holds {secret[:4]}...', pytrace=False)
+
+
+@pytest.fixture(autouse=True)
 def bounded_sleeps(monkeypatch):
     from penguin_delivery_daemon import __main__ as daemon_main
     from penguin_delivery_daemon import config, run_loop
