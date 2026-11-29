@@ -1,11 +1,20 @@
 """The built page loads in Chromium under the contract's content security policy, runs its
 code, and reads the version the front server filled in."""
 import json
+import urllib.parse
+
+
+def phase_2_printer(message):
+    """The browser's own line for the 404 front.no_such_request that a front server of phase 2
+    answers to the page's one ask for the printer's status (conftest.py's Wizard leaves it out
+    alike): the answer that hides the icon, not a problem of the page."""
+    url = (message.location or {}).get("url", "")
+    return urllib.parse.urlsplit(url).path == "/api/printer"
 
 
 def open_page(page, front_server):
     problems = []
-    page.on("console", lambda message: problems.append(message.text) if message.type == "error" else None)
+    page.on("console", lambda message: problems.append(message.text) if message.type == "error" and not phase_2_printer(message) else None)
     page.on("pageerror", lambda error: problems.append(str(error)))
     page.goto(front_server.url)
     page.wait_for_selector('html[data-started="true"]', state="attached")   # an event, bounded by Playwright's timeout
@@ -13,7 +22,13 @@ def open_page(page, front_server):
 
 
 def test_the_page_runs_its_code_with_no_error_under_the_content_security_policy(page, front_server):
-    assert open_page(page, front_server) == []
+    problems = open_page(page, front_server)
+    # Opened, and the printer's status answered: the whole opening has run under the policy. (Found
+    # flaky: the check ended at data-started, before or after the answer to the page's one ask for
+    # the printer's status, as the machine's load had it.)
+    page.wait_for_selector('html[data-opened="true"]', state="attached")
+    page.wait_for_selector("#pstat", state="hidden")
+    assert problems == []
 
 
 def test_an_inline_script_would_be_seen_as_a_problem(page, front_server):
