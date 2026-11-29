@@ -21,8 +21,9 @@ one session at the H2S, with the daemon saving every status document, gives the 
 printer real sequences and measures what the rule after a start command depends on. What it
 must settle is the checklist [Before trusting it at the H2S](../../delivery/README-details.md#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm)
 in printer delivery's details, and the list [What only the session at the H2S can settle](../../delivery/README.md#what-only-the-session-at-the-h2s-can-settle)
-in printer delivery's guide. Every line of both is a step below; [The sheet](#the-sheet) at the
-end lists them again with a space for the answer.
+in printer delivery's guide. Every line of both is a step below, though a few can be answered
+only in part (the end of [The sheet](#the-sheet) names them); the sheet lists them again with a
+space for the answer.
 
 ## Contents
 
@@ -110,8 +111,13 @@ flowchart TB
         b_daemon["daemon on Windows"] --> b_tunnel["SSH tunnel"]
         b_tunnel --> b_front["front server<br/>on 127.0.0.1 of the Mac"]
     end
+    subgraph C["Setup C: on the network"]
+        c_daemon["daemon"] --> c_front["front server<br/>on the network address"]
+        c_anyone["anyone on that network"] --> c_front
+    end
     a_daemon --> printer["the H2S"]
     b_daemon --> printer
+    c_daemon --> printer
 ```
 
 **Setup A: everything on the daemon's computer (recommended).** A Mac with Apple silicon or a
@@ -202,6 +208,13 @@ py -m penguin_delivery_daemon --help
 
 (From the older archive, type `penguincam-printer-daemon` for `penguinslicer-daemon` in the
 first two lines.)
+
+Then, by either route, make the session's own folder on the Windows computer, which every
+Windows command of this walk names:
+
+```
+mkdir C:\h2s-session
+```
 
 The last command of either route lists the four commands `pair`, `run`, `status` and `record`.
 *Route 2 was tried on Linux, with `python` for `py` and a slash for the backslash, into a new
@@ -305,8 +318,13 @@ pairing page.
 
 ## Part 3: the daemon's computer meets the printer
 
-Every command in this part is typed on the daemon's computer. On Windows, type `py` where the
-walk says `uv run --directory delivery python`.
+Every command in this part is typed on the daemon's computer. Each daemon command is given
+twice: first for a Mac or Linux computer, typed in the repository's folder, then for Windows,
+typed in PowerShell. The two differ in more than their first words: every command for a Mac or
+Linux computer names the daemon's folder `/var/tmp/h2s-session/daemon`, and every command for
+Windows names `C:\h2s-session\daemon`. Type each one as written. A daemon command given another
+folder, or none, finds no settings there: the status command then says "No config file at"
+that folder and the record command "No usable config file at" it, each with "run pair first".
 
 ### 3.1 Pair the daemon with the printer
 
@@ -325,12 +343,12 @@ For Setup B on the Windows computer, after opening the tunnel of [step 5.1](#51-
 computer's own 127.0.0.1):
 
 ```
-py -m penguin_delivery_daemon pair --backend http://127.0.0.1:8600 --dev
+py -m penguin_delivery_daemon pair --home C:\h2s-session\daemon --backend http://127.0.0.1:8600 --dev
 ```
 
 `--dev` allows a front server reached over plain HTTP; it is right here because the address
-is the computer's own. Without `--home`, the daemon keeps its files in
-`%LOCALAPPDATA%\PenguinDelivery` on Windows and `~/.penguin-delivery` elsewhere.
+is the computer's own. `--home` names the folder where the daemon keeps its settings, and
+every later daemon command of the walk names the same folder.
 
 **What should appear.** For five seconds the daemon listens for printers announcing
 themselves on the network. If it hears the H2S it lists it with a number, its model and the
@@ -362,6 +380,12 @@ Developer Mode switched off and once with it on, and write down which, if either
 uv run --directory delivery python -m penguin_delivery_daemon status --home /var/tmp/h2s-session/daemon
 ```
 
+On Windows:
+
+```
+py -m penguin_delivery_daemon status --home C:\h2s-session\daemon
+```
+
 **What should appear:** the daemon's version, PenguinSlicer's address as given to pair, the
 printer's address, serial and name, the daemon's id, the pairing code it shows, whether it has
 a token (not yet), then "printer: answering, state idle" (or the state the printer is in), and
@@ -375,23 +399,35 @@ answers and shows the printer online. It never shows the access code.
 ### 3.3 The printer's file side, by hand: secure connection, listing, removal
 
 *Partly tried: the commands ran against the simulated printer, whose secure connection is set
-by its scenario.*
+by its scenario, with the access code read by `read -s` as below.*
 
 The daemon uploads over FTP with TLS on port 990 and judges an upload by the size the
 printer lists for the file afterwards. These three commands, with `curl` (built into macOS,
 Linux and Windows 10 and later), look at the same things by hand, from a Mac or Linux computer
-on the printer's network. Replace `ACCESS` with the access code and `ADDRESS` with the
-printer's address. Each is safe: the first two only read, the third removes a file that does
-not exist.
+on the printer's network. Replace `ADDRESS` with the printer's address. Each is safe: the
+first two only read, the third removes a file that does not exist.
+
+The access code is not typed into the commands themselves, where it would stay in the
+terminal's history. First type this line, press Enter, then type the access code (nothing
+shows as you type it) and press Enter again; the terminal keeps it, for as long as it stays
+open, under the name `ACCESS`:
 
 ```
-curl -s -v -k --user bblp:ACCESS ftps://ADDRESS/ 2>&1 | grep -i 'SSL connection using' | head -1
-curl -s -k --user bblp:ACCESS ftps://ADDRESS/
-curl -s -v -k --user bblp:ACCESS ftps://ADDRESS/ -Q 'DELE no-such-file.gcode.3mf' 2>&1 | grep '^<' | tail -1
+read -s ACCESS
 ```
 
-On Windows, type `curl.exe` for `curl` and leave out everything from `2>&1` on: the whole
-exchange is printed, and the same lines are in it.
+Then, in the same terminal:
+
+```
+curl -s -v -k --user "bblp:$ACCESS" ftps://ADDRESS/ 2>&1 | grep -i 'SSL connection using' | head -1
+curl -s -k --user "bblp:$ACCESS" ftps://ADDRESS/
+curl -s -v -k --user "bblp:$ACCESS" ftps://ADDRESS/ -Q 'DELE no-such-file.gcode.3mf' 2>&1 | grep '^<' | tail -1
+```
+
+On Windows, in PowerShell, the first line is `$ACCESS = Read-Host 'Access code'` (the code
+shows as it is typed, but only the line itself goes into the history); then type `curl.exe`
+for `curl` and leave out everything from `2>&1` on: the whole exchange is printed, and the
+same lines are in it. *The Windows form was not tried.*
 
 **What should appear** (against the simulated printer): the first says
 `SSL connection using TLSv1.2 / ECDHE-RSA-AES256-GCM-SHA384 / ...`; the second lists the
@@ -419,9 +455,20 @@ In a terminal of its own:
 uv run --directory delivery python -m penguin_delivery_daemon record --home /var/tmp/h2s-session/daemon --out /var/tmp/h2s-session/recordings/01-idle.jsonl --seconds 600
 ```
 
-It says it is recording to that file and stops by itself after ten minutes (Ctrl-C stops it
-sooner). Before starting it, switch the printer off and on once, so that the recording begins
-at power-on. Leave the printer alone meanwhile.
+On Windows:
+
+```
+py -m penguin_delivery_daemon record --home C:\h2s-session\daemon --out C:\h2s-session\recordings\01-idle.jsonl --seconds 600
+```
+
+On Windows every recording goes into `C:\h2s-session\recordings\`, the folder of the
+Windows `--out`; the record command makes the folder if it is missing.
+
+Before starting it, switch the printer off and on once, and wait until its screen has
+finished starting up and shows its home screen, so that the recording begins with the printer
+just powered on and ready. Then start the record command. It says it is recording to that
+file and stops by itself after ten minutes (Ctrl-C stops it sooner). Leave the printer alone
+meanwhile.
 
 **What should appear:** at the end, "saved N status documents to" the file. Each line of the
 file is one status document, with `t`, the seconds since the recording started.
@@ -429,14 +476,17 @@ file is one status document, with `t`, the seconds since the recording started.
 **Write down:** the time the recording started (the clock, to the second), N, and whether
 the printer reported anything at all while idle. **Settles, in part:** "what an idle H2S
 reports for `stg_cur` at power-on" and what the first document after a connect is (both read
-from the file afterwards), and "how often an idle H2S sends status documents on its own". The record command saves a document only when what the printer has
+from the file afterwards, [4.6](#46-read-the-recordings)), the bound in 4.6 on how long its
+answer to a request for a whole report takes, and "how often an idle H2S sends status
+documents on its own". The record command saves a document only when what the printer has
 said, put together, has changed, and looks twice a second; so it shows every change, but not
 whether the printer sent whole documents or only the fields that changed, and not how often it
 repeated a document that changed nothing. Those two are measured only if someone brings a tool
 that shows the printer's messages as they arrive, such as `mosquitto_sub` (not part of
-PenguinSlicer, never tried with the H2S): `mosquitto_sub -h ADDRESS -p 8883 -u bblp -P ACCESS
---insecure --cafile <any certificate file> -t 'device/SERIAL/report' -v`. If no such tool is
-at hand, write "not measured" on the sheet.
+PenguinSlicer, never tried with the H2S): `mosquitto_sub -h ADDRESS -p 8883 -u bblp -P "$ACCESS"
+--insecure --cafile <any certificate file> -t 'device/SERIAL/report' -v`, typed in the terminal
+that holds the access code from 3.3. If no such tool is at hand, write "not measured" on the
+sheet.
 
 ## Part 4: prints started at the printer, recorded
 
@@ -452,6 +502,12 @@ is only at the real printer.*
 
 ```
 uv run --directory delivery python -m penguin_delivery_daemon record --home /var/tmp/h2s-session/daemon --out /var/tmp/h2s-session/recordings/02-whole-print.jsonl
+```
+
+On Windows:
+
+```
+py -m penguin_delivery_daemon record --home C:\h2s-session\daemon --out C:\h2s-session\recordings\02-whole-print.jsonl
 ```
 
 Start a short print on the printer's screen. When it has finished and the screen says so,
@@ -478,19 +534,30 @@ H2S reports after a finished print.
 uv run --directory delivery python -m penguin_delivery_daemon record --home /var/tmp/h2s-session/daemon --out /var/tmp/h2s-session/recordings/03-paused.jsonl
 ```
 
+On Windows:
+
+```
+py -m penguin_delivery_daemon record --home C:\h2s-session\daemon --out C:\h2s-session\recordings\03-paused.jsonl
+```
+
 Start a print, pause it on the screen once it is printing, wait two full minutes, resume it,
 and let it finish or stop it on the screen (then 4.4 is done too). Ctrl-C when it has ended.
 
 **Write down:** the clock time of the pause and of the resume. **Settles:** "whether the H2S
-sets `print_error` while a print is paused", "whether a paused H2S keeps sending status
-documents" (the two minutes without a line in the file would show it does not), and a
-recording of a paused print.
+sets `print_error` while a print is paused" and a recording of a paused print.
+
+This recording cannot tell whether a paused H2S keeps sending status documents: the record
+command writes a line only when what the printer said has changed, so a paused printer that
+goes on sending the same document leaves no line either, just as one that sends nothing. That
+question is answered in [6.8](#68-a-print-the-printer-reports-failed), with a print the daemon
+sent, or by the outside tool of 3.4 if one is at hand.
 
 ### 4.3 Waiting for a person: the door, and the filament
 
 *Only at the real printer.*
 
-During a print (recorded as in 4.2, into `04-door-and-filament.jsonl`), open the front door
+During a print (recorded as in 4.2, into `04-door-and-filament.jsonl` in the same folder:
+the command of 4.2 with the file's name changed), open the front door
 or cover for a moment, close it, and resume at the screen if it paused. If the filament can
 safely be made to run out (a short end of filament), let it run out; otherwise skip that half.
 
@@ -528,6 +595,56 @@ it does if the offer is accepted. **Settles:** "what the H2S reports after it is
 mid-print and on again". (When this happens to a print the daemon sent, the delivery job has
 already ended as "print vanished" after two minutes of idle reports; if the printer then
 resumes, the print goes on unfollowed.)
+
+### 4.6 Read the recordings
+
+*Tried against the simulated printer: the three commands ran on the trial's recordings.*
+
+Three things are read from the recordings rather than from the printer's screen. Do it now,
+before Part 5, on the Mac or Linux computer (from Windows, copy `C:\h2s-session\recordings\`
+across first and give its folder in place of `/var/tmp/h2s-session/recordings`). The third
+command needs `jq`; if `jq --version` gives no answer, leave the third for the agent who reads
+the recordings afterwards.
+
+**The printer's main states.** Every main state the printer sent, with how many lines held it:
+
+```
+grep -oh '"gcode_state": "[^"]*"' /var/tmp/h2s-session/recordings/*.jsonl | sort | uniq -c
+```
+
+PenguinSlicer knows six: `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH` and `FAILED`. Against
+the simulated printer the command printed `FINISH`, `IDLE`, `PREPARE` and `RUNNING`, each with
+its count. **Any other value is a failure of the kind in [When a step fails](#when-a-step-fails)**:
+while the printer reports it, every send is refused, so write it down at once and see
+there what to do.
+
+**The first line of each recording.** The `t` of each recording's first line:
+
+```
+grep -m1 -o '"t": [0-9.]*' /var/tmp/h2s-session/recordings/*.jsonl
+```
+
+That time covers connecting to the printer and its answer to the request for a whole report
+that the printer library makes on connecting; it is the longest the answer can have taken.
+(The simulated printer: 0.53 and 0.55 seconds.)
+
+**The longest silence while printing.** For each recording of a print, the longest time
+between two lines while the printer reported itself printing (replace the file's name):
+
+```
+jq -s '[range(1; length) as $i | select(.[$i].print.gcode_state == "RUNNING" and .[$i-1].print.gcode_state == "RUNNING") | .[$i].t - .[$i-1].t] | max' /var/tmp/h2s-session/recordings/02-whole-print.jsonl
+```
+
+A line is written at each change, so the printer spoke at least that often while printing.
+The daemon takes a report older than 15 seconds as not fresh; a longest silence well under 15
+seconds shows that a printing H2S keeps its reports fresh. A longer one does not show the
+opposite, since the printer may have sent unchanged documents in between. (The simulated
+printer, which sends every three seconds: 3.55.)
+
+**Write down:** each main state and its count; each recording's first `t`; each longest
+silence. **Settles:** "any main state the table does not list" (none, or which); "how long
+its answer to a request for a whole report takes", as a bound; and "how old its last report may
+be (15 s)" for a print under way. For an idle printer see 6.1.
 
 ## Part 5: the front server, and pairing
 
@@ -585,8 +702,11 @@ In a terminal of its own on the daemon's computer:
 uv run --directory delivery python -m penguin_delivery_daemon run --home /var/tmp/h2s-session/daemon 2>&1 | tee -a /var/tmp/h2s-session/daemon-terminal.log
 ```
 
-(On Windows: `py -m penguin_delivery_daemon run`; to keep its lines too, add
-`2>&1 | Tee-Object -Append daemon-terminal.log`.)
+On Windows, in a PowerShell window of its own:
+
+```
+py -m penguin_delivery_daemon run --home C:\h2s-session\daemon 2>&1 | Tee-Object -Append C:\h2s-session\daemon-terminal.log
+```
 
 **What should appear on the daemon's screen:** a first line naming the program and its
 version (1.1.0), PenguinSlicer's address and the printer's address; a warning that it is in development mode, talking
@@ -626,6 +746,12 @@ With the daemon running, start the record command in another terminal:
 
 ```
 uv run --directory delivery python -m penguin_delivery_daemon record --home /var/tmp/h2s-session/daemon --out /var/tmp/h2s-session/recordings/07-beside-run.jsonl
+```
+
+On Windows:
+
+```
+py -m penguin_delivery_daemon record --home C:\h2s-session\daemon --out C:\h2s-session\recordings\07-beside-run.jsonl
 ```
 
 **What should appear:** both keep working: the record command saves documents, and the daemon's
@@ -679,10 +805,16 @@ beginning; from the log, `upload_done`'s `tls_version` and `took_ms`, and
 `first_status_after_start`'s `after_ms` and `shows_print`; the words under the print card's
 track at each stage (what it says while heating, and so on); a picture of the card while it
 heats and while it prints. If `shows_print` is false, the recording beside it (07 onwards)
-holds the documents that came before the print showed: note the file's name. **Settles:** "the
+holds the documents that came before the print showed: note the file's name. Whether the
+daemon's screen said, before "starting the print", that it was "waiting for a fresh report from
+the printer (its last is" so many "s old)": the daemon says so only when the idle printer's
+last status document was more than 15 seconds old, and then asks it for a whole one every ten
+seconds; write down the age it gave and how long the wait lasted. **Settles:** "the
 first documents after a start command" after a finished print, "how long the H2S takes to show
 the print after the start command" for a small file, the upload's TLS version and "whether a
-whole file arrives", the printer's real words while heating, for the wizard.
+whole file arrives", the printer's real words while heating, for the wizard, and, for an idle
+printer, "how old its last report may be (15 s)": no such line means the idle H2S's last report
+was fresh when the delivery job came.
 
 ### 6.2 A send after a print stopped on the screen
 
@@ -808,10 +940,22 @@ fact refuses a start from the daemon unless it is in LAN-only mode with Develope
 `stopped_at_printer` (a print paused, resumed and stopped at the printer, with an invented
 code) and `error_mid_print` (a print that fails on an invented filament code), each played
 with the plate of 6.4: the card and the icon gave the words below. The printer's real words
-and codes are only at the real printer.*
+and codes are only at the real printer, and so is the two minutes' pause: the "No news from"
+note was not tried here.*
 
-Send the pulley and, once it prints, stop it at the printer's screen. The delivery job ends
-failed.
+Send the pulley and, once it prints, pause it at the printer's screen. Wait two full minutes
+with the print card in view, then resume it, and once it prints again stop it at the printer's
+screen. The delivery job ends failed.
+
+**While it is paused**, the card reads "Waiting for a person: paused at the printer". This is
+the measure of whether a paused H2S keeps sending status documents. The daemon measures the
+age of the printer's last document from every document that arrives, changed or not, and the
+card marks a print stale once the printer has said nothing for 60 seconds. So if, about a
+minute after the pause, a note appears under the card, "No news from" the printer "since" a
+time, "The print may still be running; these figures are from then.", the paused H2S sent
+nothing for that minute; if the card stays without that note for the two minutes, it kept
+sending. Check the daemon's screen at the same moment: the note also appears when the daemon
+itself has not reached PenguinSlicer for 40 seconds, and then the daemon's screen says so.
 
 **What should appear.** The card's title reads "Print stopped", with the share and the layer
 it reached, and the icon reads Failed. For a print stopped at the printer, the card says "The
@@ -828,8 +972,11 @@ The relay's `delivery_ended` names the code: `delivery.print_stopped` for the st
 **Write down:** the card's sentence, and the Details' words if there are any, word for word,
 and what the printer's screen showed. If the printer's screen shows a fault code, write it
 down too: if the card says the print was stopped where the screen shows a fault, or the
-reverse, the printer's codes differ from the invented ones. **Settles:** the printer's real words and codes for a failed print,
-for the wizard's failure sentences and the codes its Details name.
+reverse, the printer's codes differ from the invented ones. Whether the "No news from" note
+appeared while paused, and how long after the pause (the clock time of the pause, and of the
+note). **Settles:** the printer's real words and codes for a failed print, for the wizard's
+failure sentences and the codes its Details name, and "whether a paused H2S keeps sending
+status documents".
 
 ### 6.9 A file name with ":" or "?"
 
@@ -890,14 +1037,17 @@ for word; whether the file was gone from the listing; whether the print under wa
 
 *Only at the real printer.*
 
-This command uses the printer library alone, with none of the daemon's rules: it prints the
-printer's whole status document, uploads a sliced file, starts it, prints each change until the
+This command uses the daemon's own connection to the printer and its reading of the status
+documents, but none of the daemon's rules for when a print may start, and no front server: it
+prints the printer's whole status document, uploads a sliced file, starts it, prints each change until the
 printer reports it printing, and prints the status document again. It starts a real print.
 Download a small sliced file first (the pulley's, from the Send step's **Download**), then, on
-the Mac or Linux computer, with the printer idle and the plate clear:
+the Mac or Linux computer, with the printer idle and the plate clear, in the terminal that
+holds the access code from [3.3](#33-the-printers-file-side-by-hand-secure-connection-listing-removal)
+(or type `read -s ACCESS` again first):
 
 ```
-DELIVERY_PRINTER_IP=ADDRESS DELIVERY_PRINTER_SERIAL=SERIAL DELIVERY_PRINTER_ACCESS_CODE=ACCESS DELIVERY_SMOKE_FILE=/path/to/pulley.gcode.3mf make -C delivery hardware-smoke
+DELIVERY_PRINTER_IP=ADDRESS DELIVERY_PRINTER_SERIAL=SERIAL DELIVERY_PRINTER_ACCESS_CODE="$ACCESS" DELIVERY_SMOKE_FILE=/path/to/pulley.gcode.3mf make -C delivery hardware-smoke
 ```
 
 **Write down:** the seconds it says the printer took to report the print running; keep its whole
@@ -971,7 +1121,8 @@ can be read afterwards without the daemon's screen:
 | The daemon cannot reach the front server | Nothing while it lasts; then `relay_unreachable` with `for_s`, `failures` and `last_reason` once it is back |
 | The upload fails | `upload_failed` for each attempt, with `reason` and `detail`; the relay's `delivery_stage` and `delivery_ended` with the error's `code` |
 | The printer does not show the print | `start_sent`, then `first_status_after_start` with `shows_print` false; the relay's `delivery_stage` with `stage` `start_not_shown` after a minute, and `delivery_ended` with code `delivery.start_timeout` after five minutes of watched time |
-| The printer reports a fault | The relay's `delivery_stage` with `stage` `waiting_for_person`, or `delivery_ended` with the printer's code |
+| The printer reports a fault | The relay's `delivery_stage` with `stage` `waiting_for_person` while the printer waits for a person; when the print ends, `delivery_stage` and `delivery_ended` with the delivery job's code, `delivery.print_failed` for a fault and `delivery.print_stopped` for a stop at the printer. The printer's own code (such as 0700 8011) is not in the log: it is on the print card's Details, on the printer's screen, and as `print_error` in the recording that ran beside the print (5.3) |
+| The printer reports a main state PenguinSlicer does not know | The relay's `send` line with `status` 409 and `code` `delivery.printer_state_unrecognised` for each refused send; the value itself is not in the log, only in the recordings ([4.6](#46-read-the-recordings)) |
 | The daemon itself fails | `error` with `doing`, `kind`, `message` and `where` |
 | The daemon's computer slept or ran slow | `computer_slept` with `slept_s`; `daemon_late` with `asked_s` and `took_s` |
 
@@ -1026,6 +1177,16 @@ Other failures:
   it again. Check that the daemon's screen shows the same code and the same relay's address.
 - **The icon stays at "…" or turns Offline.** The daemon's screen says what it waits for. In
   Setup B, check that the tunnel's window is still open.
+- **Every send is refused with "The printer reported something this version of PenguinSlicer
+  does not know, so it cannot tell whether the printer is free."** The printer sent a main
+  state outside the six PenguinSlicer knows, and while it reports that state nothing can be
+  sent; the daemon's status command says "printer: answering, state unrecognised". Do not try
+  to send around it. Run the first command of [4.6](#46-read-the-recordings) on the recording
+  running at that moment (start the record command of 5.3 if none is) and write down the new
+  value and what the printer's screen showed; it is to be added to PenguinSlicer's table after
+  the session. Go on with the steps of Part 4, which need no send, and try a send again once
+  the printer's state has changed (after a print at its screen, or after switching it off and
+  on). The log holds the refused sends as described in [Reading the log](#reading-the-log).
 - **A delivery job never leaves "waiting for the printer".** The daemon has no fresh status
   document from the printer: check the printer's network. Cancel sending works in this stage.
 
@@ -1051,9 +1212,9 @@ search makes sure.
 
 | What | Where it is | Where it goes |
 |---|---|---|
-| The recordings, `01-idle.jsonl` onwards | `/var/tmp/h2s-session/recordings/` | `docs/orchestration/printer/h2s-session/recordings/` as they are; an agent then makes scenarios of them (below) |
-| The log folder | `/var/tmp/h2s-session/log/` | `docs/orchestration/printer/h2s-session/log/` |
-| The terminals' copies | `/var/tmp/h2s-session/front-terminal.log`, `daemon-terminal.log` | `docs/orchestration/printer/h2s-session/` |
+| The recordings, `01-idle.jsonl` onwards | `/var/tmp/h2s-session/recordings/`; those made on Windows in `C:\h2s-session\recordings\` | `docs/orchestration/printer/h2s-session/recordings/` as they are (from Windows, with `-windows` added before `.jsonl` where a name is already taken); an agent then makes scenarios of them (below) |
+| The log folder | `/var/tmp/h2s-session/log/` (on the Mac in Setup B) | `docs/orchestration/printer/h2s-session/log/` |
+| The terminals' copies | `/var/tmp/h2s-session/front-terminal.log`, `daemon-terminal.log`; on Windows `C:\h2s-session\daemon-terminal.log` | `docs/orchestration/printer/h2s-session/` (the Windows one as `daemon-terminal-windows.log`) |
 | The sheet, filled in | paper or a file | `docs/orchestration/printer/h2s-session/notes.md`, typed up |
 | The pictures | phone | `docs/orchestration/printer/h2s-session/pictures/` |
 | The printer library's own check (6.12) | `/var/tmp/h2s-session/hardware-smoke.txt` | `docs/orchestration/printer/h2s-session/` as it is; an agent then replaces `delivery/daemon/tests/fixtures/h2s_status.json` by its last raw status document, with the serial replaced, and runs printer delivery's fast suite |
@@ -1093,7 +1254,10 @@ in the third column; "not measured" is an answer.
 | Idle printer: documents in ten minutes; `stg_cur` at power-on | 3.4 | |
 | Whole documents or changed fields only; how often while idle | 3.4 | |
 | Recording of a whole print; stages in order; minutes left are minutes | 4.1 | |
-| `print_error` while paused; documents while paused | 4.2 | |
+| `print_error` while paused | 4.2 | |
+| Main states in the recordings; any the table does not list | 4.6 | |
+| First `t` of each recording (bound on the answer to a whole-report request) | 4.6 | |
+| Longest silence while printing (against 15 s) | 4.6 | |
 | Door open: screen's words and code | 4.3 | |
 | Filament run out: screen's words and code | 4.3 | |
 | Stopped on the screen: code; how long FAILED and the error stay | 4.4 | |
@@ -1103,6 +1267,7 @@ in the third column; "not measured" is an answer.
 | `record` and `run` connected at once | 5.3 | |
 | After a finished print: first documents, `after_ms`, `shows_print`, time to show | 6.1 | |
 | `upload_done` `tls_version`; whole file arrived | 6.1 | |
+| Idle printer's last report older than 15 s at a send ("waiting for a fresh report"; its age) | 6.1, 6.3 | |
 | The card's words while heating and printing (pictures) | 6.1 | |
 | Start accepted from the stopped state without clearing the screen | 6.2 | |
 | After a stopped print: first documents | 6.2 | |
@@ -1113,12 +1278,17 @@ in the third column; "not measured" is an answer.
 | Network cut before the start: waiting for the printer, cancel works | 6.6 | |
 | Developer Mode off: upload taken? print started? | 6.7 | |
 | A failed print's sentence and Details, the screen's words | 6.8 | |
+| Documents while paused: "No news from" note after the pause, or none | 6.8 | |
 | File name with ":" or "?": the name uploaded under | 6.9 | |
 | Storage size and free; removing a file while it prints and after | 6.11 | |
 | The printer library's own check: seconds to running | 6.12 | |
 | A start command while printing (optional) | 6.13 | |
 
 What this walk does not reach, and why, is in [the record of the batch that wrote it](../orchestration/printer/records/printer-h2s-session-walk.md)
-under "Not done": among them, whether the H2S answers a request for a whole status document
-every ten seconds for ten minutes without complaint (nothing in a session makes the daemon ask
-for that long), and everything that needs the hosted front server.
+under "Targets missed" and "Not done": among them, whether the H2S answers a request for a
+whole status document every ten seconds for ten minutes without complaint (nothing in a session
+makes the daemon ask for that long); how long its answer to such a request takes, which the
+walk bounds from above (4.6) but measures exactly only with the outside tool of 3.4; whether
+it sends whole documents or only changed fields, and how often it repeats an unchanged one,
+both only with that tool; how old an idle printer's last report may be, seen only when it is
+older than 15 seconds at a send (6.1); and everything that needs the hosted front server.

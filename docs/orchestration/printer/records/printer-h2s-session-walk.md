@@ -15,7 +15,7 @@ checklist's paragraph on what the session needs) and
 What was built:
 
 1. The walk: what to bring; where the front server can run (three setups and the case of none);
-   31 steps in six parts, each with what to type, what should appear, what to write down, what
+   32 steps in six parts (31 before the second review added 4.6), each with what to type, what should appear, what to write down, what
    it settles and, where there is one, the telemetry to read; reading the log; the three things
    that can break delivery outright and the other failures; stopping safely; what to bring back
    and where it goes; and a sheet of every answer the session owes.
@@ -154,9 +154,10 @@ settled these:
     change" once, quotes the new words first and the old in brackets, and names the change, not
     a date, where a daemon from before it differs. Reason: the owner may meet either daemon at
     the printer; the date named the wrong one (main's daemon merged that day still has the old
-    words). The walk's daemon commands parse with that branch's daemon at a45e245 (the guard
-    test run with it first on the path: 4 passed). To overrule: drop the old words once that
-    branch is merged.
+    words). The branch is now on origin at 946e9e0, its daemon package unchanged since a45e245;
+    the walk's daemon commands after the second review's fixes pass the guard test with that
+    daemon first on the path (11 tests, OK; [the transcript](printer-h2s-session-walk-trial.md#the-daemon-of-branch-printerprinter-fixes-delivery)).
+    To overrule: drop the old words once that branch is merged.
 20. **Two routes for the daemon on Windows**, the repository copied whole
     (`py -m pip install .\delivery\daemon`) or the archive alone (`tar -xzf`, then
     `py -m pip install .\penguinslicer-daemon`, or `penguincam-printer-daemon` from an archive
@@ -181,14 +182,91 @@ settled these:
     Send, the daemon not counting the time the printer is not answering; the icon may read
     "Printing" while the card says Starting.
 
-The suites after the fixes: printer delivery's fast suite, 1758 passed, twice in random order
-on two workers, and once more after merging `origin/main` at 4c39e2a. The second trial
+### Decisions of the second review's fixes
+
+The second review of pull request #76 found four blocking problems and eight minor ones. All
+four blocking ones were found true against the code and fixed, each with a test or a trial
+where one could show it; minor findings 1 to 5, 7 and 8 were fixed and minor finding 6 was
+declined (decision 30).
+
+24. **One home for every daemon command, written out for Windows** (blocking 1). The walk's
+    Windows pair and run commands gave no `--home`, so the settings went to the default folder,
+    while its status and record commands, reached by "type py for uv run ...", kept
+    `/var/tmp/h2s-session/daemon`, which on Windows is an empty `C:\var\tmp\...`: both then
+    refuse, "No config file at" and "No usable config file at". Chosen: every Windows daemon
+    command is written out in full beside the Mac and Linux one, every one naming
+    `C:\h2s-session\daemon`, with the recordings in `C:\h2s-session\recordings\` and the
+    daemon's terminal copy in `C:\h2s-session\daemon-terminal.log`; 1.1 makes the folder and
+    "What to bring back" says where each Windows file is found. The guard test now asks that
+    every pair, run, status and record command of one way of starting the daemon names the same
+    home, and that each way gives all four commands; it failed on the walk as it stood (the
+    Windows home `{None}`, status and record missing for Windows) before the walk was changed.
+    Reason: a written-out command cannot be carried over wrongly. Not tried on Windows. To
+    overrule: a walk that uses the default folder everywhere, with no `--home` in any command.
+25. **Documents while paused are measured by the print card, not the recording** (blocking 2).
+    The record command writes a line only on a change, so it cannot tell a paused printer that
+    repeats itself from one that is silent. The daemon measures the printer's age from every
+    document that arrives, changed or not, and the relay marks a followed print stale after 60
+    seconds of it, which the card shows as "No news from ... since ...". Chosen: step 6.8 pauses
+    the daemon's print for two minutes before stopping it, and the note's appearing or not is the
+    answer; 4.2 says the recording cannot tell. The note also appears when the daemon is silent
+    for 40 seconds, so the step says to check the daemon's screen. To overrule: a raw mode of the
+    record command (decision 4).
+26. **The three missing lines** (blocking 3). (a) A main state the table does not list: a new
+    step 4.6 reads every `gcode_state` in the recordings with `grep`, names the six PenguinSlicer
+    knows, and calls any other a failure; "When a step fails" now covers the refused send, its
+    sentence, the status command's "state unrecognised" and what to do; the log's table says
+    the refused send is logged with its code but the value only in the recordings. (b) How long
+    the answer to a request for a whole report takes: the printer library asks for one on
+    connecting, so each recording's first `t` bounds it from above (4.6); exactly only with the
+    outside tool. (c) How old a report may be (15 s): during a print, the longest time between
+    two lines that both say `RUNNING` (4.6, with `jq`) bounds the printer's silence from above;
+    for an idle printer, the daemon's "waiting for a fresh report from the printer (its last is
+    N s old)" at a send (6.1) shows an idle report older than 15 s. Each has a row on the sheet.
+    The 4.6 commands were run on the first trial's recordings. To overrule: a raw mode of the
+    record command, which would answer (b) and (c) exactly.
+27. **The log's row for a fault corrected** (blocking 4). `delivery_ended` and `job_ended` carry
+    the delivery job's code (`delivery.print_failed`, `delivery.print_stopped`), never the
+    printer's; the second trial's log holds no 0700 or 8011 though the card's Details showed
+    them. The row now says so and where the printer's code is found: the card's Details, the
+    printer's screen, and `print_error` in the recording beside the print. To overrule: the
+    relay logging the printer's code with `delivery_ended`, a change to printer delivery.
+28. **The access code is read, not typed into a command** (minor 4). 3.3 and 6.12 now start
+    with `read -s ACCESS` (tried in bash and zsh, and the curl commands with `"bblp:$ACCESS"`
+    against the simulated printer); `mosquitto_sub` in 3.4 uses the same; on Windows
+    `$ACCESS = Read-Host 'Access code'`, not tried. To overrule: nothing depends on it.
+29. **The guard test reads more than parsing** (minor 2 and 3). It now also refuses an option
+    not spelled out in full (so a shortened option, which the daemon's parser accepts, fails:
+    this replaces the limit stated in decisions 10 and 18), a pair command without `--backend`,
+    and a home that differs within one way of starting; and it finds a daemon command in an
+    indented fence, after a `$ ` or `PS C:\>` prompt, with two spaces after `py`, and in the
+    plain `python -m` form, each with a self-test. Mutated by hand: the walk's Windows pair
+    command with `--back` and no `--home` fails three tests. To overrule: nothing.
+30. **Minor finding 6 declined: steps 4.2 to 4.4 and 6.3 are not tried against the simulated
+    printer.** The scenarios `pause_resume`, `cover_open`, `filament_runout` and
+    `stopped_at_printer` play only after a start command, which the record command never sends,
+    so recording them needs the whole stack and a sliced plate; what the record command would
+    then save is the simulated printer's invented sequence, the very thing the steps exist to
+    replace, and the record command saving any print was already tried (4.1, 4.5, 5.3). The
+    PenguinSlicer side of a pause and of a stop at the printer was tried through 6.8 with
+    `stopped_at_printer`. Step 6.3 asks for the first documents after a start from power-on,
+    which the simulated printer, restarted, only invents; the walk's restart of the simulated
+    printer was tried in 4.5. To overrule: a reason to see those scenarios' invented sequences
+    in a recording.
+31. **Smaller corrections.** 3.4 waits for the printer's home screen after the power cycle
+    before the recording starts (minor 7). 6.12 says the hardware check uses the daemon's own
+    connection to the printer and its reading of the status documents, without the daemon's
+    rules for starting (minor 5). The diagram shows Setup C (minor 8), rendered in Chromium with
+    Mermaid 11. Decision 19 and the transcript name 946e9e0 (minor 1).
+
+The suites after the first review's fixes: printer delivery's fast suite, 1758 passed, twice in
+random order on two workers, and once more after merging `origin/main` at 4c39e2a. The second trial
 started its servers on ports 27416, 27456, 27883 and 27990 and stopped each by its process
 id; the real Orca ran once, under the shared lock, for 14 s.
 
 ## Targets missed
 
-- **The walk has never been taken at the H2S.** Of its 31 steps, 8 were tried against the
+- **The walk has never been taken at the H2S.** Of its 32 steps, 9 were tried against the
   simulated printer as written, 12 only in part (PenguinSlicer's side ran, by the step's
   commands or a scenario standing in for what is done at the printer; the answer exists only
   at the H2S), and 11 can be taken only at the real printer. Of "When a step fails", the
@@ -200,6 +278,18 @@ id; the real Orca ran once, under the shared lock, for 14 s.
 - **One line is not reached at all**: that the H2S answers a request for a whole status
   document every 10 s for ten minutes without complaint; nothing in a session makes the daemon
   ask for that long.
+- **Three lines are answered only as bounds** (decision 26): how long the answer to a request
+  for a whole report takes (each recording's first `t`, which includes connecting; 0.53 s and
+  0.55 s against the simulated printer); how old a printing H2S's last report may be (the
+  longest time between two changed lines while printing, an upper bound on its silence; 3.55 s
+  against the simulated printer, against the daemon's 15 s); and how old an idle H2S's may be
+  (seen only when it exceeds 15 s at a send). Exact answers need the outside tool of 3.4 or a
+  raw mode of the record command.
+- **The pause's "No news from" note (6.8) was not tried**, even against the simulated printer
+  (decision 25): the step rests on the relay's 60-second rule as its suites test it.
+- **Windows was not tried at all**, including the written-out Windows commands with their
+  one home (decision 24) and PowerShell's `Read-Host` (decision 28); the guard test only checks
+  that they parse against the daemon and name one home.
 - **The network cut exactly between the upload and the start** is approximated (decision 6).
 - **Not tried against the simulated printer**: the 14 MB and 50 MB plates (the share sent was
   seen rising on a 3.8 MB plate, the simulated printer reading at 256 KiB a second: 41% to 100%
@@ -215,8 +305,8 @@ id; the real Orca ran once, under the shared lock, for 14 s.
 - **The trial was not exactly as written**: other ports and folders, absolute paths, and a
   browser driven by Playwright in place of a person (the transcript lists each substitution).
 - **The walk was written before its test**: the test was then seen to fail on a walk with a
-  command the daemon refuses, and on its own check of a shortened option, which argparse accepts
-  (decision 10).
+  command the daemon refuses. A shortened option, which argparse accepts, now fails it too
+  (decision 29).
 
 ## Not done
 

@@ -303,6 +303,12 @@ renames what the daemon calls itself. The walk's daemon commands parsed with it
 "PenguinSlicer: not paired yet: waiting for the pairing code ... to be typed into PenguinSlicer,
 in the printer details", as step 3.2 of the walk now says.
 
+Read again on Sun 2026-11-29 at 946e9e0, now on origin: its daemon package
+(`delivery/daemon/penguin_delivery_daemon/`) is unchanged since a45e245, only its tests having
+grown. The walk's commands after the second review's fixes were checked against it: the guard
+test, run by `unittest` with that commit's daemon package first on the path (its module file
+printed from inside the test module to confirm it), gave 11 tests, OK.
+
 ## The review's second trial: 6.2, 6.4, 6.5, 6.8 and "When a step fails"
 
 The review of pull request #76 found that steps whose PenguinSlicer side the simulated printer
@@ -430,6 +436,36 @@ environment, `python -m pip install ./delivery/daemon` from the repository's fol
 
 Each simulated printer by its process id as its scenario ended; then `kill -INT` of the daemon
 ("stopping") and of the front server. No process of the trial was left running.
+
+## The second review's fixes: 3.3 with the access code read, and 4.6
+
+**3.3, the access code read by `read -s`.** `read -s ACCESS` given `12345678` held eight
+characters in bash and in zsh. The simulated printer was started by the walk's command with
+`--mqtt-port 28883 --ftps-port 28990`, and the three commands of 3.3 run with
+`--user "bblp:$ACCESS"` against `ftps://127.0.0.1:28990/` gave:
+
+```
+* SSL connection using TLSv1.2 / ECDHE-RSA-AES256-GCM-SHA384 / X25519 / RSASSA-PSS
+(nothing: the simulated printer held no files)
+< 550 No such file.
+```
+
+The simulated printer was then stopped by its process id. PowerShell's `Read-Host` was not tried.
+
+**4.6, read the recordings**, on the first trial's two recordings (`01-idle.jsonl`, and the
+record command's own file of the four simulated whole prints, `status-20261129-112239.jsonl`),
+with their folders in place of the walk's:
+
+- the main states: `5 FINISH`, `3 IDLE`, `4 PREPARE`, `20 RUNNING`, each one of the six known
+  values, so nothing to add;
+- the first `t` of each: 0.55 and 0.53;
+- the longest silence while printing, by the walk's `jq` command, in the file of four prints:
+  3.55 (the simulated printer sends every three seconds). A first form that took every pair of
+  `RUNNING` lines across the whole file gave 458.63, the gap between two prints; the walk's
+  command takes only two lines next to each other that both say `RUNNING`.
+
+**The diagram** with Setup C added was rendered in Chromium with Mermaid 11 (dark theme,
+strict): one `svg`, no syntax error, no sideways scroll at a 900-pixel page.
 
 ## Not tried
 
