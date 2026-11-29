@@ -40,29 +40,42 @@ class InFlight:
     close of the answer, which for a progress stream is its end. Each holds one of the web
     server's threads for that time, so this is the request threads busy, counted directly;
     the web server's own count of busy threads is all but those that have gone idle, which
-    at start counts every thread not yet started."""
+    at start counts every thread not yet started.
 
-    def __init__(self, app):
+    `apart(environ)`, when given, picks the requests also counted apart (`count_apart`): the
+    daemons' requests, whose answers a stop lets be sent once the relay has stopped
+    (server.py, `_send_daemon_answers`)."""
+
+    def __init__(self, app, apart=None):
         self._app = app
+        self._apart = apart
         self._lock = threading.Lock()
         self._count = 0
+        self._count_apart = 0
 
     def count(self):
         with self._lock:
             return self._count
 
-    def _add(self, by):
+    def count_apart(self):
+        with self._lock:
+            return self._count_apart
+
+    def _add(self, by, apart):
         with self._lock:
             self._count += by
+            if apart:
+                self._count_apart += by
 
     def __call__(self, environ, start_response):
-        self._add(1)
+        apart = self._apart is not None and self._apart(environ)
+        self._add(1, apart)
         try:
             answer = self._app(environ, start_response)
         except BaseException:
-            self._add(-1)
+            self._add(-1, apart)
             raise
-        return _Closing(answer, lambda: self._add(-1))
+        return _Closing(answer, lambda: self._add(-1, apart))
 
 
 class _Closing:

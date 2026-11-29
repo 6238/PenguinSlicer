@@ -9,7 +9,13 @@ dependencies = [
     "flask>=3.0",
     "httpx>=0.27",
     "waitress>=3.0",
+    # Printer delivery's relay, run inside the front server's process from phase 5
+    # (contracts/relay-caller.md): a path dependency on its own project.
+    "penguin-delivery-relay",
 ]
+
+[tool.uv.sources]
+penguin-delivery-relay = { path = "../delivery/relay", editable = true }
 
 [dependency-groups]
 dev = [
