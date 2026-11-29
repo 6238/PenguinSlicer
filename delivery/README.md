@@ -1153,7 +1153,10 @@ daemon and is not a secret: it is in the log, and the status command shows it. S
 offer of a pairing code under the id of a daemon that a group has paired counts only when
 it comes from that daemon itself, proven by its token of that pairing; a stranger who
 offers a code of her own under that id and types it into her own group pairs nothing.
-When a paired daemon is paired into a second group (its pair command run again with its
+That holds too for an offer she made before the group paired the daemon: a code ends
+another group's pairing only when its offer was proven against that very pairing, so an
+offer left over from before it, or from an earlier pairing of the same daemon, is refused
+as a wrong code is. When a paired daemon is paired into a second group (its pair command run again with its
 option to start afresh, and the new code typed in the other group), the first group's
 pairing ends at that moment and its users see no printer paired, unless a print of the
 first group has not ended: then the code is refused as a wrong one would be, and the

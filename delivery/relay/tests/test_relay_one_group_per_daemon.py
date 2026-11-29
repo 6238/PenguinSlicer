@@ -71,6 +71,54 @@ def test_a_stranger_offering_a_paired_daemons_id_is_never_on_offer():
     assert bench.sync(token=victim).get_json()['job']['id'] == job
 
 
+def test_a_strangers_offer_made_before_a_group_pairs_never_ends_that_pairing():
+    """The second review's six steps: a stranger's offer stored while no record named the
+    daemon is still on offer when a group pairs that daemon; typed into her own group, it
+    must pair nothing and leave the first group's pairing (and its token) untouched."""
+    bench = Bench()
+    assert offer(bench, CODE).status_code == 404                          # 1: the daemon
+    assert offer(bench, MALLORY_CODE, address='203.0.113.9').status_code == 404   # 2
+    assert bench.relay.pair(ALEX, CODE).status == 201                     # 3: not collected
+    answer = bench.relay.pair(MALLORY, MALLORY_CODE)                      # 4
+    assert (answer.status, answer.body['code']) == (404, 'delivery.pairing_code_unknown')
+    assert missing(bench, OTHER_GROUP)
+    assert bench.paired_record()['daemon'] == DAEMON
+    assert bench.log.events('pairing_ended') == []
+    again = offer(bench, MALLORY_CODE, address='203.0.113.9')            # 5
+    assert again.status_code == 404
+    collected = offer(bench, CODE)                                        # 6: the daemon's
+    assert collected.status_code == 200
+    assert bench.relay.read_token(collected.get_json()['token']) == (DAEMON, GROUP)
+
+
+def test_a_strangers_early_offer_never_ends_a_collected_pairing_either():
+    bench = Bench()
+    assert offer(bench, MALLORY_CODE, address='203.0.113.9').status_code == 404
+    assert offer(bench, CODE).status_code == 404
+    assert bench.relay.pair(ALEX, CODE).status == 201
+    assert offer(bench, CODE).status_code == 200                          # token collected
+    answer = bench.relay.pair(MALLORY, MALLORY_CODE)
+    assert (answer.status, answer.body['code']) == (404, 'delivery.pairing_code_unknown')
+    assert bench.paired_record()['daemon'] == DAEMON
+    assert missing(bench, OTHER_GROUP)
+
+
+def test_an_offer_proven_against_an_earlier_pairing_does_not_end_the_current_one():
+    """The daemon's own `pair --fresh` offer, proven against a first pairing that has since
+    ended, does not carry over to the record that names the daemon now."""
+    bench = Bench().paired()
+    former = bench.token
+    assert offer(bench, FRESH_CODE, token=former, address='198.51.100.4').status_code == 404
+    assert bench.relay.unpair(ALEX).status == 200
+    bench.clock.advance(20)       # a pairing is told apart by its paired_at, as a token is
+    assert offer(bench, 'K9M2T4PQ').status_code == 404
+    assert bench.relay.pair(ALEX, 'K9M2T4PQ').status == 201
+    answer = bench.relay.pair(MALLORY, FRESH_CODE)
+    assert (answer.status, answer.body['code']) == (404, 'delivery.pairing_code_unknown')
+    assert bench.paired_record()['daemon'] == DAEMON
+    assert missing(bench, OTHER_GROUP)
+
+
 def test_a_stranger_with_a_token_of_another_group_is_not_on_offer_either():
     bench = Bench().paired()
     stranger = bench.relay.issue_token(DAEMON, OTHER_GROUP, '2026-11-28T18:12:30Z')

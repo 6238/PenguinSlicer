@@ -104,6 +104,24 @@ def test_a_daemons_token_in_its_telemetry_text_is_cut_out(bench):
     assert lines and bench.token not in json.dumps(lines)
 
 
+def test_a_daemons_token_in_its_telemetry_trace_is_cut_out(bench):
+    """A trace is kept from its newest end: the cut of a bare token holds there too."""
+    bench.paired()
+    body = {'daemon': DAEMON, 'boot': 'b71c0e2a', 'version': '1.1.0',
+            'platform': {'system': 'Linux', 'release': '6', 'machine': 'x86_64',
+                         'python': '3.11'},
+            'reports': [{'n': 1, 'event': 'error', 'at': '2026-11-28T18:12:31Z',
+                         'fields': {'where': 'syncing', 'kind': 'ValueError',
+                                    'message': 'bad answer',
+                                    'trace': f'relay.sync > {bench.token} > relay.f:3'}}]}
+    answer = bench.client.post('/printer/daemon/telemetry', json=body,
+                               headers=bench.headers())
+    assert answer.status_code == 200, answer.get_json()
+    lines = [fields for component, _e, fields in bench.log if component == 'daemon']
+    assert lines and bench.token not in json.dumps(lines)
+    assert '<token>' in json.dumps(lines)
+
+
 # -- numbers that are not finite ----------------------------------------------------------
 
 @pytest.mark.parametrize('number', ['Infinity', 'NaN', '1e400', '-Infinity'])

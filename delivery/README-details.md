@@ -1711,7 +1711,15 @@ once. Pairing needs the code on the daemon's screen.
 3. **The relay remembers the offers in its memory only**, keyed by daemon id and code
    hash (`_Offer`), so that a stranger offering a code of her own under a daemon's id
    never displaces the daemon's offer; a new code from the same daemon id and the same
-   address replaces its earlier ones, as the daemon shows only its newest. It keeps
+   address replaces its earlier ones, as the daemon shows only its newest. Each offer
+   keeps its proof (`_Offer.proof`): the group and `paired_at` of the paired-printer
+   record naming its daemon id that it was proven against by `_may_offer` (its token of
+   that pairing, or the code whose hash the record holds), or none when no record named
+   the daemon id. A code typed into a group ends another group's pairing
+   (`_end_pairing_elsewhere`) only when its offer's proof is that group's current
+   record; any other is answered `404 delivery.pairing_code_unknown` and counted as a
+   wrong code, so a stranger's offer stored before a group paired the daemon, or one
+   proven against an earlier pairing, never takes the daemon. It keeps
    which daemon offers which code's hash, with the printer's name and model, the address,
    the time of the last offer and of the first offer of that code by that daemon
    (`_first_offers`,
@@ -1869,7 +1877,11 @@ from the daemon's settings, and a printer found by its typed address is named by
 One daemon id in two groups (`relay/tests/test_relay_one_group_per_daemon.py`, and joined,
 `together/tests/test_printer_one_group_per_daemon.py`): a stranger offering her own code
 under a paired daemon's id, with no token or with a token of another group, is never on
-offer, and typing it pairs nothing; a record of another group naming the daemon, planted
+offer, and typing it pairs nothing; a stranger's offer made before a group paired the
+daemon, typed into her own group after that pairing (its token collected or not), pairs
+nothing, ends nothing and leaves the daemon's own offer to collect the first group's
+token, and an offer proven against an earlier pairing of the daemon ends no later one; a
+record of another group naming the daemon, planted
 in the store, shares no job slot, no progress, no start gate and no printer status with
 the first group; the honest `pair --fresh` typed into a second group ends the first
 pairing (no printer, `pairing_ended`, the former token `403 unpaired`) and collects the

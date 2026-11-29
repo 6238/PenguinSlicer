@@ -243,7 +243,9 @@ class _Heard:
 class _Offer:
     """A daemon's offer of a pairing code: `at` its last repeat, `first_at` the first offer
     of this code by this daemon, from which the code's fifteen minutes count, `address`
-    the address it came from."""
+    the address it came from, `proof` the (group, paired_at) of the paired-printer record
+    naming its daemon id that the offer was proven against (its token or its code), None
+    when no record named the daemon id as it was offered."""
 
     code_hash: str
     printer_name: str
@@ -251,6 +253,7 @@ class _Offer:
     at: float
     first_at: float = 0.0
     address: Optional[str] = None
+    proof: Optional[tuple] = None
 
     def on_offer(self, now, settings):
         return (now - self.at <= settings.offer_fresh_s
@@ -1374,7 +1377,7 @@ class Relay:
         _hashes, daemons = self._index()
         owner = daemons.get(offer_daemon)
         if owner is not None and owner != asker.group:
-            refusal = self._end_pairing_elsewhere(asker, owner, offer_daemon)
+            refusal = self._end_pairing_elsewhere(asker, owner, offer_daemon, chosen)
             if refusal is not None:
                 return refusal
         record = {
@@ -1418,11 +1421,14 @@ class Relay:
                  daemon=offer_daemon)
         return Answer(201, {'printer': self._printer_object(asker, group)})
 
-    def _end_pairing_elsewhere(self, asker, owner, daemon):
+    def _end_pairing_elsewhere(self, asker, owner, daemon, offer):
         """The daemon a typed code names is the one another group's paired-printer record
         names: that record is removed first, so that no moment has two records naming one
         daemon, and the daemon's held sync for that group is answered (its next request is
-        refused unpaired). A delivery job of that group that has not ended keeps it, as an
+        refused unpaired). Only an offer proven against that very record (made with its
+        token, or its code) does so: any other offer on file under the daemon id, such as
+        a stranger's made before the record named the daemon, is refused as a wrong code
+        is, and counted. A delivery job of that group that has not ended keeps it, as an
         unpairing would be refused: the code is then refused as a wrong one is, without
         being counted. Returns the refusal, or None once the record is removed (kept in
         `_counting.ended` so that a failed write of the new record puts it back)."""
@@ -1434,6 +1440,13 @@ class Relay:
                 if self._daemons is not None and self._daemons.get(daemon) == owner:
                     del self._daemons[daemon]
             return None
+        if offer.proof != (owner, paired.get('paired_at')):
+            self._counting.wrong = True
+            report = errors.report_for_code(
+                'delivery.pairing_code_unknown',
+                detail='no daemon is offering the code typed, or its hash is in a '
+                       'paired-printer record')
+            return self._refused('pair', asker, 404, report, daemon=daemon)
         live = self._live(owner)
         if live is not None:
             report = errors.report_for_code(
@@ -1922,17 +1935,20 @@ class Relay:
         offer? Only the daemon's own: one carrying its token for that pairing (`pair
         --fresh` keeps the former token for this), or, before the token is collected, the
         code whose hash the record holds. Anyone else offering that daemon id is a
-        stranger, whose code must never name the daemon."""
+        stranger, whose code must never name the daemon. Returns (may, proof): `proof` the
+        (group, paired_at) of the record the offer was proven against, None when no
+        record names the daemon."""
         group = self._group(owner)
         with self._lock:
             paired = copy.deepcopy(group.paired)
         if paired is None or paired.get('daemon') != daemon:
-            return True
+            return True, None
+        proof = (owner, paired.get('paired_at'))
         if paired.get('token_collected_at') is None:
-            return paired.get('code_hash') == hashed
+            return paired.get('code_hash') == hashed, proof
         identity = self.read_token_and_key(token)
         return (identity is not None and identity[0] == daemon and identity[1] == owner
-                and identity[3] in (None, paired.get('paired_at')))
+                and identity[3] in (None, paired.get('paired_at'))), proof
 
     def offer(self, body, agent, token=None, address=None):
         """A daemon offers its pairing code, with its former token when it has one.
@@ -1955,8 +1971,11 @@ class Relay:
                 return None, daemon, None, 'not_paired'
         hashes, daemons = self._index()
         owner = daemons.get(daemon)
-        if owner is not None and not self._may_offer(daemon, owner, hashed, token):
-            return None, daemon, None, 'daemon_id_taken'
+        proof = None
+        if owner is not None:
+            may, proof = self._may_offer(daemon, owner, hashed, token)
+            if not may:
+                return None, daemon, None, 'daemon_id_taken'
         with self._lock:
             # The first offer of this code by this daemon, whatever else it offered in
             # between: other codes under the same daemon id never restart its count.
@@ -1970,7 +1989,7 @@ class Relay:
                         and earlier.address == address):
                     del self._offers[(other, other_hash)]
             self._offers[(daemon, hashed)] = _Offer(hashed, name, model, now, first_at,
-                                                    address)
+                                                    address, proof)
         found = hashes.get(hashed)
         if found is None or found[1] != daemon:
             return None, daemon, None, 'not_paired'

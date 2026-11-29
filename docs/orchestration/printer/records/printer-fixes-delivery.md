@@ -31,6 +31,19 @@ and [its guide](../../../../delivery/README.md).
 | 19 | Branch coverage of the relay and daemon packages fell against 0df33aa | Left, with the figures (Targets missed); `pairing.py`'s three untested places now tested |
 | 20 | Telemetry's `job_ended` is written at the start's acknowledgement, and no daemon event marks a print's end | The table's row reworded to what it is; a daemon report at the print's end declined (Decisions made, 14) |
 
+## The second review's findings
+
+A reviewer who did not write the batch looked at it again (pull request #79) and found one
+blocking finding and four minor ones. Each was checked against the code first.
+
+| # | Finding (shortened) | Outcome |
+|---|---|---|
+| B1 | (blocking) A stranger's offer made before a group types its code still takes the daemon and ends that group's pairing | Real, reproduced as the reviewer's six steps (the stranger's code paired her group with 201). Fixed: each offer keeps its proof (Decisions made, 18); the six steps, the same with the token collected, and an offer proven against an earlier pairing are tests in `relay/tests/test_relay_one_group_per_daemon.py`, the first and third seen to fail before the fix |
+| M1 | `Relay.start_gate`'s guard `delivery.printer != printer` survives being removed | Declined: the reviewer is right that the engine's own key already refuses that case. The guard is kept as a second check of the group key on the one call that hands a printer a print, so that a change of the engine's key cannot reopen the hole; it costs one comparison. No test can reach it while the engine refuses first |
+| M2 | The bare-token cut of relay telemetry on the trace path survives being removed | Fixed: `test_a_daemons_token_in_its_telemetry_trace_is_cut_out` in `relay/tests/test_relay_review_fixes.py`, seen to fail with the trace path's cut removed |
+| M3 | The pairing guide still gives `pair` with no address | Left for the documents' batch (Not done): the guide is outside `delivery/`, which this batch keeps to; it is still so on `origin/main` at this writing |
+| M4 | The record's coverage figures are right, and below 0df33aa | Agreed; the figures after this round are in Targets missed |
+
 ## Decisions made
 
 1. **What becomes of the first group when its daemon is paired into a second.** The
@@ -114,6 +127,21 @@ and [its guide](../../../../delivery/README.md).
     batches use.
 17. **A wrong code is counted before the answer and given back when it was not wrong**, in
     place of the look-then-count the relay had.
+18. **An offer ends another group's pairing only when it was proven against that very
+    pairing.** The guide's Security says a stranger's code under a paired daemon's id
+    pairs nothing; it is silent on an offer stored before the record named the daemon.
+    Chosen (the reviewer's first remedy): `_Offer.proof` holds the group and `paired_at`
+    of the record `_may_offer` proved the offer against when it was made (none when no
+    record named the daemon id), and `_end_pairing_elsewhere` takes the typed code only
+    when that proof is the owning group's current record; otherwise the wrong-code answer,
+    counted as a wrong code. Reason: it closes the hole whatever the order of offers, also
+    for the daemon's own `pair --fresh` offer proven against a pairing that has since
+    ended, and keeps the honest case (the daemon's fresh offer carries its token of the
+    current pairing). The reviewer's other remedy, dropping every other offer when a record
+    comes to name a daemon, was not needed besides. Like the token (Decisions made, 6), a
+    pairing is told apart by `paired_at`, so two pairings of one daemon into one group in
+    the same second would share a proof; accepted. To overrule: compare a field of the
+    record other than `paired_at` in `_end_pairing_elsewhere`.
 
 ## Targets missed
 
@@ -124,7 +152,9 @@ and [its guide](../../../../delivery/README.md).
   daemon's 98.2% then (2,513, 46) and 97.6% now (3,839, 92). This batch raised the whole
   from 96.4% (291 missed or part run) with tests for the cheaper branches; most of what is
   left is in `service.py` (45 lines missed, 52 branches part run), races between a read
-  and a write that need a store fake ordered step by step.
+  and a write that need a store fake ordered step by step. After the second review's
+  fixes: the two packages 8,169 statements and branches, 216 missed or part run (97.36%;
+  `coverage report` rounds partial branches to 97.33%).
 - **Daemon lines that still name "the relay":** 25 sentences of the daemon's own screen
   and of its failure reasons (for example `network: POST /printer/daemon/sync failed: the
   relay refused the connection`), and `paired with the relay` (Decisions made, 10).
