@@ -170,4 +170,8 @@ file, nothing else.
   until `make -C front install` is run again.
 - **The printer status sequences in the simulated printer are invented** from one recorded
   status document. `python -m penguin_delivery_daemon record` saves real ones; replace the
-  scenarios when recordings exist.
+  scenarios when recordings exist, after replacing the recorded print's name by `{subtask}`
+  ([the scenarios' README](delivery/simulator/scenarios/README.md)). `record` saves the printer
+  library's merged picture, sampled twice a second and only on a change, never the printer's
+  raw messages. The session that makes the recordings follows
+  [its walk](docs/guides/session-at-the-h2s.md).

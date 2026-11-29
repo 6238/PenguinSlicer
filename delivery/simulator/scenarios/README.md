@@ -24,6 +24,17 @@ rest follows the first hardware test's notes and what the printer library reads.
    print ends. It writes `recordings/status-<date>.jsonl` in the daemon's home.
 2. Copy that file here, and in the scenario put `"recording": "<that file name>"`. The
    documents of the recording replace the scenario's `print` steps. The first document
-   that names the print is where the start was answered; cut what came before it.
-3. Run `make -C delivery test-sim`. Where the daemon reads the real sequence differently
-   from the invented one, the test that fails names the difference.
+   that names the print is where the start was answered; cut what came before it. Then
+   replace the recorded print's name by `{subtask}` wherever it is the value of
+   `subtask_name` (and the whole file name, with `.gcode.3mf`, by `{file}` wherever it
+   stands): the simulated printer fills these with the name of the file it was sent, as
+   in the invented scenarios. Left as recorded, the simulated printer reports a print of
+   the recorded file, the daemon never sees its own, and the delivery job fails after
+   five minutes saying the printer started a different file (found by trying it, batch
+   printer-h2s-session-walk).
+3. Run `make -C delivery test-sim`, which checks that every scenario loads; then play the
+   scenario once by hand (`python -m simulator --scenario <name>`, then pair, run and send
+   as in [Try it on one machine](../../README-details.md#try-it-on-one-machine)) and see
+   the delivery job end `done`. Where the daemon reads the real sequence differently from
+   the invented one, the delivery job's end says so; a test of the simulated printer's
+   suite written for the scenario then pins it.

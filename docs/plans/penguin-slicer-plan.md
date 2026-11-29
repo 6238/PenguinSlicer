@@ -677,9 +677,12 @@ machine, and the session at the H2S.
   A print started by the daemon needs a relay the daemon's computer can reach. The front
   server runs one, and has run it only with the daemon on the same computer; a daemon on
   another computer reaching it, whether the front server is hosted (phase 3) or started
-  by hand on the printer's network, has not been tried. An agent prepares the print
-  started by the daemon as a written walk and tries it against the simulated printer
-  first.
+  by hand on the printer's network, has not been tried. The print started by the daemon is
+  prepared as a written walk,
+  [The session at the H2S: a walk](../guides/session-at-the-h2s.md), for the owner to follow
+  at the printer with the daemon's computer, with the front server on that computer in
+  place of the hosted one; it was tried against the simulated printer on Sun 2026-11-29 and
+  has never been taken at the H2S.
 - **Settled by the architecture:** pairing with a code used once and how often a
   daemon talks to the relay ([Printers](../architecture.md#printers)), what a restart of
   the front server does to a print
