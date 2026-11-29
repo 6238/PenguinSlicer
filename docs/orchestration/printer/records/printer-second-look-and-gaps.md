@@ -198,4 +198,8 @@ What the batch builds:
   the front server's 1,727 passed (seeds 862974260, 3280369809, and 1802103450 after the
   merge); the wizard's 1,236 Node tests and 310 tool tests passed (seeds 1225673456 and
   953923341, 2723570014 and 2916028169, and 4020705418 and 4262377065 after the merge); the
-  wizard's 290 browser tests passed once (seed 2701330768).
+  wizard's 290 browser tests passed once (seed 2701330768). After the review's fixes (`main`
+  had nothing new to merge): the front server's 1,728 passed (seeds 3094771382 and
+  3580165942); the wizard's 1,236 Node tests and 310 tool tests passed (seeds 2562103299 and
+  1239896394, 2474265198 and 588449525). The browser tests were not rerun: the fixes touch no
+  page code and no browser test.
