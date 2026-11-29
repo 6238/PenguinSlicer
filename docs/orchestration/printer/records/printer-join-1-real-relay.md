@@ -21,12 +21,29 @@ What was built:
    stand-in corrected where it answered unlike the real relay: it gives reports inside
    `subscribe` and holds a daemon's request until its stop.
 3. **The joined suite,** `together/tests/test_printer.py` and `together/joined/printer.py`:
-   fifteen tests, every one listed in [The printer on one machine](../../../../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer).
+   seventeen tests, every one listed in [The printer on one machine](../../../../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer).
 4. **The fixes:** the front server's stop (mismatch 1 of the seam), the contract's words on
    a send while a print is starting (mismatch 3), the fast suite's guard for secrets
    (mismatch 4), the simulated printer's `--keep-files`.
 5. **Running it by hand:** the section beside "Running phase 2 on one machine", its commands
    run as written but for the ports (below).
+
+### The review of pull request #73, and what was done
+
+Fixed (decisions 16 to 22): the refusals test holds `delivery.job_in_flight` exactly, and
+produces `delivery.printer_unreachable`, `delivery.daemon_never_reported`,
+`delivery.printer_state_unrecognised` and `delivery.printer_paused` too; the record and the
+seam's record say which refusals are produced; the stop's waits share one deadline of
+`PENGUIN_FRONT_STOP_S`, tested with a short one, and what lies outside it is a target
+missed; the guide's 107 threads say why, as decision 12 does; the stop waits for daemons'
+connections only, queued requests among them; `DAEMON_ANSWERS_S` is in the details' table;
+`test_relay_start.py` uses `BACKSTOP_S`; `--keep-files` keeps a file sent again; the
+backstop's line leaves out the download's secret; the status not known after a restart and
+the real relay's `429` with `Retry-After` are tested. Minor finding 1 is answered by
+decision 18 (the wait kept, the large fetch tested, waitress's part said). Declined: minor
+finding 10, the commands by hand on their documented ports: the machine's rules keep ports
+8600, 8610 and 8640 for other agents, and the run on other ports is recorded below as it
+was.
 
 ## Mismatches between the two sides
 
@@ -59,11 +76,12 @@ Each is told in full in [the seam's record](../seam-front-relay.md#mismatches).
    the front server then waits for them to be sent. Chosen: the front server runs waitress's
    loop itself, so a stop leaves the connections open; `relay.stop()` first, then only the
    listening socket is closed, then the loop runs until no `/printer/` request is in flight
-   and no answer waits in a buffer, for at most `DAEMON_ANSWERS_S`, 5 s (*proposed*), or the
-   stop's own bound when shorter; past it the line `stop_daemon_answers_cut`. Reason: fifty
-   held syncs were sent in well under a second, and a fetch in flight gets a few seconds to
-   finish. To overrule: change the figure, or phase 3's finishing of work in flight may
-   replace the wait with its own.
+   and no connection that carried a daemon's request has a request queued or an answer in
+   its buffer (decision 17), for at most `DAEMON_ANSWERS_S`, 5 s (*proposed*), or what is
+   left of the stop's own bound (decision 16); past it the line `stop_daemon_answers_cut`.
+   Reason: fifty held syncs were sent in well under a second, and a fetch in flight gets a
+   few seconds to finish. To overrule: change the figure, or phase 3's finishing of work in
+   flight may replace the wait with its own.
 3. **The second user.** The task allowed saying how the development identity gives one, or
    adding what the front server's guide allows for tests; the guide allows nothing and the
    development identity is one user. Chosen: the joined suite has the front server's own code
@@ -117,12 +135,77 @@ Each is told in full in [the seam's record](../seam-front-relay.md#mismatches).
     `RUN_LIMIT_S` 1800 in `together/Makefile`. To overrule: split the printer's tests into
     a target of their own.
 
+The review's fixes (Sun 2026-11-29) decided these:
+
+16. **One deadline for the whole stop.** The details called `PENGUIN_FRONT_STOP_S` "its own
+    bound on the stop", yet each wait was bounded by it on its own, so a stop could take
+    the bound twice over plus the relay's stop. Chosen: `server.StopDeadline`, counted from
+    the stop's beginning; the daemons' answers' wait gets `DAEMON_ANSWERS_S` or what is
+    left, the storings' wait `FINISH_STORING_S` or what is left after that, none once it has
+    passed. The relay's `stop()` takes no argument in the contract, so its time comes off the
+    waits after it and is never cut; with waitress's own shutdown (up to 5 s for its request
+    threads) the stop can still run up to about 15 s past the bound (Targets missed). To
+    overrule: give the contract's `stop()` a bound, or cut the relay's thread's join in the
+    relay.
+17. **Which connections the stop waits for.** The wait looked at every connection's buffer,
+    so a page reading its stream slowly held the stop for the full 5 s and then wrote
+    `stop_daemon_answers_cut` with `in_flight` 0; and a daemon's request queued in waitress's
+    task queue but not yet started was not counted. Chosen: the web server's connection marks
+    itself `daemon` when a request under `/printer/` arrives on it, and the stop waits only
+    for such connections' queued requests and unsent answers, beside `InFlight.count_apart`
+    (`server.daemon_answers_waiting`). The mark reads the path waitress decoded, so a page's
+    `/printer%2F…` request (refused by the routing) marks its connection too: that costs only
+    a wait, never a cut. To overrule: mark from the routing's own reading of the target.
+18. **Whether the daemons' answers' wait is needed.** The review found that removing it fails
+    only the cut-line test. Checked: a new test fetches a 41,943,040-byte sliced file whose
+    fetch is under way at the stop, and it arrives whole with the wait removed too, because
+    waitress's request threads send their own answers and its shutdown waits up to 5 s for
+    them. Kept: the wait gives the order (the daemons' answers before the pages' streams end
+    and before the shutdown drops queued requests), its own bound inside the stop's deadline
+    and its line; the test holds the outcome whichever part gives it, and the details say so.
+    To overrule: remove the wait and its line, and rely on waitress's shutdown.
+19. **The backstop's line and the download's secret.** `daemon_routes`'s backstop `500`
+    wrote the request's path, which for a fetch holds the download's secret. Chosen: a path
+    under `/printer/download/` is written as `/printer/download/…` (`logged_path`).
+20. **The refusals the joined suite produces.** The review asked for each refusal that can
+    be produced. Chosen: `delivery.job_in_flight` deterministically with the daemon switched
+    off after its sync (the review's recipe), `delivery.printer_unreachable` with the
+    simulated printer switched off while idle, `delivery.daemon_never_reported` with the
+    daemon off and the front server restarted, and, found while doing so, the scenarios
+    `no_main_state` (`delivery.printer_state_unrecognised`) and `pause_resume`
+    (`delivery.printer_paused`, each status document held 12 s so that a sync, 10 s apart
+    while a print runs, carries the pause). The two left are in Not done.
+21. **The simulated printer's `--keep-files` and a file sent again.** It kept the first
+    bytes of a name. Chosen: a name is written again whenever its bytes are a new object
+    (`simulator.__main__.newly_received`), so the kept file is the last received.
+22. **The row's "status not known until the daemon's next sync" (the review's minor
+    finding 8): in the fast suite, not the joined one.** In the joined suite the daemon's
+    next sync comes within seconds of the restart and no event comes before it, so a test
+    would race it; holding the daemon off would test another row (a restart while the daemon
+    is off, which the refusals test now runs). Chosen: the front server with the real relay,
+    in its fast suite, a print running at `printing`, the relay stopped and a second front
+    server started on the same state folder and relay key: `GET /api/printer` reads
+    `not_heard_from` with `current` naming the print, and `printing` again after the daemon's
+    next sync (`test_after_a_restart_a_running_prints_status_is_not_known_until_the_daemons_next_sync`).
+    To overrule: a daemon command that pauses its syncs, for a joined test.
+
 ## Targets missed
 
 - **A test written first and seen to fail:** the simulated printer's `--keep-files` was
   written before its assertion was added; the relay's `store_tests` on the front server's
   store and two other tests of the real relay (the `404` and `503` of its exceptions) passed
-  at their first run, since the code they hold was already right.
+  at their first run, since the code they hold was already right. Of the review's fixes:
+  the joined tests of `delivery.printer_unreachable`, `delivery.daemon_never_reported`,
+  `delivery.printer_state_unrecognised` and `delivery.printer_paused`, the real relay's
+  `429` through the front server, the status not known after a restart and the large fetch
+  at the stop passed at their first run (the code was right; the `429` test was seen to
+  fail with the relay's headers dropped by hand in `printer.py`, then restored); the test of
+  `newly_received` was written before the fix but not run between them.
+- **The stop's own bound is not the whole stop's.** `PENGUIN_FRONT_STOP_S` now bounds the
+  front server's own waits as one deadline, but the relay's `stop()` (no bound in the
+  contract; its thread's join up to `STOP_CEILING_S`, 10 s) and waitress's shutdown (up to
+  5 s for its request threads) are outside it: a stop can run up to about 15 s past the
+  bound. The details say to set the bound at least 15 s below Railway's.
 - **The restart row "a daemon had gone silent just before the restart"** is not run in the
   joined suite: its figure is two minutes of the relay's real timer (`online_s`, 120 s), and
   no line marks the moment, so the test would wait a duration. Its front server's half is
@@ -142,13 +225,15 @@ Each is told in full in [the seam's record](../seam-front-relay.md#mismatches).
 - **The wizard's two fakes** still answer `delivery.printer_busy` while the printer object
   reads `printing` before the printer's own report shows it (mismatch 3): `wizard/` is the
   next batch's, which joins the wizard in Chromium.
-- **The relay's rarer refusals across the real processes** (`delivery.daemon_silent` after
-  two minutes, `delivery.no_printer_status`, `delivery.printer_unreachable` and
-  `delivery.printer_state_unrecognised` at a send, `delivery.printer_paused`, every `429`)
-  are not produced in the joined suite; the fast suites hold each, the front server's
-  against the stand-in's example files and the relay's in its own suite. The two-minute
-  ones need a real wait; the others need a scenario timed against a send, left for a later
-  batch.
+- **Two refusals of a send are not produced across the real processes:**
+  `delivery.daemon_silent`, which needs two minutes of the relay's real timer (`online_s`,
+  120 s), a wait the suite does not make; and `delivery.no_printer_status`, which needs a
+  daemon that syncs without any printer status, which the daemon's `run` never does (before
+  it reaches its printer it syncs `unreachable`). The front server's answer to each is held
+  against the stand-in's example files, and the relay's own suite produces both. Every
+  other refusal of a send is produced in the joined suite (the seam's record, "What only a
+  stand-in still exercises"). Of the `429`s, only the status requests' one passes through
+  the real relay, in the fast suite.
 - **A state bucket that fails mid-walk** under the real relay is tried in the front
   server's fast suite on the first call only.
 - **The front server's memory with fifty held syncs on the hosted service** is phase 3's.

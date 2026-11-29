@@ -543,6 +543,19 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
     assert (tmp_path / 'kept' / SUFFIXED).read_bytes() == CONTENT
 
 
+def test_a_file_received_again_under_the_same_name_is_told_and_kept_again():
+    """A retry after a short upload sends the same name again: the kept copy is the last
+    file received, not the first."""
+    from simulator.__main__ import newly_received
+
+    seen = {}
+    first, second = b'short', b'whole file'
+    assert newly_received({'a.3mf': first}, seen) == ['a.3mf']
+    assert newly_received({'a.3mf': first}, seen) == []
+    assert newly_received({'a.3mf': second, 'b.3mf': first}, seen) == ['a.3mf', 'b.3mf']
+    assert seen == {'a.3mf': second, 'b.3mf': first}
+
+
 class TestStoppedAtPrinter(SimTestCase):
     scenario = 'stopped_at_printer'
 

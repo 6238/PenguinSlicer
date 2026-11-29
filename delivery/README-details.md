@@ -3131,7 +3131,9 @@ reconnects after a drop only when the test lets it
 ([The fakes for threads and the network](#the-fakes-for-threads-and-the-network)).
 `python -m simulator` plays a document every `--step-seconds` once started, measured on the
 `clock` its `run` is given; with `--keep-files DIR` it also writes each file it receives,
-whole, into `DIR`, which the joined suite compares with the sliced file sent
+whole, into `DIR`, and writes it again when the same name is received again (a retry after a
+short upload), so the kept file is the last received (`newly_received`); the joined suite
+compares it with the sliced file sent
 ([The printer on one machine](../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
 
 **Every sequence is invented**, from the one real status document recorded (its fields

@@ -309,6 +309,16 @@ def test_over_http_an_absolute_target_under_printer_reaches_the_relay(served, se
     assert status == 200 and served_relay.daemon_requests[0].path == "/printer/daemon/sync"
 
 
+def test_the_backstops_line_never_holds_a_download_address_secret(client, relay, log):
+    # The download's last part is a secret of the log (contracts/relay-caller.md): the line
+    # names the route and leaves out the delivery job's id and the secret.
+    relay.daemon_answer = RuntimeError("escaped the relay")
+    client.get("/printer/download/j7d03a9e5/Zq3x9secretpart")
+    [line] = log.events("error")
+    assert line["path"] == "/printer/download/…"
+    assert "Zq3x9secretpart" not in json.dumps(log.lines)
+
+
 def test_the_backstops_line_cuts_a_long_path_to_200_characters(client, relay, log):
     relay.daemon_answer = RuntimeError("escaped the relay")
     client.post("/printer/" + "a" * 500)

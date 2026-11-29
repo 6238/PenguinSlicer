@@ -129,31 +129,47 @@ def test_a_send_is_refused_for_each_reason_the_joined_components_can_produce(
     assert (status, body["code"]) == (409, "delivery.not_paired")
     as_example(body, "printer-send-not-paired.json")
     paired(page, front_server, daemon)
-    # A print of the group's in flight, before the printer shows it: a second user's send.
     second = Page(front_server, cookie=front_server.second_user_cookie())
     try:
         accepted = second.submit(clamp_plate(second))
         assert second.follow(accepted["id"])[-1]["state"] == "done"
-        simulated_printer.running.mark()
+        # A print of the group's in flight that the printer does not show: the daemon is
+        # switched off once it has synced (its last sync well inside the two minutes), so
+        # the first send waits for it, and a second user's send finds that delivery job.
+        assert daemon.stop() == 0
         delivery = sent(page, slice_id)
-        stream = page.delivery_stream(delivery["id"])
+        assert delivery["progress"]["stage"] == "waiting_for_daemon"
         status, body, _ = second.send(accepted["id"])
-        assert status == 409 and body["code"] in ("delivery.job_in_flight",
-                                                  "delivery.printer_busy"), body
-        if body["code"] == "delivery.job_in_flight":
-            as_example(body, "printer-send-job-in-flight.json")
-        # Busy: the printer's own report shows the print. The delivery job's stage turns to
-        # `printing` when the daemon says the start command went, a moment before the
-        # daemon's sync brings the printer's own report; until then the relay answers
-        # `delivery.job_in_flight` (the seam's record, "printer_busy and job_in_flight").
+        assert (status, body["code"]) == (409, "delivery.job_in_flight"), body
+        as_example(body, "printer-send-job-in-flight.json")
+        # Busy: the daemon back, the print going, and the printer's own report showing it.
+        mark = front_server.running.mark()
+        daemon.start()
+        stream = page.delivery_stream(delivery["id"])
         stream.wait_for_stage("printing")
         front_server.running.wait_for_event("daemon_request", route="sync", status=200,
-                                            state="running")
+                                            state="running", since=mark)
         status, body, _ = second.send(accepted["id"])
         assert (status, body["code"]) == (409, "delivery.printer_busy"), body
         stream.wait_closed()
+        # Unreachable: the printer switched off while idle; the daemon's next sync says so.
+        mark = front_server.running.mark()
+        simulated_printer.stop()
+        front_server.running.wait_for_event("daemon_request", route="sync", status=200,
+                                            state="unreachable", since=mark)
+        status, body, _ = second.send(accepted["id"])
+        assert (status, body["code"]) == (409, "delivery.printer_unreachable"), body
+        as_example(body, "printer-send-printer-unreachable.json")
+        # Never reported: the daemon switched off, then the front server restarted; the new
+        # relay has heard no sync from it.
+        assert daemon.stop() == 0
+        restarted(front_server)
+        status, body, _ = second.send(accepted["id"])
+        assert (status, body["code"]) == (409, "delivery.daemon_never_reported"), body
+        as_example(body, "printer-send-daemon-never-reported.json")
         # An expired sliced file: its file gone from the state folder, as the backstop
-        # removes one, and the record still `stored`.
+        # removes one, and the record still `stored`. The front server's own check comes
+        # before the relay's.
         for path in front_server.state.rglob(f"{accepted['id']}*"):
             if not path.name.endswith(".json"):
                 path.unlink()
@@ -161,6 +177,39 @@ def test_a_send_is_refused_for_each_reason_the_joined_components_can_produce(
         assert (status, body["code"]) == (410, "front.sliced_file_expired"), body
     finally:
         second.close()
+
+
+@pytest.mark.scenario("no_main_state")
+def test_a_send_to_a_printer_whose_state_is_not_recognised_is_refused(
+        page, front_server, daemon):
+    # The printer's documents carry no main state: the daemon cannot tell whether a print is
+    # going on, and says so at its syncs.
+    paired(page, front_server, daemon)
+    slice_id, _data = sliced(page)
+    status, body, _ = page.send(slice_id)
+    assert (status, body["code"]) == (409, "delivery.printer_state_unrecognised"), body
+    example = json.loads((EXAMPLES / "wizard-front" / "printer-send-state-unrecognised.json")
+                         .read_text())
+    assert (body["remedy"], body["retryable"]) == (example["remedy"], example["retryable"])
+
+
+# Each status document of the print stays 12 s, so its pause outlasts the daemon's 10 s
+# between syncs while a print runs, and one sync is sure to carry it.
+@pytest.mark.scenario("pause_resume")
+@pytest.mark.printer_step(12.0)
+def test_a_send_while_the_printer_is_paused_is_refused(page, front_server, daemon):
+    paired(page, front_server, daemon)
+    first, _data = sliced(page)
+    second, _data = sliced(page)
+    mark = front_server.running.mark()
+    sent(page, first)
+    front_server.running.wait_for_event("daemon_request", route="sync", status=200,
+                                        state="paused", since=mark)
+    status, body, _ = page.send(second)
+    assert (status, body["code"]) == (409, "delivery.printer_paused"), body
+    example = json.loads((EXAMPLES / "wizard-front" / "printer-send-refused-paused.json")
+                         .read_text())
+    assert (body["remedy"], body["retryable"]) == (example["remedy"], example["retryable"])
 
 
 @pytest.mark.scenario("upload_refused")

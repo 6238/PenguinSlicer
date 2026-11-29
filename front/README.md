@@ -943,7 +943,14 @@ part of a user's sliced file stays behind. The slice job itself is found again a
 by the next start. A second request to stop while
 it is stopping is ignored, so those lines are always written. It has whatever time Railway
 allows a stopping container, which is not known (see
-[What Railway does at a deploy](#what-railway-does-at-a-deploy)).
+[What Railway does at a deploy](#what-railway-does-at-a-deploy)). It can be given a bound
+of its own on the stop, to be set below Railway's once that is known: one deadline counted
+from the moment the stop begins, shared by all of the stop's waits, so that the time one
+wait takes comes off the next, and a wait finds none left once the deadline has passed. Two
+parts of the stop are not under that bound: the relay's own stop, which may take up to ten
+seconds when its background work is slow to end, and the web server's own end, which waits
+up to five seconds for requests still being answered. The bound is therefore set at least
+fifteen seconds below Railway's.
 
 **Every request is safe to repeat.** The page retries every request it makes. A request
 sent twice because its first answer was lost must leave the same result as one sent
@@ -1632,8 +1639,9 @@ met the H2S. Joined:
   closes any connection, for at most five seconds, so that each daemon learns at once that
   the front server is stopping and comes back to the next one; fifty idle daemons' held
   syncs beside forty progress streams, with short requests still answered and every held
-  sync answered at the stop, on 107 threads (the default of 100 is too few for both at
-  once, as the record of the joining says);
+  sync answered at the stop, on 107 threads, because the test's forty pages are ten users
+  each following a slice job, so ten followings rather than the three the sum of 100
+  counts ([How many users at once](#how-many-users-at-once-and-what-happens-when-the-threads-run-out));
 - and, outside the everyday tests, the four processes together on one machine: the real
   front server running the relay, the real slice service with its stand-in for Orca, the
   real daemon and the simulated printer, each started by its own command. A user pairs from

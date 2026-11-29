@@ -22,6 +22,16 @@ from simulator.printer import SimulatedPrinter, scenario_names
 ROUND_SECONDS = 0.2
 
 
+def newly_received(files, seen):
+    """The names, sorted, of the files in `files` ({name: bytes}) received since `seen` was
+    last given them: a name not seen, or one received again (a retry after a short upload),
+    whose bytes are a new object. `seen` is brought up to date."""
+    names = sorted(name for name, data in files.items() if seen.get(name) is not data)
+    for name in names:
+        seen[name] = files[name]
+    return names
+
+
 def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=None,
         ready=None, clock=time.monotonic, keep_files=None):
     """Serve until `stop` is set (or Ctrl-C). `ready(printer)` is called once listening.
@@ -45,20 +55,20 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
         f"{printer.mqtt_port},{printer.ftps_port} ... (IP 127.0.0.1)")
     if ready is not None:
         ready(printer)
-    seen = {'logins': 0, 'files': set(), 'commands': 0, 'published': 0}
+    seen = {'logins': 0, 'files': {}, 'commands': 0, 'published': 0}
 
     def tell():
         """Print what happened since the last call."""
         for protocol, accepted in printer.logins[seen['logins']:]:
             say(f"{protocol} login {'accepted' if accepted else 'refused'}")
         seen['logins'] = len(printer.logins)
-        for name in sorted(set(printer.files) - seen['files']):
+        files = dict(printer.files)
+        for name in newly_received(files, seen['files']):
             if keep_files is not None:
                 os.makedirs(keep_files, exist_ok=True)
                 with open(os.path.join(keep_files, os.path.basename(name)), 'wb') as fh:
-                    fh.write(printer.files[name])
-            say(f"received {name} ({len(printer.files[name])} bytes)")
-        seen['files'] = set(printer.files)
+                    fh.write(files[name])
+            say(f"received {name} ({len(files[name])} bytes)")
         for command in printer.commands[seen['commands']:]:
             say(f"command: {command.get('command')} {command.get('file') or ''}".rstrip())
         seen['commands'] = len(printer.commands)

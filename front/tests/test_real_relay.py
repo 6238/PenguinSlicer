@@ -221,6 +221,63 @@ def test_a_walk_from_pairing_to_a_finished_print_through_the_front_server(
     assert [line["event"] for line in log.events("sliced_file_served")] == ["sliced_file_served"]
 
 
+def test_after_a_restart_a_running_prints_status_is_not_known_until_the_daemons_next_sync(
+        tmp_path, clock, log, standin, bucket):
+    # docs/architecture.md, "What a restart does", the row "A print was running": the
+    # printer's status is the relay's memory, so a front server started again reads the
+    # printer `not_heard_from`, `current` naming the print, until the daemon's next sync
+    # brings it back.
+    from front_helpers import RELAY_KEY
+
+    def started():
+        made = create_app(Settings.from_environ(environ(
+            tmp_path, PENGUIN_SLICE_URL=standin.url, PENGUIN_RELAY_SECRET_KEY=RELAY_KEY)),
+            clock=clock, log=log, state_bucket=bucket, version="20261127T221405Z-ab12cd3",
+            relay_package=real)
+        made.extensions["penguin_front"]["relay"].start()
+        signed = made.test_client()
+        sign_in(signed)
+        return made, signed
+
+    first, client = started()
+    daemon = Daemon(first.test_client())
+    paired(client, daemon)
+    stored(bucket)
+    delivery = page(client, "POST", "/api/printer/deliveries", json={"slice": JOB}).get_json()
+    job = daemon.sync().get_json()["job"]
+    assert daemon.http.get(job["download_path"]).status_code == 200
+    assert daemon.start(job["id"]).get_json()["start"] is True
+    assert daemon.ack(job["id"]).status_code == 200
+    file = f"Bracket-{job['id']}.gcode.3mf"
+    assert daemon.sync(running(file, 40)).status_code == 200
+    assert page(client, "GET", "/api/printer").get_json()["printer"]["state"] == "printing"
+    first.extensions["penguin_front"]["relay"].stop()
+    shut(first)
+    again, after = started()
+    try:
+        printer = page(after, "GET", "/api/printer").get_json()["printer"]
+        assert printer["state"] == "not_heard_from", printer
+        assert printer["current"]["delivery"] == delivery["delivery"]["id"]
+        daemon.http = again.test_client()
+        assert daemon.sync(running(file, 60)).status_code == 200
+        printer = page(after, "GET", "/api/printer").get_json()["printer"]
+        assert printer["state"] == "printing", printer
+    finally:
+        again.extensions["penguin_front"]["relay"].stop()
+        shut(again, standin)
+
+
+def test_the_real_relays_429_and_its_retry_after_reach_the_page(client):
+    # The user's status requests, 120 a minute (contracts/wizard-front-server.md): the
+    # relay's own `Answer.headers` pass through the front server unchanged.
+    for _ in range(120):
+        assert page(client, "GET", "/api/printer").status_code == 200
+    answer = page(client, "GET", "/api/printer")
+    assert answer.status_code == 429, answer.get_json()
+    assert answer.get_json()["code"] == "delivery.rate_limited"
+    assert int(answer.headers["Retry-After"]) >= 1
+
+
 def test_an_unknown_delivery_job_of_the_real_relay_is_the_front_servers_404(client):
     answer = page(client, "GET", "/api/printer/deliveries/j00000000")
     assert answer.status_code == 404
@@ -396,6 +453,152 @@ def test_a_daemons_request_still_in_flight_at_the_stops_bound_is_cut_with_a_line
     events = [line["event"] for line in lines]
     assert events.index("relay_stopped") < events.index("stop_daemon_answers_cut") \
         < events.index("stop")
+
+
+#: A sliced file larger than the web server's buffer for one connection's answer
+#: (waitress's `outbuf_high_watermark`, 16,777,216 bytes) and the sockets' own buffers, so
+#: that its fetch is still being sent when the stop begins. It finishes with the stop's wait
+#: for the daemons' answers removed too: waitress's request threads send their own answers,
+#: and its shutdown waits for them (the batch's record, "Decisions made"); this holds the
+#: outcome, whichever part of the stop gives it.
+LARGE_BYTES = 40 * 1024 * 1024
+
+
+def test_a_daemons_fetch_of_a_large_sliced_file_in_flight_at_the_stop_finishes(tmp_path, clock):
+    import os
+
+    from test_users_at_once import cookie
+
+    data = os.urandom(LARGE_BYTES)
+    stored(FolderBucket(tmp_path / "state", clock), data=data)
+    fetched, begun, go, threads = [], threading.Event(), threading.Event(), []
+
+    def use(port, app, _server):
+        relay = app.extensions["penguin_front"]["relay"]
+        token = collected_token(relay, DAEMON, "dev-group", USER)
+        real_stop = relay.stop
+
+        def stop():
+            real_stop()
+            go.set()                     # the daemon reads the rest once the stop has begun
+
+        relay.stop = stop
+        daemon = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S,
+                              headers=dict(AGENT, Authorization=f"Bearer {token}"))
+        assert daemon.post("/printer/daemon/sync", json=IDLE).status_code == 200
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S,
+                          cookies={COOKIE_NAME: cookie(clock, USER)}) as page_client:
+            sent = page_client.post("/api/printer/deliveries", json={"slice": JOB},
+                                    headers=DEV_GROUP)
+            assert sent.status_code == 202, sent.json()
+        job = daemon.post("/printer/daemon/sync", json=IDLE).json()["job"]
+
+        def fetch():
+            try:
+                with daemon.stream("GET", job["download_path"]) as answer:
+                    chunks = answer.iter_bytes()
+                    got = [next(chunks)]
+                    begun.set()
+                    go.wait(BACKSTOP_S)
+                    got.extend(chunks)
+                    fetched.append(b"".join(got))
+            except httpx.HTTPError as exc:
+                fetched.append(exc)
+            finally:
+                begun.set()
+                daemon.close()
+
+        threads.append(threading.Thread(target=fetch, daemon=True))
+        threads[0].start()
+        assert begun.wait(BACKSTOP_S)
+
+    lines, result = run_with_real_relay(tmp_path, clock, use)
+    threads[0].join(BACKSTOP_S)
+    assert result == [0]
+    assert len(fetched) == 1 and not isinstance(fetched[0], Exception), fetched
+    assert len(fetched[0]) == LARGE_BYTES and fetched[0] == data
+    assert "stop_daemon_answers_cut" not in [line["event"] for line in lines]
+
+
+class _Channel:
+    def __init__(self, daemon=False, buffered=0, requests=()):
+        self.daemon, self.total_outbufs_len, self.requests = daemon, buffered, list(requests)
+
+
+class _Counted:
+    def __init__(self, apart=0):
+        self.apart = apart
+
+    def count_apart(self):
+        return self.apart
+
+
+@pytest.mark.parametrize("channels, apart, waiting", [
+    ([], 0, False),
+    ([], 1, True),                                         # a daemon's request being served
+    ([_Channel(daemon=True, buffered=10)], 0, True),       # its answer not yet all sent
+    ([_Channel(daemon=True, requests=["queued"])], 0, True),   # queued, not yet started
+    ([_Channel(daemon=False, buffered=10)], 0, False),     # a page's stalled answer
+    ([_Channel(daemon=False, requests=["queued"])], 0, False),
+    ([_Channel(daemon=True), _Channel(buffered=99)], 0, False),
+])
+def test_the_stop_waits_for_the_daemons_connections_only(channels, apart, waiting):
+    from penguin_front.server import daemon_answers_waiting
+
+    assert daemon_answers_waiting(channels, _Counted(apart)) is waiting
+
+
+def test_a_connection_that_carried_a_daemons_request_is_marked_a_daemons(tmp_path, clock):
+    marks = []
+
+    def use(port, _app, server):
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S) as daemon, \
+                httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S) as page:
+            daemon.get("/printer/daemon/ping", headers=AGENT)
+            page.get("/api/me")
+            marks.extend(sorted(getattr(channel, "daemon", None)
+                                for channel in list(server._map.values())
+                                if hasattr(channel, "total_outbufs_len")))
+
+    _lines, result = run_with_real_relay(tmp_path, clock, use)
+    assert result == [0]
+    assert marks == [False, True]
+
+
+def test_the_stops_waits_share_one_deadline_of_its_own_bound(tmp_path, clock, monkeypatch):
+    """`PENGUIN_FRONT_STOP_S` bounds the whole stop, not each wait: the time the relay's stop
+    took is taken from the daemons' answers' wait, and what that wait used is taken from the
+    storing's. The relay's stop takes 1 s of the 4 here, the daemons' answers then use the
+    3 s left in full, and the storing gets none."""
+    import penguin_front.server as server_module
+
+    bounds = []
+
+    def answers(_server, _in_flight, the_clock, _log, bound):
+        bounds.append(("answers", bound))
+        the_clock.advance(bound)
+
+    monkeypatch.setattr(server_module, "_send_daemon_answers", answers)
+
+    def use(_port, app, _server):
+        ctx = app.extensions["penguin_front"]
+        relay, follower = ctx["relay"], ctx["follower"]
+        real_stop, real_finish = relay.stop, follower.finish_storing
+
+        def stop():
+            real_stop()
+            clock.advance(1)
+
+        def finish_storing(bound):
+            bounds.append(("storing", bound))
+            return real_finish(bound)
+
+        relay.stop, follower.finish_storing = stop, finish_storing
+
+    lines, result = run_with_real_relay(tmp_path, clock, use, PENGUIN_FRONT_STOP_S="4")
+    assert result == [0]
+    assert bounds == [("answers", 3), ("storing", 0)]
+    assert "stop" in [line["event"] for line in lines]
 
 
 # Fifty held syncs beside forty progress streams.

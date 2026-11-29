@@ -94,10 +94,16 @@ every stop:
 - **The wizard's two fakes** (the gaps' entry 33) answer by the printer object's `state`:
   `sending` and `starting` with `delivery.job_in_flight`, `heating` and `printing` with
   `delivery.printer_busy`. They differ from the relay in that moment only.
-- **Evidence:** the joined suite's refusals test, a second user's send just after the
-  first user's stream turned `printing`: `delivery.job_in_flight`, "Another print is
-  already on its way to the printer"; once the front server's log showed the daemon's sync
-  with `state` `running`, `delivery.printer_busy`.
+- **Evidence:** the relay's code: `Relay._send_refusal` asks `PrinterRelay._refusal`, which
+  answers busy only from the printer's report (`state` `running`), before it looks at the
+  group's live delivery job. The joined suite's refusals test holds both ends exactly: a
+  second user's send while the first user's delivery job waits for its switched-off daemon
+  (the printer's report idle) is `delivery.job_in_flight`, "Another print is already on its
+  way to the printer"; once the front server's log shows the daemon's sync with `state`
+  `running`, `delivery.printer_busy`. The moment between (the stage `printing`, the report
+  not yet `running`) lasts about a second on one machine and is marked by no event, so no
+  joined test catches it; a first version of the test caught it in some runs and accepted
+  either code, which proved nothing, and was replaced by the review.
 - **Done:** the reading the guides support is the relay's: step 4 of the send names "the
   printer is free (rules 9 and 10 of `state`)", which are the printer's own report, and the
   busy refusal names "the file and its percent", the report's. The contract now says so in
@@ -134,8 +140,8 @@ every stop:
 | `RelaySettings` | `dev`, `held_wait_s` | Every figure, `dev` and `held_wait_s` among them | Yes: the front server sets only `dev` |
 | `start()` | Notes the time; no thread, no line | Notes the time, writes `relay_started`, starts its thread sleeping on the clock | Yes; the line is written before the log's minute files start and still reaches them |
 | `stop()` | Gives each listener `None` | Answers every held sync, gives each listener `None`, joins its thread within 10 s or raises `RuntimeError`, writes `relay_stopped` | Yes, since mismatch 1; a raise is the front server's `relay_stop_failed` |
-| The page's nine calls | Example files, whole | Bodies of the same shape, with this run's ids, sentences equal to the example files' (checked for four codes in the joined suite) | Yes |
-| `Answer.headers` | `Retry-After` from the examples' README | `Retry-After` as text, on a `429` only | Yes |
+| The page's nine calls | Example files, whole | Bodies of the same shape, with this run's ids, sentences equal to the example files' (checked for six codes in the joined suite) | Yes |
+| `Answer.headers` | `Retry-After` from the examples' README | `Retry-After` as text, on a `429` only | Yes: the real relay's `429` on the 121st status request in a minute reaches the page with its `Retry-After` (`front/tests/test_real_relay.py`) |
 | `subscribe` | First report, listener fed by the test | May call the listener before returning; closed at once on a final first | Yes, since mismatch 2 |
 | `slice_use` | A dict the test fills | Reads the group's delivery records from the store, once, then memory | Yes; its `StoreUnavailable` is the front server's "not due" |
 | `daemon_app` | Records the request; answers one scripted answer | A Flask application with its own `500`; holds an idle sync up to 55 s | Yes; the front server's backstop `500` is never reached |
@@ -165,9 +171,17 @@ the relay's key, the previous key accepted and a new token given.
 
 ## What only a stand-in still exercises
 
-The front server's answers to the relay's rarer answers (each `429`, `delivery.daemon_silent`
-after two minutes, `delivery.no_printer_status`, `delivery.printer_unreachable` and
-`delivery.printer_state_unrecognised` at a send, `delivery.printer_paused`), which the
-stand-in gives from the example files; a printer gone offline two minutes after a restart
+Of the refusals of a send, two across the real processes: `delivery.daemon_silent`, which
+needs two minutes of the relay's real timer (`online_s`, 120 s), and
+`delivery.no_printer_status`, which needs a daemon that syncs without any status at all,
+which the daemon's `run` does not do (before it reaches its printer it reports
+`unreachable`); the stand-in gives both from the example files, and the relay's own suite
+produces both. The joined suite produces every other: `delivery.not_paired`,
+`delivery.job_in_flight`, `delivery.printer_busy`, `delivery.printer_unreachable` (the
+simulated printer switched off while idle), `delivery.daemon_never_reported` (the daemon
+switched off, then the front server restarted), `delivery.printer_state_unrecognised` (the
+scenario `no_main_state`), `delivery.printer_paused` (the scenario `pause_resume`) and
+`front.sliced_file_expired`. Of the `429`s, the status requests' one passes through the real
+relay in the fast suite; the others only from the stand-in. A printer gone offline two minutes after a restart
 (a real timer of 120 s the joined suite does not wait for); and `StoreUnavailable` from a
 store that fails mid-walk, which the fast suite gives the real relay only on the first call.

@@ -2264,12 +2264,13 @@ repeated submission is answered with the first attempt's slice job. For a repeat
 Guide: [Restarts and deploys](README.md#restarts-and-deploys). Phase 3. Built in phase 2:
 when the running server's serving ends, it stops the relay first, from phase 5, when one is
 made, and sends the answers the relay's stop gave its held syncs before it closes any
-connection, for at most `DAEMON_ANSWERS_S` (5 s, *proposed*; built in phase 5,
+connection, for at most `DAEMON_ANSWERS_S` (5 s, *proposed*, or what is left of the stop's
+own bound; built in phase 5,
 [Running the relay](#running-the-relay-from-phase-5)), then ends every page's progress stream
 (`stream_closed` `why` `stopping`), then stops following and lets each sliced file being
 stored at that moment be stored, waiting for at most `FINISH_STORING_S` (10 s, *proposed*: in
 `together/tests/test_limits.py` a 52,428,800-byte file's stand-in slice, storing and download
-together took 0.89 s on one machine; the stop's own bound `PENGUIN_FRONT_STOP_S` when that is shorter; past it the line
+together took 0.89 s on one machine; what is left of the stop's own bound `PENGUIN_FRONT_STOP_S` when that is shorter; past it the line
 `stop_storing_cut` (`bound_s`), and what was cut short is removed by a later sweep, as
 [Two hours](#two-hours-the-sweep-and-the-backstop) says), then stops the sweep and the
 once-a-minute line, and writes the `stop` line and what the log has gathered; it does not
@@ -2297,7 +2298,17 @@ answers its held syncs, so that pages and daemons reconnect to its replacement; 
 writes the log lines it has gathered. It does not touch the slice container and ends no
 slice job; a slice job it was following is found again by its replacement at start. It has
 whatever time Railway allows a stopping container (*proposed*: its own bound on the stop, a
-setting, `PENGUIN_FRONT_STOP_S`, set below Railway's once Railway's is known).
+setting, `PENGUIN_FRONT_STOP_S`, set below Railway's once Railway's is known). The bound is
+one deadline counted from the stop's beginning and shared by every wait of the stop
+(`server.StopDeadline`): the wait for the daemons' answers gets `DAEMON_ANSWERS_S` or what
+is left, the wait for storings `FINISH_STORING_S` or what is left after that, and a wait
+whose deadline has passed gets none. The relay's `stop()` takes no bound (the contract's
+`stop()` has no argument), so the time it takes comes off the waits after it, and a relay
+whose thread is slow to end may hold the stop up to its own `STOP_CEILING_S` (10 s) past
+the deadline; the waitress shutdown after the waits waits up to its own 5 s for its request
+threads. Set `PENGUIN_FRONT_STOP_S` at least 15 s below Railway's bound to cover both.
+Tested in `tests/test_real_relay.py`
+(`test_the_stops_waits_share_one_deadline_of_its_own_bound`).
 
 **Open:** [what Railway does at a deploy](README.md#what-railway-does-at-a-deploy), tried
 first in phase 3. Build the stop for the worst case, a plain stop and then a start. The
@@ -2549,11 +2560,20 @@ and then printer delivery's real one):
   begins every connection is still open and the web server's threads still run: after
   `relay.stop()` has answered every held sync, the listening socket is closed (no new
   connection) and the loop runs on until no daemon's request is in flight
-  (`InFlight.count_apart`, the requests under `/printer/`) and no connection has an answer
-  waiting in its buffer, for at most `DAEMON_ANSWERS_S` (5 s, *proposed*, or the stop's own
-  bound when shorter); past it the line `stop_daemon_answers_cut` (`bound_s`, `in_flight`)
-  (`server._send_daemon_answers`). So each held sync reaches its daemon with `stopping`
-  true, and a fetch of a sliced file in flight is let finish within the bound. Every
+  (`InFlight.count_apart`, the requests under `/printer/`) and no connection that carried a
+  daemon's request (the web server's connection marks itself `daemon` when one arrives)
+  has a request queued and not yet started or an answer waiting in its buffer
+  (`server.daemon_answers_waiting`; a page's connection is never waited for, so a page that
+  reads slowly does not hold the stop), for at most `DAEMON_ANSWERS_S` (5 s, *proposed*, or
+  what is left of the stop's own bound when shorter); past it the line
+  `stop_daemon_answers_cut` (`bound_s`, `in_flight`) (`server._send_daemon_answers`). So
+  each held sync reaches its daemon with `stopping` true, and a fetch of a sliced file in
+  flight is let finish within the bound (`tests/test_real_relay.py`, a 41,943,040-byte fetch
+  under way at the stop arrives whole). Waitress's request threads also send their own
+  answers, and its shutdown waits up to 5 s for them, so that fetch arrives whole with this
+  wait removed as well: what the wait adds is the order (the daemons' answers before the
+  pages' streams end and before the shutdown drops queued requests), its bound and its
+  line. Every
   connection is closed at the end of the stop, after the web server's threads. The pages'
   progress streams are closed, not finished; finishing uploads and downloads in flight is
   phase 3's ([Stopping](#stopping)). Measured in `tests/test_real_relay.py`: fifty held
@@ -2993,8 +3013,17 @@ server's Python): the development identity is one user, and nothing is added to 
 server for a second. Covered: pairing from the daemon's code to `free`; a plate sliced and
 sent, followed on its stream from `waiting_for_daemon` to `done`, the file the simulated
 printer received being the sliced file's bytes; a send refused `delivery.not_paired`,
-`delivery.job_in_flight`, `delivery.printer_busy` and `front.sliced_file_expired` (the sliced
-file removed from the state folder, as the backstop removes one); a cancel while the upload is
+`delivery.job_in_flight` (a second user's send while the first waits for its switched-off
+daemon), `delivery.printer_busy` (once the daemon's sync reports `running`),
+`delivery.printer_unreachable` (the simulated printer switched off while idle),
+`delivery.daemon_never_reported` (the daemon switched off, then the front server
+restarted), `delivery.printer_state_unrecognised` (the scenario `no_main_state`),
+`delivery.printer_paused` (the scenario `pause_resume`, each status document held 12 s so
+one of the daemon's syncs, 10 s apart while printing, carries the pause) and
+`front.sliced_file_expired` (the sliced file removed from the state folder, as the backstop
+removes one); `delivery.daemon_silent` (two minutes of the relay's real timer) and
+`delivery.no_printer_status` (a sync with no status, which the daemon never sends) are not
+produced across the processes; a cancel while the upload is
 refused and tried again, and one too late; a print gone quiet (the printer gone mid-print),
 stopped following by its sender and refused `front.delivery_unknown` to the second user;
 unpairing, after which the daemon's sync is `403 unpaired`; the daemon stopped and started
@@ -3048,7 +3077,9 @@ of time is checked by a test with a fake clock.
 | The sweep | Every ten minutes, and at each start | How long an unasked-for file outlives its two hours | The builder's, settled | `SWEEP_INTERVAL_S` |
 | A `lost` record kept | Two hours after the loss | Asking about it answering unknown, so the page slices again | The builder's | `LOST_RECORD_KEPT_S` |
 | An abandoned write removed | Ten minutes after it was last written, at the next sweep | Nothing of a sliced file outliving a stop | The builder's | `ABANDONED_WRITE_S` |
-| A stop waiting for storings | At most 10 s, or `PENGUIN_FRONT_STOP_S` if shorter | A sliced file being stored not cut short | The builder's | `FINISH_STORING_S` |
+| A stop waiting for the daemons' answers | At most 5 s, or what is left of `PENGUIN_FRONT_STOP_S` if shorter | Each daemon told at once that the front server is stopping, and a fetch in flight let finish | The builder's | `DAEMON_ANSWERS_S` |
+| A stop waiting for storings | At most 10 s, or what is left of `PENGUIN_FRONT_STOP_S` if shorter | A sliced file being stored not cut short | The builder's | `FINISH_STORING_S` |
+| The stop as a whole | `PENGUIN_FRONT_STOP_S`, one deadline from the stop's beginning shared by its waits (`server.StopDeadline`), past which a wait gets none; the relay's `stop()` takes no bound and may run up to its own 10 s (`STOP_CEILING_S`) past it | Ending within the host's own bound | The builder's | `PENGUIN_FRONT_STOP_S` |
 | Any request's body | Under 7,500,085 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, `422` `front.configuration_invalid` naming rule 1's "larger than 256 KB" for a configuration, else `400` `front.bad_request`, a daemon's request under `/printer/` among them, which then never reaches the relay; `server.large_body_refusal`). On a chunked body waitress counts the chunks' framing too, so a chunked part a few bytes under the limit of data may be refused; no page sends a body chunked | The disk and time the web server spends on a body: waitress's default is 1 GiB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
 | Connections held open at once | 400 | The process's open files | The builder's: four times the default threads | `CONNECTION_LIMIT` (waitress's `connection_limit`) |
 
