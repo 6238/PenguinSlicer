@@ -155,6 +155,18 @@ each was checked against the code first.
    `test_real_relay.py` and `test_previous_key_command.py`). Chosen: the wrapper passes every
    argument through, and the helpers take the fourth value. Only test code changed; the
    front server's own code does not call either. To overrule: none foreseen.
+10. **No `computer_slept` asserted in the test of a daemon held up.** The first form of the
+    test asserted that the stop made no `computer_slept`. In the whole suite's run after the
+    second merge (ending Sun 11-29 about 13:40 Pacific, 6 failed of 70 in 1,688 s)
+    the container's wall clock was stepped while the suite ran: the daemon reported
+    `computer_slept` with `slept_s` 710.4, 137.8 and 248.8, the held-up test's
+    `daemon_late` arrived correctly (`took_s` 11.198) beside them, and five other tests timed
+    out waiting for events (`token_collected`, the wizard's icon) or met
+    `delivery.daemon_silent`. Each of the six passed when run again on its own. A machine
+    that really sleeps, or a virtual machine paused under the suite, makes a true
+    `computer_slept`, so the test no longer asserts its absence; the reason the stop makes
+    none stays in `NOT_ACROSS`. To overrule: assert it again, at the cost of a failure
+    whenever the machine's clock is stepped during the test.
 
 ## Targets missed
 
@@ -193,7 +205,8 @@ each was checked against the code first.
 7. **The test of a daemon held up is not proven free of a rare failure.** Decision 8's
    check that the daemon's thread is in its wait before the stop leaves two windows, each
    of microseconds against a pass of the loop once a second; the test passed each time it
-   ran unmutated (three runs: twice alone, once in the whole suite), and no run of hundreds was
+   ran unmutated (five runs: three alone, twice in the whole suite, the second of them,
+   after the second merge, 70 tests passed in 1,075 s), and no run of hundreds was
    made to give a rate, since each run takes 26 s of a machine shared with other builders.
 
 ## Not done
