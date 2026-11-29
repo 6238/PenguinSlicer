@@ -88,7 +88,9 @@ function printerPlace(r, before) {
 // job keeps as `figures`, for the first report after a restart of the front server, which carries
 // none of them until the daemon's next sync (docs/architecture.md, "The front server restarts":
 // "a print card keeps its last figures").
-const FIGURES = ['printer_stage', 'printer_stage_label', 'percent', 'layer', 'total_layers', 'remaining_min'];
+// Only the figures: where the card stands on the track after a restart is `printerAt`'s, and the
+// printer's words of its stage are never shown again as if new.
+const FIGURES = ['percent', 'layer', 'total_layers', 'remaining_min'];
 function keptFigures(r, now, before) {
   if (r.state !== 'running' || (r.stage !== 'printing' && r.stage !== 'waiting_for_person') || !printerSaid(r)) return before ?? null;
   const values = {};
@@ -127,9 +129,10 @@ export function printCard(job, { name, offsetMin } = {}) {
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   const printer = name || T.THE_PRINTER;
   const printerAt = job.printerAt ?? null;
-  // the report, with the kept figures in place of those it lacks after a restart of the front server
-  const kept = wantsKept(job.report, job.figures) ? job.figures : null;
-  const r = kept ? { ...job.report, ...kept.values } : job.report;
+  const r = job.report;
+  // the figures: the report's, or after a restart of the front server the kept ones
+  const kept = wantsKept(r, job.figures) ? job.figures : null;
+  const f = kept ? { ...r, ...kept.values } : r;
   const kind = kindOf(r, printerAt);
   const { at, mark } = trackOf(r, printerAt);
   const head = {
@@ -137,20 +140,20 @@ export function printCard(job, { name, offsetMin } = {}) {
     printing: T.CARD_HEAD.printing, waiting: T.CARD_HEAD.waiting(typeof r.waiting_label === 'string' ? r.waiting_label : null), failed: T.CARD_HEAD.failed,
   }[kind];
   const afterUpload = job.uploaded === true && r.state === 'running' && WAITS.has(r.stage);
-  const share = shareOf(r, kind, afterUpload);
+  const share = shareOf(f, kind, afterUpload);
   // the figures are as of the last fresh word: the report's arrival, or, gone quiet, its last news;
   // kept figures, as of the report that brought them
   const lastNews = r.stale === true && isNumber(r.stale_age_s) ? job.arrivedAt - r.stale_age_s * 1000 : job.arrivedAt;
   const asOf = kept ? kept.at : lastNews;
   const cells = [];
-  const layer = isNumber(r.layer) && isNumber(r.total_layers) && r.total_layers > 0 ? T.LAYER_OF(r.layer, r.total_layers) : null;
+  const layer = isNumber(f.layer) && isNumber(f.total_layers) && f.total_layers > 0 ? T.LAYER_OF(f.layer, f.total_layers) : null;
   if (kind === 'failed') {
     if (layer) cells.push([layer, T.CARD_CELL.layerReached]);
     if (job.endedAt !== null) cells.push([time(job.endedAt), T.CARD_CELL.stoppedAt]);
   } else {
     if (layer) cells.push([layer, T.CARD_CELL.layer]);
-    if (isNumber(r.remaining_min) && r.remaining_min >= 0) {
-      cells.push([hoursMinutes(r.remaining_min), T.CARD_CELL.timeLeft], [time(asOf + r.remaining_min * 60_000), T.CARD_CELL.finish]);
+    if (isNumber(f.remaining_min) && f.remaining_min >= 0) {
+      cells.push([hoursMinutes(f.remaining_min), T.CARD_CELL.timeLeft], [time(asOf + f.remaining_min * 60_000), T.CARD_CELL.finish]);
     }
     if (job.sentAt !== null) cells.push([time(job.sentAt), T.CARD_CELL.sentAt]);
   }

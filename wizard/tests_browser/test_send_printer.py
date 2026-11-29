@@ -53,12 +53,20 @@ def mine_sending():
     return body
 
 
-@pytest.mark.parametrize("width", [320, 680])
-def test_send_with_a_long_printer_name_stays_inside_the_panel_and_is_cut_with_an_ellipsis(page, printer_server, width):
+@pytest.mark.parametrize("width,name,shown", [
+    (320, "Bambu Lab printer", "Send"),
+    (680, "Bambu Lab printer", "Send to Bambu Lab printer"),
+    (320, "Bambu Lab printer in the north shop", "Send"),
+    (680, "Bambu Lab printer in the north shop", "Send to Bambu Lab printer in the north shop"),
+    (320, "Shop H2S", "Send to Shop H2S"),
+])
+def test_send_whose_label_does_not_fit_says_send_alone_never_a_cut_name(page, printer_server, width, name, shown):
     # Found joined: a printer found by its typed address is "Bambu Lab printer", and at 320 px
-    # "Send to Bambu Lab printer" pushed the caret past the panel's edge.
+    # "Send to Bambu Lab printer" pushed the caret past the panel's edge; then, cut with an
+    # ellipsis, it read "Send to Bambu Lab p…". The card above names the printer, so a label that
+    # does not fit says Send alone, and a screen reader still hears the whole.
     body = example("printer-free.json")
-    body["printer"]["name"] = "Bambu Lab printer in the north shop"
+    body["printer"]["name"] = name
     w = open_send_with(page, printer_server, body, width=width)
     assert no_sideways_scroll(w.page) == []
     group = w.page.locator("#final-action").bounding_box()
@@ -66,9 +74,30 @@ def test_send_with_a_long_printer_name_stays_inside_the_panel_and_is_cut_with_an
     assert caret["x"] + caret["width"] <= width - 14 + 0.5, (caret, width)
     assert group["x"] + group["width"] <= width - 14 + 0.5, (group, width)
     label = w.page.locator("#btn-do")
-    assert label.inner_text() == "Send to Bambu Lab printer in the north shop", "the whole name, cut only on screen"
-    if width == 320:
-        assert label.evaluate("(b) => b.scrollWidth > b.clientWidth"), "cut, not wrapped"
+    assert label.inner_text() == shown
+    assert label.evaluate("(b) => b.scrollWidth <= b.clientWidth"), "nothing cut"
+    assert label.get_attribute("aria-label") == f"Send to {name}"
+    assert w.page.locator("#send-summary .card dd").nth(0).inner_text() == name
+    # the menu keeps the whole name
+    w.page.click("#btn-do-caret")
+    assert w.page.locator("#do-menu [role=menuitem]").first.inner_text() == f"Send to {name}"
+    assert w.problems == []
+
+
+def test_send_says_its_whole_label_again_when_the_panel_is_widened(page, printer_server):
+    body = example("printer-free.json")
+    body["printer"]["name"] = "Bambu Lab printer"
+    w = open_send_with(page, printer_server, body, width=320)
+    assert w.page.locator("#btn-do").inner_text() == "Send"
+    w.page.set_viewport_size({"width": 680, "height": 900})
+    w.until("return document.getElementById('btn-do').textContent === 'Send to Bambu Lab printer';")
+    w.page.set_viewport_size({"width": 320, "height": 900})
+    w.until("return document.getElementById('btn-do').textContent === 'Send';")
+    # Download chosen from the menu is never shortened
+    w.page.click("#btn-do-caret")
+    w.page.locator("#do-menu [role=menuitem]", has_text="Download").click()
+    assert w.page.locator("#btn-do").inner_text() == "Download the sliced file"
+    assert w.page.locator("#btn-do").get_attribute("aria-label") is None
     assert w.problems == []
 
 

@@ -192,6 +192,17 @@ test('the figures kept through a restart are the last the printer gave: a card t
   assert.equal(c.kind, 'heating');
   assert.equal(c.pct, '');
   assert.deepEqual(c.cells.find((x) => x[1] === 'time left'), ['40 min', 'time left']);
+  // kept from a print waiting for a person: only its figures, never the printer's words of a pause as news
+  t = await setUp();
+  await sent(t);
+  await feed(t, report(60, { stage: 'waiting_for_person', stage_label: 'The printer is waiting for someone', printer_stage: 'paused_filament_runout', printer_stage_label: 'Paused: the filament ran out', waiting_label: 'Filament ran out', at_the_printer: 'Load new filament.' }));
+  t.server.restart({ sequence: 5 });
+  await t.clock.advance(0);
+  c = card(t);
+  assert.equal(c.kind, 'printing');
+  assert.equal(c.pct, '38%');
+  assert.equal(c.stage, null);
+  assert.equal(c.waiting, null);
   // the daemon's acknowledgment of the start, before the printer's first report: nothing to keep
   t = await setUp();
   await sent(t);

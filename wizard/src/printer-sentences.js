@@ -76,6 +76,8 @@ export const UNPAIR_WHILE_PRINTING = (name) => `${name} is printing; unpair it w
 // the button, the plate-clear line, the busy card and the messages of a printer that cannot take
 // a plate now. These are states, not failures, so the sentences are the wizard's.
 export const SEND_TO = (name) => `Send to ${name}`;
+// The button's words when Send to the printer's name does not fit it.
+export const SEND = 'Send';
 export const PRINTER_ROW = 'Printer';
 export const CHOOSE_ACTION = 'Choose action';
 export const CLEAR_PLATE = 'Check that the plate is clear';

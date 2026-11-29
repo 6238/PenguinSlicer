@@ -8,6 +8,7 @@ The fake front server answers the printer's requests from the contract's example
 (`printer=True`) and feeds the delivery job's stream report by report; time is the page's fake
 clock. The model without a browser is in tests/printing.test.js."""
 import re
+import time
 
 import pytest
 
@@ -265,4 +266,96 @@ def test_a_refresh_comes_back_to_the_running_print_on_the_send_step(page, printe
     assert w.page.locator("#notices .n-what").inner_text() == \
         "Back where you were. You had sent your plate to Shop H2S before you left; its progress is below."
     assert text_of(w, "#btn-do") == "Printing…"
+    assert w.problems == []
+
+
+def cells_of(w):
+    return [t.replace("\n", "") for t in card(w).locator(".pc-grid > div").all_inner_texts()]
+
+
+@pytest.mark.parametrize("width", [320, 680])
+def test_a_restart_of_the_front_server_keeps_the_cards_last_figures_until_a_report_brings_new_ones(page, printer_server, width):
+    w = sent(page, printer_server, width=width)
+    printer_server.feed_delivery(ID, report(57))
+    w.until("return document.querySelector('#send-live .pc-pct').textContent === '38%';")
+    printing = cells_of(w)
+    # a print waiting for a person when the front server restarts: the relay rebuilds it as
+    # `printing` with none of the printer's word, which the card shows by its head
+    printer_server.feed_delivery(ID, report(60, stage="waiting_for_person", stage_label="The printer is waiting for someone",
+                                          printer_stage="paused_filament_runout", waiting_label="Filament ran out",
+                                          at_the_printer="Load new filament."))
+    w.until("return document.querySelector('#send-live .pc-state').textContent.startsWith('Waiting for a person');")
+    printer_server.restart(50)
+    w.until("return document.querySelector('#send-live .pc-state').textContent === 'Printing';")
+    assert card(w).locator(".pc-pct").inner_text() == "38%", "the last figures kept"
+    assert card(w).locator(".pc-bar > div").evaluate("d => d.style.width") == "38%"
+    assert cells_of(w) == printing, "layer, time left, expected finish and sent at, as before"
+    assert card(w).locator(".pc-quiet").count() == 0
+    assert card(w).locator(".pc-stage").count() == 0, "no word of the pause shown as news"
+    assert text_of(w, "#btn-do") == "Printing…"
+    # the daemon's next sync: the new figures replace the kept ones
+    printer_server.feed_delivery(ID, report(51, percent=40, layer=80, remaining_min=30))
+    w.until("return document.querySelector('#send-live .pc-pct').textContent === '40%';")
+    assert cells_of(w)[0] == "80 of 200layer"
+    assert no_sideways_scroll(w.page) == []
+    assert w.problems == []
+
+
+@pytest.mark.parametrize("width", [320, 680])
+def test_the_wait_after_the_upload_keeps_the_bar_full_and_says_the_file_is_on_the_printer(page, printer_server, width):
+    w = sent(page, printer_server, width=width)
+    bare = dict(percent=None, layer=None, total_layers=None, remaining_min=None, printer_stage=None, printer_stage_label=None)
+    printer_server.feed_delivery(ID, report(6, stage="uploading", stage_label="Sending the file to the printer",
+                                          bytes_sent=4, bytes_total=4, **bare))
+    w.until("return document.querySelector('#send-live .pc-pct').textContent === '100%';")
+    printer_server.feed_delivery(ID, report(7, stage="waiting_for_printer", stage_label="Waiting for the printer to answer", **bare))
+    w.until("return document.querySelector('#send-live .pc-stage').textContent.startsWith('The file is on the printer.');")
+    assert card(w).locator(".pc-stage").inner_text() == "The file is on the printer. Waiting for the printer to answer"
+    assert card(w).locator(".pc-pct").inner_text() == "100%"
+    assert card(w).locator(".pc-state").inner_text() == "Sending to Shop H2S"
+    assert card(w).locator(".pc-cancel").inner_text() == "Cancel sending"
+    assert no_sideways_scroll(w.page) == []
+    assert w.problems == []
+
+
+@pytest.mark.parametrize("width", [320, 680])
+def test_the_send_step_while_the_users_other_plate_prints_shows_the_busy_card_in_the_users_own_words(page, printer_server, width):
+    # sent from another tab: this page never followed it
+    w = open_send_with(page, printer_server, example("printer-printing-yours.json"), width=width)
+    w.until("return document.querySelector('#send-printer .busy-card .bc-title') !== null;")
+    assert text_of(w, "#send-printer .busy-card .bc-title") == "Shop H2S is busy: printing your other plate."
+    assert "8 instances of Gusset Plate" in text_of(w, "#send-printer .busy-card")
+    assert "Send comes back when the printer is free; nothing queues." in text_of(w, "#send-printer .busy-card")
+    assert w.page.locator("#btn-do").is_disabled()
+    assert text_of(w, "#btn-do") in ("Send to Shop H2S", "Send")
+    assert w.page.locator("#send-live .print-card").count() == 0
+    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert no_sideways_scroll(w.page) == []
+    assert w.problems == []
+
+
+def test_unpairing_drops_the_last_print_note_and_a_new_pairing_never_brings_it_back(page, printer_server):
+    w = sent(page, printer_server)
+    printer_server.feed_delivery(ID, {**example("printer-delivery-done.json")["progress"], "job": ID, "sequence": 141, "sliced_file_kept": KEPT})
+    w.until("return !document.getElementById('last-print').hidden;")
+    now = w.run("return Date.now();")
+    ended_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now // 1000))
+    free = example("printer-free.json")
+    free["printer"]["last_print"].update(sender={"name": "Alex Chen", "you": True}, delivery=ID, ended_at=ended_at)
+    printer_server.set_printer(free)
+    w.run("await wizard.printerStatus.refresh();")
+    assert not w.page.locator("#last-print").is_hidden()
+    w.page.clock.run_for(60_000)
+    printer_server.set_printer(example("printer-unpaired.json"))
+    w.run("await wizard.printerStatus.refresh();")
+    w.until("return document.getElementById('last-print').hidden;")
+    # paired again: the front server's last_print still names the print of the earlier pairing
+    w.page.clock.run_for(60_000)
+    printer_server.set_printer(free)
+    w.run("await wizard.printerStatus.refresh();")
+    assert w.page.locator("#last-print").is_hidden()
+    w.page.click("#pstat")
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+    assert "Last print finished" not in w.page.locator("#pstat-pop").inner_text()
+    assert "Nothing is printing." in w.page.locator("#pstat-pop").inner_text()
     assert w.problems == []
