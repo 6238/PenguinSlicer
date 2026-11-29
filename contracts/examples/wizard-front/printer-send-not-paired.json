@@ -1,0 +1,7 @@
+{
+  "code": "delivery.not_paired",
+  "message": "No printer is paired with this group yet.",
+  "remedy": "Pair a printer in the printer details, then send the print again.",
+  "retryable": false,
+  "detail": "group 61a9c0d2e4b7f80012345678 has no paired-printer record"
+}

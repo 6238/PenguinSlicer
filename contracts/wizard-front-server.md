@@ -1131,7 +1131,9 @@ front server and the relay read the code as printer delivery does: spaces and hy
 anywhere are dropped, small letters are read as capitals, `O` as `0`, and `I` and `L` as `1`.
 What is left must be eight of the symbols the daemon shows, or the code is wrong. A body that
 is not a JSON object, or whose `code` is missing or not a string, is `400`
-`front.bad_request`. The code is never logged and never kept beyond its hash.
+`front.bad_request`
+([printer-pairing-bad-request.json](examples/wizard-front/printer-pairing-bad-request.json)).
+The code is never logged and never kept beyond its hash.
 
 **What the relay does,** in this order:
 
@@ -1179,6 +1181,7 @@ request is then refused, and the daemon says on its own screen that it has been 
 |---|---|---|---|
 | `200` | Unpaired, or the group had no printer paired | `{"printer": <the printer object>}`, its `state` `no_printer` | [printer-unpaired.json](examples/wizard-front/printer-unpaired.json) |
 | `409` | A delivery job of the group has not ended | `delivery.unpair_while_printing`, `retryable` true | [printer-unpair-while-printing.json](examples/wizard-front/printer-unpair-while-printing.json) |
+| `429` | The user's limit of sends that are not repeats, cancels, stop-followings and unpairings | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
 
 **Mark:** yes. **Repeat:** safe; unpairing a group with no record answers the same `200`.
 **Limit:** with sends that are not repeats, cancels and stop-followings, 10 a minute for
@@ -1231,19 +1234,20 @@ field is ignored; a page of phase 5 sends no other. A body that is not a JSON ob
 | Status | When | Body | Example |
 |---|---|---|---|
 | `202` | A repeat (3), or accepted (4) | `{"delivery": <the delivery job object>}` | [printer-send-accepted.json](examples/wizard-front/printer-send-accepted.json) |
-| `404` | No such slice job of this user in the current group (1) | `front.slice_unknown` | |
-| `409` | The slice is not finished or its file not stored (1) | `front.sliced_file_not_ready` | |
+| `400` | A body that is not a JSON object, or no `slice` that is a string | `front.bad_request` | [printer-send-bad-request.json](examples/wizard-front/printer-send-bad-request.json) |
+| `404` | No such slice job of this user in the current group (1) | `front.slice_unknown` | [printer-send-slice-unknown.json](examples/wizard-front/printer-send-slice-unknown.json) |
+| `409` | The slice is not finished or its file not stored (1) | `front.sliced_file_not_ready` | [printer-send-not-ready.json](examples/wizard-front/printer-send-not-ready.json) |
 | `410` | The sliced file has expired or gone (1) | `front.sliced_file_expired` | [printer-send-expired.json](examples/wizard-front/printer-send-expired.json) |
-| `409` | No paired-printer record | `delivery.not_paired`, `retryable` false | |
-| `409` | Paired, and no sync since the token was collected or since the front server started | `delivery.daemon_never_reported`, `retryable` true | |
-| `409` | The last sync is more than two minutes old | `delivery.daemon_silent`, `retryable` true, its sentence naming the minutes | |
-| `409` | The daemon has synced, and the printer's status is not yet known | `delivery.no_printer_status`, `retryable` true | |
-| `409` | The daemon cannot reach the printer | `delivery.printer_unreachable`, `retryable` true | |
-| `409` | The printer reports a state printer delivery does not know | `delivery.printer_state_unrecognised`, `retryable` true | |
+| `409` | No paired-printer record | `delivery.not_paired`, `retryable` false | [printer-send-not-paired.json](examples/wizard-front/printer-send-not-paired.json) |
+| `409` | Paired, and no sync since the token was collected or since the front server started | `delivery.daemon_never_reported`, `retryable` true | [printer-send-daemon-never-reported.json](examples/wizard-front/printer-send-daemon-never-reported.json) |
+| `409` | The last sync is more than two minutes old | `delivery.daemon_silent`, `retryable` true, its sentence naming the minutes | [printer-send-daemon-silent.json](examples/wizard-front/printer-send-daemon-silent.json) |
+| `409` | The daemon has synced, and the printer's status is not yet known | `delivery.no_printer_status`, `retryable` true | [printer-send-no-printer-status.json](examples/wizard-front/printer-send-no-printer-status.json) |
+| `409` | The daemon cannot reach the printer | `delivery.printer_unreachable`, `retryable` true | [printer-send-printer-unreachable.json](examples/wizard-front/printer-send-printer-unreachable.json) |
+| `409` | The printer reports a state printer delivery does not know | `delivery.printer_state_unrecognised`, `retryable` true | [printer-send-state-unrecognised.json](examples/wizard-front/printer-send-state-unrecognised.json) |
 | `409` | The printer is printing (whoever started it) | `delivery.printer_busy`, `retryable` true, naming the file and its percent when known | [printer-send-refused-busy.json](examples/wizard-front/printer-send-refused-busy.json) |
-| `409` | The printer has a paused print | `delivery.printer_paused`, `retryable` true | |
-| `409` | Another delivery job of the group has not ended (never a repeat, 3) | `delivery.job_in_flight`, `retryable` true | |
-| `429` | The user's limit of sends (4), or for a repeat the user's limit of status requests (3) | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | |
+| `409` | The printer has a paused print | `delivery.printer_paused`, `retryable` true, naming the file when known | [printer-send-refused-paused.json](examples/wizard-front/printer-send-refused-paused.json) |
+| `409` | Another delivery job of the group has not ended (never a repeat, 3) | `delivery.job_in_flight`, `retryable` true | [printer-send-job-in-flight.json](examples/wizard-front/printer-send-job-in-flight.json) |
+| `429` | The user's limit of sends (4), or for a repeat the user's limit of status requests (3) | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) (sends), [printer-rate-limited.json](examples/wizard-front/printer-rate-limited.json) (a repeat) |
 
 The order, whole: the front server's `400`, `404`, `409` and `410` (step 1); then the
 repeat, `202` (step 3), or `429` past the status requests' limit; then the user's limit of
@@ -1384,7 +1388,9 @@ Within one stream, sequences only rise.
 
 **Refused before the stream starts,** with an ordinary JSON answer: `401`, `403`, `404`
 `front.delivery_unknown`, and `429` `front.too_many_streams` when the user already holds four
-progress streams, on which the page follows the delivery job by asking
+progress streams
+([printer-delivery-too-many-streams.json](examples/wizard-front/printer-delivery-too-many-streams.json)),
+on which the page follows the delivery job by asking
 `GET /api/printer/deliveries/<delivery>` every two seconds and shows nothing of the refusal.
 
 **Repeat:** safe; reopening starts from the current report.
@@ -1400,10 +1406,11 @@ progress streams, on which the page follows the delivery job by asking
 |---|---|---|---|
 | `200` | Cancelled at once (the daemon had not collected it), or already cancelled | `{"progress": <its final report, cancelled, with sliced_file_kept>}` | [printer-cancel-cancelled.json](examples/wizard-front/printer-cancel-cancelled.json) |
 | `202` | The daemon holds it: the cancel is marked; the report says `cancel_requested`, and a later report is `cancelled` once the work has stopped | `{"progress": <its latest report>}` | [printer-cancel-marked.json](examples/wizard-front/printer-cancel-marked.json) |
-| `409` | The relay has allowed the start, and the daemon has not said the start command went | `delivery.start_being_sent`, `retryable` false | |
+| `409` | The relay has allowed the start, and the daemon has not said the start command went | `delivery.start_being_sent`, `retryable` false | [printer-cancel-start-being-sent.json](examples/wizard-front/printer-cancel-start-being-sent.json) |
 | `409` | The daemon said the start command went, or the printer showed the print | `delivery.cancel_too_late`, `retryable` false | [printer-cancel-too-late.json](examples/wizard-front/printer-cancel-too-late.json) |
-| `409` | It ended `done` or `failed` | `delivery.already_finished`, `retryable` false | |
-| `404` | Not known, or not the user's | `front.delivery_unknown` | |
+| `409` | It ended `done` or `failed` | `delivery.already_finished`, `retryable` false | [printer-already-finished.json](examples/wizard-front/printer-already-finished.json) |
+| `404` | Not known, or not the user's | `front.delivery_unknown` | [printer-delivery-unknown.json](examples/wizard-front/printer-delivery-unknown.json) |
+| `429` | The user's limit of sends that are not repeats, cancels, stop-followings and unpairings | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
 
 Neither `409` of the start says the print started; the page goes on following.
 
@@ -1423,10 +1430,11 @@ delivery job past the start whose report is stale ([Stop following](../delivery/
 |---|---|---|---|
 | `200` | Accepted: it ends `failed`, with `delivery.outcome_unknown`; or it had already ended so | `{"progress": <its final report, with sliced_file_kept>}` | [printer-stop-following.json](examples/wizard-front/printer-stop-following.json) |
 | `409` | The printer still reports the print | `delivery.still_reporting`, `retryable` false | [printer-stop-following-refused.json](examples/wizard-front/printer-stop-following-refused.json) |
-| `409` | Past the start, the printer answers and has not shown the print yet | `delivery.start_not_shown_yet`, `retryable` false | |
-| `409` | The start was not yet allowed | `delivery.not_started`, `retryable` false, `action` `cancel` | |
-| `409` | It ended otherwise | `delivery.already_finished`, `retryable` false | |
-| `404` | Not known, or not the user's | `front.delivery_unknown` | |
+| `409` | Past the start, the printer answers and has not shown the print yet | `delivery.start_not_shown_yet`, `retryable` false | [printer-stop-following-start-not-shown-yet.json](examples/wizard-front/printer-stop-following-start-not-shown-yet.json) |
+| `409` | The start was not yet allowed | `delivery.not_started`, `retryable` false, `action` `cancel` | [printer-stop-following-not-started.json](examples/wizard-front/printer-stop-following-not-started.json) |
+| `409` | It ended otherwise | `delivery.already_finished`, `retryable` false | [printer-already-finished.json](examples/wizard-front/printer-already-finished.json) |
+| `404` | Not known, or not the user's | `front.delivery_unknown` | [printer-delivery-unknown.json](examples/wizard-front/printer-delivery-unknown.json) |
+| `429` | The user's limit of sends that are not repeats, cancels, stop-followings and unpairings | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
 
 **Mark:** yes. **Repeat:** a repeat after it was accepted answers `200` with the same final
 report. **Limit:** with sends that are not repeats, cancels and unpairing, 10 a minute for

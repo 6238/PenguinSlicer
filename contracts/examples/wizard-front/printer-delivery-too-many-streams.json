@@ -1,0 +1,7 @@
+{
+  "code": "front.too_many_streams",
+  "message": "You are following more slices and prints at once than the server allows: four.",
+  "remedy": "Close another tab that is slicing or printing, or wait for one of them to finish.",
+  "retryable": true,
+  "detail": "4 progress streams held, the most one user may hold"
+}

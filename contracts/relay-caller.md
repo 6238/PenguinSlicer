@@ -198,7 +198,8 @@ progress streams for each user.
 - `StoreUnavailable`, from any call, when a read or a write of the store failed, or a record
   the call needed is of a format the relay does not read ([The relay's records](#the-relays-records)).
   The front server answers `503` `front.state_bucket_unreachable`, which the page retries
-  quietly. A call that raises it has changed nothing: in particular a send that raises it
+  quietly
+  ([printer-state-bucket-unreachable.json](examples/wizard-front/printer-state-bucket-unreachable.json)). A call that raises it has changed nothing: in particular a send that raises it
   created no delivery job.
 
 Any other exception is a fault of the relay, which the front server answers `500`

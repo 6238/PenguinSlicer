@@ -139,12 +139,11 @@ def test_every_example_answer_of_a_relay_call_is_one_the_contract_lists_for_it()
         assert set(headers) <= {"Retry-After"}
         assert ("Retry-After" in headers) == (status == 429), file
         by_call.setdefault(call, set()).add(status)
-    # Every call but the subscription has at least one example, and among them one of a
-    # success; a status the contract lists may have none (the examples hold no 429 for
-    # send, unpair, cancel or stop_following).
+    # Every call but the subscription has an example of every status the contract lists for
+    # it, so that the stand-in can be made to give each.
     assert set(by_call) == set(calls) - {"subscribe"}
     for call, statuses in by_call.items():
-        assert any(s < 300 for s in statuses), call
+        assert statuses == calls[call][2], call
 
 
 def test_the_answers_mapped_are_the_printer_files_a_relay_call_answers():
@@ -156,14 +155,28 @@ def test_the_answers_mapped_are_the_printer_files_a_relay_call_answers():
     # One file answers two calls: the status requests counted together.
     assert answers[("printer", "printer-rate-limited.json")] == \
         answers[("mine", "printer-rate-limited.json")] == (429, {"Retry-After": "12"})
+    # Every refusal of a send, a cancel and a stop-following the contract lists is a call's
+    # answer, and the limit of sends, cancels, stop-followings and unpairings is each one's.
+    for call, file in [("send", "printer-send-not-paired.json"),
+                       ("send", "printer-send-job-in-flight.json"),
+                       ("send", "printer-rate-limited.json"),
+                       ("cancel", "printer-cancel-start-being-sent.json"),
+                       ("cancel", "printer-already-finished.json"),
+                       ("stop_following", "printer-already-finished.json"),
+                       ("stop_following", "printer-stop-following-not-started.json")]:
+        assert answers[(call, file)][0] == 409 or file == "printer-rate-limited.json", file
+    for call in ("send", "unpair", "cancel", "stop_following"):
+        assert answers[(call, "printer-change-rate-limited.json")] == \
+            (429, {"Retry-After": "20"}), call
     # The front server's own answers, and the requests' bodies, are not the relay's.
-    assert {"printer-send-expired.json", "printer-delivery-unknown.json",
-            "printer-send-request.json", "printer-pairing-request.json"}.isdisjoint(files)
+    own = {"printer-send-expired.json", "printer-delivery-unknown.json",
+           "printer-send-slice-unknown.json", "printer-send-not-ready.json",
+           "printer-send-bad-request.json", "printer-pairing-bad-request.json",
+           "printer-delivery-too-many-streams.json", "printer-state-bucket-unreachable.json"}
+    bodies = {"printer-send-request.json", "printer-pairing-request.json"}
+    assert (own | bodies).isdisjoint(files)
     printer_files = {p.name for p in EXAMPLES.glob("printer-*.json")}
-    assert printer_files - files == {"printer-send-expired.json",
-                                     "printer-delivery-unknown.json",
-                                     "printer-send-request.json",
-                                     "printer-pairing-request.json"}
+    assert printer_files - files == own | bodies
 
 
 def test_each_call_answers_its_example_by_default_as_an_answer_of_the_contract():

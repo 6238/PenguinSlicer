@@ -76,7 +76,18 @@ def refusal(kind, code, retry_after, error_report):
     wait = retry_after if retry_after is not None else (entry or {}).get("retry_after")
     if wait is None and code == "delivery.rate_limited":
         wait = 30
+    if code == "delivery.rate_limited":
+        # the sentence names the wait the header gives, as the relay writes it
+        body = {**body, "remedy": wait_sentence(wait)}
     return known["status"], body, ({} if wait is None else {"Retry-After": str(wait)})
+
+
+def wait_sentence(wait):
+    """The remedy of a `delivery.rate_limited` with `Retry-After: wait` (the contract's
+    "Limits": the wait in seconds up to 30, a minute from 31 to 60)."""
+    if wait <= 30:
+        return f"Wait {wait} {'second' if wait == 1 else 'seconds'}, then try again."
+    return "Wait a minute, then try again."
 
 
 def parse(body):

@@ -1263,7 +1263,9 @@ person has taken it off the plate, so the check is the user's.
 printer's name ("Send to Shop H2S") with a caret. The caret's menu offers **Download the
 sliced file** instead. Choosing from the menu changes what the button does; it does not
 act. Pressing Send sends at once, with no confirmation, since the plate-clear line is the
-confirmation. Once the send is accepted the line goes and the button says "Sending…" until
+confirmation. While the send waits for its answer the button is off and the line stays, since
+nothing has been accepted yet and a refusal leaves the step as it was. Once the send is
+accepted the line goes and the button says "Sending…" until
 the printer's status next answers; the line and Send come back only if that answer shows the
 printer free to take a plate again. Download saves the sliced file to the user's computer, for printing from
 Orca or Bambu Studio, and leaves a notification naming the plate and the file's true
@@ -1430,7 +1432,8 @@ own), which is the recommendation of
 [After a print is no longer followed](#after-a-print-is-no-longer-followed) and what phase 5
 builds until the owner rules. And when the program beside the printer is older than the
 current one: "The PenguinSlicer program on the computer beside Shop H2S is out of date.",
-with the link "How to update it" to the page on how to pair a printer, as printer
+with the link "How to update it" to the
+[page on how to pair a printer](../docs/guides/how-to-pair-a-printer.md), as printer
 delivery's guide recommends ([Daemon versions](../delivery/README.md#daemon-versions)).
 
 Users of one group see each other's names and a one-line description of the plate that is
@@ -1445,8 +1448,11 @@ PenguinSlicer, from any computer. The code is good for fifteen minutes and for o
 
 The **pairing form** is in one place only, the printer details, so that a printer can be
 paired from any step and before anything is sliced. The form is one field, "Pairing
-code", a **Pair** button, and a link, "How to pair a printer", to a documentation page
-that is written in phase 5. The field takes the code in capitals or small letters, with
+code", a **Pair** button, and a link, "How to pair a printer", to
+[the page of that name](../docs/guides/how-to-pair-a-printer.md), which says what a person
+does at the printer, at the computer beside it and in PenguinSlicer, and which steps only
+the session at the real printer can confirm. Nothing serves that page; the link opens it on
+GitHub, in a new tab. The field takes the code in capitals or small letters, with
 or without its hyphen.
 
 The Send step, where a user first finds that a printer is missing, has no form of its
@@ -2678,8 +2684,9 @@ print carries the sliced file's new keeping) is known only when they are joined,
 remaining work of phase 5 for the wizard: a walk of the real wizard over the real front server, the
 real relay, a daemon and the simulated printer, from pairing to a finished print. What a real
 printer reports while it heats, waits and fails, and so the words under the card's track and the
-sentences of a failure, is known only once it is recorded. The page on how to pair a printer is not
-written; its links lead to printer delivery's guide meanwhile.
+sentences of a failure, is known only once it is recorded. The page on how to pair a printer is
+written ([How to pair a printer](../docs/guides/how-to-pair-a-printer.md)) from the guides as built,
+and has not been tried at a real printer; its links lead to it on GitHub.
 
 | Phase | What of the wizard is built |
 |---|---|

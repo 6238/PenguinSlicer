@@ -1,0 +1,7 @@
+{
+  "code": "delivery.printer_unreachable",
+  "message": "The computer beside the printer cannot reach the printer.",
+  "remedy": "Check that the printer is switched on and on the shop network, then send the print again.",
+  "retryable": true,
+  "detail": "daemon d3f8a61c09b27e45 reports the printer unreachable at its last sync"
+}

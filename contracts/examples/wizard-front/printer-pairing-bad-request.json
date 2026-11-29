@@ -1,0 +1,7 @@
+{
+  "code": "front.bad_request",
+  "message": "The server could not read this request.",
+  "remedy": "Reload the page and try again; if it happens again, PenguinSlicer needs fixing.",
+  "retryable": false,
+  "detail": "the body's 'code' is missing or not a string"
+}

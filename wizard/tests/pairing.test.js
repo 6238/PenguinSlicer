@@ -372,7 +372,8 @@ test('a pairing or an unpairing answered after a change of the current group tak
   server.made('POST', PAIRING)[0].held.release();
   assert.deepEqual(await outcome, { ok: false });
   assert.equal(pairing.model().off, true, 'the wait is kept');
-  assert.equal(pairing.model().error, 'Too many wrong codes. Wait a minute, then try again.');
+  // the sentence names the wait its Retry-After gives, as the relay writes it
+  assert.equal(pairing.model().error, 'Too many wrong codes. Wait 30 seconds, then try again.');
   await clock.advance(30_000);
   assert.equal(pairing.model().off, false);
 });
