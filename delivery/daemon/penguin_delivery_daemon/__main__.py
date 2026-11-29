@@ -430,7 +430,7 @@ def _run(args, *, out, download_dir, clock, sleep, wall, boot):
                                 download_dir=download_dir)
     printer.on_connection = telemetry_module.PrinterWatch(
         telemetry, clock, address=config.printer_ip,
-        found_by='discovered' if config.printer_name else 'typed')
+        found_by='discovered' if config.printer_name else 'typed', say=log)
     loop = RunLoop(config, relay, printer, log=log, clock=clock,
                    download_dir=download_dir,
                    start_record_path=args.start_record,

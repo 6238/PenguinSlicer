@@ -476,7 +476,7 @@ class RunLoop:
 
     def _succeeded(self):
         if self.last_error_kind is not None:
-            self.log("the relay is answering again")
+            self.log("PenguinSlicer is answering again")
         self.backoff = BACKOFF_START
         self.backoff_until = None
         self.last_error_kind = None
@@ -815,8 +815,8 @@ class RunLoop:
         elif self.running_job_id is None and self._due(self.last_idle_log_at,
                                                        IDLE_LOG_EVERY):
             self.last_idle_log_at = self.clock()
-            self.log(f"idle: the printer is {snapshot.get('state')}, the relay is "
-                     "answering; waiting for a print")
+            self.log(f"nothing sent to print: waiting for a print from PenguinSlicer (the "
+                     f"printer reports {snapshot.get('state')})")
 
     def _take_new_token(self, token, sent_token):
         """The relay's secret key was replaced and this daemon's token was signed with the
@@ -1000,7 +1000,8 @@ class RunLoop:
                      f"{jittered:.0f}s")
             return
         self._remember_acked(job_id)
-        self.log(f"job {job_id} acknowledged: {'ok' if ok else reason}")
+        self.log(f"job {job_id}: PenguinSlicer has been told "
+                 f"{'it started' if ok else 'it did not start: ' + str(reason)}")
         if not held:
             self.log(f"the relay no longer holds job {job_id}; treating it as finished")
 

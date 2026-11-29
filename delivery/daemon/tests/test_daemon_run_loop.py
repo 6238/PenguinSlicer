@@ -515,7 +515,7 @@ class TestJobProgressIsLogged(RunLoopTestCase):
             'job j8f3a2c1: uploaded; the printer has all 9 bytes',
             'job j8f3a2c1: starting the print',
             f'job j8f3a2c1: start accepted; waiting for the printer to report {SUFFIXED}',
-            'job j8f3a2c1 acknowledged: ok',
+            'job j8f3a2c1: PenguinSlicer has been told it started',
         ])
         self.assertFalse(self.lines('/printer/download/'))
 
@@ -523,8 +523,9 @@ class TestJobProgressIsLogged(RunLoopTestCase):
         loop = self.make_paired()
         self.printer.start_result = False
         self.deliver(loop)
-        self.assertEqual(self.lines('acknowledged'), [
-            'job j8f3a2c1 acknowledged: the printer refused the print start command'])
+        self.assertEqual(self.lines('has been told'), [
+            'job j8f3a2c1: PenguinSlicer has been told it did not start: the printer refused '
+            'the print start command'])
 
     def test_a_failed_acknowledgement_is_logged_as_retried(self):
         self.printer.starts_running = True

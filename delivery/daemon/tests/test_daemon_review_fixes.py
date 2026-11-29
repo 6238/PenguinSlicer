@@ -174,6 +174,66 @@ class HeaderSession(Session):
     get = post
 
 
+# -- the printer going away and coming back, on the screen -----------------------------------
+
+class TestThePrinterGoneAndBack(unittest.TestCase):
+    def watch(self):
+        from penguin_delivery_daemon import telemetry as tm
+
+        class Notes:
+            def __init__(self):
+                self.events = []
+
+            def note(self, event, **fields):
+                self.events.append(event)
+
+        self.said = []
+        self.clock = FakeClock()
+        return tm.PrinterWatch(Notes(), self.clock, address='10.0.0.42', found_by='typed',
+                               say=self.said.append)
+
+    def test_a_printer_that_goes_away_and_comes_back_is_said_once_each_way(self):
+        watch = self.watch()
+        watch('attempting')
+        watch('connected')
+        self.assertEqual(self.said, [])                  # a first connection says nothing
+        watch('lost', reason='timeout')
+        for _ in range(7):
+            watch('attempting')
+            watch('failed', reason='refused', next_try_s=30)
+        self.clock.advance(247)
+        watch('attempting')
+        watch('connected')
+        self.assertEqual(self.said, [
+            'the printer at 10.0.0.42 stopped answering (timeout); trying to reach it again',
+            'the printer at 10.0.0.42 is answering again, after 247 s'])
+
+    def test_a_printer_not_answering_at_the_start_is_said_and_so_is_its_answer(self):
+        watch = self.watch()
+        watch('attempting')
+        watch('failed', reason='refused', next_try_s=10)
+        watch('attempting')
+        watch('failed', reason='refused', next_try_s=10)
+        self.clock.advance(10)
+        watch('attempting')
+        watch('connected')
+        self.assertEqual(self.said, [
+            'the printer at 10.0.0.42 does not answer (refused); trying again',
+            'the printer at 10.0.0.42 is answering'])
+
+
+class TestTheIdleLine(LoopCase):
+    def test_the_idle_line_does_not_read_as_a_contradiction(self):
+        self.config.token = 'signed'
+        cfg.save_config(self.config, path=self.path)
+        self.relay.token = 'signed'
+        self.printer.set(dict(self.printer.snapshot(), state='running'))
+        self.make().tick()
+        [line] = self.lines('waiting for a print')
+        self.assertEqual(line, 'nothing sent to print: waiting for a print from PenguinSlicer '
+                               '(the printer reports running)')
+
+
 # -- the status command ----------------------------------------------------------------------
 
 class TestStatusInPlainWords(unittest.TestCase):
