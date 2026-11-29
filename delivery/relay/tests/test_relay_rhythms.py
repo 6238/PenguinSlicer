@@ -103,7 +103,7 @@ def test_a_held_syncs_answer_keeps_a_newer_snapshot(bench):
     bench.clock.advance(55)
     assert held.answer().get_json()['job'] is None
     assert bench.relay.printer(ALEX).body['printer']['state'] == 'printing'
-    snapshot, _at = bench.relay.engine.printer_status(DAEMON)
+    snapshot, _at = bench.relay.engine.printer_status((GROUP, DAEMON))
     assert snapshot['state'] == 'running'
 
 
@@ -201,7 +201,7 @@ def test_a_sync_that_does_not_ask_to_be_held_is_answered_at_once(bench):
         assert response.status_code == 200
     assert bench.clock.calls == 0
     # The field is the daemon's request, never part of the printer's status.
-    snapshot, _at = bench.relay.engine.printer_status(DAEMON)
+    snapshot, _at = bench.relay.engine.printer_status((GROUP, DAEMON))
     assert 'hold' not in snapshot
 
 

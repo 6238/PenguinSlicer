@@ -47,6 +47,8 @@ DAEMON_ID_RE = re.compile(r'd[0-9a-f]{16}')
 DELIVERY_ID_RE = re.compile(r'j[0-9a-f]{8}')
 #: The token's salt, apart from the code as built's (whose tokens carry a pairing code).
 TOKEN_SALT = 'penguinslicer-daemon-token'
+#: The most characters of an id a page sent that a line of the log carries.
+MAX_ID_CHARS = 64
 #: The most characters of the printer's name and model a paired-printer record keeps.
 MAX_PRINTER_TEXT = 64
 #: The name of a printer that sent neither its name nor its model.
@@ -89,8 +91,22 @@ def trace_text():
 
 
 def daemon_key(value):
-    """The engine's key for a daemon: its id when it is one, else None."""
+    """A daemon id when it is one, else None."""
     if isinstance(value, str) and DAEMON_ID_RE.fullmatch(value):
+        return value
+    return None
+
+
+def printer_key(value):
+    """The engine's key for one printer: `(group, daemon id)`, else None.
+
+    Everything the relay holds for a printer (its job slot, its status, its held syncs, its
+    last sync, its limits and its telemetry) is reached through the group as well as the
+    daemon, so that a paired-printer record planted in the store, or left over, never
+    shares any of it with another group's: a daemon id is chosen by the daemon, the group
+    by the relay's own signature on the token."""
+    if (isinstance(value, tuple) and len(value) == 2 and isinstance(value[0], str)
+            and value[0] and daemon_key(value[1])):
         return value
     return None
 
@@ -189,6 +205,11 @@ class _Delivery:
         return self.record['daemon']
 
     @property
+    def printer(self):
+        """The engine's key of the printer it was sent to (printer_key)."""
+        return (self.group, self.record['daemon'])
+
+    @property
     def sender_key(self):
         return self.record['sender']['user_key']
 
@@ -216,13 +237,15 @@ class _Heard:
 @dataclass
 class _Offer:
     """A daemon's offer of a pairing code: `at` its last repeat, `first_at` the first offer
-    of this code by this daemon, from which the code's fifteen minutes count."""
+    of this code by this daemon, from which the code's fifteen minutes count, `address`
+    the address it came from."""
 
     code_hash: str
     printer_name: str
     printer_model: Optional[str]
     at: float
     first_at: float = 0.0
+    address: Optional[str] = None
 
     def on_offer(self, now, settings):
         return (now - self.at <= settings.offer_fresh_s
@@ -287,23 +310,31 @@ class Relay:
         self._log_function = log
         self._keys = secret_keys
         self.settings = settings if settings is not None else RelaySettings()
-        self.engine = PrinterRelay(clock=clock.now, key=daemon_key)
+        self.engine = PrinterRelay(clock=clock.now, key=printer_key)
         self.limiter = RateLimiter(clock.now)
         self._lock = threading.RLock()
         self._groups = {}               # group -> _Group, once its records are read
         self._deliveries = {}           # delivery id -> _Delivery
-        self._heard = {}                # daemon id -> _Heard
-        self._offers = {}               # daemon id -> _Offer
+        self._heard = {}                # (group, daemon id) -> _Heard
+        #: (daemon id, code hash) -> _Offer: each code a daemon id offers is an offer of its
+        #: own, so that a stranger offering under that id never displaces the daemon's.
+        self._offers = {}
         #: (daemon id, code hash) -> (first offer, last offer): when each code a daemon
         #: offers was first offered, so its fifteen minutes count from then.
         self._first_offers = {}
         self._hashes = None             # code hash -> (group, daemon), once scanned
+        #: daemon id -> the group whose paired-printer record names it, once scanned: a
+        #: daemon id belongs to at most one group at any moment.
+        self._daemons = None
+        #: Whether a round has read every group's records since the start, so that its
+        #: sweeps reach the groups nobody has asked about since.
+        self._all_read = False
         self._used = set()              # the hashes of the codes whose token was collected
         self._subscriptions = {}        # delivery id -> [Subscription]
         self._acks_unwritten = set()    # delivery ids whose ack was answered 503
         self._counting = threading.local()   # the limit hits of the call on this thread
-        #: daemon id -> the events of its held syncs: set to end each wait at once (a
-        #: delivery job published for it, its group unpaired, the relay stopping).
+        #: (group, daemon id) -> the events of its held syncs: set to end each wait at once
+        #: (a delivery job published for it, its group unpaired, the relay stopping).
         self._holds = {}
         self._started_at = None
         self._stopping = threading.Event()
@@ -401,6 +432,8 @@ class Relay:
         self.engine.tick()
         now = self.clock.now()
         self.telemetry.flush(now)
+        if not self._all_read:
+            self._read_every_group()
         with self._lock:
             live = [d.id for d in self._deliveries.values() if d.ended is None]
             ended = [d for d in self._deliveries.values() if d.ended is not None]
@@ -451,6 +484,35 @@ class Relay:
                          why='the daemon did not collect its token within '
                              f'{int(self.settings.token_collection_s // 60)} minutes')
 
+    def _read_every_group(self):
+        """The first round after a start reads every group's records, so that a record
+        past its day and a pairing whose token was not collected in time are removed in a
+        group nobody has asked about since the restart. A store that fails is written in
+        the log and the next round tries again; the relay is the store's only writer, so
+        once every group is read its memory stays whole."""
+        try:
+            groups = set()
+            for name in self.store.list(rec.PAIRED_PREFIX):
+                record, _marker = self._read(name, 'paired-printer record')
+                if record is not None and isinstance(record.get('group'), str):
+                    groups.add(record['group'])
+            folders = {}
+            for name in self.store.list(rec.DELIVERIES_PREFIX):
+                folder = name[len(rec.DELIVERIES_PREFIX):].split('/', 1)[0]
+                folders.setdefault(folder, name)
+            for name in folders.values():
+                record, _marker = self._read(name, 'delivery job\'s record')
+                if record is not None and isinstance(record.get('group'), str):
+                    groups.add(record['group'])
+            for group_id in sorted(groups):
+                self._group(group_id)
+            self._index()
+        except StoreUnavailable as error:
+            self.log('records_unread', error=str(error),
+                     why='the first round reads every group\'s records; the next tries again')
+            return
+        self._all_read = True
+
     # -- how long a printer has been silent ------------------------------------------------
 
     def _note_silences(self, groups, now):
@@ -464,7 +526,7 @@ class Relay:
             with self._lock:
                 paired = group.paired
                 daemon = paired.get('daemon') if paired is not None else None
-                heard = self._heard.get(daemon) if daemon is not None else None
+                heard = self._heard.get((group_id, daemon)) if daemon is not None else None
                 last_sync = heard.last_sync if heard is not None else None
             if (last_sync is None or paired.get('token_collected_at') is None
                     or now - last_sync <= self.settings.online_s):
@@ -525,41 +587,42 @@ class Relay:
 
     # -- the held wait ---------------------------------------------------------------------
 
-    def hold_begin(self, daemon):
-        """An event for one held sync of this daemon, or None when the relay has stopped
-        (from then on no sync is held). A daemon has one held sync at a time: a new one
-        ends the earlier, so that a daemon re-posting after a proxy cut its connection, or
-        a token used twice, holds one request thread and not one per sync."""
+    def hold_begin(self, printer):
+        """An event for one held sync of this printer (`(group, daemon)`), or None when the
+        relay has stopped (from then on no sync is held). A printer has one held sync at a
+        time: a new one ends the earlier, so that a daemon re-posting after a proxy cut its
+        connection, or a token used twice, holds one request thread and not one per
+        sync."""
         with self._lock:
             if self._stopped:
                 return None
-            earlier = list(self._holds.get(daemon, ()))
+            earlier = list(self._holds.get(printer, ()))
             event = threading.Event()
-            self._holds[daemon] = {event}
+            self._holds[printer] = {event}
         for old in earlier:
             old.set()
         if earlier:
             self.clock.wake()
         return event
 
-    def hold_end(self, daemon, event):
+    def hold_end(self, printer, event):
         with self._lock:
-            events = self._holds.get(daemon)
+            events = self._holds.get(printer)
             if events is not None:
                 events.discard(event)
                 if not events:
-                    del self._holds[daemon]
+                    del self._holds[printer]
 
-    def _wake_holds(self, daemon):
-        """End every held sync of this daemon at once: there is something to tell it."""
+    def _wake_holds(self, printer):
+        """End every held sync of this printer at once: there is something to tell it."""
         with self._lock:
-            events = list(self._holds.get(daemon, ()))
+            events = list(self._holds.get(printer, ()))
         for event in events:
             event.set()
         if events:
             self.clock.wake()
 
-    def may_hold(self, daemon, snapshot, progress, job):
+    def may_hold(self, printer, snapshot, progress, job):
         """Is this sync one to hold? Only an idle daemon's: no job to hand it, no delivery
         job of its own that has not ended, no progress of one, and a printer that is not
         printing (nothing is held during a print, whoever started it)."""
@@ -567,7 +630,7 @@ class Relay:
             return False
         if (snapshot or {}).get('state') in ('running', 'paused'):
             return False
-        return not self.live_of_daemon(daemon)
+        return not self.live_of_daemon(printer)
 
     # -- the store -----------------------------------------------------------------------
 
@@ -618,6 +681,8 @@ class Relay:
             self._groups[group_id] = group
             if paired is not None and paired.get('code_hash') and self._hashes is not None:
                 self._hashes[paired['code_hash']] = (group_id, paired['daemon'])
+            if paired is not None and self._daemons is not None:
+                self._daemons.setdefault(paired['daemon'], group_id)
         for delivery in restore:
             self._restore(delivery)
         if restore:
@@ -642,7 +707,7 @@ class Relay:
     def _restore(self, delivery):
         record = delivery.record
         self.engine.restore(
-            record['daemon'], job_id=record['id'], filename=record['file'],
+            delivery.printer, job_id=record['id'], filename=record['file'],
             size=record.get('size_bytes'), sha256=record['sha256'],
             download_path=self.download_path(record['id'], record['download']),
             sent_at=rec.seconds_of(record['sent_at']),
@@ -658,7 +723,7 @@ class Relay:
         if record.get('collected_at') is None and record.get('cancel_asked_at') is not None:
             # A cancel written before a restart, of a delivery job the daemon had not
             # collected: it ends cancelled now, as it would have then.
-            self.engine.cancel(record['daemon'], record['id'])
+            self.engine.cancel(delivery.printer, record['id'])
 
     def _update(self, delivery, change):
         """Write a change to a delivery job's record: `change(record)` gives the new
@@ -698,7 +763,7 @@ class Relay:
             if group is not None:
                 group.deliveries.discard(delivery.id)
             subscriptions = self._subscriptions.pop(delivery.id, [])
-        self.engine.forget_job(delivery.daemon, delivery.id)
+        self.engine.forget_job(delivery.printer, delivery.id)
         if known:
             self.log('record_gone', group=delivery.group, delivery=delivery.id,
                      daemon=delivery.daemon, listeners=len(subscriptions))
@@ -742,26 +807,48 @@ class Relay:
                 group.paired, group.paired_marker = None, None
             if self._hashes is not None and paired.get('code_hash'):
                 self._hashes.pop(paired['code_hash'], None)
+            if self._daemons is not None and self._daemons.get(paired['daemon']) == group_id:
+                del self._daemons[paired['daemon']]
 
     def _code_hashes(self):
-        """Every code hash a paired-printer record holds, with its group and daemon: read
-        from the store once, then kept by this relay's own writes."""
+        return self._index()[0]
+
+    def _index(self):
+        """(code hash -> (group, daemon), daemon id -> group): every code hash a
+        paired-printer record holds, and which group's record names each daemon id. Read
+        from the store once, then kept by this relay's own writes. Two records naming one
+        daemon id (planted, or written before a daemon id was kept to one group) are a
+        `daemon_in_two_groups` line; the one held in memory, else the first read, is the
+        daemon's group."""
         with self._lock:
-            if self._hashes is not None:
-                return dict(self._hashes)
-        found = {}
+            if self._hashes is not None and self._daemons is not None:
+                return dict(self._hashes), dict(self._daemons)
+        hashes, daemons, twice = {}, {}, []
         for name in self.store.list(rec.PAIRED_PREFIX):
             record, _marker = self._read(name, 'paired-printer record')
-            if record is not None and record.get('code_hash'):
-                found[record['code_hash']] = (record['group'], record['daemon'])
+            if record is None or not isinstance(record.get('group'), str):
+                continue
+            if record.get('code_hash'):
+                hashes[record['code_hash']] = (record['group'], record['daemon'])
+            daemon = record.get('daemon')
+            if daemon in daemons and daemons[daemon] != record['group']:
+                twice.append((daemon, daemons[daemon], record['group']))
+            else:
+                daemons[daemon] = record['group']
         with self._lock:
-            if self._hashes is None:
-                self._hashes = found
+            if self._hashes is None or self._daemons is None:
+                self._hashes, self._daemons = hashes, daemons
             for group_id, group in self._groups.items():
-                if group.paired is not None and group.paired.get('code_hash'):
-                    self._hashes[group.paired['code_hash']] = (group_id,
-                                                               group.paired['daemon'])
-            return dict(self._hashes)
+                paired = group.paired
+                if paired is None:
+                    continue
+                if paired.get('code_hash'):
+                    self._hashes[paired['code_hash']] = (group_id, paired['daemon'])
+                self._daemons[paired['daemon']] = group_id
+            found = dict(self._hashes), dict(self._daemons)
+        for daemon, first, second in twice:
+            self.log('daemon_in_two_groups', daemon=daemon, group=first, other_group=second)
+        return found
 
     # -- after the engine moved: the records, the log and the listeners -----------------
 
@@ -777,7 +864,7 @@ class Relay:
         gone = []
         for step in self.engine.drain_transitions():
             delivery = self._deliveries.get(step.job_id)
-            self.log('delivery_stage', delivery=step.job_id, daemon=step.code,
+            self.log('delivery_stage', delivery=step.job_id, daemon=step.code[1],
                      group=delivery.group if delivery else None,
                      user_key=delivery.sender_key if delivery else None,
                      state=step.state, stage=step.stage, code=step.error_code)
@@ -945,8 +1032,11 @@ class Relay:
             known = delivery is not None and delivery.id in group.deliveries
         if (not known or delivery.group != asker.group
                 or delivery.sender_key != asker.user_key):
+            # The id as the page sent it, cut as the front server cuts it: whatever a page
+            # sends, the line stays short.
             self.log('delivery_unknown', group=asker.group, user_key=asker.user_key,
-                     delivery=delivery_id if isinstance(delivery_id, str) else None)
+                     delivery=delivery_id[:MAX_ID_CHARS] if isinstance(delivery_id, str)
+                     else None)
             raise UnknownDelivery(delivery_id)
         return delivery
 
@@ -983,7 +1073,7 @@ class Relay:
         """The delivery job's current progress report, final ones with
         `sliced_file_kept`."""
         if delivery.ended is None:
-            report = self.engine.delivery_report(delivery.daemon, delivery.id)
+            report = self.engine.delivery_report(delivery.printer, delivery.id)
             self._settle([delivery.id])
         else:
             report = None
@@ -1025,7 +1115,7 @@ class Relay:
             return empty
         daemon = paired['daemon']
         with self._lock:
-            heard = copy.copy(self._heard.get(daemon))
+            heard = copy.copy(self._heard.get((asker.group, daemon)))
         live = self._live(asker.group)
         printer = dict(empty, name=paired['printer_name'],
                        pairing='complete' if paired.get('token_collected_at')
@@ -1066,7 +1156,7 @@ class Relay:
             printer['silent_for_s'] = int(now - last_sync)
             printer['silent_at_least'] = False
             return printer
-        snapshot, _received = self.engine.printer_status(daemon)
+        snapshot, _received = self.engine.printer_status((asker.group, daemon))
         if not snapshot:
             printer['state'] = 'not_heard_from'
             return printer
@@ -1198,13 +1288,29 @@ class Relay:
         return Answer(200, {'printer': printer})
 
     def pair(self, asker, code):
-        held = self.limiter.blocked('wrong_code', f'user:{asker.user_key}',
-                                    Limit(self.settings.wrong_codes_per_minute, 60.0))
+        """Each typing is counted toward the user's wrong codes before it is looked at, and
+        given back when it was not a wrong one, so that typings in flight together cannot
+        pass the limit between its check and its count."""
+        key = f'user:{asker.user_key}'
+        held = self.limiter.hit('wrong_code', key,
+                                Limit(self.settings.wrong_codes_per_minute, 60.0))
         if held is not None:
             retry = max(1, min(60, int(-(-held // 1))))
             return self._limited('pair', asker, retry, 'Too many wrong codes.',
                                  f'{self.settings.wrong_codes_per_minute} wrong pairing '
                                  'codes from this user in the last minute, the limit')
+        self._counting.ended = None
+        self._counting.wrong = False
+        try:
+            answer = self._pair(asker, code)
+        except BaseException:
+            self.limiter.give_back('wrong_code', key)
+            raise
+        if not self._counting.wrong:
+            self.limiter.give_back('wrong_code', key)
+        return answer
+
+    def _pair(self, asker, code):
         normal = normalize_code(code)
         group = self._group(asker.group)
         hashed = rec.code_hash(normal) if normal else None
@@ -1215,27 +1321,38 @@ class Relay:
             self.log('pair', status=201, group=asker.group, user_key=asker.user_key,
                      daemon=paired['daemon'], repeat=True)
             return Answer(201, {'printer': self._printer_object(asker, group)})
-        # 1: no daemon offers it now, or another group's record holds it.
+        # 1: no daemon offers it now, two daemons offer it, or another group's record holds
+        # it. Of two daemons offering one code neither is chosen: whoever only saw the code
+        # on a screen could otherwise offer it too and become the group's daemon.
         now = self.clock.now()
-        offer_daemon = None
+        offering = {}
         if hashed is not None:
             with self._lock:
-                for daemon, offer in self._offers.items():
-                    if offer.code_hash == hashed and offer.on_offer(now, self.settings):
-                        offer_daemon, chosen = daemon, offer
-            if offer_daemon is not None and hashed in self._code_hashes():
-                offer_daemon = None
-        if offer_daemon is None:
-            self.limiter.hit('wrong_code', f'user:{asker.user_key}',
-                             Limit(self.settings.wrong_codes_per_minute, 60.0))
+                for (daemon, code_hash), offer in self._offers.items():
+                    if code_hash == hashed and offer.on_offer(now, self.settings):
+                        offering[daemon] = offer
+            if offering and hashed in self._code_hashes():
+                offering = {}
+        if len(offering) != 1:
+            self._counting.wrong = True
             report = errors.report_for_code(
                 'delivery.pairing_code_unknown',
-                detail='no daemon is offering the code typed, or its hash is in a '
-                       'paired-printer record')
+                detail=f'{len(offering)} daemons offer the code typed' if offering else
+                'no daemon is offering the code typed, or its hash is in a paired-printer '
+                'record')
             return self._refused('pair', asker, 404, report)
+        (offer_daemon, chosen), = offering.items()
         # 3: the group already has a printer.
         if paired is not None:
             return self._already_paired(asker, paired)
+        # 4: a daemon id belongs to one group at a time: the daemon another group's record
+        # names leaves that group, which then has no printer paired.
+        _hashes, daemons = self._index()
+        owner = daemons.get(offer_daemon)
+        if owner is not None and owner != asker.group:
+            refusal = self._end_pairing_elsewhere(asker, owner, offer_daemon)
+            if refusal is not None:
+                return refusal
         record = {
             'format': rec.FORMAT, 'group': asker.group, 'daemon': offer_daemon,
             'printer_name': chosen.printer_name, 'printer_model': chosen.printer_model,
@@ -1245,23 +1362,86 @@ class Relay:
         }
         name = rec.paired_name(asker.group)
         try:
-            marker = self.store.put(name, rec.encode(record), if_absent=True)
-        except ConditionFailed:
-            fresh, fresh_marker = self._read(name, 'paired-printer record')
-            with self._lock:
-                group.paired, group.paired_marker = fresh, fresh_marker
-            if fresh is not None and fresh.get('code_hash') == hashed:
-                return Answer(201, {'printer': self._printer_object(asker, group)})
-            if fresh is not None:
-                return self._already_paired(asker, fresh)
-            raise StoreUnavailable(f'{name} came and went while it was written') from None
+            try:
+                marker = self.store.put(name, rec.encode(record), if_absent=True)
+            except ConditionFailed:
+                fresh, fresh_marker = self._read(name, 'paired-printer record')
+                with self._lock:
+                    group.paired, group.paired_marker = fresh, fresh_marker
+                if fresh is not None and fresh.get('code_hash') == hashed:
+                    self._counting.ended = None
+                    return Answer(201, {'printer': self._printer_object(asker, group)})
+                if fresh is not None:
+                    self._restore_ended_pairing()
+                    return self._already_paired(asker, fresh)
+                raise StoreUnavailable(f'{name} came and went while it was written') from None
+        except StoreUnavailable:
+            self._restore_ended_pairing()
+            raise
         with self._lock:
             group.paired, group.paired_marker = record, marker
             if self._hashes is not None:
                 self._hashes[hashed] = (asker.group, offer_daemon)
+            if self._daemons is not None:
+                self._daemons[offer_daemon] = asker.group
+            ended = getattr(self._counting, 'ended', None)
+            self._counting.ended = None
+        if ended is not None:
+            self.log('pairing_ended', group=ended[0], daemon=offer_daemon,
+                     by_group=asker.group, user_key=asker.user_key,
+                     why='its daemon was paired with another group')
         self.log('pair', status=201, group=asker.group, user_key=asker.user_key,
                  daemon=offer_daemon)
         return Answer(201, {'printer': self._printer_object(asker, group)})
+
+    def _end_pairing_elsewhere(self, asker, owner, daemon):
+        """The daemon a typed code names is the one another group's paired-printer record
+        names: that record is removed first, so that no moment has two records naming one
+        daemon, and the daemon's held sync for that group is answered (its next request is
+        refused unpaired). A delivery job of that group that has not ended keeps it, as an
+        unpairing would be refused: the code is then refused as a wrong one is, without
+        being counted. Returns the refusal, or None once the record is removed (kept in
+        `_counting.ended` so that a failed write of the new record puts it back)."""
+        group = self._group(owner)
+        with self._lock:
+            paired = copy.deepcopy(group.paired)
+        if paired is None or paired.get('daemon') != daemon:
+            with self._lock:                      # the index was behind the record
+                if self._daemons is not None and self._daemons.get(daemon) == owner:
+                    del self._daemons[daemon]
+            return None
+        live = self._live(owner)
+        if live is not None:
+            report = errors.report_for_code(
+                'delivery.pairing_code_unknown',
+                detail=f'daemon {daemon} is paired with another group, whose delivery job '
+                       f'{live.id} has not ended')
+            return self._refused('pair', asker, 404, report, daemon=daemon)
+        self._remove_paired(owner, paired)
+        self._counting.ended = (owner, paired)
+        self._wake_holds((owner, daemon))
+        return None
+
+    def _restore_ended_pairing(self):
+        """The new paired-printer record was not written: the record removed for it is put
+        back, so that the call changes nothing. One the store will not take back either is
+        a `record_write_failed` line, and that group has no printer paired."""
+        ended = getattr(self._counting, 'ended', None)
+        self._counting.ended = None
+        if ended is None:
+            return
+        owner, paired = ended
+        try:
+            marker = self.store.put(rec.paired_name(owner), rec.encode(paired), if_absent=True)
+        except (StoreUnavailable, ConditionFailed) as error:
+            self.log('record_write_failed', group=owner, daemon=paired['daemon'],
+                     what='paired-printer record put back', error=str(error))
+            return
+        group = self._group(owner)
+        with self._lock:
+            group.paired, group.paired_marker = paired, marker
+            if self._daemons is not None:
+                self._daemons[paired['daemon']] = owner
 
     def _already_paired(self, asker, paired):
         report = errors.report_for_code(
@@ -1289,7 +1469,7 @@ class Relay:
         if paired is not None:
             self._remove_paired(asker.group, paired)
             # A held sync of the daemon is answered now; its next one is refused unpaired.
-            self._wake_holds(paired['daemon'])
+            self._wake_holds((asker.group, paired['daemon']))
             self.log('unpair', status=200, group=asker.group, user_key=asker.user_key,
                      daemon=paired['daemon'])
         else:
@@ -1317,10 +1497,15 @@ class Relay:
         if refusal is not None:
             return self._refused('send', asker, 409, refusal, slice=sliced_file.slice)
         daemon = paired['daemon']
-        delivery_id = new_job_id()
+        printer = (asker.group, daemon)
+        with self._lock:
+            # A delivery job's id is the relay's alone, and never two jobs' at once.
+            delivery_id = new_job_id()
+            while delivery_id in self._deliveries or self.engine.facts(delivery_id):
+                delivery_id = new_job_id()
         download = secrets.token_hex(16)
         ok, reason, _job = self.engine.claim_job(
-            daemon, job_id=delivery_id, download_path=self.download_path(delivery_id, download),
+            printer, job_id=delivery_id, download_path=self.download_path(delivery_id, download),
             filename=sliced_file.file, group_number=None, size=sliced_file.size_bytes,
             sha256=sliced_file.sha256, published=False)
         if not ok:
@@ -1341,7 +1526,7 @@ class Relay:
         try:
             marker = self.store.put(name, rec.encode(record), if_absent=True)
         except (StoreUnavailable, ConditionFailed) as error:
-            self.engine.forget_job(daemon, delivery_id)
+            self.engine.forget_job(printer, delivery_id)
             if isinstance(error, StoreUnavailable):
                 raise
             raise StoreUnavailable(f'{name} already exists') from None
@@ -1349,8 +1534,8 @@ class Relay:
         with self._lock:
             self._deliveries[delivery_id] = delivery
             group.deliveries.add(delivery_id)
-        self.engine.publish_job(daemon, delivery_id)
-        self._wake_holds(daemon)            # a held sync of that daemon is answered now
+        self.engine.publish_job(printer, delivery_id)
+        self._wake_holds(printer)           # a held sync of that daemon is answered now
         self._settle([delivery_id])
         self.log('send', status=202, group=asker.group, user_key=asker.user_key,
                  delivery=delivery_id, daemon=daemon, slice=sliced_file.slice,
@@ -1366,7 +1551,7 @@ class Relay:
                                               'record'))
         daemon = paired['daemon']
         with self._lock:
-            heard = copy.copy(self._heard.get(daemon))
+            heard = copy.copy(self._heard.get((asker.group, daemon)))
         now = self.clock.now()
         if paired.get('token_collected_at') is None or heard is None \
                 or heard.last_sync is None:
@@ -1379,7 +1564,7 @@ class Relay:
             return _without_send_stage(errors.report_for_code(
                 'delivery.daemon_silent', minutes=int(age // 60),
                 detail=f'daemon {daemon} last synced {int(age)} s ago'))
-        reason = self.engine.refusal_for(daemon)
+        reason = self.engine.refusal_for((asker.group, daemon))
         if reason is not None:
             return _without_send_stage(errors.error_report(reason))
         if live is not None:
@@ -1430,7 +1615,7 @@ class Relay:
             self._update(delivery, change)
         except _Abort as abort:
             return self._cancel_answer(asker, delivery, abort.outcome)
-        outcome = self.engine.cancel(delivery.daemon, delivery.id)
+        outcome = self.engine.cancel(delivery.printer, delivery.id)
         self._settle([delivery.id])
         return self._cancel_answer(asker, delivery, outcome)
 
@@ -1486,7 +1671,7 @@ class Relay:
             return self._stop_following_ended(asker, delivery)
         stopped_before = delivery.stopped_by_sender     # a repeat after a failed write
         delivery.stopped_by_sender = True
-        outcome = self.engine.stop_following(delivery.daemon, delivery.id)
+        outcome = self.engine.stop_following(delivery.printer, delivery.id)
         if outcome != 'stopped' and not (outcome == 'final' and stopped_before):
             delivery.stopped_by_sender = False
         # The end is written before the stop-following is answered; a store that does not
@@ -1603,9 +1788,13 @@ class Relay:
     def _serializer(self, key):
         return URLSafeSerializer(bytes(key), salt=TOKEN_SALT)
 
-    def issue_token(self, daemon, group_id):
+    def issue_token(self, daemon, group_id, paired_at):
+        """The daemon's token: its daemon id, its group and the `paired_at` of the pairing
+        it was issued for, signed with the current key. The pairing's time makes each
+        pairing's token its own, so that a token of an earlier pairing of the same daemon
+        into the same group never works again once it is unpaired."""
         return self._serializer(self._keys.current).dumps(
-            {'daemon': daemon, 'group': group_id})
+            {'daemon': daemon, 'group': group_id, 'paired': paired_at})
 
     def read_token(self, token):
         """(daemon, group) for a token signed with either secret key, else None."""
@@ -1613,8 +1802,9 @@ class Relay:
         return found[:2] if found is not None else None
 
     def read_token_and_key(self, token):
-        """(daemon, group, which) for a token signed with either secret key, `which` being
-        'current' or 'previous', else None."""
+        """(daemon, group, which, paired_at) for a token signed with either secret key,
+        `which` being 'current' or 'previous', `paired_at` None for a token issued before
+        tokens named their pairing; else None."""
         if not isinstance(token, str) or not token:
             return None
         for which, key in (('current', self._keys.current), ('previous', self._keys.previous)):
@@ -1626,19 +1816,30 @@ class Relay:
                 continue
             if (isinstance(payload, dict) and daemon_key(payload.get('daemon'))
                     and isinstance(payload.get('group'), str) and payload['group']):
-                return payload['daemon'], payload['group'], which
+                paired = payload.get('paired')
+                return (payload['daemon'], payload['group'], which,
+                        paired if isinstance(paired, str) else None)
         return None
 
-    def key_used(self, daemon, group_id, which, route):
+    def key_used(self, daemon, group_id, which, route, paired_at=None):
         """After a token has passed the gate. A token under the previous key writes a
-        `previous_key_used` line and returns the new token, signed with the current key,
-        that the sync's answer hands the daemon. A token under the current key moves its
-        group's paired-printer record's `token_key` to the current key when it still shows
-        another: the daemon has saved its new token. A store that refuses that write is a
-        `record_write_failed` line, and the next request tries again."""
-        if which == 'previous':
-            self.log('previous_key_used', daemon=daemon, group=group_id, route=route)
-            return self.issue_token(daemon, group_id)
+        `previous_key_used` line, and a token that names no pairing (issued before tokens
+        did) a `token_reissued` line; each returns the new token, signed with the current
+        key, that the sync's answer hands the daemon. A token under the current key moves
+        its group's paired-printer record's `token_key` to the current key when it still
+        shows another: the daemon has saved its new token. A store that refuses that write
+        is a `record_write_failed` line, and the next request tries again."""
+        if which == 'previous' or paired_at is None:
+            group = self._group(group_id)
+            with self._lock:
+                paired = group.paired
+                pairing = paired.get('paired_at') if paired is not None else None
+            if which == 'previous':
+                self.log('previous_key_used', daemon=daemon, group=group_id, route=route)
+            else:
+                self.log('token_reissued', daemon=daemon, group=group_id, route=route,
+                         why='the token named no pairing')
+            return self.issue_token(daemon, group_id, pairing)
         current = rec.key_fingerprint(bytes(self._keys.current))
         group = self._group(group_id)
         with self._lock:
@@ -1670,30 +1871,54 @@ class Relay:
                      token_key=current)
         return None
 
-    def heard(self, daemon, agent, *, sync=False):
+    def heard(self, printer, agent, *, sync=False):
+        """A request of the daemon of this printer (`(group, daemon)`) passed the gate."""
         now = self.clock.now()
         with self._lock:
-            heard = self._heard.setdefault(daemon, _Heard())
+            heard = self._heard.setdefault(printer, _Heard())
             heard.any_at = now
             heard.version = version_from_agent(agent)
             if sync:
                 heard.last_sync = now
 
-    def paired_daemon(self, daemon, group_id):
+    def paired_daemon(self, daemon, group_id, paired_at=None):
         """Is this daemon the one the group's paired-printer record names, with its token
-        collected?"""
+        collected, and was the token issued for this pairing? A token that names no
+        pairing (issued before tokens did) is taken for the pairing the record holds, and
+        the sync hands its daemon one that names it."""
         group = self._group(group_id)
         with self._lock:
             paired = group.paired
             return (paired is not None and paired.get('daemon') == daemon
-                    and paired.get('token_collected_at') is not None)
+                    and paired.get('token_collected_at') is not None
+                    and (paired_at is None or paired_at == paired.get('paired_at')))
 
-    def offer(self, body, agent):
-        """A daemon offers its pairing code. Returns a token when a paired-printer record
-        names this daemon and holds the code's hash, else None."""
+    def _may_offer(self, daemon, owner, hashed, token):
+        """May an offer under a daemon id that a group's paired-printer record names be on
+        offer? Only the daemon's own: one carrying its token for that pairing (`pair
+        --fresh` keeps the former token for this), or, before the token is collected, the
+        code whose hash the record holds. Anyone else offering that daemon id is a
+        stranger, whose code must never name the daemon."""
+        group = self._group(owner)
+        with self._lock:
+            paired = copy.deepcopy(group.paired)
+        if paired is None or paired.get('daemon') != daemon:
+            return True
+        if paired.get('token_collected_at') is None:
+            return paired.get('code_hash') == hashed
+        identity = self.read_token_and_key(token)
+        return (identity is not None and identity[0] == daemon and identity[1] == owner
+                and identity[3] in (None, paired.get('paired_at')))
+
+    def offer(self, body, agent, token=None, address=None):
+        """A daemon offers its pairing code, with its former token when it has one.
+        Returns (token, daemon, group, why): the token when a paired-printer record names
+        this daemon and holds the code's hash, else None with `why` the log's code for it
+        (`not_paired`, or `daemon_id_taken` for an offer under a daemon id another daemon
+        holds)."""
         code = normalize_code(body.get('code'))
         if code is None:
-            return None, None, None
+            return None, None, None, 'not_paired'
         daemon = daemon_key(body.get('daemon')) or daemon_id_for_code(code)
         model = _printer_text(body.get('printer_model'))
         name = _printer_text(body.get('printer_name')) or (
@@ -1703,39 +1928,60 @@ class Relay:
         with self._lock:
             if hashed in self._used:
                 # A code is used once: offered again, it is not on offer.
-                return None, daemon, None
+                return None, daemon, None, 'not_paired'
+        hashes, daemons = self._index()
+        owner = daemons.get(daemon)
+        if owner is not None and not self._may_offer(daemon, owner, hashed, token):
+            return None, daemon, None, 'daemon_id_taken'
+        with self._lock:
             # The first offer of this code by this daemon, whatever else it offered in
             # between: other codes under the same daemon id never restart its count.
             first = self._first_offers.get((daemon, hashed))
             first_at = first[0] if first is not None else now
             self._first_offers[(daemon, hashed)] = (first_at, now)
-            self._offers[daemon] = _Offer(hashed, name, model, now, first_at)
-        found = self._code_hashes().get(hashed)
+            # A new code from the same daemon id and the same address replaces its earlier
+            # ones (the daemon shows only its newest); one from another address never does.
+            for (other, other_hash), earlier in list(self._offers.items()):
+                if (other == daemon and other_hash != hashed and address is not None
+                        and earlier.address == address):
+                    del self._offers[(other, other_hash)]
+            self._offers[(daemon, hashed)] = _Offer(hashed, name, model, now, first_at,
+                                                    address)
+        found = hashes.get(hashed)
         if found is None or found[1] != daemon:
-            return None, daemon, None
+            return None, daemon, None, 'not_paired'
         group_id = found[0]
         key = rec.key_fingerprint(bytes(self._keys.current))
+        made = []
 
         def change(paired):
+            made.clear()
             if paired.get('code_hash') != hashed or paired.get('daemon') != daemon:
                 raise _Abort('changed')
+            if now - rec.seconds_of(paired['paired_at']) >= self.settings.token_collection_s:
+                # Past the fifteen minutes the round removes such a record in: never
+                # collected now, whether or not the round has reached it.
+                raise _Abort('late')
             paired['code_hash'] = None
             paired['token_collected_at'] = rec.stamp(now)
             paired['token_key'] = key
+            made.append(paired)
             return paired
 
         try:
             self._update_paired(group_id, change)
         except _Abort:
-            return None, daemon, group_id
+            return None, daemon, group_id, 'not_paired'
         with self._lock:
-            self._offers.pop(daemon, None)
+            for offered in [k for k in self._offers if k[0] == daemon]:
+                del self._offers[offered]
             self._used.add(hashed)
         # Heard from as the group's daemon from the offer that collects its token on; the
         # offers before it are a stranger's (the printer object's `daemon` is null until
         # then).
-        self.heard(daemon, agent)
-        return self.issue_token(daemon, group_id), daemon, group_id
+        self.heard((group_id, daemon), agent)
+        return (self.issue_token(daemon, group_id, made[0]['paired_at']), daemon, group_id,
+                None)
 
     def find_download(self, delivery_id):
         """The delivery job a fetch names, reading its group's records when they are not
@@ -1755,14 +2001,16 @@ class Relay:
                         return self._deliveries.get(delivery_id)
         return None
 
-    def start_gate(self, daemon, delivery_id, instance):
+    def start_gate(self, printer, delivery_id, instance):
         """The start gate of the code as built, with its yes written to the delivery job's
         record before it is answered: a store that fails the write raises
         StoreUnavailable, and no yes is given. Of two front server processes at once, only
         the one whose write holds the record's marker gives it."""
-        outcome, first = self.engine.peek_start(daemon, delivery_id, instance)
+        outcome, first = self.engine.peek_start(printer, delivery_id, instance)
         with self._lock:
             delivery = self._deliveries.get(delivery_id)
+            if delivery is not None and delivery.printer != printer:
+                delivery = None
         if outcome == 'start' and first and delivery is not None:
             now = self.clock.now()
             name = instance[:64]
@@ -1782,26 +2030,26 @@ class Relay:
             except _Abort as abort:
                 if abort.outcome != 'start':
                     return abort.outcome
-        outcome = self.engine.grant_start(daemon, delivery_id, instance)
+        outcome = self.engine.grant_start(printer, delivery_id, instance)
         self._settle([delivery_id] if delivery is not None else ())
         return outcome
 
-    def live_of_daemon(self, daemon):
-        """The ids of this daemon's delivery jobs whose record has not ended: a sync settles
-        them all, so that a repeat of a sync answered 503 writes the moment the first one
-        brought, which the engine no longer counts as a change."""
+    def live_of_daemon(self, printer):
+        """The ids of this printer's (`(group, daemon)`) delivery jobs whose record has not
+        ended: a sync settles them all, so that a repeat of a sync answered 503 writes the
+        moment the first one brought, which the engine no longer counts as a change."""
         with self._lock:
             return [d.id for d in self._deliveries.values()
-                    if d.daemon == daemon and d.ended is None]
+                    if d.printer == printer and d.ended is None]
 
-    def ack_unwritten(self, daemon, delivery_id):
+    def ack_unwritten(self, printer, delivery_id):
         """Is this a repeat of the daemon's acknowledgement of a delivery job of its own
         whose moment the store did not take, which was answered 503?"""
         with self._lock:
             delivery = self._deliveries.get(delivery_id) if isinstance(delivery_id, str) \
                 else None
             return (delivery_id in self._acks_unwritten and delivery is not None
-                    and delivery.daemon == daemon)
+                    and delivery.printer == printer)
 
     def note_ack_unwritten(self, delivery_id, *, written):
         with self._lock:
@@ -1814,7 +2062,7 @@ class Relay:
         """The sliced file of a delivery job was gone at the daemon's fetch: the delivery
         job fails unstarted with `delivery.download_failed`."""
         self.engine.finish_job(
-            delivery.daemon, delivery.id, ok=False,
+            delivery.printer, delivery.id, ok=False,
             reason='the sliced file was gone when the daemon fetched it',
             error_code='delivery.download_failed',
             detail=f'the sliced file of slice {delivery.record["slice"]} is no longer kept: '
