@@ -34,9 +34,13 @@ daemons' telemetry written through the `log` it is given, with pairing codes and
 tokens in the search for secrets (the "As built" of
 [Running the relay](#running-the-relay-from-phase-5), of
 [Two hours](#two-hours-the-sweep-and-the-backstop), of
-[Progress streams](#progress-streams) and of [The log](#the-log)); no relay is made in
-production until item 10 joins printer delivery's package, and what needs the real relay,
-the real daemon or the real printer is item 10's and the hardware session's.
+[Progress streams](#progress-streams) and of [The log](#the-log)); and item 10, printer
+delivery's real relay in place of the stand-in, its own store tests run against the front
+server's store, the stop answering held syncs before it closes, and the joined suite with
+the real daemon and the simulated printer
+([The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
+What needs the real printer is the hardware session's: phase 5 is built against the simulated
+printer only.
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -2259,7 +2263,9 @@ repeated submission is answered with the first attempt's slice job. For a repeat
 
 Guide: [Restarts and deploys](README.md#restarts-and-deploys). Phase 3. Built in phase 2:
 when the running server's serving ends, it stops the relay first, from phase 5, when one is
-made ([Running the relay](#running-the-relay-from-phase-5)), then ends every page's progress stream
+made, and sends the answers the relay's stop gave its held syncs before it closes any
+connection, for at most `DAEMON_ANSWERS_S` (5 s, *proposed*; built in phase 5,
+[Running the relay](#running-the-relay-from-phase-5)), then ends every page's progress stream
 (`stream_closed` `why` `stopping`), then stops following and lets each sliced file being
 stored at that moment be stored, waiting for at most `FINISH_STORING_S` (10 s, *proposed*: in
 `together/tests/test_limits.py` a 52,428,800-byte file's stand-in slice, storing and download
@@ -2451,16 +2457,19 @@ The front server:
 - **Starts and stops the relay**: `relay.start()` before it serves, and `relay.stop()` when
   it is asked to stop, before it stops taking requests ([Stopping](#stopping)).
 
-**As built** (items 1 to 8 of [Phase 5](#phase-5-the-printer), against the stand-in relay):
+**As built** (items 1 to 10 of [Phase 5](#phase-5-the-printer), against the stand-in relay
+and then printer delivery's real one):
 
-- **The relay package.** The front server imports nothing of printer delivery's: it is
-  handed the relay's package, an object offering the names the contract's import lists
-  (`create_app(..., relay_package=)`, `server.build` and `server.serve` likewise), and makes
-  the one relay of an application from it (`penguin_front.relaying.make_relay`, kept as the
-  context's `relay`). Without a package no relay is made and no path under `/printer/` is
-  served (`404` `front.no_such_request`, as before). The fast suite passes the stand-in
-  (`tests/relay_fake.py`); production passes none until item 10 passes
-  `penguin_delivery_relay`.
+- **The relay package.** The front server's code imports nothing of printer delivery's but
+  in its command: it is handed the relay's package, an object offering the names the
+  contract's import lists (`create_app(..., relay_package=)`, `server.build` and
+  `server.serve` likewise), and makes the one relay of an application from it
+  (`penguin_front.relaying.make_relay`, kept as the context's `relay`). Without a package no
+  relay is made and no path under `/printer/` is served (`404` `front.no_such_request`, as
+  before). The command (`python -m penguin_front serve`) passes `penguin_delivery_relay`,
+  a path dependency of the front server's project (`../delivery/relay`); the fast suite
+  passes the stand-in (`tests/relay_fake.py`) to most tests and the real package to
+  `tests/test_real_relay.py`.
 - **The relay made** with `store=RelayStore(state bucket, package)`,
   `sliced_files=SlicedFiles(state bucket, clock, package, log)` (below), `clock` the front
   server's, `log` the function below,
@@ -2521,7 +2530,9 @@ The front server:
   not begin `printer/`, holds a part `.` or `..` or a character other than letters, digits,
   `-`, `_`, `.` and `/`, or is over 1,024 bytes, is `ValueError` and reaches no bucket, so no
   fault of the relay can read or overwrite the front server's own records
-  (`tests/test_relay_store.py`, the contract's table until `store_tests` can run, item 10).
+  (`tests/test_relay_store.py`, the contract's table; and printer delivery's own
+  `penguin_delivery_relay.testing.store_tests`, every one of them, in
+  `tests/test_real_relay.py`).
 - **Start and stop** (`server._begin`, `server._end`): `relay.start()` after the `start`
   line and before the web server serves its first request. A `relay.start()` that raises
   (the contract does not say it may) writes the line `relay_start_failed` (`trace`,
@@ -2533,9 +2544,20 @@ The front server:
   before the pages' progress streams are closed and the following stops, so that its
   listeners' `None` ends its streams with the rest. A stop that raises writes the line
   `relay_stop_failed` (`trace`) and the front server's own stop goes on to its `stop` line.
-  The web server's loop has already ended when the stop begins (a signal, or
-  `server.stop_server`), so a held sync the relay answers at its stop is not delivered, as
-  the pages' streams are not: finishing work in flight is phase 3's ([Stopping](#stopping)).
+  The web server's loop is the front server's own (`server._run`, waitress's `select` loop
+  ended by a signal or `server.stop_server` without closing anything), so when the stop
+  begins every connection is still open and the web server's threads still run: after
+  `relay.stop()` has answered every held sync, the listening socket is closed (no new
+  connection) and the loop runs on until no daemon's request is in flight
+  (`InFlight.count_apart`, the requests under `/printer/`) and no connection has an answer
+  waiting in its buffer, for at most `DAEMON_ANSWERS_S` (5 s, *proposed*, or the stop's own
+  bound when shorter); past it the line `stop_daemon_answers_cut` (`bound_s`, `in_flight`)
+  (`server._send_daemon_answers`). So each held sync reaches its daemon with `stopping`
+  true, and a fetch of a sliced file in flight is let finish within the bound. Every
+  connection is closed at the end of the stop, after the web server's threads. The pages'
+  progress streams are closed, not finished; finishing uploads and downloads in flight is
+  phase 3's ([Stopping](#stopping)). Measured in `tests/test_real_relay.py`: fifty held
+  syncs answered and sent within the stop, well under a second.
 - **Routing** (`penguin_front.daemon_routes`, wrapping the application's WSGI entry): a
   request goes to `relay.daemon_app` when its path begins `/printer/` as sent (the target,
   as the rules for every request read it, not the path the web server decoded), so
@@ -2673,8 +2695,8 @@ slice and delivery jobs) and `tests/test_printer_restarts.py` (the restart rows 
 a print). Every bullet below is built against the stand-in, the first and the last in the
 part they say.
 
-- The front server's store passes the relay's own store tests (built: the contract's table;
-  `store_tests` itself at item 10).
+- The front server's store passes the relay's own store tests (built: the contract's table,
+  and `store_tests` itself against the real package).
 - The relay is given the cookie's user and the checked current group, never the cookie; a
   request naming a group the cookie does not list never reaches the relay.
 - Each `/api/printer` request reaches its call and answers the relay's `Answer` unchanged,
@@ -2699,9 +2721,19 @@ part they say.
 - Each row of the restart tables of [the architecture](../docs/architecture.md#what-a-restart-does)
   that concerns a print: the front server's half, against the stand-in (built).
 - Asked to stop, the front server calls `relay.stop()` before it stops taking requests
-  (built in part: first in the stop, before the progress streams close and the `stop` line;
-  the web server's loop has already stopped taking requests by then, as the "As built"
-  above says, until phase 3 builds finishing work in flight).
+  (built: first in the stop, before the listening socket is closed, the progress streams
+  close and the `stop` line; a held sync, of the stand-in in `tests/test_relay_start.py` and
+  of the real relay in `tests/test_real_relay.py`, reaches its daemon answered `stopping`
+  before the front server ends, and a daemon's request still in flight at the bound is cut
+  with its line).
+- With the real relay (built, `tests/test_real_relay.py`): every `store_tests` test; a walk
+  through the application from a daemon's offer to a finished print, the daemon's fetch
+  through the front server being the sliced file's bytes; `UnknownDelivery` and
+  `StoreUnavailable` of the real relay answered `404` and `503`; the watch for secrets given
+  every pairing code typed, token issued and download address the real relay makes; and
+  fifty held syncs beside forty progress streams with twenty short requests answered, on
+  107 threads (fifty, forty, the ten followings and seven spare), every held sync answered
+  at the stop.
 
 ## Secrets and settings
 
@@ -2909,6 +2941,69 @@ and the folders it gave them, never by importing their code. As built:
 What the joining found is in the records of the two seams,
 [the front server and the slice service](../docs/orchestration/phase-2/seam-front-slice.md) and
 [the wizard and the front server](../docs/orchestration/phase-2/seam-wizard-front.md).
+
+### The printer on one machine (phase 5, against the simulated printer)
+
+Built with item 10 of [Phase 5](#phase-5-the-printer). The front server's command runs
+printer delivery's real relay (`penguin_delivery_relay`, a path dependency of the front
+server's project), so the three components above serve the printer's requests as they
+are. Beside them, printer delivery's two processes, each from the repository's root after
+`make -C delivery install` once: the simulated printer, an H2S played on 127.0.0.1, and the
+daemon, paired with the code it shows. Give the front server a relay key, so that a restart
+keeps the daemon's token (without one, a restart makes every daemon pair again):
+
+```
+make -C delivery install                   # once: printer delivery's environment
+
+uv run --project slice python -m penguin_slice serve --work /var/tmp/penguin-slice
+make -C wizard build
+PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) uv run --project front python -m penguin_front serve
+uv run --directory delivery python -m simulator --scenario whole_print
+uv run --directory delivery python -m penguin_delivery_daemon pair --home /var/tmp/penguin-daemon --backend http://127.0.0.1:8600 --dev --printer-ports 18883,18990
+uv run --directory delivery python -m penguin_delivery_daemon run --home /var/tmp/penguin-daemon
+```
+
+`pair` asks for the printer's address, serial and access code: answer `127.0.0.1`,
+`SIM00H2S0001` and `12345678`, which the simulated printer prints when it starts. It shows a
+pairing code such as `9JCT-55VC`; `run` offers it to the relay every thirty seconds. Type the
+code in the wizard's printer details (or `POST /api/printer/pairing` with the development
+identity's cookie, as below); the daemon's next offer collects its token, within thirty
+seconds, and says `paired with the relay`; `GET /api/printer` then reads `free`. A plate
+sliced in the wizard is sent from its Send step, and the simulated printer prints each file it
+receives (`--keep-files DIR` also writes each into `DIR`), one status document every three
+seconds (`--step-seconds`). Ctrl-C stops each program; the daemon started again from the same
+`--home` needs no pairing again. Without a browser, the development identity's requests are
+made with `curl`:
+
+```
+curl -s -c /tmp/jar -o /dev/null http://127.0.0.1:8600/signin
+curl -s -b /tmp/jar -H 'X-PenguinSlicer-Group: dev-group' http://127.0.0.1:8600/api/printer
+curl -s -b /tmp/jar -H 'X-PenguinSlicer-Group: dev-group' -H 'X-PenguinSlicer-Wizard: 1' -H 'Content-Type: application/json' -d '{"code": "9JCT-55VC"}' http://127.0.0.1:8600/api/printer/pairing
+```
+
+**The joined suite's printer tests** (`together/tests/test_printer.py`, `joined/printer.py`):
+the four processes, each from its own command with a port the system chooses (the simulated
+printer `--mqtt-port 0 --ftps-port 0`, found by the line naming its ports; the daemon's
+`pair` answered on its standard input, its `run` stopped by `SIGINT`), the front server given
+a relay key as it is given its cookie key (`PENGUIN_RELAY_SECRET_KEY`, and
+`PENGUIN_RELAY_SECRET_KEY_PREVIOUS` for the test of a replaced key). A second user of the
+development group, for the tests that need one, is a cookie the suite has the front server's
+own code seal with the cookie key it gave it (`joined/seal_cookie.py`, run with the front
+server's Python): the development identity is one user, and nothing is added to the front
+server for a second. Covered: pairing from the daemon's code to `free`; a plate sliced and
+sent, followed on its stream from `waiting_for_daemon` to `done`, the file the simulated
+printer received being the sliced file's bytes; a send refused `delivery.not_paired`,
+`delivery.job_in_flight`, `delivery.printer_busy` and `front.sliced_file_expired` (the sliced
+file removed from the state folder, as the backstop removes one); a cancel while the upload is
+refused and tried again, and one too late; a print gone quiet (the printer gone mid-print),
+stopped following by its sender and refused `front.delivery_unknown` to the second user;
+unpairing, after which the daemon's sync is `403 unpaired`; the daemon stopped and started
+with no pairing again; the daemon's telemetry in the log folder, one daemon's story read from
+its lines alone and no secret in any line; restarts of the front server while a delivery job
+waits for its daemon, while a print runs and after it ended, and of the slice service while a
+print runs; a pairing code typed just before a restart and one typed just after; and the
+relay's key replaced, the previous key accepted and the daemon given a new token. What the
+joining found is in [the seam of the front server and the relay](../docs/orchestration/printer/seam-front-relay.md).
 
 ### Tests
 
@@ -3342,14 +3437,17 @@ The front server's builder builds against a stand-in relay first, made from the 
 the page's example files, since printer delivery's builder builds the relay at the same
 time; the last item joins the two. Build in this order, each item with its tests:
 
-Items 1 to 9 are built (the "As built" of [Running the relay](#running-the-relay-from-phase-5));
-item 10 waits for printer delivery's package. The build records are
+Items 1 to 10 are built (the "As built" of [Running the relay](#running-the-relay-from-phase-5)
+and [The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)),
+against the simulated printer; nothing has met the H2S. The build records are
 [front-p1-relay-standin-store-routing](../docs/orchestration/printer/records/front-p1-relay-standin-store-routing.md)
 (items 1 to 4),
 [front-p2-printer-requests-streams](../docs/orchestration/printer/records/front-p2-printer-requests-streams.md)
 (items 5 to 8) and
 [front-p3-log-telemetry-whole](../docs/orchestration/printer/records/front-p3-log-telemetry-whole.md)
-(item 9, and the reading of the whole).
+(item 9, and the reading of the whole), and
+[printer-join-1-real-relay](../docs/orchestration/printer/records/printer-join-1-real-relay.md)
+(item 10, with [the seam of the front server and the relay](../docs/orchestration/printer/seam-front-relay.md)).
 
 1. **The stand-in relay** (built) in the fast suite (`tests/relay_fake.py`): every call of
    the contract, answering the page's example files, raising `UnknownDelivery` and
@@ -3383,10 +3481,15 @@ item 10 waits for printer delivery's package. The build records are
    codes and daemons' tokens joining the search for secrets; beside it, a `relay.start()`
    that raises stops the start. The build record is
    [front-p3-log-telemetry-whole](../docs/orchestration/printer/records/front-p3-log-telemetry-whole.md).
-10. **The joined test with the real relay**: the stand-in replaced by printer delivery's
-    package, the tests of [Running the relay](#running-the-relay-from-phase-5) run against
-    it, and a walk from pairing to a finished print against the simulated printer and a
-    daemon on the same machine (in `together/`).
+10. **The joined test with the real relay** (built): the stand-in replaced by printer
+    delivery's package in the command (`__main__` passes `penguin_delivery_relay`), the
+    tests of [Running the relay](#running-the-relay-from-phase-5) held against it in the
+    fast suite (`tests/test_real_relay.py`: `store_tests` on the front server's store, a walk
+    from pairing to a finished print through the application, the two exceptions, the watch
+    for secrets, a held sync answered at the stop, fifty held syncs beside forty progress
+    streams), the stand-in corrected where it answered unlike the real relay, and the walks
+    against the simulated printer and a daemon on the same machine in `together/`
+    ([The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
 
 ### In no phase
 

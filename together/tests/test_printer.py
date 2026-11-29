@@ -17,9 +17,18 @@ import re
 import pytest
 
 from joined.page import Page
+from joined.paths import EXAMPLES
 from joined.plates import clamp_plate
 
 DAEMON_ID = r"d[0-9a-f]{16}"
+
+
+def as_example(body, name):
+    """The refusal the page was given says what its example file says: the same code,
+    sentences and `retryable` (its `detail` names this run's group and delivery job)."""
+    example = json.loads((EXAMPLES / "wizard-front" / name).read_text())
+    for key in ("code", "message", "remedy", "retryable"):
+        assert body[key] == example[key], (key, body, example)
 
 
 def paired(page, front, daemon):
@@ -84,6 +93,13 @@ def test_a_plate_sliced_and_sent_is_followed_to_a_finished_print_of_its_own_byte
     delivery = sent(page, slice_id)
     assert delivery["slice"] == slice_id
     assert delivery["progress"]["stage"] == "waiting_for_daemon"
+    # What the wizard relies on from the moment a send is accepted (the gaps' entry 22):
+    # the printer's status shows the user's own print, and `live` names it.
+    _status, body, _ = page.printer()
+    current = body["printer"]["current"]
+    assert current["delivery"] == delivery["id"] and current["sender"]["you"] is True, body
+    _status, mine, _ = page.mine()
+    assert mine["live"]["id"] == delivery["id"]
     stream = page.delivery_stream(delivery["id"]).wait_closed()
     final = stream.final
     assert final is not None and final["state"] == "done", stream.reports[-3:]
@@ -111,6 +127,7 @@ def test_a_send_is_refused_for_each_reason_the_joined_components_can_produce(
     # No printer paired.
     status, body, _ = page.send(slice_id)
     assert (status, body["code"]) == (409, "delivery.not_paired")
+    as_example(body, "printer-send-not-paired.json")
     paired(page, front_server, daemon)
     # A print of the group's in flight, before the printer shows it: a second user's send.
     second = Page(front_server, cookie=front_server.second_user_cookie())
@@ -123,6 +140,8 @@ def test_a_send_is_refused_for_each_reason_the_joined_components_can_produce(
         status, body, _ = second.send(accepted["id"])
         assert status == 409 and body["code"] in ("delivery.job_in_flight",
                                                   "delivery.printer_busy"), body
+        if body["code"] == "delivery.job_in_flight":
+            as_example(body, "printer-send-job-in-flight.json")
         # Busy: the printer's own report shows the print. The delivery job's stage turns to
         # `printing` when the daemon says the start command went, a moment before the
         # daemon's sync brings the printer's own report; until then the relay answers
@@ -326,6 +345,7 @@ def test_a_pairing_code_typed_just_before_a_restart_pairs_and_one_typed_just_aft
     restarted(front_server)
     status, body, _ = page.pair(code)
     assert (status, body["code"]) == (404, "delivery.pairing_code_unknown"), body
+    as_example(body, "printer-pairing-code-unknown.json")
     # Its next offer reaches the new relay; typed then, the code pairs. Then a restart just
     # after the typing loses nothing: the record is in the state folder, and the daemon's
     # next offer collects its token from the next front server.
@@ -364,5 +384,6 @@ def test_a_cancel_once_the_print_has_started_is_too_late(page, front_server, dae
     stream.wait_for_stage("printing")
     status, body, _ = page.cancel(delivery["id"])
     assert (status, body["code"]) == (409, "delivery.cancel_too_late"), body
+    as_example(body, "printer-cancel-too-late.json")
     stream.wait_closed()
     assert stream.final["state"] == "done"

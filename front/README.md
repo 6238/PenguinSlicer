@@ -1215,7 +1215,11 @@ users each following a slice job of their own: ten followings, not three. The te
 those forty streams and ten followings on 57 threads (40 for the pages, 10 for the
 followings, 7 spare) and still answers twenty short requests while they are open. Three
 followings remain the most the slice service as configured gives the front server to follow
-at once, so the sum of 100 stands.
+at once, so the sum of 100 stands. With the relay joined, the test of the whole target adds
+fifty idle daemons' held syncs to those forty streams and ten followings, on 107 threads
+(the same seven spare), still answers twenty short requests, and at the stop answers every
+held sync at once; it is measured on one machine, and the front server's memory with fifty
+held syncs on the hosted service is still to be measured.
 
 **One user may hold at most four progress streams,** which is this guide's proposal as
 well. Without a limit, one user with fifty tabs open would hold fifty threads; with it,
@@ -1543,8 +1547,8 @@ The phases are the plan's.
   stop or a kill cut short removed by the sweep; a request's body larger than the largest
   part refused before it is read, with the refusal its own request gives.
 
-**Built of phase 5,** the first nine steps, against a stand-in for the relay, since printer
-delivery's relay is being built at the same time and is not yet joined to the front server:
+**Built of phase 5,** the first nine steps against a stand-in for the relay, since printer
+delivery's relay was built at the same time, and then the relay joined (below):
 
 - the stand-in itself, which answers each of the relay's calls exactly as the written seam
   between the two and its example answers say, and which the tests hold to that text, so
@@ -1616,19 +1620,38 @@ delivery's relay is being built at the same time and is not yet joined to the fr
   file being printed is kept by the sweep at the new start, a page's print stream is closed
   and opens again, and a print needs no slicer.
 
-Until the relay is joined, the front server started by its command makes no relay and
-answers nothing on the relay's paths or on the page's printer requests. The last step of
-phase 5 joins printer delivery's relay and runs these tests against it: until then,
-nothing shows that the front server's place for the relay's records passes the relay's own
-tests of such a place, nor what the relay holds in memory across a restart (the codes on
-offer, a printer's status, a daemon's silence), nor the three rows of the restart table
-that need a real relay, nor fifty idle daemons' held syncs beside forty progress streams,
-nor a walk from pairing to a finished print against the simulated printer. What only the
-real printer can show is the session at the printer's. Two things wait for later steps: the held syncs a stop
-answers are not yet delivered, because the web server has stopped by the time the relay is
-told to stop, which is the same for the pages' progress streams until finishing work in
-flight is built in phase 3; and, hosted, the client's address as Cloudflare reports it is
-phase 3's.
+**Built of phase 5, the last step:** printer delivery's real relay joined to the front
+server, which its command now runs, tested against the simulated printer only; nothing has
+met the H2S. Joined:
+
+- the front server's place for the relay's records passes printer delivery's own tests of
+  such a place, every one;
+- a walk, in the everyday tests, from a daemon offering its code to a finished print,
+  through the front server, the daemon's fetch of the sliced file being its exact bytes;
+- a stop answers the daemons' syncs the relay is holding and sends those answers before it
+  closes any connection, for at most five seconds, so that each daemon learns at once that
+  the front server is stopping and comes back to the next one; fifty idle daemons' held
+  syncs beside forty progress streams, with short requests still answered and every held
+  sync answered at the stop, on 107 threads (the default of 100 is too few for both at
+  once, as the record of the joining says);
+- and, outside the everyday tests, the four processes together on one machine: the real
+  front server running the relay, the real slice service with its stand-in for Orca, the
+  real daemon and the simulated printer, each started by its own command. A user pairs from
+  the code the daemon shows; a plate is sliced, sent and followed to a finished print, the
+  printer receiving the sliced file's own bytes; a send is refused for each reason these
+  four can produce; a cancel while sending and one too late; a print gone quiet, stopped
+  following by its sender and by nobody else; unpairing, after which the daemon is refused;
+  a daemon switched off and on with no pairing again; the daemon's reports about itself
+  in the log folder, one daemon's story readable from the log alone, with no secret in any
+  line; the front server restarted while a print waits for its daemon, while it prints and
+  after it ended, the print going on and the page's stream coming back; the slice service
+  restarted while a print runs; a pairing code typed just before a restart and one typed
+  just after; and the relay's secret key replaced, the daemon's old token still accepted
+  and replaced by a new one.
+
+What the joining found between the front server and the relay is in its record, and each
+mismatch was settled on the side that departed from the written seam. Hosted, the client's
+address as Cloudflare reports it is phase 3's.
 
 Measured while building: the cookie of a user in sixty groups with long names is about ten
 kilobytes, more than a browser keeps, so such a user could not sign in; whether real

@@ -12,6 +12,11 @@ make -C together test        # the joined suite, with the slice service's stand-
 make -C together test-orca   # the two walks with the real Orca, under the real-Orca lock
 ```
 
+From phase 5 it also runs printer delivery's two processes beside them, without a browser
+(`tests/test_printer.py`): the front server running printer delivery's real relay, the
+real daemon and the simulated printer, built against the simulated printer and unproven at
+the H2S ([The printer on one machine](../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
+
 ## How it runs
 
 Each test starts a slice service and a front server of its own from their start commands,
@@ -48,6 +53,19 @@ importing their code.
   buttons, advanced mode's fields, the layer bar, Download) and reads the wizard's state only
   to know when a step has settled. The page runs on its own clock, since the servers are real
   processes with no fake clock.
+
+- **The simulated printer and the daemon** (`joined/printer.py`) run from printer
+  delivery's environment (`make -C delivery install`, which `install` runs): the simulated
+  printer on two ports the system chooses, found by the line naming them, keeping each file
+  it receives for the test to compare with the sliced file; the daemon's `pair` answered on
+  its standard input as an administrator answers it, its `run` stopped by Ctrl-C (`SIGINT`)
+  and started again from the same home. The front server is given a relay key, as it is
+  given its cookie key, so a restart keeps the daemon's token. A second user of the
+  development group is a cookie the front server's own code seals with the suite's cookie
+  key (`joined/seal_cookie.py`, run with the front server's Python). Three timers of the
+  daemon's are real and are waited for as events: its offer of the pairing code every 30 s
+  (so each test that pairs takes 30 to 90 s, the printer file about twelve minutes), its
+  sync every 10 s while a print runs, and its telemetry every 10 s and at its stop.
 
 Every wait is on an event: a line a server writes when it listens or when something
 happens, a report on a progress stream, a process ending, the page reaching a state it is

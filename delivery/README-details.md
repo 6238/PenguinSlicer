@@ -3130,7 +3130,9 @@ message callback, which `PrinterLink` hands on through `on_document`, and the li
 reconnects after a drop only when the test lets it
 ([The fakes for threads and the network](#the-fakes-for-threads-and-the-network)).
 `python -m simulator` plays a document every `--step-seconds` once started, measured on the
-`clock` its `run` is given.
+`clock` its `run` is given; with `--keep-files DIR` it also writes each file it receives,
+whole, into `DIR`, which the joined suite compares with the sliced file sent
+([The printer on one machine](../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
 
 **Every sequence is invented**, from the one real status document recorded (its fields
 in the hardware test notes; the fixture `running_as_reported_by_h2s`) and what the notes

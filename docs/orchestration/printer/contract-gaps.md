@@ -226,7 +226,9 @@ still building; where it is not yet built, the entry says so.
   a change during `subscribe` itself.
 - **Built:** the front server's stream is ready for a listener's call before `subscribe`
   returns. Whether the relay ever makes one is the relay's; either way the front server copes.
-- **Same?** Compatible.
+- **Same?** Compatible. **Joined (printer-join-1-real-relay):** the relay does make such a
+  call; the stand-in now can, and the front server is tested for it
+  ([the seam, mismatch 2](seam-front-relay.md#2-a-listener-called-inside-subscribe)).
 
 ### 17. `sliced_files.expiry` and `sliced_files.open` beyond the contract's cases
 
@@ -292,7 +294,9 @@ still building; where it is not yet built, the entry says so.
   naming a delivery job that its stream calls unknown. The front server passes each as the
   relay gives it.
 - **Same?** Not checkable until the relay joins: the joining batch's walk from pairing to a
-  finished print holds all three.
+  finished print holds all three. **Joined (printer-join-1-real-relay):** yes; the joined
+  walk holds `current.delivery` and `current.sender.you` and `live` from the accepted send,
+  and `sliced_file_kept` on the final report.
 
 ### 23. The word for `starting` on the icon
 
@@ -424,7 +428,12 @@ still building; where it is not yet built, the entry says so.
   delivery job of the group not ended, so a printer that is idle while the group's job is sent
   gives `job_in_flight`.
 - **Same?** Yes, as read in the code: the fakes' order is the relay's. Only the joining batch's
-  walk can hold it across the seam.
+  walk can hold it across the seam. **Joined (printer-join-1-real-relay):** not quite. The
+  relay reads "printing" as the printer's own report, so for the moment between the daemon
+  saying the start command went (stage `printing`) and its next sync bringing the report, a
+  send is `delivery.job_in_flight` while the fakes say `delivery.printer_busy`. The contract
+  now says the relay's reading; the fakes are the wizard's joining batch's
+  ([the seam, mismatch 3](seam-front-relay.md#3-deliveryprinter_busy-or-deliveryjob_in_flight-while-a-print-is-starting)).
 
 ### 34. A success the page cannot read
 
