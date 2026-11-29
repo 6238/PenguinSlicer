@@ -141,9 +141,16 @@ def make_daemon_app(relay):
 
     @app.route('/printer/daemon/pair', methods=['POST'])
     def pair():
-        refusal = (limited('offer', 'relay', settings.offers_per_minute)
-                   or limited('offer_address', f'address:{address()}',
-                              settings.offers_per_address_per_minute))
+        # The address is counted first, so that an offer refused for its address counts
+        # nothing toward the whole relay's sixty: one stranger offering without pause from
+        # one address cannot use up every other address's offers. An offer the whole relay
+        # refuses is given back to its address.
+        own = f'address:{address()}'
+        refusal = limited('offer_address', own, settings.offers_per_address_per_minute)
+        if refusal is None:
+            refusal = limited('offer', 'relay', settings.offers_per_minute)
+            if refusal is not None:
+                relay.limiter.give_back('offer_address', own)
         if refusal is not None:
             line('pair', 429, code='rate_limited')
             return refusal
