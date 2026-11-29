@@ -3465,7 +3465,10 @@ front server with the development identity
 runs the relay today, and since it signs every request in as one user it must listen on
 127.0.0.1 only, never on a network address: anyone who reached it could start a print. So
 for the session the front server runs on the daemon's computer, or on another computer
-reached through an SSH tunnel to its 127.0.0.1. Whether `record` and `run` can be connected
+reached through an SSH tunnel to its 127.0.0.1. The walk names one exception, which is the
+owner's choice and not a recommendation: its Setup C, the front server on `--host 0.0.0.0`
+for the session only, on a network with nobody else on it, at the cost the walk states
+(anyone on that network could pair, send and unpair while it runs). Whether `record` and `run` can be connected
 to the printer at the same time is not known (the simulated printer takes both). So the
 session has two parts: recording prints started at the printer, and a print started by the
 daemon with recording, written as

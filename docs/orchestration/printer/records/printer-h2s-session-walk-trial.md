@@ -211,8 +211,11 @@ The recording `record` made of the print above (`status-20261129-112239.jsonl`, 
 one idle document at `t` 0.53, then `PREPARE` at 388.75 through `FINISH` at 407.31) was copied
 beside the scenarios as `trial-recording.jsonl` with a scenario `trial_recorded`
 (`"base": "whole_print", "recording": "trial-recording.jsonl"`), and the simulated printer
-restarted with it. The plate sent again with the walk's `curl` (`POST /api/printer/deliveries`,
-answered `queued`, delivery job `j42f858ff`).
+restarted with it. The plate sent again with `curl` (`POST /api/printer/deliveries` with the
+development identity's cookie, as
+[the printer on one machine](../../../../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer)
+does it; this is not a step of the walk, which sends from the wizard), answered `queued`,
+delivery job `j42f858ff`.
 
 **Found:** the delivery job stayed at "The printer has the file and has not shown the print yet"
 and after five minutes failed with `delivery.start_other_file`, "The printer started a different
@@ -300,9 +303,138 @@ renames what the daemon calls itself. The walk's daemon commands parsed with it
 "PenguinSlicer: not paired yet: waiting for the pairing code ... to be typed into PenguinSlicer,
 in the printer details", as step 3.2 of the walk now says.
 
+## The review's second trial: 6.2, 6.4, 6.5, 6.8 and "When a step fails"
+
+The review of pull request #76 found that steps whose PenguinSlicer side the simulated printer
+can play had not been tried. This trial, Sun 2026-11-29 from 04:11 to 04:21 Pacific (12:11 to
+12:21 UTC), on the same aarch64 Linux machine, tried them, with the substitutions of the table
+above and these:
+
+| In the walk | In this trial |
+|---|---|
+| Ports | front server 27416, slice service 27456, simulated printer MQTT 27883 and FTPS 27990 |
+| `/var/tmp/h2s-session` | `/var/tmp/penguin-h2s-fix` |
+| The usual (14 MB) and the largest (50 MB) plates, and the pulley | One plate of the repository's eight real parts, one instance each, sliced by the real Orca to 3,835,440 bytes in 14 s, sent every time |
+| Something done at the printer's screen | A scenario of the simulated printer that plays it, each started by the walk's command of 1.2 with `--scenario`, the ports and `--keep-files` |
+| A person in a browser | Chromium driven by Playwright for Python ([the driver](printer-h2s-session-walk-trial/fix-trial-driver.py)), one page kept open from pairing to the last send, the slice service stopped once the plate was sliced |
+
+The pair command was typed as the corrected step 1.2 gives it (3.1's command with
+`--printer-ports 27883,27990` added): it asked at once for the address, serial and access code
+and printed the pairing code. The front server, the slice service (under the real-Orca lock,
+held 12:11:54 to 12:13:21) and the daemon were started by 5.1's and 5.2's commands. The code
+typed in the printer details at 12:12:30, Free at 12:13:00.
+
+### 6.4: the share sent, at 256 KiB a second
+
+The simulated printer started with `--upload-bytes-per-second 262144`. Send at 12:13:20. The
+card: "Waiting for the computer beside the printer", "Waiting for the printer to answer", then
+under "Sending the file to the printer" 41% (12:13:25.6), 53%, 60%, 68%, 76%, 82%, 89%, 96%,
+100% (12:13:33.8), one a second; "Waiting for the printer to answer" again for four seconds
+(the daemon: "waiting for a fresh report from the printer (its last is 19 s old)"), Starting,
+Heating ("Printing: Heating the bed"), Printing 25%, then the last-print note "Your print
+finished at 12:14 pm." The icon: Sending, "Sending 76%" (12:13:30), "Sending 100%" (12:13:40),
+Heating, "Printing 25%", Free. In the log: `fetch_done` `took_ms` 97; `upload_done` `took_ms`
+14850, `bytes` 3835440, `attempts` 1, `tls_version` TLSv1.2; `delivery_ended` `done`,
+`to_printer_s` 25, `printed_s` 20. Pictures: [the card](printer-h2s-session-walk-trial/fix-6.4-card-sending.png),
+[the icon](printer-h2s-session-walk-trial/fix-6.4-icon-sending.png).
+
+### 6.5: Cancel sending during the upload
+
+Send at 12:14:04.8; the card at 53% at 12:14:06.7, Cancel sending pressed at 12:14:06.8, the
+card at 60% a moment later, then gone at 12:14:07.9 with the notice "Sending cancelled. Nothing
+reached Bambu Lab printer and nothing will print." and the icon Free
+([picture](printer-h2s-session-walk-trial/fix-6.5-after-cancel.png)). The daemon:
+
+```
+job j73caa567: downloading the sliced file
+job j73caa567: uploading to the printer as clamp-plate-inner_plus7-20261129-1213-j73caa567.gcode.3mf
+job j73caa567: cancel requested; stopping before the print starts
+job j73caa567: clamp-plate-inner_plus7-20261129-1213-j73caa567.gcode.3mf was not on the printer
+job j73caa567: cancelled; it was never started on the printer
+job j73caa567 acknowledged: cancelled
+```
+
+The relay's `delivery_ended` `cancelled`. The simulated printer keeps no unfinished upload, so
+there was nothing to remove; the listing of 3.3 was not taken, the simulated printer being
+restarted for the next scenario at once.
+
+### When a step fails, 1: the upload refused (`upload_refused`)
+
+Send at 12:14:08. The daemon: "the upload did not work (the printer did not confirm that the
+file arrived); trying again in 4s", the same "in 8s", then "... was not on the printer" and
+"acknowledged: the printer did not confirm that the file arrived". The card: "Fetching the file",
+"Sending the file to the printer" 0%, then at 12:14:31.7 "Print stopped", "The file could not be
+sent to the printer.", "Check that the printer is switched on and on the shop network, then send
+the print again.", no Details ([picture](printer-h2s-session-walk-trial/fix-fail-upload-refused-failed.png)).
+The icon: Sending, "Sending 0%", Sending, Free. The log: three `upload_failed`, `attempt` 1, 2
+and 3, `reason` "the printer did not confirm that the file arrived", `detail` "reply None;
+library said: Connecting to FTP server...; Connected to FTP server; 200 OK.; Failed to execute
+function: 550 Could not create file.; Connection to FTP server closed"; `delivery_ended` `failed`,
+code `delivery.upload_failed`.
+
+### When a step fails, 2: the upload cut (`upload_cut`)
+
+Send at 12:14:32. The daemon: "the upload did not work (the printer has 16384 of 3835440
+bytes); trying again in 4s", "in 8s", then "removed clamp-plate-inner_plus7-20261129-1213-j8ddef49d.gcode.3mf
+from the printer" and "acknowledged: the printer has 16384 of 3835440 bytes". The card rose to
+5%, then at 12:14:49.1 the same failure as above ([picture](printer-h2s-session-walk-trial/fix-fail-upload-cut-failed.png)).
+The log: three `upload_failed` with `reason` "the printer has 16384 of 3835440 bytes" and
+`detail` ending "EOF occurred in violation of protocol (_ssl.c:2437); Connection to FTP server
+closed"; `delivery_ended` code `delivery.upload_failed`.
+
+### 6.8: stopped at the printer (`stopped_at_printer`)
+
+Send at 12:14:49. The card: Sending, Starting, Printing 10%, "Waiting for a person: paused at
+the printer" ("The printer is waiting for someone: Paused at the printer"), Printing 12%, then
+at 12:15:04.5 "Print stopped", "The print was stopped at the printer.", "Send the print again if
+it should be printed after all.", no Details ([picture](printer-h2s-session-walk-trial/fix-6.8-stopped-at-printer-failed.png)).
+The icon: Sending, Waiting, Failed. `delivery_ended` code `delivery.print_stopped`,
+`to_printer_s` 5, `printed_s` 11.
+
+### 6.8: a fault mid-print (`error_mid_print`)
+
+Send at 12:15:14. Printing 10%, then at 12:15:24.6 "Print stopped" at 40%, "5 of 50 layer
+reached", "The print failed partway through: the filament ran out.", "Look at the printer and
+clear its screen, then send the print again.", and under Details "The printer reported error
+0700 8011. The printer's screen shows the fault and its own help for it."
+([picture](printer-h2s-session-walk-trial/fix-6.8-error-mid-print-failed.png)). The icon:
+"Printing 10%", Failed. `delivery_ended` code `delivery.print_failed`.
+
+### 6.2: the start command ignored (`start_ignored`)
+
+Send at 12:15:34.7. The card: Sending, then Starting at 12:15:35.1, "The printer has the file
+and has not shown the print yet" under it at 12:16:35.4 ([picture](printer-h2s-session-walk-trial/fix-6.2-start-ignored-not-shown.png)),
+then at 12:21:17.5 "Print stopped", "The printer did not show the print as started within 300
+seconds.", "Look at the printer before sending again, because the part may be printing
+already.", no Details ([picture](printer-h2s-session-walk-trial/fix-6.2-start-ignored-failed.png)).
+The icon read "Printing", with no share, from 12:15:44.8 to the end, while the card said
+Starting. The daemon: "start accepted; waiting for the printer to report" the file, "the printer
+has ... and has not shown the print yet (60s since the start command, 54s of fresh reports
+without it)", several "waiting for the printer to report the print; it is not answering just
+now, so the wait is not counted", "(301s since the start command, 264s of fresh reports without
+it)", and "acknowledged: the printer did not start the file within 300s". The log:
+`first_status_after_start` with `after_ms` 0, `shows_print` false, `printer_state` idle,
+`stage_code` 255; the relay's `delivery_stage` `starting` (12:15:35.1), `start_not_shown`
+(12:16:35.4), and `delivery_ended` `failed` with code `delivery.start_timeout` (12:21:17.5): 5
+minutes 42 seconds after Send.
+
+### The daemon alone, both routes of 1.1
+
+Route 2: `make -C delivery daemon-tarball` wrote `dist/penguincam-printer-daemon.tar.gz` (this
+branch's daemon, before the renaming change); `tar -xzf` of it, then into a new Python 3.12
+environment `python -m pip install ./penguincam-printer-daemon` and `python -m
+penguin_delivery_daemon --help`: it listed `{pair,run,status,record}`. Route 1: into another new
+environment, `python -m pip install ./delivery/daemon` from the repository's folder: the same.
+
+### Stopping
+
+Each simulated printer by its process id as its scenario ended; then `kill -INT` of the daemon
+("stopping") and of the front server. No process of the trial was left running.
+
 ## Not tried
 
 Setup B (no SSH server on the machine) and Setup C (not to be offered a network address on a
-shared machine); every step marked "Only at the real printer" in the walk; the share sent rising
-during an upload (the trial's file was 110 KB); a cancel during an upload; the printer library's
-own check (it reaches only a printer's own ports).
+shared machine); every step marked "Only at the real printer" in the walk; plates of 14 MB and
+50 MB (the trial's plate was 3.8 MB); the listing after a cancel during the upload; `make -C slice
+install` fetching Orca into a fresh clone; the printer library's own check (it reaches only a
+printer's own ports); Windows.

@@ -1503,7 +1503,10 @@ The session at the H2S settles it, by recording what the printer really sends. P
 it, a print started by the daemon, needs a relay that the daemon can reach. Until the hosted
 front server exists, the front server runs on the daemon's computer itself, reached by the
 daemon on that computer's own address, so that nobody else on the printer's network can
-reach it. How the session runs, step by step, is
+reach it, or on another computer reached through a tunnel to its own address. The walk names
+one other choice, the owner's alone and not recommended: the front server listening on the
+network for the session, on a network with nobody else on it, where anyone on that network
+could pair, send and unpair while it runs. How the session runs, step by step, is
 [the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md), tried against
 the simulated printer and never yet at the H2S. Each thing to be learned is listed
 with what depends on it:

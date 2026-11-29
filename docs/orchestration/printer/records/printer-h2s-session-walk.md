@@ -116,11 +116,76 @@ What was built:
 14. **Times.** The log's times are UTC; the walk says to subtract eight hours for Pacific time
     in winter. No time estimate is given for the session or its parts.
 
+### Decisions of the review's fixes
+
+The review of pull request #76 found three blocking problems and seven minor ones. All ten
+were found true against the code and the documents and fixed; none was declined. The fixes
+settled these:
+
+15. **"Partly tried" covers a scenario standing in for the printer.** The walk defined it as
+    "the commands ran against the simulated printer", which a step done at the printer's
+    screen (6.2, 6.8) can never meet. Chosen: PenguinSlicer's side of the step tried, by its
+    own commands or by a named scenario of the simulated printer playing what the printer is
+    assumed to do, each step saying what was not tried. Reason: the review asked for those
+    steps to be tried and relabelled, and a scenario is the only stand-in. To overrule: a
+    fourth label for scenario trials.
+16. **The share sent was tried on a 3.8 MB plate, not a 14 MB one.** The documents ask for the
+    times of 14 MB and 50 MB at the H2S; the simulated printer's times mean nothing, so what
+    the simulated printer can try is that the share is seen rising. A plate of the eight real
+    parts sliced to 3,835,440 bytes in 14 s with the real Orca, and at 256 KiB a second the
+    share rose in nine steps from 41%. Reason: larger than the kernel's buffers, which is
+    what the gotcha asks, at a seventh of the real Orca's time on a shared machine. To
+    overrule: a 14 MB plate made of repeated instances.
+17. **The scenarios were sent the same 3.8 MB plate, from one page**, and the simulated printer
+    restarted for each scenario by the walk's own command. The walk says "the pulley". Reason:
+    the delivery job does not depend on the plate past its size, and one sliced plate kept the
+    real Orca's lock for 14 s in all. To overrule: nothing depends on it.
+18. **The command check reads inline commands too, and tests itself on its own path.** The
+    review's mutations survived because the self-test called the parser directly and nothing
+    asked that each way of starting the daemon matched a command. Now one function returns the
+    commands the parser refuses; the walk must give none; a text with a bad command in a
+    fenced block and in an inline span, under each prefix, must give exactly those two; each
+    prefix must match at least one command of the walk. Mutated by hand: a prefix removed, the
+    refusal not recorded, inline spans skipped, and `--bakend` put in the walk's inline Windows
+    run command: each fails the suite. A shortened option still passes (decision 10).
+19. **The daemon's screen is quoted on both sides of the renaming change.** The branch
+    `printer/printer-fixes-delivery` (read at a45e245, still not on origin) rewrites the idle
+    line, "acknowledged: ok" and the status lines. Chosen: the walk defines "the renaming
+    change" once, quotes the new words first and the old in brackets, and names the change, not
+    a date, where a daemon from before it differs. Reason: the owner may meet either daemon at
+    the printer; the date named the wrong one (main's daemon merged that day still has the old
+    words). The walk's daemon commands parse with that branch's daemon at a45e245 (the guard
+    test run with it first on the path: 4 passed). To overrule: drop the old words once that
+    branch is merged.
+20. **Two routes for the daemon on Windows**, the repository copied whole
+    (`py -m pip install .\delivery\daemon`) or the archive alone (`tar -xzf`, then
+    `py -m pip install .\penguinslicer-daemon`, or `penguincam-printer-daemon` from an archive
+    made before the renaming change). Both tried on Linux with `python`. To overrule: one route
+    only.
+21. **Setup C is the owner's choice, and the documents now say so.** The details' rule that the
+    development front server listens on 127.0.0.1 only now names the walk's Setup C as its one
+    exception, the owner's choice and not a recommendation; the guide's sentence says the same in
+    plain words; the walk says Setup C goes against the rule. Reason: the review found the
+    details and the walk at odds within this pull request. To overrule: removing Setup C, or the
+    rule.
+22. **The printer library's own check's output is brought back** as
+    `/var/tmp/h2s-session/hardware-smoke.txt`, and its last raw status document is the one to
+    replace `delivery/daemon/tests/fixtures/h2s_status.json`, as the check's own docstring
+    says. The walk's step 6.12 and "What to bring back" say so.
+23. **What the trial found, folded into the walk**: a stop at the printer gives the card's
+    sentence with no Details, and only a fault gives Details (6.8 said every failure did); the
+    upload's failure is "The file could not be sent to the printer." with no Details, after
+    three attempts and about twenty seconds; a start not shown ends 5 minutes 42 seconds after
+    Send, the daemon not counting the time the printer is not answering; the icon may read
+    "Printing" while the card says Starting.
+
 ## Targets missed
 
-- **The walk has never been taken at the H2S.** Of its 31 steps, 9 were tried against the
-  simulated printer as written, 9 only in part (the commands ran; the answer exists only at the
-  H2S), and 13 can be taken only at the real printer.
+- **The walk has never been taken at the H2S.** Of its 31 steps, 8 were tried against the
+  simulated printer as written, 12 only in part (PenguinSlicer's side ran, by the step's
+  commands or a scenario standing in for what is done at the printer; the answer exists only
+  at the H2S), and 11 can be taken only at the real printer. Of "When a step fails", the
+  PenguinSlicer side of the three things that can break delivery was tried with scenarios.
 - **Setups B and C were not tried**: no SSH server on the machine, and a development front
   server was not to be offered a network address on a shared machine.
 - **Two lines of the checklist rest on a tool the walk does not provide**: whether the H2S
@@ -129,9 +194,17 @@ What was built:
   document every 10 s for ten minutes without complaint; nothing in a session makes the daemon
   ask for that long.
 - **The network cut exactly between the upload and the start** is approximated (decision 6).
-- **Not tried against the simulated printer**: the share sent rising during an upload, a cancel
-  during an upload, the 14 MB and 50 MB plates, the printer library's own check (it reaches
-  only a printer's own ports), Windows.
+- **Not tried against the simulated printer**: the 14 MB and 50 MB plates (the share sent was
+  seen rising on a 3.8 MB plate, the simulated printer reading at 256 KiB a second: 41% to 100%
+  in 8 s on the card, "Sending 76%" on the icon; `upload_done` `took_ms` 14850); the listing
+  after a cancel during the upload (the simulated printer keeps no unfinished upload, so the
+  daemon's removal found nothing); fetching Orca into a fresh clone (step 1.1 ran in a copy that
+  already held it); the printer library's own check (it reaches only a printer's own ports);
+  Windows.
+- **The icon disagrees with the card while a start is not shown**: in the trial of `start_ignored`
+  the icon read "Printing", with no share, for the 5 minutes 42 seconds the card said Starting
+  and then "The printer has the file and has not shown the print yet". The walk tells the reader
+  to believe the card (6.2); the wizard was not changed in this batch.
 - **The trial was not exactly as written**: other ports and folders, absolute paths, and a
   browser driven by Playwright in place of a person (the transcript lists each substitution).
 - **The walk was written before its test**: the test was then seen to fail on a walk with a
@@ -162,6 +235,11 @@ What was built:
   [Free](printer-h2s-session-walk-trial/04-free.png),
   [the print card heating](printer-h2s-session-walk-trial/08-card-04.png) and
   [printing](printer-h2s-session-walk-trial/08-card-06.png).
+- The review's second trial's pictures, in
+  [the transcript's section on it](printer-h2s-session-walk-trial.md#the-reviews-second-trial-62-64-65-68-and-when-a-step-fails):
+  the [share sent on the card](printer-h2s-session-walk-trial/fix-6.4-card-sending.png), the
+  [failure with Details](printer-h2s-session-walk-trial/fix-6.8-error-mid-print-failed.png) and
+  [a start not shown](printer-h2s-session-walk-trial/fix-6.2-start-ignored-failed.png).
 - Step 1.2 of the walk, the rehearsal with the simulated printer, taken once on the computer
   that will be at the printer, is the check that the computer is ready.
 - Decisions 2, 3 and 9 are the ones most likely to need the owner's word before the day.
