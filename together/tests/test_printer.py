@@ -23,8 +23,13 @@ import pytest
 from joined.page import Page
 from joined.paths import EXAMPLES, ROOT
 from joined.plates import clamp_plate
+from joined.waits import BACKSTOP_S
 
 DAEMON_ID = r"d[0-9a-f]{16}"
+#: The longest wait the daemon's backoff makes between two requests to an unanswering relay
+#: (`BACKOFF_CAP` of `penguin_delivery_daemon.run_loop`, read across the process boundary as
+#: a figure, since the daemon is another project).
+DAEMON_BACKOFF_CAP_S = 60.0
 
 
 def as_example(body, name):
@@ -501,6 +506,11 @@ def test_the_daemons_story_of_losing_the_printer_and_the_relay_and_finding_them_
     daemon.wait_for(r"retrying in \d+s", "the daemon's word that the relay did not answer",
                     since=seen)
     front_server.restart()
+    # The daemon's next try may be a whole backoff away (it doubles from 5 s to its cap of
+    # 60 s while the front server is down, and a slow restart on a busy machine lets it grow):
+    # its first sync with the new process is awaited behind that cap and the usual backstop.
+    front_server.running.wait_for_event("daemon_request", route="sync", status=200,
+                                        backstop_s=DAEMON_BACKOFF_CAP_S + BACKSTOP_S)
     gone = told(front_server, "relay_unreachable")     # the new process's lines, from its first
     assert gone["failures"] >= 1 and gone["last_reason"], gone
     lines = gathered_after_stop(front_server, daemon)
