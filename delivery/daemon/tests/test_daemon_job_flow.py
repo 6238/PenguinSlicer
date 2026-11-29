@@ -12,7 +12,7 @@ import unittest
 from penguin_delivery_daemon import printer as pr
 from penguin_delivery_daemon import run_loop as rl
 from penguin_delivery_daemon.config import DaemonConfig
-from penguin_delivery_daemon.relay_client import DownloadCorrupt, RelayError
+from penguin_delivery_daemon.relay_client import DownloadCorrupt, RelayError, RelayUnreachable
 
 from daemon_fakes import (
     H2S, IDLE, JOB, SUFFIXED, FakeBambuPrinter, FakeClock, FakePrinter, FakeRelay,
@@ -214,6 +214,44 @@ class TestDownload(FlowTestCase):
         ok, reason, code = self.outcome()
         self.assertEqual((ok, reason, code), (False, 'stalled', 'delivery.download_failed'))
         self.assertEqual(self.printer.uploads, [])
+
+    def test_a_relay_that_does_not_answer_is_waited_for_and_counts_no_attempt(self):
+        """A deploy of the front server: the fetch meets no answer, or the proxy's 502, for
+        minutes; the daemon waits and asks again, and only fetches that the relay answered
+        count toward the three attempts."""
+        self.relay.download_errors = (
+            [RelayUnreachable('GET /printer/download/<token> failed: connection refused')] * 8
+            + [RelayError('the download failed after 12 bytes')] * 2 + [None])
+        self.run_job()
+        self.assertEqual(self.outcome(), (True, None, None))
+        self.assertEqual(len(self.relay.downloads), 11)
+        self.assertTrue(self.lines('waiting for the relay before fetching the sliced file'))
+
+    def test_a_relay_unreachable_for_the_gates_ten_minutes_fails_the_fetch(self):
+        self.relay.download_errors = [RelayUnreachable('connection refused')] * 100
+        self.run_job()
+        ok, reason, code = self.outcome()
+        self.assertEqual((ok, code), (False, 'delivery.download_failed'))
+        self.assertIn('could not be reached for 10 minutes', self.relay.ack_details[0])
+        # Ten minutes, and no longer than one more wait between fetches: with no jitter the
+        # waits are 5, 10, 20, 40 and then 60 s, so the fetch ten minutes after the first
+        # unanswered one is the 14th, 615 s after it.
+        self.assertGreaterEqual(self.clock(), 1000.0 + rl.GATE_WAIT_SECONDS)
+        self.assertLess(self.clock(), 1000.0 + rl.GATE_WAIT_SECONDS + rl.BACKOFF_CAP)
+        self.assertEqual(len(self.relay.downloads), 14)
+        self.assertEqual(self.printer.uploads, [])
+
+    def test_a_fetch_the_relay_answers_starts_the_ten_minutes_again(self):
+        """Two deploys with an answered (failed) fetch between them are two outages, each
+        waited for up to ten minutes: the answer shows the relay was back. Here the answer
+        comes 435 s after the first unanswered fetch and the file 360 s after the next
+        unanswered one: 855 s in all, more than ten minutes, and the delivery job goes on."""
+        unreachable = RelayUnreachable('download answered 502')
+        self.relay.download_errors = ([unreachable] * 10 + [RelayError('reset')]
+                                      + [unreachable] * 6 + [None])
+        self.run_job()
+        self.assertEqual(self.outcome(), (True, None, None))
+        self.assertEqual(len(self.relay.downloads), 18)
 
     def test_wrong_content_three_times_fails_as_corrupt(self):
         self.relay.download_errors = [DownloadCorrupt('checksum')] * 3
@@ -916,6 +954,17 @@ class TestTheRemainingFailurePaths(FlowTestCase):
     def test_a_cancel_in_the_pause_between_download_attempts(self):
         loop = self.make()
         self.relay.download_errors = [RelayError('reset')]
+        self.sleeps = [lambda: loop._maybe_start_job(dict(JOB, cancel=True))]
+        self.run_job(loop)
+        self.assertEqual(self.outcome(), (False, 'cancelled', 'delivery.cancelled'))
+        self.assertEqual(len(self.relay.downloads), 1)
+        self.assertEqual((self.printer.uploads, self.printer.starts), ([], []))
+
+    def test_a_cancel_in_the_wait_for_a_relay_that_does_not_answer(self):
+        """A cancel that arrives while the daemon waits for a relay that does not answer
+        ends the delivery job at once, not after the ten minutes."""
+        loop = self.make()
+        self.relay.download_errors = [RelayUnreachable('download answered 502')] * 3
         self.sleeps = [lambda: loop._maybe_start_job(dict(JOB, cancel=True))]
         self.run_job(loop)
         self.assertEqual(self.outcome(), (False, 'cancelled', 'delivery.cancelled'))

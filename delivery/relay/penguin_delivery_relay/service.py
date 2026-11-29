@@ -26,6 +26,7 @@ import hmac
 import re
 import secrets
 import threading
+import traceback
 import unicodedata
 from dataclasses import dataclass, field
 from typing import Optional
@@ -76,6 +77,17 @@ FREE_STATES = frozenset({'idle', 'finished'})
 ENDINGS = frozenset({'done', 'failed', 'cancelled', 'stopped_following', 'given_up'})
 
 
+#: The most characters of a stack trace a line carries: its innermost frames are kept.
+MAX_TRACE_CHARS = 4000
+
+
+def trace_text():
+    """The stack trace of the exception being handled, cut to its last MAX_TRACE_CHARS
+    characters (the innermost frames and the exception itself)."""
+    text = traceback.format_exc()
+    return text if len(text) <= MAX_TRACE_CHARS else '…' + text[-(MAX_TRACE_CHARS - 1):]
+
+
 def daemon_key(value):
     """The engine's key for a daemon: its id when it is one, else None."""
     if isinstance(value, str) and DAEMON_ID_RE.fullmatch(value):
@@ -91,7 +103,7 @@ def daemon_id_for_code(code):
 
 def parse_version(text):
     """'1.0.0' -> (1, 0, 0); None for anything that is not dotted numbers."""
-    if not isinstance(text, str) or not re.fullmatch(r'\d{1,6}(\.\d{1,6}){0,3}', text):
+    if not isinstance(text, str) or not re.fullmatch(r'[0-9]{1,6}(\.[0-9]{1,6}){0,3}', text):
         return None
     return tuple(int(part) for part in text.split('.'))
 
@@ -338,7 +350,8 @@ class Relay:
             try:
                 self.tick()
             except Exception as error:      # the thread must outlive any one round
-                self.log('tick_failed', error=errors.exception_text(error))
+                self.log('tick_failed', error=errors.exception_text(error),
+                         trace=trace_text())
 
     #: How long `stop` waits for the relay's thread to end before it says it did not.
     STOP_CEILING_S = 10.0
@@ -883,7 +896,7 @@ class Relay:
                   'remedy': wait_sentence(retry), 'retryable': True,
                   'detail': f'{detail}; retry after {retry} s'}
         self.log(call, status=429, code='delivery.rate_limited', group=asker.group,
-                 user_key=asker.user_key)
+                 user_key=asker.user_key, user_name=asker.user_name)
         return Answer(429, report, {'Retry-After': str(retry)})
 
     def _status_limited(self, call, asker):
@@ -905,8 +918,10 @@ class Relay:
                              'minute, the limit')
 
     def _refused(self, call, asker, status, report, **fields):
+        """Every error a user is shown is logged with its code, the user key and name, the
+        group and the delivery job when there is one."""
         self.log(call, status=status, code=report['code'], group=asker.group,
-                 user_key=asker.user_key, **fields)
+                 user_key=asker.user_key, user_name=asker.user_name, **fields)
         return Answer(status, report)
 
     def _own(self, asker, delivery_id):
@@ -1567,9 +1582,15 @@ class Relay:
 
     def read_token(self, token):
         """(daemon, group) for a token signed with either secret key, else None."""
+        found = self.read_token_and_key(token)
+        return found[:2] if found is not None else None
+
+    def read_token_and_key(self, token):
+        """(daemon, group, which) for a token signed with either secret key, `which` being
+        'current' or 'previous', else None."""
         if not isinstance(token, str) or not token:
             return None
-        for key in (self._keys.current, self._keys.previous):
+        for which, key in (('current', self._keys.current), ('previous', self._keys.previous)):
             if key is None:
                 continue
             try:
@@ -1578,7 +1599,48 @@ class Relay:
                 continue
             if (isinstance(payload, dict) and daemon_key(payload.get('daemon'))
                     and isinstance(payload.get('group'), str) and payload['group']):
-                return payload['daemon'], payload['group']
+                return payload['daemon'], payload['group'], which
+        return None
+
+    def key_used(self, daemon, group_id, which, route):
+        """After a token has passed the gate. A token under the previous key writes a
+        `previous_key_used` line and returns the new token, signed with the current key,
+        that the sync's answer hands the daemon. A token under the current key moves its
+        group's paired-printer record's `token_key` to the current key when it still shows
+        another: the daemon has saved its new token. A store that refuses that write is a
+        `record_write_failed` line, and the next request tries again."""
+        if which == 'previous':
+            self.log('previous_key_used', daemon=daemon, group=group_id, route=route)
+            return self.issue_token(daemon, group_id)
+        current = rec.key_fingerprint(bytes(self._keys.current))
+        group = self._group(group_id)
+        with self._lock:
+            paired = group.paired
+            if paired is None or paired.get('token_key') == current:
+                return None
+            was = paired.get('token_key')
+
+        moved = []          # empty when another process moved it first
+
+        def change(record):
+            moved.clear()
+            if record.get('daemon') != daemon or record.get('token_key') == current:
+                return None
+            record['token_key'] = current
+            moved.append(record)
+            return record
+
+        try:
+            self._update_paired(group_id, change)
+        except _Abort:
+            return None
+        except StoreUnavailable as error:
+            self.log('record_write_failed', group=group_id, daemon=daemon, what='token_key',
+                     error=str(error))
+            return None
+        if moved:
+            self.log('token_key_moved', daemon=daemon, group=group_id, was=was,
+                     token_key=current)
         return None
 
     def heard(self, daemon, agent, *, sync=False):

@@ -33,7 +33,9 @@ class TestPairedWithTheSimulatedPrinter(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        self.sim = SimulatedPrinter('whole_print').start()
+        # An access code that is not part of the examples' group id, which the guard of
+        # tests/secret_guard.py would find in every line.
+        self.sim = SimulatedPrinter('whole_print', access_code='40917253').start()
         self.addCleanup(self.sim.stop)
         self.mono = FakeClock()
         self.logged = []

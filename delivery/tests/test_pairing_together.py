@@ -49,7 +49,7 @@ class Shop:
         self.code_path = str(tmp_path / 'pairing-code.json')
         cfg.save_config(cfg.DaemonConfig(backend_url=BASE, daemon_id=DAEMON,
                                          printer_ip='10.0.0.42', printer_serial='01P00A',
-                                         access_code='12345678', printer_name='Shop H2S',
+                                         access_code='40917253', printer_name='Shop H2S',
                                          printer_model='H2S'), path=self.config_path)
         pairing.save_code(self.code_path, 'B6MQDN77')    # what `pair` wrote
         self.codes = iter(['NEWC0DE1', 'NEWC0DE2'])

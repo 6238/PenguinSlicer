@@ -770,11 +770,26 @@ That restart is the reason for the largest change of phase 5, the delivery job's
 **A deploy** is a planned restart of the front server, and the project is deployed
 continuously, so it must interrupt no user. In phase 5 the relay, asked to stop, closes
 its progress streams and answers its held syncs with nothing, so that pages and daemons
-reconnect to the front server that replaces it. As built nothing in the relay reacts to
-being asked to stop. An installed daemon may be much older than the relay, so a change
-to the relay may add to what it sends a daemon and may never remove or change what an
-installed daemon relies on. How an installed daemon is brought to a new version is
-undecided ([Daemon versions](#daemon-versions)).
+reconnect to the front server that replaces it. The daemon waits and tries again whenever
+the relay does not answer: its syncs for as long as it takes, the start gate and the fetch
+of the sliced file for up to ten minutes. An installed daemon may be much older than the
+relay, so a change to the relay may add to what it sends a daemon and may never remove or
+change what an installed daemon relies on. How an installed daemon is brought to a new
+version is undecided ([Daemon versions](#daemon-versions)).
+
+Built on the relay that the front server is to run, and tested with the daemon's real code:
+the front server is stopped and started again before each of the forty-odd requests the
+daemon makes during one delivery job, from the moment it is sent, through the wait for the
+printer, the fetch, the upload and the start, to the end of the print; and again with the
+stopping front server answering one more request before its replacement takes over; and
+with a replacement that answers nothing for a minute and a half. Each time the print is
+started once and runs to its end, the delivery job ends as done with every moment in its
+record, and a page that was following it is told to reconnect and follows it again to its
+end. The same deploys are run again with a daemon that reads the relay's answers as the
+daemon made for the previous version does, ignoring everything phase 5 added to them,
+with the same result; that daemon also goes on working through a replacement of the
+relay's secret key for as long as the previous key is kept. The older relay, kept for trying printer delivery on one machine, does nothing when
+asked to stop.
 
 **Stopping the daemon** on purpose ends its waits at once. A delivery job it was taking
 is left unstarted by that run, a partial upload is removed, and the next run takes the
@@ -942,8 +957,10 @@ and are back within seconds of a restart from the daemon's next sync.
 
 **The paired-printer record**, one for each group, holds the id of the group's daemon,
 the printer's name as the daemon sent it, who paired it and when, which of the relay's
-secret keys the daemon's token was last issued under (there are two, the current one and
-the previous one: [Replacing the relay's secret key](#replacing-the-relays-secret-key)),
+secret keys signed the token the daemon is known to use (there are two, the current one
+and the previous one: [Replacing the relay's secret key](#replacing-the-relays-secret-key);
+a daemon handed a new token is counted as using it only once it has sent a request with
+it),
 the time of the daemon's last sync, written once when the daemon goes offline, and, from
 the moment a user types the pairing code until the daemon collects its token, a hash of
 that code. It is kept until the group unpairs.
@@ -1020,7 +1037,11 @@ It refuses a send of a sliced file more than 40 minutes old.
 
 Built and kept: the daemon checks the fetched file against the length and checksum sent
 with the delivery job, and fetches again from the start a file whose fetch was cut off or
-arrived damaged, up to three attempts. It uploads the file to the printer under its own
+arrived damaged, up to three attempts. A fetch that gets no answer from the relay at all,
+as during a deploy of the front server, is not one of the three: the daemon waits and asks
+again for up to ten minutes, as it does for the start gate. A fetch the relay answers
+between two such outages shows it was back, so the next outage is given its own ten
+minutes; the three attempts still bound the whole. It uploads the file to the printer under its own
 name with the delivery job's id added, which is how it recognises its print in the
 printer's status documents; the sliced file's contract guarantees that a sliced file's
 name can never be mistaken for one that already carries such an id.
@@ -1153,11 +1174,24 @@ a planned replacement interrupts nobody whose daemon syncs within that week, and
 daemon switched off for the whole week must be paired again. In an emergency, when the
 key has leaked, it is replaced and not kept as the previous key, and every printer is
 paired again; that cost is accepted. The procedure is
-[the architecture](../docs/architecture.md#security)'s, under "Replacing a secret".
+[the architecture](../docs/architecture.md#security)'s, under "Replacing a secret"; its
+steps for this key are written out in [the builder's document](README-details.md#replacing-the-relays-secret-key).
 
-As built there is one key. A relay restarted with a different key refuses every token,
-and each daemon then trades its lasting pairing code for a new one, which is possible
-only because the code is lasting.
+Built on the relay that the front server is to run, on both halves. The daemon is handed
+its new token in the answer to its next sync after the replacement, saves it to its
+settings file and uses it from then on; a daemon that cannot save it keeps the old one and
+is handed the new one again at its next sync, so it never runs on a token it would not
+have after a restart. The printer's record moves to the new key only once the daemon uses
+its new token, so the list of daemons still to be given one names exactly those that have
+not saved it, and the previous key can be removed as soon as that list is empty. Every use
+of the previous key writes a line in the log. After an emergency replacement each daemon
+says on its screen that it must be paired again: unpair the printer in PenguinSlicer, then
+type the new code the daemon shows. The command that prints the list is the front
+server's, built on the relay's answer.
+
+The older relay, kept for trying printer delivery on one machine, has one key. Restarted
+with a different key it refuses every token, and each daemon then trades its lasting
+pairing code for a new one, which is possible only because the code is lasting.
 
 ### Who may send, and the accepted risk
 
@@ -1208,14 +1242,25 @@ that one stranger cannot use up everyone's offers. The front server's own limits
 as the progress streams one user may hold, are in
 [its guide](../front/README.md).
 
-As built there is no user and no daemon id to count for, so requests are counted for each
-pairing code: 120 status requests and 10 sends, cancels or stop-followings a minute from
+Built on the relay that the front server is to run, with the recommended figures (below,
+[The rate limits of phase 5](#the-rate-limits-of-phase-5)), each a setting: for each user,
+120 requests a minute about the printer, 120 about their own print, 10 sends, cancels,
+stop-followings and unpairings, and 10 wrong pairing codes; for each daemon, 120 syncs and
+60 other requests a minute; for the offers of a pairing code, 10 a minute from one address
+and 60 for the whole relay. An offer is counted for its address first, and only one its
+address allows counts toward the sixty, so a stranger offering without pause from one
+address is stopped after ten and takes nothing from anyone else. A user over a limit reads
+what was limited and how long to wait ("Too many wrong codes. Wait a minute, then try
+again."); a daemon is told how long to wait. Each limit is tested to be reached for one
+user or daemon while another of the same group keeps its own, and to lift when its minute
+has passed.
+
+The older relay, kept for trying printer delivery on one machine, has no user and no
+daemon id to count for, so requests are counted for each pairing code: 120 status requests and 10 sends, cancels or stop-followings a minute from
 pages; 120 syncs and 60 other requests a minute from the daemon. The trade of a pairing
 code is limited to 60 a minute for the whole relay, and fetches of a sliced file to 30 a
 minute for each address. A page over its limit gets an error report saying to wait; a
-daemon is told how long to wait. The figures of phase 5 for a user, for a daemon and for
-wrong pairing codes are not decided
-([The rate limits of phase 5](#the-rate-limits-of-phase-5)).
+daemon is told how long to wait.
 
 ## The log, and daemon telemetry
 
@@ -1224,7 +1269,7 @@ computer, so a failed print must be diagnosable from the server.
 
 **Built.** The relay writes one line for every request from a page or a daemon, for every
 refusal with its reason, and for every change of a delivery job's state or stage. The
-lines are plain text of names and values. The daemon writes its own log on its own
+older relay's lines are plain text of names and values. The daemon writes its own log on its own
 computer, in plain words: what it is doing, what it is waiting for, and nothing that
 looks like an error unless something failed. The printer library's own alarming lines are
 taken over and turned into one calm line each.
@@ -1240,6 +1285,18 @@ and the reading are [the front server's guide](../front/README.md)'s. Printer de
 own addition is on the line that ends a delivery job, which carries the three figures
 that size the service: how long the file took to reach the printer, how long the print
 ran, and how it ended.
+
+Built on the relay that the front server is to run. The relay opens no file and prints
+nothing: every line goes to the front server, as names and values that the front server
+writes as one line each, with the time. Every error a user is shown is written with its
+code, the user key and the user's name, the group and the delivery job; every unexpected fault
+inside the relay with where in the code it happened; every daemon's request with the
+daemon, its group and the daemon's version; every line about a send with the user and the
+group. No line holds a pairing code, a token, the address a daemon fetches a file from, a
+secret key or a printer's access code: every test of the suite fails if a line the relay
+writes during it holds any of those that passed through the test. The daemon's lines on
+its own screen are held to the same rule but for the pairing code, which the screen shows
+on purpose so that an administrator can type it.
 
 **Daemon telemetry** is the missing half, designed here and built in phase 5.
 
@@ -1551,9 +1608,18 @@ relay's half of: the delivery job's record with the start gate's answer in it, r
 after a restart; the sliced file read through the front server at the daemon's fetch,
 with no copy of the relay's own ([The sliced file](#the-sliced-file)); Stop following
 accepted from the sender only; the sender, the plate's description, the end time and the
-failed layer; a page finding its user's delivery job; a token signed with the previous
-secret key accepted; limits counted for each user and each daemon; progress streams
-closed when the relay is asked to stop; and its lines handed to the front server's log.
+failed layer; a page finding its user's delivery job. And, on both halves: the
+replacement of the relay's secret key, a daemon on the previous key given a new token that
+it saves, with a line in the log at each use of the previous key
+([Replacing the relay's secret key](#replacing-the-relays-secret-key)); limits counted for
+each user and each daemon, and an offer for its address before the whole relay
+([Limits on the rate of requests](#limits-on-the-rate-of-requests)); a deploy at any moment
+of a delivery job leaving the print whole, the daemon waiting for a relay that does not
+answer, its fetch included; each daemon's version in the log and the printer details, and
+the refusal of daemons below a stated version, set to refuse none
+([Daemon versions](#daemon-versions)); and its lines handed to the front server's log,
+with no secret in any of them
+([The log, and daemon telemetry](#the-log-and-daemon-telemetry)).
 
 **Not built, all phase 5.** Of the wizard, the Send step exists from phase 2 with the
 download as its one button; everything of the printer on it waits for this list.
@@ -1561,9 +1627,8 @@ download as its one button; everything of the printer on it waits for this list.
 - The front server running the relay, which is the front server's own later piece. Until
   it does, the held wait has never been held through Cloudflare and Railway, and nobody
   has measured the front server's memory with fifty held syncs.
-- The replacement of the relay's secret key: a new token for a daemon whose token was
-  signed with the previous key, and a line in the log at each use of it.
-- Refusing daemons older than a stated version.
+- The front server's command that lists the daemons still to be given a new token after a
+  replacement of the relay's secret key; the relay's answer it prints is built.
 - Daemon telemetry, as [designed above](#daemon-telemetry).
 - The words of printer delivery's sentences, without the old words for users.
 - The session at the H2S, and recordings in place of invented scenarios.
@@ -1732,6 +1797,18 @@ Recommendation: record and show the version in phase 5, keep the refusal as a ru
 is built but set to refuse nothing, and leave self-updating to the design of the single
 executable.
 
+What is built meanwhile is that recommendation: the relay writes each daemon's version on
+the lines of its requests and gives it, with whether it is older than the current one
+(1.1.0), in the printer details. The refusal is a setting, empty, which refuses no daemon;
+set to a version, it refuses every request of a daemon below it but the fetch of a file
+already sent to it (that address is its own authority, and a daemon refused at its next
+request is sent nothing more), and a daemon of phase 5
+says on its screen to install the new version and keeps trying, so that it goes on the
+moment the setting is lowered or the new version is installed; the daemon made before
+phase 5 (1.0.0) reads the refusal as a plain failure and keeps trying the same way. The
+daemon built in phase 5 is itself version 1.1.0, the current one, so the relay tells it
+apart from the one before. A daemon whose version cannot be read is never refused.
+
 #### Which printers are supported
 
 To be decided: whether any Bambu Lab printer other than the H2S is supported. It matters
@@ -1772,6 +1849,9 @@ the ten sends: it is counted with the user's status requests, 120 a minute, sinc
 what a status request costs. The front server stores the sliced file afresh only for a send
 that is not a repeat, so a page that resends without pause writes nothing to the state
 bucket and is stopped at 120 a minute.
+
+What is built meanwhile is that recommendation, each figure a setting
+([Limits on the rate of requests](#limits-on-the-rate-of-requests)).
 
 #### A send repeated while its delivery job is live
 

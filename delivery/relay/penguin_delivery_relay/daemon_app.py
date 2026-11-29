@@ -23,13 +23,14 @@ daemon tries again after its wait.
 
 import math
 
-from flask import Flask, Response, jsonify, request
+from flask import Flask, Response, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from .contract import SlicedFileGone, StoreUnavailable
 from .errors import MAX_DETAIL_CHARS, error_report, exception_text, reason_text, report_for_code
 from .limits import Limit
 from .relay import bounded_snapshot
+from .service import parse_version, trace_text, version_from_agent
 
 #: The largest request body the relay reads (as built).
 MAX_REQUEST_BYTES = 64 * 1024
@@ -57,8 +58,30 @@ def make_daemon_app(relay):
     app.config['MAX_CONTENT_LENGTH'] = MAX_REQUEST_BYTES
     settings = relay.settings
 
+    def version():
+        return version_from_agent(request.headers.get('User-Agent'))
+
     def line(route, status, **fields):
-        relay.log('daemon_request', route=route, status=status, **fields)
+        relay.log('daemon_request', route=route, status=status, daemon_version=version(),
+                  **fields)
+
+    def padded(text):
+        parts = parse_version(text)
+        return None if parts is None else parts + (0,) * (4 - len(parts))
+
+    oldest = padded(settings.oldest_daemon_version)
+
+    def outdated_refused(route, **fields):
+        """A daemon below `oldest_daemon_version` is refused on every route with a token
+        and on the offer; one whose version cannot be read is not (a proxy may rewrite the
+        User-Agent). The fetch is not checked: its address is its whole authority, and a
+        daemon refused at the sync is handed no delivery job to fetch."""
+        own = padded(version())
+        if oldest is None or own is None or own >= oldest:
+            return None
+        line(route, 403, code='outdated', **fields)
+        return jsonify({'error': 'outdated', 'version': version(),
+                        'oldest': settings.oldest_daemon_version}), 403
 
     def limited(name, key, count):
         retry = relay.limiter.hit(name, key, Limit(count, 60.0))
@@ -91,8 +114,8 @@ def make_daemon_app(relay):
 
     def gate(route, name, count):
         """(daemon, group, refusal) for a route with a token."""
-        identity = relay.read_token(bearer())
-        daemon, group = identity if identity else (None, None)
+        identity = relay.read_token_and_key(bearer())
+        daemon, group, which = identity if identity else (None, None, None)
         refusal = limited(name, f'daemon:{daemon}' if daemon else f'address:{address()}',
                           count)
         if refusal is not None:
@@ -101,6 +124,9 @@ def make_daemon_app(relay):
         refusal = https_refused()
         if refusal is not None:
             line(route, 403, daemon=daemon, group=group, code='https_required')
+            return daemon, group, refusal
+        refusal = outdated_refused(route, daemon=daemon, group=group)
+        if refusal is not None:
             return daemon, group, refusal
         if identity is None:
             line(route, 401, code='token_invalid')
@@ -113,6 +139,8 @@ def make_daemon_app(relay):
             line(route, 403, daemon=daemon, group=group, code='unpaired')
             return daemon, group, (jsonify({'error': 'unpaired'}), 403)
         relay.heard(daemon, request.headers.get('User-Agent'), sync=route == 'sync')
+        # A token under the previous key: the sync's answer hands the daemon a new one.
+        g.new_token = relay.key_used(daemon, group, which, route)
         return daemon, group, None
 
     @app.before_request
@@ -136,20 +164,30 @@ def make_daemon_app(relay):
             return jsonify({'error': error.name.lower()}), error.code
         text = f'The printer service failed: {exception_text(error)}'
         relay.log('daemon_request_failed', path=request.path,
-                  error=exception_text(error))
+                  error=exception_text(error), trace=trace_text())
         return jsonify({'error': text, 'error_report': error_report(text)}), 500
 
     @app.route('/printer/daemon/pair', methods=['POST'])
     def pair():
-        refusal = (limited('offer', 'relay', settings.offers_per_minute)
-                   or limited('offer_address', f'address:{address()}',
-                              settings.offers_per_address_per_minute))
+        # The address is counted first, so that an offer refused for its address counts
+        # nothing toward the whole relay's sixty: one stranger offering without pause from
+        # one address cannot use up every other address's offers. An offer the whole relay
+        # refuses is given back to its address.
+        own = f'address:{address()}'
+        refusal = limited('offer_address', own, settings.offers_per_address_per_minute)
+        if refusal is None:
+            refusal = limited('offer', 'relay', settings.offers_per_minute)
+            if refusal is not None:
+                relay.limiter.give_back('offer_address', own)
         if refusal is not None:
             line('pair', 429, code='rate_limited')
             return refusal
         refusal = https_refused()
         if refusal is not None:
             line('pair', 403, code='https_required')
+            return refusal
+        refusal = outdated_refused('pair')
+        if refusal is not None:
             return refusal
         try:
             token, daemon, group = relay.offer(json_object(),
@@ -195,7 +233,12 @@ def make_daemon_app(relay):
         # `holds` tells the daemon that this relay holds an idle sync it asks to be held
         # (the older relay, `create_app`, does not say so); `stopping`, that the relay is
         # stopping for a deploy, after which the daemon waits a short random time.
-        return jsonify({'job': wire_job(job), 'holds': True, 'stopping': relay.stopping})
+        # `token`: a new token, signed with the current secret key, for a daemon whose token
+        # was signed with the previous one; the daemon saves it and uses it from then on.
+        answer = {'job': wire_job(job), 'holds': True, 'stopping': relay.stopping}
+        if g.get('new_token'):
+            answer['token'] = g.new_token
+        return jsonify(answer)
 
     def held_wait(daemon):
         """The held wait: up to `held_wait_s` on the clock, ended at once by a delivery job

@@ -9,5 +9,7 @@ never imports the relay; the only thing they share is the HTTP protocol in relay
 The `penguincam-printer` command and the User-Agent keep the original daemon's name.
 """
 
-VERSION = "1.0.0"
+#: The version the relay names as current (`RelaySettings.current_daemon_version`); the
+#: daemon made before phase 5 is 1.0.0.
+VERSION = "1.1.0"
 USER_AGENT = f"penguincam-printer/{VERSION}"
