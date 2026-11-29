@@ -1,0 +1,147 @@
+# How to pair a printer
+
+**This page has not been tried at a real printer.** It describes pairing as PenguinSlicer
+is built today. The parts have been tried only apart: the program beside the printer
+against a simulated printer, and PenguinSlicer's pages against stand-ins for the server's
+side of pairing; the whole chain has not yet been tried together. Some steps can be confirmed only
+at a real Bambu Lab H2S, in a session planned for that purpose. Until then, these steps
+are unconfirmed:
+
+- **The printer's mode.** PenguinSlicer expects the printer to be in its LAN-only mode
+  with Developer Mode switched on. It is not yet known whether the H2S really refuses a
+  print started by PenguinSlicer in any other mode. It is also not yet known what the
+  printer stops doing in that mode; Bambu's own online services are the likely loss.
+- **Finding the printer on the network.** Whether the program beside the printer can find
+  the printer by itself, or whether you will have to type its address and serial number.
+- **Where the printer shows its access code, address and serial number** on its own
+  screen.
+- **Windows.** The program has never been run on Windows, the likely system of the
+  computer beside the printer. Installing it, pairing, running it and getting past the
+  computer's firewall are all untried there.
+- **How long the printer takes to answer** the program the first time.
+
+Pairing joins your group to its printer, once. After that, everyone in your group can send
+a sliced plate to that printer from PenguinSlicer. A group has one printer.
+
+## What you need
+
+- **A computer beside the printer**, on the same network as the printer, that can be left
+  switched on whenever you want to print. It runs a small PenguinSlicer program that
+  passes your plates to the printer. That program runs only while its window is open and
+  the computer is on.
+- **Someone at that computer, and someone signed in to PenguinSlicer.** They can be the
+  same person, or two people on the telephone. Anyone in the group can do either part.
+- **About a quarter of an hour.** The pairing code the program shows is good for fifteen
+  minutes.
+
+## At the printer
+
+1. On the printer's own screen, put the printer in its **LAN-only mode** and switch on its
+   **Developer Mode**. (Unconfirmed: see the top of this page. Which menus these are in on
+   the H2S is not yet written down here.)
+2. Note the printer's **access code**: the password the printer shows on its screen for
+   programs on its network. You will type it into the program in a moment. If the program
+   cannot find the printer by itself, you will also need the printer's network address and
+   its serial number.
+
+## At the computer beside the printer
+
+1. **Install Python**, version 3.11 or newer, from python.org. On Windows, tick "Add
+   python.exe to PATH" while installing.
+2. **Install the PenguinSlicer program** from a terminal window, from a download of
+   PenguinSlicer or from a packed copy of the program alone. The exact steps for someone
+   who is not a developer are not yet written: today the program is installed as its
+   builders install it.
+3. **Start the pairing.** In a terminal window, type:
+
+   ```
+   python -m penguin_delivery_daemon pair
+   ```
+
+   The program listens on the network for five seconds for printers announcing
+   themselves, and lists those it hears, each with a number: type the number of yours. If
+   it hears none, which is usual on a school's network, it asks you to type the printer's
+   address and serial number. It then asks for the access code, connects to the printer and
+   waits up to twenty seconds for the printer to answer.
+
+   - If the printer does not answer, the program says so, advises you to check the
+     printer's mode and the access code, and saves nothing. Check both and start the
+     pairing again.
+   - If the printer answers, the program shows a **pairing code**: eight letters and
+     digits in two groups of four, such as `B6MQ-DN77`.
+
+4. **Start the program and leave it running.** In the terminal window, type:
+
+   ```
+   python -m penguin_delivery_daemon run
+   ```
+
+   Leave that window open. Until the pairing is finished the program says that it is
+   waiting for the pairing code to be entered. Nothing starts the program again after the
+   computer restarts: whoever uses that computer starts it again the same way.
+
+Which address the program uses to reach PenguinSlicer, and whether it asks for one, is not
+yet settled; this page will say so once it is.
+
+## In PenguinSlicer
+
+1. Open PenguinSlicer and sign in. At the top right of the panel, the printer's status
+   reads **No printer**.
+2. Rest the pointer on it, or click it, to open the **printer details**. They say
+   "PenguinSlicer needs to be paired with a printer." and hold a field, **Pairing code**,
+   with a **Pair** button.
+3. Type the code the program shows, in capitals or small letters, with or without its
+   hyphen, and press **Pair**.
+
+What you see next:
+
+| What happened | What you see |
+|---|---|
+| The code is right | The form goes, and a message says, for example, "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it.", with your printer's name as the printer itself reports it and your group's name. For up to about half a minute the printer's status shows a grey dot and "…", while it waits to hear from the program beside the printer; then it shows the printer's state, such as **Free** |
+| No program is showing that code | "No computer beside a printer is showing that code right now. Check the code and try again in a moment." This is the one answer to every wrong code: mistyped, run out after its fifteen minutes, or already used. It is also the answer to a right code typed in the half minute after PenguinSlicer's server restarts, so if you are sure of the code, wait half a minute and type it again |
+| Too many wrong codes | The field and the button are switched off, with a sentence saying how long to wait, such as "Too many wrong codes. Wait a minute, then try again." |
+| Your group already has a printer paired | "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code." |
+
+The program beside the printer says on its own screen that it is paired. From then on it
+keeps the pairing: switching that computer off and on again, or leaving it off for a long
+time, needs no pairing again, only starting the program again.
+
+If fifteen minutes pass before anyone types the code, the program makes a new code and
+shows it. Type the new one.
+
+## Unpairing, and pairing again
+
+At the bottom of the printer details is a link, **Unpair this printer**. It asks first;
+once you unpair, nobody in the group can send to that printer until it is paired again.
+While a print sent from PenguinSlicer is going on, the link is switched off and says why:
+unpair the printer once the print has ended. After an unpairing, the program beside the
+printer says on its screen that it has been unpaired.
+
+To pair again, after an unpairing or to pair another printer, start again from **Start the
+pairing** at the computer beside the printer, and type the new code in PenguinSlicer.
+
+## When the program is out of date
+
+When the program beside the printer is older than the current one, the printer details
+say "The PenguinSlicer program on the computer beside Shop H2S is out of date." To bring it
+up to date, install the program again the same way it was first installed, then start it
+again. It keeps its pairing in its own folder on that computer, so no pairing again should
+be needed; this too is untried.
+
+## When something is wrong
+
+- **The printer's status reads Offline.** Nothing has been heard from the program beside
+  the printer for two minutes. Check that the computer is on, that the program's window is
+  still open, and that the computer is on the network. The program has a third command,
+  which says what it sees (whether the printer answers, whether PenguinSlicer answers)
+  without disturbing it:
+
+  ```
+  python -m penguin_delivery_daemon status
+  ```
+
+- **The printer's status reads Offline and the details say the printer does not answer the
+  computer beside it.** The program is running but cannot reach the printer. Check that the
+  printer is switched on and on its network.
+- **The program stops with a line beginning "error".** That line says what went wrong.
+  What to do for each such line is not yet written down here.

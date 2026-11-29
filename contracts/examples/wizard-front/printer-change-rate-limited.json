@@ -1,6 +1,6 @@
 {
   "code": "delivery.rate_limited",
-  "message": "Too many requests to send, cancel, stop following or unpair.",
+  "message": "Too many sends and other changes to the printer.",
   "remedy": "Wait 20 seconds, then try again.",
   "retryable": true,
   "detail": "10 sends, cancels, stop-followings and unpairings from this user in the last minute, the limit; retry after 20 s"

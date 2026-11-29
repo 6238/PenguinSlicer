@@ -3011,8 +3011,11 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   "The last print ended on a fault at the printer.", naming nobody.
 - **The line of a print no longer followed** stands while `current` is `null`, "until the next
   print".
-- **"How to pair a printer" and "How to update it"** lead, until phase 5 writes its page on pairing,
-  to printer delivery's guide on GitHub, "Pairing in phase 5" (`PAIRING_GUIDE`), in a new tab.
+- **"How to pair a printer" and "How to update it"** lead to
+  [the page on how to pair a printer](../docs/guides/how-to-pair-a-printer.md) on GitHub
+  (`PAIRING_GUIDE`), the second at its section "When the program is out of date" (`UPDATE_GUIDE`),
+  in a new tab: no document says where the page belongs, so it lives under `docs/guides/` and
+  nothing serves it (`tests/printer-status.test.js` holds both links and the page's two headings).
 - **Hover and click** follow the mockup's script: a touch pointer never opens the details by
   resting; a click on details the pointer opened pins them; the details are redrawn only when
   `printerStatus` or advanced mode changes; opening them closes the change details
@@ -3049,8 +3052,9 @@ Someone starts the PenguinSlicer program on the computer beside the printer, whi
 code of eight letters and digits ("B6MQ-DN77"); any signed-in user of the group types it into
 PenguinSlicer, from any computer. The code is good for fifteen minutes and one use. The **pairing
 form** is in the printer details only: one field, "Pairing code", taking capitals or small letters
-with or without the hyphen; a **Pair** button; a link, "How to pair a printer", to a documentation
-page written in phase 5 (fake 22). Pair sends `POST /api/printer/pairing` with `{"code": …}`.
+with or without the hyphen; a **Pair** button; a link, "How to pair a printer", to
+[the page of that name](../docs/guides/how-to-pair-a-printer.md) on GitHub (`PAIRING_GUIDE`), which
+nothing serves (fake 22). Pair sends `POST /api/printer/pairing` with `{"code": …}`.
 
 | Answer | What the user sees |
 |---|---|
@@ -4211,7 +4215,10 @@ the order and the shapes the fakes give them, that `GET /api/printer` shows the 
 `sliced_file_kept` arrives on every final report, and that a stream refused as unknown and
 `GET /api/printer/mine` agree. What the real printer reports while it heats, waits for a person and
 fails, and so the words under the card's track and the sentences of a failure, waits for the real
-printer: the example files' sentences are examples. The page "How to pair a printer" is not written.
+printer: the example files' sentences are examples. The page "How to pair a printer"
+([docs/guides/how-to-pair-a-printer.md](../docs/guides/how-to-pair-a-printer.md)) is written from the
+guides as built and untried at a real printer; what the printer's required mode costs a group waits
+for the session at the H2S.
 
 ## Where this guide departs from the mockup's decisions
 
