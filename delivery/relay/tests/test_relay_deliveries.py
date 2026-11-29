@@ -17,7 +17,10 @@ from penguin_delivery_relay import relay as relay_module
 from penguin_delivery_relay.daemon_app import MAX_REQUEST_BYTES
 
 from relay_fakes import IDLE, running
-from service_fakes import ALEX, ALEX_ELSEWHERE, DAEMON, Bench, sliced_file
+from service_fakes import ALEX, ALEX_ELSEWHERE, DAEMON, GROUP, Bench, sliced_file
+
+#: The engine's key of the shop's printer: its group and its daemon.
+PRINTER = (GROUP, DAEMON)
 
 #: How long README-details.md says a final delivery job's report is kept (round 3, defect 5).
 A_DAY = 24 * 60 * 60
@@ -613,7 +616,7 @@ class TestStartGateAndCancel:
         job_id = shop.send()
         shop.sync(IDLE)
         assert shop.start(job_id).get_json()['outcome'] == 'start'
-        del shop.engine._records[DAEMON]                     # the record went, by any route
+        del shop.engine._records[PRINTER]                    # the record went, by any route
         shop.clock.advance(relay_module.SWEEP_EVERY_SECONDS + 1)
         shop.relay.tick()
         report = shop.report(job_id)
@@ -625,7 +628,7 @@ class TestStartGateAndCancel:
             self, shop):
         job_id = shop.send()
         shop.sync(IDLE)
-        assert shop.engine.grant_start(DAEMON, job_id, '') == 'no_instance'
+        assert shop.engine.grant_start(PRINTER, job_id, '') == 'no_instance'
         shop.clock.advance(relay_module.JOB_HANDED_OUT_TIMEOUT_SECONDS + 1)
         report = shop.report(job_id)
         assert report['error']['code'] == 'delivery.job_not_confirmed'
@@ -710,7 +713,24 @@ class TestStartGateAndCancel:
         job = shop.sync(IDLE)
         assert job['id'] == second and not job['start_granted']
         assert 'start_granted_age_s' not in job
-        assert job['previous_start'] == {'id': first, 'filename': JOB_FILE, 'age_s': 42}
+        # The relay followed that print to its end (the final review: a restarted daemon
+        # otherwise held the printer three minutes for a print already finished).
+        assert job['previous_start'] == {'id': first, 'filename': JOB_FILE, 'age_s': 42,
+                                         'ended': True}
+
+    def test_a_previous_start_whose_end_the_printer_never_showed_is_not_said_ended(self, shop):
+        """Only a print the relay followed to the printer's own end is said to have ended:
+        a start the daemon reports as not shown leaves the printer for the daemon to
+        settle."""
+        first = shop.send()
+        shop.sync(IDLE)
+        shop.start(first)
+        shop.ack(first, False, error='not shown', code='delivery.start_timeout')
+        second = shop.send()
+        job = shop.sync(IDLE)
+        assert job['id'] == second
+        assert job['previous_start']['id'] == first
+        assert 'ended' not in job['previous_start']
 
     def test_an_end_reported_with_our_name_before_the_print_shows_is_left_to_the_daemon(
             self, shop):
@@ -1137,7 +1157,7 @@ class TestSizeLimits:
                                       headers=shop.bench.headers())
         assert resp.status_code == 413
         assert resp.get_json()['error_report']['code'] == 'delivery.request_too_large'
-        snapshot, _at = shop.engine.printer_status(DAEMON)
+        snapshot, _at = shop.engine.printer_status(PRINTER)
         assert snapshot['state'] == 'idle'                       # the old one
 
     def test_the_snapshot_is_cut_where_it_is_stored_served_and_logged(self, shop):
@@ -1154,7 +1174,7 @@ class TestSizeLimits:
                                                          'junk': big})),
             content_type='application/json')
         assert resp.status_code == 200
-        kept, _at = shop.engine.printer_status(DAEMON)
+        kept, _at = shop.engine.printer_status(PRINTER)
         assert 'junk' not in kept
         assert len(kept['file']) == relay_module.MAX_SNAPSHOT_TEXT
         assert kept['percent'] is None and kept['layer'] is None
@@ -1170,7 +1190,7 @@ class TestSizeLimits:
         assert shop.start(job_id, instance=self.BIG).get_json()['outcome'] == 'start'
         assert shop.start(job_id, instance=self.BIG[:relay_module.MAX_INSTANCE_CHARS]
                           ).get_json()['outcome'] == 'start'
-        held = shop.engine._records[DAEMON].job['start_granted_to']
+        held = shop.engine._records[PRINTER].job['start_granted_to']
         assert len(held) == relay_module.MAX_INSTANCE_CHARS
         shop.bench.client.post(f"/printer/daemon/jobs/j{'f' * 5000}/ack", json={'ok': True},
                                headers=shop.bench.headers())

@@ -32,7 +32,8 @@ from penguin_delivery_daemon.pairing import (  # noqa: F401  (named here as befo
     ALPHABET, CODE_LENGTH, format_pairing_code, generate_pairing_code, is_pairing_code,
 )
 from penguin_delivery_daemon.printer import PrinterLink, discover
-from penguin_delivery_daemon.relay_client import ChallengeDetected, RelayClient, RelayError
+from penguin_delivery_daemon.relay_client import (ChallengeDetected, RelayClient, RelayError,
+                                                  TokenRejected, Unpaired)
 from penguin_delivery_daemon.run_loop import (EXCHANGE_INTERVAL, IDLE_LOG_EVERY, HeldThread,
                                               RunLoop)
 
@@ -150,20 +151,6 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
         return (ask() or '').strip()
 
     resolve_paths(args)
-    backend = args.backend or cfg.DEFAULT_BACKEND_URL
-    try:
-        cfg.check_backend_url(backend, dev=bool(args.dev))
-    except ValueError as e:
-        say(f"error: {e}")
-        return 2
-
-    # dev is the permission to talk to THIS backend over plain HTTP, so it is only recorded
-    # when the URL actually is plain HTTP. Writing it for an https backend would leave a
-    # config that silently accepts an http one after a later hand edit.
-    dev = bool(args.dev) and urlparse(backend.strip()).scheme == 'http'
-    if args.dev and not dev:
-        say(f"note: --dev was not needed for {backend}; not recording development mode.")
-
     try:
         existing = cfg.load_config(args.config)
     except (OSError, ValueError):
@@ -171,9 +158,27 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
         # whole new file over it.
         existing = None
 
+    # PenguinSlicer's address: as given, else the one this daemon was paired with before.
+    # There is no address of the program's own.
+    backend = args.backend or (existing.backend_url if existing is not None else '')
+    try:
+        cfg.check_backend_url(backend, dev=bool(args.dev) or (
+            not args.backend and existing is not None and existing.dev))
+    except ValueError as e:
+        say(f"error: {e}")
+        return 2
+
+    # dev is the permission to talk to THIS backend over plain HTTP, so it is only recorded
+    # when the URL actually is plain HTTP. Writing it for an https backend would leave a
+    # config that silently accepts an http one after a later hand edit.
+    dev = (bool(args.dev) or (not args.backend and existing is not None and existing.dev)) \
+        and urlparse(backend.strip()).scheme == 'http'
+    if args.dev and not dev:
+        say(f"note: --dev was not needed for {backend}; not recording development mode.")
+
     fresh = bool(getattr(args, 'fresh', False))
     if existing is not None and existing.token and not fresh:
-        say(f"This daemon is already paired: it talks to the relay at {existing.backend_url} "
+        say(f"This program is already paired with PenguinSlicer at {existing.backend_url} "
             f"for {_printer_named(existing)} (serial {existing.printer_serial or 'unknown'}).")
         say("Nothing was changed.")
         say("To pair it again, unpair the printer in PenguinSlicer, in the printer details,")
@@ -231,8 +236,14 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
             f"reports itself as {model}. Pairing it all the same.")
 
     code = generate_pairing_code()
+    # Starting afresh keeps the former token as the daemon's proof, offered with the new
+    # code, that the daemon id is its own while its former group's record still names it.
+    former = ''
+    if fresh and existing is not None:
+        former = existing.token or existing.former_token
     config = cfg.DaemonConfig(backend_url=backend, printer_ip=ip, printer_serial=serial,
-                              access_code=access_code, token='', dev=dev, path=args.config,
+                              access_code=access_code, token='', former_token=former,
+                              dev=dev, path=args.config,
                               printer_mqtt_port=mqtt_port, printer_ftps_port=ftps_port,
                               daemon_id=daemon_id, printer_name=name, printer_model=model)
     cfg.save_config(config, path=args.config)
@@ -244,16 +255,16 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
 
     minutes = int(pairing.PAIRING_CODE_SECONDS // 60)
     say("")
-    say(f"Relay:    {config.backend_url}")
-    say(f"Config:   {args.config}")
+    say(f"PenguinSlicer:  {config.backend_url}")
+    say(f"Settings:       {args.config}")
     say("")
     say(f"Pairing code:  {format_pairing_code(code)}")
     say("")
     if fresh:
         say("Unpair the printer in PenguinSlicer first, so that the new code can be typed.")
     say("Type this code into PenguinSlicer, in the printer details (the box that opens")
-    say(f"from the printer-status icon), within {minutes} minutes. The running daemon offers")
-    say("it to the relay, and shows a new code if this one runs out.")
+    say(f"from the printer-status icon), within {minutes} minutes. The running program offers")
+    say("it to PenguinSlicer, and shows a new code if this one runs out.")
     say("")
     home = ['--home', os.path.dirname(os.path.abspath(args.config))]
     say("Start the daemon, if it is not running, and leave it running:")
@@ -399,6 +410,11 @@ def _run(args, *, out, download_dir, clock, sleep, wall, boot):
     # Refuse a backend URL the daemon must not talk to before anything is opened. This is
     # the same check preflight() makes; only preflight logs the development warning, so
     # asking here costs no duplicate line.
+    if not config.backend_url:
+        log(f"error: the settings in {config.path or args.config} hold no address for "
+            f"PenguinSlicer. Run `{cfg.PAIR_COMMAND} --backend <PenguinSlicer's address>` "
+            "again, then start this program again")
+        return 2
     try:
         cfg.check_backend_url(config.backend_url, dev=config.dev)
     except ValueError as e:
@@ -414,15 +430,16 @@ def _run(args, *, out, download_dir, clock, sleep, wall, boot):
                                 download_dir=download_dir)
     printer.on_connection = telemetry_module.PrinterWatch(
         telemetry, clock, address=config.printer_ip,
-        found_by='discovered' if config.printer_name else 'typed')
+        found_by='discovered' if config.printer_name else 'typed', say=log)
     loop = RunLoop(config, relay, printer, log=log, clock=clock,
                    download_dir=download_dir,
                    start_record_path=args.start_record,
                    pairing_code_path=args.pairing_code,
                    held_executor=HeldThread(), telemetry=telemetry,
                    exchange_interval=args.pairing_offer_seconds)
-    log(f"penguincam-printer {VERSION} running against {config.backend_url}; "
-        f"printer at {config.printer_ip}; files in {os.path.dirname(args.config)}")
+    log(f"PenguinSlicer's printer program {VERSION} is running for PenguinSlicer at "
+        f"{config.backend_url}; printer at {config.printer_ip}; files in "
+        f"{os.path.dirname(args.config)}")
     began = clock()
     telemetry.note('daemon_started', paired=bool(config.token),
                    previous_run=telemetry_module.previous_run(args.running),
@@ -480,12 +497,13 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
             "one.")
         return 1
 
-    say(f"penguincam-printer {VERSION}")
-    say(f"backend: {config.backend_url}")
+    say(f"PenguinSlicer's printer program {VERSION}")
+    say(f"PenguinSlicer's address: {config.backend_url or '(none: run pair with --backend)'}")
     say(f"printer IP: {config.printer_ip}")
     say(f"serial: {config.printer_serial}")
     say(f"printer: {_printer_named(config)}")
-    say(f"daemon id: {config.daemon_id or '(none yet)'}")
+    # The id PenguinSlicer's support reads in its log; named as what it is for.
+    say(f"this program's id: {config.daemon_id or '(none yet)'}")
     waiting = pairing.load_code(args.pairing_code) or (
         config.pairing_code if is_pairing_code(config.pairing_code) else None)
     say(f"pairing code: {format_pairing_code(waiting) if waiting else '(none)'}")
@@ -509,15 +527,34 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
         say("printer: no MQTT report -- check LAN-only mode, Developer Mode and the "
             "access code")
 
-    relay = RelayClient(config.backend_url, token=config.token or None)
+    if not config.token:
+        # Nothing to ask PenguinSlicer: only a paired program has a token to ask with.
+        if waiting:
+            say(f"PenguinSlicer: not paired yet: waiting for the pairing code "
+                f"{format_pairing_code(waiting)} to be typed into PenguinSlicer, in the "
+                "printer details")
+        else:
+            say(f"PenguinSlicer: not paired: run `{cfg.PAIR_COMMAND}` to show a pairing "
+                "code")
+        return 0
+    relay = RelayClient(config.backend_url, token=config.token)
     try:
         flags = relay.ping()
-        say(f"backend: reachable, waiting={flags.get('waiting')} "
-            f"online={flags.get('online')}")
     except ChallengeDetected as e:
-        say(f"backend: blocked by a bot challenge -- {e}")
+        say(f"PenguinSlicer: blocked by a bot challenge on the way -- {e}")
+    except TokenRejected:
+        say("PenguinSlicer: answering, but it no longer accepts this program's pairing: "
+            "unpair the printer in PenguinSlicer and pair again")
+    except Unpaired:
+        say("PenguinSlicer: answering, but the printer has been unpaired there: "
+            f"run `{cfg.PAIR_COMMAND}` and type the new code into PenguinSlicer")
     except RelayError as e:
-        say(f"backend: not reachable ({e})")
+        say(f"PenguinSlicer: not reachable ({e})")
+    else:
+        heard = ('has not yet heard this program run since it started' if flags.get('waiting')
+                 else 'hears this program')
+        online = 'online' if flags.get('online') else 'offline'
+        say(f"PenguinSlicer: answering; it {heard} and shows the printer as {online}")
     return 0
 
 
@@ -601,8 +638,10 @@ def build_parser():
                       help='pair a paired daemon again: keep its daemon id, forget its token '
                            'and show a new pairing code (unpair the printer in '
                            'PenguinSlicer first)')
-    pair.add_argument('--backend', default=None,
-                      help='relay URL (defaults to the hosted service)')
+    pair.add_argument('--backend', default=None, metavar='ADDRESS',
+                      help="PenguinSlicer's address, the one your group opens it at "
+                           '(required the first time; afterwards the one paired with '
+                           'before)')
     pair.add_argument('--dev', action='store_true',
                       help='allow a plain-HTTP relay URL (development only)')
     pair.add_argument('--printer-ports', default=None, metavar='MQTT,FTPS',

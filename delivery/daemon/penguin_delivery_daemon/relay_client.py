@@ -75,7 +75,7 @@ class RateLimited(RelayError):
 class ChallengeDetected(RelayError):
     """An HTML body arrived on a JSON route -- almost always a Cloudflare challenge page.
 
-    Named rather than parsed, so `penguincam-printer status` can tell an administrator what is
+    Named rather than parsed, so the status command can tell an administrator what is
     actually happening instead of reporting a JSON parse error."""
 
 
@@ -223,17 +223,20 @@ class RelayClient:
             if isinstance(payload, dict) and payload.get('error') == 'unpaired':
                 raise Unpaired(f"{what} answered 403: this daemon has been unpaired")
 
-    def exchange(self, pairing_code, *, daemon=None, printer_name=None, printer_model=None):
+    def exchange(self, pairing_code, *, daemon=None, printer_name=None, printer_model=None,
+                 former_token=None):
         """Offer the pairing code, with the daemon id and the printer's name and model when
         known, and take the token once a user has typed the code. None means "not yet":
-        nobody has typed this code, or it is no longer on offer."""
+        nobody has typed this code, or it is no longer on offer. `former_token`, the token
+        of the pairing `pair --fresh` started over from, goes as the offer's bearer: the
+        relay's proof that the daemon id offered is this daemon's own."""
         body = {'code': pairing_code}
         for key, value in (('daemon', daemon), ('printer_name', printer_name),
                            ('printer_model', printer_model)):
             if value:
                 body[key] = value
         response = self._request('POST', '/printer/daemon/pair', authorized=False,
-                                 json=body)
+                                 token=former_token or None, json=body)
         self._check(response, 'pair', handled=(404,))
         if self._relays_404(response, 'pair', 'not paired'):
             return None
@@ -342,7 +345,7 @@ class RelayClient:
         raise RelayError(f"telemetry answered {status}")
 
     def ping(self):
-        """Read-only health check for `penguincam-printer status`. Stores nothing on the
+        """Read-only health check for the status command. Stores nothing on the
         relay, so it cannot disturb the running service."""
         response = self._request('GET', '/printer/daemon/ping')
         self._refused(response, 'ping')

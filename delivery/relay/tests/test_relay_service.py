@@ -328,7 +328,7 @@ def test_an_offer_whose_daemon_was_silent_a_codes_whole_life_is_forgotten(bench)
     bench.offer()
     bench.clock.advance(15 * 60)
     bench.relay.tick()
-    assert DAEMON in bench.relay._offers
+    assert [daemon for daemon, _hash in bench.relay._offers] == [DAEMON]
     bench.clock.advance(1)
     bench.relay.tick()
     assert bench.relay._offers == {}
