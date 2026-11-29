@@ -325,23 +325,24 @@ decisions the fixes made:
    (decision 39): such a report fitted by the daemon to 2,048 bytes in UTF-8 can be longer
    escaped. The texts are cut, marked `…`; nothing is lost but their ends.
 
-The figures of the whole, on an aarch64 Linux machine with two workers' share of eight
-processors, each run in random order (pytest-randomly):
+The figures of the whole, after the second review (Sun 2026-11-29), on an aarch64 Linux
+machine with two workers' share of eight processors; the fast suite each time in random
+order (pytest-randomly), the fast suite's three runs being one before the branch was found
+up to date with `main` and two after:
 
 | Target | Result | Time |
 |---|---|---|
-| `make test`, run 1 | 1,827 passed, 344 subtests | 13.5 s |
-| `make test`, run 2 | 1,827 passed, 344 subtests | 13.0 s |
-| `make test`, run 3 | 1,827 passed, 344 subtests | 13.2 s |
-| `make test-sim` | 38 passed | 14.5 s |
+| `make test`, run 1 | 1,860 passed, 344 subtests | 13.2 s |
+| `make test`, run 2 | 1,860 passed, 344 subtests | 13.7 s |
+| `make test`, run 3 | 1,860 passed, 344 subtests | 13.6 s |
+| `make test-sim` | 38 passed | 15.2 s |
 | `make test-together` | 5 passed | 0.5 s |
-| `make test-properties` | 3 passed | 5.1 s |
-| `make test-upstream` (the pinned library installed) | 60 passed | 15.0 s |
-| `make coverage` | 1,827 passed; 90 % of statements and branches in all, 94 % of each telemetry module | 27.7 s |
+| `make test-properties` | 3 passed | 4.9 s |
+| `make test-upstream` (the pinned library installed) | 60 passed | 14.8 s |
+| `make coverage` | 1,860 passed; 90 % of statements and branches in all, 96 % of the daemon's telemetry module and 99 % of the relay's | 26.7 s |
 
-The fast suite was 1,697 tests when the batch began. Three tests added after those runs
-(a store failing while a token is proven, plain HTTP, an outdated daemon) bring it to 1,830;
-the last runs before the pull request are in its description.
+The fast suite was 1,697 tests when the batch began, 1,853 after the first review; the
+second review's fixes add seven.
 
 ## Not done
 
