@@ -33,7 +33,8 @@ each as its "As built" paragraph says; and the printer's row of
 [When a user comes back](#when-a-user-comes-back) with [The user's last print](#the-users-last-print),
 as "As built, phase 5" there says; and item 9, the joined walk over the real front server and the
 real relay with the daemon and the simulated printer, built against the simulated printer and
-unproven at the H2S; what waits for the real printer is in "What waits for the real printer" under
+unproven at the H2S. Item 10, the paired printer's name on the Layout step's figures line, is not
+built. What waits for the real printer is in "What waits for the real printer" under
 [Phase 5, the real printer](#phase-5-the-real-printer).
 Everything else here is the design to build in later phases: every screen, state and message of the guide, in
 the builder's terms, with the names the guide leaves out (requests, fields, error codes,
@@ -1322,8 +1323,8 @@ is not written as `readInput` writes it (" 35 ", or "35" for a percentage, which
 refuses without its sign) is replaced by `readInput`'s value.
 
 **Advanced mode as built.** It fills the panel as `#advanced` in `index.html`, after `#wiz-nav`
-as in the mockup, with "PenguinSlicer" alone in its name line until phase 5 brings the
-printer-status icon. It is open while the store's `advanced` is true, which `settings.js` writes
+as in the mockup, with "PenguinSlicer" in its name line and the printer-status icon at its
+right. It is open while the store's `advanced` is true, which `settings.js` writes
 into the stored plate's `advanced`; a page opening on the Settings step with `advanced` stored
 reopens it, and on any other step does not. Its width class `wide` follows the panel's own width
 at `ADVANCED_WIDE_PX` (480) by a `ResizeObserver`, so a panel dragged across 480 px redraws it.
@@ -1387,9 +1388,11 @@ and its gestures are those of `js/layout3d.js`.
 | The figures line | "Shop H2S: plate 340 × 320 mm, up to 340 mm tall, 12 mm apart" (5 mm with supports off), the size and height from the printer's entry in the table of settings | [decision 55](../docs/mockups/print-wizard/DECISIONS.md#units-version-6), [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) |
 | The messages | Anything the wizard moved; under "Fix these 2 before Next:" one red message for each problem with its button. A message about a move, and "Arranged 16 instances.", goes when the user leaves the step; a problem stays until fixed. Every sentence here is the wizard's | [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) |
 
-The figures line names the printer by the name the printer reports from phase 5; before
-then, with no printer, it is *proposed* to start with the printer profile's name from the
-configuration.
+The figures line names the printer by the paired printer's `name`, the name the printer
+reports (`GET /api/printer`); with no printer paired it starts with the printer profile's
+name from the configuration. Not built: as built it always starts with the configuration's
+`printer` (`layout.js`, the plate's `name`), paired printer or not; it is item 10 of
+[Phase 5, the real printer](#phase-5-the-real-printer).
 
 ### Moving, turning and looking
 
@@ -1553,7 +1556,9 @@ stored instances before it says anything fits. A move whose place or angle is no
 number is not taken. Supports are on as
 `supportsFor` says (the user's change of `enable_support`, else the profile's override, else the
 table's `process_values` for its process). The figures line names the printer by the
-configuration's `printer`, the printer profile's name, until phase 5. An instance's name in the
+configuration's `printer`, the printer profile's name, paired printer or not: the paired
+printer's name there is not built (item 10 of
+[Phase 5, the real printer](#phase-5-the-real-printer)). An instance's name in the
 messages is its part's own name and the slice service's count ("L Bracket #2", counted as the
 slice service counts "L_Bracket #2"). The status line counts the problems' messages; instances
 beside the plate that Arrange's or a lay-down's message accounts for hold Next as "2 instances do
@@ -4236,6 +4241,12 @@ its tests and, where it draws something, its pictures beside the mockup's at eac
    and the daemon switched off during a print (the print gone quiet, Stop following); a print
    the printer reports failed, with its Details folded on the card; and unpairing. `together/tests_orca/test_real_orca_printer.py` makes the walk with the real Orca.
    What the joining found is [the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md).
+10. **The paired printer's name on the Layout step**: the figures line starts with the paired
+    printer's `name` from `GET /api/printer` when a printer is paired, and with the
+    configuration's `printer` otherwise ([The Layout step](#the-layout-step)). Not built:
+    `layout.js` gives the plate's `name` as `state.configuration?.printer`, and nothing gives the
+    printer's status to the Layout step. Its test: a page whose printer's status names a paired
+    printer shows that name on the figures line, and the profile's name once it is unpaired.
 
 **What waits for the real printer.** Items 1 to 9 are built and joined against the simulated
 printer. What the real printer reports while it heats, waits for a person and fails, and so the

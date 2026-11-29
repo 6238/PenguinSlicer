@@ -2732,10 +2732,10 @@ fix it):
   answered by the relay with the same delivery job;
 - [the one-line description of a plate](README.md#the-one-line-description-of-a-plate):
   written by the front server, as above; the send carries no `description`;
-- [how the daemon's fetch of the sliced file is authorised](../delivery/README.md#how-the-daemons-fetch-of-the-sliced-file-is-authorised-in-phase-5):
+- [how the daemon's fetch of the sliced file is authorised](../delivery/README.md#how-the-daemons-fetch-of-the-sliced-file-is-authorised):
   the relay's own, an unguessable address; the front server only routes it;
 - [clearing the recorded time of silence](../delivery/README.md#clearing-the-recorded-time-of-silence),
-  [the rate limits of phase 5](../delivery/README.md#the-rate-limits-of-phase-5),
+  [the rate limits](../delivery/README.md#the-rate-limits),
   [unpairing while a delivery job has not ended](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended)
   and [pairing again](../delivery/README.md#pairing-again-three-cases): the relay's, nothing
   of the front server's;
@@ -2746,7 +2746,7 @@ fix it):
 
 First against a stand-in relay that meets [the relay and its caller](../contracts/relay-caller.md)
 (its answers the page's example files), then against the real relay on the folder form, with
-fakes for the daemons and a fake clock. Built so far, against the stand-in:
+fakes for the daemons and a fake clock. Built against the stand-in:
 `tests/test_relay_fake.py` (the stand-in held to the contract's import, its tables'
 calls and arguments, and its answers to the example files the examples' README gives each
 call's request, with the statuses the contract lists for it, an example of each status of
@@ -2771,8 +2771,9 @@ and the description), `tests/test_description.py`, `tests/test_keeping.py` (the 
 rule wherever expiry is reckoned, and the sliced files), `tests/test_printer_streams.py`
 (a delivery job's stream, event for event against its example, and the four streams across
 slice and delivery jobs) and `tests/test_printer_restarts.py` (the restart rows that concern
-a print). Every bullet below is built against the stand-in, the first and the last in the
-part they say.
+a print); and against the real relay, `tests/test_real_relay.py`, as the last bullet says.
+Every bullet below is built, against the stand-in but the first and the last, which say
+what they are built against.
 
 - The front server's store passes the relay's own store tests (built: the contract's table,
   and `store_tests` itself against the real package).

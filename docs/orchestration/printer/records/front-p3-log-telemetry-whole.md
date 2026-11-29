@@ -24,7 +24,7 @@ The details file's body says what is built (the "As built" of
 [The log](../../../../front/README-details.md#the-log)), and the guide's
 [What is built in which phase](../../../../front/README.md#what-is-built-in-which-phase)
 says it in plain words, with what waits for the real relay and the real printer. The root
-`CLAUDE.md` table's `front/` row and the plan's "Where things stand" now name the phase 5
+[CLAUDE.md](../../../../CLAUDE.md) table's `front/` row and the plan's "Where things stand" now name the phase 5
 work as built against a stand-in only, with item 10 not built. The fast suite went from 1,510
 tests to 1,582 by the end of the third round of review, 1,583 by the end of the fourth and
 1,589 by the end of the fifth (decision 19), with branch coverage still 100%.
@@ -92,7 +92,7 @@ would change.
    fails to start leaves the previous front server serving. Status 1, not 2, since 2 means
    a setting refused. To overrule: catch it in `server._begin` and serve with no relay
    (`ctx["relay"] = None`, every printer request `404`).
-10. **The root `CLAUDE.md` and the plan say the phase 5 work is built against a stand-in
+10. **The root [CLAUDE.md](../../../../CLAUDE.md) and the plan say the phase 5 work is built against a stand-in
     only.** The task allowed it "only as far as this lane makes true". Both name item 10 as
     not built and say nothing of phase 5 being done.
 11. **After review: the relay's keys are withheld in every text a line holds, and the guard

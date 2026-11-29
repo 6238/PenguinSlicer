@@ -83,7 +83,7 @@ front server reads them again itself
 
 The daemon's own requests to the relay, and the daemon's offer of a pairing code, are printer
 delivery's and are not part of this contract
-([printer delivery's guide](../delivery/README.md#pairing-in-phase-5)).
+([printer delivery's guide](../delivery/README.md#how-a-group-and-a-daemon-are-paired)).
 
 ## Rules for every request
 

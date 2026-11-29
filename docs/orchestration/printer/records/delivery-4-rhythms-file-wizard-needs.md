@@ -18,7 +18,7 @@ for those this batch adds the tests their lists asked for that no test held, and
 their text into the body. What was built is described in the details file under
 [The rhythms, the sliced file and the printer's status in phase 5](../../../../delivery/README-details.md#the-rhythms-the-sliced-file-and-the-printers-status-in-phase-5),
 and in plain words in the guide's
-[The rhythms in phase 5](../../../../delivery/README.md#the-rhythms-in-phase-5),
+[The rhythms in phase 5](../../../../delivery/README.md#the-rhythms),
 [Stop following](../../../../delivery/README.md#stop-following),
 [How long a printer has been silent](../../../../delivery/README.md#how-long-a-printer-has-been-silent) and
 [The sliced file](../../../../delivery/README.md#the-sliced-file).
@@ -357,7 +357,7 @@ the second's), then 1,561 after the third review's fixes and 1,563 after the fou
 
 - The moved section of the details file,
   [The rhythms, the sliced file and the printer's status in phase 5](../../../../delivery/README-details.md#the-rhythms-the-sliced-file-and-the-printers-status-in-phase-5),
-  and the guide's [The rhythms in phase 5](../../../../delivery/README.md#the-rhythms-in-phase-5)
+  and the guide's [The rhythms in phase 5](../../../../delivery/README.md#the-rhythms)
   with its new "Built" paragraph.
 - The daemon's line after a deploy, "the relay is stopping (a new version of PenguinSlicer
   is starting); syncing again in N s": `_post_sync` in

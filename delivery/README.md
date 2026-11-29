@@ -13,14 +13,17 @@ guide does not depend on it. The terms are those of
 [the architecture](../docs/architecture.md), each said again in a sentence where it is
 first used.
 
-Most of printer delivery is built, its phase 5 design (the plan's phase for the real
-printer) included; what is not is listed in
-[What is built and what is not](#what-is-built-and-what-is-not), and the passages that
-describe it say so. The largest piece not built is the front server's: it does not run
-the relay yet, so the relay has only ever run behind a stand-in for it on one machine.
-A heading that says "in phase 5" names the phase that brought what it describes. Phases 2, 3 and 4 need
-nothing from printer delivery: the wizard's Send step exists from phase 2 with the
-download of the sliced file as its one button, and phase 5 adds to it sending to the
+Printer delivery is built, and so is everything the plan's phase 5 (the phase for the
+real printer) asks of it, but for the session at the real printer. The front server runs
+the relay inside its own process, and the whole chain (the wizard in a browser, the front
+server with the relay, the daemon and a simulated printer) has been run together on one
+machine. It has never met a real printer, never run on Windows, and never been reached
+from another machine, since nothing of PenguinSlicer is hosted yet; what only the session
+at the real printer can settle is listed in
+[What only the session at the H2S can settle](#what-only-the-session-at-the-h2s-can-settle),
+and what is built and what is not in
+[What is built and what is not](#what-is-built-and-what-is-not). The wizard's Send step
+offers the download of the sliced file and, with a printer paired, sending to the
 printer, the print card (the card on which the Send step follows a print) and the
 printer-status icon (the small pill in the wizard's header that shows the printer's
 state).
@@ -75,7 +78,7 @@ flowchart TB
 
 The relay and the daemon are the two halves of printer delivery, described next. The
 **state bucket** is the object store in which the relay's records outlast a restart of
-the front server (phase 5). The **sync** is the daemon's regular request to the relay,
+the front server. The **sync** is the daemon's regular request to the relay,
 described under [How the relay tells a daemon to print](#how-the-relay-tells-a-daemon-to-print).
 
 ## Two halves, and why the daemon opens no port
@@ -87,9 +90,10 @@ printer delivery has two halves.
 **The relay** runs on the server, inside the process of another program, its **caller**:
 the application that signs users in, holds the sliced file and asks for it to be
 delivered. In PenguinSlicer the caller is the front server (the one process behind the
-wizard's address), from phase 5. Until the front server runs it, the only caller is a
-stand-in, used for tests and for trying the chain by hand on one machine. The relay
-holds the delivery jobs and the printer's last status, and answers the caller's pages.
+wizard's address), which runs the relay inside its own process. Printer delivery also has
+a **stand-in caller** of its own, which signs every request in as one user, for its own
+tests and for trying printer delivery alone on one machine. The relay holds the delivery
+jobs and the printer's last status, and answers the caller's pages.
 
 **The daemon** runs on **the daemon's computer**: the computer next to the printer, on
 the printer's network. It is a plain program for Windows, macOS or Linux. It has never
@@ -124,8 +128,9 @@ the daemon as a printer would and exists only for tests
 An **administrator** is whoever sets a group's printer up and pairs it; any user of the
 group may be one. Setting up asks things of that person at the printer and at the
 daemon's computer, and each is a requirement a reader may object to. All of it is as
-built, except the one step phase 5 adds, typing the pairing code into PenguinSlicer
-([Pairing](#pairing)). None of it has been tried on Windows, and none of it has been confirmed at the
+built, the last step, typing the pairing code into PenguinSlicer, included
+([Pairing](#pairing)), and all of it has been tried on one machine against the simulated
+printer. None of it has been tried on Windows, and none of it has been confirmed at the
 real printer with this code; that waits for **the session at the H2S**, one planned
 session of recording and measuring at the real printer
 ([What only the session at the H2S can settle](#what-only-the-session-at-the-h2s-can-settle)).
@@ -183,7 +188,7 @@ and not designed; the plan names a daemon that is a single file as possible late
 
 Pairing links a group to the daemon beside its printer. A group has one printer.
 
-### Pairing in phase 5
+### How a group and a daemon are paired
 
 Pairing needs someone at the daemon's computer and a signed-in user; they may be the same
 person or two people on the telephone.
@@ -239,8 +244,10 @@ code are the wizard's ([its guide](../wizard/README.md#pairing-a-printer)).
 **Unpairing** removes the paired-printer record. It is offered in the printer details
 and nowhere else, and any user of the group may unpair; there are no permissions inside
 a group. Unpairing is off while a print is being followed, that is, while a delivery job
-of the group has not ended: the wizard shows the link switched off and says why. Whether
-the relay itself also refuses an unpairing then is undecided
+of the group has not ended: the wizard shows the link switched off and says why, and the
+relay itself refuses an unpairing then, naming the printer, so that a second page or an
+old one cannot do what the wizard withholds. That refusal is the recommendation of an
+item still open to the owner
 ([Unpairing while a delivery job has not ended](#unpairing-while-a-delivery-job-has-not-ended)).
 After an unpairing the daemon's next request is refused: the relay gives an unpaired
 daemon an answer of its own, apart from the one for a token it cannot read. The daemon says plainly on its
@@ -256,19 +263,22 @@ unpairs it in PenguinSlicer and runs the pair command with its option to start a
 which keeps the daemon id and shows a new code.
 
 **Pairing again** after unpairing is pairing: the pair command is run on the daemon's
-computer and a user types the new code. Three cases of pairing again are undecided: a
-group that types a code while it has a paired-printer record, a paired daemon whose pair
-command is run again, and a record whose daemon never collects its token
-([Pairing again: three cases](#pairing-again-three-cases)).
+computer and a user types the new code. Three cases of pairing again are built on the
+recommendations of an item still open to the owner
+([Pairing again: three cases](#pairing-again-three-cases)): a group that types a code
+while it has a paired-printer record is refused, and told to unpair its printer first; a
+paired daemon whose pair command is run again says so and changes nothing, as above; and
+a record whose daemon never collects its token is removed fifteen minutes after the code
+was typed, so that the group reads "No printer" again.
 
-### A daemon installed before the code was used once
+### A settings file that holds a pairing code
 
-There is one relay, and it pairs as described above. An earlier design kept the pairing
-code as a lasting secret in the daemon's settings file; a daemon installed then, whose
-settings still hold such a code, drops it from its settings when it next starts. If that
-daemon was never paired, it offers the code once more until someone types it; if it was
-already paired, it never offers that code again, so an unpairing later leaves it waiting
-for a new code from the pair command.
+The daemon's settings never hold a pairing code. A settings file written by the daemon's
+first version, 1.0.0, may hold one, since that version kept its code as a lasting secret
+there. The daemon drops such a code from its settings when it next starts. If that daemon
+was never paired, it offers the code once more until someone types it; if it was already
+paired, it never offers that code again, so an unpairing later leaves it waiting for a new
+code from the pair command.
 
 ## A daemon that was switched off
 
@@ -332,7 +342,7 @@ The design problem is that these pull in opposite directions. A send should reac
 daemon at once, which argues for syncing constantly; an idle printer should cost the
 server almost nothing, which argues for syncing rarely.
 
-### The rhythms in phase 5
+### The rhythms
 
 The answer is the **held wait**: while the printer is idle, the relay does not answer a
 sync straight away. It holds its answer until a delivery job arrives for that daemon, and
@@ -359,10 +369,11 @@ while someone else's print runs, and waits for proof that its print began after 
 started; in both the printer reads as printing, and the daemon still syncs each second, so
 a cancel still reaches it within a second.
 
-**Built,** on both halves, and tested on fake clocks; not yet held through Cloudflare and
-Railway, since the front server does not run the relay yet. Each sync says whether the
-daemon wants it held, and only an idle daemon's is: a daemon of an earlier version, which
-never asks, is answered at once and keeps its 5-second rhythm. Each answer says whether
+**Built,** on both halves, tested on fake clocks, and run inside the front server on one
+machine; never yet held through Cloudflare and Railway, since nothing is hosted yet (the
+plan's phase 3). Each sync says whether the daemon wants it held, and only an idle
+daemon's is: a daemon that never asks, as the first daemons built did (none is installed),
+is answered at once and keeps its 5-second rhythm. Each answer says whether
 the relay holds idle syncs, and the daemon follows the rhythms above only with a relay
 that says so; otherwise it keeps the 5-second rhythm
 ([Without the held wait](#without-the-held-wait)). It reads this from every answer, so a
@@ -427,8 +438,8 @@ and prints together; the figure and what a page beyond it is told are in
 
 ### Without the held wait
 
-A daemon whose relay does not say that it holds idle syncs, and a daemon of an earlier
-version, which never asks, have no held wait. Such a daemon syncs every 5 seconds when
+A daemon whose relay does not say that it holds idle syncs, and a daemon that never asks
+for it, as the first daemons built did, have no held wait. Such a daemon syncs every 5 seconds when
 nothing changes, at most once a second while a delivery job's progress is moving, and at
 once when the printer changes state; the relay answers every sync immediately. A send
 therefore reaches it within 5 seconds, and an idle daemon costs twelve requests a minute.
@@ -443,7 +454,7 @@ return in step.
 ## The life of a delivery job
 
 A delivery job runs from the send to the end of the print. Everything in this section is
-built, and phase 5 keeps it, except where a sentence says otherwise.
+built, except where a sentence says otherwise.
 
 ```mermaid
 sequenceDiagram
@@ -499,8 +510,10 @@ yet or not paired, in its own words
 is what a user reads when the printer's state changed between the page's last news and
 the press.
 
-What a repeated send of the same sliced file by the same user is answered with, while
-its delivery job has not ended, is undecided
+A repeated send of the same sliced file by the same user, while its delivery job has not
+ended, is answered with the delivery job already under way, so that a page that resends
+after a lost answer follows the print it started; that answer is the recommendation of an
+item still open to the owner
 ([A send repeated while its delivery job is live](#a-send-repeated-while-its-delivery-job-is-live)).
 
 ### The stages, what a user sees, and what can be cancelled
@@ -510,7 +523,10 @@ A delivery job passes through nine stages, in three groups. In the first group i
 start to settle. In the second the daemon **takes the file**: it fetches the sliced
 file, uploads it to the printer and starts it. In the third **the print** runs, or
 waits for a person at the printer. A delivery job can be cancelled in every stage up to
-the moment the relay allows the start, and in none after. The waits have limits, after
+the moment the relay allows the start, and in none after: before it sends the start
+command, the daemon asks the relay whether it may, and that question and its answer, the
+**start gate**, are described under
+[How a start is decided](#how-a-start-is-decided-so-that-a-print-is-never-started-twice). The waits have limits, after
 which the delivery job ends without having started: 3 minutes for the daemon to collect
 it, and 10 minutes for the printer or for an earlier start. The fetch and the upload
 are each tried three times. These figures are set out with their origins in
@@ -542,7 +558,7 @@ reads "Sending 40%"; before the upload begins and once it has ended there is no 
 and nothing guesses how long the rest of the upload, or the print, will take before the
 printer itself says.
 
-A delivery job ends in one of three ways. **Done**: the printer reported the print
+A delivery job that runs its course ends in one of three ways. **Done**: the printer reported the print
 finished. **Failed**: it ended without a finished print, with an error report that says
 which of many things happened (never collected, never started, the printer refused the
 start, the print ended badly with the printer's code and its meaning where known, the
@@ -552,7 +568,9 @@ under the print card's folded Details: the printer's own error code, written as 
 reads it, and that the printer's screen shows the fault with its own help for it. Printer
 delivery says nothing there that it does not know: it has no list of what to check for
 each fault, so it never guesses one. **Cancelled**: the user cancelled it and it was never
-started.
+started. A delivery job nobody can hear any more past the start gate has two endings of
+its own, **stopped following** and **given up**, whose outcome is not known; they are
+described under [Stop following](#stop-following).
 
 ### Cancelling
 
@@ -623,7 +641,7 @@ print, a user who presses Send again. The design is one set of rules for the mom
 starting. All of it is built.
 
 **The start gate.** Before it sends the start command, the daemon asks the relay whether
-it may. The relay's answer, the **start gate** (below, the gate), is yes at most once
+it may. The relay's answer, the start gate (below, the gate), is yes at most once
 for each delivery job, never for a cancelled one, and never after the deadline for
 reaching it (15 minutes from collection) has passed. The yes goes to one running copy of
 the daemon and to no other, so a second daemon with a copied settings file cannot also
@@ -745,8 +763,10 @@ restart fell between the gate's yes and the daemon's word that the command went,
 record still says the start was allowed, and it is never allowed again. A print whose
 start command the daemon had said was sent, and which the printer had not shown yet, is
 given the printer's five minutes to show it before the relay takes it as vanished, since
-the record cannot say whether the printer had shown it. Whether the limits of 3 minutes,
-15 minutes and a day on a delivery job run on across such a restart is undecided
+the record cannot say whether the printer had shown it. Across such a restart the limits
+of 3 minutes to be collected and 15 minutes to the start gate run on, from the times in
+the delivery job's record, and the day of staleness starts again; that is the
+recommendation of an item still open to the owner
 ([A delivery job's deadlines across a restart](#a-delivery-jobs-deadlines-across-a-restart)).
 
 That restart is the reason for the delivery job's record
@@ -760,20 +780,25 @@ the relay does not answer: its syncs for as long as it takes, the start gate and
 of the sliced file for up to ten minutes. An installed daemon may be much older than the
 relay, so a change to the relay may add to what it sends a daemon and may never remove or
 change what an installed daemon relies on. How an installed daemon is brought to a new
-version is undecided ([Daemon versions](#daemon-versions)).
+version is still open to the owner; what is built is that each daemon's version is
+written in the log and shown in the printer details ([Daemon versions](#daemon-versions)).
 
-Built, and tested with the daemon's real code:
-the front server is stopped and started again before each of the forty-odd requests the
-daemon makes during one delivery job, from the moment it is sent, through the wait for the
-printer, the fetch, the upload and the start, to the end of the print; and again with the
-stopping front server answering one more request before its replacement takes over; and
-with a replacement that answers nothing for a minute and a half. Each time the print is
-started once and runs to its end, the delivery job ends as done with every moment in its
-record, and a page that was following it is told to reconnect and follows it again to its
-end. The same deploys are run again with a daemon that reads the relay's answers as the
-daemon made for the previous version does, ignoring everything phase 5 added to them,
-with the same result; that daemon also goes on working through a replacement of the
-relay's secret key for as long as the previous key is kept. The faults on the link between
+Built, and tested in two ways. In printer delivery's own tests, with the daemon's real
+code, a restart of the front server is played by stopping the relay and making a new one
+on the same records, as a restart of the front server does: that is done before each of
+the forty-odd requests the daemon makes during one delivery job, from the moment it is
+sent, through the wait for the printer, the fetch, the upload and the start, to the end of
+the print; and again with the stopping relay answering one more request before its
+replacement takes over; and with a replacement that answers nothing for a minute and a
+half. Each time the print is started once and runs to its end, the delivery job ends as
+done with every moment in its record, and a page that was following it is told to
+reconnect and follows it again to its end. The same deploys are run again with a daemon
+that reads the relay's answers as the first daemons built did, ignoring every field
+added since, with the same result; that daemon also goes on working through a replacement
+of the relay's secret key for as long as the previous key is kept. In the joined suite, on
+one machine against the simulated printer, the real front server is stopped and started
+again while a print waits for its daemon, while it prints and after it has ended, and the
+print goes on each time. The faults on the link between
 the daemon and the relay (a timeout, a reset, a proxy's page, a duplicate, a broken
 download and the rest) are run through the same relay, with deploys among them.
 
@@ -795,9 +820,9 @@ can hear.
   group is refused.
 - It is offered only for a delivery job past the start gate whose progress report is
   stale.
-- The delivery job ends as failed with one honest sentence: contact was lost after the
-  print was handed over to be started; the print may be running, finished or never
-  started; check the printer.
+- The delivery job ends as **stopped following**, never as failed, with one honest
+  sentence: contact was lost after the print was handed over to be started; the print may
+  be running, finished or never started; check the printer.
 - It frees the printer for the next send, once the daemon is back and the printer is
   free.
 - It is refused while the printer still reports the print (only the printer can stop it),
@@ -808,16 +833,18 @@ can hear.
   still waits, cancellable, until the evidence settles the earlier start.
 - The relay does the same by itself after a day (24 hours) of unbroken staleness past
   the gate, so that no delivery job lives for ever. This is the one place where time
-  ends a delivery job, and its sentence says that the outcome is unknown, never that the
-  print failed. Any fresh progress report in between starts the day again.
+  ends a delivery job: it ends as **given up**, and its sentence says that the outcome is
+  unknown, never that the print failed. Any fresh progress report in between starts the
+  day again.
 
 So when the sender is away, a stale print holds the printer for the whole group until
 the daemon reports again or the relay gives the print up after its day without word.
 That is the price of letting nobody but the sender declare a print lost.
 
-A delivery job that ends in either of these two ways ends as failed, and nothing in its
-ending tells it from a fault at the printer. Whether the relay should report such an
-ending apart, so that the wizard never shows it as a failed print, is undecided
+The relay reports these two endings apart from a failure at the printer, so that the
+printer-status icon and the printer details say that how the print ended is not known and
+never that it failed. That is the recommendation of an item the wizard's guide holds open
+to the owner
 ([What the wizard's guide asks of printer delivery](#what-the-wizards-guide-asks-of-printer-delivery)).
 
 Built, with the stale limit of 40 seconds and the check of the sender: any other user of
@@ -827,16 +854,13 @@ the group is told, as for a print they never sent, that there is no such deliver
 
 ### Records in a store the front server supplies
 
-**Built, not yet run by the front server.** The relay exists as the object the front
-server is to run inside its own process, with everything below written to and read back
-from the store it is given, and with an answer for each of the page's printer requests in
-the very shape the page's contract gives. It is tested on a store in memory and on a
-folder, never yet inside the front server, which joins it in a later piece of phase 5.
-Trying printer delivery by hand on one machine, the together run and the suite against
-the simulated printer run it behind a stand-in for the front server that signs every
-request in as one user and keeps its records in a folder. It is the one relay: an earlier
-one that kept everything in the memory of one process, and lost every delivery job at a
-restart, is gone.
+**Built.** The relay is an object the front server runs inside its own process, with
+everything below written to and read back from the store it is given, and with an answer
+for each of the page's printer requests in the very shape the page's contract gives.
+Printer delivery's own tests run it on a store in memory and on a folder, and behind the
+stand-in caller, which keeps its records in a folder; the front server runs it on its
+state bucket, which on one machine is a folder, and the joined suite runs that front
+server against the simulated printer.
 
 The relay does not choose where its records live. Its caller hands it a store: hosted,
 the state bucket (an object store at Cloudflare R2, which the front server alone can
@@ -857,11 +881,10 @@ and can be tested with a store that is a plain folder or a fake.
   server is read by the next.
 
 The record is written only when one of these changes, a handful of writes for each
-delivery job. Whether it also holds the times at which the delivery job was sent and
-collected, so that its deadlines run on across a restart, is undecided
-([A delivery job's deadlines across a restart](#a-delivery-jobs-deadlines-across-a-restart));
-what is built meanwhile is that recommendation: it holds them, and the three minutes to be
-collected and the fifteen to the start count from them across a restart.
+delivery job. It also holds the times at which the delivery job was sent and collected,
+and the three minutes to be collected and the fifteen to the start count from them across
+a restart; that is the recommendation of an item still open to the owner
+([A delivery job's deadlines across a restart](#a-delivery-jobs-deadlines-across-a-restart)).
 
 Each moment is written before the request that brought it is answered. The yes of the
 start gate and a cancel are written before anything else happens, so that a store that
@@ -905,8 +928,9 @@ the relay gives each:
   relay's answer about the printer names the sender of the print going on and of the
   last print, and says which is the asking user's own.
 - **What it is.** The same places say what is printing in words, from the plate's
-  one-line description, which the front server hands the relay with the send. Who writes
-  the description is undecided
+  one-line description, which the front server writes from the plate configuration and
+  hands the relay with the send. That the front server writes it is the recommendation of
+  an item the wizard's guide holds open to the owner
   ([What the wizard's guide asks of printer delivery](#what-the-wizards-guide-asks-of-printer-delivery)).
 - **How the last print ended, and when**, and for a failed print at which layer it
   stopped: the relay's answer about the printer carries the last print of the group that
@@ -964,11 +988,10 @@ still reads offline (the relay's memory knows the last sync), the failure goes t
 and the next round writes it again; after a restart before it was written, the printer
 is shown as silent "for at least" the time since the restart.
 
-One thing about the rule is undecided: whether the relay clears the recorded time when
-the daemon syncs again, so that the record never holds the time of an outage that is
-over ([Clearing the recorded time of silence](#clearing-the-recorded-time-of-silence)).
-What is built meanwhile is that recommendation: the daemon's next sync clears it, and a
-clearing the bucket refuses is tried again at each following sync.
+The daemon's next sync clears the recorded time, so that the record never holds the time
+of an outage that is over, and a clearing the bucket refuses is tried again at each
+following sync. That is the recommendation of an item still open to the owner
+([Clearing the recorded time of silence](#clearing-the-recorded-time-of-silence)).
 
 ### The sliced file
 
@@ -996,9 +1019,9 @@ just under two hours before its send is still fetched after the daemon waited fo
 printer. A fetch cut off part-way is fetched again from the start and the print goes on;
 a sliced file gone when the daemon fetches it ends the delivery job unstarted, saying the
 download failed. The daemon fetches the file from an unguessable address, which is its
-whole authority for the fetch; whether phase 5 keeps that is undecided, and what is built
-meanwhile is that recommendation
-([How the daemon's fetch of the sliced file is authorised in phase 5](#how-the-daemons-fetch-of-the-sliced-file-is-authorised-in-phase-5)).
+whole authority for the fetch; that is the recommendation of an item still open to the
+owner
+([How the daemon's fetch of the sliced file is authorised](#how-the-daemons-fetch-of-the-sliced-file-is-authorised)).
 
 Built: the daemon checks the fetched file against the length and checksum sent
 with the delivery job, and fetches again from the start a file whose fetch was cut off or
@@ -1013,7 +1036,8 @@ name can never be mistaken for one that already carries such an id.
 
 A file that was printed stays on the printer; nothing removes it. The daemon removes a
 file from the printer only when the upload failed or the print was not started. Whether
-it should also remove a printed file is undecided
+it should also remove a printed file is still open to the owner, and waits for what the
+session at the H2S shows of the printer's storage
 ([Printed files left on the printer](#printed-files-left-on-the-printer)).
 
 ## How well it must do it
@@ -1032,7 +1056,7 @@ printer is a considered guess until the session at the H2S.
 | Online within 2 minutes (built) | When the icon says Offline and Send is disabled | Two missed rounds of an idle daemon | A fake-clock test |
 | Stale after more than 40 seconds (built) | How long a daemon that died mid-print goes unnoticed | Four missed syncs | A fake-clock test |
 | A pairing code offered every 30 seconds (built) | How long after a code is typed the daemon has its token, and how soon after a restart of the front server a code can be typed | A proposal | A fake-clock test |
-| About fifty idle daemons (phase 5) | How many printers one front server serves | One thread for each held wait, of 100 | Not measured; the front server's memory with fifty held syncs is still to be measured |
+| About fifty idle daemons (the design) | How many printers one front server serves | One thread for each held wait, of 100 | On one machine, the front server's test of fifty idle daemons' held syncs beside forty progress streams, on 107 threads; the hosted front server's memory with fifty held syncs is still to be measured |
 | A comment line on a quiet progress stream every 15 seconds (built) | Keeps a page's connection open through Cloudflare and Railway | Their limits on a request without data | A test |
 | Retry waits from 5 to 60 seconds, each shortened by up to a quarter at random (built) | How hard daemons press a relay that is down, and that they do not return together | A proposal | Tests with a fixed random source |
 
@@ -1146,12 +1170,17 @@ its new token in the answer to its next sync after the replacement, saves it to 
 settings file and uses it from then on; a daemon that cannot save it keeps the old one and
 is handed the new one again at its next sync, so it never runs on a token it would not
 have after a restart. The printer's record moves to the new key only once the daemon uses
-its new token, so the list of daemons still to be given one names exactly those that have
-not saved it, and the previous key can be removed as soon as that list is empty. Every use
-of the previous key writes a line in the log. After an emergency replacement each daemon
-says on its screen that it must be paired again: unpair the printer in PenguinSlicer, then
-type the new code the daemon shows. The command that prints the list is the front
-server's, built on the relay's answer.
+its new token, so the relay's list of daemons still to be given one names exactly those
+that have not saved it, and the previous key could be removed as soon as that list is
+empty. Every use of the previous key writes a line in the log. After an emergency
+replacement each daemon says on its screen that it must be paired again: unpair the
+printer in PenguinSlicer, then type the new code the daemon shows.
+
+**Not built:** a command that prints that list. The relay gives the list to its caller,
+but nothing of the front server's prints it, so until such a command exists the owner
+cannot see the list, and the previous key is removed a week after the replacement, with
+the log's lines for each use of the previous key as the only sign of which daemons still
+use it. Whether the command is wanted, and in which phase, is the owner's to say.
 
 ### Who may send, and the accepted risk
 
@@ -1184,9 +1213,9 @@ Other risks accepted:
   code.
 - **A copy of the daemon's settings file is the daemon**, as far as the relay can tell.
   The start gate still lets only one of the two start a given file.
-- **The stand-in caller signs everyone in.** The stand-in caller used to try the chain
-  on one machine listens only on that machine, over plain HTTP, and treats every request
-  as signed in. It must never be given a network address: anyone who reached it could
+- **The stand-in caller signs everyone in.** The stand-in caller, with which printer
+  delivery is tried alone on one machine, listens only on that machine, over plain HTTP,
+  and treats every request as signed in. It must never be given a network address: anyone who reached it could
   start a print.
 
 ### Limits on the rate of requests
@@ -1197,13 +1226,15 @@ or two daemons, cannot use up each other's allowance. Wrong pairing codes are co
 each signed-in user. The offer of a pairing code, which has neither a user nor a daemon
 behind it, is limited to sixty a minute for the whole relay, which at one offer from
 each unpaired daemon every thirty seconds is room for thirty unpaired daemons offering
-at once. Offers are also counted for the address Cloudflare reports they came from, so
-that one stranger cannot use up everyone's offers. The front server's own limits, such
+at once. Offers are also counted for the address they came from, so that one stranger
+cannot use up everyone's offers. As built, that address is the one the connection comes
+from; once the front server is hosted behind Cloudflare, it is to be the address
+Cloudflare reports, which is the front server's to work out in phase 3. The front server's own limits, such
 as the progress streams one user may hold, are in
 [its guide](../front/README.md).
 
 Built, with the recommended figures (below,
-[The rate limits of phase 5](#the-rate-limits-of-phase-5)), each a setting: for each user,
+[The rate limits](#the-rate-limits)), each a setting: for each user,
 120 requests a minute about the printer, 120 about their own print, 10 sends, cancels,
 stop-followings and unpairings, and 10 wrong pairing codes; for each daemon, 120 syncs and
 60 other requests a minute; for the offers of a pairing code, 10 a minute from one address
@@ -1253,8 +1284,11 @@ on purpose so that an administrator can type it. No line of either half, and no 
 a user or an administrator reads, says "student", "mentor" or "team"; a test reads every
 sentence of printer delivery's code, and every line a daemon prints in any test, for them.
 
-**Daemon telemetry** is the other half, built in phase 5 on both halves and tested against
-stand-ins for the printer library and the front server only.
+**Daemon telemetry** is the other half, built on both halves. It is tested against
+stand-ins for the printer library and the front server, and in the joined suite the real
+daemon, on one machine with the simulated printer, sends its reports through the real
+front server into the log folder; no daemon on another machine, and none beside a real
+printer, has sent one yet.
 
 ### Daemon telemetry
 
@@ -1442,10 +1476,13 @@ fail on a loaded machine for no fault of the code.
 Code that runs on its own threads is tested on a fake clock made for threads. A thread
 that waits on it waits until the test moves the clock past its deadline, or until the
 event it waits on happens, so "the daemon is waiting for the printer, then it is told to
-stop" is an order the test writes down, and the test checks that no time passed. The run
-that joins the relay and the daemon keeps its real threads, and its clock moves only when
-every one of them is waiting on it, jumping to the next moment one of them is due; a
-thread busy talking over the network holds time still.
+stop" is an order the test writes down, and the test checks that no time passed. The
+**together run** is printer delivery's own run of the whole of it in one program: the
+relay behind the stand-in caller, whose small web server listens on the machine's own
+address only (below, the loopback server), the daemon and a stand-in printer. It keeps
+its real threads, and its clock moves only when every one of them is waiting on it,
+jumping to the next moment one of them is due; a thread busy talking over the network
+holds time still.
 
 Between the daemon and the simulated printer, every status document is sent when the test
 says, and the test waits for it to arrive. After the connection drops, the printer
@@ -1484,8 +1521,8 @@ test that waited with one on an event that nothing ever sends would be waiting a
 of seconds, and the check would not catch it: that rule is kept by review, not by the
 check.
 
-Everything phase 5 added (the held wait, the rhythms, the records, the restarts of the
-front server, the key replacement) is built on these fakes, so that "a send arrives
+The held wait, the rhythms, the records, the restarts of the front server and the key
+replacement are all built on these fakes, so that "a send arrives
 during a held wait" or "the front server restarts between the gate's yes and the daemon's
 report" is a sequence a test writes down, not a race it hopes to win.
 
@@ -1500,9 +1537,10 @@ and from Bambu's published tables: every sequence of status documents, the meani
 every error code, and every timing.
 
 The session at the H2S settles it, by recording what the printer really sends. Part of
-it, a print started by the daemon, needs a relay that the daemon can reach from another
-machine, and so the hosted front server of phase 5. Each thing to be learned is listed
-with what depends on it:
+it, a print started by the daemon, needs a relay that the daemon's computer can reach:
+the hosted front server (the plan's phase 3), or a front server started by hand on
+another computer of the same network. No daemon has yet reached a relay on another
+computer. Each thing to be learned is listed with what depends on it:
 
 - **The first status documents after a start command**, one by one: how long the H2S
   takes to show a print, for a small file and a large one, and whether the previous
@@ -1524,8 +1562,8 @@ with what depends on it:
 - **Whether the upload and the removal of a file behave as the daemon assumes**, since
   an upload is judged by what the printer lists afterwards: the format of the printer's
   file listing, and the version of the secure connection the upload goes over, either of
-  which can stop delivery outright. The daemon now reports that version for every upload,
-  so the session's log holds it, and every printer's log after it.
+  which can stop delivery outright. The daemon reports that version for every upload, so
+  the session's log holds it, and every printer's log after it.
 - **What the printer and the daemon do when the network is cut** between the upload and
   the start, and when the printer is switched off during a print and on again: whether
   the rules of [How a start is decided](#how-a-start-is-decided-so-that-a-print-is-never-started-twice)
@@ -1551,12 +1589,10 @@ it from the pairing to a finished print; the upstream check and the command that
 new version of the printer library; every test on fake clocks and fakes that put the
 network's events in order, the faults on the link between the halves and their random
 sequences among them, and the check that no test waits on the wall clock
-([No test waits on the wall clock](#no-test-waits-on-the-wall-clock)). There is one relay;
-an earlier one, with a lasting pairing code and everything in memory, is gone with its
-tests, which now run against the relay described here.
+([No test waits on the wall clock](#no-test-waits-on-the-wall-clock)).
 
-**Built in phase 5, not yet run by the front server.** The relay as the object the front
-server runs, with its records in the store the front server gives it
+**Built, and run inside the front server.** The relay as the object the front server
+runs in its own process, with its records in the store the front server gives it
 ([Records in a store the front server supplies](#records-in-a-store-the-front-server-supplies)),
 and an answer for each of the page's printer requests in the page's contract's shapes.
 With it, on both halves: pairing with a code typed once into the printer details, the
@@ -1567,7 +1603,7 @@ changes nothing on a paired daemon unless asked to start afresh; unpairing, refu
 a print is followed, and the daemon refused after it, saying so on its screen and sending
 nothing more; a daemon off for any time reconnecting with its saved token; the held wait
 and the three rhythms, with the random wait after a deploy
-([The rhythms in phase 5](#the-rhythms-in-phase-5)); a print gone quiet after 40 seconds;
+([The rhythms](#the-rhythms)); a print gone quiet after 40 seconds;
 and how long a printer has been silent, written once into its record when the daemon goes
 offline and cleared at its next sync
 ([How long a printer has been silent](#how-long-a-printer-has-been-silent)). And the
@@ -1592,19 +1628,30 @@ written in the log as the daemon's ([Daemon telemetry](#daemon-telemetry)); and 
 sentence, name and line of printer delivery said without the old words for users, the
 computer next to the printer named "the computer beside the printer" in what a user reads.
 
-**Not built, all phase 5.** Of the wizard, the Send step exists from phase 2 with the
-download as its one button; everything of the printer on it waits for this list.
+**Joined, on one machine against the simulated printer.** The front server's command runs
+the relay; the joined suite starts the real front server, the real slice service, the
+real daemon and the simulated printer, each by its own command, and drives them over HTTP
+and with the real wizard in a browser: pairing from the code the daemon shows, a plate
+sliced, sent and followed to a finished print, the refusals, cancels in time and too late,
+a print gone quiet and stopped following, unpairing, a daemon switched off and on again,
+the daemon's reports about itself in the log, restarts of the front server during a
+delivery job, and a replacement of the relay's secret key. On the wizard's side, the
+printer-status icon, pairing in the printer details, Send, the print card and the
+last-print note are built and walked over that chain ([the wizard's guide](../wizard/README.md)).
 
-- The front server running the relay, which is the front server's own later piece. Until
-  it does, the held wait has never been held through Cloudflare and Railway, and nobody
-  has measured the front server's memory with fifty held syncs.
-- The front server's command that lists the daemons still to be given a new token after a
-  replacement of the relay's secret key; the relay's answer it prints is built.
+**Not built.**
+
+- A command that prints the daemons still to be given a new token after a replacement of
+  the relay's secret key; the relay's list it would print is built
+  ([Replacing the relay's secret key](#replacing-the-relays-secret-key)).
 - The session at the H2S, and recordings in place of invented scenarios.
 
 **Never done.** Run against the real printer by this code. Run on Windows. Reached by a
-daemon on another machine. A report of daemon telemetry sent by a real daemon, or about a
-real printer's connection: its tests play the printer library's side on a stand-in.
+daemon on another computer, and so held through Cloudflare and Railway: nothing is hosted
+yet, and the hosted front server's memory with fifty held syncs is unmeasured. A report of
+daemon telemetry sent from another computer, or about a real printer's connection: the
+joined suite's daemon sends its reports from the same machine, about the simulated
+printer.
 
 **Not handled, by design.** Stopping or pausing a running print. More than one printer
 for a group. A queue of prints. Checking the printer's certificate. Starting the daemon
@@ -1616,11 +1663,11 @@ Each item says what is to be decided or learned, why it matters, the options wit
 each costs a user, and a recommendation; an item that waits for a measurement says what
 decision depends on the result. How a measurement is made and how a thing is built are
 in [README-details.md](README-details.md). The first group is undecided in the design;
-the second waits for a measurement. Until the owner rules on an item, phase 5 builds its
-recommendation, and where the recommendation is a name or a shape that passes between
-components, the contracts fix it
-([the printer's requests](../contracts/wizard-front-server.md#the-printer-from-phase-5));
-a ruling against a recommendation changes the contract with it.
+the second waits for a measurement. What is built for each item is its recommendation, but
+where an item says otherwise; the owner may overrule any of them. Where a recommendation
+is a name or a shape that passes between components, the contracts fix it
+([the printer's requests](../contracts/wizard-front-server.md#the-printer-from-phase-5)),
+and a ruling against it changes the contract with it.
 
 ### Undecided in the design
 
@@ -1644,12 +1691,13 @@ heard from for 3 weeks" of a daemon heard a minute before the restart.
 
 Recommendation: clear on the daemon's return, and try a failed clearing again on the
 following syncs. The writes are few and tiny, and the sentence a user reads is then
-right in every case but a restart inside the seconds of a failing write.
+right in every case but a restart inside the seconds of a failing write. What is built is
+that recommendation.
 
 #### Unpairing while a delivery job has not ended
 
 Unpairing is off in the wizard while a delivery job of the group has not ended
-([Pairing in phase 5](#pairing-in-phase-5)). To be decided: whether the relay itself
+([Pairing](#pairing)). To be decided: whether the relay itself
 refuses an unpairing then, and if it does not, what becomes of the delivery job. It
 matters because a second page or an old page can ask for what the wizard withholds.
 
@@ -1667,7 +1715,7 @@ matters because a second page or an old page can ask for what the wizard withhol
 
 Recommendation: the first. It matches what the wizard shows, keeps every started print
 followed to an end, and Stop following already exists for the print nobody can hear.
-What is built meanwhile is that recommendation: the relay refuses, naming the printer.
+What is built is that recommendation: the relay refuses, naming the printer.
 
 #### Pairing again: three cases
 
@@ -1706,6 +1754,11 @@ anyone meaning to.
    words for the daemon ("the PenguinSlicer program on the computer beside the
    printer").
 
+What is built is the recommendation of each case: the relay refuses a second code with
+that sentence; pair says the daemon is already paired and changes nothing unless asked to
+start afresh, which keeps the daemon id; and a record whose token is not collected within
+the fifteen minutes is removed.
+
 #### Printed files left on the printer
 
 To be decided: whether the daemon removes a printed file from the printer. As built it
@@ -1731,6 +1784,10 @@ Recommendation: remove the file when the print ends, and before each upload remo
 of the daemon's own files left by a print whose end was not seen; decide after the
 session at the H2S has shown what a removal does there. Whatever is chosen, a failed
 upload to a full printer should say that the printer's storage may be full.
+
+What is built is the first option, leave them, since the choice waits for the session at
+the H2S: no printed file is removed, and a failed upload does not yet say that the
+printer's storage may be full.
 
 #### Daemon versions
 
@@ -1758,21 +1815,19 @@ to be rewritten later as a single executable, which changes how it is installed.
 - **The daemon updates itself.** No person involved; it means a program on a stranger's
   computer that fetches and runs new code, which is a security design of its own.
 
-Recommendation: record and show the version in phase 5, keep the refusal as a rule that
-is built but set to refuse nothing, and leave self-updating to the design of the single
+Recommendation: record and show the version, keep the refusal as a rule that is built
+but set to refuse nothing, and leave self-updating to the design of the single
 executable.
 
-What is built meanwhile is that recommendation: the relay writes each daemon's version on
-the lines of its requests and gives it, with whether it is older than the current one
-(1.1.0), in the printer details. The refusal is a setting, empty, which refuses no daemon;
-set to a version, it refuses every request of a daemon below it but the fetch of a file
-already sent to it (that address is its own authority, and a daemon refused at its next
-request is sent nothing more), and a daemon of phase 5
-says on its screen to install the new version and keeps trying, so that it goes on the
-moment the setting is lowered or the new version is installed; the daemon made before
-phase 5 (1.0.0) reads the refusal as a plain failure and keeps trying the same way. The
-daemon built in phase 5 is itself version 1.1.0, the current one, so the relay tells it
-apart from the one before. A daemon whose version cannot be read is never refused.
+What is built is that recommendation: the relay writes each daemon's version on the lines
+of its requests and gives it, with whether it is older than the current one (1.1.0), in
+the printer details. The refusal is a setting, empty, which refuses no daemon; set to a
+version, it refuses every request of a daemon below it but the fetch of a file already
+sent to it (that address is its own authority, and a daemon refused at its next request is
+sent nothing more), and a daemon of version 1.1.0 says on its screen to install the new
+version and keeps trying, so that it goes on the moment the setting is lowered or the new
+version is installed; a daemon of version 1.0.0 reads the refusal as a plain failure and
+keeps trying the same way. A daemon whose version cannot be read is never refused.
 
 #### Which printers are supported
 
@@ -1788,9 +1843,14 @@ only the H2S is supported and have the pair command warn when it meets another m
 printer and treat what goes wrong as findings. A user of an unsupported printer would
 see sends refused because its state is not understood, or prints reported wrongly.
 Recommendation: support the H2S only until the session at the H2S is done, and have the
-pair command say so, without refusing, for any other model.
+pair command say so, without refusing, for any other model. What is built is that
+recommendation. The pair command learns the model only from the printer's announcement on
+the network, so it cannot warn about a printer whose address was typed: the administrator
+types the address when no printer was heard announcing itself (the usual case on networks
+that block that announcement), when the printer is not on the list of those heard, and
+always with the simulated printer.
 
-#### The rate limits of phase 5
+#### The rate limits
 
 The design says for whom requests are counted
 ([Limits on the rate of requests](#limits-on-the-rate-of-requests)) and gives one
@@ -1814,7 +1874,7 @@ what a status request costs. The front server stores the sliced file afresh only
 that is not a repeat, so a page that resends without pause writes nothing to the state
 bucket and is stopped at 120 a minute.
 
-What is built meanwhile is that recommendation, each figure a setting
+What is built is that recommendation, each figure a setting
 ([Limits on the rate of requests](#limits-on-the-rate-of-requests)).
 
 #### A send repeated while its delivery job is live
@@ -1835,9 +1895,9 @@ show an error for a send that worked.
 Recommendation: answer the repeat with the delivery job already under way.
 [The wizard's guide](../wizard/README.md#what-the-wizard-asks-of-the-front-server)
 relies on it, since it requires that every request can safely be sent twice. What is
-built meanwhile is that recommendation.
+built is that recommendation.
 
-#### How the daemon's fetch of the sliced file is authorised in phase 5
+#### How the daemon's fetch of the sliced file is authorised
 
 The daemon fetches the file from an unguessable address that is its whole authority,
 with no token, and fetches are counted for each network address. To be decided: whether,
@@ -1851,7 +1911,7 @@ hands out a group's sliced file.
   one group's sliced file and nothing else.
 
 Recommendation: keep the unguessable address and the count for each network address.
-What is built meanwhile is that recommendation.
+What is built is that recommendation.
 
 #### A delivery job's deadlines across a restart
 
@@ -1873,7 +1933,7 @@ any of them is ordinary.
 
 Recommendation: the 3 and the 15 minutes run on, from the two times in the record; the
 day starts again at a restart, which can only lengthen a limit whose purpose is that no
-delivery job lives for ever.
+delivery job lives for ever. What is built is that recommendation.
 
 #### What the wizard's guide asks of printer delivery
 
@@ -1881,17 +1941,20 @@ Two items are owned by the wizard's guide, with their options there. Each would 
 printer delivery, so each is noted here with the same recommendation.
 
 - **A print that is no longer followed.** After Stop following, or after the relay gives
-  a delivery job up after a day, the delivery job ends as failed
+  a delivery job up after a day, nobody knows how the print ended
   ([Stop following](#stop-following)). To be decided: what the printer-status icon and
   the printer details then show. Recommended in the wizard's guide: the relay reports
   that ending apart from a failure at the printer, so that the wizard can say that how
   the print ended is not known and never that it failed
   ([After a print is no longer followed](../wizard/README.md#after-a-print-is-no-longer-followed)).
+  What is built is that recommendation: the delivery job ends as stopped following or
+  given up, and the wizard says that how the print ended is not known.
 - **Who writes the one-line description of a plate.** Recommended in the wizard's
   guide: the front server writes it from the plate configuration and hands it to the
   relay with the send, so that no panel shows text a page made up; the relay only keeps
   it in the delivery job's record
   ([Who writes the one-line description of a plate](../wizard/README.md#who-writes-the-one-line-description-of-a-plate)).
+  What is built is that recommendation.
 
 ### Waiting for a measurement
 
@@ -1935,7 +1998,7 @@ progress report every second or two instead, which the relay already answers. A 
 would see the same progress, a second or two later. The decision that depends on it is
 in the limits on the rate of requests: a page asking every second uses 60 of the
 recommended 120 status requests a minute for each user, and two pages of one user use
-all of it ([The rate limits of phase 5](#the-rate-limits-of-phase-5)). Recommendation:
+all of it ([The rate limits](#the-rate-limits)). Recommendation:
 if asking proves to be needed, count those requests apart from the status requests.
 
 #### Every timing that concerns the printer
@@ -1951,7 +2014,7 @@ longer after anything uncertain.
 
 #### Whether Cloudflare challenges a daemon
 
-To be learned, as soon as the hosted front server of phase 5 runs the relay and before
+To be learned, as soon as the front server is hosted (the plan's phase 3) and before
 the session at the H2S: whether Cloudflare's protection against automated clients ever
 answers a daemon with a challenge page meant for a browser. The daemon already
 recognises such a page and says so in its log. Why it matters: a challenged daemon
@@ -1974,7 +2037,7 @@ change for it.
 Two things were never measured. The first is the front server's memory with fifty held
 syncs, on which the figure of about fifty idle daemons depends; it is the front
 server's item ([The front server's memory](../front/README.md#the-front-servers-memory)),
-to be learned on the hosted front server of phase 5 before that figure is relied on. The
+to be learned on the hosted front server before that figure is relied on. The
 second is how long the fetch and the upload of a sliced file take on a real link and a
 real H2S, for a file of the usual 14 MB and for one of the largest allowed, 50 MB. It
 matters because it is how long a user watches "Sending", and it decides whether three
