@@ -381,7 +381,10 @@ up to date with `main` and two after:
 | `make coverage` | 1,860 passed; 90 % of statements and branches in all, 96 % of the daemon's telemetry module and 99 % of the relay's | 26.7 s |
 
 The fast suite was 1,697 tests when the batch began, 1,853 after the first review; the
-second review's fixes add seven.
+second review's fixes add seven. The third review's fixes add four: after them the fast
+suite, in random order, passed 1,864 with 344 subtests in 13.4 s and 13.7 s, and again in
+13.7 s with the branch up to date with `main`; the other targets were not run again, the
+change touching only the body's measure and the relay's order of cutting.
 
 ## Not done
 
