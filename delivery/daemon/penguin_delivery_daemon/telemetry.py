@@ -339,8 +339,13 @@ class Telemetry:
         self._sending = threading.Lock()
         self._queue = deque()
         self._n = 0
-        #: why -> [count, since]: reports dropped and not yet said.
+        #: why -> [count, since, first]: reports dropped and not yet said; `first` is the
+        #: `n` of the first of them, which the report saying so takes unless the relay may
+        #: have taken that `n` already.
         self._dropped = {}
+        #: The highest `n` the relay may have taken: the `accepted_through` of an answered
+        #: request, the last `n` of one in flight or unanswered; 0 before the first.
+        self._in_flight_through = 0
         self._next_at = None            # None: at once (the first report after a start)
         self._backoff = BACKOFF_START
         #: A token the relay refused (401 or 403): never sent with a report again.
@@ -388,26 +393,36 @@ class Telemetry:
                 value = round(value, 3)
             kept[name] = value
         with self._lock:
-            self._n += 1
-            report = {'n': self._n, 'at': stamp(self.wall()), 'event': event, 'level': level,
+            slot = fields.get('_n')
+            if slot is None:
+                self._n += 1
+                slot = self._n
+            report = {'n': slot, 'at': stamp(self.wall()), 'event': event, 'level': level,
                       'fields': kept}
             fitted = fit(report)
             if fitted is None:
-                self._count_dropped('too_large', 1)
+                self._count_dropped('too_large', 1, slot)
                 return
             self._keep(fitted)
 
     def _keep(self, report):
-        """One report into the memory; past QUEUE_REPORTS the oldest goes, counted."""
-        self._queue.append(report)
+        """One report into the memory, in order of `n`; past QUEUE_REPORTS the oldest goes,
+        counted, but never a report that says what was dropped."""
+        if self._queue and self._queue[-1]['n'] > report['n']:
+            ordered = sorted([*self._queue, report], key=lambda r: r['n'])
+            self._queue.clear()
+            self._queue.extend(ordered)
+        else:
+            self._queue.append(report)
         while len(self._queue) > QUEUE_REPORTS:
-            self._queue.popleft()
-            self._count_dropped('memory_full', 1)
+            oldest = next(r for r in self._queue if r['event'] != 'reports_dropped')
+            self._queue.remove(oldest)
+            self._count_dropped('memory_full', 1, oldest['n'])
 
-    def _count_dropped(self, why, count):
-        """Count `count` reports dropped for `why`; `since` is the time of the first drop
-        not yet said, by the daemon's wall clock."""
-        entry = self._dropped.setdefault(why, [0, stamp(self.wall())])
+    def _count_dropped(self, why, count, first):
+        """Count `count` reports dropped for `why`, the first of them numbered `first`;
+        `since` is the time of the first drop not yet said, by the daemon's wall clock."""
+        entry = self._dropped.setdefault(why, [0, stamp(self.wall()), first])
         entry[0] += count
 
     def note_error(self, doing, error, *, delivery=None):
@@ -448,11 +463,18 @@ class Telemetry:
         return self.send_due()
 
     def _say_dropped(self):
-        """The reports dropped since the last request, said in a report of their own."""
+        """The reports dropped since the last request, said in a report of their own for
+        each reason. The report takes the `n` of the first report it counts, free since that
+        one was dropped and never taken by the relay, so it stands where that report stood:
+        at the head of the next request for a full memory or a refused request. When the
+        relay may have taken that `n` (the report was in a request in flight), it takes the
+        next `n`, in its turn."""
         with self._lock:
             dropped, self._dropped = self._dropped, {}
-        for why, (count, since) in sorted(dropped.items()):
-            self.note('reports_dropped', count=count, why=why, since=since)
+            taken = self._in_flight_through
+        for why, (count, since, slot) in sorted(dropped.items()):
+            self.note('reports_dropped', count=count, why=why, since=since,
+                      _n=slot if slot > taken else None)
 
     def _body(self):
         """The next request's body, measured as the relay client sends it: its head and as
@@ -485,6 +507,9 @@ class Telemetry:
         token = self._token()
         self.requests += 1
         now = self.clock()
+        with self._lock:
+            before = self._in_flight_through
+            self._in_flight_through = max(before, body['reports'][-1]['n'])
         try:
             outcome, value = self.relay.telemetry(body, token=token)
         except Exception as error:          # noqa: BLE001  (any failure: keep and wait)
@@ -501,6 +526,11 @@ class Telemetry:
         self.last_answer = (outcome, value)
         if self.watch is not None:
             self.watch.answered()
+        if outcome in ('accepted', 'rate_limited'):
+            # Answered: the relay took through `accepted_through`, or nothing (a 429).
+            taken = value if outcome == 'accepted' and isinstance(value, int) else before
+            with self._lock:
+                self._in_flight_through = max(before, taken)
         if outcome == 'accepted':
             self._forget_through(value)
             self._backoff = BACKOFF_START
@@ -513,7 +543,9 @@ class Telemetry:
             sent = body['reports']
             self._forget_through(sent[-1]['n'])
             with self._lock:
-                self._count_dropped('refused', len(sent))
+                # A refused request was taken in no part: its numbers are free again.
+                self._in_flight_through = before
+                self._count_dropped('refused', len(sent), sent[0]['n'])
             self._next_at = now + EVERY_S
         elif outcome == 'rate_limited':
             self._next_at = now + max(EVERY_S, min(float(value or 60.0), MAX_RETRY_AFTER))

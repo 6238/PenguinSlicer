@@ -196,3 +196,25 @@ def test_one_daemons_story_end_to_end_read_from_the_log_alone(tmp_path):
     expected = [dict(r, fields={k: (delivery if v == '<delivery>' else v)
                                 for k, v in r['fields'].items()}) for r in expected]
     assert sent == expected
+
+
+def test_a_full_memorys_drop_is_the_first_line_the_relay_writes_of_the_next_request(tmp_path):
+    """The real relay, without a token: a daemon whose memory of 500 overflowed says so in a
+    `reports_dropped` that takes the dropped report's `n`, so it is the first line the
+    relay writes of that request, and is not skipped as a repeat."""
+    bench = Bench()
+    config = cfg.DaemonConfig(backend_url=BASE, daemon_id=DAEMON)
+    client = RelayClient(BASE, token=None, session=InProcessSession(bench.relay.daemon_app))
+    mono = daemon_fakes.FakeClock()
+    telemetry = tm.Telemetry(client, config, version='1.1.0', clock=mono, wall=bench.clock.now,
+                             rand=lambda: 0.0, boot='b71c0e2a',
+                             platform={'os': 'Linux', 'os_version': '6.8.0',
+                                       'machine': 'x86_64', 'runtime': 'CPython 3.11.9'},
+                             homes=(str(tmp_path),))
+    for n in range(501):
+        telemetry.note('computer_slept', slept_s=n)
+    assert telemetry.send_due() is True
+    lines = [(event, fields) for component, event, fields in bench.log if component == 'daemon']
+    assert lines[0][0] == 'reports_dropped'
+    assert (lines[0][1]['n'], lines[0][1]['count'], lines[0][1]['why']) == (1, 1, 'memory_full')
+    assert [fields['n'] for _event, fields in lines[1:]] == list(range(3, 32))

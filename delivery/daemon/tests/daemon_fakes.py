@@ -315,6 +315,8 @@ class FakeRelay:
         self.telemetry_bodies.append((json.loads(json.dumps(body)), token))
         if self.telemetry_answers:
             answer = self.telemetry_answers.pop(0)
+            if callable(answer):
+                answer = answer(body)       # runs while the request is in flight
             if isinstance(answer, BaseException):
                 raise answer
             return answer

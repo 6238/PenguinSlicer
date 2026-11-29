@@ -1395,7 +1395,9 @@ day, which is the most a stranger can add, on top of every paired daemon's own s
 
 **While the relay cannot be reached,** the daemon keeps its reports in its memory, at most
 500, and sends them once the relay answers, oldest first. Past 500 it drops the oldest and
-says how many it dropped. They are not kept on the daemon's disk: a daemon that is stopped
+says how many it dropped, and when the first went, in a report that stands where the first
+dropped report stood, so that the next request begins with it and a reader of the log meets
+the gap before what follows it. They are not kept on the daemon's disk: a daemon that is stopped
 or crashes loses the reports it had not sent, and its next start reports that the previous
 run was cut off.
 

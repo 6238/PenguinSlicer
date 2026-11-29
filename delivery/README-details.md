@@ -2864,10 +2864,15 @@ around each one-second wait of the loop. The rest: the run loop (`_note`, `_note
 announcement gives, and `typed` otherwise.
 
 **The daemon's memory of unsent reports.** At most 500 reports (`QUEUE_REPORTS`), in memory
-only. Past it the oldest is dropped and counted; the next request notes a `reports_dropped`
-for each reason with the count and the time of the first drop (`since`), in its turn: since
-`n` rises, it goes after the reports noted before it, and noting it in a full memory drops
-one more, said in the next. The daemon sends one request when it has a report and ten
+only. Past it the oldest is dropped and counted (never a `reports_dropped` waiting to be
+sent); the next request notes a `reports_dropped` for each reason with the count and the
+time of the first drop (`since`). It takes the `n` of the first report it counts, which
+that report's drop left free (`_say_dropped`), and so stands where that report stood: for a
+full memory and for a refused request, whose reports are the oldest, at the head of the
+next request, so that `n` still rises through the request. When the relay may have taken
+that `n` already (the report was in a request in flight, or the relay's `accepted_through`
+has passed it), the report takes a new `n` and goes in its turn, since the relay skips any
+`n` it took. Holding it in a full memory drops one more, said in the next. The daemon sends one request when it has a report and ten
 seconds have passed since its last request (`EVERY_S`), at once for the first report after a
 start; never more than one request is in flight (`send_due`); a held sync never delays it,
 since the run loop sends it at the start of each tick, apart from the sync and its backoff,
@@ -2998,8 +3003,11 @@ is not the relay out of reach, and a page in front of the relay answering teleme
 first report goes at once and then one request in ten seconds, 50 reports at most, and a
 body of twenty errors of about two kilobytes each stays within 32,768 bytes, the rest going
 in the next request, and so does one of twenty errors whose message is in Japanese, as the
-relay client sends it; `accepted_through` forgets only what it names;
-the 501st report drops the oldest and a `reports_dropped` is sent; a `429` waits its
+relay client sends it, and a body the daemon filled to exactly 32,768 bytes is 32,768
+bytes as `requests` puts it on the wire; `accepted_through` forgets only what it names;
+the 501st report drops the oldest and a `reports_dropped` in the dropped report's `n` begins
+the next request, as does the drop of a refused request, while a drop the relay may have
+taken past (in flight, or after an `accepted_through` beyond it) takes a new `n`; a `429` waits its
 `Retry-After`; a `400` drops its reports and counts them; a relay out of reach keeps the
 reports and waits the backoff; a refused token sends the reports again without it; no
 request is in flight twice; a held sync does not delay a report; a note never raises; the
@@ -3008,7 +3016,8 @@ reports its start and its stop and writes the marker (`test_daemon_cli.py`), and
 says whether the previous one was cut off. The upstream check pins the printer library's
 hooks PrinterLink reads (`test_upstream_printer_library.py`). Both halves together
 (`tests/test_telemetry_together.py`): one daemon's story end to end, read from the log alone,
-compared with `scripted-run.json`. And the guard of every test of the suite
+compared with `scripted-run.json`; and a full memory's `reports_dropped` the first line the
+relay writes of the next request. And the guard of every test of the suite
 (`tests/secret_guard.py`) searches every report any daemon's telemetry keeps for the secrets,
 pairing codes, folders and file contents that passed through the test.
 
