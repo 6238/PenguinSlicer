@@ -200,6 +200,24 @@ The decisions below were made by the fixer of pull request #66, after its review
     shows the name, and a direction override can make the text around it read backwards.
     Only the contract's `Relay` does this; the older relay (`create_app`) keeps no
     printer's name. To overrule: `_printer_text` in `service.py`.
+25. **The daemon counts as paired again only when a new code's token is collected**, not
+    when it takes up a code `pair` wrote (`RunLoop.unpaired` turns False in `_exchange`
+    alone; the reset that `_current_code` also made is removed). The documents say an
+    unpaired daemon sends nothing "until a pairing code is in its file" and are silent on
+    when the unpairing ends. Reason: between taking up the code and collecting its token
+    the daemon holds no token, so a `403 unpaired` arriving then can only answer a request
+    of the old pairing (one the job thread made before the token was blanked); with the
+    reset in `_current_code` such an answer cleared the new code and wrote the unpaired line
+    a second time. A second unpairing after pairing again now rests on the one reset in
+    `_exchange`, which three tests hold. To overrule: reset `unpaired` in `_current_code`
+    again and change `test_a_late_unpaired_answer_does_not_forget_a_code_pair_wrote_since`.
+26. **A late `403 unpaired` that arrives after the new token is collected is not told apart
+    from one about the new pairing.** The documents are silent. Such an answer would need a
+    request made with the old token to stay in flight across a person running `pair` and
+    typing the code, minutes at least, and every request of the daemon is bounded by its
+    timeout; the daemon would then say it was unpaired, and a person pairs it again. To
+    overrule: carry the token a request was made with in `Unpaired` and have `_on_unpaired`
+    ignore one whose token is not the current one.
 
 ## For the other builders
 
@@ -269,6 +287,17 @@ The decisions below were made by the fixer of pull request #66, after its review
    branch (the wait ran on, ten asks of the gate where two are expected); the clear of
    queued acknowledgements when a token is collected (an old acknowledgement was sent
    after a `401 repair` and a new pairing); the clear in `_on_unpaired` alone.
+10. **The fixes after the fourth review: six tests pass against code that was already
+    right.** The two tests of a second unpairing (with the code's file, and with the code
+    in memory only) and the four tests of the 64-character cut (two in
+    `test_daemon_pairing.py`, two in `test_relay_service.py`, one of them run for three
+    lengths) passed at their first run. Each was then seen to fail under the reviewer's
+    own mutation: the reset of `unpaired` in `_exchange` deleted (both second-unpairing
+    tests fail), the daemon's cut removed (both daemon tests fail), the relay's cut at 65
+    (all three lengths fail). The test of a late `403 unpaired` was written first and
+    failed for its reason (the line written twice) before decision 25's fix.
+11. **These last fixes were merged without a further review.** The fourth review was the
+    last round; the fixes after it were checked only by their author's mutations above.
 
 ## Not done
 
@@ -335,8 +364,9 @@ Declined:
   client that holds both: such a client can already collect the token in the first
   fifteen minutes, the moment the code is typed, and gains nothing it could not have had
   by offering at once; and the real daemon shows a new code at fifteen minutes, so an
-  administrator reading its screen is not given the old code to type later. Closing it would mean keeping every first offer for as long as its
-  code could still be typed into a record, which the offers' memory bound does not allow,
+  administrator reading its screen is not given the old code to type later. Closing it
+  would mean keeping every first offer for as long as its code could still be typed into a
+  record, which the offers' memory bound does not allow,
   and a relay restart forgets them anyway (Targets missed 3). To overrule: keep a code's
   first offer until the paired-printer record holding its hash is removed or its token
   collected.
@@ -357,16 +387,47 @@ fix taken out:
   so a second caller arriving before the first has blanked the token writes nothing.
   Two new tests in `test_daemon_pairing.py`: two answers in a row say it once and blank
   the token once; a second answer arriving inside the first one's blanking of the token
-  says nothing (it failed with the old condition, two lines). `already` true with a token
-  set cannot happen otherwise: only collecting a token sets one, and that clears
-  `unpaired`.
+  says nothing (it failed with the old condition, two lines). That a token set with
+  `already` true cannot happen rested on the clears of `unpaired`, which no test held
+  then; the fourth review's tests hold it now.
 - Minor 2: the figure in the opening paragraph is brought up to date.
-- Minor 3: the long line in the details' paragraph on the daemon after an unpairing is
-  wrapped.
+- Minor 3: the long line in the details' paragraph on the daemon after an unpairing was
+  broken in two, which left another overlong line; the fourth review's fixes re-wrap the
+  paragraph.
 - Minor 4: the Tests paragraph of "Sending and unpairing" lists the test of the start
   gate asked while a start settles.
 
 Declined: none.
+
+## The fourth review of pull request #66
+
+Fixed (Targets missed 10 says how each test was seen to fail):
+
+- Blocking 1: a new class `TestUnpairedAgain` in `test_daemon_pairing.py`. A daemon
+  unpaired, paired again with a code `pair` wrote, and unpaired a second time blanks its
+  token again (the saved tokens are `''`, `'signed'`, `''`), writes the line again, syncs
+  nothing over an hour and pairs a third time with no restart of `run`; the same with the
+  code in memory only (no code file). The reset in `_current_code`, checked on its own,
+  proved wrong: a test of a `403 unpaired` arriving after the code is taken up and before
+  its token is collected failed with it (the new code forgotten, the line written twice),
+  so it is removed (decision 25). The details' paragraph on the daemon after an unpairing
+  and its Tests paragraph say both.
+- Blocking 2: the relay keeps a name and a model of 65, 66 and 264 characters as exactly
+  64 in the paired-printer record and the printer object, and names a nameless printer
+  with a 64-character model in 64; the daemon's `printer_text` and the offer's body cut a
+  longer name and model to 64.
+- Minor 1 and 2: the paragraph on the daemon after an unpairing and the Tests paragraph of
+  "Sending and unpairing" are re-wrapped, and the third review's section above no longer
+  says the line was wrapped.
+
+Declined:
+
+- Minor 3 (two daemon ids offering the same code: the one typed is whichever offered
+  last). Not new in this batch, and only a client that already holds the code can make
+  the second offer; such a client can already collect the token itself the moment the
+  code is typed. Changing it means keeping the first daemon id per code at the relay,
+  which belongs with the relay's rules of offers, not this round's fixes. To overrule:
+  pair the daemon id that first offered the code still on offer.
 
 ## For the owner to look at
 

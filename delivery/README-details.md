@@ -2481,10 +2481,16 @@ job so answered at the start gate is never started, its file is removed from the
 and the job ends there. The start gate asked while a start settles, so answered, is taken
 as the relay no longer holding the job: the wait ends with no acknowledgement, and the
 file, which may be printing, stays on the printer. Its line that it is not paired first
-comes ten minutes after that one. It then sends nothing (no sync, no offer, no acknowledgement) until a pairing code is
-in its file, which `pair` writes; it offers that code, and once typed the same daemon id
-is paired again. Acknowledgements queued before an unpairing are never sent under the new
-pairing: collecting a token drops any that are queued.
+comes ten minutes after that one. It then sends nothing (no sync, no offer, no
+acknowledgement) until a pairing code is in its file, which `pair` writes; it offers that
+code, and once typed the same daemon id is paired again. The daemon counts as paired again
+only when that code's token is collected, not when it takes the code up: a `403 unpaired`
+that arrives in between answers a request of the old pairing and changes nothing, and the
+first `403 unpaired` after the token is collected unpairs the new pairing with all the
+first unpairing did (the token blanked, the line written, nothing sent), however many
+times the daemon has been paired and unpaired since `run` started. Acknowledgements queued
+before an unpairing are never sent under the new pairing: collecting a token drops any
+that are queued.
 Daemon telemetry's report `daemon_unpaired`, the one thing the design lets an unpaired
 daemon send, is item 15's and not built.
 
@@ -2517,10 +2523,16 @@ group can unpair; `Unpaired` is raised on every route with a token, and another 
 not an unpairing; `Unpaired` answered to an acknowledgement unpairs and queues nothing,
 and answered at the start gate unpairs and starts nothing; answered to the start gate
 asked while a start settles, it ends the wait with no acknowledgement and leaves the file
-on the printer; the line that the daemon is not
-paired first comes ten minutes after the line that it was unpaired; an acknowledgement
-queued before an unpairing is never sent after pairing again; a `401` shows a new code at
-once. The front server's own checks
+on the printer; the line that the daemon is not paired first comes ten minutes after the
+line that it was unpaired; a daemon unpaired, paired again with a code `pair` wrote (or
+one kept in memory only) and unpaired a second time blanks its token again, writes the
+line again, syncs nothing over an hour and pairs a third time; a `403 unpaired` that
+arrives after a new code is taken up and before its token is collected neither forgets
+the code nor writes the line again; an acknowledgement queued before an unpairing is never
+sent after pairing again; a `401` shows a new code at once. The printer's name and model
+are cut to 64 characters by the daemon (`printer_text`, and the offer's body) and by the
+relay (the paired-printer record and the printer object), each tested with longer ones.
+The front server's own checks
 (`front.slice_unknown`, `front.sliced_file_expired`) are the front server's tests.
 
 ### A daemon that was off

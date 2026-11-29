@@ -286,7 +286,8 @@ class RunLoop:
         #: fifteen minutes count from then. None until it is offered.
         self.code_first_at = None
         #: The relay said this daemon has been unpaired; it sends nothing until a new code
-        #: is there. Its line on the screen is written once, when this turns True.
+        #: is there, and this turns False only when that code's token is collected. Its
+        #: line on the screen is written once, when this turns True.
         self.unpaired = False
         #: The code whose token was collected: dead, never offered again, even when its file
         #: could not be removed.
@@ -450,7 +451,8 @@ class RunLoop:
                 self.code_first_at = None
                 self.last_exchange_at = None
                 self.next_exchange_at = None
-                self.unpaired = False
+                # Still unpaired: a `403 unpaired` that arrives now answers a request of
+                # the old pairing. Only the collection of this code's token pairs again.
         code = self.config.pairing_code
         return code if pairing.is_pairing_code(code) else None
 
@@ -571,6 +573,8 @@ class RunLoop:
         self.config.pairing_code = ''
         self.used_code = code
         self.code_first_at = None
+        # Paired again: the next `403 unpaired` unpairs this pairing, with all the first
+        # one did (the token blanked, the line written).
         self.unpaired = False
         # Acknowledgements queued under an earlier pairing belong to it, not to this one.
         with self._lock:

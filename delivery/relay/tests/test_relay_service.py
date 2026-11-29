@@ -362,6 +362,25 @@ def test_control_and_direction_characters_never_reach_the_printers_name(bench):
     assert (record['printer_name'], record['printer_model']) == ('ShopH2S', 'H2S')
 
 
+@pytest.mark.parametrize('extra', [1, 2, 200])
+def test_a_longer_name_and_model_are_kept_as_exactly_64_characters(bench, extra):
+    name = 'Shop ' + 'N' * (59 + extra)
+    model = 'M' * (64 + extra)
+    bench.offer(name=name, model=model)
+    printer = bench.relay.pair(ALEX, CODE).body['printer']
+    assert printer['name'] == name[:64] and len(printer['name']) == 64
+    record = bench.paired_record()
+    assert record['printer_name'] == name[:64]
+    assert record['printer_model'] == 'M' * 64
+    assert bench.relay.printer(ALEX).body['printer']['name'] == name[:64]
+
+
+def test_a_model_of_64_characters_names_a_nameless_printer_in_64(bench):
+    bench.offer(name=None, model='M' * 64)
+    printer = bench.relay.pair(ALEX, CODE).body['printer']
+    assert printer['name'] == ('Bambu Lab ' + 'M' * 64)[:64]
+
+
 def test_a_name_of_control_characters_alone_is_no_name(bench):
     bench.offer(name='\n‮', model=None)
     assert bench.relay.pair(ALEX, CODE).body['printer']['name'] == 'Bambu Lab printer'
