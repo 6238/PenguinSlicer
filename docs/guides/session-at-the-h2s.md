@@ -83,9 +83,10 @@ in [Part 2](#part-2-at-the-printer-before-anything-runs); nothing needs to be br
 
 A print started by the daemon needs a relay, and the relay runs inside the front server. The
 daemon only ever calls out: it must be able to reach the front server's address from the
-printer's network. The hosted front server does not exist yet (it is phase 3), and the
-address the daemon falls back to when given none is not a PenguinSlicer server: always give
-the daemon the address of a front server you started. These are the options.
+printer's network. The hosted front server does not exist yet (hosting is phase 3 of the plan), and the
+daemon has no address of its own: its pair command is always given the address of a front
+server you started, with `--backend`. (A daemon from before Sun 2026-11-29 fell back, when given
+none, to an address where no PenguinSlicer runs.) These are the options.
 
 ```mermaid
 flowchart TB
@@ -291,10 +292,11 @@ themselves on the network. If it hears the H2S it lists it with a number, its mo
 name its owner gave it: type the number. If it hears none ("No printers heard"), type the
 address and then the serial number. Then it asks for the access code, connects, and waits up
 to twenty seconds for the printer's first status document. On success it says
-"Connected to" the printer, shows the relay's address, where it wrote its settings, and a
+"Connected to" the printer, shows the address it will reach PenguinSlicer at, where it wrote
+its settings, and a
 **pairing code** of two groups of four letters and digits, and the command to run next. On
 failure it says the printer did not answer and to check LAN-only mode, Developer Mode and the
-access code, and saves nothing.
+access code, and saves nothing (tried with a wrong access code).
 
 **Write down:** whether the printer was heard or had to be typed; the model and name it
 reported if heard; how long from typing the access code to "Connected" (count on a watch);
@@ -315,10 +317,13 @@ Developer Mode switched off and once with it on, and write down which, if either
 uv run --directory delivery python -m penguin_delivery_daemon status --home /var/tmp/h2s-session/daemon
 ```
 
-**What should appear:** the daemon's version, the relay's address, the printer's address,
-serial, name, the daemon id, "token: not set" (it is not paired yet), then "printer:
-answering, state idle" (or the state the printer is in), and "backend: not reachable" until
-the front server runs. It never shows the access code.
+**What should appear:** the daemon's version, PenguinSlicer's address as given to pair, the
+printer's address, serial and name, the daemon's id, the pairing code it shows, whether it has
+a token (not yet), then "printer: answering, state idle" (or the state the printer is in), and
+last a line on PenguinSlicer: before pairing, that it is not paired yet and is waiting for the
+pairing code to be typed. (A daemon from before Sun 2026-11-29 says instead "backend: not
+reachable" until the front server runs.) Once paired, the same command says that PenguinSlicer
+answers and shows the printer online. It never shows the access code.
 
 **Write down:** the state it reports. **Settles:** "`status` runs" on Windows.
 
@@ -538,8 +543,8 @@ uv run --directory delivery python -m penguin_delivery_daemon run --home /var/tm
 (On Windows: `py -m penguin_delivery_daemon run`; to keep its lines too, add
 `2>&1 | Tee-Object -Append daemon-terminal.log`.)
 
-**What should appear on the daemon's screen:** a first line with its version (1.1.0), the
-relay's address and the printer's address; a warning that it is in development mode, talking
+**What should appear on the daemon's screen:** a first line naming the program and its
+version (1.1.0), PenguinSlicer's address and the printer's address; a warning that it is in development mode, talking
 over an unverified connection (right here); the pairing code with the instruction to type it
 into PenguinSlicer; then, once a minute, that it is waiting for the code.
 
@@ -673,8 +678,8 @@ share rising. **Settles:** "fetch and upload times of a 14 MB and a 50 MB sliced
 
 ### 6.5 Cancel during the upload
 
-*Partly tried: the trial cancelled a delivery job while it waited for a switched-off simulated
-printer, not during an upload.*
+*Partly tried: the trial cancelled a delivery job while it waited for a frozen simulated
+printer (step 6.6), not during an upload.*
 
 Send the largest plate and, while the card still says Sending with a share below 100, press
 **Cancel sending**. Then list the printer's files with the second command of

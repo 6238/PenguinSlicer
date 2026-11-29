@@ -1,12 +1,11 @@
 # How to pair a printer
 
 **This page has not been tried at a real printer.** It describes pairing as PenguinSlicer
-is built today. The parts have been tried only apart: the program beside the printer with
-the server's side of pairing, against a simulated printer; and PenguinSlicer's pages
-against stand-ins for that server's side. The whole chain has not yet been tried together.
-Some steps can be confirmed only
-at a real Bambu Lab H2S, in a session planned for that purpose. Until then, these steps
-are unconfirmed:
+is built today. The whole chain (the program beside the printer, PenguinSlicer's server and
+its pages) has been tried together only against a simulated printer on one computer.
+Some steps can be confirmed only at a real Bambu Lab H2S, in a session planned for that
+purpose ([the walk for that session](session-at-the-h2s.md) says how each will be
+confirmed). Until then, these steps are unconfirmed:
 
 - **The printer's mode.** PenguinSlicer expects the printer to be in its LAN-only mode
   with Developer Mode switched on. It is not yet known whether the H2S really refuses a

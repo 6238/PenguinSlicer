@@ -1500,8 +1500,12 @@ and from Bambu's published tables: every sequence of status documents, the meani
 every error code, and every timing.
 
 The session at the H2S settles it, by recording what the printer really sends. Part of
-it, a print started by the daemon, needs a relay that the daemon can reach from another
-machine, and so the hosted front server of phase 5. Each thing to be learned is listed
+it, a print started by the daemon, needs a relay that the daemon can reach. Until the hosted
+front server exists, the front server runs on the daemon's computer itself, reached by the
+daemon on that computer's own address, so that nobody else on the printer's network can
+reach it. How the session runs, step by step, is
+[the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md), tried against
+the simulated printer and never yet at the H2S. Each thing to be learned is listed
 with what depends on it:
 
 - **The first status documents after a start command**, one by one: how long the H2S

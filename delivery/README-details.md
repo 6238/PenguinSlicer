@@ -272,8 +272,12 @@ the two meet when both are done.
     [To confirm](#to-confirm)
     ([the guide](README.md#what-only-the-session-at-the-h2s-can-settle)). Not buildable by
     an agent: it needs the owner, the H2S and the daemon's computer together, and a relay
-    the daemon reaches from another machine, the hosted front server of phase 5. Everything
-    before it is built and tested against the simulated printer only.
+    the daemon can reach: the hosted front server of phase 5, or until it exists the front
+    server run on the daemon's computer. Everything before it is built and tested against
+    the simulated printer only. Its preparation is built: the written walk the owner follows
+    at the printer, [The session at the H2S: a walk](../docs/guides/session-at-the-h2s.md),
+    tried against the simulated printer, with a test that every daemon command it names is
+    one the daemon accepts (`daemon/tests/test_session_walk_commands.py`).
 
 ### Phase 5: the relay inside the front server
 
@@ -3454,18 +3458,25 @@ way (from the printer's screen, or from Bambu's own slicer), which is what the s
 printer needs. The lines above about what the H2S reports after a start command need a
 print started by the daemon, and that needs a relay the daemon can reach, the daemon's
 `run` command and a sliced file to send. `pair` with no `--backend` points the daemon at
-`https://penguincam.popcornpenguins.com`, where no relay for it runs. The only relay that
-can be started today is the local one of
-[Try it on one machine](#try-it-on-one-machine) (`uv run python -m together.relay_server`),
-the contract's `Relay` behind the stand-in caller: it binds 127.0.0.1 only, over plain
-HTTP, and signs every request in as one user, so it is for tests on one machine only, with the relay and the daemon on the same
-computer. It must never be given a network address: anyone who reached it could start a
-print. A relay the daemon reaches from another machine needs a real caller with a sign-in,
-which is not built and waits for phase 5's design. Whether `record` and `run` can be
-connected to the printer at the same time is not known. So the session has two parts:
-recording prints started at the printer, and a print started by the daemon with
-recording, which is prepared as a written walk and tried against the simulated printer
-first.
+`https://penguincam.popcornpenguins.com`, where no relay for it runs. A relay the daemon
+reaches from another machine needs the hosted front server, which does not exist yet; the
+front server with the development identity
+([The printer on one machine](../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer))
+runs the relay today, and since it signs every request in as one user it must listen on
+127.0.0.1 only, never on a network address: anyone who reached it could start a print. So
+for the session the front server runs on the daemon's computer, or on another computer
+reached through an SSH tunnel to its 127.0.0.1. Whether `record` and `run` can be connected
+to the printer at the same time is not known (the simulated printer takes both). So the
+session has two parts: recording prints started at the printer, and a print started by the
+daemon with recording, written as
+[the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md) and tried against
+the simulated printer (batch printer-h2s-session-walk,
+[its record](../docs/orchestration/printer/records/printer-h2s-session-walk.md)). Two
+things the walk found: the record command saves the printer's status as the printer library
+merges it, sampled twice a second and only when it changed, so it cannot show whether the
+H2S sends whole documents or changed fields, nor how often it repeats an unchanged one; and a
+recording becomes a working scenario only once its print's name is replaced by `{subtask}`
+([the scenarios' README](simulator/scenarios/README.md)).
 
 **On the daemon's computer.** Nothing here has run on Windows, the likely daemon's
 computer for the session at the H2S; on Windows the commands take `py` in place of `python`.
