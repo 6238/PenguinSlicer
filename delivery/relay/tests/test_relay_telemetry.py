@@ -105,7 +105,7 @@ def test_the_fixture_files_exchanges_answer_as_written():
     for exchange in fixture('exchanges.json')['exchanges']:
         bench = Bench().paired()
         token = {'paired': bench.token, 'none': None, 'bad': 'not-a-token',
-                 'unpaired': bench.relay.issue_token(DAEMON, OTHER_GROUP)}[exchange['token']]
+                 'unpaired': bench.relay.issue_token(DAEMON, OTHER_GROUP, None)}[exchange['token']]
         answer = post(bench, exchange['body'], token=token)
         assert answer.status_code == exchange['status'], exchange['name']
         assert answer.get_json() == exchange['answer'], exchange['name']
@@ -294,7 +294,7 @@ def test_no_token_writes_unverified_with_no_group_and_drops_events_after_pairing
 
 def test_a_bad_token_is_401_and_an_unpaired_daemons_token_403_and_nothing_is_written(bench):
     assert post(bench, body([report(1)]), token='forged').status_code == 401
-    unpaired = bench.relay.issue_token(DAEMON, OTHER_GROUP)
+    unpaired = bench.relay.issue_token(DAEMON, OTHER_GROUP, None)
     answer = post(bench, body([report(1)]), token=unpaired)
     assert answer.status_code == 403 and answer.get_json() == {'error': 'unpaired'}
     assert lines(bench) == []

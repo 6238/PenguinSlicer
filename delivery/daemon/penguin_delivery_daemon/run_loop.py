@@ -105,6 +105,11 @@ START_POLL_SECONDS = 2.0
 FRESH_REPORT_SECONDS = 15.0
 #: While its reports are older than that, the printer is asked for a whole report this often.
 REPORT_REQUEST_SECONDS = 10.0
+#: A wait held by an earlier start stays in its stage (`waiting_for_earlier_print`) while
+#: the printer's last whole, fresh picture is at most this old; quieter than that, it is
+#: the wait for the printer (`waiting_for_printer`). Proposed: three of the simulated
+#: printer's twenty-second reports, so that a slow reporter never flips the stage.
+HELD_WORD_SECONDS = 60.0
 #: In the start wait, the relay is asked this often whether it still holds the job; once it
 #: does not (the caller stopped following it), the daemon leaves the wait.
 HOLD_CHECK_SECONDS = 30.0
@@ -476,7 +481,7 @@ class RunLoop:
 
     def _succeeded(self):
         if self.last_error_kind is not None:
-            self.log("the relay is answering again")
+            self.log("PenguinSlicer is answering again")
         self.backoff = BACKOFF_START
         self.backoff_until = None
         self.last_error_kind = None
@@ -600,6 +605,10 @@ class RunLoop:
             value = pairing.printer_text(getattr(self.config, key, ''))
             if value:
                 offered[key] = value
+        # The former pairing's token, kept by `pair --fresh`: the proof that the daemon id
+        # is this daemon's own while its former group's record still names it.
+        if getattr(self.config, 'former_token', ''):
+            offered['former_token'] = self.config.former_token
         return offered
 
     def _forget_token(self):
@@ -664,6 +673,7 @@ class RunLoop:
             return
         self.save_token(token, self.config.path)
         self.config.token = token
+        self.config.former_token = ''           # saving the token dropped it from the file
         # The code is dead once its token is collected: kept nowhere from now on.
         self.config.pairing_code = ''
         self.used_code = code
@@ -810,8 +820,8 @@ class RunLoop:
         elif self.running_job_id is None and self._due(self.last_idle_log_at,
                                                        IDLE_LOG_EVERY):
             self.last_idle_log_at = self.clock()
-            self.log(f"idle: the printer is {snapshot.get('state')}, the relay is "
-                     "answering; waiting for a print")
+            self.log(f"nothing sent to print: waiting for a print from PenguinSlicer (the "
+                     f"printer reports {snapshot.get('state')})")
 
     def _take_new_token(self, token, sent_token):
         """The relay's secret key was replaced and this daemon's token was signed with the
@@ -995,7 +1005,8 @@ class RunLoop:
                      f"{jittered:.0f}s")
             return
         self._remember_acked(job_id)
-        self.log(f"job {job_id} acknowledged: {'ok' if ok else reason}")
+        self.log(f"job {job_id}: PenguinSlicer has been told "
+                 f"{'it started' if ok else 'it did not start: ' + str(reason)}")
         if not held:
             self.log(f"the relay no longer holds job {job_id}; treating it as finished")
 
@@ -1166,6 +1177,18 @@ class RunLoop:
             return
         name = printer_module.suffixed_name(
             printer_module.safe_file_name(previous['filename']), previous_id)
+        if previous.get('ended') is True:
+            # The relay followed that print to the printer's own report of its end: it is
+            # settled, and a hold this process rebuilt for it goes too. So does a hold from
+            # a note naming another start: the relay's last start is the note's or a later
+            # one, granted only once the note's had settled (`_note_overtaken`).
+            hold = self.hold
+            if hold is not None and not hold.sent_here and (
+                    hold.job_id == previous_id or hold.recorded):
+                self._drop_hold(hold)
+            self.log(f"job {job.get('id')}: the printer's earlier print {name} (job "
+                     f"{previous_id}) has ended, as PenguinSlicer saw")
+            return
         if self.hold is not None:
             if self._note_overtaken(previous_id, name, previous.get('age_s')):
                 return
@@ -1266,8 +1289,18 @@ class RunLoop:
             if waited >= PRINTER_WAIT_SECONDS:
                 self._end_unstarted_after_wait(job_id, remote_name, snapshot, held,
                                                waited, fresh_s, last_fresh_at)
-            if held and self._fresh(snapshot):
+            if held and last_fresh_at is not None and now - last_fresh_at <= HELD_WORD_SECONDS:
+                # One stage while the printer speaks now and then: a report that has aged
+                # past its freshness between two of a slow printer's reports is asked for
+                # again here, without changing the stage the user reads. A printer quiet
+                # for longer is the wait for the printer.
                 self._stage(job_id, 'waiting_for_earlier_print')
+                if not self._fresh(snapshot) and (
+                        last_request is None or now - last_request >= REPORT_REQUEST_SECONDS):
+                    last_request = now
+                    request = getattr(self.printer, 'request_report', None)
+                    if request is not None:
+                        request()
                 if last_log is None or now - last_log >= LOG_EVERY:
                     last_log = now
                     what = (f"{self.hold.remote_name}, sent before this one"

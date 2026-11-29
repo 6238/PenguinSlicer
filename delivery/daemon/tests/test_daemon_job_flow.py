@@ -436,17 +436,52 @@ class TestCancellation(FlowTestCase):
 
     def test_cancel_during_the_download(self):
         loop = self.make()
+        seen = []
 
         def download(path, dest, *, cancelled=None, **kwargs):
             self.cancel_on_sync(loop)
             from penguin_delivery_daemon.relay_client import Cancelled
+            # The cancel reaches the fetch itself while it runs, not only after it.
+            seen.append(cancelled())
             if cancelled():
                 raise Cancelled('cancelled')
 
         self.relay.download = download
         self.run_job(loop)
+        self.assertEqual(seen, [True])
         self.assertEqual(self.outcome()[2], 'delivery.cancelled')
         self.assertEqual(self.printer.uploads, [])
+
+    def test_a_cancel_cuts_the_upload_while_it_runs(self):
+        """The final review: a run loop that no longer passed the cancel to the transfer
+        passed every test, since the cancel was noticed after the whole file had reached
+        the printer. Here the fake printer takes the file a block at a time, asking the
+        transfer's `cancelled` before each: the cancel arrives after the first block, and
+        the rest never reaches the printer."""
+        loop = self.make()
+        blocks = []
+
+        def upload(local, remote, *, cancelled=None, progress=None):
+            with open(local, 'rb') as fh:
+                data = fh.read()
+            size = max(1, len(data) // 4)
+            for start in range(0, len(data), size):
+                if cancelled():
+                    raise pr.UploadCancelled('cancelled after '
+                                             f'{sum(len(b) for b in blocks)} bytes')
+                blocks.append(data[start:start + size])
+                if len(blocks) == 1:
+                    self.cancel_on_sync(loop)
+            self.printer.uploads.append((remote, data))
+            return f'the printer has all {len(data)} bytes'
+
+        self.printer.upload = upload
+        self.run_job(loop)
+        self.assertEqual(len(blocks), 1)                 # cut after the first block
+        self.assertEqual(self.printer.uploads, [])
+        self.assertEqual(self.outcome()[2], 'delivery.cancelled')
+        self.assertEqual(self.printer.deleted, [SUFFIXED])   # the part that reached it
+        self.assertEqual(self.printer.starts, [])
 
     def test_cancel_during_the_upload_removes_the_partial_file(self):
         loop = self.make()

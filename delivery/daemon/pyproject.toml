@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.scripts]
-penguincam-printer = "penguin_delivery_daemon.__main__:main"
+penguinslicer-daemon = "penguin_delivery_daemon.__main__:main"
 
 [build-system]
 requires = ["uv_build>=0.8.14,<0.9"]

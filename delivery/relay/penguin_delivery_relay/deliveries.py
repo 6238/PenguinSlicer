@@ -104,8 +104,16 @@ _EXTRAS = ('printer_stage', 'printer_stage_label', 'percent', 'layer', 'total_la
 _GOING = frozenset({'running', 'paused'})
 
 
+#: The largest figure of a daemon's report the relay takes, as for its snapshot.
+MAX_NUMBER = 10 ** 9
+
+
 def _number(value):
+    """A plain finite figure of at most MAX_NUMBER, else None: JSON as Flask reads it
+    takes `Infinity`, `NaN` and `1e400`, which no figure of a delivery job may be."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if value != value or abs(value) > MAX_NUMBER:       # NaN, infinity, huge
         return None
     return value
 
