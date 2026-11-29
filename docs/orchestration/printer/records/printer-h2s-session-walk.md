@@ -333,6 +333,10 @@ four were found true against the code and fixed, test first; none was declined.
 39. **How to pair a printer says an `http://` address needs `--dev`** (minor 3), since the
     daemon refuses a plain-HTTP address without it, and its long line is wrapped.
 
+The suites after the fourth review's fixes: printer delivery's fast suite, 1864 passed, twice
+in random order on two workers, and once more after merging `origin/main`, which held nothing
+new.
+
 The suites after the third review's fixes: printer delivery's fast suite, 1861 passed, twice in
 random order on two workers, and once more after merging `origin/main`, which held nothing new.
 Hand mutations of the guard test: an empty `--backend` read as given (`is None`) fails the new
