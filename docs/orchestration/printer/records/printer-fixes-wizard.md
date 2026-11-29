@@ -12,9 +12,11 @@ last print dropped at an unpairing), `wizard/src/sending.js` (`sendView`'s `else
 card's titles for the user's own other plate), `wizard/src/printer.js` (`unpairedAt`),
 `wizard/src/printer-model.js` (`detailsOf`'s `unpairedAt`), `wizard/src/panel/send-step.js` (Send
 alone when its label does not fit), `wizard/src/panel/printer-icon.js`, and the sentences in
-`wizard/src/printer-sentences.js`. Tests: eight new and two changed cases in `tests/printing.test.js`,
-one in `tests/sending.test.js`, one new and one changed in `tests/printer-status.test.js`, seven
-cases in `tests_browser/test_print_card.py`, six in `tests_browser/test_send_printer.py`. Pictures:
+`wizard/src/printer-sentences.js`. Tests, counted by `git diff bfac62a` after the third review's
+fixes (test functions added, then those renamed; others changed only in their body): 21 added and 1
+renamed in `tests/printing.test.js`, 1 added in `tests/sending.test.js`, 1 added in
+`tests/printer-status.test.js`, 4 added in `tests_browser/test_print_card.py`, 2 added and 1 renamed
+in `tests_browser/test_send_printer.py`, 1 changed in `tests_browser/test_page.py`. Pictures:
 `make -C wizard look-final-fixes`.
 
 ## The findings, each with what became of it
@@ -129,6 +131,57 @@ fail on the code as it was before its fix.
    server to name the pairing a last print belongs to (or drop `last_print` at an unpairing),
    asked of it below; the page has nothing else to compare with. Under "Targets missed".
 
+## The third review's findings, each with what became of it
+
+A reviewer who did not write the batch looked at pull request #78 again (one blocking finding,
+five minor). Each was checked against the code first.
+
+1. **[blocking] "Your other plate" after a change of group rests on two untested checks, and a
+   change and back before the answer never asks again.** Checked: true in all four parts. (1) and
+   (2): both mutations of `reopen` passed every test. (3): the second change found `opened`
+   false and asked nothing, and the first answer was dropped, so the view stayed `mine` for the
+   page's life in that group. (4): the record left out three cases that lose "your other plate"
+   for good: (3), a refusal after a change of group, and a refusal after a `202` the page could
+   not read (`awaiting` never cleared). **Fixed**, more widely than the finding's fix (an ask on
+   every change of group): every status that names a print of the user's that the page cannot
+   place (not followed here, while a `202` awaits, or after the opening while `opened` is false)
+   asks `GET /api/printer/mine` again, one ask in flight at a time (`settle`, `unplaced` in
+   `printing.js`). The status is asked at once after a change of group, so the change needs no
+   ask of its own; a separate ask there survived mutation and was removed. Each of the four cases
+   is settled by the next answer, so none is lost for good, and `awaiting` is not cleared on a
+   refusal (that would call the plate just sent "your other plate"); decision 11. Answers are
+   tied to a count of the changes of group (`epoch`), not the group's id, so an answer asked
+   before a change and back settles nothing either, and names nothing in `liveSlices` (which
+   `mine()` filled with any answer before). The opening's own answer, when the group changed
+   while it was asked, was taken for the new group (its last print as the note, `opened` set);
+   it is now dropped and the new group's asked. Tests, each seen to fail on the code before the
+   fix or under the mutation it covers: a refusal after a change and back (kills `if (group !==
+   asked)` alone); a change and back with no wait (`busy` after the answer, and still 60 s later;
+   failed before the fix); an answer asked before a change and back, released after the current
+   group's refusal (kills dropping the group check, and the `epoch` check in `mine()`); a refusal
+   after a `202`, then the next status asking again and following the plate's delivery job
+   (failed before the fix); a refusal at the opening asked again at the next status (failed
+   before the fix); two `202`s whose first answer must not end the second's wait (kills dropping
+   `awaiting === wait`); a change of group during the opening's ask (kills dropping its `epoch`
+   check); and the opening's test now asserts the status before the opening asks nothing (kills
+   dropping `started` from `unplaced`).
+2. **[minor] `awaiting !== token` in `sent()` can be removed and no test fails.** Checked: true.
+   **Fixed**: the check is now `awaiting === wait` in `settle`, with the two-`202` test above.
+3. **[minor] Decision 4 still says asking `GET /api/printer/mine` for the slice job was not
+   needed.** Checked: true. **Fixed**: decision 4 rewritten to the rule as built.
+4. **[minor] The count of new and changed tests is from round 1.** Checked: true. **Fixed**: the
+   counts at the top are now taken from `git diff bfac62a`.
+5. **[minor] In `wantsKept`, `!printerSaid(r)` is an equivalent mutation.** Checked: true:
+   `take` has already copied that report's figures into `job.figures`, so the kept values equal
+   the report's own and `kept.at` equals `lastNews`. **Declined**: the check states the case the
+   function names (the first report after a restart, which carries none of the printer's word)
+   and keeps `printCard` right if it is ever drawn from a job whose `figures` were not taken from
+   its current report; no behaviour hangs on it, so no test can tell.
+6. **[minor] `test_layout_step.py::test_a_malformed_stl_of_the_largest_size_ends_in_a_notification_without_holding_the_page`
+   failed once (seed 1313175332, main thread held 433.6 ms against 250 ms).** **Declined** here:
+   the test times the wall clock, was flaky before this batch, and belongs to the Layout step,
+   outside this batch. Under "For the other builders".
+
 ## Decisions made
 
 1. **What the card keeps through a restart.** The architecture and the guide say "keeps its last
@@ -151,12 +204,14 @@ fail on the code as it was before its fix.
    with every byte sent, until a fetch or an upload begins again; a page opened during that wait has
    seen no upload and shows the wait as before. To overrule: `uploadedOf` and `FILE_ON_PRINTER`.
 4. **How the page knows the user's own print is another plate's.** The contract gives the page the
-   delivery job's id (`current.delivery`) but not its slice job. Chosen: once the opening's coming
-   back has run (`printing.start()`), which follows any print of the page's own plate, a delivery
-   job of the user's that this page never followed in the current group is another plate's, sent
-   from another tab or browser. Before that moment, and while a `202` of this page's awaits its
-   following, the print stays the page's own. Asking `GET /api/printer/mine` for its slice job was
-   not needed for that. To overrule: `elsewhere` in `printing.js`.
+   delivery job's id (`current.delivery`) but not its slice job; `live` of `GET
+   /api/printer/mine` gives both. Chosen: a delivery job this page followed in the current group
+   is never another plate's; one that `live` named is another plate's when its slice job is not
+   the sliced plate's (`liveSlices`); any other is another plate's once `GET /api/printer/mine`
+   has answered in the current group after the opening's coming back (`printing.start()`, which
+   follows any print of the page's own plate), since it was sent from another tab or browser.
+   Until then, and while a `202` of this page's awaits its following, the print stays the page's
+   own (decisions 8 and 11). To overrule: `elsewhere` in `printing.js`.
 5. **The words for the user's own other plate.** The guide's table had no row. Chosen: the busy
    card with "Shop H2S is busy: printing your other plate." ("receiving your other plate.", "waiting
    for a person, printing your other plate."), the plate's description, the figures, and the same
@@ -183,9 +238,9 @@ fail on the code as it was before its fix.
    /api/printer/mine`, by its slice job when `GET /api/printer/mine` named it, and otherwise only
    once `GET /api/printer/mine` has answered in the current group. Where the page cannot know, it
    says the print is its own plate's (the greyed button following the stage), the smaller error:
-   the other way it tells a user that the plate they just sent is another. After a refusal at the
-   opening the page does not ask again by itself. To overrule: `elsewhere`, `opened`,
-   `liveSlices` and `awaiting` in `printing.js`.
+   the other way it tells a user that the plate they just sent is another. (After the third
+   review, a refusal is asked again at the next status: decision 11.) To overrule: `elsewhere`,
+   `opened`, `liveSlices` and `awaiting` in `printing.js`.
 9. **The time the quiet line names over kept figures** (second review, finding 7). The details
    said "the report's arrival less its `stale_age_s`", written before figures were kept. Chosen:
    the moment the figures shown are as of, which is that same time when nothing is kept, so that
@@ -194,6 +249,21 @@ fail on the code as it was before its fix.
     Chosen: as the Layout view, nothing drawn and no frame asked for without an `offsetParent`;
     work left waits for the view to be shown. To overrule: the first lines of `loop` in
     `panel/layer-preview.js`.
+11. **When the page asks `GET /api/printer/mine` again** (third review, blocking finding). The
+    documents say only that the new group's answer settles it; they are silent on a refusal and
+    on asking again. The finding offered an ask on every change of group, and either clearing
+    `awaiting` on a refusal or listing it as missed. Chosen: the page asks again whenever a status
+    names a print of the user's that it cannot place (not followed here; a `202` awaiting, or
+    after the opening with no answer yet in the current group), one ask in flight at a time, and
+    asks nothing when no such print is shown. Reason: it settles every case of the finding
+    (change and back, a refusal after a change, at the opening, after a `202`) with one rule, at
+    most one status (10 s) after the cause clears, while costing nothing when no print of the
+    user's is shown; clearing `awaiting` on a refusal would call the plate just sent "your other
+    plate", the bigger error of decision 8. Its cost: while the front server keeps refusing, one
+    `GET /api/printer/mine` per status, every 10 s, for as long as such a print is shown. The
+    opening's answer, if the group changed while it was asked, is dropped as the other group's.
+    To overrule: `settle` and `unplaced` in `printing.js` (an ask on every change of group alone
+    would leave the refusals lost for good, as the record listed them before).
 
 ## For the other builders
 
@@ -207,6 +277,11 @@ fail on the code as it was before its fix.
 - **The joined suite (finding 1).** `together/tests/test_browser_printer.py`'s restart walk checks
   the card's kinds only. An assertion that the card's percent is never empty across the restart
   would join the page's keeping; `together/` was not this batch's to change.
+- **Whoever owns the Layout step (third review, minor finding 5).**
+  `test_layout_step.py::test_a_malformed_stl_of_the_largest_size_ends_in_a_notification_without_holding_the_page`
+  times the wall clock (the main thread held 433.6 ms against its 250 ms once, seed 1313175332,
+  with no added load); it was flaky before this batch and needs its cause found, not a larger
+  bound.
 
 ## Targets missed
 
@@ -219,9 +294,11 @@ fail on the code as it was before its fix.
 - **A page clock off by hours (second review, minor finding 5)** could hide the note of a new
   pairing's print, or show an earlier pairing's: the page compares its own clock with the front
   server's `ended_at`. Needs the front server (above).
-- **A refusal of `GET /api/printer/mine` at the opening** leaves the page unable to say "your other
-  plate" for the rest of its life in that group: the user's other plate then shows as the greyed
-  button following its stage, as before this batch (decision 8).
+- **The user's other plate before the front server has said which plate it is**: after a change of
+  group, a refusal of `GET /api/printer/mine` (at the opening, after a change, after a `202`) or a
+  `202` the page could not read, the other plate shows as the greyed button following its stage
+  until an answer arrives, at most one status (10 s) after the front server answers again
+  (decision 11). While the front server keeps refusing, that lasts as long as the refusals.
 
 ## Not done
 
@@ -249,6 +326,15 @@ fail on the code as it was before its fix.
   processes each spinning a processor (load average 8 to 9.6): 304 of 304 at seeds 324935538,
   3691018741 and 3594519394 (761.7, 231.7 and 203.2 s; the container's throttled periods rose
   from 81,154 to 81,578 over them).
+- After the third review's fixes (Sun 11-29; `origin/main` merged, already up to date):
+  `make -C wizard test` three times: 1,271 of 1,271 Node tests and 320 of 320 pytest tests each
+  time (Node seeds 1679448161, 1452911194, 2582103225; pytest seeds 1181765278, 1895111569,
+  461286808). `make -C wizard test-browser` once alone: 304 of 304 (seed 2868360712, 122.5 s); the
+  change touched no drawing, so the six-run campaign above was not repeated.
+- Hand mutations of the third review, each failing at least one Node test: `settle`'s check made
+  `asked !== epoch` alone, or `!body` alone; `awaiting === wait` made `awaiting`; the `epoch`
+  check in `mine()` dropped; the opening's `epoch` check dropped; `started` dropped from
+  `unplaced`; `awaiting` dropped from `unplaced`; the status's ask again removed.
 - Hand mutations of the second review: `asOf = lastNews`, `at: now` in `keptFigures`, the
   `downloading` line of `uploadedOf` removed, `awaiting` dropped from `elsewhere` and `<` for
   `<=` in `detailsOf` each fail at least one Node test; the layer preview's out-of-sight line
@@ -263,6 +349,8 @@ fail on the code as it was before its fix.
   after Unpair, and a new pairing with "Bambu Lab printer" (Send alone at 320 px) with its details,
   each beside the mockup's nearest screen at 320 and 680 px. Made by
   `make -C wizard look-final-fixes`.
+- The third review's fixes changed no screen's look either: they change only when the page asks
+  the front server, so the busy card already pictured comes back where it was lost.
 - The second review's fixes changed no screen's look: a print the page cannot yet place shows the
   greyed button already drawn, the quiet line's time is one word, the accessible name is not seen,
   and the layer preview draws as before when shown. So no new pictures were made; the ones above
