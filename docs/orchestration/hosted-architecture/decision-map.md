@@ -668,7 +668,7 @@ of its own (W10).
 | Item 17: the twelve screens the mockup never showed are designed in words in the wizard's guide, on the mockup's patterns, with no mockups first | [The wizard's details](../../../wizard/README-details.md#screens-designed-in-the-guide) |
 | Item 18: the Preview step's guide states what must be achieved (frame rate, browser, machine, decision 33's appearance); the method is found while building | [The wizard's details](../../../wizard/README-details.md#where-this-guide-departs-from-the-mockups-decisions) |
 | Item 19 (proposed part): the time written is that of the daemon's last sync; after a restart of the front server, a daemon not heard from within two minutes is shown silent "for at least" the time since the start | [Printer delivery's details](../../../delivery/README-details.md#how-long-a-printer-has-been-silent) |
-| Item 20: printer delivery's tests that wait on the wall clock move to a fake clock and fakes that order network events, first in phase 5 | [Printer delivery's details](../../../delivery/README-details.md#first-the-tests-on-a-fake-clock) |
+| Item 20: printer delivery's tests that wait on the wall clock move to a fake clock and fakes that order network events, first in phase 5 | [Printer delivery's details](../../../delivery/README-details.md#no-test-waits-on-the-wall-clock) |
 | Item 21: the component for working inside Onshape is the Onshape integration: the app and its panel, the exchange with Onshape's page, and the export of the selected parts with their units; signing in is the front server's; its split between browser and server is for phase 4 | [The plan](../../plans/penguin-slicer-plan.md#the-repository) |
 | Item 22: where the code came from leaves the plan, except one mention in phase 4 of the branch to port from | [The plan](../../plans/penguin-slicer-plan.md#phase-4-inside-onshape) |
 | Item 23: returning to PenguinCAM is a possible direction, not decided, which the design keeps open | [The plan](../../plans/penguin-slicer-plan.md#the-repository) |
@@ -721,7 +721,7 @@ of its own (W10).
 | W41, P1: the pairing form is only in the printer details; the Send step links there | [The wizard's guide](../../../wizard/README.md#pairing-a-printer) |
 | W42, P3: Unpair is only in the printer details; any user may; off while a print is followed | [The wizard's guide](../../../wizard/README.md#pairing-a-printer) |
 | W43, F31, P4: "Stop following" for the sender only; otherwise a stale print waits for the daemon or the relay's day | [Printer delivery's guide](../../../delivery/README.md#stop-following) |
-| W44, F32, P2: the printer's name is the one the printer reports, sent by the daemon at pairing | [Printer delivery's guide](../../../delivery/README.md#in-phase-5-records-in-a-store-the-front-server-supplies) |
+| W44, F32, P2: the printer's name is the one the printer reports, sent by the daemon at pairing | [Printer delivery's guide](../../../delivery/README.md#records-in-a-store-the-front-server-supplies) |
 | W45, P7: a printer not yet heard from shows a grey dot and "…" | [The wizard's guide](../../../wizard/README.md#the-printer-status-icon) |
 | W46, P9: the Send step exists from phase 2 with "Download the sliced file"; phase 5 adds sending | [The wizard's guide](../../../wizard/README.md#the-send-step) |
 | W47, S22, P14: trials and unmeasured items say what is learned, why and what depends on it; how is in the details files | [The wizard's guide](../../../wizard/README.md#the-risks-to-try-first-in-phase-2) |

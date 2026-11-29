@@ -167,7 +167,7 @@ Decided by the fixes after review (review findings of pull request #67):
   expired, unknown or a bad request on a returning page with a print) each failed under the
   reviewer's mutation and pass on the code.
 - **Fixer's own departures:** two edits were made with `sed -i` instead of the Edit tool (a path
-  rename in two lines of `tests/printing.test.js`, and one phrase of `wizard/README-details.md`). The
+  rename in two lines of `tests/printing.test.js`, and one phrase of [wizard/README-details.md](../../../../wizard/README-details.md)). The
   details' refusal line first took the pairing form's class `.pp-error`, which made two of
   `test_pairing.py`'s locators ambiguous; it has its own class, `.pp-stop-error`, styled the same.
 - **The fixes' suite figures:** `make -C wizard test` twice in random order, 1,200 of 1,200 and 275 of
