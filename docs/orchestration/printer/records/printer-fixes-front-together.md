@@ -170,18 +170,22 @@ each was checked against the code first.
    previous daemon's test 52 s, its pairing waiting its own thirty seconds and the
    connection test the printer library's doubling retries). It stays inside the run's
    limit of 1,800 s. The review's second look adds the test of a daemon held up, 26 s
-   alone.
+   alone; with it and `origin/main` merged the whole suite took 1,066 s (69 tests, all
+   passed).
 6. **`CLAUDE.md`'s table does not name this batch's work.** Its row for `front/` lists of
    phase 5 "items 1 to 9 ... and item 10", not item 11 (the command
    `previous-key-daemons`) or the warning for the development identity beyond loopback; its
    row for `together/` does not name the daemon's story in the log folder or the daemon of
-   the previous version. `CLAUDE.md` is outside this batch's files, and the documents batch
-   was changing it at the same time; the front server's details (its opening paragraph and
+   the previous version; and since the documents batch merged (pull request #75), its row
+   for `delivery/` says the command that prints the daemons still on the previous key is not
+   built, and printer delivery's details and the architecture call the command missing, while
+   this batch builds it in the front server. `CLAUDE.md` is outside this batch's files, and
+   the documents batch was changing it at the same time; the front server's details (its opening paragraph and
    "By phase") and the joined suite's guide say what is built.
 7. **The test of a daemon held up is not proven free of a rare failure.** Decision 8's
    check that the daemon's thread is in its wait before the stop leaves two windows, each
    of microseconds against a pass of the loop once a second; the test passed each time it
-   ran (four runs in this batch, two of them in the whole suite), and no run of hundreds was
+   ran unmutated (three runs: twice alone, once in the whole suite), and no run of hundreds was
    made to give a rate, since each run takes 26 s of a machine shared with other builders.
 
 ## Not done
