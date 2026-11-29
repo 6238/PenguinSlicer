@@ -143,6 +143,46 @@ test('the start acknowledged before the printer reports it: Starting the print, 
   assert.deepEqual(c.track.map((s) => s.state), ['done', 'now', '', '', '']);
 });
 
+test('a `printing` with none of the printer\'s word after the card has shown the printer\'s word (the first report after a restart of the front server) stays where the printer last put it', () => {
+  // the place the printer's word last gave is passed as `printerAt`
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing' }, 3), { at: 3, mark: 'now' });
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing' }, 2), { at: 2, mark: 'now' });
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing' }, null), { at: 1, mark: 'now' });
+  // the printer's own word always leads, even back to Heating (a printer that heats again)
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: 'heating_nozzle' }, 3), { at: 2, mark: 'now' });
+});
+
+test('the front server restarted during a print: its first report, with none of the printer\'s figures, keeps the card on Printing and the button on Printing…, never back to Starting', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, report(11, { printer_stage: 'heating_bed', printer_stage_label: 'Heating the bed', percent: 0, layer: 0 }));
+  await feed(t, report(57));
+  assert.equal(card(t).kind, 'printing');
+  // the relay's report rebuilt from its record: `printing`, no printer_stage, no percent
+  t.server.restart({ sequence: 50 });
+  await t.clock.advance(0);
+  assert.equal(t.server.made('GET', EVENTS).length, 2, 'the stream reopened');
+  assert.equal(t.server.printer.deliveries.get(ID).report.printer_stage, undefined);
+  const c = card(t);
+  assert.equal(c.kind, 'printing');
+  assert.equal(c.head, 'Printing');
+  assert.equal(c.track[3].state, 'now');
+  assert.equal(c.pct, '', 'no figure the report does not carry');
+  assert.equal(t.sending.model().button.label, 'Printing…');
+  // the daemon's next sync brings the figures back
+  await feed(t, report(51));
+  assert.equal(card(t).pct, '38%');
+});
+
+test('a card that has shown only Heating stays on Heating at the restart\'s first report', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, report(11, { printer_stage: 'heating_bed', printer_stage_label: 'Heating the bed', percent: 0, layer: 0 }));
+  await feed(t, stage(12, 'printing', { stage_label: 'Printing' }));
+  assert.equal(card(t).kind, 'heating');
+  assert.equal(t.sending.model().button.label, 'Heating…');
+});
+
 // ---- after Send: the print card
 
 test('an accepted send shows the print card at once: the plate in words, Sending lit, its stage in printer delivery\'s words, when it was sent, Cancel sending; the stream opened, the expiry held', async () => {

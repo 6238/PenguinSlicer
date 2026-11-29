@@ -1298,7 +1298,12 @@ The three waits (for the daemon, for the printer, for an earlier print), the fet
 the upload stand under Sending, and starting and "start not shown yet" under Starting. Printer
 delivery calls a print printing as soon as the computer beside the printer says the start went
 through; until the printer's own first report arrives, the card still stands under Starting, so
-that it never shows Heating as done before the printer has heated.
+that it never shows Heating as done before the printer has heated. After a restart of the front
+server, its first news of a print under way carries none of the printer's own word either, until
+the computer beside the printer next reports, some ten to twenty seconds later; a card that has
+already shown Heating or Printing stays where it was, with no figure in that moment, and never
+goes back to Starting. A page opened in those seconds has shown nothing yet, so its card stands
+under Starting until that next report.
 
 | State | What the user sees and can do |
 |---|---|

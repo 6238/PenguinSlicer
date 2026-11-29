@@ -2699,7 +2699,12 @@ printed. Settled while building (each *proposed*):
   under Sending; `starting` and `start_not_shown` under Starting, and so is a running `printing`
   that carries none of the printer's own word yet (no `printer_stage` and no `percent`: the
   relay's report of the daemon's acknowledgment of the start, before the printer's first report),
-  with no stage line under the track; `printing` under Heating while
+  with no stage line under the track, unless the card has already had the printer's word on this
+  delivery job: then it stays at the place that word last gave (`printerAt` of the job, Heating or
+  Printing), which is the first report after a restart of the front server (the relay's
+  `Relay.restore` rebuilds a print under way as `printing` with none of the printer's word until
+  the daemon's next sync); the printer's own word always leads, back to Heating included;
+  `printing` under Heating while
   `printer_stage` is `heating_bed` or `heating_nozzle`, else under Printing, as is
   `waiting_for_person` (the step amber, `wait`); `done` lights every step; a failure is red (`bad`)
   on the step it stopped in. The card's head is the mockup's words for the step ("Sending to Shop

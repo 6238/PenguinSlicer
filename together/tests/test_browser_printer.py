@@ -209,6 +209,7 @@ def test_a_page_refreshed_during_a_print_comes_back_to_its_print_card(
 def test_the_front_server_restarted_during_a_print_the_pages_stream_comes_back_and_it_goes_on(
         wizard, wizard_front, wizard_daemon, simulated_printer):
     w = wizard()
+    watch(w)
     pair_in_the_details(w, wizard_front, wizard_daemon)
     sliced_to_send(w, [CLAMP_PLATE])
     delivery = press_send(w)
@@ -218,6 +219,12 @@ def test_the_front_server_restarted_during_a_print_the_pages_stream_comes_back_a
     # The page's stream was closed with no final report; it reopens by itself, and the card
     # follows the same print to its end.
     assert last_print_note(w).startswith("Your print finished at ")
+    # The first report after the restart names the print with none of the printer's figures
+    # (the relay has none until the daemon's next sync): the card never goes back past a stage
+    # it has shown, so it stays on Printing, never back to Starting or Heating.
+    shown_kinds = kinds(seen(w)["card"])
+    assert shown_kinds == ["none", "sending", "starting", "heating", "printing", "none"], (
+        shown_kinds, seen(w)["card"])
     assert len([line for line in simulated_printer.running.lines
                 if "command: project_file" in line.text]) == 1
     _ = delivery

@@ -148,6 +148,19 @@ Seven mismatches were found, the seventh in the batch's review:
   word (no `printer_stage`, no `percent`) under Starting, with no "Printing" line under the track
   and Send reading "Sending…" (`printing.js`, `trackOf`; Node tests seen failing first). The
   joined walk now asserts "none, sending, starting, heating, printing, none".
+- **The first report after a restart** (found in the second review) has the same shape:
+  `Relay.restore` rebuilds a print under way as `printing` with none of the printer's word until
+  the daemon's next sync. With the fix above alone the card went back from Printing to Starting
+  (the joined restart test, watched: "none, sending, starting, heating, printing, starting,
+  none"). Both fakes departed too: their restart kept `printer_stage` and `printer_stage_label`,
+  so the wizard's own tests never met the shape. **Done:** the wizard keeps, for each delivery
+  job, the place the printer's word last gave it (Heating or Printing) and stands a report
+  without that word there, never back at Starting; both fakes' restart now leaves out the
+  printer's word as the relay does, and a running `waiting_for_person` comes back `printing`;
+  Node tests seen failing first, and the joined restart test now asserts the card's kinds in
+  order, "none, sending, starting, heating, printing, none" (seen failing first with the
+  `starting` after `printing`). A page opened between the restart and the daemon's next sync
+  still shows Starting for that moment (the record's Targets missed).
 
 ## Request by request
 

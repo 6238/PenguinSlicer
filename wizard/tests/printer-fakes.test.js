@@ -271,7 +271,7 @@ test('a stream opened after the final report sends it and closes', async () => {
   assert.equal(got.text, events.version() + events.progress(done));
 });
 
-test('a restart closes every stream, slice jobs\' included, and lowers each delivery job\'s sequence, its print figures left out until the next report', async () => {
+test('a restart closes every stream, slice jobs\' included, and lowers each delivery job\'s sequence, its print figures and the printer\'s word left out until the next report, as the real relay rebuilds it', async () => {
   const printing = printerExample('printer-delivery-printing.json').progress;
   const server = setUp();
   server.setDelivery(printing.job, printing);
@@ -285,7 +285,8 @@ test('a restart closes every stream, slice jobs\' included, and lowers each deli
   assert.equal(delivery.got.failed, true);
   assert.equal(await sliceDone, 'cut');
   const asked = await ask(server, OF_KIND.delivery);
-  const { percent, layer, total_layers: totalLayers, remaining_min: remaining, expected_s: expected, fraction, ...kept } = printing;
+  const { percent, layer, total_layers: totalLayers, remaining_min: remaining, expected_s: expected, fraction,
+    printer_stage: printerStage, printer_stage_label: printerStageLabel, ...kept } = printing;
   assert.deepEqual(asked.body, { progress: { ...kept, sequence: 40 } });
   const reopened = await openStream(server, printing.job);
   await Promise.resolve();

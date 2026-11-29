@@ -925,6 +925,17 @@ def test_a_delivery_job_that_has_ended_in_its_upload_gives_no_share_sent(state):
     assert Relay._sent_percent({**report, 'state': 'running'}) == 40
 
 
+def test_a_daemon_reporting_more_bytes_sent_than_the_file_holds_gives_a_share_of_100(bench):
+    # Nothing upstream checks bytes_sent against bytes_total: the share sent is held to the
+    # contract's 0 to 100, so a daemon's odd report never reaches a page as a share it cannot show.
+    bench.paired()
+    job = bench.collected()
+    bench.uploading(job, sent=9_437_185, total=9_437_184)
+    assert bench.relay.printer(SAM).body['printer']['current']['sent_percent'] == 100
+    bench.uploading(job, sent=3 * 9_437_184, total=9_437_184)
+    assert bench.relay.printer(SAM).body['printer']['current']['sent_percent'] == 100
+
+
 def test_a_print_started_at_the_printer_has_no_share_sent(bench):
     bench.paired()
     bench.sync(running('someone-else.gcode.3mf', 20))

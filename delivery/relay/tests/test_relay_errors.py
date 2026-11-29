@@ -257,6 +257,15 @@ def test_a_failed_prints_details_name_the_printers_code_as_a_person_reads_it():
         "The printer reported the fault without an error code. " + errors.LOOK_AT_THE_SCREEN)
 
 
+@pytest.mark.parametrize('code', ['GET /printer/download/s3cr3t-t0ken', 'Bearer s3cr3t-t0ken'])
+def test_a_failed_prints_details_never_carry_a_token_in_the_printers_code(code):
+    # The printer's code is passed as given when it is not one of the two known forms, so a
+    # download token or bearer credential in it is cut out before a user reads it.
+    details = errors.failure_details(code)
+    assert 's3cr3t' not in details, details
+    assert '<token>' in details, details
+
+
 # --- the adapter itself -------------------------------------------------------------------
 
 def test_a_download_token_never_reaches_any_field():

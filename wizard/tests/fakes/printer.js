@@ -23,6 +23,10 @@ const NOT_STARTED = new Set(['waiting_for_daemon', 'waiting_for_printer', 'waiti
 // The print's figures, which a report read from its record after a restart leaves out until the
 // daemon's next sync (the contract's "What a restart of the front server does").
 export const PRINT_FIGURES = ['percent', 'layer', 'total_layers', 'remaining_min', 'expected_s', 'fraction'];
+// The printer's word on a print under way, which the relay's report rebuilt from its record after
+// a restart carries none of either (delivery/relay, Relay.restore).
+export const PRINTER_WORD = ['printer_stage', 'printer_stage_label', 'waiting_for', 'waiting_label', 'at_the_printer',
+  'printer_error', 'printer_error_meaning', 'unrecognised'];
 // The code the daemon of the example files offers (printer-pairing-request.json, read).
 export const OFFERED_CODE = 'B6MQDN77';
 
@@ -223,10 +227,17 @@ export class FakePrinter {
 
   // A restart of the front server: each delivery job's report is read from its record, its
   // sequence the record's (lower than one a page may have seen), its print's figures left out.
+  // A print under way comes back as the real relay rebuilds it from its record: `printing`, with
+  // none of the printer's word (no printer_stage, no waiting) until the daemon's next sync.
   restart(sequence) {
     for (const d of this.deliveries.values()) {
       const report = { ...d.report, sequence };
       for (const field of PRINT_FIGURES) delete report[field];
+      if (!FINAL.has(report.state) && (report.stage === 'printing' || report.stage === 'waiting_for_person')) {
+        for (const field of PRINTER_WORD) delete report[field];
+        report.stage = 'printing';
+        report.stage_label = 'Printing';
+      }
       d.report = report;
     }
   }
