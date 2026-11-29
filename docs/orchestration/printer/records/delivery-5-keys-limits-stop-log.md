@@ -1,0 +1,279 @@
+# Record: delivery-5-keys-limits-stop-log
+
+Batch delivery-5-keys-limits-stop-log, built on Sat 2026-11-28, branch
+`printer/delivery-5-keys-limits-stop-log`. It builds items 11 to 14 of the phase 5 list in
+[printer delivery's details](../../../../delivery/README-details.md#by-phase):
+
+11. two secret keys, and replacing the relay's secret key;
+12. the limits counted for each user and each daemon;
+13. stopping for a deploy (the plan's standing requirement "Deploys"), with daemon versions;
+14. the log lines in the whole service's form, handed to the caller's `log`, with no secret
+    in any line.
+
+Much of the relay's half of each was built by
+[delivery-2-relay-and-calls](delivery-2-relay-and-calls.md) with the contract's `Relay` (a
+token under the previous key accepted, the per-user and per-daemon counts, listeners told
+`None` at a stop, the lines handed to the caller's `log`), and the held syncs answered at a
+stop by [delivery-4-rhythms-file-wizard-needs](delivery-4-rhythms-file-wizard-needs.md).
+This batch builds what was left of the four, adds the tests their lists asked for, fixes
+what those tests found, and moves their text into the body of the details file, under
+[Keys, limits, stopping and the log in phase 5](../../../../delivery/README-details.md#keys-limits-stopping-and-the-log-in-phase-5);
+the guide says what is built in its sections
+[Replacing the relay's secret key](../../../../delivery/README.md#replacing-the-relays-secret-key),
+[Limits on the rate of requests](../../../../delivery/README.md#limits-on-the-rate-of-requests),
+[When the daemon, the relay or the printer goes away](../../../../delivery/README.md#when-the-daemon-the-relay-or-the-printer-goes-away),
+[The log, and daemon telemetry](../../../../delivery/README.md#the-log-and-daemon-telemetry)
+and [Daemon versions](../../../../delivery/README.md#daemon-versions).
+
+The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_app.py`,
+`contract.py`) and `delivery/daemon/penguin_delivery_daemon/` (`relay_client.py`,
+`run_loop.py`). The new tests are `relay/tests/test_relay_keys.py`,
+`relay/tests/test_relay_limits.py`, `relay/tests/test_relay_versions.py`,
+`relay/tests/test_relay_log.py`, `daemon/tests/test_daemon_keys.py`,
+`daemon/tests/test_daemon_versions.py`, `tests/test_keys_together.py`,
+`tests/test_deploys_together.py` and `tests/test_secret_guard.py`, with two tests added to
+`daemon/tests/test_daemon_job_flow.py`, and the guard `tests/secret_guard.py` installed by
+`delivery/conftest.py` around every test. The fast suite went from 1,563 tests to 1,664
+(and 266 subtests, from 180).
+
+## Decisions made
+
+1. **The new token is handed out in the sync's answer only, as a field `token`.** The
+   documents say the relay "answers a daemon whose token was signed with the previous key
+   with a new one, which the daemon saves", and are silent on which answer carries it.
+   Chosen: the sync's, since every daemon syncs (at least once a held wait), and an answer
+   of the ack, the start gate or the ping that changed shape would risk an installed
+   daemon's reading of it; a daemon as built ignores the extra field. To overrule: add it
+   to the other answers in `daemon_app.py`.
+
+2. **The record's `token_key` moves when the daemon first uses the new token, not when the
+   relay issues it.** The documents say the record "notes which key its daemon's token was
+   last issued under" and that the previous key is removed "sooner once every
+   paired-printer record shows the current key". Moving it at the issue would let the
+   owner remove the previous key while a daemon that was handed a token and failed to save
+   it still depends on it. Chosen: a request verified under the current key moves the
+   record (`token_key_moved`), so the record shows the key of the token the daemon really
+   uses. To overrule: write the move in `key_used` at the issue.
+
+3. **The daemon uses the new token only once it is saved.** The documents say "which the
+   daemon saves" and are silent on a save that fails. Chosen: an `OSError` from
+   `save_token` leaves the old token in use, says so on the screen, and the relay hands the
+   token again at the next sync; a daemon never runs on a token that its next start would
+   not read. To overrule: `RunLoop._take_new_token`.
+
+4. **A line for each use of the previous key means each request.** The documents say "a
+   log line each time a previous key is used". Chosen: one `previous_key_used` line per
+   request with a token under the previous key (`daemon`, `group`, `route`); a daemon of
+   phase 5 stops using it after one sync, so it is a handful of lines per daemon; a daemon
+   as built writes one per request for up to the week. To overrule: write it once per
+   daemon in memory.
+
+5. **The command that lists the daemons still to be given a new token is left to the front
+   server.** The documents say "a command lists the daemons" and the contract gives the
+   front server the call `previous_key_daemons()` "for the command"; neither component's
+   documents name the command. A command needs the store and the keys, which are the front
+   server's (its bucket hosted). Chosen: printer delivery provides the call, as built; the
+   command is under "For the other builders". To overrule: a command in printer delivery
+   that opens the front server's store.
+
+6. **The procedure is written in the details file.** The architecture says "the steps are
+   written down in the repository as a procedure" and the details said the architecture
+   "holds the procedure for both keys", but the architecture holds only the table. Chosen:
+   the relay key's steps, planned and emergency, in the details' section
+   [Replacing the relay's secret key](../../../../delivery/README-details.md#replacing-the-relays-secret-key)
+   (they name settings, so not in the guide), the guide linking to them; the batch keeps to
+   `delivery/`'s two documents. To overrule: move them into the architecture.
+
+7. **An offer of a pairing code is counted for its address before the whole relay, and one
+   the whole relay refuses is given back to its address.** The documents say offers are
+   counted for both, "so that one stranger cannot use up everyone's offers", and are silent
+   on the order. The code counted the relay first: one address offering without pause used
+   up the sixty a minute of every other address, the opposite of the rule; the new test
+   found it. To overrule: the order in `daemon_app.py`'s `pair`.
+
+8. **A token that does not verify is counted, on the daemon's routes, for its address.**
+   As built; the documents are silent. It keeps a forger from using a real daemon's count,
+   and a paired daemon behind another address is never refused for it. Tested now.
+
+9. **The deploy test deploys before each request the daemon makes, from the send to the
+   print's end, in two ways.** The task asks for a stop and a restart "at every stage of a
+   delivery job". Chosen: rather than a hand-picked moment per stage, a clean run counts the
+   daemon's requests (43, with a printer off for 20 s when the job arrives and a fetch and
+   an upload of three seconds each, so that every stage lasts long enough to be met), and
+   the test deploys before each of them: once with the new process answering that request,
+   once with the stopping process answering it and the new one the next. The test asserts
+   that the deploys fell in `waiting_for_daemon`, `waiting_for_printer`, `downloading`,
+   `uploading`, `starting` and `printing`. Not met: `waiting_for_earlier_print`,
+   `start_not_shown` and `waiting_for_person` (see "Targets missed"). To overrule: add
+   moments to `DeployShop.every_stage`.
+
+10. **What "whole" means after a deploy.** The standing requirement says a print goes on,
+    an older daemon keeps working and nothing is left in an unknown state. Chosen, checked
+    after every deploy: one start command, the print run to its end, the record ended
+    `done` with all its moments, no record of the group left unended, the paired-printer
+    record and the daemon's token unchanged, the page told `None` and following the job
+    again to `done` with `sliced_file_kept`, its sequences rising within each stream, and
+    the printer free for the next send.
+
+11. **A page's reports may go lower in `sequence` across a restart.** The deploy test first
+    asserted rising sequences across every relay the page followed, and failed; the
+    contract says the first report of a reopened stream is the job's current report
+    "whatever its sequence", which may be lower than one the page saw. Chosen: the test
+    holds sequences rising within each stream only, as the contract does.
+
+12. **A fetch that gets no answer from the relay itself waits up to ten minutes and counts
+    no attempt.** Found by the deploy test: a relay that did not answer for more than about
+    thirteen seconds of a fetch (the waits of 4 and 9 s between the three attempts) failed
+    the delivery job `delivery.download_failed`, so a deploy during a fetch interrupted a
+    user. The documents say "the daemon waits and tries again when the relay does not
+    answer" and give the fetch three attempts. Chosen: a failure with no answer from the
+    relay (no connection, a timeout before an answer, a `5xx`: the new `RelayUnreachable`)
+    is waited for with the sync's backoff for up to `GATE_WAIT_SECONDS` (ten minutes, the
+    start gate's figure) and not counted; only a fetch the relay answered, or one cut off
+    mid-way, counts toward the three. To overrule: `_download` in `run_loop.py`.
+
+13. **`RelaySettings.oldest_daemon_version` (`None`) refuses a daemon below it with `403
+    {"error": "outdated", "version", "oldest"}` on every route, the offer included.** The
+    details proposed the field; the answer's shape, where the check sits and how versions
+    compare were the builder's. Chosen: after the limits and the HTTPS check, before the
+    token, so that a refused daemon changes nothing (it is not even heard); versions
+    compared as up to four numbers, a missing one counting as 0; a `User-Agent` without a
+    readable version never refused, since a proxy may rewrite it; a setting that is not a
+    version refuses nothing. A daemon of phase 5 raises `Outdated`, says "outdated: the relay
+    accepts this daemon from version Y on, and this one is X: install the new version of
+    the daemon on this computer" and backs off, keeping its token; a daemon as built reads
+    a plain `403` and backs off. To overrule: `outdated_refused` in `daemon_app.py`.
+
+14. **Every `daemon_request` line carries `daemon_version`.** The details said the version
+    is written "on the daemon's log lines", without a name. Chosen: `daemon_version`, the
+    name the telemetry line already gives it, `unknown` when unreadable.
+
+15. **A refusal's line carries the user's display name as `user_name`.** The details say
+    every error a user is shown is logged "with its code, the user key and name, the group
+    and the job"; the contract lists the fields a line carries when it concerns them, and
+    is silent on a name. Chosen: `user_name` on every refusal and every `429` of the page's
+    calls, beside `user_key`; other lines carry the user key only. To overrule: `_refused`
+    and `_limited` in `service.py`.
+
+16. **An exception's line carries its stack trace as `trace`, its last 4,000 characters.**
+    The details say "every exception with its stack trace" and give no length. Chosen:
+    `traceback.format_exc()`, cut from the front so that the innermost frames and the
+    exception stay (`MAX_TRACE_CHARS`), on `daemon_request_failed` and `tick_failed`.
+
+17. **The older relay (`create_app`) keeps its text lines.** Item 14 asks for the lines in
+    the whole service's form. `create_app` is kept for trying printer delivery on one
+    machine and is not what the front server runs; its lines go through its own caller.
+    Chosen: leave it as built; the form is the contract's `Relay`'s. To overrule: rebuild
+    `create_app` on the contract's `Relay` (already wanted by delivery-4's "Not done").
+
+18. **"Every line the suite writes" is checked by a guard around every test, not by one
+    test.** The task asks for "a test [that] searches every line the suite writes for the
+    access code, the token, the pairing code and the secret keys". Chosen: an autouse
+    fixture in `delivery/conftest.py` (`no_secret_in_a_line`, `tests/secret_guard.py`) that,
+    in every test of every suite, notes each line the contract's `Relay` hands its caller's
+    `log` and each secret that passes through printer delivery in that test (the keys given
+    to `Relay`, as given and in hexadecimal; each token it issues; each pairing code offered
+    or typed, normalised, in display form and in lower case; each download part; each access
+    code and token in a daemon's settings), and fails the test when any line holds any. A
+    secret shorter than eight characters is not looked for. `tests/test_secret_guard.py`
+    plants each kind on purpose. To overrule: a single test over one whole delivery, as
+    before.
+
+19. **Two tests change their printer's access code from `12345678`.** The examples' group id
+    (`61a9c0d2e4b7f80012345678`) holds those digits, so the guard found the access code in
+    every line naming the group. Chosen: `40917253` in `test_pairing_together.py` and in the
+    simulated printer's pairing test; the simulated printer's default is left alone.
+
+20. **The guard watches the contract's `Relay` only, and the daemon's screen not at all.**
+    The daemon's screen shows the pairing code on purpose, and the older relay's lines are
+    held by their own tests. Chosen: the lines handed to the caller's `log` by `Relay`.
+
+21. **A refused send is not `delivery.job_in_flight` while the printer prints another
+    user's job.** Seen while writing the log test: the refusals' order gives
+    `delivery.printer_busy` first, as the contract orders them; the test was changed, not
+    the code.
+
+## For the other builders
+
+- **The front server's command that lists the daemons still to be given a new token** is
+  not built anywhere. It should call `relay.previous_key_daemons()` (each
+  `{"group", "daemon", "printer_name"}`) and print them; the procedure in printer
+  delivery's details refers to it as "the front server's command". The architecture's
+  "the front server writes a log line each time a previous key is used" is met by the
+  relay's `previous_key_used` line through the caller's `log`; the front server writes it
+  as any other.
+- **New fields and events reach the caller's `log`:** `user_name` on every refusal of a
+  page's call, `trace` on `daemon_request_failed` and `tick_failed`, `daemon_version` on
+  every `daemon_request`, the events `previous_key_used` and `token_key_moved`, a
+  `record_write_failed` with `what` `token_key`, and the `daemon_request` code `outdated`.
+- **`RelaySettings` gains `oldest_daemon_version`** (default `None`); the front server goes
+  on passing the defaults with `dev`.
+- **The daemon's sync answer may carry `token`.** Printer delivery's own route; nothing of
+  the front server reads it.
+- **The architecture's "Replacing a secret"** says the procedure is written in the
+  repository; for the relay's key it is now in printer delivery's details. Whoever owns the
+  architecture may link to it, or move it there.
+
+## Targets missed
+
+1. **Not every test was seen to fail before its code existed.** Written first and seen to
+   fail: the limits (the offer's order, one failure, the rest passing because the counts
+   were built), the keys on the relay (nine of eighteen failing), the daemon's keys (seven
+   of eight), the versions on the relay (seven of fourteen), the log (four of ten), the
+   fetch's wait (two). Written after their code and passing at their first run: the joined
+   key tests (`test_keys_together.py`, four), the daemon's versions
+   (`test_daemon_versions.py`; the client and run loop were changed first), the deploy
+   tests (passing at once for `restart`, which is item 13's point: the relay was already
+   built to survive it; the `stop_first` and down-relay variants failed and led to
+   decisions 11 and 12) and the guard's own tests. Mutations made by hand afterwards, each
+   caught: the new token not taken by the run loop (five tests fail), the record's
+   `token_key` not moved (five fail), `start_sent` not restored from the record (one deploy
+   subtest fails). One mutation was not caught: `start_allowed_to` not restored from the
+   record, because the gate's write reads the record and refuses a second yes anyway.
+2. **Three stages are never met by a deploy:** `waiting_for_earlier_print` (needs an
+   unsettled earlier start), `start_not_shown` (needs a printer slow to show the print on
+   fresh pictures) and `waiting_for_person` (a paused print). The 43 moments cover
+   `waiting_for_daemon`, `waiting_for_printer`, `downloading`, `uploading`, `starting` and
+   `printing`, and the property tests' restarts of the older relay cover the hold.
+3. **A deploy is tested in one process on fakes**, with the stand-in printer: never through
+   the real front server (its item 10), Cloudflare and Railway, the simulated printer or
+   the real H2S. "Stopping" here is the relay's `stop()` and a new `Relay` on the same
+   store; the front server's own stop (finishing uploads and downloads) is not exercised.
+4. **A deploy that lasts more than ten minutes during a fetch or before the start gate
+   still fails the delivery job** (`delivery.download_failed`, `delivery.job_failed`), and
+   one of more than three minutes before the daemon collects it fails it as
+   `delivery.job_not_picked_up`. Railway's deploys are expected to take seconds; nothing
+   has measured them.
+5. **"Every line parses as JSON and carries the time and the component"** is tested on the
+   relay's side only: the fields are plain JSON and the component is given; the time is
+   added by the front server's writer, which is not run here.
+6. **"A daemon's error reaches the front server's log with its next telemetry request"**
+   (item 14's list) is not built: it is daemon telemetry, item 15.
+7. **A daemon as built, on the previous key, is never renewed:** it ignores `token`, so the
+   record keeps the previous key and `previous_key_daemons` lists it for the whole week;
+   after the key's removal it must be paired again. Only daemons of this version renew.
+
+## Not done
+
+1. **The front server's command that lists the daemons still to be given a new token**
+   (decision 5): the front server's, outside `delivery/`.
+2. **Daemon telemetry (item 15), the words (item 16) and the session at the H2S (item 17)**:
+   not this batch's.
+3. **The older relay (`create_app`) left as built** (decision 17): its text lines, its one
+   key and its counts for each pairing code stay, for trying printer delivery on one
+   machine.
+
+## For the owner to look at
+
+- The new section of the details file,
+  [Keys, limits, stopping and the log in phase 5](../../../../delivery/README-details.md#keys-limits-stopping-and-the-log-in-phase-5),
+  above all the procedure under its first part, and the guide's new "Built" paragraphs in
+  [Replacing the relay's secret key](../../../../delivery/README.md#replacing-the-relays-secret-key)
+  and [When the daemon, the relay or the printer goes away](../../../../delivery/README.md#when-the-daemon-the-relay-or-the-printer-goes-away).
+- The daemon's new screen lines: "the relay's secret key was replaced: saved the new token
+  it gave this daemon"; "outdated: the relay accepts this daemon from version Y on, and
+  this one is X: install the new version of the daemon on this computer"; "waiting for the
+  relay before fetching the sliced file (...); asking again in N s" (`run_loop.py`).
+- The new tests on their own, from the repository's root:
+  `timeout -s KILL 300 env -C delivery .venv/bin/python -m pytest -q relay/tests/test_relay_keys.py relay/tests/test_relay_limits.py relay/tests/test_relay_versions.py relay/tests/test_relay_log.py daemon/tests/test_daemon_keys.py daemon/tests/test_daemon_versions.py tests/test_keys_together.py tests/test_deploys_together.py tests/test_secret_guard.py`
+- The whole change: `git -C /repos/popcornpenguins/penguin-slicer/.worktrees/delivery diff origin/main --stat`.
