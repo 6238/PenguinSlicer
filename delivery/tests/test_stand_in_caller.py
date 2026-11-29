@@ -259,6 +259,34 @@ def test_the_sliced_file_is_kept_two_hours_after_its_slice_and_its_last_print(sh
                         last_print_ended_at=None) is None
 
 
+def test_the_clock_on_one_machine_reads_its_time_and_ends_a_wait_on_its_event():
+    """The by-hand relay's clock, given a stand-in for the time of day; its wait is on the
+    event alone, so a set event ends it at once (never waited on here)."""
+    import threading
+
+    clock = caller_module.RealClock(lambda: 1_789_300_000.0)
+    assert clock.now() == 1_789_300_000.0
+    stop = threading.Event()
+    stop.set()
+    assert clock.sleep(3600, stop) is True
+    clock.wake()
+
+
+def test_start_and_stop_start_the_relays_thread_and_end_it(tmp_path):
+    import threading
+
+    sliced = tmp_path / 's.gcode.3mf'
+    sliced.write_bytes(DATA)
+    log = Log()
+    caller = StandInCaller(store_root=str(tmp_path / 'state'), sliced_path=str(sliced),
+                           clock=caller_module.RealClock(lambda: 1_789_300_000.0), log=log)
+    assert caller.start() is caller
+    assert any(t.name == 'relay-tick' for t in threading.enumerate())
+    caller.stop()
+    assert [event for _c, event, _f in log][:1] == ['relay_started']
+    assert log.events('relay_stopped')
+
+
 def test_only_the_one_slice_of_the_one_user_opens(shop):
     files = shop.caller.sliced
     with files.open(USER.user_key, SLICE) as reader:
