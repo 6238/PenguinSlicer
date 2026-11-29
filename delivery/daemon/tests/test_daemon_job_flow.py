@@ -960,6 +960,17 @@ class TestTheRemainingFailurePaths(FlowTestCase):
         self.assertEqual(len(self.relay.downloads), 1)
         self.assertEqual((self.printer.uploads, self.printer.starts), ([], []))
 
+    def test_a_cancel_in_the_wait_for_a_relay_that_does_not_answer(self):
+        """A cancel that arrives while the daemon waits for a relay that does not answer
+        ends the delivery job at once, not after the ten minutes."""
+        loop = self.make()
+        self.relay.download_errors = [RelayUnreachable('download answered 502')] * 3
+        self.sleeps = [lambda: loop._maybe_start_job(dict(JOB, cancel=True))]
+        self.run_job(loop)
+        self.assertEqual(self.outcome(), (False, 'cancelled', 'delivery.cancelled'))
+        self.assertEqual(len(self.relay.downloads), 1)
+        self.assertEqual((self.printer.uploads, self.printer.starts), ([], []))
+
     def test_the_printer_already_printing_our_file_when_the_start_is_due(self):
         original = self.relay.start_gate
 

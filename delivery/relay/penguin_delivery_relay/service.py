@@ -103,7 +103,7 @@ def daemon_id_for_code(code):
 
 def parse_version(text):
     """'1.0.0' -> (1, 0, 0); None for anything that is not dotted numbers."""
-    if not isinstance(text, str) or not re.fullmatch(r'\d{1,6}(\.\d{1,6}){0,3}', text):
+    if not isinstance(text, str) or not re.fullmatch(r'[0-9]{1,6}(\.[0-9]{1,6}){0,3}', text):
         return None
     return tuple(int(part) for part in text.split('.'))
 

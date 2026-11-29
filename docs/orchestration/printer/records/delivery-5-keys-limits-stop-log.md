@@ -326,6 +326,27 @@ Decisions made while fixing the second review of pull request #70:
     refusals are deterministic (`rand` 0.5): `== 15`, where it was `< 20`. Minor 3, the count
     in the opening paragraph, is brought up to date. No finding of the third review was
     declined.
+34. **A cancel during the wait for a relay that does not answer (fourth review, blocking
+    1).** The finding was real: the `except RelayUnreachable` branch of `_download` acted on
+    a cancel during its pause, but no test held it. Added
+    `test_a_cancel_in_the_wait_for_a_relay_that_does_not_answer` in
+    `daemon/tests/test_daemon_job_flow.py` (three `RelayUnreachable('download answered
+    502')`, a cancel in the first pause; `delivery.cancelled` after exactly one fetch). Seen
+    to fail under the reviewer's mutation (4 fetches against 1) and pass as built; the code
+    was not changed.
+35. **The gate's order and four-part versions held by tests (fourth review, minors 1 and
+    2).** `test_the_version_is_checked_before_the_token` (sync, ack, start, ping with a token
+    that is not one and version 1.0.9) answers `outdated`, not `repair`: an outdated daemon
+    told to pair again would be refused once paired. It fails on all four routes when the
+    version check is moved after the token and paired checks.
+    `test_a_four_part_or_short_version_below_the_oldest_is_refused` covers 1.0.9.9, 1.0.9.0
+    and 1.0 against 1.1.0; it passed at its first run, as the padding was already right.
+36. **Versions are ASCII digits only (fourth review, minor 3).** `parse_version` matches
+    `[0-9]` where it matched `\d`, so a User-Agent in Arabic-Indic or full-width digits reads
+    `unknown` (refused by nothing) instead of being read as a version.
+    `test_a_version_in_digits_other_than_ascii_is_not_read` failed before the change (three
+    cases) and passes after. `version_from_agent` reads through `parse_version`, so its own
+    `\S` needed no change. No finding of the fourth review was declined.
 
 ## For the other builders
 
@@ -405,6 +426,8 @@ Decisions made while fixing the second review of pull request #70:
    that did not answer, before decision 12) is not run against a deploy. A previous daemon
    whose fetch meets a deploy lasting more than about thirteen seconds may still fail the
    delivery job `delivery.download_failed`.
+9. **The fixes of the fourth review (decisions 34 to 36) were merged without a further
+   review.**
 
 ## Not done
 
