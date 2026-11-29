@@ -56,8 +56,23 @@ from penguin_delivery_daemon.relay_client import (
 )
 
 EXCHANGE_INTERVAL = 30.0
+#: The rhythm as built, kept for a relay that does not say it holds (the older relay), and
+#: for an idle daemon with no runner for a held sync: a sync every this-many seconds when
+#: nothing changes, and at most once a second while a delivery job's progress moves.
 SYNC_INTERVAL = 5.0
 PROGRESS_SYNC_SECONDS = 1.0
+# The rhythms of phase 5, with a relay that holds (README-details.md, "How often a daemon
+# talks to the relay"): idle, one held sync at a time, and the next at once when it is
+# answered; a change of the printer's state, a sync at once, whatever else is going on.
+#: While the daemon takes a delivery job (fetching, uploading, starting it): a sync each
+#: second, so the Send step moves smoothly and a cancel reaches the job within a second.
+SYNC_TAKING_SECONDS = 1.0
+#: While the printer prints, or holds a paused print, whoever started it.
+SYNC_PRINTING_SECONDS = 10.0
+#: A relay that answers that it is stopping (a deploy): the daemon waits a random time up
+#: to this long, drawn from `rand`, before its next sync, so that every daemon whose held
+#: sync closed at that moment does not reach the new front server at once.
+RESTART_JITTER_SECONDS = 10.0
 BACKOFF_START = 5.0
 BACKOFF_CAP = 60.0
 #: Every wait after a failure is shortened by up to this share, drawn from `rand`, so a
@@ -253,6 +268,15 @@ class InlineExecutor:
         pass
 
 
+class HeldThread:
+    """The runner of the held sync in `run`: each held sync on a thread of its own, so the
+    loop goes on watching the printer while the relay holds the sync. A daemon thread: a
+    held sync still out when the daemon stops is left to its time limit."""
+
+    def submit(self, fn):
+        threading.Thread(target=fn, name='held-sync', daemon=True).start()
+
+
 class _JobEnded(Exception):
     """Internal: the delivery job has been acknowledged (or abandoned); stop here."""
 
@@ -276,8 +300,22 @@ class RunLoop:
                  log=print, executor=None, download_dir=None,
                  save_token=config_module.save_token, rand=random.random, instance=None,
                  start_record_path=None, stopping=None, pairing_code_path=None,
-                 new_code=pairing.generate_pairing_code):
+                 new_code=pairing.generate_pairing_code, held_executor=None):
         self.config = config
+        #: Runs a held sync (`submit(fn)`): `HeldThread` in `run`. None, which the tests
+        #: choose unless they test the held sync, keeps an idle daemon on the rhythm as
+        #: built (a sync every SYNC_INTERVAL), with every request on the loop's thread.
+        self.held_executor = held_executor
+        #: The relay's last answer said it holds an idle sync (the contract's relay does,
+        #: the older relay says nothing): the rhythms of phase 5 apply.
+        self.relay_holds = False
+        #: A held sync is out; only a change of the printer's state posts another sync.
+        self.held_in_flight = False
+        #: After a relay said it is stopping: no sync before this time (monotonic).
+        self.quiet_until = None
+        # Handing a job on is decided under this lock: a held sync's answer arrives on its
+        # own thread while the loop's own sync may bring the same job.
+        self._hand_lock = threading.RLock()
         #: The pairing code's own file (pairing.py); None keeps the code in memory only,
         #: which only a test may choose.
         self.pairing_code_path = pairing_code_path
@@ -592,19 +630,74 @@ class RunLoop:
         return (progress is not None and progress != self._sent_progress
                 and self._due(self.last_sync_at, PROGRESS_SYNC_SECONDS))
 
+    def _sync_due(self, state, state_changed):
+        """Is a sync due now? 'held' when an idle daemon's held sync is to be posted."""
+        if not self.relay_holds:
+            # The rhythm as built, for the older relay.
+            return (state_changed or self._due(self.last_sync_at, SYNC_INTERVAL)
+                    or self._progress_due())
+        if self.running_job_id is not None:
+            return state_changed or self._due(self.last_sync_at, SYNC_TAKING_SECONDS)
+        if state in _GOING:
+            return state_changed or self._due(self.last_sync_at, SYNC_PRINTING_SECONDS)
+        if self.held_executor is None:
+            return state_changed or self._due(self.last_sync_at, SYNC_INTERVAL)
+        if self.held_in_flight:
+            # The held sync is out: only a change of state posts a further one, unheld.
+            return state_changed
+        return 'held'
+
     def _sync(self):
-        """Post the snapshot and the job's progress; hand any returned job on."""
+        """Post the snapshot and the job's progress at the rhythm the printer's state and
+        the relay call for; hand any returned job on."""
+        if self.quiet_until is not None:
+            if self.clock() < self.quiet_until:
+                return
+            self.quiet_until = None
+            self.last_sync_at = None            # the wait is over: a sync is due now
         snapshot = self.printer.snapshot()
         state_changed = snapshot.get('state') != self.last_state
-        if (not state_changed and not self._due(self.last_sync_at, SYNC_INTERVAL)
-                and not self._progress_due()):
+        due = self._sync_due(snapshot.get('state'), state_changed)
+        if not due:
             return
         self.last_sync_at = self.clock()
         self.last_state = snapshot.get('state')
+        if due == 'held':
+            self._begin_held(snapshot)
+            return
         with self._lock:
             progress = dict(self.job_progress) if self.job_progress else None
+        self._post_sync(snapshot, progress)
+
+    def _begin_held(self, snapshot):
+        """Post an idle daemon's sync asking to be held, on its runner: the relay answers
+        it when a delivery job arrives, or after its held wait with nothing."""
+        self.held_in_flight = True
+
+        def held():
+            try:
+                self._post_sync(snapshot, None, hold=True)
+            except Exception as e:              # nothing may kill the held sync's runner
+                self._fail('unexpected', repr(e))
+                self.log(traceback.format_exc())
+            finally:
+                self.held_in_flight = False
+
+        self.held_executor.submit(held)
+
+    def _ask_relay(self, snapshot, progress, hold):
+        """The sync's answer, {job, holds, stopping}. A relay client with only `sync` (a
+        stand-in of the tests) is a relay that does not hold."""
+        answer = getattr(self.relay, 'sync_answer', None)
+        if answer is None:
+            return {'job': self.relay.sync(snapshot, progress), 'holds': False,
+                    'stopping': False}
+        return answer(snapshot, progress, hold=hold)
+
+    def _post_sync(self, snapshot, progress, *, hold=False):
+        """One sync and its answer, on the loop's thread or on the held sync's."""
         try:
-            job = self.relay.sync(snapshot, progress)
+            answer = self._ask_relay(snapshot, progress, hold)
         except Unpaired:
             self._on_unpaired()
             return
@@ -626,8 +719,16 @@ class RunLoop:
         except RelayError as e:
             self._fail('network', str(e))
             return
-        self._sent_progress = progress
+        if not hold:
+            self._sent_progress = progress
         self._succeeded()
+        self.relay_holds = answer.get('holds') is True
+        if answer.get('stopping') is True:
+            wait = RESTART_JITTER_SECONDS * max(0.0, min(1.0, self.rand()))
+            self.quiet_until = self.clock() + wait
+            self.log(f"the relay is stopping (a new version of PenguinSlicer is starting); "
+                     f"syncing again in {wait:.0f}s")
+        job = answer.get('job')
         if job:
             self._maybe_start_job(job)
         elif self.running_job_id is None and self._due(self.last_idle_log_at,
@@ -702,7 +803,12 @@ class RunLoop:
         guard runs on every sync and not only after a restart: the set of acknowledged ids
         covers a job already finished, a queued acknowledgement one whose answer is on its
         way, and running_job_id the one in flight. A re-offer carrying `cancel` reaches the
-        running job as a cancel request."""
+        running job as a cancel request. Decided under one lock, since a held sync's
+        answer arrives on its own thread."""
+        with self._hand_lock:
+            self._hand_on(job)
+
+    def _hand_on(self, job):
         job_id = job.get('id')
         if not job_id or job_id in self.acked_job_ids:
             return

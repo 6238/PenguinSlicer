@@ -31,7 +31,7 @@ from penguin_delivery_daemon.pairing import (  # noqa: F401  (named here as befo
 )
 from penguin_delivery_daemon.printer import PrinterLink, discover
 from penguin_delivery_daemon.relay_client import ChallengeDetected, RelayClient, RelayError
-from penguin_delivery_daemon.run_loop import IDLE_LOG_EVERY, RunLoop
+from penguin_delivery_daemon.run_loop import IDLE_LOG_EVERY, HeldThread, RunLoop
 
 #: The one model printer delivery supports so far (README.md, "Which printers are
 #: supported"). A printer reporting another is paired all the same, with a warning.
@@ -395,7 +395,8 @@ def _run(args, *, out, download_dir, clock, sleep):
     loop = RunLoop(config, relay, printer, log=log, clock=clock,
                    download_dir=_ensure_download_dir(download_dir),
                    start_record_path=args.start_record,
-                   pairing_code_path=args.pairing_code)
+                   pairing_code_path=args.pairing_code,
+                   held_executor=HeldThread())
     log(f"penguincam-printer {VERSION} running against {config.backend_url}; "
         f"printer at {config.printer_ip}; files in {os.path.dirname(args.config)}")
     status = 0
