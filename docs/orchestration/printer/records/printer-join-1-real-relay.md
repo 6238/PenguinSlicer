@@ -210,10 +210,14 @@ The review's fixes (Sun 2026-11-29) decided these:
   joined suite: its figure is two minutes of the relay's real timer (`online_s`, 120 s), and
   no line marks the moment, so the test would wait a duration. Its front server's half is
   tested against the stand-in and the relay's half in printer delivery's suite.
-- **The joined printer tests take 30 to 98 s each, about twelve minutes for the fifteen,**
-  most of it the daemon's thirty seconds between offers of its pairing code; the slowest,
-  the replaced key, 88 s; a daemon switched off and on, 98 s on a loaded machine. The whole
-  of `make -C together test` took 820 s (13 min 40 s), 52 tests.
+- **The joined printer tests take 30 to 98 s each,** most of it the daemon's thirty seconds
+  between offers of its pairing code; the slowest, the replaced key, 88 s; a daemon
+  switched off and on, 98 s on a loaded machine. The whole of `make -C together test` took
+  820 s (13 min 40 s), 52 tests, before the review. After it the printer file holds
+  seventeen tests and took 883 s (14 min 43 s) on Sun 2026-11-29: the refusals test 93 s,
+  the paused printer 51 s (its 12 s status documents, a real timer of the simulated
+  printer's), the unrecognised state 32 s. The whole suite was not run again; at about
+  1,000 s it stays inside `RUN_LIMIT_S` of 1,800 s.
 - **Running it by hand** was done on ports above 20000 (the front server on 23418, the
   simulated printer on 23419 and 23420) rather than the documented defaults, which the
   machine's rules keep for other agents, and without a slice service: pairing and the
@@ -242,7 +246,7 @@ The review's fixes (Sun 2026-11-29) decided these:
 
 The seam's record: [seam-front-relay.md](../seam-front-relay.md).
 
-The joined printer tests (about twelve minutes), from the repository's root:
+The joined printer tests (about fifteen minutes), from the repository's root:
 
 ```
 make -C together install

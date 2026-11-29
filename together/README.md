@@ -64,7 +64,7 @@ importing their code.
   development group is a cookie the front server's own code seals with the suite's cookie
   key (`joined/seal_cookie.py`, run with the front server's Python). Three timers of the
   daemon's are real and are waited for as events: its offer of the pairing code every 30 s
-  (so each test that pairs takes 30 to 90 s, the printer file about twelve minutes), its
+  (so each test that pairs takes 30 to 90 s, the printer file about fifteen minutes), its
   sync every 10 s while a print runs, and its telemetry every 10 s and at its stop.
 
 Every wait is on an event: a line a server writes when it listens or when something
