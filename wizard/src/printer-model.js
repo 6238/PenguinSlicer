@@ -115,11 +115,15 @@ export function iconOf(printer) {
 // printer's name. Each row is one of {note, link?} (a grey line, with a link after it), {late}
 // (the amber line of what to do at the printer) , {grid: [[label, value], …]} (the figures) and
 // {bar} (the share sent, `current.sent_percent`, 0 to 1).
-export function detailsOf(printer, { now, answeredAt = now, offsetMin } = {}) {
+// `unpairedAt`: the moment the page last saw the group with no printer paired (printer.js); a
+// `last_print` that ended before it belongs to an earlier pairing and is left out.
+export function detailsOf(printer, { now, answeredAt = now, offsetMin, unpairedAt = null } = {}) {
   if (!isPrinter(printer)) return { title: null, rows: [{ note: T.STATUS_NOT_KNOWN }] };
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   const sinceAnswerS = Math.max(0, (now - answeredAt) / 1000);
-  const { state, name, current, last_print: last, daemon } = printer;
+  const { state, name, current, daemon } = printer;
+  const earlier = (p) => p && isNumber(unpairedAt) && Date.parse(p.ended_at) <= unpairedAt;
+  const last = earlier(printer.last_print) ? null : printer.last_print;
   if (state === 'no_printer') {
     return { title: T.NO_PRINTER_TITLE, rows: [{ note: T.NEEDS_PAIRING, link: { text: T.HOW_TO_PAIR, href: PAIRING_GUIDE } }] };
   }

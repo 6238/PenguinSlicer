@@ -153,14 +153,35 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     return box;
   }
 
+  // Send to the printer's name, or Send alone when the whole label does not fit the button (a long
+  // printer name at 320 px): never a name cut short. The card above names the printer, and a screen
+  // reader hears the whole label. Measured again whenever the footer changes width.
+  let whole = null;             // {label, short} while the button says Send to the printer's name
+  function setLabel(label, short) {
+    whole = short ? { label, short } : null;
+    if (button.textContent !== label) button.textContent = label;
+    // the whole label is the accessible name only while the button is shortened
+    button.removeAttribute('aria-label');
+    if (!short) return;
+    if (button.clientWidth > 0 && button.scrollWidth > button.clientWidth) {
+      button.textContent = short;
+      button.setAttribute('aria-label', label);
+    }
+  }
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => { if (whole) setLabel(whole.label, whole.short); }).observe(finalAction);
+  }
+
   function drawButton() {
     const s = sending ? sending.model() : null;
     const sliced = slicing.model().kind === 'done';
     if (!s) {
+      whole = null;
+      button.removeAttribute('aria-label');
       button.textContent = R.DOWNLOAD;
       button.disabled = !sliced;
     } else {
-      button.textContent = s.button.label;
+      setLabel(s.button.label, s.view.name && s.button.label === T.SEND_TO(s.view.name) ? T.SEND : null);
       button.disabled = s.button.disabled;
       const withCaret = s.button.caret;
       if (withCaret && caret.parentNode !== finalAction) finalAction.append(caret, menu);

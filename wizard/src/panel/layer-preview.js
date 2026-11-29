@@ -107,6 +107,11 @@ export function createLayerPreview(element, {
   function loop(now) {
     frame = null;
     if (failed) return;
+    // Out of sight (another step shows): nothing is drawn and no frame asked for, as the Layout
+    // view does; what is left to draw waits, and the view's ResizeObserver asks for a frame again
+    // when it is shown. Drawing on behind a hidden view piled work on the graphics side for
+    // nothing, for as long as the page's frames ran.
+    if (!element.offsetParent) return;
     if (driver) driver();
     if (!dirty && !more) return;
     const fresh = dirty;

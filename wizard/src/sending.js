@@ -38,7 +38,12 @@ function busyCard(printer, { answeredAt, time }) {
   const { state, name, current: c } = printer;
   let title;
   if (!c.from_penguinslicer) title = T.BUSY_AT_PRINTER(name);
-  else {
+  else if (c.sender && c.sender.you === true) {
+    // the user's own other plate, sent from another tab or browser
+    if (state === 'sending' || state === 'starting') title = T.BUSY_RECEIVING_YOURS(name);
+    else if (state === 'waiting_for_person') title = T.BUSY_WAITING_YOURS(name);
+    else title = T.BUSY_PRINTING_YOURS(name);
+  } else {
     const who = c.sender && c.sender.name ? c.sender.name : T.SOMEONE;
     if (state === 'sending' || state === 'starting') title = T.BUSY_RECEIVING_FROM(name, who);
     else if (state === 'waiting_for_person') title = T.BUSY_WAITING_FOR(name, who);
@@ -57,14 +62,17 @@ function busyCard(printer, { answeredAt, time }) {
   return { title, description: c.from_penguinslicer ? c.description ?? null : null, cells, late, line: T.NOTHING_QUEUES };
 }
 
-// sendView(printerStatus, {now, group, filament, offsetMin}): what the Send step shows of the
-// printer: {kind, name, caret, sendOff, label, clearLine, message, busy, line}. kind is 'none' (no
-// status the page can show, or a front server of phase 2: the step as phase 2 drew it), 'unpaired',
-// 'ready' (Send offered, under the plate-clear line), 'waiting' (not heard from yet), 'offline',
-// 'unreachable', 'not_understood', 'busy' (another user's plate, or a print started at the
-// printer), 'mine' (the user's own plate: the button follows its stage) or 'held' (a state of a
-// print with no print the page can show). A followed print's rows win over Offline and the rest.
-export function sendView(status, { now, group, filament, offsetMin } = {}) {
+// sendView(printerStatus, {now, group, filament, offsetMin, elsewhere}): what the Send step shows of
+// the printer: {kind, name, caret, sendOff, label, clearLine, message, busy, line}. kind is 'none'
+// (no status the page can show, or a front server of phase 2: the step as phase 2 drew it),
+// 'unpaired', 'ready' (Send offered, under the plate-clear line), 'waiting' (not heard from yet),
+// 'offline', 'unreachable', 'not_understood', 'busy' (another user's plate, a print started at the
+// printer, or the user's own other plate), 'mine' (the user's own plate: the button follows its
+// stage) or 'held' (a state of a print with no print the page can show). `elsewhere(delivery)` says
+// whether the user's own delivery job `delivery` is known to be another plate's (printing.js's
+// `elsewhere`): its print is then the busy card in the user's own words. A followed print's rows
+// win over Offline and the rest.
+export function sendView(status, { now, group, filament, offsetMin, elsewhere = () => false } = {}) {
   if (!status || !status.offered || !status.printer) return NONE;
   const p = status.printer;
   const answeredAt = status.answeredAt ?? now;
@@ -77,7 +85,7 @@ export function sendView(status, { now, group, filament, offsetMin } = {}) {
   }
   const view = (kind, more = {}) => ({ ...NONE, kind, name: p.name, caret: true, sendOff: true, label: T.SEND_TO(p.name), ...more });
   const c = p.current;
-  if (c && c.sender && c.sender.you) return view('mine', { label: mineLabel(p.state) });
+  if (c && c.sender && c.sender.you && !elsewhere(c.delivery)) return view('mine', { label: mineLabel(p.state) });
   if (c) return view('busy', { busy: busyCard(p, { answeredAt, time }) });
   const amber = (what, todo) => ({ kind: 'warn', what, todo, pairLink: null, after: null, download: true });
   switch (p.state) {
@@ -125,7 +133,12 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
   };
   const view = () => {
     const state = store.get();
-    return sendView(state.printerStatus, { now: clock.now(), group: groupName(state), filament: state.plate.filament, offsetMin });
+    return sendView(state.printerStatus, {
+      now: clock.now(), group: groupName(state), filament: state.plate.filament, offsetMin,
+      // (a send of this page's just accepted is never another plate's, also before it is
+      // followed: printing.js's `elsewhere` holds that rule)
+      elsewhere: printing && printing.elsewhere ? (delivery) => printing.elsewhere(delivery) : undefined,
+    });
   };
 
   function model() {

@@ -138,12 +138,36 @@ test('show puts the printer of a pairing\'s or an unpairing\'s answer on the ico
   const { clock, server, store, status } = setUp();
   status.start();
   await clock.advance(0);
+  const unpairedAt = clock.now();
+  assert.equal(store.get().printerStatus.printer.state, 'no_printer');
   await clock.advance(3000);
   status.show(printerOf('printer-paired.json'));
-  assert.deepEqual(store.get().printerStatus, { offered: true, printer: printerOf('printer-paired.json'), answeredAt: clock.now() });
+  assert.deepEqual(store.get().printerStatus, { offered: true, printer: printerOf('printer-paired.json'), answeredAt: clock.now(), unpairedAt });
   status.show({ state: 'asleep' });
   assert.equal(store.get().printerStatus.printer.state, 'not_heard_from', 'a printer the page cannot show changes nothing');
   assert.equal(asks(server), 1);
+});
+
+test('the moment the page last saw no printer paired is kept from answer to answer, renewed by each such answer, and forgotten with the group', async () => {
+  const { clock, server, store, status } = setUp();
+  server.setPrinter(file('printer-free.json'));
+  status.start();
+  await clock.advance(0);
+  assert.equal('unpairedAt' in store.get().printerStatus, false, 'none while the page has seen none');
+  await clock.advance(5000);
+  status.show(printerOf('printer-unpaired.json'));
+  const first = clock.now();
+  assert.equal(store.get().printerStatus.unpairedAt, first);
+  server.setPrinter(file('printer-paired.json'));
+  await clock.advance(10_000);
+  assert.equal(store.get().printerStatus.printer.state, 'not_heard_from');
+  assert.equal(store.get().printerStatus.unpairedAt, first, 'kept by the answers after it');
+  server.setPrinter(file('printer-no-printer.json'));
+  await clock.advance(1000);
+  await status.refresh();
+  assert.equal(store.get().printerStatus.unpairedAt, clock.now(), 'renewed');
+  store.set({ group: 'h' });
+  assert.equal('unpairedAt' in store.get().printerStatus, false, 'another group\'s printer');
 });
 
 test('a change of the current group forgets the printer shown and asks at once', async () => {

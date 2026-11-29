@@ -16,7 +16,7 @@ from tests_browser.fake_front_server import FakeFrontServer, held
 from tests_browser.test_panel import no_sideways_scroll
 from tests_browser.test_printer_icon import example
 from tests_browser.test_result_send import JOB, sliced_stream
-from tests_browser.test_preview_step import open_preview
+from tests_browser.test_preview_step import open_preview, until_drawn
 
 CLEAR = "⚠Check that the plate is clear and PETG is loaded. Send starts the print at once."
 
@@ -53,12 +53,20 @@ def mine_sending():
     return body
 
 
-@pytest.mark.parametrize("width", [320, 680])
-def test_send_with_a_long_printer_name_stays_inside_the_panel_and_is_cut_with_an_ellipsis(page, printer_server, width):
+@pytest.mark.parametrize("width,name,shown", [
+    (320, "Bambu Lab printer", "Send"),
+    (680, "Bambu Lab printer", "Send to Bambu Lab printer"),
+    (320, "Bambu Lab printer in the north shop", "Send"),
+    (680, "Bambu Lab printer in the north shop", "Send to Bambu Lab printer in the north shop"),
+    (320, "Shop H2S", "Send to Shop H2S"),
+])
+def test_send_whose_label_does_not_fit_says_send_alone_never_a_cut_name(page, printer_server, width, name, shown):
     # Found joined: a printer found by its typed address is "Bambu Lab printer", and at 320 px
-    # "Send to Bambu Lab printer" pushed the caret past the panel's edge.
+    # "Send to Bambu Lab printer" pushed the caret past the panel's edge; then, cut with an
+    # ellipsis, it read "Send to Bambu Lab p…". The card above names the printer, so a label that
+    # does not fit says Send alone, and a screen reader still hears the whole.
     body = example("printer-free.json")
-    body["printer"]["name"] = "Bambu Lab printer in the north shop"
+    body["printer"]["name"] = name
     w = open_send_with(page, printer_server, body, width=width)
     assert no_sideways_scroll(w.page) == []
     group = w.page.locator("#final-action").bounding_box()
@@ -66,9 +74,52 @@ def test_send_with_a_long_printer_name_stays_inside_the_panel_and_is_cut_with_an
     assert caret["x"] + caret["width"] <= width - 14 + 0.5, (caret, width)
     assert group["x"] + group["width"] <= width - 14 + 0.5, (group, width)
     label = w.page.locator("#btn-do")
-    assert label.inner_text() == "Send to Bambu Lab printer in the north shop", "the whole name, cut only on screen"
-    if width == 320:
-        assert label.evaluate("(b) => b.scrollWidth > b.clientWidth"), "cut, not wrapped"
+    assert label.inner_text() == shown
+    assert label.evaluate("(b) => b.scrollWidth <= b.clientWidth"), "nothing cut"
+    # the whole label is the accessible name only where the button is shortened; a label that fits
+    # is its own name
+    assert label.get_attribute("aria-label") == (f"Send to {name}" if shown == "Send" else None)
+    assert w.page.locator("#send-summary .card dd").nth(0).inner_text() == name
+    # the menu keeps the whole name
+    w.page.click("#btn-do-caret")
+    assert w.page.locator("#do-menu [role=menuitem]").first.inner_text() == f"Send to {name}"
+    assert w.problems == []
+
+
+def test_the_layer_preview_out_of_sight_asks_for_no_frames_while_the_send_step_shows(page, printer_server):
+    # Found by the review of the batch printer-fixes-wizard: behind the Send step the layer preview
+    # went on asking for a frame every frame, each a little drawing work, for as long as the page's
+    # frames ran (in a browser test, every frame of each move of its clock), so that the work piled
+    # up on the graphics side and the next page could not draw for seconds.
+    w = open_send_with(page, printer_server, example("printer-free.json"))
+    w.page.evaluate("""() => {
+        window.__asked = 0;
+        const ask = window.requestAnimationFrame;
+        window.requestAnimationFrame = (fn) => { window.__asked += 1; return ask(fn); };
+    }""")
+    w.page.clock.run_for(5_000)
+    assert w.page.evaluate("() => window.__asked") == 0
+    # back on the Preview step it draws: its first layer is drawn and its bar shown
+    w.page.click("#stepbar li[data-step=preview]")
+    until_drawn(w)
+    assert w.problems == []
+
+
+def test_send_says_its_whole_label_again_when_the_panel_is_widened(page, printer_server):
+    body = example("printer-free.json")
+    body["printer"]["name"] = "Bambu Lab printer"
+    w = open_send_with(page, printer_server, body, width=320)
+    assert w.page.locator("#btn-do").inner_text() == "Send"
+    w.page.set_viewport_size({"width": 680, "height": 900})
+    w.until("return document.getElementById('btn-do').textContent === 'Send to Bambu Lab printer';")
+    assert w.page.locator("#btn-do").get_attribute("aria-label") is None
+    w.page.set_viewport_size({"width": 320, "height": 900})
+    w.until("return document.getElementById('btn-do').textContent === 'Send';")
+    # Download chosen from the menu is never shortened
+    w.page.click("#btn-do-caret")
+    w.page.locator("#do-menu [role=menuitem]", has_text="Download").click()
+    assert w.page.locator("#btn-do").inner_text() == "Download the sliced file"
+    assert w.page.locator("#btn-do").get_attribute("aria-label") is None
     assert w.problems == []
 
 
