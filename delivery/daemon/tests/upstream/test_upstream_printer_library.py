@@ -320,6 +320,36 @@ def test_the_upload_timeout_printer_link_sets_is_the_one_ftplib_uses():
     assert 'self.ftps.connect(host=self.server_ip, port=self.port)' in source
 
 
+def test_the_upload_opens_its_data_connection_through_ntransfercmd_of_its_object():
+    """PROTECTS: PrinterLink keeps the upload's TLS version by wrapping `ntransfercmd` on
+    the library's ftps object for the upload. The library's storbinary must open the data
+    connection through self.transfercmd, which ftplib turns into self.ntransfercmd, so the
+    wrapper on the object is the one called; and the connection is the one it sends on."""
+
+    class Conn:
+        def __init__(self):
+            self.sent = b''
+
+        def sendall(self, data):
+            self.sent += data
+
+        def version(self):
+            return 'TLSv1.2'
+
+        def close(self):
+            pass
+
+    ftps = library_ftp.ImplicitFTP_TLS()
+    conn = Conn()
+    asked = []
+    ftps.voidcmd = lambda cmd: '200 OK'
+    ftps.voidresp = lambda: '226 Transfer complete.'
+    ftps.ntransfercmd = lambda cmd, rest=None: (asked.append(cmd), (conn, None))[1]
+    assert ftps.storbinary('STOR p.gcode.3mf', io.BytesIO(b'abc')) == '226 Transfer complete.'
+    assert asked == ['STOR p.gcode.3mf'] and conn.sent == b'abc'
+    assert 'ntransfercmd' in vars(library_ftp.ImplicitFTP_TLS)
+
+
 def test_the_listing_is_returned_as_reply_and_lines():
     """PROTECTS: PrinterLink.remote_size reads list_directory() as (reply, LIST lines)."""
 

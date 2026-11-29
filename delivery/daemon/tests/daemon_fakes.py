@@ -534,6 +534,26 @@ class StepExecutor:
         self.shutdowns += 1
 
 
+class _FakeDataConnection:
+    def __init__(self, tls_version):
+        self._tls_version = tls_version
+        if tls_version is not None:
+            self.version = lambda: self._tls_version     # an ssl.SSLSocket has version()
+
+
+class FakeFTPS:
+    """The library's ImplicitFTP_TLS as far as PrinterLink uses it: `timeout`, and
+    `ntransfercmd`, which ftplib's transfer calls to open the data connection; that
+    connection is made under `data_tls_version` (None: a plain socket, no `version`)."""
+
+    def __init__(self):
+        self.timeout = None
+        self.data_tls_version = 'TLSv1.2'
+
+    def ntransfercmd(self, cmd, rest=None):
+        return _FakeDataConnection(self.data_tls_version), None
+
+
 class _FakeFtpClient:
     """bambulabs_api's PrinterFTPClient as far as PrinterLink uses it: `ftps` (whose
     timeout is set) and list_directory, which answers (reply, LIST lines) or, after a
@@ -541,7 +561,7 @@ class _FakeFtpClient:
 
     def __init__(self, printer):
         self._printer = printer
-        self.ftps = type('FakeFTPS', (), {'timeout': None})()
+        self.ftps = FakeFTPS()
 
     def list_directory(self, path=None):
         if self._printer.list_fails:
@@ -627,6 +647,8 @@ class FakeBambuPrinter:
         if self.upload_raises is not None:
             file_obj.close()
             raise Exception(f'Exception occurred during file upload: {self.upload_raises}')
+        # storbinary's transfercmd opens the data connection through ntransfercmd.
+        self.ftp_client.ftps.ntransfercmd(f'STOR {filename}')
         chunks = []
         try:
             while True:

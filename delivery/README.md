@@ -1332,7 +1332,9 @@ can send one too:
   with how long the printer was out of reach.
 - **Sending a delivery job, stage by stage:** the delivery job received; the fetch of the
   sliced file done, with its size and how long it took, or each attempt that failed, with
-  its reason; the same for the upload to the printer; the answer of the start gate; the
+  its reason; the same for the upload to the printer, with the version of the secure
+  connection the upload went over (the plan names that version as one of the three things
+  that can stop delivery at the printer outright); the answer of the start gate; the
   start command sent; the first status document after it, with how long it took to come and
   whether it showed the print; and the delivery job's end as the daemon reported it. These are the timings the session at the H2S must measure, gathered from
   every printer from then on.

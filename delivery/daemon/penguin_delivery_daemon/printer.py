@@ -612,6 +612,8 @@ class PrinterLink:
         self.name = name
         self._factory = printer_factory
         self._printer = None
+        #: The TLS version of the last upload's data connection, or None (not yet, or none).
+        self.upload_tls_version = None
         self._clock = clock
         self._log = log
         self._ports = ports or {}
@@ -845,11 +847,14 @@ class PrinterLink:
         printer = self._require_printer()
         total = os.path.getsize(local_path)
         reader = _CountingReader(open(local_path, 'rb'), total, progress, cancelled)
+        self.upload_tls_version = None
+        ftps = None
         try:
             ftps = printer.ftp_client.ftps
             ftps.timeout = UPLOAD_SOCKET_TIMEOUT
         except AttributeError:
             pass                                       # a stand-in without one
+        noting = self._note_data_tls(ftps)
         lines = _LIBRARY_LOG.start_capture()
         try:
             reply = printer.upload_file(reader, remote_name)
@@ -861,6 +866,8 @@ class PrinterLink:
                                detail='; '.join(lines)) from e
         finally:
             _LIBRARY_LOG.stop_capture()
+            if noting:
+                vars(ftps).pop('ntransfercmd', None)
         if reader.was_cancelled:
             raise UploadCancelled('the delivery job was cancelled during the upload')
         said = '; '.join(lines)
@@ -878,6 +885,28 @@ class PrinterLink:
             raise UploadFailed('the printer did not confirm that the file arrived',
                                detail=evidence)
         raise UploadFailed(f'the printer has {listed} of {total} bytes', detail=evidence)
+
+    def _note_data_tls(self, ftps):
+        """Keep, in `upload_tls_version`, the TLS version of the upload's data connection
+        as the library opens it: ftplib's transfer opens it through `ntransfercmd`, which
+        is wrapped on this one object for the upload (and unwrapped after), never in the
+        library itself. One of the three things the plan names that can break delivery at
+        the printer outright; telemetry's `upload_done` carries it. True when wrapped."""
+        original = getattr(ftps, 'ntransfercmd', None)
+        if not callable(original) or 'ntransfercmd' in vars(ftps):
+            return False
+
+        def ntransfercmd(cmd, rest=None):
+            conn, size = original(cmd, rest)
+            try:
+                version = conn.version()
+                self.upload_tls_version = version if isinstance(version, str) else None
+            except Exception:                          # a plain socket has no version()
+                self.upload_tls_version = None
+            return conn, size
+
+        ftps.ntransfercmd = ntransfercmd
+        return True
 
     def remote_size(self, remote_name):
         """The size the printer lists for a file in its top folder, or None when it does

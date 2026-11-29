@@ -360,6 +360,7 @@ def test_a_delivery_job_notes_each_stage_to_the_first_status_after_the_start(dae
                                     None]
     printer.upload_errors = [pr.UploadFailed('the printer has 3 of 9 bytes', detail='426'),
                              None]
+    printer.upload_tls_version = 'TLSv1.2'      # as PrinterLink keeps it from the upload
     loop.tick()
     events = [e for e in daemon.events() if e not in ('relay_unreachable',)]
     assert events == ['job_received', 'fetch_failed', 'fetch_done', 'upload_failed',
@@ -371,6 +372,7 @@ def test_a_delivery_job_notes_each_stage_to_the_first_status_after_the_start(dae
     assert daemon.reports('fetch_done')[0]['bytes'] == 9
     assert daemon.reports('upload_failed')[0]['reason'] == 'the printer has 3 of 9 bytes'
     assert daemon.reports('upload_done')[0]['attempts'] == 2
+    assert daemon.reports('upload_done')[0]['tls_version'] == 'TLSv1.2'
     assert daemon.reports('gate_answered') == [{'delivery': 'j8f3a2c10', 'outcome': 'start',
                                                 'took_ms': 0}]
     assert daemon.reports('start_sent') == [{'delivery': 'j8f3a2c10', 'after_gate_ms': 0}]

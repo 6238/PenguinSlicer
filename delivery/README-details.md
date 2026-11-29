@@ -2847,8 +2847,15 @@ to the same list. The fetch and the upload each start with no report of their ow
 say what went wrong. An event not in this list, or a field not in its row, is dropped by the
 relay and counted in one relay line `telemetry_unknown` (`daemon`, `event`, `count`) at most
 once a minute for each daemon, written at the daemon's next request or the relay's next
-round. The `tls_version` of an upload is written only when the printer link names it, which
-the link as built does not.
+round. The `tls_version` of an upload is the version of the upload's own data connection
+(`PrinterLink.upload_tls_version`): `PrinterLink.upload` wraps `ntransfercmd` on the
+printer library's `ftps` object for that one upload, the call ftplib's transfer opens the
+data connection through, reads the connection's `version()` there and takes the wrapper off
+again; a plain connection, or an upload refused before its data connection opened, names
+none, and the field is then left out. The upstream check pins that the library's
+`storbinary` opens its connection through the object's `ntransfercmd`
+(`test_the_upload_opens_its_data_connection_through_ntransfercmd_of_its_object`), and the
+suite against the simulated printer reads `TLSv1.2` and `TLSv1.3` from its two scenarios.
 
 **Where the daemon notes each.** The printer's connection: `PrinterLink` hands what the
 printer library underneath says (paho's `on_pre_connect` for each attempt, `on_connect_fail`
@@ -3453,7 +3460,10 @@ H2S, with `record` running, settles these:
 - [ ] The codes for a stop on the screen (assumed `PRINT_ERROR_0300400C`), for filament
       run out (assumed `PRINT_ERROR_07008011`) and for an open door (assumed
       `PRINT_ERROR_0500400E`).
-- [ ] The TLS version on port 990, and whether a whole file arrives.
+- [ ] The TLS version on port 990, and whether a whole file arrives. The daemon gathers the
+      version itself: `upload_done`'s `tls_version` is the upload's data connection's, and
+      `printer_connected`'s that of the status channel, so the relay's log of the session
+      holds both.
 - [ ] The format of the `LIST` lines and the size listed for an uploaded file.
 - [ ] The H2S's answer to a delete for a file it does not have. The daemon takes a `550`
       that says there is no such file ("No such file", "not found", "does not exist") as

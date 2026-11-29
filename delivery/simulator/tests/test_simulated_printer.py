@@ -324,6 +324,8 @@ class TestTls12(SimTestCase):
         self.assertEqual((ok, code), (True, None))
         self.assertEqual(self.sim.files[SUFFIXED], content)
         self.assertEqual(self.sim.started, [SUFFIXED])
+        # The version of the upload's own data connection, kept for telemetry.
+        self.assertEqual(self.link.upload_tls_version, 'TLSv1.2')
 
 
 class TestTls13(SimTestCase):
@@ -340,6 +342,7 @@ class TestTls13(SimTestCase):
             self.assertEqual((ok, code), (True, None))
             self.assertEqual(self.sim.files[SUFFIXED], content)
             self.assertEqual(self.sim.started, [SUFFIXED])
+            self.assertEqual(self.link.upload_tls_version, 'TLSv1.3')
             # Whole the first time: no upload was retried after a short listing.
             self.assertEqual([line for line in self.logged if 'did not work' in line], [])
             self.sim.status = dict(self.sim.scenario['idle'])
