@@ -13,11 +13,11 @@ anything changed.
 | 1 | [blocking] A front server with the development identity lets anyone who reaches it pair and send to a printer; the documents give `0.0.0.0` with no rule | Fixed: the rule is stated in the [guide](../../../../front/README.md#the-development-identity) and the [details](../../../../front/README-details.md#the-development-identity), beside the `0.0.0.0` example, and the front server writes `dev_identity_reachable` and a warning on standard error at start (decision 1) |
 | 2 | [blocking] The joined telemetry test asserts three daemon events and no error ever crosses the real processes | Fixed: every event of the first set the four processes can produce arrives in the log folder and is named in `together/tests/test_printer.py` (`ACROSS`), with a failure and recovery of the printer's connection, the relay out of reach, every stage of a delivery job, a failed fetch, a failed upload and an exception raised in the daemon on purpose; no secret in any line (decision 3) |
 | 3 | [minor] The plate's one-line description reads as a count of the first part | Fixed: `3 instances: clamp-plate-inner and 2 other parts` (decision 2) |
-| 4 | [minor] The command that lists the daemons still to be given a new token is built nowhere (two findings, the documents' lens and the completeness lens) | Fixed: built, `python -m penguin_front previous-key-daemons` (decision 4) |
+| 4 | [minor] The command that lists the daemons still to be given a new token is built nowhere (two findings, the documents' lens and the completeness lens) | Fixed: built, `python -m penguin_front previous-key-daemons`, against printer delivery's guide's "the owner's to say" (decision 4, with its overrule) |
 | 5 | [minor] No daemon of the previous version runs against the real front server | Fixed in the joined suite: the daemon of the commit that first built the contract's relay pairs, survives a restart of the front server and prints (decision 5) |
 | 6 | [minor] Note 1 for the other builders: the examples' daemon id has fifteen hexadecimal digits | Fixed in `contracts/examples/`, with a test; the telemetry example in printer delivery's details is left (Targets missed 2) |
 | 7 | [minor] Note 2: "stale for 40 seconds" | Fixed: the contract says "more than 40 seconds", in its three places |
-| 8 | [minor] Note 3: `token_key` and `previous_key_daemons()` defined as the key the token was "last issued under"; no link from the architecture to the procedure | Fixed in the contract, with a link to the procedure; the architecture's sentence and link are left (Targets missed 1) |
+| 8 | [minor] Note 3: `token_key` and `previous_key_daemons()` defined as the key the token was "last issued under"; no link from the architecture to the procedure | Fixed in the contract ("known to use", with a link to the procedure). The architecture's row was corrected and linked to the procedure by the documents batch (pull request #75, commit 04ef3ec); what is now false there, and in printer delivery's two documents, is that the command is not built (Targets missed 1 and 8 to 11) |
 
 The reviewer's second look at pull request #77 found two blocking and four minor findings;
 each was checked against the code first.
@@ -40,6 +40,15 @@ The reviewer's third look found one blocking and four minor findings.
 | T3 | [minor] Decision 10 states as fact that the wall clock was stepped | Fixed: stated as the likely cause, judged from the `slept_s` figures alone |
 | T4 | [minor] `Daemon.hold_up` reads `/proc/<pid>/task/<pid>/syscall` in a loop that never gives up the processor | Fixed: it calls `os.sched_yield()` between two reads, so another runnable process takes the processor first. It still reads in a loop while nothing else wants the processor, for at most about one pass of the daemon's loop (1 s); a pause of a set time between reads was not chosen, since the quality bar keeps durations out of the tests' waits. The held-up test passed after the change (26 s, `took_s` 11.186); the whole joined suite was not run again for this change alone |
 | T5 | [minor] Decision 8's "the stop lasts at least 10 s" is about 10 s, give or take the delay in seeing each line | Fixed: decision 8 says about 10 s, with the two `took_s` figures measured |
+
+The reviewer's fourth look found one blocking and three minor findings.
+
+| # | Finding | Outcome |
+|---|---|---|
+| F1 | [blocking] The record misstates the other documents since #75 merged, and leaves out that printer delivery's guide gave the command's choice to the owner | Fixed: true as found (`git grep "last issued" docs/architecture.md` finds nothing; line 715 says "known to use" and links to the procedure). Row 8 and Targets missed 1 rewritten around the architecture's lines 722 to 724; decision 4 quotes the guide's "is the owner's to say", says the batch decided against waiting for it, and gives the overrule; Targets missed 8 to 11 list each sentence this batch made false, with its line |
+| F2 | [minor] `test_reachable.py` never starts the development identity with a cookie key, so the mutation `settings.cookie_key is None and not is_loopback(args.host)` survived | Fixed: `test_the_development_identity_with_its_own_keys_on_another_address_still_warns` (the development identity, `PENGUIN_COOKIE_KEY` and `PENGUIN_RELAY_SECRET_KEY`, host `0.0.0.0`); with the reviewer's mutation in `server.py` it fails (`['start', 'slices_list_retry']`), and 26 of 26 pass without it |
+| F3 | [minor] `upload_failed` is searched for one secret in one line only | Fixed: the cancel test now gathers the log folder after the stop, asserts each `upload_failed` line names the delivery job, and searches every line for every secret (`secrets_of` and the download address), as the other telemetry tests do. Seen to fail with the delivery job's id named as a secret; it passes as written (13 s alone), since the daemon puts no secret in those lines |
+| F4 | [minor] `ACROSS` checks only that `"<event>"` appears in the named test's source | Declined: the reviewer calls it weak but acceptable, and a stronger link (running the named test and reading its log) would double the joined suite's time for no new failure it could find |
 
 ## Decisions made
 
@@ -98,10 +107,23 @@ The reviewer's third look found one blocking and four minor findings.
 4. **Building the command, and its shape.** The task asked to build it "as its details file
    describes it" or else to write its design as undecided. The front server's details did
    not describe it; the architecture ("a command lists the daemons still to be given a new
-   token"), the relay's contract (`previous_key_daemons`, "the command that lists ...") and
+   token", as it read when the batch began; since commit 8f15cb6 of pull request #75 it says
+   the relay can list them and the command is not built), the relay's contract (`previous_key_daemons`, "the command that lists ...") and
    step 3 of printer delivery's procedure all name it as the front server's and say what it
    prints. That was taken as enough description to build from, rather than leaving the owner
-   a week's wait at each planned replacement. Chosen: a second subcommand,
+   a week's wait at each planned replacement. Printer delivery's guide, which is right where
+   it and a details file differ, leaves the choice to the owner: since commit d3ad9bc its
+   section "Replacing the relay's secret key" (`delivery/README.md`, lines 1213 to 1217)
+   says "**Not built:** a command that prints that list. ... Whether the command is wanted,
+   and in which phase, is the owner's to say." The batch decided against waiting for that
+   word and built the command in this phase, because the task named it among the minor
+   findings to fix, the relay's half was already built and tested, and a command that is not
+   wanted costs one subcommand to remove; it did not write the command's design into an
+   undecided section instead. To overrule (the owner does not want the command, or not in
+   this phase): remove the subcommand `previous-key-daemons` (`penguin_front/renewing.py`,
+   its branch in `__main__.py`, `front/tests/test_previous_key_command.py`, item 11 of the
+   front server's "By phase" and its section in the front server's guide and details), and
+   the sentences of Targets missed 1 and 8 to 11 become true again. Chosen: a second subcommand,
    `python -m penguin_front previous-key-daemons`, with the same settings as `serve`, making
    the relay without starting it; the list alone on standard output (one line per daemon:
    group, daemon id, printer name, then a line on what happens next), or a sentence saying
@@ -134,9 +156,9 @@ The reviewer's third look found one blocking and four minor findings.
    `contracts/` and the front server's two documents, but for the three lines of decisions 2
    and 6, each needed so that another component's tests read the corrected contract. It did
    not edit `docs/architecture.md`, printer delivery's guide or details, or `CLAUDE.md`'s
-   table, which other batches were changing at the same time (Targets missed 1 to 3 for
-   the architecture and printer delivery's two documents, Targets missed 6 for
-   `CLAUDE.md`).
+   table, which other batches were changing at the same time (Targets missed 1 to 3 and 8
+   to 10 for the architecture and printer delivery's two documents, Targets missed 6 and 11
+   for `CLAUDE.md`).
 8. **How the daemon is made to run late across the processes.** The documents are silent
    on how; the reviewer pointed out that `LoopWatch.after` measures each wait on the
    monotonic clock, which keeps counting while a process is stopped. Chosen: the test stops
@@ -182,10 +204,14 @@ The reviewer's third look found one blocking and four minor findings.
 
 ## Targets missed
 
-1. **The architecture's "Replacing a secret" still says "last issued under" and has no link
-   to the procedure** (`docs/architecture.md`, the table row of the relay's secret key and
-   the paragraph below it): the contract is corrected and links to the procedure; the
-   architecture is outside this batch's files and was being changed by the documents batch.
+1. **The architecture says the command is not built** (`docs/architecture.md`, "Replacing a
+   secret", lines 722 to 724: "the relay can list the daemons still to be given a new token;
+   a command that prints that list is not built, so until it is the relay's previous key is
+   removed after the week"). False once this batch merges: the front server's
+   `previous-key-daemons` prints the list (decision 4), so the previous key can be removed as
+   soon as it is empty. The table row above it (line 715) is right: it says "known to use"
+   and links to the procedure, since the documents batch (pull request #75). The
+   architecture is outside this batch's files.
 2. **Printer delivery's details still show the fifteen-digit daemon id** in the telemetry
    body example (`delivery/README-details.md`, about line 2692): outside this batch's files.
 3. **Printer delivery's accepted risks do not mention the front server with the development
@@ -210,8 +236,9 @@ The reviewer's third look found one blocking and four minor findings.
    row for `together/` does not name the daemon's story in the log folder or the daemon of
    the previous version; and since the documents batch merged (pull request #75), its row
    for `delivery/` says the command that prints the daemons still on the previous key is not
-   built, and printer delivery's details and the architecture call the command missing, while
-   this batch builds it in the front server. `CLAUDE.md` is outside this batch's files, and
+   built (Targets missed 11), and the architecture and printer delivery's guide and details
+   call the command missing (Targets missed 1, 9 and 10), while this batch builds it in the
+   front server. `CLAUDE.md` is outside this batch's files, and
    the documents batch was changing it at the same time; the front server's details (its opening paragraph and
    "By phase") and the joined suite's guide say what is built.
 7. **The test of a daemon held up is not proven free of a rare failure.** Decision 8's
@@ -220,6 +247,27 @@ The reviewer's third look found one blocking and four minor findings.
    ran unmutated (five runs: three alone, twice in the whole suite, the second of them,
    after the second merge, 70 tests passed in 1,075 s), and no run of hundreds was
    made to give a rate, since each run takes 26 s of a machine shared with other builders.
+8. **Printer delivery's details still quote the contract's old definition**
+   (`delivery/README-details.md`, line 2484: "The contract defines the field as the key the
+   token was 'last issued under'; the two differ only between the issue of a new token and
+   its first use, and the difference is handed to the contract's owner"). False since this
+   batch changed the contract's `token_key` row to "known to use" (row 8). Outside this
+   batch's files.
+9. **Printer delivery's details list the command as to be built**
+   (`delivery/README-details.md`, "To be built", lines 375 to 380: "A command that prints the
+   daemons still to be given a new token ... Until it exists, step 3 of the procedure cannot
+   be run, and the previous key is removed a week after the replacement"; and step 3 of
+   "Replacing the relay's secret key", lines 2533 to 2534: "no command prints that list yet").
+   False once this batch merges (decision 4). Outside this batch's files.
+10. **Printer delivery's guide says the command is not built and is the owner's to choose**
+    (`delivery/README.md`, lines 1213 to 1217, "Not built: a command that prints that list
+    ... is the owner's to say"; and line 1703 to 1704, its list of what is not built: "A
+    command that prints the daemons still to be given a new token after a replacement of the
+    relay's secret key"). False once this batch merges; the choice it gives the owner is
+    decision 4's overrule. Outside this batch's files.
+11. **`CLAUDE.md`'s row for `delivery/` says the command is not built** (line 87, "not built:
+    ... a command that prints the daemons still on the relay's previous key"), as Targets
+    missed 6 says beside the rows for `front/` and `together/`.
 
 ## Not done
 

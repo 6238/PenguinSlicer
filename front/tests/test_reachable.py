@@ -81,6 +81,17 @@ def test_the_development_identity_on_another_address_starts_with_a_plain_warning
     assert "dev_identity_reachable" in written
 
 
+def test_the_development_identity_with_its_own_keys_on_another_address_still_warns(
+        tmp_path, clock, monkeypatch):
+    # The warning is about who is signed in, not about which keys are set: a cookie key
+    # and a relay key given beside the development identity change nothing.
+    lines, said = started_on(tmp_path, clock, monkeypatch, "0.0.0.0",
+                             PENGUIN_COOKIE_KEY=COOKIE_KEY, PENGUIN_RELAY_SECRET_KEY=RELAY_KEY)
+    assert lines[0]["event"] == "start" and lines[0]["dev_identity"] is True
+    assert [line["event"] for line in lines][:2] == ["start", "dev_identity_reachable"]
+    assert said.startswith("penguin_front serve: warning: ")
+
+
 @pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "::1"])
 def test_the_development_identity_on_loopback_starts_with_no_warning(
         tmp_path, clock, monkeypatch, host):

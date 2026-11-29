@@ -225,10 +225,12 @@ def test_a_send_while_the_printer_is_paused_is_refused(page, front_server, daemo
 @pytest.mark.scenario("upload_refused")
 def test_a_cancel_while_sending_ends_the_delivery_job_cancelled(
         page, front_server, daemon, simulated_printer):
-    paired(page, front_server, daemon)
+    code = paired(page, front_server, daemon)
+    daemon_id = daemon_id_of(daemon)
     slice_id, _data = sliced(page)
     mark = front_server.running.mark()
     delivery = sent(page, slice_id)
+    download = download_of(front_server, delivery["id"])
     stream = page.delivery_stream(delivery["id"])
     # The printer refuses each upload, so the daemon holds the job, trying again; each
     # failed try is the daemon's report "upload_failed" in the front server's log.
@@ -259,6 +261,12 @@ def test_a_cancel_while_sending_ends_the_delivery_job_cancelled(
     # Nothing was ever started at the printer.
     assert not any("command: project_file" in line.text
                    for line in simulated_printer.running.lines)
+    # The failed uploads in the log folder, and no secret in any line of it.
+    lines = gathered_after_stop(front_server, daemon)
+    uploads = [line for line in daemons_lines(lines, daemon_id)
+               if line["event"] == "upload_failed"]
+    assert uploads and all(line["delivery"] == delivery["id"] for line in uploads), uploads
+    no_secret_in(lines, download, *secrets_of(front_server, daemon, simulated_printer, code))
 
 
 @pytest.mark.printer_step(3.0)
