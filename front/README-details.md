@@ -3048,7 +3048,7 @@ uv run --directory delivery python -m penguin_delivery_daemon run --home /var/tm
 pairing code such as `9JCT-55VC`; `run` offers it to the relay every thirty seconds. Type the
 code in the wizard's printer details (or `POST /api/printer/pairing` with the development
 identity's cookie, as below); the daemon's next offer collects its token, within thirty
-seconds, and says `paired with the relay`; `GET /api/printer` then reads `free`. A plate
+seconds, and says `paired with PenguinSlicer`; `GET /api/printer` then reads `free`. A plate
 sliced in the wizard is sent from its Send step, and the simulated printer prints each file it
 receives (`--keep-files DIR` also writes each into `DIR`), one status document every three
 seconds (`--step-seconds`). Ctrl-C stops each program; the daemon started again from the same

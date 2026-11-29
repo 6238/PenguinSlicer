@@ -550,11 +550,11 @@ def test_the_relay_out_of_reach_is_noted_once_it_answers_with_how_long_and_why(d
 
 
 @pytest.mark.parametrize('text, reason', [
-    ('sync answered 502 (the relay or a proxy in front of it failed)', 'http_5xx'),
-    ('POST /printer/daemon/sync failed: the relay refused the connection', 'refused'),
-    ('POST /printer/daemon/sync failed: the secure connection to the relay failed (TLS)',
+    ('sync answered 502 (PenguinSlicer or a proxy in front of it failed)', 'http_5xx'),
+    ('POST /printer/daemon/sync failed: PenguinSlicer refused the connection', 'refused'),
+    ('POST /printer/daemon/sync failed: the secure connection to PenguinSlicer failed (TLS)',
      'tls'),
-    ("POST /printer/daemon/sync failed: the relay's name could not be looked up (DNS)",
+    ("POST /printer/daemon/sync failed: PenguinSlicer's name could not be looked up (DNS)",
      'name'),
     ('sync answered 418', 'other'),
 ])

@@ -276,7 +276,7 @@ class TestOffering(LoopCase):
         on_disk = open(self.path, encoding='utf-8').read()
         self.assertNotIn('B6MQDN77', on_disk)
         self.assertEqual(cfg.load_config(self.path).token, 'signed')
-        self.assertEqual(self.lines('paired with the relay'), ['paired with the relay'])
+        self.assertEqual(self.lines('paired with PenguinSlicer'), ['paired with PenguinSlicer'])
 
     def test_a_code_still_unpaired_after_fifteen_minutes_is_replaced_and_shown(self):
         pairing.save_code(self.code_path, 'B6MQDN77')
@@ -561,7 +561,7 @@ class TestUnpaired(LoopCase):
         self.assertIsNone(self.relay.token)
         self.assertEqual(cfg.load_config(self.path).token, '')
         self.assertEqual(len(self.lines('has been unpaired')), 1)
-        self.assertEqual(len(self.lines('the relay no longer holds this job; no longer '
+        self.assertEqual(len(self.lines('PenguinSlicer no longer holds this job; no longer '
                                         'waiting')), 1)
         self.assertEqual(self.relay.acks, [])
         self.assertEqual(self.printer.deleted, [])

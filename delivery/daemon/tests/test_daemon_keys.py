@@ -54,7 +54,7 @@ def test_a_new_token_in_a_syncs_answer_is_saved_and_used_from_then_on(tmp_path):
     assert relay.sent_tokens == ['old-token', 'new-token']
     assert saved == ['new-token']                  # saved once
     assert [line for line in logged if 'new token' in line] == [
-        "the relay's secret key was replaced: saved the new token it gave this daemon"]
+        "PenguinSlicer's secret key was replaced: saved the new token it gave this daemon"]
     assert not any('new-token' in line or 'old-token' in line for line in logged)
 
 

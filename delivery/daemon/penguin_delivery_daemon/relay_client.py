@@ -59,7 +59,7 @@ class Outdated(RelayError):
     ends it."""
 
     def __init__(self, version, oldest):
-        super().__init__(f"the relay accepts this daemon from version {oldest} on, and this "
+        super().__init__(f"PenguinSlicer accepts this daemon from version {oldest} on, and this "
                          f"one is {version}: install the new version of the daemon on this "
                          "computer")
         self.version = version
@@ -84,20 +84,20 @@ def _reason(error):
     relay restarted, the name did not resolve) rather than as a traceback-like repr."""
     text = str(error)
     if isinstance(error, requests.exceptions.SSLError):
-        return 'the secure connection to the relay failed (TLS)'
+        return 'the secure connection to PenguinSlicer failed (TLS)'
     if isinstance(error, requests.exceptions.ConnectTimeout):
-        return 'the relay did not accept the connection in time'
+        return 'PenguinSlicer did not accept the connection in time'
     if isinstance(error, requests.exceptions.ReadTimeout):
-        return 'the relay did not answer in time'
+        return 'PenguinSlicer did not answer in time'
     if 'RemoteDisconnected' in text or 'Connection aborted' in text:
-        return 'the relay closed the connection before answering (it may be restarting)'
+        return 'PenguinSlicer closed the connection before answering (it may be restarting)'
     if 'NameResolution' in text or 'Name or service not known' in text or \
             'getaddrinfo' in text:
-        return "the relay's name could not be looked up (DNS)"
+        return "PenguinSlicer's name could not be looked up (DNS)"
     if 'Connection refused' in text:
-        return 'the relay refused the connection'
+        return 'PenguinSlicer refused the connection'
     if 'reset' in text.lower():
-        return 'the connection to the relay was reset'
+        return 'the connection to PenguinSlicer was reset'
     return f'{error.__class__.__name__}: {text.splitlines()[0][:160] if text else ""}'
 
 
@@ -144,15 +144,15 @@ class RelayClient:
         if 'json' not in content_type:
             body = (response.text or '').lstrip()[:200]
             raise ChallengeDetected(
-                f"expected JSON from the relay, got {content_type or 'no content type'} "
+                f"expected JSON from PenguinSlicer, got {content_type or 'no content type'} "
                 f"({body!r}). A web page here is usually a captive portal, a proxy or a "
-                f"bot challenge between the daemon's computer and the relay.")
+                f"bot challenge between the daemon's computer and PenguinSlicer.")
         try:
             payload = response.json()
         except ValueError as e:
-            raise RelayError(f"could not parse the relay's reply: {e}") from e
+            raise RelayError(f"could not parse PenguinSlicer's reply: {e}") from e
         if not isinstance(payload, dict):
-            raise RelayError(f"the relay's reply was JSON of the wrong shape "
+            raise RelayError(f"PenguinSlicer's reply was JSON of the wrong shape "
                              f"({type(payload).__name__}, not an object)")
         return payload
 
@@ -172,7 +172,7 @@ class RelayClient:
         if status >= 500:
             # A failing relay or the proxy in front of it; whatever page it sent, that is
             # what happened, not a challenge.
-            raise RelayUnreachable(f"{what} answered {status} (the relay or a proxy in "
+            raise RelayUnreachable(f"{what} answered {status} (PenguinSlicer or a proxy in "
                                    "front of it failed)")
         if parse_body:
             payload = self._payload(response)   # names a challenge page before the rest
@@ -190,7 +190,7 @@ class RelayClient:
             return False
         payload = self._payload(response)       # a web page raises ChallengeDetected
         if payload.get('error') != error:
-            raise RelayError(f"{what} answered 404 with JSON that is not the relay's "
+            raise RelayError(f"{what} answered 404 with JSON that is not PenguinSlicer's "
                              f"({payload!r:.120})")
         return True
 
@@ -214,7 +214,7 @@ class RelayClient:
         verify) and 403 `unpaired` (the group unpaired this daemon). Any other 403 (a relay
         that asks for HTTPS, a proxy's page) is left to `_check`, a plain failure."""
         if response.status_code == 401:
-            raise TokenRejected("the relay rejected the token")
+            raise TokenRejected("PenguinSlicer rejected the token")
         if response.status_code == 403:
             try:
                 payload = response.json()
@@ -330,7 +330,7 @@ class RelayClient:
         if status == 429:
             return 'rate_limited', self._retry_after(response)
         if status >= 500:
-            raise RelayUnreachable(f"telemetry answered {status} (the relay or a proxy in "
+            raise RelayUnreachable(f"telemetry answered {status} (PenguinSlicer or a proxy in "
                                    "front of it failed)")
         if status == 400:
             return 'refused', None
@@ -384,11 +384,11 @@ class RelayClient:
                             if progress is not None:
                                 progress(received, size)
                 if isinstance(size, int) and received != size:
-                    raise DownloadCorrupt(f"the download gave {received} bytes; the relay "
-                                          f"said {size}")
+                    raise DownloadCorrupt(f"the download gave {received} bytes; "
+                                          f"PenguinSlicer said {size}")
                 if isinstance(sha256, str) and sha256 and digest.hexdigest() != sha256:
-                    raise DownloadCorrupt("the download's checksum does not match the "
-                                          "relay's")
+                    raise DownloadCorrupt("the download's checksum does not match "
+                                          "PenguinSlicer's")
                 os.replace(part_path, dest_path)
             except (DownloadCorrupt, Cancelled):
                 self._discard(part_path)

@@ -71,6 +71,30 @@ def test_no_string_in_printer_deliverys_code_says_the_old_words():
     assert found == []
 
 
+#: The relay, in a sentence an administrator reads: the daemon's screen, its `--help` and its
+#: failure reasons name it as printer delivery's guide names it for a person, PenguinSlicer.
+RELAY_WORD = re.compile(r'\brelay\b', re.IGNORECASE)
+DAEMON_FOLDER = os.path.join(DELIVERY, 'daemon', 'penguin_delivery_daemon')
+
+
+def test_no_sentence_of_the_daemon_names_the_relay():
+    """Every string of the daemon's code but its docstrings: each line it prints and each
+    failure reason it sends is built from them (batch printer-closing-leftovers)."""
+    found = [f'{os.path.relpath(path, DELIVERY)}:{line}: {text!r:.80}'
+             for path in code_files() if path.startswith(DAEMON_FOLDER + os.sep)
+             for line, text in strings_in(path) if RELAY_WORD.search(text)]
+    assert found == []
+
+
+def test_the_scan_finds_a_planted_relay_but_not_a_field_name(tmp_path):
+    planted = tmp_path / 'planted.py'
+    planted.write_text('def f(e):\n'
+                       '    note(relay_host="x")\n'
+                       '    return f"the Relay refused: {e}"\n', encoding='utf-8')
+    assert [text for _line, text in strings_in(str(planted))
+            if RELAY_WORD.search(text)] == ['the Relay refused: ']
+
+
 def test_the_scan_finds_a_planted_word(tmp_path):
     """The scan above reads f-strings, plain strings and strings inside calls, and leaves
     docstrings alone."""

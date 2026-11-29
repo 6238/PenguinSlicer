@@ -225,7 +225,7 @@ class TestDownload(FlowTestCase):
         self.run_job()
         self.assertEqual(self.outcome(), (True, None, None))
         self.assertEqual(len(self.relay.downloads), 11)
-        self.assertTrue(self.lines('waiting for the relay before fetching the sliced file'))
+        self.assertTrue(self.lines('waiting for PenguinSlicer before fetching the sliced file'))
 
     def test_a_relay_unreachable_for_the_gates_ten_minutes_fails_the_fetch(self):
         self.relay.download_errors = [RelayUnreachable('connection refused')] * 100
@@ -872,7 +872,7 @@ class TestLeavingTheStartWait(FlowTestCase):
         self.assertEqual(self.printer.starts, [SUFFIXED])
         self.assertEqual(self.printer.deleted, [])               # it may be printing
         self.assertIsNone(loop.running_job_id)
-        self.assertTrue(self.lines('the relay no longer holds this job'))
+        self.assertTrue(self.lines('PenguinSlicer no longer holds this job'))
         waited = sum(self.clock.slept)
         self.assertGreaterEqual(waited, rl.HOLD_CHECK_SECONDS)
         self.assertLess(waited, rl.HOLD_CHECK_SECONDS + 2 * rl.START_POLL_SECONDS)

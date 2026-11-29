@@ -326,7 +326,8 @@ typed in PowerShell. The two differ in more than their first words: every comman
 Linux computer names the daemon's folder `/var/tmp/h2s-session/daemon`, and every command for
 Windows names `C:\h2s-session\daemon`. Type each one as written. A daemon command given another
 folder, or none, finds no settings there: the status command then says "No config file at"
-that folder and the record command "No usable config file at" it, each with "run pair first".
+that folder and the record command "No usable config file at" it, each saying to run the
+pair command with PenguinSlicer's address first.
 The one exception is the second pair command of [3.1](#31-pair-the-daemon-with-the-printer) on
 Windows, which names no folder on purpose, to see where the daemon puts its settings when it is
 told nothing; its folder is removed at once and no other command uses it.
@@ -786,7 +787,7 @@ button. Type the code and press Pair.
 Development Group can now send to it."; the icon shows a grey dot and "…", then **Free**: up
 to about forty seconds in all, since the daemon offers its code every thirty seconds and the
 page asks for the printer's status every ten (in the trial, 29 seconds to the daemon's token and
-40 to Free). On the daemon's screen, "paired with the relay", then the idle line,
+40 to Free). On the daemon's screen, "paired with PenguinSlicer", then the idle line,
 "nothing sent to print: waiting for a print from PenguinSlicer (the printer reports idle)"
 (before [the renaming change](#the-renaming-change): "idle: the printer is idle, the relay is
 answering; waiting for a print"). The printer's name is
@@ -799,7 +800,7 @@ the relay's own line `token_collected` marks the pairing.
 
 **Write down:** the time from Pair to Free; the `tls_version` of `printer_connected`
 ([Reading the log](#reading-the-log) shows how to find it). **Settles:** "`run` connects, logs
-'paired with the relay' and the idle line" on Windows; "both `tls_version` fields" (the status
+'paired with PenguinSlicer' and the idle line" on Windows; "both `tls_version` fields" (the status
 channel's half); the printer's name as the wizard shows it.
 
 ### 5.3 Record and run at the same time

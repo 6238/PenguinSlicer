@@ -53,7 +53,7 @@ def paired(page, front, daemon):
     assert body["printer"]["pairing"] == "awaiting_daemon"
     front.running.wait_for_event("token_collected", since=mark)
     front.running.wait_for_event("daemon_request", route="sync", status=200, since=mark)
-    daemon.wait_for(r"paired with the relay", "the daemon's word that it is paired")
+    daemon.wait_for(r"paired with PenguinSlicer", "the daemon's word that it is paired")
     return code
 
 

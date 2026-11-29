@@ -163,11 +163,13 @@ services, for example) is not yet known
    restart ([A daemon that was switched off](#a-daemon-that-was-switched-off)).
 
 A third command, status, says what the daemon sees (its settings without its secrets,
-whether the printer answers, whether the relay answers) and disturbs nothing, so it can
+whether the relay answers) and disturbs nothing, so it can
 be run beside a running daemon when the wizard says the printer is offline.
 
 **What the daemon's screen shows while it runs.** Lines of plain words, one for each
-thing it does or waits for. When it starts: its version, the relay it talks to, the
+thing it does or waits for. Every sentence the daemon shows an administrator, on its
+screen, in its help and in its failure reasons, calls the relay "PenguinSlicer", the name
+the administrator knows it by. When it starts: its version, the relay it talks to, the
 printer's address and the folder it keeps its files in. Until it is paired: the pairing
 code to type into PenguinSlicer, once a minute that it is waiting for it, and a new code
 when the old one has run out. With no code at all (never paired, or unpaired), every ten
@@ -176,7 +178,7 @@ line saying that it has been unpaired and how to pair it again. Then that it is 
 minutes while nothing is happening one line saying the printer's state, that the relay
 is answering and that it is waiting for a print. During a delivery job: what it is
 waiting for at each stage (the printer to answer, the relay's permission, the printer
-to show the print). A failure of the network is named in plain words ("the relay
+to show the print). A failure of the network is named in plain words ("PenguinSlicer
 closed the connection before answering (it may be restarting)"), and a real error is
 one line beginning "error", never a page of program trace. Stopping it with the
 keyboard prints "stopping".

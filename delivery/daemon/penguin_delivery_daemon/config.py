@@ -21,6 +21,9 @@ DEFAULT_CONFIG_PATH = paths.DaemonHome(paths.default_home()).config
 #: The command a person runs to pair, named in every message that asks for it. The same
 #: on Windows, macOS and Linux, for a daemon started by hand.
 PAIR_COMMAND = "python -m penguin_delivery_daemon pair"
+#: The command of a first pairing, named where no settings exist yet: the address is
+#: required then, and a later `pair` takes the one in the settings it finds.
+FIRST_PAIR_COMMAND = f"{PAIR_COMMAND} --backend <PenguinSlicer's address>"
 #: The daemon has no address of PenguinSlicer of its own: `pair` is told it (`--backend`),
 #: and this sentence says so when it is not.
 NO_ADDRESS = ("pairing needs PenguinSlicer's address: the address your group opens "
@@ -198,7 +201,7 @@ def wait_for_config(path=DEFAULT_CONFIG_PATH, *, sleep=time.sleep, clock=time.mo
         try:
             return load_config(path)
         except FileNotFoundError:
-            reason = f"run `{PAIR_COMMAND}` first"
+            reason = f"run `{FIRST_PAIR_COMMAND}` first"
         except UnicodeDecodeError:
             # Saved by an editor in another encoding (Notepad's "Unicode" is UTF-16).
             reason = ("cannot read it: it is not saved as UTF-8 text; save it as UTF-8, "

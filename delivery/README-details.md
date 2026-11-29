@@ -515,7 +515,7 @@ comment line every 15 s (`HEARTBEAT_S`), and hands every path under `/printer/` 
    ```
 
    The answer is `201` with the printer object (`"pairing": "complete"`). Within 30 s the
-   daemon's next offer collects its token: it says `paired with the relay`, then that it
+   daemon's next offer collects its token: it says `paired with PenguinSlicer`, then that it
    is idle, and from then on keeps one held sync out, answered by the relay after 55 s
    (`held_wait_s`) when nothing happens. `curl -s http://127.0.0.1:8787/api/printer`
    shows the printer `free`.
@@ -1236,7 +1236,7 @@ The daemon's own log says what it is doing and what it is waiting for, and nothi
 looks like an error unless something failed. The printer library's log is taken over
 (see `printer.py`): its lines during an upload become the upload's evidence (the H2S's
 harmless `426` among them), and its warnings elsewhere become one plain line. Network
-failures are named in plain words ("the relay closed the connection before answering (it
+failures are named in plain words ("PenguinSlicer closed the connection before answering (it
 may be restarting)"), and an idle daemon says so every ten minutes (`IDLE_LOG_EVERY`).
 
 ## Error reports
@@ -2500,7 +2500,7 @@ handed to the contract's owner in
   with its old token until the previous key is removed.
 - **The daemon saves it first** (`RunLoop._take_new_token`): the new token is written to
   its settings file by `save_token`, then used for every later request, with one line on
-  its screen, "the relay's secret key was replaced: saved the new token it gave this
+  its screen, "PenguinSlicer's secret key was replaced: saved the new token it gave this
   daemon". A token it cannot save (an `OSError`, or a `ValueError` from a settings file
   that no longer parses, which `save_token` reads back) is not used: the daemon goes on with the
   old one, which the relay still accepts, says so, and is handed the token again at its
@@ -2522,7 +2522,7 @@ handed to the contract's owner in
   front server's command that lists them; the command itself is the front server's.
 - **A token under a removed key** is `401 {"error": "repair"}`, on which a daemon of phase
   5, whose pairing code was used once, blanks its token, makes a new code and says on its
-  screen: "the relay no longer accepts this daemon's token (its secret key was replaced
+  screen: "PenguinSlicer no longer accepts this daemon's token (its secret key was replaced
   while the daemon was off). Unpair the printer in PenguinSlicer, then type the new
   pairing code there:", with the code.
 
@@ -2697,7 +2697,7 @@ the `User-Agent`; versions are compared as up to four numbers, a missing one cou
 for the version: it carries no token, its address is its whole authority, a daemon refused
 at the sync is handed no delivery job to fetch, and one that holds a delivery job from
 before the setting was raised fetches it rather than failing a print already sent. The
-setting is `None`, refusing nothing; a value that is not a version refuses nothing either. A daemon of phase 5 names the refusal on its screen as "outdated: the relay
+setting is `None`, refusing nothing; a value that is not a version refuses nothing either. A daemon of phase 5 names the refusal on its screen as "outdated: PenguinSlicer
 accepts this daemon from version Y on, and this one is X: install the new version of the
 daemon on this computer", backs off and tries again, keeping its token; a daemon of an
 earlier version reads it as a plain failure and tries again. Self-updating is left to the design of the
@@ -3185,7 +3185,11 @@ No sentence of printer delivery that a user or an administrator reads says "stud
 "mentor" or "team": every `message` and `remedy` of `CODES` in `errors.py`, every
 `stage_label`, every printer stage's words, the text the daemon prints (its screen and its
 `pair` command), the log lines and the names in the code. The daemon's computer is "the computer beside the
-printer" in a sentence a user reads, and the service is "PenguinSlicer". The sentences of
+printer" in a sentence a user reads, and the service is "PenguinSlicer". The relay, in a
+sentence of the daemon an administrator reads (its screen, its `--help`, its failure reasons
+and the `error` and `detail` of its acknowledgements), is "PenguinSlicer" too, never "the
+relay": `tests/test_words.py`'s `test_no_sentence_of_the_daemon_names_the_relay` reads every
+string of the daemon's code but its docstrings for the word. The sentences of
 the codes the page's example files carry are those of
 [the contract](../contracts/wizard-front-server.md#the-codes-of-the-printer-requests) and its
 [examples](../contracts/examples/wizard-front/README.md); the rest are written in the same
@@ -3655,7 +3659,7 @@ This list comes from the builder of the hardening and was not checked by a revie
 - [ ] `py -m pip install .\delivery\daemon` works in a fresh Python 3.11 or newer.
 - [ ] `py -m penguin_delivery_daemon pair` writes
       `%LOCALAPPDATA%\PenguinDelivery\config.toml` and prints the run command.
-- [ ] `py -m penguin_delivery_daemon run` connects, logs "paired with the relay" and the
+- [ ] `py -m penguin_delivery_daemon run` connects, logs "paired with PenguinSlicer" and the
       idle line, and Ctrl-C stops it cleanly.
 - [ ] `status` and `record --seconds 10` run.
 - [ ] Discovery of the printer (UDP port 2021) under the Windows firewall: allowed, or the
