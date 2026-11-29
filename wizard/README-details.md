@@ -2553,11 +2553,23 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   "Check that the plate is clear" in bold, then " and PETG is loaded. Send starts the print at once.",
   the filament the stored plate's), `waiting` (`not_heard_from`: the line, a `p.hint`), `offline`,
   `unreachable`, `not_understood` (the amber messages, each with the action Download the sliced
-  file), `busy` (a `current` that is not the user's, whatever the `state`: the print's rows win),
-  `mine` (`current.sender.you`: the button off and following the stage, "Sending…" for `sending`
-  and `starting`, "Heating…", "Waiting for a person…", else "Printing…") and `held` (a print's state
+  file), `busy` (a `current` that is not the user's, whatever the `state`: the print's rows win;
+  and the user's own other plate, below), `mine` (`current.sender.you`: the button off and
+  following the stage, "Sending…" for `sending` and `starting`, "Heating…", "Waiting for a
+  person…", else "Printing…") and `held` (a print's state
   with no `current`, which the contract never sends: Send off, nothing shown). The offline minutes
   count on from the answer as the details' do, and say "at least" with `silent_at_least` true.
+- **The user's own other plate** (*proposed*, settled by the batch printer-fixes-wizard): a
+  `current` with `sender.you` whose `delivery` this page never followed is another plate's, sent
+  from another tab or browser, once the opening's coming back has run (`printing.start()`, after
+  which any print of this page's plate is followed). `sendView`'s option `elsewhere(delivery)`
+  (`printing.elsewhere`, false while a `202` of this page's is awaiting its following) makes it
+  `busy`, with the busy card's titles in the user's own words: "Shop H2S is busy: printing your
+  other plate.", "receiving your other plate." for `sending` and `starting`, "waiting for a
+  person, printing your other plate." for `waiting_for_person`; the description, the figures,
+  the amber line and "Send comes back when the printer is free; nothing queues." as for another
+  user's plate. Before the opening has run, and for every delivery job this page has followed in
+  the current group (also once it has ended, until the status says so), it stays `mine`.
 - **The busy card** is the mockup's `.busy-card`: its title "Shop H2S is busy: printing for Alex
   Chen.", "receiving a plate from Alex Chen." for `sending` and `starting`, "waiting for a person,
   printing for Alex Chen." for `waiting_for_person` (the mockup's words), or for a print started at
@@ -2577,7 +2589,11 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   `#btn-do-caret` and `#do-menu` (built by `send-step.js` and put in `#final-action` only then,
   so that phase 2's step has no caret), its items "Send to Shop H2S" and "Download the sliced
   file". Choosing an item changes `action` and the button's words, never acts, and puts the focus
-  on the button. By keyboard, Enter or Space on the caret opens the menu on its first item, the
+  on the button. When "Send to <name>" does not fit the button (its `scrollWidth` beyond its
+  `clientWidth`: "Send to Bambu Lab printer" at 320 px), `send-step.js` writes `T.SEND`, "Send",
+  in its place, with the whole label as the button's `aria-label`, and measures again whenever
+  `#final-action` changes width (a `ResizeObserver`), so a widened panel shows the whole label
+  again; the menu's item keeps the whole label, and Download is never shortened (*proposed*). By keyboard, Enter or Space on the caret opens the menu on its first item, the
   arrow keys move round it, Escape closes it with the focus back on the caret; a click elsewhere,
   or Escape with the focus still on the caret, closes it. Send is off unless the view is `ready`,
   while a send waits for its answer (`aria-busy`), during a rate limit's wait and from a send's
@@ -2613,7 +2629,7 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   is replaced under the pointer at each answer of `GET /api/printer`.
 
 Tests: `tests/sending.test.js` (every `kind` of `sendView` from the example files, the busy card's
-title in each case and its cells, the button and its menu, Send and each answer: `202`, a second
+title in each case and its cells, the user's own other plate at each stage, the button and its menu, Send and each answer: `202`, a second
 press while the send waits for its answer and another between its `202` and the status's answer, the nine refusals each asking the status at once and never sent again, the refusal that
 stands beside the busy card and the one that goes once the printer can take a plate, the repeat
 after a lost answer both ways, the slice unknown and expired, a fault of the page, the rate
@@ -2624,7 +2640,8 @@ while the send waits for its answer, gone while "Sending…" shows (also after a
 job the page cannot read, so that no print card follows it) and back once the status shows the
 printer free, the busy cards, the three amber
 messages each downloading, the line, no printer paired naming none, a refusal above the busy card,
-expired in place of Send, the rate limit's wait, and no sideways scroll at 320, 480, 520 and 680
+expired in place of Send, the rate limit's wait, Send alone when its label does not fit and the
+whole label again once the panel widens, and no sideways scroll at 320, 480, 520 and 680
 px). `make -C wizard look-pairing-send` writes the step beside the mockup's in its five printer
 states and the caret's menu, and the screens the mockup never drew, at the four widths, into
 `docs/orchestration/printer/look/wizard-p2-pairing-send/`.
@@ -2703,7 +2720,8 @@ printed. Settled while building (each *proposed*):
   delivery job: then it stays at the place that word last gave (`printerAt` of the job, Heating or
   Printing), which is the first report after a restart of the front server (the relay's
   `Relay.restore` rebuilds a print under way as `printing` with none of the printer's word until
-  the daemon's next sync); the printer's own word always leads, back to Heating included;
+  the daemon's next sync), and the card then keeps its last figures (below); the printer's own
+  word always leads, back to Heating included;
   `printing` under Heating while
   `printer_stage` is `heating_bed` or `heating_nozzle`, else under Printing, as is
   `waiting_for_person` (the step amber, `wait`); `done` lights every step; a failure is red (`bad`)
@@ -2721,6 +2739,21 @@ printed. Settled while building (each *proposed*):
   when it has gone quiet; both left out when `remaining_min` is negative), sent at (the delivery job's `sent_at`); on a failure, layer reached and
   stopped at (the delivery job's `ended_at`, or the moment its final report arrived). Between two
   reports of the same step only these change, in place, so no button is replaced under the pointer.
+- **The figures kept through a restart** (the architecture's restart table: "a print card keeps
+  its last figures"). The delivery job keeps `figures`: the `percent`, `layer`, `total_layers` and
+  `remaining_min` of its last running `printing` or `waiting_for_person` report that carried the
+  printer's word, with the moment they are as of (the report's arrival, or its last news when it
+  had gone quiet). A running `printing` with none of the printer's word, once such figures are
+  kept, shows them: the big figure, the bar and the cells, the expected finish reckoned from that
+  moment, not from the restart's report; only the figures, never `printer_stage_label` or a
+  waiting message, so a pause is not shown again as news. The next report with the printer's
+  figures replaces them. A page that has kept none (opened in those seconds) shows none.
+- **The wait after the upload.** Once a report of `uploading` has shown `bytes_sent` equal to
+  `bytes_total`, the delivery job keeps `uploaded` until a fetch or an upload begins again; a
+  running `waiting_for_printer` or `waiting_for_earlier_print` then shows the bar full and "100%",
+  and the line under the track begins with `T.FILE_ON_PRINTER`, "The file is on the printer.",
+  before printer delivery's `stage_label` (*proposed*). The same waits before any upload are as
+  before: no figure, an empty bar, the `stage_label` alone.
 - **Cancel sending** (the mockup's `danger-outline` button) while the report is `queued` or `running`
   in a stage before the start; "Cancelling…" and off while `cancel_requested`. `200` is taken as the
   final report; `202` as the latest, its `cancelled` report then arriving on the stream. A
@@ -2757,10 +2790,13 @@ printed. Settled while building (each *proposed*):
 Tests: `tests/printing.test.js` (the track for every stage, the card at each stage from the 202 to
 the end, waiting, failed with and without Slice again, the failed card's end, finished, Cancel sending
 and each answer, the stream refused as unknown each way, a `202` without a delivery job, a change of
-group, a restart) and `tests_browser/test_print_card.py` in Chromium (the card at 320, 480, 520 and
+group, a restart with the last figures kept (from Printing, from Heating, from a pause, and none
+before the printer's first word), the wait after the upload and before it, the user's other plate
+and this page's own print after its end) and `tests_browser/test_print_card.py` in Chromium (the card at 320, 480, 520 and
 680 px with no sideways scroll, its figures changed in place under the pointer, Cancel sending by
 keyboard with the notification and Send back, a cancel too late, waiting and failed with Send back
-under the plate-clear line). `make -C wizard look-print-card` writes the step after Send beside the
+under the plate-clear line, a restart keeping the figures, the wait after the upload, the user's
+other plate's busy card, and Unpair dropping the last print). `make -C wizard look-print-card` writes the step after Send beside the
 mockup's, and the screens it never drew, at the four widths, into
 `docs/orchestration/printer/look/wizard-p3-after-send-quiet-last-print-whole/`.
 
@@ -2773,6 +2809,7 @@ news and the press, is shown with printer delivery's sentence in the same place.
 | The printer (`state`, `current`) | What the step shows | Mockup |
 |---|---|---|
 | Busy with another user's plate (`current.from_penguinslicer` true, not the user's) | A **busy card**: "Shop H2S is busy: printing for Alex Chen." ("receiving a plate from" while `sending` or `starting`, "waiting for a person, printing for" while `waiting_for_person`, the mockup's words), what it is (`description`, "8 instances of Gusset Plate"), percent, layer, time left and expected finish; the line "Send comes back when the printer is free; nothing queues."; Send off; the sliced plate stays ready | [decision 41](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
+| Busy with the user's own other plate (`current.sender.you` true, its `delivery` never followed by this page once the opening has run) | The busy card in the user's own words: "Shop H2S is busy: printing your other plate." ("receiving your other plate." while `sending` or `starting`, "waiting for a person, printing your other plate." while `waiting_for_person`), the description, the figures and the line as for another user's plate; Send off; no print card | None: designed here (batch printer-fixes-wizard) |
 | Busy with a print nobody sent from PenguinSlicer (`from_penguinslicer` false) | The busy card: "Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.", with percent, layer, time left and expected finish, no sender or description; the same line | None: designed in the guide |
 | `offline`, no print followed | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", the minutes from `silent_for_s`, with Download. No guess at the cause | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
 | `unreachable`, no print followed | An amber message: "Shop H2S does not answer the computer beside it, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
@@ -2929,7 +2966,8 @@ once the answer asked for is shown (one asked after any ask under way), so that 
 answer was lost decides from it, and `show(printer)` puts the printer of a pairing's or an
 unpairing's answer on the icon at once; a change of the current group
 forgets the printer shown and asks at once. It keeps `printerStatus` in the store:
-`{offered, printer, answeredAt}`. `404` `front.no_such_request` (a front server of phase 2) is
+`{offered, printer, answeredAt}`, with `unpairedAt` once the page has seen the current group with
+no printer paired ([The user's last print](#the-users-last-print), "Unpairing"). `404` `front.no_such_request` (a front server of phase 2) is
 `offered` false: the icon is hidden and the page does not ask again, since the front server's next
 version reloads the page. Any other refusal, and a `200` whose `printer` is not an object with one
 of the twelve states (`isPrinter` in `wizard/src/printer-model.js`), is `printer` null: the grey dot
@@ -3234,6 +3272,14 @@ and `noteShown`. Settled while building (each *proposed*):
 - **Where it shows.** On the Send step; and on the step the page opened on (`printing.start()`, once
   coming back has decided where the page opens) until the user leaves that step, as the mockup's
   `lastNoteOn` does, the page's own reload included.
+- **Unpairing** (*proposed*, batch printer-fixes-wizard). A status whose `state` is `no_printer`
+  drops the latest print, and `printer.js` keeps `unpairedAt` in `printerStatus` (the answer's
+  moment, renewed by each such answer, kept by the answers after it, forgotten with the group).
+  A print that ended at or before it is never the note, and `detailsOf(printer, {unpairedAt})`
+  leaves out every line of such a `last_print`: "Last print finished…", the line of a print no
+  longer followed, and a failed print's sender and layer (the state `failed` then says only
+  `FAILED_AT_PRINTER`). The contract keeps `last_print` for the group, a day, across unpairing,
+  so a page opened only after a new pairing still shows the earlier print's line.
 
 Tests: `tests/printing.test.js` (finished, its time replaced by the status's, at 12 hours and at the
 next send, from the status and never another user's, hidden during a print of the user's own, at the
@@ -3908,6 +3954,7 @@ rewritten nor refused, and the content security policy is what stops it loading.
 | `look-printer` | After `build`: the printer-status icon and the printer details beside the mockup's, the header alone and with the details open, at 320, 480, 520 and 680 px, in the mockup's eight printer states (its Printer menu) and in ten it never drew, the built page given the same states through the fake front server's printer requests with the mockup's names and figures, with the header's height of each in `header.json`, into `docs/orchestration/printer/look/wizard-p1-fake-following-icon/` with an `index.html` of the pairs (`wizard/tests_browser/look_printer.py`) |
 | `look-pairing-send` | After `build`: the Send step with a printer and pairing and unpairing beside the mockup's, at 320, 480, 520 and 680 px, into `docs/orchestration/printer/look/wizard-p2-pairing-send/` with an `index.html` of the pairs (`wizard/tests_browser/look_pairing_send.py`) |
 | `look-print-card` | After `build`: the Send step after Send beside the mockup's (the print card sending, starting, heating, printing, waiting for a person, failed, and the last-print note after a finished print, the mockup's own print run on its fake clock with its armed errors), and the screens it never drew (the file halfway uploaded, a print gone quiet with Stop following and its confirmation, a cancel too late, Stop following in the printer details, a returning page's print), the built page's delivery job fed report by report through the Python fake, at 320, 480, 520 and 680 px, into `docs/orchestration/printer/look/wizard-p3-after-send-quiet-last-print-whole/` with an `index.html` of the pairs (`wizard/tests_browser/look_print_card.py`) |
+| `look-final-fixes` | After `build`: the screens the final review's fixes changed beside the mockup's nearest (the wait after the upload, the card just after a restart of the front server, the Send step while the user's other plate prints, after Unpair, and a new pairing with a long printer name, with its details), at 320 and 680 px, into `docs/orchestration/printer/look/final-fixes/` with an `index.html` of the pairs (`wizard/tests_browser/look_final_fixes.py`) |
 | `look-settings-step` | After `build`: the mockup's Settings step and advanced mode beside the built ones, the whole panel, at 320, 480, 520 and 680 px, in each state the mockup shows, the built page given a configuration and table of settings made from the mockup's own sample, into `docs/orchestration/phase-2/look/wizard-5a/` with an `index.html` of the pairs (`wizard/tests_browser/look_settings_step.py`) |
 | `offered-faces` | Writes the pose of every face offered on the real parts into `contracts/examples/placement/offered-faces/real-parts.json` ([The faces offered, against the real Orca](#the-faces-offered-against-the-real-orca)) |
 | `trials` | Both opening trials' measurements, as [How the trials and measurements are run](#how-the-trials-and-measurements-are-run) says: runs `trials-preview` and `trials-geometry`, the second even when the first fails, and fails when either does |
@@ -4236,6 +4283,15 @@ its tests and, where it draws something, its pictures beside the mockup's at eac
    and the daemon switched off during a print (the print gone quiet, Stop following); a print
    the printer reports failed, with its Details folded on the card; and unpairing. `together/tests_orca/test_real_orca_printer.py` makes the walk with the real Orca.
    What the joining found is [the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md).
+
+**The final review's fixes** (batch printer-fixes-wizard, after items 1 to 9): the print card
+keeps its last figures through a restart of the front server ([After Send](#after-send), "As
+built"); the wait after the upload keeps the bar full; the Send step of a plate while the user's
+other plate prints shows the busy card in the user's own words
+([When Send is not offered](#when-send-is-not-offered)); the last print goes with the pairing
+([The user's last print](#the-users-last-print), "Unpairing"); and Send says Send alone when the
+printer's name does not fit ([The Send step](#the-send-step), "As built, phase 5"). Its record is
+[printer-fixes-wizard](../docs/orchestration/printer/records/printer-fixes-wizard.md).
 
 **What waits for the real printer.** Items 1 to 9 are built and joined against the simulated
 printer. What the real printer reports while it heats, waits for a person and fails, and so the

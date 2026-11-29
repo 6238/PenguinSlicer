@@ -1262,7 +1262,10 @@ person has taken it off the plate, so the check is the user's.
 **The Send button** is the wizard's final action, a wide blue button labelled with the
 printer's name ("Send to Shop H2S") with a caret. The caret's menu offers **Download the
 sliced file** instead. Choosing from the menu changes what the button does; it does not
-act. Pressing Send sends at once, with no confirmation, since the plate-clear line is the
+act. When the printer's name is too long for the button to say it whole, as "Send to Bambu Lab
+printer" is at 320 pixels, the button says **Send** alone rather than a name cut short; the card
+above it names the printer, the caret's menu keeps the whole label, and a screen reader hears it.
+Pressing Send sends at once, with no confirmation, since the plate-clear line is the
 confirmation. While the send waits for its answer the button is off and the line stays, since
 nothing has been accepted yet and a refusal leaves the step as it was. Once the send is
 accepted the line goes and the button says "Sending…" until
@@ -1301,9 +1304,18 @@ through; until the printer's own first report arrives, the card still stands und
 that it never shows Heating as done before the printer has heated. After a restart of the front
 server, its first news of a print under way carries none of the printer's own word either, until
 the computer beside the printer next reports, some ten to twenty seconds later; a card that has
-already shown Heating or Printing stays where it was, with no figure in that moment, and never
-goes back to Starting. A page opened in those seconds has shown nothing yet, so its card stands
-under Starting until that next report.
+already shown Heating or Printing stays where it was and keeps its last figures (the percent, the
+layer, the time left, and the expected finish as of when those figures arrived) until a report
+brings new ones, and never goes back to Starting. It keeps only the figures: the printer's words
+of what it was doing then, such as a pause, are not shown again as if they were new. A page
+opened in those seconds has shown nothing yet, so its card stands under Starting, with no
+figures, until that next report.
+
+The upload ends at 100%, and the computer beside the printer may then wait a few seconds for a
+fresh report from the printer before it starts the print. During that wait the bar stays full at
+100% and the line under the track reads "The file is on the printer. Waiting for the printer to
+answer", so that the card never seems to go back to the wait before the upload, which reads the
+same words over an empty bar.
 
 | State | What the user sees and can do |
 |---|---|
@@ -1328,6 +1340,7 @@ estimate".
 | The printer | What the step shows |
 |---|---|
 | Busy with another user's plate | A **busy card**: "Shop H2S is busy: printing for Alex Chen." ("receiving a plate from Alex Chen." while it is on its way, "waiting for a person, printing for Alex Chen." while it waits, as the mockup words them, with what to do at the printer in amber), what it is ("8 instances of Gusset Plate"), how far (percent, layer), the time left and the expected finish, each figure left out while the printer has not reported it. One line: "Send comes back when the printer is free; nothing queues." Send is off and the sliced plate stays ready |
+| Busy with the user's own other plate, sent from another tab or browser | The busy card in the user's own words: "Shop H2S is busy: printing your other plate." ("receiving your other plate." while it is on its way, "waiting for a person, printing your other plate." while it waits, with what to do at the printer in amber), what it is, how far, the time left and the expected finish, and the same line: "Send comes back when the printer is free; nothing queues." Send is off and this sliced plate stays ready. The print card is not shown here: it belongs to the tab that sent the plate, and the printer details show the print with "(you)" |
 | Busy with a print nobody sent from PenguinSlicer | The busy card with what the printer itself reports: "Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.", with the percent, layer, time left and expected finish, and no sender or description, since there is none. The same line about nothing queuing |
 | Offline | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", with Download. No guess at the cause |
 | Out of the daemon's reach | An amber message: "Shop H2S does not answer the computer beside it, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download |
@@ -1582,7 +1595,11 @@ the **last-print note**. It is a line and not a card because a finished print as
 nothing of the user. It shows at the top of the Send step, above the Send of the same plate or of a new one, and, when the user comes back to
 the wizard, on whichever step opens, until the user leaves that step. It goes, with the
 printer details' "Last print finished…" line, when the user sends another plate or 12
-hours after the print finished, whichever comes first. A print that failed is not a line:
+hours after the print finished, whichever comes first. It also goes when the page sees the
+printer unpaired: a print belongs to the pairing it was made under, so after a new pairing
+neither the note nor the printer details describe a print of the earlier one. The page that
+saw the unpairing knows this; one opened only after a new pairing does not, and may show the
+earlier print's line until it goes by its own rules. A print that failed is not a line:
 it is the failure on the print card, on the Send step, where the returning page opens.
 
 ## What the browser keeps, and why it is the record
