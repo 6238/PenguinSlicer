@@ -238,6 +238,34 @@ def test_the_front_server_restarted_during_a_print_the_pages_stream_comes_back_a
     assert w.problems == []
 
 
+@pytest.mark.scenario("lost_mid_print")
+@pytest.mark.printer_step(3.0)
+def test_a_printer_that_comes_back_idle_mid_print_shows_the_print_gone_quiet_at_once(
+        wizard, wizard_front, wizard_daemon):
+    # The final review's finding 4 on the wizard: the card showed a fresh "Printing 0%" for about
+    # a minute after the printer came back idle. Now the relay marks the report stale at the
+    # first report that no longer shows the print, so the card keeps the last percent, greyed,
+    # with the line of a print gone quiet, and never a fresh Printing without it.
+    w = wizard()
+    watch(w)
+    name, _said = pair_in_the_details(w, wizard_front, wizard_daemon)
+    sliced_to_send(w, [CLAMP_PLATE])
+    press_send(w)
+    # The daemon reports the printer's status at its own rhythm, so which of the print's percents
+    # it saw before the printer came back idle varies; the card keeps the last one it showed.
+    # The relay's own rule of two minutes ends the print as vanished; the backstop here is
+    # shorter, so the card is seen gone quiet before that, as the relay's first idle report
+    # makes it.
+    wait_card(w, "c && c.stale !== null", "the print gone quiet once the printer reports idle")
+    stale = card(w)
+    assert stale["stale"].startswith(f"No news from {name} since "), stale
+    assert w.page.locator("#send-live .print-card.stale").count() == 1
+    cards = seen(w)["card"]
+    shown = [entry.split("|")[2] for entry in cards if entry.startswith("printing|")]
+    assert shown and shown[-1] not in ("", "0%") and stale["pct"] == shown[-1], (stale, cards)
+    assert w.problems == []
+
+
 @pytest.mark.printer_step(12.0)
 def test_the_daemon_switched_off_during_a_print_goes_quiet_and_its_sender_stops_following(
         wizard, wizard_front, wizard_daemon):

@@ -718,6 +718,20 @@ class TestStoppedAtPrinter(SimTestCase):
         self.assertEqual(states[-1]['error'], 'PRINT_ERROR_0300400C')
 
 
+class TestLostMidPrint(SimTestCase):
+    scenario = 'lost_mid_print'
+
+    def test_a_print_lost_partway_comes_back_idle_naming_no_file(self):
+        self.run_job()
+        states = []
+        while self.step():
+            states.append(self.link.snapshot())
+        # The first document is the start's, played by run_job.
+        self.assertEqual([s['state'] for s in states], [pr.RUNNING, pr.IDLE])
+        self.assertEqual(states[0]['percent'], 24)
+        self.assertFalse(states[-1].get('job_name'))
+
+
 class FollowedByTheRelay(SimTestCase):
     """Round 2, defect 1: the daemon's snapshots of a print, one per status document, fed
     to the relay. A wait for a person is never an end."""
