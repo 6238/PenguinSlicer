@@ -52,10 +52,19 @@ export function printerRefusal(kind, code, { retryAfter, example, errorReport })
   const known = PRINTER_CODES.codes[code];
   if (!known) throw new Error(`${code} is not a code of the printer requests`);
   const entry = PRINTER_CODES.examples.find((e) => e.code === code && e.kinds.includes(kind));
-  const body = entry ? example(`wizard-front/${entry.file}`)
+  let body = entry ? example(`wizard-front/${entry.file}`)
     : errorReport(code, { retryable: known.retryable, ...(known.action ? { action: known.action } : {}) });
   const wait = retryAfter ?? entry?.retry_after ?? (code === 'delivery.rate_limited' ? 30 : undefined);
+  // the sentence names the wait the header gives, as the relay writes it
+  if (code === 'delivery.rate_limited') body = { ...body, remedy: waitSentence(wait) };
   return [known.status, body, wait === undefined ? {} : { 'Retry-After': String(wait) }];
+}
+
+// The remedy of a `delivery.rate_limited` with `Retry-After: wait` (the contract's "Limits":
+// the wait in seconds up to 30, a minute from 31 to 60).
+export function waitSentence(wait) {
+  if (wait <= 30) return `Wait ${wait} ${wait === 1 ? 'second' : 'seconds'}, then try again.`;
+  return 'Wait a minute, then try again.';
 }
 
 // The relay's model behind the fake's printer requests.

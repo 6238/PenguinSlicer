@@ -178,6 +178,38 @@ What the batch builds:
     counts toward no limit, and the relay's does not). To overrule: list those too.
 21. **Second review, minor finding 2 declined:** the browser test's `timeout=30` bounds a wait
     on an event, as the quality bar allows; no change.
+22. **Third review, blocking finding 1: entry 10 of [contract-gaps.md](../contract-gaps.md) says
+    twelve more codes, and names them.** Checked with `git grep '"delivery.<code>"'` over
+    `contracts/examples` on `origin/main` and on the branch: the branch's files carry twelve
+    `delivery.*` codes that none on `main` carried (`delivery.rate_limited` already was). To
+    overrule: nothing; the figure is a count.
+23. **Third review, minor finding 1: one second is "Wait 1 second, then try again."** The
+    contract quotes only the plural form ("Wait N seconds"); the relay's `wait_sentence` writes
+    the singular for 1. The front server's `rate_limited_remedy` now does the same, with a test
+    at 1 and 2 that failed first. To overrule: make the relay write "1 seconds".
+24. **Third review, minor finding 2: each example refusal's `where` is held to a table in
+    `front/tests/test_printer_examples.py`.** The contract's rows fix no `where`; the table
+    takes the stages of the relay's table of codes (`starting` for `delivery.cancel_too_late`,
+    `delivery.start_being_sent` and `delivery.start_not_shown_yet`, `printing` for
+    `delivery.still_reporting`, none for every other code), and a second assertion holds entry
+    9's claim that no refusal of a send carries a `where`. The reviewer's mutation
+    (`printer-cancel-start-being-sent.json` with stage `send`) was made by hand, failed that
+    file's test, and was restored. To overrule: write the stages into the contract's rows and
+    read them from there.
+25. **Third review, minor finding 3: both wizard fakes, Python and Node, write a
+    `delivery.rate_limited` remedy from the wait they send.** A test's own `retry_after` used to
+    leave a file's sentence naming the file's wait; now the remedy follows the
+    `Retry-After` header by the contract's rule (seconds to 30, with the singular for 1, a
+    minute from 31 to 60). New tests in both fakes' suites (1, 7 and 45 s for a send, a pairing
+    and a cancel) failed first. A file served at its own `Retry-After` is unchanged, so the
+    on-demand tests that compare it with its file still pass. One Node test of the pairing
+    (`tests/pairing.test.js`) asked for 30 s on a file of 41 s and expected the file's "Wait a
+    minute"; it now expects "Wait 30 seconds", which is what the relay would write. This
+    replaces decision 19's "the wizard's two fakes serve the file as it is". To overrule: serve
+    the file unchanged and forbid a test its own wait.
+26. **Third review, minor findings 4 and 5 declined:** both are already recorded with their
+    reason (decision 12 for the page's four commands; "Targets missed" for
+    `delivery.start_being_sent` only on demand); the reviewer asked for no change.
 
 ## Targets missed
 
@@ -236,3 +268,7 @@ What the batch builds:
   3233056976 and 3061717596 among them); the wizard's 1,236 Node tests passed (seeds 3959830336
   and 1993095442) and its 310 tool tests (seeds 961716159 and 207097640). The browser tests
   were not rerun: the fixes touch no page code and no browser test.
+  After the third review's fixes: the front server's 1,778 passed (seeds 2374452846 and
+  others); the wizard's 1,237 Node tests passed (seeds 1648553294 and 3046417694) and its 319
+  tool tests (seeds 1894437896 and 1307176642); the browser tests of the pairing, the send and
+  the print card (50, which use the Python fake's rate-limited refusals) passed once.

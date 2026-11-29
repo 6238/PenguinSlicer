@@ -125,11 +125,15 @@ def rate_limited_remedy(retry):
     minute = re.search(r'31 to 60 \("(Wait a minute, then try again\.)"', text)
     assert seconds and minute, "the contract's sentences for the wait are not read"
     if retry <= 30:
-        return f"Wait {retry} seconds, then try again."
+        # the relay writes the one second in the singular (delivery's `wait_sentence`)
+        return f"Wait {retry} {'second' if retry == 1 else 'seconds'}, then try again."
     return minute.group(1)
 
 
 def test_the_rate_limited_sentences_are_read():
+    # One second is "1 second", as the relay's own sentence writes it.
+    assert rate_limited_remedy(1) == "Wait 1 second, then try again."
+    assert rate_limited_remedy(2) == "Wait 2 seconds, then try again."
     assert rate_limited_remedy(12) == "Wait 12 seconds, then try again."
     assert rate_limited_remedy(30) == "Wait 30 seconds, then try again."
     assert rate_limited_remedy(31) == "Wait a minute, then try again."
@@ -194,6 +198,28 @@ def test_each_example_answer_is_complete_and_one_the_contract_lists(file, status
         retryable, action = CODES[code]
         assert got["retryable"] is retryable, f"{file}: retryable"
         assert got.get("action") == action, f"{file}: action"
+
+
+#: The `where` of each refusal an example file gives. The contract's rows fix no `where`; these
+#: are the stages the relay's table of codes gives (delivery/relay/.../errors.py), a send's
+#: refusals carrying none since a send is no stage (contract-gaps entry 9) and the front
+#: server's own refusals none. A code missing here carries no `where`.
+WHERE = {
+    "delivery.cancel_too_late": {"stage": "starting"},
+    "delivery.start_being_sent": {"stage": "starting"},
+    "delivery.start_not_shown_yet": {"stage": "starting"},
+    "delivery.still_reporting": {"stage": "printing"},
+}
+
+
+@pytest.mark.parametrize("file, status, requests, retry", ROWS, ids=[r[0] for r in ROWS])
+def test_each_example_refusal_has_the_where_of_its_code(file, status, requests, retry):
+    got = body(file)
+    if got.get("code") is None:
+        return
+    assert got.get("where") == WHERE.get(got["code"]), f"{file}: where"
+    if ("POST", "/api/printer/deliveries") in requests:
+        assert "where" not in got, f"{file}: a refusal of a send carries no where"
 
 
 def test_the_contract_codes_are_read():

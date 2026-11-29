@@ -88,6 +88,21 @@ for (const entry of PRINTER_CODES.examples) {
   }
 }
 
+test('a rate-limited refusal names the wait its Retry-After gives, whatever wait the test asks for', async () => {
+  const cases = [[1, 'Wait 1 second, then try again.'], [7, 'Wait 7 seconds, then try again.'],
+    [45, 'Wait a minute, then try again.']];
+  for (const kind of ['send', 'pair', 'cancel']) {
+    for (const [wait, remedy] of cases) {
+      const server = setUp();
+      server.refuse(kind, 'delivery.rate_limited', { retryAfter: wait });
+      const got = await ask(server, OF_KIND[kind]);
+      assert.equal(got.status, 429);
+      assert.equal(got.header('Retry-After'), String(wait));
+      assert.equal(got.body.remedy, remedy, `${kind} with Retry-After ${wait}`);
+    }
+  }
+});
+
 test('on demand, every code of the table is refused with its status and retryable, as an error report', async () => {
   for (const [code, { status, retryable, action }] of Object.entries(PRINTER_CODES.codes)) {
     const server = setUp();

@@ -166,7 +166,11 @@ still building; where it is not yet built, the entry says so.
   there. Printer delivery's item 16 ([The words](../../../delivery/README-details.md#the-words))
   already requires it: the daemon's computer is "the computer beside the printer" in a sentence
   a user reads, and "each code's sentences that an example file carries equal the file's", so
-  the new files make that test cover nine more codes. Until then a user would read "the daemon's computer" in those refusals.
+  the new files make that test cover twelve more codes (`delivery.not_paired`, `delivery.daemon_never_reported`,
+  `delivery.daemon_silent`, `delivery.no_printer_status`, `delivery.printer_unreachable`,
+  `delivery.printer_state_unrecognised`, `delivery.printer_paused`, `delivery.job_in_flight`,
+  `delivery.start_being_sent`, `delivery.already_finished`, `delivery.start_not_shown_yet` and
+  `delivery.not_started`). Until then a user would read "the daemon's computer" in those refusals.
 
 ### 11. The relay made once in a process
 
