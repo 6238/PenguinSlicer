@@ -290,6 +290,16 @@ showed the part as "pulley: v3?" ([picture while heating](printer-h2s-session-wa
 front server (`relay_stopped`, `stop`) and the simulated printer. No process of the trial was
 left running.
 
+## The daemon of branch printer/printer-fixes-delivery
+
+Read at its commit 17dad17 (then not yet on origin), which makes `--backend` required and
+renames what the daemon calls itself. The walk's daemon commands parsed with it
+(`test_session_walk_commands.py` run with that branch's daemon first on the path: 3 passed). Its
+`pair` against the simulated printer printed `PenguinSlicer:  http://127.0.0.1:23600`,
+`Settings: ...`, the pairing code and the run command; its `status` before pairing ended
+"PenguinSlicer: not paired yet: waiting for the pairing code ... to be typed into PenguinSlicer,
+in the printer details", as step 3.2 of the walk now says.
+
 ## Not tried
 
 Setup B (no SSH server on the machine) and Setup C (not to be offered a network address on a
