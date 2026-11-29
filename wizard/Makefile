@@ -1,5 +1,5 @@
 .PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step \
-	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card measure-preview \
+	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes measure-preview \
 	offered-faces trials trials-preview trials-geometry trials-parts trials-serve
 
 UV ?= uv
@@ -122,6 +122,11 @@ look-pairing-send: build
 # docs/orchestration/printer/look/wizard-p3-after-send-quiet-last-print-whole/.
 look-print-card: build
 	$(PY) $(CURDIR)/tests_browser/look_print_card.py
+
+# Pictures of the screens the final review's fixes changed beside the mockup's nearest, at 320 and
+# 680 px, into docs/orchestration/printer/look/final-fixes/.
+look-final-fixes: build
+	$(PY) $(CURDIR)/tests_browser/look_final_fixes.py
 
 # Pictures of the Settings step and advanced mode beside the mockup's, in each state the mockup
 # shows, at 320, 480, 520 and 680 px, into docs/orchestration/phase-2/look/wizard-5a/.

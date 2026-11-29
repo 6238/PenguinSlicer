@@ -83,42 +83,77 @@ function printerPlace(r, before) {
   return before ?? null;
 }
 
+// The printer's own figures of the last report that carried the printer's word, and the moment
+// they are as of (the report's arrival, or its last news when it had gone quiet): what a delivery
+// job keeps as `figures`, for the first report after a restart of the front server, which carries
+// none of them until the daemon's next sync (docs/architecture.md, "The front server restarts":
+// "a print card keeps its last figures").
+// Only the figures: where the card stands on the track after a restart is `printerAt`'s, and the
+// printer's words of its stage are never shown again as if new.
+const FIGURES = ['percent', 'layer', 'total_layers', 'remaining_min'];
+function keptFigures(r, now, before) {
+  if (r.state !== 'running' || (r.stage !== 'printing' && r.stage !== 'waiting_for_person') || !printerSaid(r)) return before ?? null;
+  const values = {};
+  for (const f of FIGURES) if (r[f] !== undefined && r[f] !== null) values[f] = r[f];
+  return { values, at: r.stale === true && isNumber(r.stale_age_s) ? now - r.stale_age_s * 1000 : now };
+}
+// A running `printing` with none of the printer's word, after the printer has given some: the
+// first report after a restart of the front server, shown with the kept figures.
+const wantsKept = (r, figures) => figures && r.state === 'running' && r.stage === 'printing' && !printerSaid(r);
+
+// Whether a report shows the whole file uploaded to the printer (the daemon may then wait for a
+// fresh report of the printer before it asks to start): what a delivery job keeps as `uploaded`
+// until a fetch or an upload begins again.
+const WAITS = new Set(['waiting_for_printer', 'waiting_for_earlier_print']);
+function uploadedOf(r, before) {
+  if (r.stage === 'uploading') return isNumber(r.bytes_sent) && isNumber(r.bytes_total) && r.bytes_total > 0 && r.bytes_sent >= r.bytes_total;
+  if (r.stage === 'downloading') return false;
+  return Boolean(before);
+}
+
 // The share the card's big figure and bar show: of the file uploaded to the printer while it
 // uploads (the share sent, as `current.sent_percent` of the printer object reckons it; nothing has
-// reached the printer while the file is fetched), else the printer's own percent; null when
-// neither is known.
-function shareOf(r, kind) {
+// reached the printer while the file is fetched), the whole of it during a wait after the upload,
+// else the printer's own percent; null when neither is known.
+function shareOf(r, kind, uploaded = false) {
   if (r.stage === 'uploading' && isNumber(r.bytes_sent) && isNumber(r.bytes_total) && r.bytes_total > 0) {
     return Math.min(1, Math.max(0, r.bytes_sent / r.bytes_total));
   }
+  if (uploaded && r.state === 'running' && WAITS.has(r.stage)) return 1;
   if ((kind === 'printing' || kind === 'waiting' || kind === 'failed') && isNumber(r.percent)) return Math.min(1, Math.max(0, r.percent / 100));
   return null;
 }
 
 // printCard(job, {name, now, offsetMin}): what the print card shows, as plain data.
 export function printCard(job, { name, offsetMin } = {}) {
-  const r = job.report;
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   const printer = name || T.THE_PRINTER;
   const printerAt = job.printerAt ?? null;
+  const r = job.report;
+  // the figures: the report's, or after a restart of the front server the kept ones
+  const kept = wantsKept(r, job.figures) ? job.figures : null;
+  const f = kept ? { ...r, ...kept.values } : r;
   const kind = kindOf(r, printerAt);
   const { at, mark } = trackOf(r, printerAt);
   const head = {
     sending: T.CARD_HEAD.sending(printer), starting: T.CARD_HEAD.starting, heating: T.CARD_HEAD.heating,
     printing: T.CARD_HEAD.printing, waiting: T.CARD_HEAD.waiting(typeof r.waiting_label === 'string' ? r.waiting_label : null), failed: T.CARD_HEAD.failed,
   }[kind];
-  const share = shareOf(r, kind);
-  // the figures are as of the last fresh word: the report's arrival, or, gone quiet, its last news
-  const asOf = r.stale === true && isNumber(r.stale_age_s) ? job.arrivedAt - r.stale_age_s * 1000 : job.arrivedAt;
+  const afterUpload = job.uploaded === true && r.state === 'running' && WAITS.has(r.stage);
+  const share = shareOf(f, kind, afterUpload);
+  // the figures are as of the last fresh word: the report's arrival, or, gone quiet, its last news;
+  // kept figures, as of the report that brought them
+  const lastNews = r.stale === true && isNumber(r.stale_age_s) ? job.arrivedAt - r.stale_age_s * 1000 : job.arrivedAt;
+  const asOf = kept ? kept.at : lastNews;
   const cells = [];
-  const layer = isNumber(r.layer) && isNumber(r.total_layers) && r.total_layers > 0 ? T.LAYER_OF(r.layer, r.total_layers) : null;
+  const layer = isNumber(f.layer) && isNumber(f.total_layers) && f.total_layers > 0 ? T.LAYER_OF(f.layer, f.total_layers) : null;
   if (kind === 'failed') {
     if (layer) cells.push([layer, T.CARD_CELL.layerReached]);
     if (job.endedAt !== null) cells.push([time(job.endedAt), T.CARD_CELL.stoppedAt]);
   } else {
     if (layer) cells.push([layer, T.CARD_CELL.layer]);
-    if (isNumber(r.remaining_min) && r.remaining_min >= 0) {
-      cells.push([hoursMinutes(r.remaining_min), T.CARD_CELL.timeLeft], [time(asOf + r.remaining_min * 60_000), T.CARD_CELL.finish]);
+    if (isNumber(f.remaining_min) && f.remaining_min >= 0) {
+      cells.push([hoursMinutes(f.remaining_min), T.CARD_CELL.timeLeft], [time(asOf + f.remaining_min * 60_000), T.CARD_CELL.finish]);
     }
     if (job.sentAt !== null) cells.push([time(job.sentAt), T.CARD_CELL.sentAt]);
   }
@@ -129,6 +164,9 @@ export function printCard(job, { name, offsetMin } = {}) {
   if (stage && (kind === 'failed' || stage.toLowerCase() === head.toLowerCase())) stage = null;
   // (nor printer delivery's "Printing" while the card waits under Starting for the printer's word)
   if (kind === 'starting' && r.stage === 'printing') stage = null;
+  // a wait after the upload says first that the file is there, so the full bar never reads as a
+  // step back to the waits before the upload
+  if (afterUpload && stage) stage = `${T.FILE_ON_PRINTER} ${stage}`;
   const live = !FINAL.has(r.state);
   const beforeStart = r.state === 'queued' || (r.state === 'running' && BEFORE_START.has(r.stage));
   const cancelling = r.cancel_requested === true;
@@ -171,6 +209,7 @@ export function printCard(job, { name, offsetMin } = {}) {
       label: cancelling ? T.CANCELLING : T.CANCEL_SENDING,
     },
     stop: { offered: live && !beforeStart && r.stale === true, disabled: busy },
+    // "these figures are from then": the moment the figures shown are as of, kept ones' included
     stale: live && r.stale === true ? T.NO_NEWS_FROM(printer, time(asOf)) : null,
     waiting,
     failure,
@@ -208,6 +247,14 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   let mineAsked = null;
   let aside = null;        // Stop following refused for a delivery job not followed: {id, what, todo, limited, timer}
   let group = store.get().group;
+  let epoch = 0;           // counts the changes of the current group: an answer asked before one settles nothing
+  let started = false;     // the opening's coming back has decided what this page follows
+  let opened = false;      // GET /api/printer/mine has answered in the current group, since `started`
+  let settling = null;     // the GET /api/printer/mine in flight that settles `opened` and `awaiting`
+  const followedHere = new Set(); // the delivery jobs this page has followed, in the current group
+  const liveSlices = new Map();   // delivery job -> its slice job, as `live` of GET /api/printer/mine named them
+  let awaiting = null;     // a 202 of this page's whose delivery job it could not read, {slice},
+                           // until GET /api/printer/mine answers it
 
   const tell = () => { for (const listener of [...listeners]) listener(); };
   const printer = () => {
@@ -237,8 +284,16 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     if (left > 0) noteTimer = clock.after(left, () => { noteTimer = null; tell(); });
   }
   // An end of one of the user's delivery jobs, from any source: the latest is the one the note is about.
+  // A print that ended before the page saw the group with no printer paired belongs to an earlier
+  // pairing, and is never the note.
+  const unpairedAt = () => {
+    const s = store.get().printerStatus;
+    return s && isNumber(s.unpairedAt) ? s.unpairedAt : null;
+  };
   function ended(delivery, endedAt, done) {
     if (typeof delivery !== 'string' || !delivery || dismissed.has(delivery) || !isNumber(endedAt)) return;
+    const unpaired = unpairedAt();
+    if (unpaired !== null && endedAt <= unpaired) return;
     if (latest && latest.delivery === delivery) latest = { delivery, endedAt, done };
     else if (!latest || endedAt > latest.endedAt) latest = { delivery, endedAt, done };
     else return;
@@ -275,6 +330,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
 
   function track(delivery, { slice = null } = {}) {
     drop();
+    followedHere.add(delivery.id);
     job = {
       id: delivery.id,
       slice: typeof delivery.slice === 'string' ? delivery.slice : slice,
@@ -282,6 +338,8 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       endedAt: timeOf(delivery.ended_at),
       report: delivery.progress,
       printerAt: isDeliveryReport(delivery.progress) ? printerPlace(delivery.progress, null) : null,
+      figures: isDeliveryReport(delivery.progress) ? keptFigures(delivery.progress, clock.now(), null) : null,
+      uploaded: isDeliveryReport(delivery.progress) ? uploadedOf(delivery.progress, false) : false,
       arrivedAt: clock.now(),
       instances: instancesNow(),
       cancelGone: false,
@@ -320,6 +378,8 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     if (j !== job || !isReportOf(r, j.id)) return;
     j.report = r;
     j.printerAt = printerPlace(r, j.printerAt);
+    j.figures = keptFigures(r, clock.now(), j.figures);
+    j.uploaded = uploadedOf(r, j.uploaded);
     j.arrivedAt = clock.now();
     if (FINAL.has(r.state)) finish(j, { told: true });
     else tell();
@@ -500,8 +560,14 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   }
   function mine() {
     if (!mineAsked) {
+      const asked = epoch;
       mineAsked = statusKnown().then((status) => (status.offered === false ? null : api.get(MINE)))
-        .then((answer) => (answer && answer.ok && isObject(answer.body) ? answer.body : null));
+        .then((answer) => {
+          const body = answer && answer.ok && isObject(answer.body) ? answer.body : null;
+          // (another group's answer names none of the current group's delivery jobs)
+          if (body && asked === epoch && isDeliveryOf(body.live) && typeof body.live.slice === 'string') liveSlices.set(body.live.id, body.live.slice);
+          return body;
+        });
     }
     return mineAsked;
   }
@@ -537,7 +603,16 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
 
   async function start() {
     if (slicing.cameBack) await slicing.cameBack();
+    const asked = epoch;
     const body = await mine();
+    if (asked !== epoch) {
+      // the group changed meanwhile: its answer was another group's, and the new group's is asked
+      started = true;
+      noteOn = store.get().step;
+      settle();
+      tell();
+      return;
+    }
     if (body) {
       if (isObject(body.live)) openingLive = true;
       const last = body.last_print;
@@ -546,19 +621,82 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       }
     }
     noteOn = store.get().step;
+    // a refusal leaves unknown whether a print of this page's plate goes on unfollowed, until the
+    // status next names a print of the user's that the page cannot place (`unplaced`)
+    opened = body !== null;
+    started = true;
     tell();
+  }
+
+  // Asks GET /api/printer/mine for the current group, unless an ask of it is in flight (or
+  // `again`, for a 202 asked after that ask): its answer names the live delivery job's slice job,
+  // and only an answer lets a print this page does not follow be said to be another plate's
+  // (`opened`), and a 202's delivery job be found (`awaiting`). Asked after every change of group
+  // once the opening has run, after a 202 the page could not read, and after a refusal at the
+  // next status that names a print of the user's the page cannot place; an answer asked before a
+  // change of group, or for an earlier 202, settles nothing.
+  function settle({ again = false } = {}) {
+    if (settling && !again) return;
+    const asked = epoch;
+    const wait = awaiting;
+    mineAsked = null;
+    const p = mine();
+    settling = p;
+    p.then((body) => {
+      if (settling === p) settling = null;
+      if (asked !== epoch || !body) return;
+      if (started) opened = true;
+      if (wait && awaiting === wait) {
+        awaiting = null;
+        const live = body.live;
+        if (isObject(live) && live.slice === wait.slice) followDelivery(live, { slice: wait.slice });
+      }
+      tell();
+    });
+  }
+
+  // A print of the user's, named by the status, that the page cannot yet place: not followed here,
+  // while a 202 awaits, or after the opening while `opened` is false.
+  function unplaced() {
+    const p = printer();
+    const c = p && p.current;
+    if (!c || !c.sender || c.sender.you !== true || typeof c.delivery !== 'string' || !c.delivery) return false;
+    if (followedHere.has(c.delivery)) return false;
+    if (awaiting) return true;
+    return started && !opened;
+  }
+
+  // elsewhere(delivery): whether the user's own delivery job `delivery` (the status's
+  // `current.delivery`) is known to be another plate's. Never one this page follows or followed in
+  // the current group, nor while a 202 of this page's awaits its following; one GET
+  // /api/printer/mine named is another plate's when its slice job is not the plate's; any other is
+  // another plate's once GET /api/printer/mine has answered in the current group (the opening
+  // then followed any print of this page's plate), since it was sent from another tab or browser.
+  // Until it has, the status asks it again (`unplaced`, `settle`).
+  function elsewhere(delivery) {
+    if (typeof delivery !== 'string' || delivery === '' || followedHere.has(delivery) || awaiting) return false;
+    if (liveSlices.has(delivery)) return liveSlices.get(delivery) !== doneSlice();
+    return opened;
   }
 
   // ---- what changes around it
   store.subscribe((state, before) => {
     if (state.group !== group) {
       group = state.group;
+      epoch += 1;
       drop();
+      followedHere.clear();
+      liveSlices.clear();
+      awaiting = null;
       clearAside();
       latest = null;
       noteEnd();
       openingLive = false;
       mineAsked = null;
+      settling = null;
+      // the new group's GET /api/printer/mine is asked when its status, asked at once, names a
+      // print of the user's (`unplaced`)
+      opened = false;
       tell();
       return;
     }
@@ -566,8 +704,12 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     if (before && state.printerStatus !== before.printerStatus) {
       openingLive = false;
       const p = printer();
+      // unpaired: the last print goes with the pairing
+      if (p && p.state === 'no_printer' && latest) { latest = null; noteEnd(); }
       const last = p ? p.last_print : null;
       if (last && last.sender && last.sender.you === true) ended(last.delivery, timeOf(last.ended_at), last.ended === 'done');
+      // a refused GET /api/printer/mine is asked again while a print of the user's waits to be placed
+      if (unplaced()) settle();
       tell();
     }
   });
@@ -592,13 +734,11 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       panel.dropNotice(STILL_HERE_NOTICE);
       panel.dropNotice('print-not-followed');
       if (slicing.hold) slicing.hold(slice);
-      if (followDelivery(delivery, { slice })) return;
-      // a 202 whose delivery job the page cannot read: the live one of this slice job, if any
-      mineAsked = null;
-      mine().then((body) => {
-        const live = body && body.live;
-        if (isObject(live) && live.slice === slice) followDelivery(live, { slice });
-      });
+      if (followDelivery(delivery, { slice })) { awaiting = null; return; }
+      // a 202 whose delivery job the page cannot read: the live one of this slice job, if any;
+      // until GET /api/printer/mine answers, no print of the user's is said to be another plate's
+      awaiting = { slice };
+      settle({ again: true });
     },
     live() {
       return job && !FINAL.has(job.report.state) ? { label: buttonLabel(job.report, job.printerAt), slice: job.slice } : null;
@@ -613,6 +753,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     find,
     resume,
     start,
+    elsewhere,
     forget() { mineAsked = null; },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   };

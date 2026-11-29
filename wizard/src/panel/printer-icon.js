@@ -184,6 +184,7 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
     const status = store.get().printerStatus;
     const model = detailsOf(status ? status.printer : null, {
       now: clock.now(), answeredAt: status ? status.answeredAt : clock.now(), offsetMin,
+      unpairedAt: status && typeof status.unpairedAt === 'number' ? status.unpairedAt : null,
     });
     const head = el('div', 'pp-head');
     head.append(el('span', 'pp-title', model.title ?? ''));
