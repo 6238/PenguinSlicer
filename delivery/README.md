@@ -373,6 +373,25 @@ The daemon keeps the held sync on a thread of its own and goes on watching the p
 When the printer's state changes while a sync is held, the daemon posts a further sync
 with the change, without waiting for the held one.
 
+Taking a delivery job comes before printing. A delivery job can wait for a free printer
+while someone else's print runs, and waits for proof that its print began after it is
+started; in both the printer reads as printing, and the daemon still syncs each second, so
+a cancel still reaches it within a second.
+
+**Built,** on both halves, and tested on fake clocks with the relay that the front server
+is to run; not yet held through Cloudflare and Railway, since the front server does not run
+that relay yet. Each sync says whether the daemon wants it held, and only an idle
+daemon's is: a daemon as built, which never asks, is answered at once and keeps its
+5-second rhythm. Each answer says whether the relay holds idle syncs, and the daemon
+follows the rhythms above only with a relay that says so; with the older relay, kept for
+trying printer delivery on one machine, it keeps the rhythm as built
+([The rhythms as built](#the-rhythms-as-built)). It reads this from every answer, so a
+daemon whose relay is replaced by the older one goes back to the rhythm as built at its
+next sync. A held sync is answered at once when a
+print is sent to that printer, when its group unpairs it, and when the relay is asked to
+stop. The daemon gives a held sync 75 seconds to be answered, the relay's 55 and twenty
+more, before it counts it as failed.
+
 **Nothing is held during a print.** The relay refuses a send to a printer that is
 printing, whether PenguinSlicer sent the print or someone started it at the printer's own
 screen, so it has nothing to tell that daemon that cannot wait ten seconds.
@@ -398,11 +417,16 @@ server until each daemon syncs again. The printer-status icon then shows a grey 
 "…", and Send is off with one line saying that PenguinSlicer is waiting to hear from the
 printer. If two minutes pass with no sync, the daemon is offline.
 
-**After a restart of the front server** every held sync closes at the same moment. Each
-daemon waits a short random time before it syncs again, so that they do not all arrive
-together.
+**After a restart of the front server** every held sync closes at the same moment: the
+relay asked to stop answers each one at once, saying that it is stopping. Each daemon then
+waits a random time of up to 10 seconds before it syncs again, so that they do not all
+arrive together; during that wait it sends no sync at all, even for a change of the
+printer's state.
 
-**What it costs.** The front server spends one thread on every idle daemon. Set to 100
+**What it costs.** The front server spends one thread on every idle daemon, and never
+more than one: a daemon has one held sync at a time, and a new one ends the earlier at
+once, so a daemon that posts again after a proxy cut its connection still holds one
+thread. Set to 100
 threads, it has room for about fifty idle daemons beside the pages that follow a slice
 job or a print and users' short requests; the target for those pages is
 [the front server's guide](../front/README.md)'s to state.
@@ -421,13 +445,14 @@ and prints together; the figure and what a page beyond it is told are in
 
 ### The rhythms as built
 
-As built there is no held wait. The daemon syncs every 5 seconds when nothing changes, at
-most once a second while a delivery job's progress is moving, and at once when the
-printer changes state; the relay answers every sync immediately. A send therefore reaches
-the daemon within 5 seconds, and an idle daemon costs twelve requests a minute. A daemon
-counts as online within 2 minutes, as in phase 5, and a running delivery job's progress
-report is stale after 20 seconds without the daemon, which phase 5 changes to 40 because
-a printing daemon will sync every 10 seconds and not every 5.
+With the older relay, the one kept for trying printer delivery on one machine, there is no
+held wait. The daemon syncs every 5 seconds when nothing changes, at most once a second
+while a delivery job's progress is moving, and at once when the printer changes state;
+the relay answers every sync immediately. A send therefore reaches the daemon within 5
+seconds, and an idle daemon costs twelve requests a minute. A daemon counts as online
+within 2 minutes, as in phase 5, and a running delivery job's progress report is stale
+after 40 seconds without the daemon, as in phase 5. A daemon an administrator installed
+before phase 5 behaves this way with either relay.
 
 Built and kept by phase 5: when the relay does not answer, the daemon waits and tries
 again, the wait doubling from 5 seconds to a cap of 60 and each wait shortened by a
@@ -718,7 +743,7 @@ it.
 | What went away | Before the start gate | After the start |
 |---|---|---|
 | **The printer** (off, unplugged, off the network) | The delivery job waits, cancellable, showing that it is waiting for the printer; after 10 minutes it ends, never started | The progress report is marked stale at once when the printer is unreachable, or after 60 seconds of a silent printer. The delivery job goes on from the first status document that comes back. If the printer comes back idle, two minutes of that end the delivery job saying the print is no longer under way |
-| **The daemon** (crashed, computer asleep or off) | The delivery job is not started. It fails 3 minutes after the send if never collected, or 15 minutes after collection if the daemon never asked to start; a cancel wins | The print goes on. The progress report is stale after 20 seconds as built, 40 in phase 5, and the printer-status icon reads Offline after 2 minutes. A restarted daemon finds its start note, sees the print in the printer's status documents and follows it; it never starts it again |
+| **The daemon** (crashed, computer asleep or off) | The delivery job is not started. It fails 3 minutes after the send if never collected, or 15 minutes after collection if the daemon never asked to start; a cancel wins | The print goes on. The progress report is stale after 40 seconds, and the printer-status icon reads Offline after 2 minutes. A restarted daemon finds its start note, sees the print in the printer's status documents and follows it; it never starts it again |
 | **The link between them** | The same as the daemon going away: the daemon cannot start without the relay's yes | The same; whatever the daemon could not report it sends again until the relay has it |
 
 **The relay, as built, restarts.** Every delivery job is in the relay's memory and is
@@ -794,9 +819,11 @@ ending tells it from a fault at the printer. Whether the relay should report suc
 ending apart, so that the wizard never shows it as a failed print, is undecided
 ([What the wizard's guide asks of printer delivery](#what-the-wizards-guide-asks-of-printer-delivery)).
 
-Built: everything here except the check of the sender, with the stale limit of 20
-seconds. As built the relay knows no users, so it accepts Stop following from any page
-of its caller. Phase 5 adds the check and makes the stale limit 40 seconds.
+Built, with the stale limit of 40 seconds, and on the relay that the front server is to
+run, the check of the sender: any other user of the group is told, as for a print they
+never sent, that there is no such delivery job. The older relay, kept for trying printer
+delivery on one machine, knows no users, so it accepts Stop following from any page of
+its caller.
 
 ## What the relay keeps, and where
 
@@ -927,9 +954,10 @@ half minute is told, as for any wrong code, to try again in a moment.
 
 ### How long a printer has been silent
 
-To be built in phase 5. The printer details say of an offline printer "Not heard from
-for 7 minutes", and must still be able to say so after a restart of the front server,
-when the relay's memory is empty. The rule has three parts.
+Built in phase 5, on the relay that the front server is to run, and tested on fake
+clocks. The printer details say of an offline printer "Not heard from for 7 minutes", and
+must still be able to say so after a restart of the front server, when the relay's memory
+is empty. The rule has three parts.
 
 1. When a daemon goes offline (no sync for 2 minutes), the relay writes the time of that
    daemon's last sync to the paired-printer record: one write at that moment, not one a
@@ -941,9 +969,17 @@ when the relay's memory is empty. The rule has three parts.
    the front server restarted) is shown as silent "for at least" the time since the
    front server started, since nothing more exact is known.
 
+The time is written by the relay's own round, every five seconds, so it is written within
+five seconds of the two minutes. When the state bucket refuses the write, the printer
+still reads offline (the relay's memory knows the last sync), the failure goes to the log,
+and the next round writes it again; after a restart before it was written, the printer
+is shown as silent "for at least" the time since the restart.
+
 One thing about the rule is undecided: whether the relay clears the recorded time when
 the daemon syncs again, so that the record never holds the time of an outage that is
 over ([Clearing the recorded time of silence](#clearing-the-recorded-time-of-silence)).
+What is built meanwhile is that recommendation: the daemon's next sync clears it, and a
+clearing the bucket refuses is tried again at each following sync.
 
 ### The sliced file
 
@@ -964,15 +1000,23 @@ again. A sliced file is at most 50 MB: the slice service ends a slice whose file
 be larger and the front server refuses to store one, so the relay and the daemon never
 meet a larger file.
 
-As built the caller hands the relay either a file on disk, which the caller keeps until
-the delivery job no longer needs it (at most eighteen minutes: the 3 minutes to be
-collected and the 15 to the start gate), or a stream, which the relay copies once into a
-folder of its own and removes when the delivery job no longer needs it; a restarted
-relay empties that folder. A send is refused for a sliced file more than
-40 minutes old, a limit that phase 5 replaces with the rule above. The daemon fetches
-the file from an unguessable address, which is its whole authority for the fetch;
-whether phase 5 keeps that is undecided
+**Built,** on the relay that the front server is to run: the relay reads the sliced file
+through the front server each time the daemon fetches it, keeps no copy and writes no
+file of its own, and never asks at the fetch how long the file is kept, so a plate sliced
+just under two hours before its send is still fetched after the daemon waited for the
+printer. A fetch cut off part-way is fetched again from the start and the print goes on;
+a sliced file gone when the daemon fetches it ends the delivery job unstarted, saying the
+download failed. The daemon fetches the file from an unguessable address, which is its
+whole authority for the fetch; whether phase 5 keeps that is undecided, and what is built
+meanwhile is that recommendation
 ([How the daemon's fetch of the sliced file is authorised in phase 5](#how-the-daemons-fetch-of-the-sliced-file-is-authorised-in-phase-5)).
+
+The older relay, kept for trying printer delivery on one machine, works as before phase 5:
+its caller hands it either a file on disk, which the caller keeps until the delivery job
+no longer needs it (at most eighteen minutes: the 3 minutes to be collected and the 15 to
+the start gate), or a stream, which the relay copies once into a folder of its own and
+removes when the delivery job no longer needs it; a restarted relay empties that folder.
+It refuses a send of a sliced file more than 40 minutes old.
 
 Built and kept: the daemon checks the fetched file against the length and checksum sent
 with the delivery job, and fetches again from the start a file whose fetch was cut off or
@@ -1000,7 +1044,7 @@ printer is a considered guess until the session at the H2S.
 | Each second while taking a delivery job (phase 5; as built at most once a second while progress moves) | How stale the Send step is, and how long a cancel takes to reach the daemon | The progress report's contract: at least every second while the fraction moves | A fake-clock test |
 | Every 10 seconds while printing (phase 5; 5 seconds as built) | The age of percent and time left on screen; six requests a minute for each printing daemon | The design | A fake-clock test |
 | Online within 2 minutes (built) | When the icon says Offline and Send is disabled | Two missed rounds of an idle daemon | A fake-clock test |
-| Stale after 40 seconds (phase 5; 20 as built) | How long a daemon that died mid-print goes unnoticed | Four missed syncs | A fake-clock test |
+| Stale after more than 40 seconds (built, on both relays) | How long a daemon that died mid-print goes unnoticed | Four missed syncs | A fake-clock test |
 | A pairing code offered every 30 seconds (built) | How long after a code is typed the daemon has its token, and how soon after a restart of the front server a code can be typed | A proposal | A fake-clock test |
 | About fifty idle daemons (phase 5) | How many printers one front server serves | One thread for each held wait, of 100 | Not measured; the front server's memory with fifty held syncs is still to be measured |
 | A comment line on a quiet progress stream every 15 seconds (built) | Keeps a page's connection open through Cloudflare and Railway | Their limits on a request without data | A test |
@@ -1481,9 +1525,11 @@ put the network's events in order, and the check that no test waits on the wall 
 
 **Built, and replaced or extended in phase 5.** The lasting pairing code; a token that
 carries it; everything in the relay's memory; the relay's own copy of the sliced file;
-the 40-minute limit on a sliced file's age; the sync every 5 seconds; staleness at 20
-seconds; one secret key; limits counted for each pairing code; Stop following accepted
-from any page of the caller.
+the 40-minute limit on a sliced file's age; the sync every 5 seconds; one secret key;
+limits counted for each pairing code; Stop following accepted from any page of the
+caller. The older relay, kept for trying printer delivery on one machine, still works
+this way, but for staleness, which is now 40 seconds there too, and a daemon talking to
+it keeps the sync every 5 seconds.
 
 **Built in phase 5, not yet run by the front server.** The relay as the object the front
 server runs, with its records in the store the front server gives it
@@ -1495,22 +1541,26 @@ every fifteen minutes counted by both halves, the paired-printer record, a pairi
 daemon never collects its token undone after fifteen minutes, and the pair command that
 changes nothing on a paired daemon unless asked to start afresh; unpairing, refused while
 a print is followed, and the daemon refused after it, saying so on its screen and sending
-nothing more; a daemon off for any time reconnecting with its saved token. And the
+nothing more; a daemon off for any time reconnecting with its saved token; the held wait
+and the three rhythms, with the random wait after a deploy
+([The rhythms in phase 5](#the-rhythms-in-phase-5)); a print gone quiet after 40 seconds;
+and how long a printer has been silent, written once into its record when the daemon goes
+offline and cleared at its next sync
+([How long a printer has been silent](#how-long-a-printer-has-been-silent)). And the
 relay's half of: the delivery job's record with the start gate's answer in it, read back
-after a restart; the sliced file read through the front server at the daemon's fetch;
-Stop following accepted from the sender only; the sender, the plate's description, the end
-time and the failed layer; a page finding its user's delivery job; how long a printer has
-been silent, read from the record; a token signed with the previous secret key accepted;
-limits counted for each user and each daemon; progress streams closed when the relay is
-asked to stop; and its lines handed to the front server's log.
+after a restart; the sliced file read through the front server at the daemon's fetch,
+with no copy of the relay's own ([The sliced file](#the-sliced-file)); Stop following
+accepted from the sender only; the sender, the plate's description, the end time and the
+failed layer; a page finding its user's delivery job; a token signed with the previous
+secret key accepted; limits counted for each user and each daemon; progress streams
+closed when the relay is asked to stop; and its lines handed to the front server's log.
 
 **Not built, all phase 5.** Of the wizard, the Send step exists from phase 2 with the
 download as its one button; everything of the printer on it waits for this list.
 
-- The front server running the relay, which is the front server's own later piece.
-- The held wait and the three rhythms; the random wait after a restart; a print gone
-  quiet after 40 seconds rather than the 20 as built.
-- Writing the time a daemon went silent into its record, and clearing it.
+- The front server running the relay, which is the front server's own later piece. Until
+  it does, the held wait has never been held through Cloudflare and Railway, and nobody
+  has measured the front server's memory with fifty held syncs.
 - The replacement of the relay's secret key: a new token for a daemon whose token was
   signed with the previous key, and a line in the log at each use of it.
 - Refusing daemons older than a stated version.

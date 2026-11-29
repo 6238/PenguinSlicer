@@ -1221,14 +1221,14 @@ class TestStopFollowing:
     def test_a_job_whose_daemon_went_silent_can_be_given_up(self, shop):
         job_id = shop.through_to_printing()
         shop.sync(shop.printing(job_id, percent=20))
-        shop.clock.advance(dl.STALE_AFTER_SECONDS)
+        shop.clock.advance(dl.STALE_AFTER_SECONDS + 1)
         assert self.stop(shop, job_id).get_json()['outcome'] == 'stopped'
 
     def test_a_starting_job_that_went_stale_can_be_given_up(self, shop):
         job_id = shop.send()
         shop.sync(IDLE)
         shop.start(job_id)
-        shop.clock.advance(dl.STALE_AFTER_SECONDS)
+        shop.clock.advance(dl.STALE_AFTER_SECONDS + 1)
         assert self.stop(shop, job_id).get_json()['outcome'] == 'stopped'
         assert shop.client.get('/printer/status').get_json()['job'] is None
 
@@ -1246,7 +1246,7 @@ class TestStopFollowing:
     def test_before_the_gate_it_says_to_cancel_instead(self, shop):
         job_id = shop.send()
         shop.sync(IDLE)
-        shop.clock.advance(dl.STALE_AFTER_SECONDS)
+        shop.clock.advance(dl.STALE_AFTER_SECONDS + 1)
         resp = self.stop(shop, job_id)
         assert resp.status_code == 409
         report = resp.get_json()['error_report']
@@ -1264,7 +1264,7 @@ class TestStopFollowing:
 
     def test_without_a_session_it_is_refused_before_anything_changes(self, shop):
         job_id = shop.through_to_printing()
-        shop.clock.advance(dl.STALE_AFTER_SECONDS)
+        shop.clock.advance(dl.STALE_AFTER_SECONDS + 1)
         shop.caller.team = None
         resp = self.stop(shop, job_id)
         assert resp.status_code == 401
@@ -1273,7 +1273,7 @@ class TestStopFollowing:
 
     def test_it_is_logged(self, shop):
         job_id = shop.through_to_printing()
-        shop.clock.advance(dl.STALE_AFTER_SECONDS)
+        shop.clock.advance(dl.STALE_AFTER_SECONDS + 1)
         self.stop(shop, job_id)
         assert any('request=stop_following' in line and 'status=stopped' in line
                    for line in shop.caller.logged)

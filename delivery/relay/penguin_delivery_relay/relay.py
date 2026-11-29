@@ -629,26 +629,44 @@ class PrinterRelay:
                 record.last_result = None
                 record.last_result_at = None
             self._follow_prints(code, status, progress, now)
-            job = record.job
-            if job is None or not job.get('published', True):
+            return self._offer_job(record, now)
+
+    def hand_out(self, code):
+        """The job a sync answers with, as `store_status` would hand it out, without
+        storing a snapshot: what a held sync answers with when its wait ends (the daemon
+        may have posted a newer snapshot meanwhile, which must not be overwritten)."""
+        code = self._key(code)
+        if code is None:
+            return None
+        with self._lock:
+            record = self._get(code)
+            if record is None:
                 return None
-            if job['state'] == 'pending':
-                job['state'] = 'handed_out'
-                job['handed_out_at'] = now
-                delivery = self._deliveries.get(job['id'])
-                if delivery is not None:
-                    delivery.handed_out(now)
-                    self._note(delivery)
-            offered = dict(job)
-            # What a restarted daemon needs to rebuild its hold on the printer: the gate's
-            # age for this job, and the printer's last start granted to an earlier one.
-            if job.get('start_granted_at') is not None:
-                offered['start_granted_age_s'] = int(now - job['start_granted_at'])
-            last = record.last_grant
-            if last is not None and last['id'] != job['id']:
-                offered['previous_start'] = {'id': last['id'], 'filename': last['filename'],
-                                             'age_s': int(now - last['at'])}
-            return offered
+            return self._offer_job(record, self._clock())
+
+    def _offer_job(self, record, now):
+        """Hand out the record's published job (a pending one becomes handed_out), with
+        what a restarted daemon needs; None when there is none. Caller holds the lock."""
+        job = record.job
+        if job is None or not job.get('published', True):
+            return None
+        if job['state'] == 'pending':
+            job['state'] = 'handed_out'
+            job['handed_out_at'] = now
+            delivery = self._deliveries.get(job['id'])
+            if delivery is not None:
+                delivery.handed_out(now)
+                self._note(delivery)
+        offered = dict(job)
+        # What a restarted daemon needs to rebuild its hold on the printer: the gate's
+        # age for this job, and the printer's last start granted to an earlier one.
+        if job.get('start_granted_at') is not None:
+            offered['start_granted_age_s'] = int(now - job['start_granted_at'])
+        last = record.last_grant
+        if last is not None and last['id'] != job['id']:
+            offered['previous_start'] = {'id': last['id'], 'filename': last['filename'],
+                                         'age_s': int(now - last['at'])}
+        return offered
 
     def _follow_prints(self, code, status, progress, now):
         """Every live delivery job of this printer hears the sync. Caller holds the lock."""

@@ -96,7 +96,8 @@ class RelaySettings:
     other field (`dev`: the daemon's requests are accepted over plain HTTP)."""
 
     dev: bool = False
-    #: The held wait (built by phase 5's item 7; until then a sync is answered at once).
+    #: The held wait: the longest the relay holds an idle daemon's sync that asks to be held
+    #: (daemon_app.py, README-details.md "How often a daemon talks to the relay").
     held_wait_s: float = 55.0
     #: The rate limits, each a count per minute (README-details.md, "Limits on the rate of
     #: requests").

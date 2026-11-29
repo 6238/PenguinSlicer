@@ -71,8 +71,10 @@ STAGE_SPAN = {
     'waiting_for_person': (0.10, 1.0),
 }
 
-#: No word from the daemon for this long, and a running report is marked stale.
-STALE_AFTER_SECONDS = 20
+#: No word from the daemon for longer than this, and a running report is marked stale:
+#: four missed syncs at the ten seconds a printing daemon syncs (README-details.md, "How
+#: often a daemon talks to the relay").
+STALE_AFTER_SECONDS = 40
 #: The printer's own report unchanged for this long during a print, and it is marked stale.
 PRINTER_QUIET_SECONDS = 60
 #: A print the printer's own reports stop showing as under way (another file, no file, or
@@ -390,7 +392,7 @@ class Delivery:
         age is the printer's, measured by the daemon from the last document it received,
         plus the time since the daemon last spoke."""
         silent = now - self.last_word_at
-        if self.state == RUNNING and silent >= STALE_AFTER_SECONDS:
+        if self.state == RUNNING and silent > STALE_AFTER_SECONDS:
             return silent
         if self.stage in STARTING or self.stage in FOLLOWING:
             quiet = self.printer_quiet_s or 0

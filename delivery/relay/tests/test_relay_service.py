@@ -288,7 +288,8 @@ def test_a_send_goes_to_the_daemon_the_record_names_and_no_other(bench):
     assert bench.sync(token=other_token).status_code == 200
     bench.paired()
     job = bench.send()
-    assert bench.sync(token=other_token).get_json() == {'job': None}
+    assert bench.sync(token=other_token).get_json() == {'job': None, 'holds': True,
+                                                        'stopping': False}
     assert bench.sync().get_json()['job']['id'] == job
 
 
@@ -1148,7 +1149,7 @@ def test_a_closed_subscription_hears_nothing(bench):
 def test_a_stale_age_alone_is_no_new_report(bench):
     bench.paired()
     job = bench.printing()
-    bench.clock.advance(30)
+    bench.clock.advance(45)                       # past the 40 s of a fresh report
     heard = []
     subscription = bench.relay.subscribe(ALEX, job, heard.append)
     bench.relay.tick()
@@ -1311,7 +1312,7 @@ def test_a_listener_is_told_none_once_when_the_delivery_jobs_record_has_gone(ben
     assert heard == [None] and subscription.closed
     assert bench.log.events('record_gone')
     # The daemon's repeat is handed nothing, and the printer takes a new send.
-    assert bench.sync().get_json() == {'job': None}
+    assert bench.sync().get_json() == {'job': None, 'holds': True, 'stopping': False}
     bench.relay.tick()
     assert heard == [None]
     with pytest.raises(UnknownDelivery):
@@ -1329,7 +1330,7 @@ def test_an_ack_whose_write_finds_the_record_gone_is_not_answered_written(bench)
     assert answer.status_code == 503 and answer.get_json() == {'error': 'store unavailable'}
     # Its repeat names a delivery job the relay no longer knows.
     assert bench.ack(job).status_code == 404
-    assert bench.sync().get_json() == {'job': None}
+    assert bench.sync().get_json() == {'job': None, 'holds': True, 'stopping': False}
 
 
 def test_a_stop_following_whose_write_finds_the_record_gone_is_no_final_report(bench):
@@ -1344,7 +1345,7 @@ def test_a_stop_following_whose_write_finds_the_record_gone_is_no_final_report(b
     # The page's repeat names a delivery job the relay no longer knows.
     with pytest.raises(UnknownDelivery):
         bench.relay.stop_following(ALEX, job)
-    assert bench.sync().get_json() == {'job': None}
+    assert bench.sync().get_json() == {'job': None, 'holds': True, 'stopping': False}
     assert bench.send() != job
 
 

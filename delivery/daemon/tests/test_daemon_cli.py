@@ -420,6 +420,13 @@ class RunTestCase(unittest.TestCase):
 
 
 class TestRun(RunTestCase):
+    def test_run_holds_an_idle_sync_on_a_thread_of_its_own(self):
+        """Phase 5's rhythms: `run` gives its loop the held sync's runner, so an idle daemon
+        talking to a relay that holds makes about one request a minute."""
+        self.write_config()
+        self.run_run()
+        self.assertIsInstance(self.loops[-1].held_executor, rl.HeldThread)
+
     def test_ctrl_c_shuts_the_executor_down_and_exits_zero(self):
         self.write_config()
         self.assertEqual(self.run_run(), 0)

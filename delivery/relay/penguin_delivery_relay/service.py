@@ -290,6 +290,9 @@ class Relay:
         self._subscriptions = {}        # delivery id -> [Subscription]
         self._acks_unwritten = set()    # delivery ids whose ack was answered 503
         self._counting = threading.local()   # the limit hits of the call on this thread
+        #: daemon id -> the events of its held syncs: set to end each wait at once (a
+        #: delivery job published for it, its group unpaired, the relay stopping).
+        self._holds = {}
         self._started_at = None
         self._stopping = threading.Event()
         self._stopped = False
@@ -341,13 +344,17 @@ class Relay:
     STOP_CEILING_S = 10.0
 
     def stop(self):
-        """Every listener told `None`, the thread ended; from then on no sync is held."""
+        """Every held sync answered at once, every listener told `None`, the thread ended;
+        from then on no sync is held."""
         with self._lock:
             self._stopped = True
             thread = self._thread
             subscriptions = [s for subs in self._subscriptions.values() for s in subs]
             self._subscriptions = {}
+            holds = [event for events in self._holds.values() for event in events]
         self._stopping.set()
+        for event in holds:
+            event.set()
         self.clock.wake()
         for subscription in subscriptions:
             subscription._give(None)
@@ -404,6 +411,7 @@ class Relay:
                     group.deliveries.discard(delivery.id)
             self.log('record_removed', group=delivery.group, delivery=delivery.id,
                      why='a day after its delivery job ended')
+        self._note_silences(groups, now)
         for group_id, group in groups:
             paired = group.paired
             if (paired is not None and paired.get('token_collected_at') is None
@@ -417,6 +425,124 @@ class Relay:
                 self.log('pairing_undone', group=group_id, daemon=paired['daemon'],
                          why='the daemon did not collect its token within '
                              f'{int(self.settings.token_collection_s // 60)} minutes')
+
+    # -- how long a printer has been silent ------------------------------------------------
+
+    def _note_silences(self, groups, now):
+        """Each daemon this process has heard sync, gone offline since (no sync within
+        `online_s`), has the time of its last sync written to its group's paired-printer
+        record, once: a record that holds that time already is left alone, and a store that
+        refuses the write is written in the log and tried again at the next round. A daemon
+        not heard since the start has no time to write; the printer object then counts its
+        silence "at least" from the start."""
+        for group_id, group in groups:
+            with self._lock:
+                paired = group.paired
+                daemon = paired.get('daemon') if paired is not None else None
+                heard = self._heard.get(daemon) if daemon is not None else None
+                last_sync = heard.last_sync if heard is not None else None
+            if (last_sync is None or paired.get('token_collected_at') is None
+                    or now - last_sync <= self.settings.online_s):
+                continue
+            stamp = rec.stamp(last_sync)
+            if paired.get('silent_since') == stamp:
+                continue
+
+            # The change made on the last attempt, empty when the record needed none (re-paired
+            # with another daemon, or the time already written by another process). The
+            # update returns only after writing a change, so a change left here was written.
+            made = []
+
+            def change(record, daemon=daemon, stamp=stamp, made=made):
+                made.clear()
+                if record.get('daemon') != daemon or record.get('silent_since') == stamp:
+                    return None
+                record['silent_since'] = stamp
+                made.append(record)
+                return record
+
+            try:
+                self._update_paired(group_id, change)
+            except _Abort:
+                continue                          # unpaired meanwhile
+            except StoreUnavailable as error:
+                self.log('record_write_failed', group=group_id, daemon=daemon,
+                         what='silent_since', error=str(error))
+                continue
+            if made:                              # this process wrote the time
+                self.log('daemon_offline', group=group_id, daemon=daemon,
+                         silent_since=stamp)
+
+    def clear_silence(self, daemon, group_id):
+        """The daemon has synced again: a time of silence in its group's paired-printer
+        record is cleared to null. A store that refuses it is written in the log, and the
+        next sync tries again (the record in memory still holds the time)."""
+        group = self._group(group_id)
+        with self._lock:
+            paired = group.paired
+            if (paired is None or paired.get('daemon') != daemon
+                    or paired.get('silent_since') is None):
+                return
+
+        def change(record):
+            if record.get('daemon') != daemon or record.get('silent_since') is None:
+                return None
+            record['silent_since'] = None
+            return record
+
+        try:
+            self._update_paired(group_id, change)
+        except _Abort:
+            return
+        except StoreUnavailable as error:
+            self.log('record_write_failed', group=group_id, daemon=daemon,
+                     what='silent_since', error=str(error))
+
+    # -- the held wait ---------------------------------------------------------------------
+
+    def hold_begin(self, daemon):
+        """An event for one held sync of this daemon, or None when the relay has stopped
+        (from then on no sync is held). A daemon has one held sync at a time: a new one
+        ends the earlier, so that a daemon re-posting after a proxy cut its connection, or
+        a token used twice, holds one request thread and not one per sync."""
+        with self._lock:
+            if self._stopped:
+                return None
+            earlier = list(self._holds.get(daemon, ()))
+            event = threading.Event()
+            self._holds[daemon] = {event}
+        for old in earlier:
+            old.set()
+        if earlier:
+            self.clock.wake()
+        return event
+
+    def hold_end(self, daemon, event):
+        with self._lock:
+            events = self._holds.get(daemon)
+            if events is not None:
+                events.discard(event)
+                if not events:
+                    del self._holds[daemon]
+
+    def _wake_holds(self, daemon):
+        """End every held sync of this daemon at once: there is something to tell it."""
+        with self._lock:
+            events = list(self._holds.get(daemon, ()))
+        for event in events:
+            event.set()
+        if events:
+            self.clock.wake()
+
+    def may_hold(self, daemon, snapshot, progress, job):
+        """Is this sync one to hold? Only an idle daemon's: no job to hand it, no delivery
+        job of its own that has not ended, no progress of one, and a printer that is not
+        printing (nothing is held during a print, whoever started it)."""
+        if job is not None or progress is not None or self._stopped:
+            return False
+        if (snapshot or {}).get('state') in ('running', 'paused'):
+            return False
+        return not self.live_of_daemon(daemon)
 
     # -- the store -----------------------------------------------------------------------
 
@@ -1120,6 +1246,8 @@ class Relay:
             return self._refused('unpair', asker, 409, report, delivery=live.id)
         if paired is not None:
             self._remove_paired(asker.group, paired)
+            # A held sync of the daemon is answered now; its next one is refused unpaired.
+            self._wake_holds(paired['daemon'])
             self.log('unpair', status=200, group=asker.group, user_key=asker.user_key,
                      daemon=paired['daemon'])
         else:
@@ -1180,6 +1308,7 @@ class Relay:
             self._deliveries[delivery_id] = delivery
             group.deliveries.add(delivery_id)
         self.engine.publish_job(daemon, delivery_id)
+        self._wake_holds(daemon)            # a held sync of that daemon is answered now
         self._settle([delivery_id])
         self.log('send', status=202, group=asker.group, user_key=asker.user_key,
                  delivery=delivery_id, daemon=daemon, slice=sliced_file.slice,

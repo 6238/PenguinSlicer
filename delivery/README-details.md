@@ -55,6 +55,13 @@ keeps a daemon id for good, offers the printer's name with a pairing code used o
 renewed every fifteen minutes, kept in its own file until the token is collected, says
 on its screen when it has been unpaired, and reconnects after any time off with its saved
 token ([Pairing, sending and unpairing in phase 5](#pairing-sending-and-unpairing-in-phase-5)).
+Since items 7 to 10, the contract's `Relay` holds an idle daemon's sync for up to 55 s and
+answers it the moment a delivery job arrives; the daemon, with a relay that holds, syncs
+each second while it takes a delivery job, every 10 s while the printer prints, keeps one
+held sync out while it is idle, and waits up to 10 s at random after a deploy; a print
+goes stale past 40 s; and the time a daemon went silent is written once to the
+paired-printer record and cleared at its next sync
+([The rhythms, the sliced file and the printer's status in phase 5](#the-rhythms-the-sliced-file-and-the-printers-status-in-phase-5)).
 
 **Not done:**
 
@@ -205,17 +212,19 @@ the two meet when both are done.
 6. **Built:** a daemon that was off reconnecting with no pairing again; its text is in the
    body, under [A daemon that was off](#a-daemon-that-was-off)
    ([the guide](README.md#a-daemon-that-was-switched-off)).
-7. The held wait and the rhythms; the printer not yet heard from; the random wait after a
-   restart: [How often a daemon talks to the relay](#how-often-a-daemon-talks-to-the-relay)
+7. **Built:** the held wait and the rhythms; the printer not yet heard from; the random
+   wait after a restart, on both halves; its text is in the body, under
+   [How often a daemon talks to the relay](#how-often-a-daemon-talks-to-the-relay)
    ([the guide](README.md#the-rhythms-in-phase-5)).
-8. The sliced file read from the store:
+8. **Built:** the sliced file read from the store; its text is in the body, under
    [The sliced file](#the-sliced-file) ([the guide](README.md#the-sliced-file)).
-9. Stop following from the sender only, and what the printer's status and the user's own
-   work carry: [What the wizard needs](#what-the-wizard-needs)
+9. **Built:** Stop following from the sender only, and what the printer's status and the
+   user's own work carry; its text is in the body, under
+   [What the wizard needs](#what-the-wizard-needs)
    ([the guide](README.md#stop-following);
    [`GET /api/printer`](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status),
    [`GET /api/printer/mine`](../contracts/wizard-front-server.md#get-apiprintermine)).
-10. How long a printer has been silent:
+10. **Built:** how long a printer has been silent; its text is in the body, under
     [How long a printer has been silent](#how-long-a-printer-has-been-silent)
     ([the guide](README.md#how-long-a-printer-has-been-silent)).
 11. Two secret keys: [Replacing the relay's secret key](#replacing-the-relays-secret-key)
@@ -260,158 +269,6 @@ needs nothing of the front server.
 **Built meanwhile:** [Capacity](README.md#capacity): 100 threads and the figure of about
 fifty idle daemons, unmeasured; the front server's memory with fifty held syncs is measured
 on the hosted front server before the figure is relied on.
-
-#### How often a daemon talks to the relay
-
-Implements [The rhythms in phase 5](README.md#the-rhythms-in-phase-5). The daemon opens no
-port; everything passes through the sync, which carries the printer's
-latest status and the progress of the delivery job the daemon holds, and whose answer
-carries a delivery job to fetch, a cancel, or nothing. How often the daemon syncs depends
-on what the printer is doing:
-
-| The printer is | The daemon syncs | What that gives |
-|---|---|---|
-| Idle | Once for each held wait, and again at once when it is answered | A send reaches the daemon immediately; the idle printer's information is at most about a minute old; about one request a minute |
-| Taking a delivery job (fetching the file, uploading it to the printer, starting it) | Each second | The Send step moves smoothly, and a cancel reaches the daemon within a second |
-| Printing, whoever started the print | Every 10 seconds | The percentage and time left are at most 10 seconds old; six requests a minute |
-| Changing state (idle, printing, paused, failed, finished, offline) | At once, whatever else is going on | The printer-status icon never waits to show a change |
-
-**The held wait.** While the printer is idle and the daemon has no delivery job, the relay
-answers a sync the moment a delivery job arrives for that daemon, and otherwise after 55
-seconds, inside the 125 seconds Cloudflare and the five minutes Railway allow a request
-without data. The daemon keeps the held sync on a thread of its own and goes on watching
-the printer; when the printer's state changes during a held sync it posts a further sync
-with the change, without waiting for the held one.
-
-**Nothing is held during a print.** The relay refuses a send to a printer that is
-printing, whether PenguinSlicer sent the print or someone started it at the printer's
-screen, so it has nothing to tell that daemon that cannot wait ten seconds.
-
-**What the relay concludes from silence.** A daemon is online if its last sync was within
-2 minutes; past that the printer-status icon shows Offline and Send is disabled (a
-healthy idle daemon is never silent for much more than a minute, so two minutes is two
-missed rounds). A
-running delivery job's report is fresh if the daemon's last sync was within 40 seconds;
-past that it is marked stale, and that is how long a daemon that died during a print goes
-unnoticed (four missed syncs at ten seconds); `current.stale` and `current.stale_age_s` of
-`GET /api/printer`, and `stale` and `stale_age_s` of the progress report, say so. Silence
-never ends a delivery job. A stale delivery job past the start gate may be given up by its
-sender ([Stop following](README.md#stop-following)), which lets the relay accept the next
-send once the daemon is back and the printer is free.
-
-**A printer not yet heard from.** A paired daemon from which the relay has had no sync
-since pairing, or since the front server started, is neither online nor offline: the
-printer's `state` is `not_heard_from` (the wizard's grey dot and "…"), and a send is
-refused saying that PenguinSlicer is waiting to hear from the printer. Two minutes with no
-sync make it `offline`.
-
-**After a restart of the front server** every held sync closes at the same moment, and each daemon
-waits a short random time before it syncs again, so they do not all arrive together
-(*proposed*: up to 10 s, `RESTART_JITTER_SECONDS`, from the injected random source).
-
-*Replaces in the code as built:* the daemon syncs every 5 s when nothing changes
-(`SYNC_INTERVAL`) and at most once a second when a delivery job's progress changes
-(`PROGRESS_SYNC_SECONDS`); the relay answers every sync at once; a running delivery job's
-report is stale after 20 s (`STALE_AFTER_SECONDS` in `deliveries.py`). The relay gains the
-held wait. The daemon gains the thread that holds a sync, the 10-second rhythm during a
-print, the sync each second while it takes a delivery job (in place of the built
-once-a-second-while-progress-moves rule), and the random wait before it syncs again after
-losing the relay; the stale limit becomes 40 seconds. Already built and
-kept: a sync at once when the snapshot's `state` changes (`_sync` in `run_loop.py`); the
-answer carrying the job, its `cancel` and `start_granted`; online within 2 minutes
-(`STATUS_ONLINE_SECONDS`, `DAEMON_ONLINE_SECONDS`); the refusal of a send to a busy or
-paused printer (`delivery.printer_busy`, `delivery.printer_paused`); stop-following
-(`POST /printer/jobs/<id>/stop-following`), which frees the job slot; and, after a
-failure, a wait that doubles from 5 s (`BACKOFF_START`) to 60 s (`BACKOFF_CAP`), shortened
-by up to a quarter (`JITTER`).
-
-*Tests (all on fake clocks):* an idle daemon's sync is held and answered at 55 s with no
-job, and the daemon syncs again at once; a send during a held sync answers it at once
-with the job; a printer state change during a held sync posts a second sync without
-waiting; while taking a delivery job the daemon syncs each second, and a cancel reaches
-it within one; while printing it syncs every 10 s; no sync is held while the printer is
-printing; a daemon silent 40 s during a print leaves the report fresh and one silent 41 s
-makes it stale, and one silent 2 minutes reads `offline`; a daemon paired and not yet
-heard from reads `not_heard_from` and its send is refused, and after 2 minutes reads
-`offline`; many daemons whose held syncs close together (with a fixed random source) do
-not all sync again in the same moment; an idle daemon makes about one request a minute
-over an hour of fake time.
-
-#### The sliced file
-
-Implements [The sliced file](README.md#the-sliced-file) and
-[the sliced file's contract](../contracts/sliced-file.md). The state bucket's copy of a
-sliced file is the only one ([the front server](../front/README.md#how-long-a-sliced-file-lives)
-owns where it is stored and when it is deleted). On a send the relay records in the
-delivery job's record which sliced file the delivery job uses (the slice job's id); it
-reads the sliced file from the store when the daemon fetches it and passes it on, and
-keeps no copy of its own, so a printer only ever receives a file the slice service made.
-A sliced file is kept until two hours after its slice ended or two hours after its last
-print ended, whichever is later; its last print ended when the latest delivery job that
-used it ended ([the front server](../front/README-details.md#two-hours-the-sweep-and-the-backstop)).
-Printer delivery's part of that rule is to tell the front server, for a slice job, whether
-a delivery job that uses it has not ended (the front server then gives `expires_at`
-`null`) and when the last one ended: `slice_use(group, slice)`, with the group the sliced
-file was submitted under, which is always the delivery jobs' group since the front server
-refuses a send of another group's sliced file, of
-[the relay and its caller](../contracts/relay-caller.md#what-the-front-server-asks-of-the-relay-for-itself). A sliced file may therefore be sent while it is kept,
-so Send works again for the same sliced plate after a print of any length. A send stores
-the sliced file afresh, which restarts the count of the three-day backstop rule at
-Cloudflare R2, so the backstop runs from the last send. A send whose sliced file has gone
-is answered `410` `front.sliced_file_expired`, that the sliced file has expired and the
-plate must be sliced again, with slicing again as the one action. A sliced file is at most
-50 MB: the slice service ends a slice whose file would be larger and the front server
-refuses to store one (`front.sliced_file_too_large`), so the relay and the daemon never
-meet a larger file. The daemon checks the fetched file against the length and SHA-256 sent
-with the delivery job and fetches again a sliced file whose fetch was cut off, up to three
-attempts, as built. It uploads the file under its own name with the delivery job's id
-added; the sliced file's contract guarantees that its name never already ends in such a
-suffix ([Name](../contracts/sliced-file.md#name)).
-
-**Built meanwhile:** [How the daemon's fetch of the sliced file is authorised in phase 5](README.md#how-the-daemons-fetch-of-the-sliced-file-is-authorised-in-phase-5):
-the guide's recommendation, the unguessable address and the count for each network address,
-as built. The address's unguessable part is the delivery job's record's `download`, so that
-it survives a restart, and the fetch reads the sliced file through the caller's
-`sliced_files.open(sender's user key, slice)`, passing its pieces on without holding the
-file whole; `SlicedFileGone` at the fetch is `404`, and fails the delivery job unstarted.
-**Built meanwhile:** [Printed files left on the printer](README.md#printed-files-left-on-the-printer):
-the guide's recommendation is to decide the removal after the session at the H2S, so phase 5
-removes no printed file. What it builds now is the one part the guide asks for whatever is
-chosen: a failed upload's sentence (`delivery.upload_failed`) adds that the printer's storage
-may be full.
-
-*Replaces in the code as built:* `find_sliced_file` answers a `CallerFile` with a `path`
-or a `stream`; a stream is copied once into the relay's spool directory
-(`SlicedFileStore` in `sliced_files.py`), and the daemon fetches the file from
-`GET /printer/download/<token>`, with the token in the path as its whole authority
-(30 a minute per address, `DOWNLOAD_LIMIT`). The token in the path and the count per
-address are kept, the token now read from the delivery job's record. The spool directory and
-its sweep go. The age
-limit is `SLICE_MAX_AGE_SECONDS` in `routes.py`, 40 minutes, which gives way to the
-front server's rule for how long a sliced file is kept. A
-fetch cut off mid-way already raises in `RelayClient.download` ("the download failed
-after N bytes"), leaves no partial file, and is tried again from the start by `_download`
-in `run_loop.py`, up to three attempts (`DOWNLOAD_ATTEMPTS`) with backoff.
-
-*Error report:* a send of a sliced file no longer kept, or gone from the state bucket, is
-the front server's `410` `front.sliced_file_expired`; `delivery.sliced_file_too_old` and
-its forty-minute rule go. A sliced file that the store no longer holds when the daemon
-fetches it fails the delivery job, unstarted, with `delivery.download_failed`, as built, and
-the store's answer in `detail` (the same end as the race of a sweep with a send,
-[the relay and its caller](../contracts/relay-caller.md#the-calls-for-a-pages-requests)); a fetch that fails three times is
-`delivery.download_failed`, and three that arrive damaged `delivery.download_corrupt`, as
-built.
-
-*Tests:* through the front server on a fake clock: a send of a never-printed sliced file
-at 1 h 59 min after its slice is accepted and one at 2 h 1 min refused with
-`front.sliced_file_expired`; a send of a sliced file one hour after the end of a
-five-hour print of it is accepted, and one at 2 h 1 min after that print ended refused;
-`expires_at` is `null` while a delivery job that uses the sliced file has not ended; a
-send stores the sliced file afresh; the daemon's fetch reads the store and the relay
-writes no file of its own; a fetch cut off mid-way through the front server is fetched
-again and the delivery job goes on; a sliced file gone from the store at the fetch fails
-the delivery job unstarted with its report; a sliced file a running delivery job uses is
-still there when the daemon fetches it, past two hours after its slice.
 
 #### Replacing the relay's secret key
 
@@ -792,136 +649,6 @@ drops the oldest and the next request begins with `reports_dropped`; a `429` wai
 and none in flight twice; a held sync does not delay a report. Both halves read the fixture
 files.
 
-#### What the wizard needs
-
-Implements the four needs under
-[In phase 5: records in a store the front server supplies](README.md#in-phase-5-records-in-a-store-the-front-server-supplies),
-[Stop following](README.md#stop-following),
-[`GET /api/printer`](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status),
-[`POST /api/printer/deliveries/<delivery>/stop-following`](../contracts/wizard-front-server.md#post-apiprinterdeliveriesdeliverystop-following--stop-following)
-and [`GET /api/printer/mine`](../contracts/wizard-front-server.md#get-apiprintermine).
-
-**The printer's status.** `printer(asker)` answers `{"printer": <the printer object>}`,
-whose fields, their presence and the order of the rules that decide `state` are
-[the contract's](../contracts/wizard-front-server.md#the-printer-object), with an example
-file for each kind of answer. What the relay reads each from:
-
-- `state`, rules 1 to 4, from the paired-printer record (`code_hash`, `token_collected_at`),
-  the relay's memory of the daemon's last sync and `started_at`; rule 5, from the group's
-  delivery job that has not ended, by its stage, the contract's table following the
-  wizard's track ([After Send](../wizard/README.md#after-send)); rules 6 to 10, from the
-  daemon's last snapshot: `unreachable` is `unreachable`; `unrecognised`, or a main state
-  this relay does not know, is `not_understood`; `running` and `paused` are a print going on
-  (`paused` is `waiting_for_person`, `running` is `heating` under `heating_bed` or
-  `heating_nozzle` and `printing` otherwise); `error` is `failed`; `idle` and `finished`
-  are `free`. A delivery job that ends `stopped_following` or `given_up` never makes it
-  `failed`: the state follows the daemon's next snapshot.
-- `name` and `pairing` from the record; `silent_for_s` and `silent_at_least` as
-  [How long a printer has been silent](#how-long-a-printer-has-been-silent) says; `daemon`
-  as [Stopping](#stopping) says.
-- `current` from the group's delivery job that has not ended (its record, and its latest
-  report's figures, which are `null` after a restart until the daemon's next sync), or, for a
-  print started at the printer's own screen, from the snapshot, which has no sender, no
-  description and no delivery job; `you` true when the record's sender's user key is the
-  asker's; `delivery` and `sent_at` from the record, `delivery` to the sender only;
-  `waiting_label` and `at_the_printer` from the report's own fields; `stale` and
-  `stale_age_s` past 40 seconds.
-- `last_print` from the group's latest record with `ended_at`, kept a day after it ended:
-  `ended` is the record's, `error` the final report's, `layer` and `total_layers` the final
-  report's last figures. The wizard shows it for 12 hours or until another plate is sent,
-  which the day covers.
-
-Users of one group see each other's names and plate descriptions; that is intended, and
-nobody outside the group sees either.
-
-**The user's own work.** `mine(asker)` answers the signed-in user's delivery job in the
-current group that has not ended, and their latest ended one, kept a day after it ended,
-each as the contract's delivery job object, found by the sender's user key in the delivery
-job's record, never by display name. A delivery job's own calls are its sender's only: for
-any other asker they raise `UnknownDelivery`, the same as for a delivery job not known.
-
-**Stop following, from the sender only.** The relay accepts Stop following only from the
-user its record names as the sender, for a delivery job past the start gate whose report
-is stale; for any other user `stop_following` raises `UnknownDelivery`, which the front
-server answers `404` `front.delivery_unknown`. The delivery job ends
-`failed` with `delivery.outcome_unknown`; the refusals, as built, are
-`delivery.still_reporting`, `delivery.start_not_shown_yet`, `delivery.not_started` and
-`delivery.already_finished`. It does not lift the daemon's hold on the printer, as built.
-The relay ends a delivery job past the gate in the same way by itself after a day of
-unbroken staleness (`OUTCOME_UNKNOWN_AFTER_SECONDS`, as built). So when the sender is
-away, a stale print holds the printer for the whole group until the daemon reports again
-or the day has passed.
-
-*Replaces in the code as built:* `GET /printer/status` keyed by pairing code, whose
-`delivery` is the printer's most recent delivery job with no sender; `Team.user`, passed
-to events only (`caller.py`); a final report kept 24 hours (`FINAL_TTL_SECONDS`) with no
-end time and no sender; `last_result.age_seconds`, ten minutes only
-(`LAST_RESULT_TTL_SECONDS`); only the file's name, which the user did not choose; a final
-report that keeps the last `layer` but no time at which it stopped; and stop-following
-accepted from any page of the caller.
-
-**Built meanwhile:** [Who writes the one-line description of a plate](README.md#what-the-wizards-guide-asks-of-printer-delivery):
-the front server, from the plate configuration, handed to the relay in the send's
-`SlicedFile.description`; the relay keeps it in the record and never takes one from a page.
-**Built meanwhile:** [A print that is no longer followed](README.md#what-the-wizards-guide-asks-of-printer-delivery):
-the ending reported apart from a failure at the printer, as `last_print.ended`
-`stopped_following` (by its sender) or `given_up` (after a day), with
-`delivery.outcome_unknown` as its error, and `state` never `failed` for it.
-
-*Tests:* the status of a busy printer names the sender and the description, and `you` is
-true for the sender only, even when two users share a display name; each stage of a
-delivery job reads the `state` of the mapping above; a print started at the printer's
-screen reads `from_penguinslicer` false with no sender, no description and no `delivery`;
-`delivery` appears for the sender and for nobody else; a stale print reads `stale` with
-its age; `last_print` carries `ended_at`, `ended` and, for a failed one, `error`, `layer`
-and `total_layers`, and is there for a day after it ended and gone after (fake clock); a
-user asking `GET /api/printer/mine` gets their own live delivery job and last print and
-never another user's; Stop following from the sender of a stale print past the gate ends
-it with `delivery.outcome_unknown` and `last_print.ended` `stopped_following`, and a day of
-staleness ends one with `given_up`, the state then following the snapshot and never
-`failed`; a printer unreachable reads `unreachable` and one in an unknown main state
-`not_understood`; a delivery job of one user asked for by another raises `UnknownDelivery`
-exactly as one not known; Stop following from another user of the group raises
-`UnknownDelivery`; before the gate it is
-`delivery.not_started`, while the printer reports the print is `delivery.still_reporting`,
-and while it answers without having shown it is `delivery.start_not_shown_yet`; after Stop
-following the next send waits, cancellable, until the earlier start settles; a day of
-unbroken staleness ends the delivery job by itself, and a fresh report within the day
-starts the day again.
-
-#### How long a printer has been silent
-
-Implements [How long a printer has been silent](README.md#how-long-a-printer-has-been-silent)
-and `silent_for_s` and `silent_at_least` of
-[`GET /api/printer`](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status).
-The printer details say "Not heard from
-for 7 minutes." When a daemon goes offline (no sync within 2 minutes), the relay writes
-the time of the daemon's last sync to the group's paired-printer record, one write at
-that moment and not one a minute, and `GET /api/printer` answers `silent_for_s`, the
-seconds since that sync as the front server reckons it at the answer, so the wizard can
-say how long a printer has been silent even after a restart of the front server. The relay's memory alone would lose it at a restart. A daemon that
-goes silent just before a restart of the front server has no time written, since the
-relay's memory of its last sync is lost: after a restart, a paired daemon not heard from
-within two minutes, for which the record holds no offline time, is shown as silent "for
-at least" the time since the front server started: `silent_at_least` true, and
-`silent_for_s` the seconds since the front server started. No further write is made
-however long the daemon stays off, and a recorded time that survives a restart is used as
-it is. **Built meanwhile:** [Clearing the recorded time of silence](README.md#clearing-the-recorded-time-of-silence):
-the guide's recommendation; the daemon's next sync clears `silent_since` to `null`, and a
-clearing write that fails is tried again at each following sync until it succeeds.
-*Replaces in the code as built:*
-nothing; it adds to the relay as built, which keeps the time it last heard from a daemon
-(`daemon_seen_at` in `relay.py`) in its memory only.
-
-*Tests:* a daemon that goes offline writes the time of its last sync once, and stays at
-one write however long it stays off (fake clock); after a restart of the front server
-`silent_for_s` is counted from the same time, with `silent_at_least` false; a daemon
-silent from just before a restart of the front server is shown, two minutes after the
-restart, as silent for at least the time since the restart, with `silent_at_least` true;
-a store that fails the write leaves the printer `offline` and the failure in the log; the
-daemon's next sync puts the printer back online and clears the recorded time, and a
-clearing write that fails in a fake store is tried again at the next sync.
-
 #### Already built, kept as they are
 
 Every progress stream sends a comment line at least every fifteen seconds while it has
@@ -1248,7 +975,7 @@ stateDiagram-v2
     cancelled --> [*]
 ```
 
-**Stale.** A running report whose daemon has not been heard for 20 s
+**Stale.** A running report whose daemon has not been heard for more than 40 s
 (`STALE_AFTER_SECONDS`), or, from the start gate on, whose printer is unreachable (at
 once), reports a main state this version does not know (at once; `unrecognised` names the
 value) or has sent no status document for 60 s (`PRINTER_QUIET_SECONDS`),
@@ -1620,12 +1347,17 @@ asks for the measurements that set them. Every other time limit of printer deliv
 
 | Setting | Where | Default | What it bounds |
 |---|---|---|---|
-| `SYNC_INTERVAL` | `run_loop.py` | 5 s | The daemon's sync, when nothing changes |
-| `PROGRESS_SYNC_SECONDS` | `run_loop.py` | 1 s | The quickest sync while a job's progress moves |
+| `SYNC_INTERVAL` | `run_loop.py` | 5 s | The daemon's sync when nothing changes, with a relay that does not hold (the older relay), and for an idle daemon with no runner for a held sync |
+| `PROGRESS_SYNC_SECONDS` | `run_loop.py` | 1 s | With a relay that does not hold, the quickest sync while a job's progress moves |
+| `SYNC_TAKING_SECONDS` | `run_loop.py` | 1 s | With a relay that holds, the sync while the daemon takes a delivery job |
+| `SYNC_PRINTING_SECONDS` | `run_loop.py` | 10 s | With a relay that holds, the sync while the printer prints or holds a paused print |
+| `RESTART_JITTER_SECONDS` | `run_loop.py` | 10 s | The longest random wait before the next sync after a relay answered that it is stopping |
+| `RelayClient.HELD_SYNC_TIMEOUT` | `relay_client.py` | 75 s | How long a held sync waits for its answer |
+| `RelaySettings.held_wait_s` | `contract.py` | 55 s | How long the relay holds an idle daemon's sync that asks to be held |
 | `EXCHANGE_INTERVAL` | `run_loop.py` | 30 s | How often the daemon asks to trade its pairing code for a token |
 | `BACKOFF_START`, `BACKOFF_CAP` | `run_loop.py` | 5 s, 60 s | The first and the longest wait after a failure |
 | `LOG_EVERY`, `IDLE_LOG_EVERY` | `run_loop.py` | 1 min, 10 min | How often the daemon repeats a waiting line, and its idle line |
-| `STALE_AFTER_SECONDS` | `deliveries.py` | 20 s | A daemon not heard this long makes the report stale |
+| `STALE_AFTER_SECONDS` | `deliveries.py` | 40 s | A daemon not heard for longer than this makes the report stale |
 | `PRINTER_QUIET_SECONDS` | `deliveries.py` | 60 s | A printer silent this long, past the gate, makes the report stale |
 | `PRINT_VANISH_SECONDS` | `deliveries.py` | 2 min | Reports of the print not under way, before `delivery.print_vanished` |
 | `OUTCOME_UNKNOWN_AFTER_SECONDS` | `deliveries.py` | 24 h | Continuous staleness past the gate, before `delivery.outcome_unknown` |
@@ -1927,10 +1659,11 @@ to three times, then raises `StoreUnavailable`).
 `tick_failed` and the thread goes on. `stop()` tells every listener `None`, sets the
 thread's stop event, calls `clock.wake()` and joins the thread, raising `RuntimeError` when
 it has not ended within 10 s (`STOP_CEILING_S`); a subscription made after the stop is told
-`None` at once. A sync is answered at once before and after a stop (the held wait is item 7).
+`None` at once. `stop()` also answers every held sync at once, and no sync is held after it
+([How often a daemon talks to the relay](#how-often-a-daemon-talks-to-the-relay)).
 
 **`RelaySettings`**, every figure a field with its default: `dev` (False), `held_wait_s`
-(55, for item 7), `status_per_minute` (120), `progress_per_minute` (120),
+(55), `status_per_minute` (120), `progress_per_minute` (120),
 `changes_per_minute` (10), `wrong_codes_per_minute` (10), `syncs_per_minute` (120),
 `daemon_requests_per_minute` (60), `offers_per_minute` (60),
 `offers_per_address_per_minute` (10), `downloads_per_address_per_minute` (30),
@@ -2004,8 +1737,7 @@ minutes, then `offline` with `silent_for_s` from the record's `silent_since` whe
 one (`silent_at_least` false), else from the start when the token was collected before it
 (`silent_at_least` true), else from the collection. A printer that reports no name is named
 by its model (`Bambu Lab H2S`), and one that sent neither `Bambu Lab printer`.
-`current.stale` follows the report's `stale`, which the engine sets after 20 s (item 7
-moves it to 40). `last_print` is the group's latest record with `ended_at` within a day,
+`current.stale` follows the report's `stale`, which the engine sets past 40 s. `last_print` is the group's latest record with `ended_at` within a day,
 `error` taken from its final report for every ending but `done` and `cancelled`, and its
 `layer` and `total_layers` from the final report, which now keeps the figures of the
 printer's report that failed it.
@@ -2210,9 +1942,11 @@ record's `silent_since` (item 10); a token under the previous key accepted, and
 (item 12); listeners told `None` at a stop (item 13); the lines handed to the caller's
 `log` (item 14). The daemon's side of items 4 to 6 and the code's fifteen minutes counted
 by the relay are built since, under
-[Pairing, sending and unpairing in phase 5](#pairing-sending-and-unpairing-in-phase-5).
-Left to the later items: the held wait and the rhythms, and staleness at 40 s (item 7); writing
-`silent_since` when a daemon goes offline and clearing it (item 10); renewing a token
+[Pairing, sending and unpairing in phase 5](#pairing-sending-and-unpairing-in-phase-5);
+the held wait and the rhythms, staleness at 40 s, and writing and clearing `silent_since`
+(items 7 and 10), with the tests items 8 and 9 still needed, under
+[The rhythms, the sliced file and the printer's status in phase 5](#the-rhythms-the-sliced-file-and-the-printers-status-in-phase-5).
+Left to the later items: renewing a token
 issued under the previous key, the record's `token_key` moved on, and the log line for each
 use of the previous key (item 11); the refusal of daemons below an oldest version
 (item 13); daemon telemetry (item 15); of the words (item 16), the daemon's screen, the
@@ -2498,7 +2232,15 @@ daemon send, is item 15's and not built.
 (`TokenRejected`): the daemon blanks its token, makes a new code at once, writes it to
 the pairing code's file and shows it, saying that the relay no longer accepts its token
 and to unpair the printer in PenguinSlicer and type the new code there. The relay's record
-still names the daemon, so the group must unpair before the new code can be typed.
+still names the daemon, so the group must unpair before the new code can be typed. The
+loop's sync and a held sync sent with the same token can both be refused: the first
+refusal, under the run loop's lock, makes the code before it blanks the token
+(`test_a_refused_token_has_its_new_code_before_the_token_is_blanked`), and a refusal that
+finds the token already blank does nothing, so one new code is made
+(`test_a_token_rejected_on_both_threads_makes_one_new_code`). A refusal of a token that is
+no longer the daemon's, because the user paired again while a held sync sent with the old
+one was out, does nothing either and keeps the new token
+(`test_a_refusal_of_the_old_token_keeps_the_new_one`).
 
 *Error report:* the refusals of the table above and `delivery.unpair_while_printing`, each
 produced on purpose by a test. The unpaired daemon's answer is not an error report to a
@@ -2573,6 +2315,382 @@ of the front server in between, its first request a sync with the saved token; w
 one stopped in the middle of a print follows the print to its end and sends no second
 start command (the restart tests of [Tests](#tests) cover the note); the settings file and
 the pairing code's file are readable by their owner only.
+
+## The rhythms, the sliced file and the printer's status in phase 5
+
+Built in phase 5, items 7 to 10 of [By phase](#by-phase). The relay's half of items 8, 9
+and 10 (reading `silent_since`) was built with the contract's `Relay`
+([The front server's requests](#the-front-servers-requests)); items 7 and 10 (writing and
+clearing `silent_since`) are new, on both halves; this section is the whole of the four,
+with the tests that hold each.
+
+| Module | What it holds |
+|---|---|
+| `relay/penguin_delivery_relay/daemon_app.py` | The sync's `hold`, the held wait (`held_wait` inside `make_daemon_app`), the answer's `holds` and `stopping`, the line's `held_s` |
+| `relay/penguin_delivery_relay/service.py` | `Relay.hold_begin`, `hold_end`, `_wake_holds` and `may_hold`; `_note_silences` (in `tick`) and `clear_silence` |
+| `relay/penguin_delivery_relay/relay.py` | `PrinterRelay.hand_out`, the job a held sync is answered with |
+| `relay/penguin_delivery_relay/deliveries.py` | `STALE_AFTER_SECONDS`, 40 |
+| `daemon/penguin_delivery_daemon/run_loop.py` | `RunLoop._sync_due`, `_begin_held`, `_post_sync`, `HeldThread`, `SYNC_TAKING_SECONDS`, `SYNC_PRINTING_SECONDS`, `RESTART_JITTER_SECONDS` |
+| `daemon/penguin_delivery_daemon/relay_client.py` | `RelayClient.sync_answer` and `HELD_SYNC_TIMEOUT` |
+
+### How often a daemon talks to the relay
+
+Implements [The rhythms in phase 5](README.md#the-rhythms-in-phase-5). The daemon opens no
+port; everything passes through the sync, which carries the printer's latest status and
+the progress of the delivery job the daemon holds, and whose answer carries a delivery
+job to fetch, a cancel, or nothing. How often the daemon syncs depends on what the printer
+is doing:
+
+| The printer is | The daemon syncs | What that gives |
+|---|---|---|
+| Idle | Once for each held wait, and again at once when it is answered | A send reaches the daemon immediately; the idle printer's information is at most about a minute old; about one request a minute |
+| Taking a delivery job (fetching the file, uploading it to the printer, starting it) | Each second (`SYNC_TAKING_SECONDS`) | The Send step moves smoothly, and a cancel reaches the daemon within a second |
+| Printing, whoever started the print (`running` or `paused`) | Every 10 seconds (`SYNC_PRINTING_SECONDS`) | The percentage and time left are at most 10 seconds old; six requests a minute |
+| Changing state (idle, printing, paused, failed, finished, offline) | At once, whatever else is going on | The printer-status icon never waits to show a change |
+
+**Which relay holds.** Every answer of the contract's `Relay` to a sync is
+`{"job", "holds": true, "stopping"}`; the older relay (`create_app`) answers `{"job"}`
+alone. The daemon reads both flags from each answer (`RelayClient.sync_answer`; anything
+but `true` is false) and follows the table only while the last answer said `holds`. With
+the older relay it keeps the rhythm as built: a sync every 5 s when nothing changes
+(`SYNC_INTERVAL`), at most once a second while a delivery job's progress moves
+(`PROGRESS_SYNC_SECONDS`), and at once when the snapshot's `state` changes. A daemon as
+built sends no `hold`, so the contract's `Relay` answers each of its syncs at once and it
+goes on working at its 5 s, its client's 20 s time limit never reached.
+
+**The held wait.** A daemon asks for it with `"hold": true` beside the snapshot (only
+`true` asks; the field is never kept as part of the printer's status). The relay holds the
+sync when it is not stopping, has no job to hand the daemon, the sync carries no
+`job_progress`, the daemon has no delivery job whose record has not ended
+(`live_of_daemon`), and the snapshot's `state` is neither `running` nor `paused`
+(`Relay.may_hold`). It then waits on the clock for up to `RelaySettings.held_wait_s` (55 s,
+inside the 125 seconds Cloudflare and the five minutes Railway allow a request without
+data) on an event of the sync's own (`hold_begin`), which three things set at once
+(`_wake_holds`, then `clock.wake()`): a send to that daemon, once its delivery job is
+published; an unpairing of its group, whose next sync is then refused `unpaired`; and
+`stop()`, which sets every one. The relay looks for a job once more after it has
+registered the event, so a send that lands between the sync's first look and the wait is
+never missed. When the wait ends it hands out the job then waiting (`PrinterRelay.hand_out`,
+which stores no snapshot, so a newer one the daemon posted during the wait stands), writes
+the collection before it answers as any sync does (`503 {"error": "store unavailable"}` on
+a failing store, the repeat handed the same job), and writes `held_s`, the whole seconds
+it held, on the sync's `daemon_request` line. The relay's `heard` time of a held sync is
+its arrival: a healthy idle daemon is never silent for much more than 55 s. A daemon has
+one held sync at a time on the relay: a new held sync of the same daemon ends the earlier
+one at once (answered with the job then waiting, or none), so a daemon re-posting after a
+proxy cut its connection, or one token used twice, holds one request thread and never one
+per sync.
+
+**The daemon's side.** `run` gives the run loop a runner for the held sync (`HeldThread`,
+each held sync on a daemon thread of its own; `RunLoop(held_executor=...)`). Idle, the
+daemon keeps one held sync out at a time (`held_in_flight`) and posts the next at the
+loop's next tick (one second, `TICK_SECONDS`) once it is answered. While a held sync is
+out the loop goes on watching the printer, and a change of the snapshot's `state` posts a
+further sync at once, unheld, without waiting for the held one. While the daemon takes a
+delivery job it syncs each second, progress or not, so that a cancel reaches it within a
+second; while the printer prints or holds a paused print, every 10 s. Taking a delivery job
+outranks printing: while the job waits for a free printer during someone else's print, or
+waits for evidence after its start, the printer reads `running` and the daemon still syncs
+each second (`RunLoop._sync_due` asks about the job before the printer's state). The
+rhythm follows the last answer: once an answer comes without `holds` (a relay rolled back
+to the older one), the daemon is back on the rhythm as built from its next sync. A held sync waits up
+to 75 s for its answer (`RelayClient.HELD_SYNC_TIMEOUT`, the relay's 55 s and 20 s more);
+every other request keeps the client's 20 s. A held sync that fails is a failure like any
+sync's: the wait that doubles from 5 s, shortened by up to a quarter. A job a held sync's
+answer brings is handed on under the run loop's `_hand_lock`, since it arrives on the held
+sync's thread while the loop's own sync may bring the same job. A run loop made without a
+runner (the tests, except those of the held sync) keeps an idle daemon on `SYNC_INTERVAL`
+with every request on the loop's thread.
+
+**Nothing is held during a print.** The relay refuses a send to a printer that is
+printing, whether PenguinSlicer sent the print or someone started it at the printer's
+screen, so it has nothing to tell that daemon that cannot wait ten seconds.
+
+**What the relay concludes from silence.** A daemon is online if its last sync was within
+2 minutes (`RelaySettings.online_s`); past that the printer-status icon shows Offline and
+Send is disabled (a healthy idle daemon is never silent for much more than a minute, so two
+minutes is two missed rounds). A running delivery job's report is fresh while the daemon's
+last sync is at most 40 seconds old (`STALE_AFTER_SECONDS`); past that it is marked stale,
+and that is how long a daemon that died during a print goes unnoticed (four missed syncs
+at ten seconds); `current.stale` and `current.stale_age_s` of `GET /api/printer`, and
+`stale` and `stale_age_s` of the progress report, say so. The same 40 s holds for the
+older relay. Silence never ends a delivery job. A stale delivery job past the start gate
+may be given up by its sender ([Stop following](README.md#stop-following)), which lets the
+relay accept the next send once the daemon is back and the printer is free.
+
+**A printer not yet heard from.** A paired daemon from which the relay has had no sync
+since its token was collected, or since the front server started, is neither online nor
+offline: the printer's `state` is `not_heard_from` (the wizard's grey dot and "…"), and a
+send is refused `delivery.daemon_never_reported`, saying that PenguinSlicer is waiting to
+hear from the printer. Two minutes with no sync make it `offline`.
+
+**After a restart of the front server** every held sync closes at the same moment: the
+relay asked to stop answers each at once with `stopping: true`, and every sync after the
+stop the same, held or not. The daemon then sends no sync for a random time of up to 10 s
+(`RESTART_JITTER_SECONDS` times the injected `rand()`), a change of the printer's state
+included, and logs the wait; so daemons whose held syncs closed together reach the new
+front server spread over ten seconds. A sync that fails because the old process has gone
+is a failure like any other, with its wait from 5 s shortened by up to a quarter
+(`JITTER`).
+
+*Tests (all on fake clocks):* on the relay (`relay/tests/test_relay_rhythms.py`): an idle
+daemon's held sync is answered at 55 s with no job and `held_s` 55; a send at 54 s answers
+it at once with the job, its collection written first; a send published after the sync's
+first look and before the hold's event is registered (the test wraps `hold_begin`) is
+handed out at once, `held_s` 0, the clock never moved; a print started at the printer's
+screen during a held sync, posted by an unheld sync, still reads `printing` when the held
+sync ends at 55 s; a new held sync of a daemon ends its earlier one at once, `held_s` 0;
+a send to another group's printer
+leaves it held its whole 55 s; a job already waiting is handed out with no hold; no sync is
+held while the printer prints or is paused, while the daemon holds a delivery job, while
+the sync carries `job_progress` though no delivery job of the daemon is live, or
+without `"hold": true` (and `hold` is never kept in the status); `stop()` answers the held
+syncs of two daemons at once with `stopping` and holds none after; an unpairing answers a held sync and
+the next sync is `403`; the wait is the setting; a held sync whose collection the store
+refuses is `503` and its repeat has the job; a print silent 40 s is fresh and 41 s stale;
+a daemon silent 120 s is online and 121 s offline; a daemon paired and not yet heard from
+refuses a send with `delivery.daemon_never_reported` and reads `offline` after two
+minutes. On the daemon (`daemon/tests/test_daemon_rhythms.py`, the held sync's runner a
+stand-in the test answers): one held sync at a time, none posted while it is out over 54 s,
+the next at once when it is answered; a held answer's job started; a change of state
+during a held sync posts a further unheld sync, whether to a print or from idle to
+`unreachable`, `error` or `finished`, and only once; without a runner, and with a relay that
+does not say it holds, a sync every 5 s; a relay that said it holds and then answers without
+`holds`, a sync every 5 s again with no `hold`; while taking a delivery job a sync each
+second, and a cancel within one, also while someone else's print runs; while printing, or paused, every 10 s and not at 9; after `stopping`,
+no sync for `rand()` of 10 s, a change of state included, and a sync at once when the wait
+ends, a printing daemon's included, not 10 s after the last; twenty daemons whose held syncs
+close together, with a fixed random source, sync again spread over at least 5 s at 15 or
+more different moments; an idle daemon makes 60 to 70 requests over an hour; a held sync
+that fails backs off; `HeldThread` runs each on a daemon thread; the client asks with
+`"hold": true` and a time limit of at least 70 s, and reads `holds` and `stopping` only when
+`true`; `run` gives its loop a `HeldThread` (`daemon/tests/test_daemon_cli.py`). Both halves
+together (`tests/test_rhythms_together.py`, the real client and the contract's `Relay`
+through an in-process session, the held sync on a thread): the daemon learns from its first
+sync that the relay holds; a send during a held sync reaches the daemon at once; an idle
+held sync is answered after 55 s and posted again; a deploy answers it and the daemon waits
+its random time.
+
+### The sliced file
+
+Implements [The sliced file](README.md#the-sliced-file) and
+[the sliced file's contract](../contracts/sliced-file.md). The state bucket's copy of a
+sliced file is the only one ([the front server](../front/README.md#how-long-a-sliced-file-lives)
+owns where it is stored and when it is deleted). On a send the relay records in the
+delivery job's record which sliced file the delivery job uses (the slice job's id); it
+reads the sliced file from the store when the daemon fetches it and passes it on, and
+keeps no copy of its own, so a printer only ever receives a file the slice service made.
+The fetch reads the sliced file through the caller's
+`sliced_files.open(sender's user key, slice)` at each fetch, passing its pieces on without
+holding the file whole, and never asks how long the file is kept (`open` refuses only a
+file already removed): a plate sliced 1 h 55 min before its send and fetched at 2 h 05 min
+is fetched. A sliced file is kept until two hours after its slice ended or two hours after
+its last print ended, whichever is later; its last print ended when the latest delivery
+job that used it ended ([the front server](../front/README-details.md#two-hours-the-sweep-and-the-backstop)).
+Printer delivery's part of that rule is to tell the front server, for a slice job, whether
+a delivery job that uses it has not ended (the front server then gives `expires_at`
+`null`) and when the last one ended: `slice_use(group, slice)`, with the group the sliced
+file was submitted under, which is always the delivery jobs' group since the front server
+refuses a send of another group's sliced file, of
+[the relay and its caller](../contracts/relay-caller.md#what-the-front-server-asks-of-the-relay-for-itself).
+A sliced file may therefore be sent while it is kept, so Send works again for the same
+sliced plate after a print of any length. A send stores the sliced file afresh, which
+restarts the count of the three-day backstop rule at Cloudflare R2, so the backstop runs
+from the last send. A send whose sliced file has gone is answered `410`
+`front.sliced_file_expired`, that the sliced file has expired and the plate must be sliced
+again, with slicing again as the one action. A sliced file is at most 50 MB: the slice
+service ends a slice whose file would be larger and the front server refuses to store one
+(`front.sliced_file_too_large`), so the relay and the daemon never meet a larger file. The
+daemon checks the fetched file against the length and SHA-256 sent with the delivery job
+and fetches again from the start a sliced file whose fetch was cut off, up to three
+attempts (`DOWNLOAD_ATTEMPTS`, `_download` in `run_loop.py`), leaving no partial file
+(`RelayClient.download`). It uploads the file under its own name with the delivery job's
+id added; the sliced file's contract guarantees that its name never already ends in such a
+suffix ([Name](../contracts/sliced-file.md#name)).
+
+**Built meanwhile:** [How the daemon's fetch of the sliced file is authorised in phase 5](README.md#how-the-daemons-fetch-of-the-sliced-file-is-authorised-in-phase-5):
+the guide's recommendation, the unguessable address and the count for each network address.
+The address's unguessable part is the delivery job's record's `download`, so that it
+survives a restart (`GET /printer/download/<delivery>/<download>`, 30 a minute for an
+address); `SlicedFileGone` at the fetch is `404`, and fails the delivery job unstarted.
+**Built meanwhile:** [Printed files left on the printer](README.md#printed-files-left-on-the-printer):
+the guide's recommendation is to decide the removal after the session at the H2S, so phase 5
+removes no printed file. What it builds now is the one part the guide asks for whatever is
+chosen: a failed upload's sentence (`delivery.upload_failed`) adds that the printer's storage
+may be full.
+
+The older relay (`create_app`) is kept as built beside the contract's `Relay`, for the
+stand-in caller of [Try it on one machine](#try-it-on-one-machine): its `find_sliced_file`
+answers a `CallerFile` with a `path` or a `stream`, a stream is copied once into its spool
+directory (`SlicedFileStore` in `sliced_files.py`), and a send of a sliced file older than
+40 minutes is refused (`SLICE_MAX_AGE_SECONDS` in `routes.py`,
+`delivery.sliced_file_too_old`). The contract's `Relay` has none of the three.
+
+*Error report:* a send of a sliced file no longer kept, or gone from the state bucket, is
+the front server's `410` `front.sliced_file_expired`. A sliced file that the store no
+longer holds when the daemon fetches it fails the delivery job, unstarted, with
+`delivery.download_failed` and the store's answer in `detail` (the same end as the race of a
+sweep with a send, [the relay and its caller](../contracts/relay-caller.md#the-calls-for-a-pages-requests));
+a fetch that fails three times is `delivery.download_failed`, and three that arrive damaged
+`delivery.download_corrupt`.
+
+*Tests:* on the relay (`relay/tests/test_relay_wizard_needs.py` and
+`test_relay_service.py`): a whole delivery on a `FolderStore` leaves nothing on disk but
+the two records; the fetch of a live delivery job's sliced file 2 h 05 min after its slice
+is answered, with no call to `expiry`; each fetch opens the file afresh and closes it;
+`slice_use` is live while a delivery job uses the slice and gives the end of a five-hour
+print after it; the fetch through the caller's sliced files, the reader closed; a sliced
+file gone at the fetch fails the delivery job unstarted. Both halves together
+(`tests/test_sliced_file_together.py`): a fetch cut off after four bytes is fetched again
+from the start and the delivery job goes on to the print, started once; a sliced file gone
+from the store at the fetch fails the delivery job unstarted with `delivery.download_failed`
+and nothing reaches the printer. The front server's own checks (the two hours, `410`, a send
+storing the file afresh) are the front server's tests.
+
+### What the wizard needs
+
+Implements the four needs under
+[In phase 5: records in a store the front server supplies](README.md#in-phase-5-records-in-a-store-the-front-server-supplies),
+[Stop following](README.md#stop-following),
+[`GET /api/printer`](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status),
+[`POST /api/printer/deliveries/<delivery>/stop-following`](../contracts/wizard-front-server.md#post-apiprinterdeliveriesdeliverystop-following--stop-following)
+and [`GET /api/printer/mine`](../contracts/wizard-front-server.md#get-apiprintermine).
+
+**The printer's status.** `printer(asker)` answers `{"printer": <the printer object>}`,
+whose fields, their presence and the order of the rules that decide `state` are
+[the contract's](../contracts/wizard-front-server.md#the-printer-object), with an example
+file for each kind of answer (`_printer_object` in `service.py`). What the relay reads each
+from:
+
+- `state`, rules 1 to 4, from the paired-printer record (`code_hash`, `token_collected_at`),
+  the relay's memory of the daemon's last sync and `started_at`; rule 5, from the group's
+  delivery job that has not ended, by its stage, the contract's table following the
+  wizard's track ([After Send](../wizard/README.md#after-send)); rules 6 to 10, from the
+  daemon's last snapshot: `unreachable` is `unreachable`; `unrecognised`, or a main state
+  this relay does not know, is `not_understood`; `running` and `paused` are a print going on
+  (`paused` is `waiting_for_person`, `running` is `heating` under `heating_bed` or
+  `heating_nozzle` and `printing` otherwise); `error` is `failed`; `idle` and `finished`
+  are `free`. A delivery job that ends `stopped_following` or `given_up` never makes it
+  `failed`: the state follows the daemon's next snapshot.
+- `name` and `pairing` from the record; `silent_for_s` and `silent_at_least` as
+  [How long a printer has been silent](#how-long-a-printer-has-been-silent) says; `daemon`
+  from the version in the daemon's `User-Agent`.
+- `current` from the group's delivery job that has not ended (its record, and its latest
+  report's figures, which are `null` after a restart until the daemon's next sync), or, for a
+  print started at the printer's own screen, from the snapshot, which has no sender, no
+  description and no delivery job; `you` true when the record's sender's user key is the
+  asker's; `delivery` and `sent_at` from the record, `delivery` to the sender only;
+  `waiting_label` and `at_the_printer` from the report's own fields; `stale` and
+  `stale_age_s` past 40 seconds.
+- `last_print` from the group's latest record with `ended_at`, kept a day after it ended
+  (`record_keep_s`, after which `tick` removes the record): `ended` is the record's, `error`
+  the final report's, `layer` and `total_layers` the final report's last figures. The wizard
+  shows it for 12 hours or until another plate is sent, which the day covers.
+
+Users of one group see each other's names and plate descriptions; that is intended, and
+nobody outside the group sees either.
+
+**The user's own work.** `mine(asker)` answers the signed-in user's delivery job in the
+current group that has not ended, and their latest ended one, kept a day after it ended,
+each as the contract's delivery job object, found by the sender's user key in the delivery
+job's record, never by display name. A delivery job's own calls are its sender's only: for
+any other asker they raise `UnknownDelivery`, the same as for a delivery job not known.
+
+**Stop following, from the sender only.** The relay accepts Stop following only from the
+user its record names as the sender, for a delivery job past the start gate whose report
+is stale; for any other user `stop_following` raises `UnknownDelivery`, which the front
+server answers `404` `front.delivery_unknown`. The delivery job ends
+`failed` with `delivery.outcome_unknown`, recorded `stopped_following`; the refusals are
+`delivery.still_reporting`, `delivery.start_not_shown_yet`, `delivery.not_started` and
+`delivery.already_finished`. It does not lift the daemon's hold on the printer: within 30 s
+(`HOLD_CHECK_SECONDS`) the daemon learns that the relay has let go and takes the next
+delivery job, which waits, cancellable, until the evidence settles the earlier start. The
+relay ends a delivery job past the gate in the same way by itself after a day of unbroken
+staleness (`OUTCOME_UNKNOWN_AFTER_SECONDS`), recorded `given_up`; a fresh report within the
+day starts the day again. So when the sender is away, a stale print holds the printer for
+the whole group until the daemon reports again or the day has passed.
+
+The older relay (`create_app`) is kept as built: `GET /printer/status` keyed by pairing
+code, whose `delivery` is the printer's most recent delivery job with no sender; a final
+report kept 24 hours (`FINAL_TTL_SECONDS`) with no end time and no sender;
+`last_result.age_seconds`, ten minutes only (`LAST_RESULT_TTL_SECONDS`); and stop-following
+accepted from any page of its caller.
+
+**Built meanwhile:** [Who writes the one-line description of a plate](README.md#what-the-wizards-guide-asks-of-printer-delivery):
+the front server, from the plate configuration, handed to the relay in the send's
+`SlicedFile.description`; the relay keeps it in the record and never takes one from a page.
+**Built meanwhile:** [A print that is no longer followed](README.md#what-the-wizards-guide-asks-of-printer-delivery):
+the ending reported apart from a failure at the printer, as `last_print.ended`
+`stopped_following` (by its sender) or `given_up` (after a day), with
+`delivery.outcome_unknown` as its error, and `state` never `failed` for it.
+
+*Tests* (`relay/tests/test_relay_service.py` and `test_relay_wizard_needs.py`, and the
+engine's in `test_relay_deliveries.py`): the status of a busy printer names the sender and
+the description, and `you` is true for the sender only, even when two users share a display
+name; each stage of a delivery job reads the `state` of the mapping above; a print started
+at the printer's screen reads `from_penguinslicer` false with no sender, no description and
+no `delivery`; `delivery` appears for the sender and for nobody else; a stale print reads
+`stale` with its age; `last_print` carries `ended_at`, `ended` and, for a failed one,
+`error`, `layer` and `total_layers`, and is there for a day after it ended and gone a second
+after (fake clock); a user asking `mine` gets their own live delivery job and last print and
+never another user's, found by user key and never by display name; Stop following from the
+sender of a stale print past the gate ends it with `delivery.outcome_unknown` and
+`last_print.ended` `stopped_following`, and a day of staleness ends one with `given_up`,
+the state then following the snapshot (`free` after an idle one) and never `failed`; a
+printer unreachable reads `unreachable` and one in an unknown main state `not_understood`;
+a delivery job of one user asked for by another raises `UnknownDelivery` exactly as one not
+known; Stop following from another user of the group raises `UnknownDelivery`, on a stale
+print past the gate; before the gate it is `delivery.not_started`, while the printer
+reports the print `delivery.still_reporting`, and while it answers without having shown it
+`delivery.start_not_shown_yet`; after Stop following the next send waits, cancellable,
+until the earlier start settles (`tests/test_start_decided.py`); a day of unbroken
+staleness ends the delivery job by itself, and a fresh report within the day starts the
+day again.
+
+### How long a printer has been silent
+
+Implements [How long a printer has been silent](README.md#how-long-a-printer-has-been-silent)
+and `silent_for_s` and `silent_at_least` of
+[`GET /api/printer`](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status).
+The printer details say "Not heard from for 7 minutes." When a daemon this process has
+heard sync goes offline (no sync within 2 minutes), the relay's round (`tick`,
+`_note_silences`) writes the time of the daemon's last sync to the group's paired-printer
+record as `silent_since`, one write at that moment and not one a minute, with a
+`daemon_offline` line (`group`, `daemon`, `silent_since`); a record that already holds that
+time is left alone, however long the daemon stays off. The line is written only by the
+process whose write stored the time: during a deploy, a process that finds the time
+already written by the other one, on its conditional write's retry, writes neither the
+record nor the line. `GET /api/printer` answers
+`silent_for_s`, the seconds since that sync as the front server reckons it at the answer,
+so the wizard can say how long a printer has been silent even after a restart of the front
+server, whose memory alone would lose it. A daemon that goes silent just before a restart of
+the front server has no time written, since the relay's memory of its last sync is lost:
+after a restart, a paired daemon not heard from within two minutes, for which the record
+holds no time, is shown as silent "for at least" the time since the front server started:
+`silent_at_least` true, and `silent_for_s` the seconds since the front server started.
+Nothing is written for it. A recorded time that survives a restart is used as it is, with
+`silent_at_least` false. A store that refuses the write leaves the printer `offline` (its
+memory still has the last sync), writes `record_write_failed` with `what` `silent_since`,
+and is tried again at the next round. **Built meanwhile:**
+[Clearing the recorded time of silence](README.md#clearing-the-recorded-time-of-silence):
+the guide's recommendation; the daemon's next sync clears `silent_since` to `null`
+(`clear_silence`, before the sync is answered and whatever the clearing's outcome), and a
+clearing write that the store refuses is written in the log and tried again at each
+following sync until it succeeds, the record in memory still holding the time. A second
+outage writes its own time.
+
+*Tests* (`relay/tests/test_relay_rhythms.py`): a daemon that goes offline writes the time
+of its last sync once, with its line, and stays at one write over an hour of rounds (fake
+clock), nothing written while it is still online at two minutes; after a restart of the
+front server `silent_for_s` is counted from the same time, with `silent_at_least` false,
+and nothing more is written; a daemon silent from just before a restart is shown, two
+and a half minutes after the restart, as silent for at least the time since the restart,
+with `silent_at_least` true and nothing written; a store that fails the write leaves the
+printer `offline` and the failure in the log, and the next round writes it; the daemon's
+next sync puts the printer back online and clears the recorded time, once; a clearing
+write that fails in a fake store is tried again at the next sync; a second outage writes its
+own time; a time another process wrote first is left alone, with no `daemon_offline` line;
+the relay's own thread (`start()`) writes it with no call made.
 
 ## The interface the relay offers its caller
 
