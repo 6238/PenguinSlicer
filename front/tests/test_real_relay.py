@@ -378,7 +378,7 @@ def collected_token(relay, daemon, group, user, code=CODE):
     relay.offer(offer, AGENT["User-Agent"])
     asker = real.Asker(user_key=user, user_name=f"User {user}", group=group)
     assert relay.pair(asker, offer["code"]).status == 201
-    token, _daemon, _group = relay.offer(offer, AGENT["User-Agent"])
+    token, _daemon, _group, _why = relay.offer(offer, AGENT["User-Agent"])
     assert token
     secret_watch.current.secret(token)
     return token

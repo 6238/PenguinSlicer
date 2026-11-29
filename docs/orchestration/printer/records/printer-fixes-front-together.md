@@ -147,6 +147,14 @@ each was checked against the code first.
    same; either makes the test fail at its backstop, waiting for `daemon_late`. Its rate is
    not measured (Targets missed 7). To overrule: change `hold_up` and the test in
    `together/tests/test_printer.py`, or move `daemon_late` back to `NOT_ACROSS`.
+9. **The front server's tests after printer delivery's fixes merged.** The second merge of
+   `origin/main` (printer delivery's review fixes) changed the real relay's
+   `issue_token(daemon, group, paired_at)` and made `Relay.offer` return four values
+   (`why` added); seven of the front server's tests then failed (the secret watch's wrapper
+   in `front/tests/conftest.py`, and the two helpers that unpack `offer` in
+   `test_real_relay.py` and `test_previous_key_command.py`). Chosen: the wrapper passes every
+   argument through, and the helpers take the fourth value. Only test code changed; the
+   front server's own code does not call either. To overrule: none foreseen.
 
 ## Targets missed
 

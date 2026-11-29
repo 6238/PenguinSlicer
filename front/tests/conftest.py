@@ -201,8 +201,8 @@ def _watch_the_real_relay(monkeypatch, watch):
                 watch.secret(form)
         return real_pair(self, asker, code)
 
-    def issue_token(self, daemon, group_id):
-        token = real_issue(self, daemon, group_id)
+    def issue_token(self, *args, **kwargs):
+        token = real_issue(self, *args, **kwargs)
         watch.secret(token)
         return token
 

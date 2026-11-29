@@ -35,7 +35,7 @@ def paired(tmp_path, clock, key, *pairs):
         relay.offer(offer, AGENT)
         asker = real.Asker(user_key=f"user-{number}", user_name=f"User {number}", group=group)
         assert relay.pair(asker, code).status == 201
-        token, _daemon, _group = relay.offer(offer, AGENT)
+        token, _daemon, _group, _why = relay.offer(offer, AGENT)
         assert token
         secret_watch.current.secret(token)
 

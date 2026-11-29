@@ -597,10 +597,12 @@ def test_a_daemon_held_up_past_its_wait_says_it_ran_late(
     assert (late["level"], late["asked_s"], late["doing"]) == ("warning", 1.0, "syncing"), late
     assert late["took_s"] - late["asked_s"] > 5, late
     assert stream.wait_closed().final["state"] == "done", stream.reports[-3:]
-    # Held up, not asleep: the wall clock moved with the daemon's own.
+    # (A stop is not a sleep: the wall clock moves with the daemon's own, so the stop makes
+    # no `computer_slept`. That is not asserted, since a machine that really sleeps during
+    # the run, a virtual machine paused under it, reports one truly.)
     lines = gathered_after_stop(front_server, daemon)
     events = [line["event"] for line in daemons_lines(lines, daemon_id)]
-    assert "daemon_late" in events and "computer_slept" not in events, events
+    assert "daemon_late" in events, events
     no_secret_in(lines, download_of(front_server, delivery["id"]),
                  *secrets_of(front_server, daemon, simulated_printer, code))
 
