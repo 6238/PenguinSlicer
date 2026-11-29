@@ -7,6 +7,12 @@ apart or said nothing, as the front server's builders and the wizard's builders 
 silence), with what each side built and whether the two built the same thing, checked in the
 code on `main` as of Sun 2026-11-29. The joining batch reads this file first.
 
+A decision of a record that begins from the documents' silence on one side's own workings,
+and touches nothing that passes between components, is not a gap of the contracts and has no
+entry here; the records hold those. Of the wizard's, that is its screen (what a line says,
+when a button turns off); of the front server's, its settings and keys, its stand-in's own
+defaults, its stop, and how it writes the SHA-256 into its own record of a sliced file.
+
 The records are the front server's
 [front-p1](records/front-p1-relay-standin-store-routing.md),
 [front-p2](records/front-p2-printer-requests-streams.md) and
@@ -31,8 +37,9 @@ still building; where it is not yet built, the entry says so.
   plate sent while it is on its way ([entry 4](#4-the-share-of-a-plate-sent-while-it-is-on-its-way))
   and a failed print's details for a user ([entry 5](#5-a-failed-prints-details-for-a-user)).
   Each is a new field of a shape between components, which is the owner's to add.
-- **Everything else** was built alike on both sides, or concerns one side only and is
-  compatible with the other.
+- **Everything else** listed here (entries 3 and 6 to 28) was built alike on both sides, or
+  concerns one side only and is compatible with the other; entry 22 can be held only once the
+  relay joins.
 
 ## The entries
 
@@ -297,3 +304,49 @@ still building; where it is not yet built, the entry says so.
   every text of a line. It cannot recognise a token under another name or inside free text;
   the relay's own tests must hold that.
 - **Same?** Yes as far as the front server can see; the rest is the relay's to hold.
+
+### 25. A path under `/printer/` with encoded or doubled slashes
+
+- **Met by:** the front server (front-p1 decision 15).
+- **The contract:** "hands every request whose path begins `/printer/`", silent on encoded or
+  doubled slashes.
+- **Built:** the front server reads the path as sent, the request's target, so `//printer/x`
+  and `/printer%2Fx` are its own to refuse (`404` `front.no_such_request`) and never reach the
+  relay. The relay's `daemon_app` routes only paths under `/printer/daemon/` and
+  `/printer/download/`, as its web framework decodes them, and answers any other path under
+  `/printer/` itself, `404` `{"error": "not found"}`.
+- **Same?** Compatible: every path the front server hands on begins `/printer/` as sent, so
+  the relay never meets one the front server would read differently.
+
+### 26. The relay's `fields` of another form than a mapping of names
+
+- **Met by:** the front server (front-p3 decision 2).
+- **The contract:** `log(component: str, event: str, fields: dict)`; silent on anything else.
+- **Built:** the front server writes one line whatever it is given: `None` is no field, a key
+  that is not text is its text, fields that are not a mapping are one field
+  `fields_unreadable`, an event that is not text is its text. The relay's `Service.log` always
+  passes a `dict` of its keyword arguments (text names, `None` values left out), and
+  `Service.log_daemon` passes `dict(fields)` of the daemon's telemetry fields as given; on
+  `main` nothing calls `log_daemon` yet, since accepting the daemon's telemetry is not built.
+- **Same?** Compatible: the relay never passes another form, and the front server copes if it
+  did. When the relay accepts telemetry, a daemon's field of a name that is not text would be
+  written as its text.
+
+### 27. A relay's field named `time`, `component` or `event`
+
+- **Met by:** the front server (front-p3 decision 3).
+- **The contract:** the front server adds `time`, `component` and `event` first; silent on a
+  field of the relay's of one of those names.
+- **Built:** the front server drops such a field, as for every line of the log. No line of the
+  relay's on `main` passes a field of those names; the daemon's telemetry names its own time
+  `daemon_time` (printer delivery's [daemon telemetry](../../../delivery/README-details.md#daemon-telemetry)).
+- **Same?** Yes: neither side writes such a field. A future telemetry field of one of those
+  names would be lost, which the relay's tests of its telemetry must keep from happening.
+
+### 28. The relay's fields named `component_named` or `withheld`
+
+- **Met by:** the front server (front-p3 decision 12).
+- **The contract:** gives the relay neither name and is silent on a relay that supplies one.
+- **Built:** the front server does not write a relay's field of either name, so each means
+  only what the front server says. No line of the relay's on `main` passes either.
+- **Same?** Yes.

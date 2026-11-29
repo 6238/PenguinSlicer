@@ -56,7 +56,14 @@ What the batch builds:
    equal to its example's. I took each sentence from `delivery/relay/penguin_delivery_relay/errors.py`
    and put "the computer beside the printer" for "the daemon's computer" and "PenguinSlicer"
    for "the printer service" and "printer delivery", as the existing example of
-   `delivery.outcome_unknown` already did. To overrule: new words in the eleven new files of printer delivery's refusals.
+   `delivery.outcome_unknown` already did. One file changes more than the words:
+   `printer-send-daemon-never-reported.json` says "has not checked in since it was paired or
+   since the server started", where the relay says "since the printer service started", since
+   the contract's row for the code names both cases ("no sync since the token was collected or
+   since the front server started") and the relay's sentence is wrong for the first. Printer
+   delivery's item 16 makes the relay's sentence equal the file's. To overrule: new words in
+   the twelve new files of printer delivery's refusals (every new `delivery.*` file but
+   `printer-change-rate-limited.json`, whose sentence is the relay's own, decision 5).
 5. **One file answers the limit of sends, cancels, stop-followings and unpairings for all four
    requests** (`printer-change-rate-limited.json`, `Retry-After: 20`), since the relay counts
    them together, as `printer-rate-limited.json` does for the status requests; its sentence is
@@ -68,8 +75,13 @@ What the batch builds:
    for every request.** The `400` of a pairing and of a send (`front.bad_request`, named in
    each request's text) and the `503` of `StoreUnavailable` (named by the relay's contract for
    every call) get files; the `401` and the `403`s of the rules for every printer request do
-   not, being the front server's answers to any request. To overrule: files for those too, and
-   the front server's new test reads the rules' bullets.
+   not, being the front server's answers to any request. This reads the task's "every answer
+   the two contracts list for every printer request" narrowly, as the answers a request's own
+   section or a call lists. The `401` and `403` of the rules for every request have no example
+   file for any request, of phase 2 or of phase 5, so a file for the printer's would be the
+   first; the stand-in relay never gives them, since the front server answers them before any
+   call. To overrule: files for
+   those too, and the front server's new test reads the rules' bullets.
 7. **The front server's own new files carry its own sentences, its `detail` in the form it
    writes with the examples' ids.** `front.slice_unknown`, `front.sliced_file_not_ready`,
    `front.bad_request`, `front.too_many_streams` and `front.state_bucket_unreachable` are the
@@ -103,6 +115,40 @@ What the batch builds:
     refusals that now have example files, and in `delivery.outcome_unknown`; the side that departs from the guides is printer delivery's, whose
     `delivery/` this batch may not touch while its builder works there. Its item 16 closes it.
     To overrule: change the examples to the relay's present words.
+14. **The contract's row of `delivery.printer_paused` says "naming the file when known".** The
+    row said only `retryable` true, where the busy printer's row says "naming the file and its
+    percent when known". The relay's sentence is "The printer has a paused print[, {name},]
+    waiting for someone." (its `errors.py`), naming the file when the printer gives one, and
+    the new example names it; the row now says what both do. To overrule: take the words out
+    of the row, and the file's name out of the example.
+15. **After review: each entry of the wizard's fakes' table answers with a file of its own
+    code** (blocking finding 1). The Node README check and both on-demand tests, Node and
+    Python, now compare the file's `code` with the entry's; the reviewer's mutation (the
+    `delivery.start_being_sent` entry naming `printer-cancel-too-late.json`, and a made-up
+    `delivery.start_not_shown_yet`/cancel entry naming `printer-cancel-start-being-sent.json`)
+    was made by hand and fails three Node tests and two Python tests. To overrule: drop the
+    three assertions.
+16. **After review: each example's `retryable` and `action` are read from the contract**
+    (blocking finding 2). `front/tests/test_printer_examples.py` reads, for each code, the
+    `retryable` and `action` of a request's row ("`retryable` false, `action` `cancel`"), of
+    the table of the codes of the printer requests and of the table of the front server's
+    error reports, fails if two rows give a code two ways, and compares each example file with
+    them: a file has an `action` exactly when its code's row names one. Both of the reviewer's
+    mutations (`printer-cancel-start-being-sent.json` with `retryable` true;
+    `printer-stop-following-not-started.json` without its `action`) were made by hand and each
+    fails its file's test. The contract's answers are now read once for the module (minor
+    finding 5). To overrule: the type check alone.
+17. **After review: [contract-gaps.md](../contract-gaps.md) gains entries 25 to 28** (blocking
+    finding 3): the path read as sent (front-p1 decision 15), fields of any form (front-p3
+    decision 2), fields named `time`, `component` or `event` (front-p3 decision 3) and the
+    relay's `component_named` and `withheld` (front-p3 decision 12), each checked in the
+    relay's code on `main`; all four are compatible. Its opening now says which silences it
+    leaves out (one side's own workings that pass nothing between components), and its short
+    answer's "Everything else" names the entries it covers. To overrule: list the one-sided
+    decisions too.
+18. **Minor finding 4 is declined beyond the record:** decision 6 now says plainly that it
+    reads the task narrowly, and why; no `401` or `403` file is added, since no request of any
+    phase has one and the stand-in relay cannot give them.
 
 ## Targets missed
 
@@ -112,6 +158,8 @@ What the batch builds:
   more than twenty-five answers without an example; the wizard's README check on its first
   file), and the files'
   checks by mutation of two files by hand (two tests failed); not each new file one by one.
+  After review, each file's `retryable` and `action` are held to its contract row by a test
+  (decision 16), so a wrong value in any one file now fails.
 - **`delivery.start_being_sent` cannot be produced by the wizard's fakes' model,** only on
   demand: the model has no "start allowed, not yet sent" moment.
 - **Until printer delivery's item 16, the relay's refusals of a send, a cancel and a
