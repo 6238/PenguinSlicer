@@ -211,6 +211,38 @@ def test_a_new_held_sync_of_a_daemon_ends_its_earlier_one(bench):
     assert bench.relay._holds == {}
 
 
+def replaced_hold(bench):
+    """A daemon's held sync replaced by its re-post: the first is answered and ends its own
+    hold, and the second is then the one held."""
+    bench.paired()
+    first = Held(bench)
+    bench.clock.wait_for_sleepers(1)
+    second = Held(bench)
+    assert first.answer().get_json()['job'] is None
+    bench.clock.wait_for_sleepers(1)
+    return second
+
+
+def test_a_send_after_a_replaced_hold_answers_the_new_one_at_once(bench):
+    """The replaced hold's own end leaves the new hold registered, so a send still ends it."""
+    second = replaced_hold(bench)
+    job = bench.send()
+    assert second.answer().get_json()['job']['id'] == job
+    assert sync_lines(bench)[-1]['held_s'] == 0
+
+
+def test_a_stop_after_a_replaced_hold_answers_the_new_one_at_once(bench):
+    second = replaced_hold(bench)
+    bench.relay.stop()
+    assert second.answer().get_json() == {'job': None, 'holds': True, 'stopping': True}
+
+
+def test_an_unpairing_after_a_replaced_hold_answers_the_new_one_at_once(bench):
+    second = replaced_hold(bench)
+    assert bench.relay.unpair(SAM).status == 200
+    assert second.answer().get_json()['job'] is None
+
+
 def test_a_stop_answers_every_held_sync_at_once_and_none_is_held_after(bench):
     bench.paired()
     elsewhere = Asker(SAM.user_key, SAM.user_name, OTHER_GROUP)
@@ -412,6 +444,21 @@ def test_a_second_outage_writes_its_own_time(bench):
     bench.clock.advance(125)
     bench.relay.tick()
     assert bench.paired_record()['silent_since'] == rec.stamp(second)
+
+
+def test_a_daemon_paired_again_and_awaiting_its_token_is_never_written_offline(bench):
+    """The relay remembers when it last heard a daemon across an unpairing. Paired again
+    with the same daemon, its new record awaits the token: no silence is written to it,
+    since the new pairing has not been heard from at all."""
+    bench.paired()
+    assert bench.relay.unpair(SAM).status == 200
+    assert bench.offer(code='C0DE3333').status_code == 404
+    assert bench.relay.pair(ALEX, 'C0DE3333').status == 201
+    assert bench.paired_record()['daemon'] == DAEMON
+    bench.clock.advance(125)                      # past two minutes, within the 15 for the token
+    bench.relay.tick()
+    assert bench.paired_record()['silent_since'] is None
+    assert bench.log.events('daemon_offline') == []
 
 
 def test_the_offline_rule_is_written_by_the_relays_own_round(bench):

@@ -30,7 +30,8 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`daemon_app.py`, `servi
 `delivery/daemon/tests/test_daemon_rhythms.py`, `delivery/tests/test_rhythms_together.py`
 and `delivery/tests/test_sliced_file_together.py`, with one test added to
 `test_daemon_cli.py` and the tests of the old 20-second limit moved to 40. The fast suite
-went from 1,485 tests to 1,543.
+went from 1,485 tests to 1,554 (1,550 after the first review's fixes, and four more after
+the second's).
 
 ## Decisions made
 
@@ -157,6 +158,33 @@ went from 1,485 tests to 1,543.
     test covers the review's first minor finding (the `last_sync_at = None` at the end of
     the random wait: removed, a printing daemon syncs 10 s after the last sync, not at the
     wait's end of 2 s).
+20. **The second review's blocking finding changed no code either**: a replaced hold's own
+    `hold_end` must leave the new hold registered (decision 16), and no test checked it.
+    Three tests now replace a daemon's held sync with its re-post and then end the new one
+    by a send, by `stop()` and by an unpairing; under the reviewer's mutant (`hold_end`
+    deleting the daemon's whole entry) each sleeps to the fake clock's ceiling ("the held
+    sync was never answered"), and each passes on the code as built.
+21. **From the second review, the `token_collected_at is None` guard of
+    `Relay._note_silences` is not redundant: it now has a test.** The relay's memory of
+    when it last heard a daemon (`_heard`) is keyed by daemon and outlives an unpairing. A
+    daemon unpaired and paired again under the same id has a new record awaiting its token
+    while `_heard` still holds the old pairing's last sync; without the guard, the round
+    writes `silent_since` and a `daemon_offline` line for a pairing never heard from. The
+    test fails under the guard's removal and passes with it. To overrule: clear `_heard`
+    at an unpairing, and the guard may then go.
+22. **From the second review, declined: the `self.clock.wake()` in `Relay.hold_begin`
+    stays.** The mutant is equivalent today, as the reviewer says: the real clock's sleep
+    is the event itself, and the new hold's own sleep wakes the fake clock. It stays so
+    that a replaced hold is ended by the same two steps as every other ending
+    (`_wake_holds`), which keeps a sleeper on any clock from waiting out its 55 s. To
+    overrule: delete it; nothing changes.
+23. **From the second review, declined: `RunLoop._post_sync` keeps `if not hold` before
+    `_sent_progress = progress`.** Equivalent: a held sync never carries progress
+    (decision 7), so the assignment would at most set `_sent_progress` to `None`, and that
+    value is compared only with the progress of a later delivery job, which carries its own
+    job id and differs from the last progress sent either way. The condition says that
+    only an unheld sync reports progress, which is the rule a reader looks for there. To
+    overrule: delete it; nothing changes.
 
 ## For the other builders
 
