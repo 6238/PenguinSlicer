@@ -10,10 +10,10 @@ with Download as its one button, coming back to running work, the page reloading
 a new version and the wizard's reports about itself: phase 2 is built. Of phase 5, the
 printer-status icon with the printer details, pairing and unpairing, the Send step with
 a printer, the print card after Send with Cancel sending, a print that has gone quiet with Stop
-following, the last-print note, and coming back to the Send step to a print are built, against a
-stand-in for the front server that answers as the contract says, with the page's following of a
-print's progress underneath them. None of it has yet met the real front server's printer half,
-the real relay or a real printer; what waits for them, and for later phases, is listed in
+following, the last-print note, and coming back to the Send step to a print are built, with the
+page's following of a print's progress underneath them, and joined with the real front server,
+relay and daemon against a simulated printer on one machine; none of it has met a real printer.
+What waits for the real printer, and for later phases, is listed in
 [What is to be built, by phase](#what-is-to-be-built-by-phase).
 This guide is its design: what a user sees and does at
 every step, what the code in the browser must do and how well, and what is still undecided.
@@ -1437,8 +1437,8 @@ print: "Stopped following Alex Chen's print at 11:40 am. How it ended is not kno
 printer delivery gave the print up after a day without news, "Gave up following Alex Chen's
 print after 24 hours without news. How it ended is not known." (with "your" for the user's
 own), which is the recommendation of
-[After a print is no longer followed](#after-a-print-is-no-longer-followed) and what phase 5
-builds until the owner rules. And when the program beside the printer is older than the
+[After a print is no longer followed](#after-a-print-is-no-longer-followed) and what is
+built until the owner rules. And when the program beside the printer is older than the
 current one: "The PenguinSlicer program on the computer beside Shop H2S is out of date.",
 with the link "How to update it" to the
 [page on how to pair a printer](../docs/guides/how-to-pair-a-printer.md), as printer
@@ -1485,11 +1485,10 @@ is paired, is a quiet link, **Unpair this printer**. It asks in a confirmation: 
 in 6238 (Popcorn Penguins) can send to it until it is paired again." with **Unpair** and
 Keep. While a print that PenguinSlicer is following is going on the link is off, and one
 line under it says why, "Shop H2S is printing; unpair it when the print has ended.", as a
-line and not a tooltip, because touch shows no tooltip. Whether the relay itself refuses
-an unpairing then, or only the wizard withholds it, is undecided in
-[printer delivery's guide](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended);
-phase 5 builds its recommendation, the relay's refusal, whose sentence a second page that
-asks all the same shows under the link. When printer delivery refuses an unpairing because
+line and not a tooltip, because touch shows no tooltip. The relay itself refuses an
+unpairing then too, the recommendation of an item still open in
+[printer delivery's guide](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended),
+and a second page that asks all the same shows the relay's sentence under the link. When printer delivery refuses an unpairing because
 there have been too many, the link stays off with that sentence until the wait it names has
 passed, as the pairing form does.
 After unpairing, the icon says No printer. Any user of the group may pair and unpair;
@@ -2584,9 +2583,10 @@ step, with the machine's figures and never a part's name. A use in which the vie
 no frame rate to report, and sends no summary. The layout code failing on a part is told apart from
 the page asking the layout code for something wrong, which is reported as the page's own failure.
 
-Phase 5 has begun, against the simulated printer, with the front server's half built at the same
-time: the wizard is built and tested against a stand-in that answers every printer request as the
-contract and its examples say, so that the two meet when they are joined. Built so far:
+Of phase 5, every item is built and joined with the real front server, relay and daemon against
+the simulated printer, and unproven at the H2S. The wizard's fast tests and browser tests run it
+against a stand-in that answers every printer request as the contract and its examples say; the
+joined suite runs it over the real chain (the last item below). Built:
 
 - **The printer-status icon and the printer details**, as
   [The printer-status icon](#the-printer-status-icon) describes them, in every state the
@@ -2811,8 +2811,9 @@ following, or printer delivery's relay gives the print up after a day (24 hours)
 word.
 What the printer-status icon and the printer details show afterwards is not decided.
 
-**What is known.** Printer delivery ends such a delivery job as failed, with a sentence
-that the outcome is unknown. The icon's "Failed" means a fault at the printer that
+**What is known.** Printer delivery ends such a delivery job as stopped following or as
+given up, two endings apart from a failed print, each with a sentence that the outcome is
+unknown. The icon's "Failed" means a fault at the printer that
 someone has to see to, and the printer details' Failed row says when the print stopped
 and at which layer; neither is true here. The daemon is still silent at that moment, so
 the printer's own state is not known either.
@@ -2826,8 +2827,8 @@ the printer's own state is not known either.
 **Recommended:** the first. Printer delivery's guide notes its part of it, an ending
 reported apart from a failure at the printer
 ([its pointer](../delivery/README.md#what-the-wizards-guide-asks-of-printer-delivery)).
-Phase 5 builds it until the owner rules, with the two lines given under
-[the printer details](#the-printer-status-icon).
+What is built is the first, on both sides, with the two lines given under
+[the printer details](#the-printer-status-icon); the owner may overrule it.
 
 #### Saying that a part will need supports
 
@@ -2861,8 +2862,8 @@ the printer details.
 | The front server writes it and hands it to the relay with the send | The same words | A little more in the front server. No panel ever shows text a page made up |
 
 **Recommended:** the front server. The front server's and printer delivery's guides note
-the same recommendation from their sides. Phase 5 builds it until the owner rules: the page
-sends no description.
+the same recommendation from their sides. What is built is that recommendation, which the
+owner may overrule: the page sends no description, and the front server writes it.
 
 ### Unmeasured
 

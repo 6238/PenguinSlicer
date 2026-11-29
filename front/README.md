@@ -2,8 +2,10 @@
 
 The front server is built for phase 2, but for the tests that run a previous release
 against it, which wait for a second release: it serves the real wizard on one machine,
-beside the slice service, and the joined suite drives the two together in a browser.
-Every other sentence of this guide describes the design, and the section
+beside the slice service, and the joined suite drives the two together in a browser. Its
+half of phase 5 is built too: it runs printer delivery's relay in its own process, joined
+on one machine with the real daemon, a simulated printer and the wizard in a browser, and
+never yet at a real printer. Every other sentence of this guide describes the design, and the section
 [What is built in which phase](#what-is-built-in-which-phase) says which phase of
 [the plan](../docs/plans/penguin-slicer-plan.md) builds each piece of it and what is built
 so far. This
@@ -545,9 +547,10 @@ page makes a value for each submission, and a repeat that carries the same value
 answered with the first attempt's slice job. The value is remembered beside the slice
 job by the slice service, which is what the front server relies on
 ([the slice service's guide](../slice/README.md#a-plate-configuration-submitted-twice));
-the front server passes the value in and the answer back. The same idea is recommended
-for the repeated send of phase 5, which is open
-([printer delivery's guide](../delivery/README.md#a-send-repeated-while-its-delivery-job-is-live)).
+the front server passes the value in and the answer back. A repeated send to the printer
+is answered with the delivery job already under way, printer delivery's recommendation of
+an item still open to the owner
+([Running the relay](#running-the-relay-from-phase-5)).
 
 ### A plate configuration submitted while the slice service stops
 
@@ -867,7 +870,7 @@ above.
 
 **A repeated send must be harmless.** A page retries a request whose answer it did not
 receive, so a send can arrive twice from the same user with the same sliced file while its
-delivery job is still live. Phase 5 builds printer delivery's recommendation: the repeat is
+delivery job is still live. What is built is printer delivery's recommendation: the repeat is
 answered with that same delivery job, so that it starts no second print and is not refused
 on the grounds that the printer is now busy. Printer delivery's guide keeps the item open
 for the owner to rule on
@@ -878,7 +881,7 @@ the plate prints, from the plate configuration at the moment it is submitted, an
 to the relay with the send, so that no panel shows text a page made up. That is the
 recommendation of an item still open for the owner
 ([The one-line description of a plate](#the-one-line-description-of-a-plate)), and what
-phase 5 builds.
+is built.
 
 **It spends a thread on each idle daemon.** A daemon's regular request to the relay is
 the **sync**. While a printer is idle the relay holds its answer to the daemon's sync
@@ -1711,13 +1714,15 @@ in the cookie, which is when renewing them first matters. How that work divides 
 the browser and the front server, and what it costs in calls, is designed in that phase
 before anything is built.
 
-**Phase 5: the real printer.** The relay joins the front server's process. The front
-server gives it who is asking, the place for its records and the sliced file; applies
-the second half of the sliced file's rule (two hours after the last print, and storing
-afresh at each send); writes each plate's one-line description; serves progress streams
-for prints; holds the relay's secret key; lets the daemons' requests in; tells the relay
-to answer its held syncs when stopping; and writes the relay's log lines and what the
-daemons report about themselves.
+**Phase 5: the real printer.** The front server's half is built, as the two lists above
+say, and joined against the simulated printer only. What remains of the phase for the
+front server is what only the session at the H2S and the hosted front server can show: a
+daemon on another computer reaching the relay, the held wait and a print's progress
+stream through Cloudflare and Railway, the client's address as Cloudflare reports it, and
+the memory of fifty held syncs
+([The front server's memory](#the-front-servers-memory)). A command that prints the
+daemons still to be given a new token after the relay's secret key is replaced is not
+built, and no phase holds it yet.
 
 In no phase: the configuration's edit screens, permissions inside a group, more than
 one printer for a group, the different kind of server for many connections, something
