@@ -332,7 +332,11 @@ def make_daemon_app(relay):
             line('telemetry', 400, code='too_large', bytes=len(data))
             return jsonify({'error': 'request too large'}), 400
         try:
-            daemon, boot, head, reports = tm.parse(request.get_json(silent=True))
+            parsed = request.get_json(silent=True)
+        except RecursionError:
+            parsed = None                   # JSON nested deeper than the parser goes
+        try:
+            daemon, boot, head, reports = tm.parse(parsed)
         except tm.BadRequest as error:
             line('telemetry', 400, code='bad_request', error=str(error))
             return jsonify({'error': str(error)}), 400

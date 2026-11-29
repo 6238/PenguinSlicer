@@ -161,6 +161,76 @@ telemetry report and every line on the daemon's screen. The fixture files are in
     telemetry paragraph, the words row of known future work removed, the six tests on the
     wall clock now past). To overrule: revert those lines; they are statements of fact.
 
+The review of pull request #71 found four blocking and thirteen minor points. Each blocking
+one was real: a test was written for it and seen to fail with the reviewer's mutation in
+place (`self._first_status_seen or` removed; `if True:` for the end's check; the
+`too_large` count removed; the relay's give-back removed), then to pass without it. The
+decisions the fixes made:
+
+25. **A printer that shows the print only after several fresh status documents is the test
+    of `first_status_after_start`** (`SlowStarter` in `test_daemon_telemetry.py`, seven
+    fresh documents, one report). Blocking finding 1.
+26. **An acknowledgement sent again is tested through the queue's own path** (a `503`, then
+    `_send_due_ack`), with one `job_ended`. Blocking finding 2.
+27. **The memory of jobs whose end was reported keeps the 200 latest, the oldest forgotten
+    first**, as the memory of acknowledged jobs does, in place of clearing the whole set at
+    201. The details are silent; clearing let a recent job's end be reported twice (minor
+    finding 12). To overrule: `_ended_order` in `run_loop.py`.
+28. **A report too large is tested through `Telemetry.note`** with an error whose trace is
+    one frame of 2,000 quotes (4,000 bytes as JSON, which `fit` cannot shorten), and the
+    next request's `reports_dropped` says `too_large`. Blocking finding 4. The first set
+    of events cannot make such a report from the daemon's own code, as the details say; the
+    test reaches it by noting one directly.
+29. **`since` is the daemon's wall clock at the first drop not yet said**, for every reason,
+    as the details say, in place of the note time of the oldest report dropped (minor
+    finding 4). To overrule: `_count_dropped` in the daemon's `telemetry.py`.
+30. **Every 400 of the relay's telemetry route has a test that reaches it**, with and
+    without a token, and a number past 10¹² and a missing version or platform field each have
+    one (blocking finding 3). Two lines of the relay's module are still not run: a word of a
+    fixed set given as something other than a string, and `fields` sent as `null`; both are
+    reached only by a body no daemon sends, and both answer as the details say.
+31. **An `n` past 10¹² is a `400`**, the bound every other number of a report has, and JSON
+    nested deeper than Python's parser reads (a `RecursionError`) is the `400` of a body that
+    is not a JSON object, not a `500` (minor finding 9). The details were silent on `n`'s
+    size. To overrule: `parse` in the relay's `telemetry.py` and the route in `daemon_app.py`.
+32. **An answered status the telemetry request does not expect (the older relay's `404`) is
+    the relay within reach**: it calls `RelayWatch.answered`, never `failed`, so it never
+    makes a `relay_unreachable`; no answer, a `5xx` and a page in front of the relay still
+    count as out of reach (minor finding 3, reproduced by a test before the fix). The
+    details' "costs it nothing else" is now true, and they say why. To overrule: `_answered`
+    in the daemon's `telemetry.py`.
+33. **`clean` finds a secret and a folder in any case**, as the details say, through a
+    case-blind search, in place of the given, lower and upper forms only (minor finding 7).
+    A folder on Linux found in another case than its own is removed too; removing a little
+    more than needed is the safe side. To overrule: `clean`.
+34. **The `200` line of an unproven telemetry request keeps the daemon id the body
+    claims**, beside `verified` false and `group` `null`, as its report lines do, so that an
+    unpaired daemon's story is read by its id; the details now say so (minor finding 5).
+    The reviewer's claim that the `429` line carries a claimed id is not so: it writes
+    `daemon if named else None` (`daemon_app.py`, the telemetry route). To overrule: write
+    `daemon` only when `named` on the `200` too, and change
+    `test_every_answer_writes_its_request_line_with_the_daemon_and_its_version`.
+35. **`daemon_stopping` is left as built and the details say what it writes** (minor finding
+    6): `keyboard`, `error`, and `signal` when the loop returns of itself; a `SIGTERM` is not
+    caught, so it sends no stop report and the next start says `cut_off`; `unpaired` is never
+    written, since an unpaired daemon waits to be paired again rather than stopping. Catching
+    `SIGTERM` changes how the daemon stops under launchd, systemd and the Windows service on
+    three systems, which wants the session at the H2S's computer to check; it is not a
+    cheap fix. To overrule: a `SIGTERM` handler in `cmd_run` beside `_InterruptOnce`.
+36. **The relay's pattern for a pairing code in the display form is kept, though it also
+    rewrites ordinary pairs of four-letter words** ("have been" is two groups of four of
+    the code's symbols) (minor finding 8, declined). The details ask for exactly this
+    pattern, so that a pairing code a daemon's message carries in any form never reaches
+    the log; the codes are random over the symbols, so a narrower pattern (one needing a
+    digit, say) lets some real codes through. A reader of the log loses a few words of an
+    exception's message, never a secret. To overrule: `PAIRING_CODE_RE`, and the details'
+    sentence with it.
+37. **The `Telemetry` docstring now says the daemon id is not a secret** (minor finding 10),
+    and the relay's unused `Answer` class in `telemetry.py` is removed (minor finding 11).
+38. **The record's Not done now carries delivery-4's Not done 2 and 3** (minor finding 13).
+    Minor finding 1 (the give-back untested) and 2 (`relay_reason`'s `challenge` never run)
+    have a test each.
+
 ## Targets missed
 
 1. **The daemon's tests were written after its code, not before.** The relay's tests were
@@ -178,10 +248,15 @@ telemetry report and every line on the daemon's screen. The fixture files are in
    check against the installed library, but no attempt to a real printer has been reported.
 6. **`upload_done` has no `tls_version`** (decision 17), so the upload's TLS version, one of
    the plan's risks, is not gathered by telemetry.
-7. **Coverage of the two telemetry modules is 94 %** (relay 250 statements, 11 missed; daemon
-   396 statements, 16 missed), below the 98 % of the run loop; the missed lines are
-   defensive branches (a field kind that cannot be reached from the table, a platform that
-   names no version, a marker that cannot be read).
+7. **Coverage of the daemon's telemetry module is 95 %** (401 statements, 13 missed, 11
+   branches partly run), below the 98 % of the run loop. The record said before the review
+   that the missed lines were defensive branches; that was false for the relay's, which
+   were six `400` refusals any client can reach, the drop of a number past 10¹² and a
+   missing version written `unknown` (blocking finding 3, now each tested). The relay's
+   module is now at 99 % (246 statements, 2 missed: a word of a fixed set sent as a
+   non-string, `fields` sent as `null`). The daemon's missed lines include a marker that
+   cannot be read, a platform that names no version on Windows and macOS's empty version,
+   and branches of `PrinterWatch` and `LoopWatch` that catch their own faults.
 
 The figures of the whole, on an aarch64 Linux machine with two workers' share of eight
 processors, each run in random order (pytest-randomly):
@@ -219,6 +294,13 @@ the last runs before the pull request are in its description.
 5. **The two older links of [delivery-1](delivery-1-fake-clock.md)'s Not done 1** in the
    decision map are left: the map is outside `delivery/` and the plan, and other batches are
    editing documents at the same time. The plan's sentence it named is now past tense.
+6. **Removing the spool directory and the 40-minute rule from the older relay**
+   ([delivery-4](delivery-4-rhythms-file-wizard-needs.md), Not done 2): left until
+   `create_app` is rebuilt on the contract's `Relay` (Not done 2 above).
+7. **A held wait in the older relay** ([delivery-4](delivery-4-rhythms-file-wizard-needs.md),
+   Not done 3): not built, by design; a daemon talking to it keeps the rhythm as built.
+8. **Catching `SIGTERM` so that a service manager's stop says `daemon_stopping`**
+   (decision 35): left for the session at the H2S's computer.
 
 Read against the code, items 1 to 16 are built as the details' body says, with the
 differences above; the earlier records' gaps that were telemetry's (the unpaired daemon's

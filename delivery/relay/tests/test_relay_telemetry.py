@@ -257,6 +257,71 @@ def test_a_body_over_32768_bytes_is_400_and_one_of_51_reports_is_400(bench):
     assert post(bench, None, token=bench.token, raw='not json').status_code == 400
 
 
+def _shaped(**changes):
+    sent = body([report(1), report(2)])
+    for name, value in changes.items():
+        if name == 'report':
+            sent['reports'][1] = value
+        else:
+            sent[name] = value
+    return sent
+
+
+@pytest.mark.parametrize('sent, error', [
+    (['a list'], 'the body is not a JSON object'),
+    (_shaped(daemon='d123'), 'daemon is not a daemon id'),
+    (_shaped(daemon=None), 'daemon is not a daemon id'),
+    (_shaped(boot='B71C0E2A'), 'boot is not eight hexadecimal digits'),
+    (_shaped(boot=7), 'boot is not eight hexadecimal digits'),
+    (_shaped(platform='Windows'), 'platform is not an object'),
+    (_shaped(reports=[]), 'reports is not a list of 1 to 50 reports'),
+    (_shaped(report='a report'), 'a report is not an object'),
+    (_shaped(report={'n': 1, 'at': 'x', 'event': 'computer_slept'}),
+     'the reports are not in rising n from 1'),
+    (_shaped(report={'n': True, 'event': 'computer_slept'}),
+     'the reports are not in rising n from 1'),
+    (_shaped(report={'n': 2, 'at': 'x', 'fields': {}}), 'report 2 has no event'),
+    (_shaped(report={'n': 2, 'event': 'computer_slept', 'fields': ['slept_s']}),
+     "report 2's fields are not an object"),
+])
+def test_a_body_not_of_the_shape_is_400_naming_what_is_wrong(bench, sent, error):
+    for token in (bench.token, None):
+        answer = post(bench, sent, token=token)
+        assert answer.status_code == 400 and answer.get_json() == {'error': error}
+    assert lines(bench) == []
+
+
+def test_a_body_nested_too_deep_and_an_n_past_10_to_the_12_are_400(bench):
+    deep = '{"daemon": ' + '[' * 15_000 + ']' * 15_000 + '}'
+    answer = post(bench, None, token=bench.token, raw=deep)
+    assert answer.status_code == 400
+    assert answer.get_json() == {'error': 'the body is not a JSON object'}
+    answer = post(bench, body([report(10 ** 30)]), token=bench.token)
+    assert answer.status_code == 400
+    assert answer.get_json() == {'error': 'the reports are not in rising n from 1'}
+    assert post(bench, body([report(10 ** 12)]), token=bench.token).status_code == 200
+
+
+def test_a_number_past_10_to_the_12_is_dropped_and_one_at_it_kept(bench):
+    post(bench, body([report(1, 'computer_slept', {'slept_s': 10 ** 12 + 1}),
+                      report(2, 'computer_slept', {'slept_s': -(10 ** 12)}),
+                      report(3, 'printer_connected', {'attempt': 10 ** 13})]),
+         token=bench.token)
+    written = [fields for _, fields in lines(bench)]
+    assert 'slept_s' not in written[0] and written[1]['slept_s'] == -(10 ** 12)
+    assert 'attempt' not in written[2]
+
+
+def test_a_missing_version_or_platform_field_is_written_unknown(bench):
+    sent = body([report(1)], platform={'os': 'Linux', 'machine': 7})
+    del sent['version']
+    assert post(bench, sent, token=bench.token).status_code == 200
+    [(_, line)] = lines(bench)
+    assert line['daemon_version'] == 'unknown' and line['os'] == 'Linux'
+    assert line['os_version'] == 'unknown' and line['machine'] == 'unknown'
+    assert line['runtime'] == 'unknown'
+
+
 # -- the limits -------------------------------------------------------------------------------
 
 def test_a_daemon_sending_every_ten_seconds_is_never_refused_and_the_thirteenth_is_429(bench):
@@ -338,6 +403,25 @@ def test_the_whole_relay_keeps_at_most_300_unverified_reports_a_minute(bench):
     # A paired daemon is not touched.
     assert post(bench, body([report(1)]), token=bench.token).get_json() == \
         {'accepted_through': 1}
+
+
+def test_a_report_the_full_relay_refuses_is_not_counted_against_its_address():
+    """The address's minute is given back when the whole relay's refuses the report: an
+    address that waited for the relay is not then refused for reports it never had kept."""
+    settings = RelaySettings(dev=True, telemetry_unverified_reports_per_minute=3,
+                             telemetry_relay_unverified_reports_per_minute=2)
+    bench = Bench(settings=settings).paired()
+    assert post(bench, body([report(1)], boot='aaaaaaaa'),
+                address='198.51.100.1').get_json() == {'accepted_through': 1}
+    bench.clock.advance(30)                        # the whole relay's minute opened at 0
+    assert post(bench, body([report(1)]), address='198.51.100.2').get_json() == \
+        {'accepted_through': 1}
+    for _ in range(3):                             # the whole relay is full
+        assert post(bench, body([report(2)]), address='198.51.100.2').get_json() == \
+            {'accepted_through': 1}
+    bench.clock.advance(30)                        # its minute is out; the address's is not
+    assert post(bench, body([report(2), report(3)]),
+                address='198.51.100.2').get_json() == {'accepted_through': 3}
 
 
 def test_the_10001st_unverified_report_of_a_day_is_dropped_with_its_one_line():

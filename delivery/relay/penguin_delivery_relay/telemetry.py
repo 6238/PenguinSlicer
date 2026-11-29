@@ -220,7 +220,7 @@ def parse(body):
         if not isinstance(report, dict):
             raise BadRequest('a report is not an object')
         n = report.get('n')
-        if isinstance(n, bool) or not isinstance(n, int) or n <= last:
+        if isinstance(n, bool) or not isinstance(n, int) or not last < n <= MAX_NUMBER:
             raise BadRequest('the reports are not in rising n from 1')
         last = n
         if not isinstance(report.get('event'), str):
@@ -251,13 +251,6 @@ class _Key:
         self.used_at = now
         self.unknown = {}
         self.unknown_line_at = None
-
-
-class Answer:
-    __slots__ = ('status', 'body', 'retry_after')
-
-    def __init__(self, status, body, retry_after=None):
-        self.status, self.body, self.retry_after = status, body, retry_after
 
 
 class Intake:

@@ -315,8 +315,10 @@ class RunLoop:
             telemetry.watch = self.relay_watch
             self.loop_watch = telemetry_module.LoopWatch(telemetry, clock, telemetry.wall)
         #: Delivery jobs whose end was reported, and the moments of the job in flight that
-        #: its reports measure from (the start gate's yes, the start command).
+        #: its reports measure from (the start gate's yes, the start command). The ids are
+        #: kept ACK_MEMORY at most, the oldest forgotten first.
         self._ended_reported = set()
+        self._ended_order = deque()
         self._gate_yes_at = None
         self._start_sent_at = None
         self._first_status_seen = False
@@ -959,10 +961,10 @@ class RunLoop:
         `fields` are the figures the relay fills the failure's sentence with."""
         detail = _capped(detail)
         if job_id not in self._ended_reported:
+            if len(self._ended_order) >= ACK_MEMORY:
+                self._ended_reported.discard(self._ended_order.popleft())
+            self._ended_order.append(job_id)
             self._ended_reported.add(job_id)
-            if len(self._ended_reported) > ACK_MEMORY:
-                self._ended_reported.clear()
-                self._ended_reported.add(job_id)
             with self._lock:
                 progress = self.job_progress if self.job_progress and \
                     self.job_progress.get('id') == job_id else None

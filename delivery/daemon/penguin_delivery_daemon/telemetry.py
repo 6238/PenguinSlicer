@@ -27,6 +27,7 @@ import errno
 import json
 import platform as platform_module
 import random
+import re
 import secrets as secrets_module
 import socket
 import ssl
@@ -34,6 +35,8 @@ import threading
 import time
 from collections import deque
 from datetime import datetime, timezone
+
+from penguin_delivery_daemon.relay_client import ChallengeDetected, RelayError, RelayUnreachable
 
 #: The most reports kept in memory, unsent.
 QUEUE_REPORTS = 500
@@ -104,22 +107,22 @@ TRACED_PACKAGES = ('penguin_delivery_daemon', 'bambulabs_api')
 
 
 def clean(text, secrets=(), homes=(), folders=(), limit=MAX_TEXT_CHARS):
-    """`text` with every secret replaced by `<secret>` (as given and in lower case), every
-    home folder by `<home>`, every other folder of the daemon's by `<folder>`, cut to
-    `limit` characters. A secret or a folder shorter than four characters is left: it would
-    be found by chance."""
+    """`text` with every secret replaced by `<secret>`, every home folder by `<home>`, every
+    other folder of the daemon's by `<folder>`, each found in any case (a Windows path names
+    one folder in any case), cut to `limit` characters. A secret or a folder shorter than
+    four characters is left: it would be found by chance."""
     if not isinstance(text, str):
         text = str(text)
     for secret in sorted({s for s in secrets if isinstance(s, str) and len(s) >= 4},
                          key=len, reverse=True):
-        for form in (secret, secret.lower(), secret.upper()):
-            text = text.replace(form, SECRET)
+        text = re.sub(re.escape(secret), SECRET, text, flags=re.IGNORECASE)
     # The longest path first, so that a folder inside a home is named as the folder.
     marked = [(p, HOME) for p in homes] + [(p, FOLDER) for p in folders]
     for path, mark in sorted(((p, m) for p, m in marked if isinstance(p, str) and len(p) >= 4),
                              key=lambda item: len(item[0]), reverse=True):
         for form in {path, path.replace('\\', '/'), path.replace('/', '\\')}:
-            text = text.replace(form, mark)
+            text = re.sub(re.escape(form), mark.replace('\\', r'\\'), text,
+                          flags=re.IGNORECASE)
     return text[:limit]
 
 
@@ -263,6 +266,14 @@ def connect_reason(error):
     return 'other'
 
 
+def _answered(error):
+    """Did the relay answer, with a status the telemetry request does not expect (a 404 from
+    the older relay, which has no telemetry route)? No answer, a 5xx and a page in front of
+    the relay are the relay out of reach; anything that is not the relay client's is too."""
+    return (isinstance(error, RelayError)
+            and not isinstance(error, (RelayUnreachable, ChallengeDetected)))
+
+
 def _one_line(error):
     text = str(error) if not isinstance(error, str) else error
     lines = text.splitlines()
@@ -303,7 +314,8 @@ class Telemetry:
     """The daemon's reports: noted as things happen, kept in memory, sent to the relay.
 
     `relay` is the RelayClient (its `token` and `telemetry`); `config` the daemon's settings
-    (its access code, token, pairing code and daemon id are the secrets `clean` removes);
+    (its access code, token and pairing code are the secrets `clean` removes; the daemon
+    id is not a secret, and every report's body carries it);
     `clock` the monotonic clock every wait is measured on; `wall` the wall clock a report's
     `at` is read from; `folders` the daemon's folders besides the homes (its downloads)."""
 
@@ -377,7 +389,7 @@ class Telemetry:
                       'fields': kept}
             fitted = fit(report)
             if fitted is None:
-                self._count_dropped('too_large', 1, report['at'])
+                self._count_dropped('too_large', 1)
                 return
             self._keep(fitted)
 
@@ -385,11 +397,13 @@ class Telemetry:
         """One report into the memory; past QUEUE_REPORTS the oldest goes, counted."""
         self._queue.append(report)
         while len(self._queue) > QUEUE_REPORTS:
-            dropped = self._queue.popleft()
-            self._count_dropped('memory_full', 1, dropped['at'])
+            self._queue.popleft()
+            self._count_dropped('memory_full', 1)
 
-    def _count_dropped(self, why, count, since):
-        entry = self._dropped.setdefault(why, [0, since])
+    def _count_dropped(self, why, count):
+        """Count `count` reports dropped for `why`; `since` is the time of the first drop
+        not yet said, by the daemon's wall clock."""
+        entry = self._dropped.setdefault(why, [0, stamp(self.wall())])
         entry[0] += count
 
     def note_error(self, doing, error, *, delivery=None):
@@ -468,7 +482,12 @@ class Telemetry:
         except Exception as error:          # noqa: BLE001  (any failure: keep and wait)
             self.last_answer = ('failed', relay_reason(error))
             if self.watch is not None:
-                self.watch.failed(error)
+                if _answered(error):
+                    # An answer outside the protocol (the older relay's 404): the relay is
+                    # within reach, only without this route.
+                    self.watch.answered()
+                else:
+                    self.watch.failed(error)
             self._wait_after_failure(now)
             return
         self.last_answer = (outcome, value)
@@ -486,7 +505,7 @@ class Telemetry:
             sent = body['reports']
             self._forget_through(sent[-1]['n'])
             with self._lock:
-                self._count_dropped('refused', len(sent), sent[0]['at'])
+                self._count_dropped('refused', len(sent))
             self._next_at = now + EVERY_S
         elif outcome == 'rate_limited':
             self._next_at = now + max(EVERY_S, min(float(value or 60.0), MAX_RETRY_AFTER))

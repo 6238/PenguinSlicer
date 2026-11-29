@@ -2736,7 +2736,7 @@ many bytes as characters in the line; a missing one is written `unknown`.
 | `401` | `{"error": "repair"}`, a token that does not verify, or one that names another daemon than the body's `daemon` | Sends its reports from then on without that token, as unproven, at once; its sync's own rules apply to the token |
 | `403` | `{"error": "unpaired"}`, a token whose daemon no paired-printer record names | The same |
 | `503` | `{"error": "store unavailable"}`, the store failing while the token is proven | Keeps its reports and tries again with the backoff, as for any answer below |
-| `400` | `{"error": "…"}`, a body that is not this shape (the text names what is wrong), or `{"error": "request too large"}` for one over 32,768 bytes | Drops that request's reports, counting them in a `reports_dropped` (`why` `refused`), so that one bad report never blocks the rest |
+| `400` | `{"error": "…"}`, a body that is not this shape (the text names what is wrong: among them an `n` that does not rise or is past 10¹², and JSON nested deeper than the parser reads, which is "the body is not a JSON object"), or `{"error": "request too large"}` for one over 32,768 bytes | Drops that request's reports, counting them in a `reports_dropped` (`why` `refused`), so that one bad report never blocks the rest |
 | `429` | `{"error": "rate limited"}`, with `Retry-After` | Waits that long (at least ten seconds, at most 300) and sends again; keeps its reports |
 | anything else, or no answer | | Keeps its reports and tries again with the sync's backoff (5 to 60 s, doubling, shortened by up to a quarter at random, never sooner than ten seconds) |
 
@@ -2744,7 +2744,10 @@ A telemetry request is not refused for a daemon below `oldest_daemon_version`: t
 what shows why an old daemon fails. It is refused over plain HTTP outside `dev`, as every
 daemon route is. Each answer writes one relay line `daemon_request` with `route`
 `telemetry`, its `status`, the daemon and its group when proven, and on a `200` `verified`,
-`reports` and `accepted_through`.
+`reports` and `accepted_through`. The `200` of an unproven request carries the daemon id the
+body claims beside `verified` false and `group` `null`, as its report lines do, so that an
+unpaired daemon's story is read by its id like any other; every other answer to an unproven
+request writes no daemon id.
 
 A repeat is harmless: the relay remembers, in memory, the highest `n` it took for each key
 and skips a report it took already. The key of a verified request is the token's daemon and
@@ -2854,7 +2857,11 @@ seconds have passed since its last request (`EVERY_S`), at once for the first re
 start; never more than one request is in flight (`send_due`); a held sync never delays it,
 since the run loop sends it at the start of each tick, apart from the sync and its backoff,
 while the held sync waits on a thread of its own. At a stop, `run` notes `daemon_stopping`
-and makes one last request (`flush`); what it cannot send is lost with the process. Whether
+and makes one last request (`flush`); what it cannot send is lost with the process. As
+built, `why` is `keyboard` for Ctrl-C, `error` for a start that failed, and `signal` when the
+loop returns of itself; a termination signal (`SIGTERM`, a service manager's stop) is not
+caught, so it sends no `daemon_stopping` and the next start says `cut_off`; and `unpaired`
+is never written, since an unpaired daemon does not stop but waits to be paired again. Whether
 the previous run was cut off is known from a marker file in the daemon's home (`running`,
 `paths.DaemonHome.running`), written `running` at start and `stopped` at a stop on purpose,
 so that a daemon with no marker is `first`; it holds no secret.
@@ -2926,13 +2933,17 @@ pairing"; a bad token is `401`, a token naming another daemon `401`, an unpaired
 token `403`, and nothing is written; a store that fails while a token is proven is `503`
 and the daemon's reports are taken at its next request; plain HTTP outside `dev` is `403`;
 a daemon below the oldest version is not refused its telemetry; a body of exactly 32,768 bytes is taken and one of
-32,769 is `400`, as is one of 51 reports and one that is not JSON; a verified daemon sending
+32,769 is `400`, as is one of 51 reports and one that is not JSON, and each other body not
+of the shape is `400` naming what is wrong (with or without a token), JSON nested 15,000
+deep and an `n` past 10¹² among them; a number past 10¹² is dropped; a missing version or
+platform field is written `unknown`; a verified daemon sending
 every ten seconds, with its request at once after a start, is never refused, and the
 thirteenth request in a minute is `429` with `Retry-After`; 61 reports in a minute answer
 `accepted_through` the sixtieth; the 5,001st of a day is dropped and the day's line written
 when the day ends; unverified reports past 30 from one address wait while another address
 still passes; unverified requests past 60 a minute from one address are `429`; the whole
-relay keeps at most 300 unverified reports a minute and a paired daemon still passes; the
+relay keeps at most 300 unverified reports a minute and a paired daemon still passes, and
+a report the full relay refuses is not counted against its address; the
 10,001st unverified report of a day is dropped with its one line; one address past 1,000
 unverified reports a day is dropped while another passes; a repeated request is written
 once, unverified and verified apart; an unverified request naming a verified daemon's id and
@@ -2950,7 +2961,12 @@ of the table notes its report (refused, timed-out, TLS, name, no-route connectio
 access code refused, a connection lost and the reconnection, a cut-off previous run, a clock
 that jumps, a wait that runs late, a fetch and an upload failing then passing, each answer of
 the gate, an exception in each stage of a job, while pairing and while saving the settings,
-an unpairing, the relay out of reach and back); the first report goes at once and then one
+an unpairing, the relay out of reach and back); a printer that shows the print only after
+several fresh status documents notes one `first_status_after_start`; an acknowledgement
+sent again after a failure, and one of a recent job past 200 others, notes no second
+`job_ended`; a secret and a home folder are found in any case; a report too large is dropped
+and said as `too_large`, and `since` is the time of the first drop; the older relay's `404`
+is not the relay out of reach; the first report goes at once and then one
 request in ten seconds, 50 reports at most; `accepted_through` forgets only what it names;
 the 501st report drops the oldest and a `reports_dropped` is sent; a `429` waits its
 `Retry-After`; a `400` drops its reports and counts them; a relay out of reach keeps the
@@ -3044,7 +3060,8 @@ was made; a send more than forty minutes (`SLICE_MAX_AGE_SECONDS`) later is refu
 
 The older relay has no daemon telemetry route: a daemon talking to it is answered `404` to
 its telemetry requests, keeps its reports (at most 500) and tries again with the backoff,
-which costs it nothing else.
+which costs it nothing else: an answered `404` is the relay within reach, so it never counts
+toward a `relay_unreachable`.
 
 `on_event(kind, group_number=, user=, metadata=)` receives `printer_send` and
 `printer_ack` (with the daemon's `code`; `metadata.expired` on an expiry).

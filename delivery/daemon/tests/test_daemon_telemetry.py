@@ -171,6 +171,16 @@ def test_no_report_holds_the_home_folders_or_the_downloads_folder(daemon):
     assert report['fields']['trace'] == '<folder>/x.part <home>/x'
 
 
+def test_a_secret_and_a_home_folder_are_found_in_any_case(tmp_path):
+    daemon = Daemon(tmp_path, pairing_code=CODE)
+    daemon.telemetry.note('error', doing='pairing', kind='E', where='w', trace='t',
+                          message='code b6MQdn77, key EyJkYWVtb24iOiJkM2Y4YTYxYzA5YjI3ZTQ1MCJ9'
+                                  '.SIGNED-token, \\HOME\\Alex\\x and /HOME/ALEX/y')
+    [report] = daemon.telemetry.pending()
+    assert report['fields']['message'] == ('code <secret>, key <secret>, <home>\\x and '
+                                           '<home>/y')
+
+
 def test_the_token_the_relay_hands_later_and_a_refused_token_are_secrets_too(daemon):
     daemon.relay.token = 'a-new-token-from-the-relay'
     daemon.telemetry.note('error', doing='syncing', kind='E',
@@ -354,6 +364,61 @@ def test_a_delivery_job_notes_each_stage_to_the_first_status_after_the_start(dae
                                             'stage': 'starting'}]
 
 
+class SlowStarter(FakePrinter):
+    """A printer that sends fresh, idle pictures for `polls` reports after the start
+    command, then shows the print: the start wait sees several fresh status documents."""
+
+    def __init__(self, polls):
+        super().__init__()
+        self.polls_left = None
+        self.polls = polls
+
+    def start(self, remote_name):
+        self.polls_left = self.polls
+        self.remote_name = remote_name
+        return super().start(remote_name)
+
+    def snapshot(self):
+        if self.polls_left is not None:
+            if self.polls_left == 0:
+                self.set(running(self.remote_name))
+            self.polls_left -= 1
+        return super().snapshot()
+
+
+def test_only_the_first_fresh_status_after_the_start_is_noted(daemon):
+    printer = SlowStarter(polls=6)
+    loop = daemon.loop(printer)
+    daemon.relay.sync_job = dict(JOB, id='j8f3a2c10')
+    loop.tick()
+    assert printer.polls_left < 0                  # the wait saw seven fresh documents
+    [first] = daemon.reports('first_status_after_start')
+    assert first['shows_print'] is False and first['printer_state'] == pr.IDLE
+    assert daemon.reports('job_ended')[0]['ok'] is True
+
+
+def test_an_acknowledgement_sent_again_is_not_a_second_job_ended(daemon):
+    loop = daemon.loop()
+    daemon.relay.ack_error = RelayError('ack answered 503')
+    loop._ack('j8f3a2c10', False, 'the printer refused', code='delivery.start_refused')
+    assert 'j8f3a2c10' in loop.pending_acks       # queued, to be sent again
+    daemon.clock.advance(3600)
+    assert loop._send_due_ack() is True           # the queued acknowledgement goes again
+    assert loop.pending_acks == {}
+    assert len(daemon.relay.acks) == 2
+    assert daemon.reports('job_ended') == [{'delivery': 'j8f3a2c10', 'ok': False,
+                                            'code': 'delivery.start_refused', 'stage': ''}]
+
+
+def test_a_recent_jobs_end_is_reported_once_past_the_memory_of_200(daemon):
+    loop = daemon.loop()
+    ids = [f'j{n:08x}' for n in range(rl.ACK_MEMORY + 1)]
+    for job_id in ids:
+        loop._ack(job_id, True)
+    loop._ack(ids[-2], True)                       # a recent one, acknowledged again
+    assert [f['delivery'] for f in daemon.reports('job_ended')].count(ids[-2]) == 1
+
+
 def test_every_gate_answer_is_noted(daemon):
     printer = FakePrinter()
     loop = daemon.loop(printer)
@@ -441,6 +506,26 @@ def test_the_relay_out_of_reach_is_noted_once_it_answers_with_how_long_and_why(d
 ])
 def test_each_reason_of_the_relay_out_of_reach(text, reason):
     assert tm.relay_reason(RelayUnreachable(text)) == reason
+
+
+def test_a_page_in_front_of_the_relay_is_the_reason_challenge():
+    assert tm.relay_reason(ChallengeDetected('expected JSON from the relay')) == 'challenge'
+
+
+def test_an_older_relay_answering_404_is_not_the_relay_out_of_reach(daemon):
+    """The older relay has no telemetry route: its 404 is an answer. The reports are kept
+    and sent again with the backoff, and no relay_unreachable is noted for it."""
+    daemon.telemetry.watch = tm.RelayWatch(daemon.telemetry, daemon.clock)
+    daemon.telemetry.note('computer_slept', slept_s=40)
+    daemon.relay.telemetry_answers = [RelayError('telemetry answered 404'),
+                                      RelayError('telemetry answered 404')]
+    daemon.telemetry.send_due()
+    daemon.clock.advance(10)
+    daemon.telemetry.send_due()
+    assert len(daemon.relay.telemetry_bodies) == 2
+    daemon.telemetry.watch.answered()              # the next sync is answered
+    assert [r['event'] for r in daemon.telemetry.pending()] == ['computer_slept']
+    assert 'relay_unreachable' not in daemon.events()
 
 
 # -- sending ---------------------------------------------------------------------------------
@@ -534,6 +619,29 @@ def test_a_report_too_large_to_fit_is_dropped_and_counted(daemon):
     oversized = {'n': 1, 'at': 'x', 'event': 'job_ended', 'level': 'info',
                  'fields': {'code': '"' * 2000}}
     assert tm.fit(oversized) is None
+    # A trace of one frame cannot be shortened: 2,000 quotes are 4,000 bytes as JSON. The
+    # report is dropped, and the next request says so.
+    daemon.telemetry.send_due()
+    daemon.clock.advance(10)
+    daemon.telemetry.note('error', doing='other', kind='E', message='m', where='w',
+                          trace='"' * 2000)
+    assert daemon.events() == []
+    daemon.telemetry.send_due()
+    [dropped] = daemon.reports('reports_dropped')
+    assert dropped == {'count': 1, 'why': 'too_large', 'since': '2026-11-28T18:02:10.000Z'}
+
+
+def test_since_is_the_time_of_the_first_drop_not_of_the_report_dropped(daemon):
+    for n in range(500):
+        daemon.telemetry.note('computer_slept', slept_s=n)
+    daemon.clock.advance(60)
+    daemon.telemetry.note('computer_slept', slept_s=500)      # drops the one noted at 18:02
+    daemon.clock.advance(60)
+    daemon.telemetry.note('computer_slept', slept_s=501)
+    daemon.relay.telemetry_answers = [('accepted', 0)]
+    daemon.telemetry.send_due()
+    [dropped] = daemon.reports('reports_dropped')
+    assert dropped['count'] == 2 and dropped['since'] == '2026-11-28T18:03:00.000Z'
 
 
 def test_a_relay_out_of_reach_keeps_the_reports_and_waits_the_backoff(daemon):
