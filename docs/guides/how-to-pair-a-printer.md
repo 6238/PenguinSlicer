@@ -55,13 +55,16 @@ a sliced plate to that printer from PenguinSlicer. A group has one printer.
    PenguinSlicer or from a packed copy of the program alone. The exact steps for someone
    who is not a developer are not yet written: today the program is installed as its
    builders install it.
-3. **Start the pairing.** In a terminal window, type:
+3. **Start the pairing.** In a terminal window, type the command below, with PenguinSlicer's
+   address in place of `ADDRESS` (the address PenguinSlicer is opened at, such as
+   `https://` followed by its name):
 
    ```
-   python -m penguin_delivery_daemon pair
+   python -m penguin_delivery_daemon pair --backend ADDRESS
    ```
 
-   The program listens on the network for five seconds for printers announcing
+   The address is required the first time: without it the program says so and pairs nothing.
+   A later pairing on the same computer reuses the address given before. The program listens on the network for five seconds for printers announcing
    themselves, and lists those it hears, each with a number: type the number of yours. If
    it hears none, which is usual on a school's network, it asks you to type the printer's
    address and serial number. It then asks for the access code, connects to the printer and
@@ -89,8 +92,9 @@ and PenguinSlicer calls it "Bambu Lab printer". If the program found the printer
 itself, PenguinSlicer uses the name the printer reports, the one its owner gave it at the
 printer.
 
-Which address the program uses to reach PenguinSlicer, and whether it asks for one, is not
-yet settled; this page will say so once it is.
+The program has no address of PenguinSlicer's own: it uses the one given when it was first
+paired. PenguinSlicer's hosted address does not exist yet; until it does, the address is that
+of a PenguinSlicer server started by hand.
 
 ## In PenguinSlicer
 

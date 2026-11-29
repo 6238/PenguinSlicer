@@ -24,13 +24,15 @@ from penguin_delivery_daemon import __main__ as main_mod
 WALK = Path(__file__).resolve().parents[3] / 'docs' / 'guides' / 'session-at-the-h2s.md'
 
 #: The two ways the walk starts the daemon: from the repository with uv (Mac or Linux), or on
-#: Windows with py. Any other `python -m penguin_delivery_daemon` is read as the first, so a
-#: command written another way is still checked.
+#: Windows with py. `py.exe` and `python.exe` are read as the second, any other
+#: `python -m penguin_delivery_daemon` as the first, so a command written another way is
+#: still checked.
 UV, PY = 'uv', 'py'
 
 #: A daemon command wherever it stands in a line: after a prompt, with any spacing.
 COMMAND = re.compile(
-    r'(?:^|[\s`$>])(?P<how>uv\s+run\s+--directory\s+delivery\s+python|py|python3?)'
+    r'(?:^|[\s`$>])(?P<how>uv\s+run\s+--directory\s+delivery\s+python|py(?:\.exe)?|'
+    r'python3?(?:\.exe)?)'
     r'\s+-m\s+penguin_delivery_daemon(?=\s|$)(?P<rest>.*)$')
 
 #: An inline code span of a line outside the fenced blocks.
@@ -47,9 +49,20 @@ def _command(text):
     found = COMMAND.search(text)
     if not found:
         return None
-    how = PY if found.group('how') == 'py' else UV
+    # `py`, and anything typed with `.exe`, is a Windows command.
+    word = found.group('how')
+    how = PY if word == 'py' or word.endswith('.exe') else UV
     words = re.split(r'\s+2>&1(?:\s|$)|\s\|\s', found.group('rest'), maxsplit=1)[0]
-    return how, shlex.split(words, posix=(how == UV))
+    if how == UV:
+        return how, shlex.split(words, posix=True)
+    # PowerShell drops a word's enclosing quotes, so `""` is an empty word.
+    return how, [_unquoted(word) for word in shlex.split(words, posix=False)]
+
+
+def _unquoted(word):
+    if len(word) >= 2 and word[0] == word[-1] and word[0] in '"\'':
+        return word[1:-1]
+    return word
 
 
 def walk_commands(text):
@@ -117,14 +130,34 @@ def _option(argv, name):
     return None
 
 
+def _default_home_pair(argv):
+    """A pair command that names no home: the checklist's check of the default folder."""
+    return bool(argv) and argv[0] == 'pair' and _option(argv, '--home') is None
+
+
 def homes_by_way(commands):
     """For each way of starting the daemon, the homes its pair, run, status and record
-    commands name: one home each is right; None stands for a command that names none."""
+    commands name: one home each is right; None stands for a command that names none, or
+    names an empty one. A pair that names no home is the default folder's check and is
+    counted by default_home_pairs instead; what it writes is never used by a later command,
+    since every run, status and record command is counted here."""
     homes = {}
     for _text, how, argv in commands:
-        if argv and argv[0] in HOMED:
-            homes.setdefault(how, set()).add(_option(argv, '--home'))
+        if argv and argv[0] in HOMED and not _default_home_pair(argv):
+            homes.setdefault(how, set()).add(_option(argv, '--home') or None)
     return homes
+
+
+def ways_with_a_homed_pair(commands):
+    """The ways of starting the daemon that have a pair command naming a home, so that the
+    home their run, status and record commands name is one a pair wrote."""
+    return {how for _text, how, argv in commands
+            if argv and argv[0] == 'pair' and _option(argv, '--home')}
+
+
+def default_home_pairs(commands):
+    """The pair commands that name no home, as (the text, how it starts)."""
+    return [(text, how) for text, how, argv in commands if _default_home_pair(argv)]
 
 
 def pairs_without_backend(commands):
@@ -162,8 +195,51 @@ class TestTheWalksDaemonCommands(unittest.TestCase):
                 self.assertEqual(len(homes.get(how, ())), 1, homes.get(how))
                 self.assertNotIn(None, homes[how])
 
+    def test_each_way_pairs_into_the_home_its_other_commands_name(self):
+        self.assertEqual(ways_with_a_homed_pair(self.commands), {UV, PY})
+
+    def test_the_walk_checks_the_default_folder_on_windows_once(self):
+        """The checklist's line that pair writes `%LOCALAPPDATA%\\PenguinDelivery\\config.toml`
+        is settled by one Windows pair that names no home, kept apart from the session's
+        daemon: no run, status or record command names the default folder."""
+        self.assertEqual([how for _, how in default_home_pairs(self.commands)], [PY])
+
     def test_every_pair_command_names_the_front_server(self):
         self.assertEqual(pairs_without_backend(self.commands), [])
+
+    def test_a_pair_with_an_empty_front_server_is_caught(self):
+        text = ('```\n'
+                'py -m penguin_delivery_daemon pair --home C:\\h2s --backend= --dev\n'
+                'py -m penguin_delivery_daemon pair --home C:\\h2s --backend "" --dev\n'
+                'py -m penguin_delivery_daemon pair --home C:\\h2s --backend\n'
+                '```\n')
+        self.assertEqual(len(pairs_without_backend(walk_commands(text))), 3)
+
+    def test_a_command_typed_with_exe_is_found_as_a_windows_command(self):
+        text = ('```\n'
+                'py.exe -m penguin_delivery_daemon status --hom C:\\h2s\n'
+                'PS C:\\> python.exe -m penguin_delivery_daemon record --home C:\\h2s\n'
+                '```\n')
+        commands = walk_commands(text)
+        self.assertEqual([how for _, how, _ in commands], [PY, PY])
+        self.assertEqual([option for _, option in shortened_options(commands)], ['--hom'])
+        self.assertEqual(commands[1][2], ['record', '--home', 'C:\\h2s'])
+
+    def test_a_default_folder_pair_is_kept_apart_from_the_homes(self):
+        """A pair naming no home is counted apart; a run naming none is still a home of None,
+        and a way whose only pair names no home has no homed pair."""
+        text = ('```\n'
+                'py -m penguin_delivery_daemon pair --backend http://127.0.0.1:8600 --dev\n'
+                'py -m penguin_delivery_daemon run\n'
+                'py -m penguin_delivery_daemon status --home C:\\h2s\n'
+                'py -m penguin_delivery_daemon record --home=\n'
+                '```\n')
+        commands = walk_commands(text)
+        self.assertEqual(default_home_pairs(commands),
+                         [('py -m penguin_delivery_daemon pair --backend '
+                           'http://127.0.0.1:8600 --dev', PY)])
+        self.assertEqual(homes_by_way(commands), {PY: {None, 'C:\\h2s'}})
+        self.assertEqual(ways_with_a_homed_pair(commands), set())
 
     def test_a_command_the_daemon_refuses_is_caught(self):
         """The check itself, on the same path as the walk's: an option the daemon does not have,
@@ -214,10 +290,10 @@ class TestTheWalksDaemonCommands(unittest.TestCase):
         ])
 
     def test_a_home_that_differs_between_commands_is_caught(self):
-        """The review's case: on Windows, pair and run with no home (the default folder),
-        status and record with the session's folder, which pair never wrote."""
+        """The review's case: on Windows, run with no home (the default folder), status and
+        record with the session's folder."""
         text = ('```\n'
-                'py -m penguin_delivery_daemon pair --backend http://127.0.0.1:8600 --dev\n'
+                'py -m penguin_delivery_daemon run\n'
                 'py -m penguin_delivery_daemon status --home C:\\h2s-session\\daemon\n'
                 'uv run --directory delivery python -m penguin_delivery_daemon status '
                 '--home /var/tmp/x\n'

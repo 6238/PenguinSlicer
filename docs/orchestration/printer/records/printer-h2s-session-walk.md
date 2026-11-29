@@ -259,6 +259,57 @@ declined (decision 30).
     rules for starting (minor 5). The diagram shows Setup C (minor 8), rendered in Chromium with
     Mermaid 11. Decision 19 and the transcript name 946e9e0 (minor 1).
 
+### Decisions of the third review's fixes
+
+The third review of pull request #76 found one blocking problem and six minor ones. The
+blocking one was found true against the code (`paths.default_home()` gives
+`%LOCALAPPDATA%\PenguinDelivery`, and no walk command reached it after decision 24) and fixed,
+test first; all six minor ones were found true and fixed.
+
+32. **The default folder on Windows is checked by one pair of its own** (blocking 1). The
+    checklist's line "`py -m penguin_delivery_daemon pair` writes
+    `%LOCALAPPDATA%\PenguinDelivery\config.toml` and prints the run command" checks the folder a
+    person pairing at home gets, since [How to pair a printer](../../../guides/how-to-pair-a-printer.md)
+    names no folder; decision 24 kept the session away from it. The review offered two fixes: a
+    step that settles the line, or listing it as missed. Chosen: the step, at the end of 3.1, on
+    Windows only: `Test-Path` shows that no daemon was paired on the computer before (if one was,
+    the check is skipped, so its settings are never overwritten), a second pair naming no folder
+    with the same answers, the "Settings:" line and the printed run command read, `Test-Path` on
+    the file, then `Remove-Item` of the folder at once, since it holds the access code. Its
+    pairing code is never typed and its run command never run, so the session keeps one daemon.
+    The guard test now counts a pair naming no folder apart from the homes (it must be exactly
+    one, on Windows), and asks that each way of starting the daemon has a pair naming the home
+    its run, status and record commands name; a run, status or record naming no folder is still
+    refused. It failed on the walk as it stood (no such pair) before the step was written. The
+    sheet has a row for it. Reason: the line is one of the checklist's and is cheap to settle at
+    the printer; a line listed as missed would stay unsettled until someone pairs a Windows
+    computer by the guide. Tried in its Linux form against the simulated printer; the Windows
+    commands were not tried. To overrule: remove the step, and list the line as missed here and
+    at the end of the walk's sheet.
+33. **4.6's first line bounds the answer only when it is whole** (minor 1). The record command
+    writes its first line for any picture that is not empty, so a part of a document before the
+    answer to the request for a whole report would make the first `t` no bound. Chosen: compare
+    the number of fields of the first line and of the last (`head -1` and `tail -1` into `jq`);
+    the printer library merges each message into its picture, so lines only gain fields, and
+    equal counts show the first line was whole. A field the printer adds later (an error) makes
+    the check say "a part" though the first line was whole: it errs towards no bound. Tried on a
+    new recording of the simulated printer (10 and 10). To overrule: a raw mode of the record
+    command (decision 4).
+34. **6.1 reads the age the idle line gives** (minor 2). The daemon prints "waiting for a fresh
+    report ... (its last is N s old)" also when the picture has not been whole since it
+    connected, with an age of 15 s or less. The step and the sheet's row now say that only an
+    age over 15 is an idle report too old. To overrule: nothing.
+35. **Smaller corrections.** The "Every send is refused" entry now says it was not tried against
+    the simulated printer, which has no scenario with an unknown main state (minor 3). 4.6 says
+    the daemon reads the main state without regard to capitals, so `running` is no failure
+    (minor 4). The guard test finds `py.exe` and `python.exe` as Windows commands (so `--hom` in
+    one is caught), drops PowerShell's quotes around a word, and refuses a pair whose
+    `--backend` is empty (`--backend=`, `--backend ""`), each with a self-test (minor 5). [How
+    to pair a printer](../../../guides/how-to-pair-a-printer.md) now gives `pair --backend
+    ADDRESS` and says the address is required the first time and reused afterwards, replacing
+    its sentence that the address was not yet settled (minor 6; outside the batch, but on a page
+    the walk links and cheap). To overrule: nothing.
+
 The suites after the second review's fixes: printer delivery's fast suite, 1765 passed, twice
 in random order on two workers; then `origin/main` merged at 4e2ad04, which holds the renaming
 change (pull request #79), and 1856 passed, twice in random order on two workers. The walk's
@@ -296,8 +347,9 @@ id; the real Orca ran once, under the shared lock, for 14 s.
 - **The pause's "No news from" note (6.8) was not tried**, even against the simulated printer
   (decision 25): the step rests on the relay's 60-second rule as its suites test it.
 - **Windows was not tried at all**, including the written-out Windows commands with their
-  one home (decision 24) and PowerShell's `Read-Host` (decision 28); the guard test only checks
-  that they parse against the daemon and name one home.
+  one home (decision 24), PowerShell's `Read-Host` (decision 28) and the check of the default
+  folder with `Test-Path` and `Remove-Item` (decision 32, tried only in its Linux form); the
+  guard test only checks that they parse against the daemon and name one home.
 - **The network cut exactly between the upload and the start** is approximated (decision 6).
 - **Not tried against the simulated printer**: the 14 MB and 50 MB plates (the share sent was
   seen rising on a 3.8 MB plate, the simulated printer reading at 256 KiB a second: 41% to 100%

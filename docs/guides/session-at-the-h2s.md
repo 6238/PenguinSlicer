@@ -327,6 +327,9 @@ Linux computer names the daemon's folder `/var/tmp/h2s-session/daemon`, and ever
 Windows names `C:\h2s-session\daemon`. Type each one as written. A daemon command given another
 folder, or none, finds no settings there: the status command then says "No config file at"
 that folder and the record command "No usable config file at" it, each with "run pair first".
+The one exception is the second pair command of [3.1](#31-pair-the-daemon-with-the-printer) on
+Windows, which names no folder on purpose, to see where the daemon puts its settings when it is
+told nothing; its folder is removed at once and no other command uses it.
 
 ### 3.1 Pair the daemon with the printer
 
@@ -368,11 +371,54 @@ reported if heard; how long from typing the access code to "Connected" (count on
 anything else it printed. On Windows: whether Windows asked about the firewall, and what
 was answered. **Settles:** "What name the H2S reports, and whether it announces itself"
 (on this network), "how long the printer takes to answer the program the first time" (for the
-pairing page), "discovery of the printer (UDP port 2021) under the Windows firewall" and
-"`pair` writes its settings and prints the run command" on Windows.
+pairing page), "discovery of the printer (UDP port 2021) under the Windows firewall" and,
+with the Windows check below, "`pair` writes `%LOCALAPPDATA%\PenguinDelivery\config.toml` and
+prints the run command" on Windows.
 
 If the printer is not heard and it is on the same network, try once with the printer's
 Developer Mode switched off and once with it on, and write down which, if either, is heard.
+
+**On Windows only, then: where the settings go when no folder is named.** *Not tried: the
+trial's computer was not Windows. The same command with no folder was tried on Linux against
+the simulated printer, where the folder is another one; the folder the daemon chooses on
+Windows is checked by the daemon's own tests.* [How to pair a printer](how-to-pair-a-printer.md)
+gives the pair and run commands with no folder, so that is what a person pairing at home gets;
+the session's commands all name `C:\h2s-session\daemon`, so this is checked apart, once, and
+then removed. First see that no daemon has been paired on this computer before:
+
+```
+Test-Path "$env:LOCALAPPDATA\PenguinDelivery"
+```
+
+It should say `False`. If it says `True`, a daemon was paired here before: leave that folder
+alone, skip this check, and write down that it was skipped. Otherwise pair once more, naming
+no folder, and answer exactly as in the first pair command (the same printer, the same access
+code):
+
+```
+py -m penguin_delivery_daemon pair --backend http://127.0.0.1:8600 --dev
+```
+
+**What should appear:** the same as before, but the line "Settings:" names
+`C:\Users\` your Windows user name `\AppData\Local\PenguinDelivery\config.toml`, and the run
+command printed at the end names that folder after `--home` (on Linux it was
+`.penguin-delivery/config.toml` in the home folder, and the run command named that folder).
+Then check that the file is there:
+
+```
+Test-Path "$env:LOCALAPPDATA\PenguinDelivery\config.toml"
+```
+
+It should say `True`. **Do not type this pair's pairing code anywhere, and do not run the run
+command it printed**: the session's daemon is the one paired from `C:\h2s-session\daemon`.
+Remove the folder at once, since it holds the printer's access code:
+
+```
+Remove-Item -Recurse -Force "$env:LOCALAPPDATA\PenguinDelivery"
+```
+
+**Write down:** the "Settings:" line and the folder in the printed run command, word for word
+(with your Windows user name replaced by `USER`), and what each `Test-Path` said.
 
 ### 3.2 Ask the daemon what it sees
 
@@ -616,9 +662,10 @@ grep -oh '"gcode_state": "[^"]*"' /var/tmp/h2s-session/recordings/*.jsonl | sort
 
 PenguinSlicer knows six: `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH` and `FAILED`. Against
 the simulated printer the command printed `FINISH`, `IDLE`, `PREPARE` and `RUNNING`, each with
-its count. **Any other value is a failure of the kind in [When a step fails](#when-a-step-fails)**:
-while the printer reports it, every send is refused, so write it down at once and see
-there what to do.
+its count. The daemon reads the value without regard to capitals, so `running` is `RUNNING`:
+write down a known state in other capitals, which is no failure. **Any other value is a failure
+of the kind in [When a step fails](#when-a-step-fails)**: while the printer reports it, every
+send is refused, so write it down at once and see there what to do.
 
 **The first line of each recording.** The `t` of each recording's first line:
 
@@ -626,9 +673,25 @@ there what to do.
 grep -m1 -o '"t": [0-9.]*' /var/tmp/h2s-session/recordings/*.jsonl
 ```
 
-That time covers connecting to the printer and its answer to the request for a whole report
-that the printer library makes on connecting; it is the longest the answer can have taken.
-(The simulated printer: 0.53 and 0.55 seconds.)
+The record command writes its first line as soon as the printer has said anything at all. When
+the first thing the printer says is its answer to the request for a whole report that the
+printer library makes on connecting, that time covers connecting and the answer, and it is the
+longest the answer can have taken. When the printer sends a part of a document before that
+answer, the first line comes earlier and bounds nothing. Each line holds everything the
+printer has said so far, so a recording's lines only gain fields. Count the fields of the first
+line and of the last (these need `jq`, like the third command; replace the file's name for
+each recording):
+
+```
+head -1 /var/tmp/h2s-session/recordings/01-idle.jsonl | jq '.print | length'
+tail -1 /var/tmp/h2s-session/recordings/01-idle.jsonl | jq '.print | length'
+```
+
+The same number twice means the first line was already whole, and its `t` is the bound. A
+smaller first number means the first line was a part, or that the printer added a field later
+(an error, for example); either way write down "first line a part" in place of a bound.
+(The simulated printer: 0.53 and 0.55 seconds; tried on a new recording of the simulated
+printer, its first line had 10 fields, as did its last, and its `t` was 0.52.)
 
 **The longest silence while printing.** For each recording of a print, the longest time
 between two lines while the printer reported itself printing (replace the file's name):
@@ -809,14 +872,18 @@ track at each stage (what it says while heating, and so on); a picture of the ca
 heats and while it prints. If `shows_print` is false, the recording beside it (07 onwards)
 holds the documents that came before the print showed: note the file's name. Whether the
 daemon's screen said, before "starting the print", that it was "waiting for a fresh report from
-the printer (its last is" so many "s old)": the daemon says so only when the idle printer's
-last status document was more than 15 seconds old, and then asks it for a whole one every ten
-seconds; write down the age it gave and how long the wait lasted. **Settles:** "the
+the printer (its last is" so many "s old)": the daemon says so when the idle printer's last
+status document was more than 15 seconds old, and also when the printer has not yet sent its
+main state since the daemon connected, whatever the age; either way it then asks for a whole
+document every ten seconds. Write down the age it gave and how long the wait lasted, and read
+the age: only an age over 15 says the idle printer's last report was too old; an age of 15 or
+less means the daemon was waiting for the printer's first whole report since it connected.
+**Settles:** "the
 first documents after a start command" after a finished print, "how long the H2S takes to show
 the print after the start command" for a small file, the upload's TLS version and "whether a
 whole file arrives", the printer's real words while heating, for the wizard, and, for an idle
-printer, "how old its last report may be (15 s)": no such line means the idle H2S's last report
-was fresh when the delivery job came.
+printer, "how old its last report may be (15 s)": no such line, or one with an age of 15 or
+less, means the idle H2S's last report was not too old when the delivery job came.
 
 ### 6.2 A send after a print stopped on the screen
 
@@ -1180,7 +1247,9 @@ Other failures:
 - **The icon stays at "…" or turns Offline.** The daemon's screen says what it waits for. In
   Setup B, check that the tunnel's window is still open.
 - **Every send is refused with "The printer reported something this version of PenguinSlicer
-  does not know, so it cannot tell whether the printer is free."** The printer sent a main
+  does not know, so it cannot tell whether the printer is free."** *Not tried against the
+  simulated printer: none of its scenarios sends a main state outside the six. The sentence
+  and the refusal are those of printer delivery's own tests.* The printer sent a main
   state outside the six PenguinSlicer knows, and while it reports that state nothing can be
   sent; the daemon's status command says "printer: answering, state unrecognised". Do not try
   to send around it. Run the first command of [4.6](#46-read-the-recordings) on the recording
@@ -1249,6 +1318,7 @@ in the third column; "not measured" is an answer.
 | Printer heard on the network (model, name), or typed | 3.1 | |
 | Time from access code to "Connected" | 3.1 | |
 | Windows firewall and discovery | 3.1 | |
+| Windows, no folder named: the "Settings:" line and the run command's folder | 3.1 | |
 | `status` runs (and on Windows) | 3.2 | |
 | TLS version and cipher on port 990 | 3.3 | |
 | The listing's lines, word for word | 3.3 | |
@@ -1269,7 +1339,7 @@ in the third column; "not measured" is an answer.
 | `record` and `run` connected at once | 5.3 | |
 | After a finished print: first documents, `after_ms`, `shows_print`, time to show | 6.1 | |
 | `upload_done` `tls_version`; whole file arrived | 6.1 | |
-| Idle printer's last report older than 15 s at a send ("waiting for a fresh report"; its age) | 6.1, 6.3 | |
+| Idle printer's last report older than 15 s at a send ("waiting for a fresh report"; the age it gives, which counts only over 15) | 6.1, 6.3 | |
 | The card's words while heating and printing (pictures) | 6.1 | |
 | Start accepted from the stopped state without clearing the screen | 6.2 | |
 | After a stopped print: first documents | 6.2 | |

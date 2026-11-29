@@ -467,6 +467,39 @@ with their folders in place of the walk's:
 **The diagram** with Setup C added was rendered in Chromium with Mermaid 11 (dark theme,
 strict): one `svg`, no syntax error, no sideways scroll at a 900-pixel page.
 
+## The third review's fixes: a pair naming no folder, and 4.6's first line
+
+The simulated printer was started by the walk's command with `--mqtt-port 23417 --ftps-port
+23419`, and stopped by its process ids afterwards.
+
+**3.1, a pair naming no folder**, in the Linux form, since the trial's computer is not Windows,
+with the daemon's computer's home folder pointed at a scratch folder so that no real home was
+touched, and `--printer-ports 23417,23419` added as in 1.2 (answers `127.0.0.1`,
+`SIM00H2S0001`, `12345678`):
+
+```
+python -m penguin_delivery_daemon pair --backend http://127.0.0.1:8600 --dev --printer-ports 23417,23419
+Connected to the printer  (SIM00H2S0001).
+PenguinSlicer:  http://127.0.0.1:8600
+Settings:       <scratch>/home/.penguin-delivery/config.toml
+Pairing code:  MC5V-86JP
+Start the daemon, if it is not running, and leave it running:
+  python -m penguin_delivery_daemon run --home <scratch>/home/.penguin-delivery
+```
+
+The folder was then removed. The Windows commands of the check (`Test-Path`, `Remove-Item`) were
+not tried.
+
+**4.6, the first line's fields**, on a new recording of the idle simulated printer (pair into a
+scratch folder, then `record --seconds 3`): the walk's two commands each gave `10`, and the first
+`t` was 0.52. The printer library merges each message into its picture (`|=` in its message
+handler), so a recording's lines only gain fields, as the step says.
+
+**How to pair a printer, with no address**: `pair` with no `--backend` on an empty folder said
+"error: pairing needs PenguinSlicer's address: the address your group opens PenguinSlicer at,
+given as --backend, ..." and ended with 2; the guide now says the address is required the first
+time.
+
 ## Not tried
 
 Setup B (no SSH server on the machine) and Setup C (not to be offered a network address on a
