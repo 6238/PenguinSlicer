@@ -713,7 +713,24 @@ class TestStartGateAndCancel:
         job = shop.sync(IDLE)
         assert job['id'] == second and not job['start_granted']
         assert 'start_granted_age_s' not in job
-        assert job['previous_start'] == {'id': first, 'filename': JOB_FILE, 'age_s': 42}
+        # The relay followed that print to its end (the final review: a restarted daemon
+        # otherwise held the printer three minutes for a print already finished).
+        assert job['previous_start'] == {'id': first, 'filename': JOB_FILE, 'age_s': 42,
+                                         'ended': True}
+
+    def test_a_previous_start_whose_end_the_printer_never_showed_is_not_said_ended(self, shop):
+        """Only a print the relay followed to the printer's own end is said to have ended:
+        a start the daemon reports as not shown leaves the printer for the daemon to
+        settle."""
+        first = shop.send()
+        shop.sync(IDLE)
+        shop.start(first)
+        shop.ack(first, False, error='not shown', code='delivery.start_timeout')
+        second = shop.send()
+        job = shop.sync(IDLE)
+        assert job['id'] == second
+        assert job['previous_start']['id'] == first
+        assert 'ended' not in job['previous_start']
 
     def test_an_end_reported_with_our_name_before_the_print_shows_is_left_to_the_daemon(
             self, shop):

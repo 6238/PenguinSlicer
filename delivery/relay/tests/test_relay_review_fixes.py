@@ -149,6 +149,24 @@ def test_the_printers_file_name_in_a_refusal_has_no_control_characters(bench):
     assert '‮' not in answer.body['message'] and '\n' not in answer.body['message']
 
 
+# -- a print going quiet and coming back -----------------------------------------------------
+
+def test_a_print_going_quiet_and_coming_back_writes_a_line_each_way(bench):
+    bench.paired()
+    job = bench.printing()
+    file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
+    bench.clock.advance(41)                    # past the forty seconds with no word
+    bench.relay.tick()
+    bench.relay.tick()
+    [quiet] = bench.log.events('delivery_quiet')
+    assert (quiet['delivery'], quiet['group'], quiet['stage']) == (job, GROUP, 'printing')
+    assert quiet['stale_age_s'] >= 41 and quiet['user_key'] == ALEX.user_key
+    assert bench.sync(running(file, 40)).status_code == 200
+    [back] = bench.log.events('delivery_heard_again')
+    assert (back['delivery'], back['daemon']) == (job, DAEMON)
+    assert len(bench.log.events('delivery_quiet')) == 1
+
+
 # -- the page's ids in the log ---------------------------------------------------------------
 
 def test_an_unknown_id_a_page_sent_is_cut_in_the_line(bench):

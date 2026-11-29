@@ -197,6 +197,9 @@ class _Delivery:
     notified: int = 0
     stopped_by_sender: bool = False
     ended_logged: bool = False
+    #: Whether its last report was stale ("No news from the printer since …"): each change
+    #: writes a line of its own, `delivery_quiet` or `delivery_heard_again`.
+    quiet: bool = False
 
     @property
     def id(self):
@@ -884,12 +887,31 @@ class Relay:
                 continue
             if written == 'failed':
                 unwritten.append(delivery_id)
+            self._note_quiet(delivery, facts)
             self._tell(delivery, facts)
         if strict and gone:
             raise RecordGone(f'the records of delivery jobs {", ".join(gone)} are gone')
         if strict and unwritten:
             raise StoreUnavailable(f'the moments of delivery jobs {", ".join(unwritten)} '
                                    'were not written')
+
+    def _note_quiet(self, delivery, facts):
+        """A print gone quiet (its report marked stale: no word from the daemon, or the
+        printer's own report unchanged or out of reach) writes `delivery_quiet`, and its
+        word coming back `delivery_heard_again`: the moment the page starts and stops
+        saying "No news from the printer", readable from the log alone, a daemon whose
+        computer slept included."""
+        report = facts['report'] or {}
+        stale = bool(report.get('stale')) and not facts['final']
+        if stale == delivery.quiet:
+            return
+        delivery.quiet = stale
+        fields = dict(group=delivery.group, delivery=delivery.id, daemon=delivery.daemon,
+                      user_key=delivery.sender_key, stage=report.get('stage'))
+        if stale:
+            self.log('delivery_quiet', stale_age_s=report.get('stale_age_s'), **fields)
+        else:
+            self.log('delivery_heard_again', **fields)
 
     def _ending(self, delivery, facts):
         state = facts['state']

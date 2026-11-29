@@ -455,6 +455,11 @@ class PrinterRelay:
         if last is not None and last['id'] != job['id']:
             offered['previous_start'] = {'id': last['id'], 'filename': last['filename'],
                                          'age_s': int(now - last['at'])}
+            # The relay followed that print to the printer's own report of its end: a
+            # restarted daemon need not hold the printer for it.
+            earlier = self._deliveries.get(last['id'])
+            if earlier is not None and earlier.state == dl.DONE:
+                offered['previous_start']['ended'] = True
         return offered
 
     def _follow_prints(self, code, status, progress, now):
