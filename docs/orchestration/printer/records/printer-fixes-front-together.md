@@ -24,12 +24,22 @@ each was checked against the code first.
 
 | # | Finding | Outcome |
 |---|---|---|
-| R1 | [blocking] `daemon_late` can be produced across the real processes: `LoopWatch.after` measures each wait on `time.monotonic`, which counts on while a process is stopped | Fixed: true as found. `daemon_late` moved to `ACROSS` with `test_a_daemon_held_up_past_its_wait_says_it_ran_late`, which stops the daemon (`SIGSTOP`) in the wait between two passes of its loop from the print's second running status document to its last, four steps of 2.5 s, and asserts the line's `asked_s` 1.0, `took_s` more than 5 s past it and `doing` `syncing` in the log folder, no `computer_slept`, and no secret in any line (decision 8). The front server's guide and details, the joined suite's guide and decision 3 corrected. `computer_slept` stays in `NOT_ACROSS`, its reason now saying why a stop does not make it |
+| R1 | [blocking] `daemon_late` can be produced across the real processes: `LoopWatch.after` measures each wait on `time.monotonic`, which counts on while a process is stopped | Fixed: true as found. `daemon_late` moved to `ACROSS` with `test_a_daemon_held_up_past_its_wait_says_it_ran_late`, which stops the daemon (`SIGSTOP`) in the wait between two passes of its loop from the print's second running status document to its last, four steps of 2.5 s, and asserts the line's `asked_s` 1.0, `took_s` more than 5 s past it and `doing` `syncing` in the log folder, and no secret in any line (decision 8; it asserted no `computer_slept` at first, which decision 10 dropped). The front server's guide and details, the joined suite's guide and decision 3 corrected. `computer_slept` stays in `NOT_ACROSS`, its reason now saying why a stop does not make it |
 | R2 | [blocking] The record hid a missed target: `CLAUDE.md`'s table, with a wrong pointer to Targets missed 1 to 3 | Fixed: the pointer in decision 7 corrected, and Targets missed 6 added for `CLAUDE.md`'s rows |
 | R3 | [minor] No front test takes a daemon from the previous key to the current one and sees it leave the list | Fixed: `test_a_daemon_given_its_new_token_at_its_sync_leaves_the_list`, through the front server's application with the real relay; seen to fail with the second sync made with the old token |
 | R4 | [minor] `NOT_ACROSS['reports_dropped']` gives only the full memory | Fixed: the reason names `memory_full`, `refused` and `too_large`, each with why the four processes do not make it |
 | R5 | [minor] The warning does not say the relay then accepts daemons over plain HTTP | Fixed: the warning, its test, the guide and the details now say it (seen to fail first) |
 | R6 | [minor] Printer delivery's accepted risks still name only the stand-in caller | Left (Targets missed 3): `delivery/README.md` is outside this batch's files, and the documents batch was editing printer delivery's documents at the same time |
+
+The reviewer's third look found one blocking and four minor findings.
+
+| # | Finding | Outcome |
+|---|---|---|
+| T1 | [blocking] Row R1 says the held-up test asserts no `computer_slept`, which commit 8b4610e removed | Fixed: row R1 now says the test asserted it at first and points to decision 10 |
+| T2 | [minor] The pull request's description says three events cannot be produced across the processes | Fixed: it says two, `computer_slept` and `reports_dropped` |
+| T3 | [minor] Decision 10 states as fact that the wall clock was stepped | Fixed: stated as the likely cause, judged from the `slept_s` figures alone |
+| T4 | [minor] `Daemon.hold_up` reads `/proc/<pid>/task/<pid>/syscall` in a loop that never gives up the processor | Fixed: it calls `os.sched_yield()` between two reads, so another runnable process takes the processor first. It still reads in a loop while nothing else wants the processor, for at most about one pass of the daemon's loop (1 s); a pause of a set time between reads was not chosen, since the quality bar keeps durations out of the tests' waits |
+| T5 | [minor] Decision 8's "the stop lasts at least 10 s" is about 10 s, give or take the delay in seeing each line | Fixed: decision 8 says about 10 s, with the two `took_s` figures measured |
 
 ## Decisions made
 
@@ -134,7 +144,8 @@ each was checked against the code first.
    delivery job is acknowledged, from the simulated printer's line of the print's second
    running status document to its line of the last, four steps of 2.5 s
    (`HELD_UP_STEP_S`, the marker `printer_step`), then `SIGCONT`. Both ends are events, and
-   the stop lasts at least 10 s: twice `LATE_S`, and longer than the 10 s between two
+   the stop lasts about 10 s, give or take the delay in seeing each of the two lines
+   (`took_s` 11.439 and 11.198 in the runs measured): twice `LATE_S`, and longer than the 10 s between two
    telemetry requests, so the report goes at the daemon's next pass. A stop that landed
    inside a pass of the loop rather than in its wait between passes would hold up no wait,
    so `hold_up` first reads `/proc/<pid>/task/<pid>/syscall` until the daemon's main thread
@@ -157,8 +168,9 @@ each was checked against the code first.
    front server's own code does not call either. To overrule: none foreseen.
 10. **No `computer_slept` asserted in the test of a daemon held up.** The first form of the
     test asserted that the stop made no `computer_slept`. In the whole suite's run after the
-    second merge (ending Sun 11-29 about 13:40 Pacific, 6 failed of 70 in 1,688 s)
-    the container's wall clock was stepped while the suite ran: the daemon reported
+    second merge (ending Sun 11-29 about 13:40 Pacific, 6 failed of 70 in 1,688 s),
+    the likely cause, judged from the figures alone and not otherwise shown, is that the
+    container's wall clock was stepped while the suite ran: the daemon reported
     `computer_slept` with `slept_s` 710.4, 137.8 and 248.8, the held-up test's
     `daemon_late` arrived correctly (`took_s` 11.198) beside them, and five other tests timed
     out waiting for events (`token_collected`, the wizard's icon) or met

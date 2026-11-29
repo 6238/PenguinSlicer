@@ -18,6 +18,7 @@ Both run from printer delivery's environment (`make -C delivery install`). Nothi
 imports printer delivery's code.
 """
 
+import os
 import platform
 import re
 import signal
@@ -189,6 +190,7 @@ class Daemon:
                 break
             if not stop.left():
                 stop.fail("never in its wait", [" ".join(fields)])
+            os.sched_yield()                # give the processor to others between two reads
         self.running.signal(signal.SIGSTOP)
 
     def let_go(self):
