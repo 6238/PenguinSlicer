@@ -149,6 +149,35 @@ What the batch builds:
 18. **Minor finding 4 is declined beyond the record:** decision 6 now says plainly that it
     reads the task narrowly, and why; no `401` or `403` file is added, since no request of any
     phase has one and the stand-in relay cannot give them.
+19. **Second review: every `delivery.rate_limited` example's sentence is held to its
+    `Retry-After`** (blocking finding 1). The contract's "Limits" say the sentence names the
+    wait: "Wait N seconds, then try again." for 30 or less, "Wait a minute, then try again."
+    for 31 to 60. `front/tests/test_printer_examples.py` now reads both sentences from the
+    contract (`rate_limited_remedy`, with a test of its own at 12, 30, 31 and 60) and holds each
+    file's `remedy` to the README's `Retry-After`, which must be 1 to 60. Seen to fail first by
+    the reviewer's mutation (`printer-change-rate-limited.json` saying "Wait 5 seconds" beside
+    `Retry-After: 20`) and by a second one (`printer-delivery-rate-limited.json` saying "Wait 45
+    seconds" beside 45); both restored, and the four files (12, 20, 41 and 45 s) pass. The
+    wizard's two fakes serve the file as it is, so the one check holds the sentences they
+    serve. To overrule: the check in `test_each_example_answer_is_complete_and_one_the_contract_lists`.
+20. **Second review: [contract-gaps.md](../contract-gaps.md) gains entries 29 to 34**
+    (blocking finding 2 and minor finding 1), after a second search of the six records for
+    every decision that begins from the documents' silence and every "For the other builders"
+    item: a relay's line of another component (front-p3 decision 1), a field's name renumbered
+    after withholding (front-p3 decisions 16 and 18, minor finding 1: it changes what the log's
+    reader sees of the relay's line, so it is a gap of the seam, not one side's workings), an
+    exception escaping `daemon_app` (front-p1 decision 18), `put` of contents not bytes
+    (front-p1 decision 26), which refusal a send meets when `state` names two cases (wizard-p1
+    decisions 15 and 18) and a success the page cannot read (wizard-p2 decisions 26 and 28,
+    wizard-p3 decision 1). Each was checked in the relay's code on `main`; all six are the same
+    or compatible. The opening now says that a decision on what one side does with what the
+    other hands it across the seam has an entry even when it only copes with what the contract
+    does not allow. Left out as one side's workings: the stand-in's defaults, the store's name
+    check (entry 12 covers its seam), the front server's handling of `slice_use` raising
+    (the contract lists the raise) and a `HEAD` that subscribes (the contract says `subscribe`
+    counts toward no limit, and the relay's does not). To overrule: list those too.
+21. **Second review, minor finding 2 declined:** the browser test's `timeout=30` bounds a wait
+    on an event, as the quality bar allows; no change.
 
 ## Targets missed
 
@@ -202,4 +231,8 @@ What the batch builds:
   had nothing new to merge): the front server's 1,728 passed (seeds 3094771382 and
   3580165942); the wizard's 1,236 Node tests and 310 tool tests passed (seeds 2562103299 and
   1239896394, 2474265198 and 588449525). The browser tests were not rerun: the fixes touch no
-  page code and no browser test.
+  page code and no browser test. After the second review's fixes (`main`
+  again had nothing new to merge): the front server's 1,729 passed three times (seeds
+  3233056976 and 3061717596 among them); the wizard's 1,236 Node tests passed (seeds 3959830336
+  and 1993095442) and its 310 tool tests (seeds 961716159 and 207097640). The browser tests
+  were not rerun: the fixes touch no page code and no browser test.

@@ -116,6 +116,26 @@ def readme_rows():
     return rows
 
 
+def rate_limited_remedy(retry):
+    """The sentence the contract's "Limits" give a `delivery.rate_limited` sent with
+    `Retry-After: retry`, read from the contract's own two quoted sentences."""
+    text = PAGE.read_text()
+    seconds = re.search(r'in seconds when `Retry-After` is 30 or less \("Wait (\d+) seconds,\s+'
+                        r'then try again\."\)', text)
+    minute = re.search(r'31 to 60 \("(Wait a minute, then try again\.)"', text)
+    assert seconds and minute, "the contract's sentences for the wait are not read"
+    if retry <= 30:
+        return f"Wait {retry} seconds, then try again."
+    return minute.group(1)
+
+
+def test_the_rate_limited_sentences_are_read():
+    assert rate_limited_remedy(12) == "Wait 12 seconds, then try again."
+    assert rate_limited_remedy(30) == "Wait 30 seconds, then try again."
+    assert rate_limited_remedy(31) == "Wait a minute, then try again."
+    assert rate_limited_remedy(60) == "Wait a minute, then try again."
+
+
 def body(file):
     return json.loads((EXAMPLES / file).read_text())
 
@@ -160,6 +180,10 @@ def test_each_example_answer_is_complete_and_one_the_contract_lists(file, status
             f"{file}: {request} lists no {status} {code}"
     # The relay's limits send `Retry-After`; the front server's four streams do not.
     assert (retry is not None) == (code == "delivery.rate_limited"), file
+    if code == "delivery.rate_limited":
+        # "whose sentence names the wait": seconds to 30, a minute from 31 to 60
+        assert 1 <= retry <= 60, f"{file}: Retry-After {retry}"
+        assert got["remedy"] == rate_limited_remedy(retry), f"{file}: remedy for {retry}"
     if code is not None:
         for field, kind in REPORT_FIELDS.items():
             assert isinstance(got.get(field), kind), f"{file}: {field}"

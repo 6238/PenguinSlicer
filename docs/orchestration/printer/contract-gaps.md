@@ -11,7 +11,12 @@ A decision of a record that begins from the documents' silence on one side's own
 and touches nothing that passes between components, is not a gap of the contracts and has no
 entry here; the records hold those. Of the wizard's, that is its screen (what a line says,
 when a button turns off); of the front server's, its settings and keys, its stand-in's own
-defaults, its stop, and how it writes the SHA-256 into its own record of a sliced file.
+defaults, its stop, and how it writes the SHA-256 into its own record of a sliced file. A
+decision on what one side does with a call, a line or an answer that the other side hands it
+across the seam does have an entry, even when it only copes with something the contract does
+not allow (entries 26 to 34). The records were searched for every decision that begins from
+the documents' silence and every "For the other builders" item, a second time after the
+review of this file.
 
 The records are the front server's
 [front-p1](records/front-p1-relay-standin-store-routing.md),
@@ -37,9 +42,9 @@ still building; where it is not yet built, the entry says so.
   plate sent while it is on its way ([entry 4](#4-the-share-of-a-plate-sent-while-it-is-on-its-way))
   and a failed print's details for a user ([entry 5](#5-a-failed-prints-details-for-a-user)).
   Each is a new field of a shape between components, which is the owner's to add.
-- **Everything else** listed here (entries 3 and 6 to 28) was built alike on both sides, or
-  concerns one side only and is compatible with the other; entry 22 can be held only once the
-  relay joins.
+- **Everything else** listed here (entries 3 and 6 to 34) was built alike on both sides, or
+  concerns one side only and is compatible with the other; entries 22 and 33 can be held only
+  once the relay joins.
 
 ## The entries
 
@@ -350,3 +355,81 @@ still building; where it is not yet built, the entry says so.
 - **Built:** the front server does not write a relay's field of either name, so each means
   only what the front server says. No line of the relay's on `main` passes either.
 - **Same?** Yes.
+
+### 29. A relay's line of a component other than `relay` or `daemon`
+
+- **Met by:** the front server (front-p3 decision 1).
+- **The contract:** the relay calls `log` with `component` `"relay"` or `"daemon"`; silent on
+  any other.
+- **Built:** the front server writes a line of any other component, of any type, as `relay`,
+  with the name it was given in `component_named`, so that no line of the relay's passes for
+  the front server's, the slice service's or the page's. The relay's `Service.log` always
+  passes `"relay"` and `Service.log_daemon` always `"daemon"`.
+- **Same?** Compatible: the relay never passes another component, and the front server copes if
+  it did.
+
+### 30. A relay's field whose name withholding makes another field's
+
+- **Met by:** the front server (front-p3 decisions 16 and 18).
+- **The contract:** no line holds a secret; silent on what becomes of a field's name that holds
+  one.
+- **Built:** the front server writes a field's name that holds one of the relay's secret keys
+  with the key withheld, and when that name then equals another name of the same object it
+  takes the first free name of `<name> 2`, `<name> 3`, and so on; names withholding did not
+  change never move. So the log's reader can meet a relay's field under a name the relay did not
+  give, but only for a name that held a secret key. No line of the relay's on `main` names a
+  field with a key.
+- **Same?** Compatible: the relay's honest lines keep every name; only a line that already broke
+  the contract is renamed, and it loses no value.
+
+### 31. An exception escaping `daemon_app`
+
+- **Met by:** the front server (front-p1 decision 18).
+- **The contract:** the relay answers every failure of a daemon's request itself; silent on an
+  exception that escapes.
+- **Built:** the front server answers an exception escaping `daemon_app` before its answer
+  began `500` `front.unexpected`, with its `error` line, and raises one after the answer began
+  to the web server. The relay's `daemon_app` has a handler for every exception
+  (`errorhandler(Exception)`), its own `500` with an error report and a `daemon_request_failed`
+  line, so nothing escapes it in honest use.
+- **Same?** Compatible: the front server's answer is a backstop the relay never reaches.
+
+### 32. The contents handed to the store's `put`
+
+- **Met by:** the front server (front-p1 decision 26).
+- **The contract:** `put(name, data: bytes, ...)`, naming no failure for `data` of another type.
+- **Built:** the front server's `RelayStore.put` refuses contents that are not `bytes`,
+  `bytearray` or `memoryview` with `TypeError`, before the bucket. The relay always passes
+  `records.encode(...)`, which is `bytes`, and its `testing.store_tests` pass only `bytes`.
+- **Same?** Yes.
+
+### 33. Which refusal a send meets when the printer's `state` names two cases
+
+- **Met by:** the wizard (wizard-p1 decisions 15 and 18).
+- **The contract:** rule 4 of `state` puts under `not_heard_from` both no sync since the token's
+  collection or the front server's start (`delivery.daemon_never_reported`) and a sync without
+  the printer's status (`delivery.no_printer_status`); and `sending` and `starting` do not by
+  themselves say whether the printer is printing.
+- **Built:** the wizard's two fakes answer `delivery.daemon_never_reported` while `pairing` is
+  `awaiting_daemon` or `daemon` is `null`, else `delivery.no_printer_status`; and `sending` and
+  `starting` with `delivery.job_in_flight`, `heating` and `printing` with
+  `delivery.printer_busy`, `waiting_for_person` with `delivery.printer_paused`. The relay's
+  `_send_refusal` answers `delivery.daemon_never_reported` with no token collected or no sync
+  since its start, then the printer's own refusal (`no_printer_status`, busy, paused,
+  unreachable, unrecognised) from the printer's status, and only then `job_in_flight` for a
+  delivery job of the group not ended, so a printer that is idle while the group's job is sent
+  gives `job_in_flight`.
+- **Same?** Yes, as read in the code: the fakes' order is the relay's. Only the joining batch's
+  walk can hold it across the seam.
+
+### 34. A success the page cannot read
+
+- **Met by:** the wizard (wizard-p2 decisions 26 and 28; wizard-p3 decision 1).
+- **The contract:** a pairing's `201` carries the paired `printer`, a send's `202` its
+  `delivery`; silent on a success whose body lacks them.
+- **Built:** the wizard, given a `201` whose `printer` it cannot read, waits for the next status
+  answer instead of naming a printer; given a `202` without a readable `delivery`, keeps the send
+  a success and follows `live` of `GET /api/printer/mine` with this slice job. The front server
+  passes the relay's body as it is; the relay's `pair` answers `201` with its printer object and
+  `send` `202` `{"delivery": ...}` always.
+- **Same?** Compatible: the relay never sends such a body, and the wizard copes if it did.
