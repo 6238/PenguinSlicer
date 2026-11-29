@@ -3230,8 +3230,15 @@ order, any number of times. A test that fails once is fixed at its cause, never 
   `on_daemon_request(request)` is called on a daemon request's thread before its answer, so
   a test has it write a `daemon` line as the real relay does for a report it accepts; each
   code given to `pair` (as typed, normalised and in its display form) and each token in a
-  daemon request's `Authorization` header is noted as a secret for the watch.
-  `tests/test_relay_fake.py` holds it to the contract's text and examples.
+  daemon request's `Authorization` header is noted as a secret for the watch. Corrected
+  where the joining found it answered unlike the real relay
+  ([the seam](../docs/orchestration/printer/seam-front-relay.md)): `during_subscribe[delivery]`
+  hands reports (or `None`) to a new subscription's listener before `subscribe` returns, and
+  `hold_daemon_requests` holds each daemon request until `stop()` answers it `stopping`, as
+  the real relay holds an idle sync (`held` is set once one is held).
+  `tests/test_relay_fake.py` holds it to the contract's text and examples; the real relay is
+  held by `tests/test_real_relay.py`, whose `conftest.py` guard notes for the watch every code
+  the real relay is given, every token it issues and every download address it makes.
 - `secret_watch.py`: the `Watch` that `conftest.py` gives every test, holding the secrets the
   test used (the relay's secret keys among them, given or made, and the pairing codes and
   daemons' tokens the stand-in relay sees) and every log line and answer it wrote, searched
