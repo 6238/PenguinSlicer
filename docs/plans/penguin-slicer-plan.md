@@ -309,9 +309,10 @@ As of Sat 2026-11-28:
   the slice container does is built and tested, and what hosting adds is phase 3's. It is
   measured on real parts of the Popcorn Penguins' robot. Its state is in
   [its guide](../../slice/README.md).
-- **Printer delivery** is brought up to the standing requirements except Deploys, which
-  its guide lists as still to be built, and tested against the simulated printer only.
-  Its state is in [its guide](../../delivery/README.md).
+- **Printer delivery** is built for phase 5 but for the session at the H2S (its item 17),
+  daemon telemetry and its words included, and tested against the simulated printer and
+  fakes only; the front server does not run its relay yet. Its state is in
+  [its guide](../../delivery/README.md).
 - **The mockup** is at version 8, which the owner accepted as the last version on Thu
   2026-11-26, every step reviewed. It is kept as the reference for the look, with its
   [DECISIONS.md](../mockups/print-wizard/DECISIONS.md); the wizard's guide says where
@@ -631,10 +632,11 @@ batches "printer-N".
 - **First, printer delivery's tests on a fake clock.** The first piece of this phase's work
   on printer delivery rewrites its tests that wait on the wall clock to use a fake clock
   and fakes that put network events in an exact order, and the new work of the phase is
-  built on those fakes. Six tests run on the wall clock today: two in the fast suite,
-  whose code waits on the real clock until the test stops it, two that use the simulated
-  printer, and two of the together run on real threads; the slice service's fast suite
-  has none ([the audit](../orchestration/guides/sleep-audit.md)).
+  built on those fakes. Six tests ran on the wall clock before it: two in the fast suite,
+  whose code waited on the real clock until the test stopped it, two that used the
+  simulated printer, and two of the together run on real threads; the slice service's fast
+  suite had none ([the audit](../orchestration/guides/sleep-audit.md)). All six are
+  rewritten on fakes, and a check fails any test that sleeps or reads the wall clock.
 - **The session at the H2S.** One session at the H2S, with the daemon saving every status
   document, gives the simulated printer real sequences and measures what the timed rule
   after a start command depends on. Its checklist is in printer delivery's details,
@@ -662,7 +664,9 @@ batches "printer-N".
   [printer delivery's guide](../../delivery/README.md#daemon-telemetry): short reports of
   named facts, sent in a request of their own beside the sync, proven by the daemon's token,
   limited in size and in number for each daemon, and written into the log as the daemon's.
-  Today both halves write structured log lines only.
+  It is built on both halves and tested against fakes of the printer library and of the
+  front server only; the real printer and a daemon on another machine have not sent a
+  report yet.
 - **What the wizard needs from printer delivery:** who sent a delivery job, a one-line
   description of the plate, when it ended and, for a failure, its layer; "stop following"
   accepted from the sender only; the printer's name as the printer itself reports it,
@@ -703,7 +707,6 @@ Not part of the phases, and in no order.
 
 | Item | Why it waits, or what it needs |
 |---|---|
-| **The words printer delivery writes** | The sentences of printer delivery's error reports, the text the daemon prints when it pairs, and names in printer delivery's log and in its interface to its caller still say "student", "mentor" or "team". Changing them is its own change, with its tests; it is needed by phase 5, the first time a user sees them. The slice service's sentences were changed in phase 2. |
 | **Taking Orca 2.5.x** | Orca 2.5.x packs the Bambu Lab profiles in a file the script building the profile catalog cannot read yet, so the slice service stays on Orca 2.4.2 until it can; the size of the work is unknown until the format is examined. |
 | **Moving the daemon to Rust or Go**, as one lightweight executable | Checked against the simulated printer, the tests built here and the telemetry protocol. |
 | **Returning to PenguinCAM** | A possible direction, not decided, which the design keeps open ([The repository](#the-repository)). |

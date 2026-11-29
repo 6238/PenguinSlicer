@@ -114,6 +114,10 @@ def no_secret_in_a_line(monkeypatch):
         secret, line = hits[0]
         pytest.fail(f'{len(hits)} line(s) handed to the log hold a secret; the first, '
                     f'{line!r:.300}, holds {secret[:4]}...', pytrace=False)
+    said = guard.old_words()
+    if said:
+        pytest.fail(f'{len(said)} line(s) the daemon wrote to its screen say "student", '
+                    f'"mentor" or "team"; the first: {said[0]!r:.300}', pytrace=False)
 
 
 @pytest.fixture(autouse=True)

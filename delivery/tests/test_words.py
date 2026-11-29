@@ -1,0 +1,162 @@
+"""The words (README-details.md, "The words"): no sentence of printer delivery that a user or
+an administrator reads says "student", "mentor" or "team", in any case. The terms of the
+plan name them the user and the administrator, and the users who share a printer a group.
+
+Held three ways: every error code's sentence and remedy and every stage's label; every
+string written in printer delivery's code (each line the daemon prints, its screen and its
+`pair` text, every error report and every log line is built from them; a docstring is not
+a sentence anyone is shown, and is left to review, but for a module's docstring that its
+`--help` prints); and every line a daemon's run loop
+writes to its screen in any test of the suite (tests/secret_guard.py, at each test's end).
+The sentences of the codes the page's example files carry are the example files'."""
+
+import ast
+import json
+import os
+import re
+
+import pytest
+
+from penguin_delivery_daemon import printer as pr
+from penguin_delivery_relay import deliveries, errors
+
+DELIVERY = os.path.normpath(os.path.join(os.path.dirname(__file__), '..'))
+EXAMPLES = os.path.normpath(os.path.join(DELIVERY, '..', 'contracts', 'examples'))
+OLD_WORDS = re.compile(r'student|mentor|team', re.IGNORECASE)
+#: The code a user or an administrator meets: the two halves, the together run and the
+#: simulated printer, which print to a person's screen by hand.
+CODE_FOLDERS = ('relay/penguin_delivery_relay', 'daemon/penguin_delivery_daemon',
+                'together', 'simulator', 'scripts')
+
+
+def strings_in(path):
+    """Every string constant written in a Python file but its docstrings, with its line. A
+    file that names `__doc__` (a command whose `--help` prints it, `description=__doc__`)
+    shows its module's docstring to a person: that one is read too."""
+    with open(path, encoding='utf-8') as handle:
+        source = handle.read()
+    tree = ast.parse(source, filename=path)
+    shows_its_docstring = any(isinstance(node, ast.Name) and node.id == '__doc__'
+                              for node in ast.walk(tree))
+    docstrings = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Module) and shows_its_docstring:
+            continue
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                             ast.AsyncFunctionDef)):
+            body = getattr(node, 'body', [])
+            if body and isinstance(body[0], ast.Expr) and isinstance(
+                    getattr(body[0], 'value', None), ast.Constant):
+                docstrings.add(id(body[0].value))
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Constant) and isinstance(node.value, str)
+                and id(node) not in docstrings):
+            yield node.lineno, node.value
+
+
+def code_files():
+    for folder in CODE_FOLDERS:
+        root = os.path.join(DELIVERY, folder)
+        for current, folders, files in os.walk(root):
+            folders[:] = [f for f in folders if f not in ('tests', '__pycache__')]
+            for name in sorted(files):
+                if name.endswith('.py'):
+                    yield os.path.join(current, name)
+
+
+def test_no_string_in_printer_deliverys_code_says_the_old_words():
+    found = [f'{os.path.relpath(path, DELIVERY)}:{line}: {text!r:.80}'
+             for path in code_files() for line, text in strings_in(path)
+             if OLD_WORDS.search(text)]
+    assert found == []
+
+
+def test_the_scan_finds_a_planted_word(tmp_path):
+    """The scan above reads f-strings, plain strings and strings inside calls, and leaves
+    docstrings alone."""
+    planted = tmp_path / 'planted.py'
+    planted.write_text('"""A docstring may name the FRC team."""\n'
+                       'def f(name):\n'
+                       '    """Nor this, the team\'s."""\n'
+                       '    print(f"ask your Team: {name}")\n'
+                       '    return say("a mentor", "x")\n', encoding='utf-8')
+    found = sorted(text for _line, text in strings_in(str(planted)) if OLD_WORDS.search(text))
+    assert found == ['a mentor', 'ask your Team: ']
+
+
+def test_the_scan_reads_a_module_docstring_that_help_shows(tmp_path):
+    """A command whose `--help` prints its module's docstring (`description=__doc__`) shows
+    that docstring to a person: the scan reads it."""
+    planted = tmp_path / 'command.py'
+    planted.write_text('"""Run the printer for your team."""\n'
+                       'import argparse\n'
+                       'def main():\n'
+                       '    """Not shown."""\n'
+                       '    argparse.ArgumentParser(description=__doc__)\n', encoding='utf-8')
+    found = [text for _line, text in strings_in(str(planted)) if OLD_WORDS.search(text)]
+    assert found == ['Run the printer for your team.']
+
+
+def test_no_code_sentence_remedy_or_stage_label_says_the_old_words():
+    texts = [code.message for code in errors.CODES.values()]
+    texts += [code.remedy for code in errors.CODES.values()]
+    texts += list(deliveries.STAGE_LABELS.values())
+    texts += [words for _name, words in pr.PRINTER_STAGES.values()]
+    texts += list(errors.PRINTER_ERROR_MEANINGS.values())
+    assert texts and [t for t in texts if OLD_WORDS.search(t)] == []
+
+
+def template(message):
+    """A code's sentence as a pattern: each figure any text, each optional part either way."""
+    def literal(text):
+        parts = re.split(r'\{\w+\}', text)
+        return '.+?'.join(re.escape(part) for part in parts)
+
+    pattern, at = '', 0
+    for match in errors._OPTIONAL_RE.finditer(message):
+        pattern += literal(message[at:match.start()])
+        pattern += f'(?:{literal(match.group(1))}|{literal(match.group(2) or "")})'
+        at = match.end()
+    return re.compile(literal(message[at:]).join([pattern, '']) + r'\Z')
+
+
+def reports_in(value):
+    if isinstance(value, dict):
+        if isinstance(value.get('code'), str) and value['code'].startswith('delivery.') \
+                and 'remedy' in value:
+            yield value
+        for inner in value.values():
+            yield from reports_in(inner)
+    elif isinstance(value, list):
+        for inner in value:
+            yield from reports_in(inner)
+
+
+#: A refusal past a rate limit: its sentence names the request and its remedy the wait, both
+#: built for each request by the contract's Relay (service.py, `_limited`), and each is
+#: compared whole with its example file in relay/tests/test_relay_service.py.
+PER_REQUEST = {'delivery.rate_limited'}
+
+
+def example_reports():
+    folder = os.path.join(EXAMPLES, 'wizard-front')
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith('.json'):
+            continue
+        with open(os.path.join(folder, name), encoding='utf-8') as handle:
+            for report in reports_in(json.load(handle)):
+                if report['code'] not in PER_REQUEST:
+                    yield name, report
+
+
+def test_the_example_files_carry_reports_of_printer_delivery():
+    assert len({report['code'] for _name, report in example_reports()}) >= 15
+
+
+@pytest.mark.parametrize('name, report', list(example_reports()),
+                         ids=lambda value: value if isinstance(value, str) else '')
+def test_each_codes_sentences_that_an_example_file_carries_equal_the_files(name, report):
+    code = errors.CODES[report['code']]
+    assert template(code.remedy).match(report['remedy']), (name, report['remedy'])
+    assert template(code.message).match(report['message']), (name, report['message'])
+    assert not OLD_WORDS.search(report['message'] + report['remedy'])

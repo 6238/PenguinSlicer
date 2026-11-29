@@ -11,6 +11,11 @@ loop writes to its screen, which may hold no secret but the pairing code (shown 
 purpose, for the administrator to type). At the test's end it fails the test when any line
 holds any of them whole.
 
+It notes as well every report a daemon's telemetry keeps to send (daemon telemetry,
+README-details.md), which may hold none of those secrets, no pairing code, none of the
+daemon's folders (its home, the user's home, its downloads) and no file's contents (each
+sliced file a test's fake relay hands a daemon or a test's fake sliced files hold).
+
 A secret shorter than eight characters is not looked for: it would be found by chance. Nor
 is a part of one: no part has a length that is both safe to show and sure not to be found
 by chance in an id, and no line is built from a cut secret."""
@@ -21,6 +26,8 @@ import threading
 MIN_SECRET_CHARS = 8
 #: The component the guard files the daemon's screen lines under.
 DAEMON_SCREEN = 'daemon screen'
+#: The component the guard files the daemon's telemetry reports under.
+DAEMON_REPORT = 'daemon report'
 
 
 class SecretGuard:
@@ -29,6 +36,7 @@ class SecretGuard:
         self.lines = []
         self.secrets = set()
         self.codes = set()          # pairing codes: secret everywhere but the daemon's screen
+        self.private = set()        # folders and file contents: never in a report
 
     # -- what is noted --------------------------------------------------------------------
 
@@ -59,6 +67,17 @@ class SecretGuard:
         with self._lock:
             self.lines.append((component, event, fields))
 
+    def note_report(self, report, folders):
+        """A report a daemon's telemetry keeps to send, and the daemon's folders."""
+        for folder in folders:
+            self.note_secret(folder, into=self.private)
+        with self._lock:
+            self.lines.append((DAEMON_REPORT, report.get('event'), report))
+
+    def note_contents(self, data):
+        """A file's contents, which no report may hold."""
+        self.note_secret(bytes(data), into=self.private)
+
     def note_screen(self, text):
         """A line the daemon writes to its screen. The screen shows the pairing code on
         purpose, for the administrator to type it; every other secret is looked for."""
@@ -73,9 +92,11 @@ class SecretGuard:
             lines = list(self.lines)
             everywhere = sorted(self.secrets)
             with_codes = sorted(self.secrets | self.codes)
+            in_reports = sorted(self.secrets | self.codes | self.private)
         hits = []
         for component, event, fields in lines:
-            secrets = everywhere if component == DAEMON_SCREEN else with_codes
+            secrets = (everywhere if component == DAEMON_SCREEN
+                       else in_reports if component == DAEMON_REPORT else with_codes)
             try:
                 text = json.dumps([component, event, fields], default=repr)
             except Exception:       # a line that is not JSON is checked as its repr
@@ -86,11 +107,21 @@ class SecretGuard:
                     hits.append((secret, (component, event, fields)))
         return hits
 
+    def old_words(self):
+        """Every line the daemon wrote to its screen that says "student", "mentor" or
+        "team", in any case (README-details.md, "The words")."""
+        import re
+        words = re.compile(r'student|mentor|team', re.IGNORECASE)
+        with self._lock:
+            return [text for component, _event, text in self.lines
+                    if component == DAEMON_SCREEN and words.search(text)]
+
     def reset(self):
         with self._lock:
             self.lines.clear()
             self.secrets.clear()
             self.codes.clear()
+            self.private.clear()
 
 
 GUARD = SecretGuard()
@@ -177,4 +208,34 @@ def install(monkeypatch):
         loop.__dict__['_guarded_log'] = guarded
 
     monkeypatch.setattr(run_loop.RunLoop, 'log', property(get_log, set_log), raising=False)
+
+    # Every report a daemon's telemetry keeps to send, with the daemon's folders.
+    from penguin_delivery_daemon import telemetry as daemon_telemetry
+
+    keep = daemon_telemetry.Telemetry._keep
+
+    def keep_report(self, report):
+        GUARD.note_report(json.loads(json.dumps(report)), self.homes + self.folders)
+        return keep(self, report)
+
+    monkeypatch.setattr(daemon_telemetry.Telemetry, '_keep', keep_report)
+
+    # Every sliced file a test's fake relay hands a daemon, and a test's fake sliced files.
+    import daemon_fakes
+    import service_fakes
+
+    download = daemon_fakes.FakeRelay.download
+
+    def fake_download(self, *args, **kwargs):
+        GUARD.note_contents(self.content)
+        return download(self, *args, **kwargs)
+
+    monkeypatch.setattr(daemon_fakes.FakeRelay, 'download', fake_download)
+    add = service_fakes.SlicedFiles.add
+
+    def add_file(self, sliced, data=b'sliced file bytes'):
+        GUARD.note_contents(data)
+        return add(self, sliced, data)
+
+    monkeypatch.setattr(service_fakes.SlicedFiles, 'add', add_file)
     return GUARD

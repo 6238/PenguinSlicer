@@ -16,7 +16,7 @@ from penguin_delivery_daemon.config import DaemonConfig
 from penguin_delivery_daemon.relay_client import RelayClient
 from penguin_delivery_daemon.run_loop import InlineExecutor, RunLoop
 from penguin_delivery_relay import relay as relay_module
-from penguin_delivery_relay import Team, relay_of
+from penguin_delivery_relay import Group, relay_of
 
 import daemon_fakes
 import relay_fakes
@@ -230,7 +230,7 @@ def test_a_relay_restarted_with_a_new_key_makes_the_daemon_pair_again(bench):
     assert new_code != relay_fakes.CODE and daemon_main.is_pairing_code(new_code)
     bench.loop.tick()                            # the offer: no caller presented the code
     assert bench.loop.relay.token is None
-    bench.caller.team = Team(pairing_code=new_code, team_number=6238, user='by-hand')
+    bench.caller.group = Group(pairing_code=new_code, group_number=6238, user='by-hand')
     assert bench.status()['waiting'] is True     # a caller's poll presents it
     bench.advance(30)
     bench.loop.tick()
@@ -309,7 +309,7 @@ def test_the_daemons_snapshot_is_what_the_relay_reads():
     relay.note_daemon(relay_fakes.CODE)
     relay.store_status(relay_fakes.CODE, snapshot)
     ok, reason, _ = relay.claim_job(relay_fakes.CODE, job_id='j1', download_path='/d',
-                                    filename='f', team_number=None)
+                                    filename='f', group_number=None)
     # The H2S reports the subtask name, without the extension.
     assert (ok, reason) == (False, 'Paused, sample_part')
 

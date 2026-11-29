@@ -91,9 +91,54 @@ def test_a_token_access_code_or_key_on_the_daemons_screen_is_found(
     assert daemon_said(no_secret_in_a_line, f'refused {text}')
 
 
+@pytest.mark.parametrize('text', ['ask your team', 'a Mentor', 'STUDENTS'])
+def test_an_old_word_on_the_daemons_screen_is_found(no_secret_in_a_line, text):
+    shown = []
+    loop = RunLoop(DaemonConfig(backend_url='https://relay.test'), FakeRelay(), FakePrinter(),
+                   log=shown.append)
+    loop.log(f'{text} to pair it')
+    assert no_secret_in_a_line.old_words() == [f'{text} to pair it']
+    no_secret_in_a_line.reset()
+
+
 def test_the_pairing_code_on_the_daemons_screen_is_not_a_finding(no_secret_in_a_line):
     """The screen shows the code on purpose, for the administrator to type it."""
     assert daemon_said(no_secret_in_a_line, 'Pairing code: B6MQ-DN77') == []
+
+
+def report_kept(guard, text, *, homes=('/home/alex-the-user',),
+                folders=('/tmp/daemon-downloads',)):
+    """A report a daemon's telemetry keeps, put past its cleaning on purpose."""
+    from penguin_delivery_daemon import telemetry as tm
+    config = DaemonConfig(backend_url='https://relay.test', token='signed-token-0123',
+                          access_code='40917253', pairing_code='B6MQDN77')
+    telemetry = tm.Telemetry(FakeRelay(token=config.token), config, version='1.1.0',
+                             clock=lambda: 0.0, wall=lambda: 0.0, boot='00000001',
+                             platform={}, homes=homes, folders=folders)
+    telemetry._keep({'n': 1, 'at': 'x', 'event': 'error', 'level': 'error',
+                     'fields': {'message': text}})
+    hits = guard.found()
+    guard.reset()
+    return hits
+
+
+@pytest.mark.parametrize('text', ['signed-token-0123', '40917253', 'B6MQ-DN77', 'b6mqdn77',
+                                  '/home/alex-the-user/config.toml',
+                                  '/tmp/daemon-downloads/x.part'])
+def test_a_secret_a_pairing_code_or_a_folder_in_a_daemons_report_is_found(
+        no_secret_in_a_line, text):
+    assert report_kept(no_secret_in_a_line, f'failed: {text}')
+
+
+def test_a_files_contents_in_a_daemons_report_is_found(no_secret_in_a_line):
+    import secret_guard
+    no_secret_in_a_line.note_contents(b'G1 X10 Y10 ; a sliced file')
+    assert report_kept(no_secret_in_a_line, 'G1 X10 Y10 ; a sliced file')
+    assert secret_guard.DAEMON_REPORT == 'daemon report'
+
+
+def test_a_report_without_a_secret_is_not_found(no_secret_in_a_line):
+    assert report_kept(no_secret_in_a_line, 'disk full writing <home>/config.toml') == []
 
 
 def test_a_line_without_a_secret_is_not_found(no_secret_in_a_line, paired):

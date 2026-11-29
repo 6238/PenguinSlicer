@@ -10,7 +10,7 @@ import os
 
 import pytest
 
-from penguin_delivery_relay import CallerFile, Team, relay_of
+from penguin_delivery_relay import CallerFile, Group, relay_of
 from penguin_delivery_relay import deliveries as dl
 from penguin_delivery_relay import relay as relay_module
 from penguin_delivery_relay import routes
@@ -269,9 +269,9 @@ class TestProgress:
         after = shop.relay.wait_for_report(CODE, job_id, before['sequence'], timeout=0)
         assert after['sequence'] == before['sequence']
 
-    def test_a_delivery_job_of_another_team_is_unknown(self, shop, tmp_path):
+    def test_a_delivery_job_of_another_group_is_unknown(self, shop, tmp_path):
         job_id = shop.send()
-        shop.caller.team = Team(pairing_code='ABCD2345', team_number=1)
+        shop.caller.group = Group(pairing_code='ABCD2345', group_number=1)
         resp = shop.client.get(f'/printer/jobs/{job_id}')
         assert resp.status_code == 404
         assert resp.get_json()['error_report']['code'] == 'delivery.job_unknown'
@@ -280,7 +280,7 @@ class TestProgress:
 
     def test_the_delivery_routes_need_an_identity(self, shop):
         job_id = shop.send()
-        shop.caller.team = None
+        shop.caller.group = None
         for resp in (shop.client.get(f'/printer/jobs/{job_id}'),
                      shop.client.get(f'/printer/jobs/{job_id}/events'),
                      shop.client.post(f'/printer/jobs/{job_id}/cancel')):
@@ -376,7 +376,7 @@ class TestStaleness:
         assert error['code'] == 'delivery.outcome_unknown'
         assert error['message'] == (
             'Contact with the printer was lost after this print was handed over to be '
-            'started, so the printer service cannot tell whether it is printing, has '
+            'started, so PenguinSlicer cannot tell whether it is printing, has '
             'finished or never started.')
         assert 'fail' not in error['message']
         assert error['retryable'] is False
@@ -488,7 +488,7 @@ class TestStaleness:
 
     def test_a_day_of_staleness_ends_the_job_even_when_nobody_asks(self, shop):
         """The sweep applies the day to a job nobody reads: the next request of any kind
-        (here another team's status poll, which sweeps) ends it before its record goes,
+        (here another group's status poll, which sweeps) ends it before its record goes,
         and a late caller still gets the report for an hour."""
         job_id = shop.through_to_printing()
         shop.sync(shop.printing(job_id, percent=30))
@@ -875,7 +875,7 @@ class TestStartGateAndCancel:
         report = shop.report(job_id)
         assert report['error']['code'] == 'delivery.job_not_confirmed'
         assert report['error']['message'] == (
-            "The daemon's computer collected the print and was then not heard "
+            'The computer beside the printer collected the print and was then not heard '
             'from for 15 minutes, so the print was given up before it started.')
         assert shop.start(job_id).status_code == 404          # the gate is shut for good
 
@@ -1052,14 +1052,14 @@ class TestLogLines:
 class TestWrongTypes:
     @pytest.mark.parametrize('answer', ['7K3MQ9XW', {'pairing_code': CODE}, 6238, ['x']])
     def test_an_identify_that_returns_the_wrong_type_is_an_error_report(self, shop, answer):
-        shop.caller.team = answer
+        shop.caller.group = answer
         status = shop.client.get('/printer/status')
         assert status.status_code == 200 and status.get_json()['paired'] is False
         send = shop.client.post('/printer/jobs', json={'token': 'tok'})
         assert send.status_code == 401
         report = send.get_json()['error_report']
         assert report['code'] == 'delivery.identity_unreadable'
-        assert 'not a Team' in report['detail']
+        assert 'not a Group' in report['detail']
 
     @pytest.mark.parametrize('answer, named', [
         ('/tmp/x.gcode.3mf', 'returned str'), ({'filename': 'x'}, 'returned dict'),
@@ -1265,7 +1265,7 @@ class TestStopFollowing:
     def test_without_a_session_it_is_refused_before_anything_changes(self, shop):
         job_id = shop.through_to_printing()
         shop.clock.advance(dl.STALE_AFTER_SECONDS + 1)
-        shop.caller.team = None
+        shop.caller.group = None
         resp = self.stop(shop, job_id)
         assert resp.status_code == 401
         assert resp.get_json()['need_verification'] is True

@@ -1,0 +1,21 @@
+{
+  "about": "The reports of one scripted run of a daemon (delivery/tests/test_telemetry_together.py): it starts after a run that was cut off, its printer refuses two connections and takes the third, a user pairs it, the printer goes away for 45 s and comes back, a delivery job arrives, its sliced file is fetched whole, and the upload fails with an exception inside the printer library. Each report as the relay writes it, its event and the fields of its row; the fields that measure time (took_ms, after_ms, for_s, connected_s, out_of_reach_s, next_try_s and the like) are not compared, and <delivery> stands for the delivery job's id, which each run draws anew. A daemon in another language, put through the same steps, sends the same reports.",
+  "reports": [
+    {"event": "daemon_started", "fields": {"paired": false, "previous_run": "cut_off", "relay_host": "relay.test", "printer_model": "H2S"}},
+    {"event": "printer_connecting", "fields": {"attempt": 1, "printer_address": "192.168.1.40", "found_by": "typed"}},
+    {"event": "printer_connect_failed", "fields": {"attempt": 1, "reason": "refused", "took_ms": 0, "next_try_s": 1, "detail": "[Errno 111] Connection refused"}},
+    {"event": "pairing_offered", "fields": {"code_valid_s": 900}},
+    {"event": "printer_connecting", "fields": {"attempt": 2, "printer_address": "192.168.1.40", "found_by": "typed"}},
+    {"event": "printer_connect_failed", "fields": {"attempt": 2, "reason": "refused", "took_ms": 0, "next_try_s": 2, "detail": "[Errno 111] Connection refused"}},
+    {"event": "printer_connecting", "fields": {"attempt": 3, "printer_address": "192.168.1.40", "found_by": "typed"}},
+    {"event": "printer_connected", "fields": {"attempt": 3, "took_ms": 0, "tls_version": "TLSv1.2"}},
+    {"event": "printer_connection_lost", "fields": {"connected_s": 642.0, "reason": "other", "detail": "the connection to the printer closed: Keep alive timeout"}},
+    {"event": "printer_connecting", "fields": {"attempt": 1, "printer_address": "192.168.1.40", "found_by": "typed"}},
+    {"event": "printer_connected", "fields": {"attempt": 1, "took_ms": 0, "tls_version": "TLSv1.2"}},
+    {"event": "printer_reconnected", "fields": {"out_of_reach_s": 45.0, "attempts": 1}},
+    {"event": "job_received", "fields": {"delivery": "<delivery>", "size_bytes": 24}},
+    {"event": "fetch_done", "fields": {"delivery": "<delivery>", "took_ms": 0, "bytes": 24, "attempts": 1}},
+    {"event": "error", "fields": {"doing": "uploading", "kind": "TypeError", "message": "'NoneType' object is not subscriptable", "delivery": "<delivery>"}},
+    {"event": "job_ended", "fields": {"delivery": "<delivery>", "ok": false, "code": "delivery.job_failed", "stage": "uploading"}}
+  ]
+}

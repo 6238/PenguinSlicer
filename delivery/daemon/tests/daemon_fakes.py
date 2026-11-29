@@ -307,6 +307,18 @@ class FakeRelay:
         self.download_errors = []       # one per attempt, in order; None succeeds
         self.gate_outcomes = []         # one per ask; an exception is raised; empty: 'start'
         self.content = b'3mf-bytes'
+        self.telemetry_bodies = []      # (body, token) of each telemetry request
+        self.telemetry_answers = []     # one per request; an exception is raised; empty:
+                                        # every report accepted
+
+    def telemetry(self, body, *, token=None):
+        self.telemetry_bodies.append((json.loads(json.dumps(body)), token))
+        if self.telemetry_answers:
+            answer = self.telemetry_answers.pop(0)
+            if isinstance(answer, BaseException):
+                raise answer
+            return answer
+        return 'accepted', body['reports'][-1]['n']
 
     def exchange(self, code, **offered):
         """`offered`: what the daemon sent beside its code (daemon, printer_name,
@@ -414,6 +426,93 @@ class FakePrinter:
         return self.start_result
 
 
+class FakeReasonCode:
+    """paho's ReasonCode as far as PrinterLink reads it: `value`, `is_failure`, its words."""
+
+    def __init__(self, value, words):
+        self.value, self.words = value, words
+        self.is_failure = value >= 128 or value in (1, 2, 3, 4, 5)
+
+    def __str__(self):
+        return self.words
+
+
+CONNECTED = FakeReasonCode(0, 'Success')
+NOT_AUTHORIZED = FakeReasonCode(135, 'Not authorized')
+
+
+class FakePaho:
+    """paho's Client as far as PrinterLink uses it: the attempt's and the failed attempt's
+    callbacks, the doubling delay between attempts, and the socket's TLS version."""
+
+    def __init__(self):
+        self.on_pre_connect = None
+        self.on_connect_fail = None
+        self.suppress_exceptions = False
+        self._reconnect_delay = None
+        self._reconnect_min_delay = 1
+        self._reconnect_max_delay = 120
+        self.tls_version = 'TLSv1.2'
+
+    def socket(self):
+        version = self.tls_version
+        return type('FakeTLSSocket', (), {'version': lambda self: version})()
+
+    def disconnect(self):
+        pass
+
+
+class FakeMqtt:
+    """bambulabs_api's PrinterMQTTClient as far as PrinterLink uses it, with the steps of a
+    connection a test plays on it in order: an attempt that fails with an error, one the
+    printer refuses (its access code), one that connects, and a connection lost."""
+
+    def __init__(self):
+        self._client = FakePaho()
+        self.on_connect_handler = None
+        self.on_message_handler = None
+        self.on_disconnect_handler = None
+
+    def pushall(self):
+        return True
+
+    def _delay(self):
+        paho = self._client
+        paho._reconnect_delay = (paho._reconnect_min_delay if paho._reconnect_delay is None
+                                 else min(paho._reconnect_delay * 2, paho._reconnect_max_delay))
+
+    def attempt_fails(self, error):
+        """paho's reconnect: the attempt's callback, the error, the failed attempt's callback
+        inside the handler of that error, then its wait."""
+        self._client.on_pre_connect(self._client, None)
+        try:
+            raise error
+        except type(error):
+            self._client.on_connect_fail(self._client, None)
+        self._delay()
+
+    def attempt_refused(self, code=NOT_AUTHORIZED):
+        self._client.on_pre_connect(self._client, None)
+        self.on_connect_handler(self, self._client, None, {}, code, None)
+        self.on_disconnect_handler(self, self._client, None, {}, code, None)
+        self._delay()
+
+    def attempt_connects(self):
+        self._client.on_pre_connect(self._client, None)
+        self._client._reconnect_delay = None
+        self.on_connect_handler(self, self._client, None, {}, CONNECTED, None)
+
+    def speaks(self, report):
+        """The printer sends a status document: the library's message callback, with the
+        MQTT message last."""
+        message = type('FakeMessage', (), {'payload': json.dumps({'print': report}).encode()})()
+        self.on_message_handler(self, self._client, None, message)
+
+    def drops(self, words='Unspecified error'):
+        self.on_disconnect_handler(self, self._client, None, {},
+                                   FakeReasonCode(128, words), None)
+
+
 class StepExecutor:
     """Holds a submitted job until the test releases it, the way a job thread would still
     be running while the loop keeps ticking."""
@@ -479,6 +578,8 @@ class FakeBambuPrinter:
         self.delete_raises = None           # a refused connection or login
         self.report_after_start = None
         self.ftp_client = _FakeFtpClient(self)
+        #: Set by a test that plays the steps of a connection (FakeMqtt); None otherwise.
+        self.mqtt_client = None
 
     def delete_file(self, file_path):
         """Like the library: the FTP server's reply on success; a failure is logged and

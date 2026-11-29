@@ -309,6 +309,9 @@ class Relay:
         self._stopping = threading.Event()
         self._stopped = False
         self._thread = None
+        from .telemetry import Intake
+        #: Daemon telemetry's memory: what each key took, and the day's counts.
+        self.telemetry = Intake(self)
         from .daemon_app import make_daemon_app
         self.daemon_app = make_daemon_app(self)
 
@@ -320,6 +323,14 @@ class Relay:
         try:
             self._log_function('relay', event, kept)
         except Exception:      # the caller's log never raises; a fault there is not ours
+            pass
+
+    def log_fields(self, event, fields):
+        """One of the relay's lines with its fields as given, a null among them (daemon
+        telemetry's lines name `daemon` null for a count of the whole relay)."""
+        try:
+            self._log_function('relay', event, dict(fields))
+        except Exception:
             pass
 
     def log_daemon(self, event, fields):
@@ -389,6 +400,7 @@ class Relay:
         written in the log and tried again at the next round."""
         self.engine.tick()
         now = self.clock.now()
+        self.telemetry.flush(now)
         with self._lock:
             live = [d.id for d in self._deliveries.values() if d.ended is None]
             ended = [d for d in self._deliveries.values() if d.ended is not None]
@@ -1294,7 +1306,7 @@ class Relay:
         download = secrets.token_hex(16)
         ok, reason, _job = self.engine.claim_job(
             daemon, job_id=delivery_id, download_path=self.download_path(delivery_id, download),
-            filename=sliced_file.file, team_number=None, size=sliced_file.size_bytes,
+            filename=sliced_file.file, group_number=None, size=sliced_file.size_bytes,
             sha256=sliced_file.sha256, published=False)
         if not ok:
             report = _without_send_stage(errors.error_report(reason))

@@ -72,6 +72,12 @@ refuse nothing; every error a user is shown is logged with the user's name and e
 exception with its stack trace, and a guard fails any test whose relay hands its log a
 line holding a secret
 ([Keys, limits, stopping and the log in phase 5](#keys-limits-stopping-and-the-log-in-phase-5)).
+Since items 15 and 16, each daemon reports what happens to it (its start and stop, each
+attempt to reach its printer, each stage of a delivery job, the relay out of reach, its
+computer asleep or late, every error and exception) to the relay, which proves each report
+by the daemon's token, keeps it within its limits and writes it in the log as the daemon's;
+and no sentence, name or line of printer delivery says "student", "mentor" or "team"
+([Daemon telemetry and the words in phase 5](#daemon-telemetry-and-the-words-in-phase-5)).
 
 **Not done:**
 
@@ -83,24 +89,22 @@ line holding a secret
   [Before trusting it at the H2S](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm)
   is unconfirmed.
 - **Never run on Windows.** Tests fake each platform-dependent choice.
-- **Daemon telemetry is designed and not built** ([Daemon telemetry](#daemon-telemetry)
-  under To be built; [the guide](README.md#daemon-telemetry)). Today both halves write
-  structured log lines only.
+- **Daemon telemetry has never been sent by a real daemon** to a relay on another machine,
+  nor heard a real printer's connection: its tests play the printer library's callbacks on
+  a fake, and its relay runs in the tests only, as the front server does not run it yet.
 - Not handled, by design: stopping a print that is already running (it is stopped at the
   printer), checking the printer's certificate (the daemon accepts any), and resuming an
   in-flight delivery job after a relay restart.
 
 **What the phases still need from it.** Phases 1 to 4 need nothing from it. Phase 5 (the
-real printer) needs the session at the H2S, daemon telemetry designed and built, a relay
+real printer) needs the session at the H2S, a relay
 the daemon can reach from another machine (today's local relay binds 127.0.0.1 only, see
 [What the session needs beyond `record`](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm)),
 and what the wizard's Send step and printer-status icon need that the relay does not give,
 or gives only in part: who sent the print going on, the end time of the last print, and a
 way for a page that has lost its state to find its user's delivery job (listed in the
 mockup's [DECISIONS.md](../docs/mockups/print-wizard/DECISIONS.md)); the contract's
-`Relay` gives them, and the front server has yet to run it. The log field `team=` and
-the caller interface's `Team` still use the old words for users; changing them is a change
-of its own, with its tests (the text the daemon's `pair` command prints no longer does).
+`Relay` gives them, and the front server has yet to run it.
 
 ## To be built
 
@@ -252,11 +256,11 @@ the two meet when both are done.
 14. **Built:** the log lines in the whole service's form, handed to the caller's `log`, with
     no secret in any line of any test; its text is in the body, under [The log](#the-log)
     ([the guide](README.md#the-log-and-daemon-telemetry)).
-15. Daemon telemetry, on both halves: [Daemon telemetry](#daemon-telemetry)
-    ([the guide](README.md#daemon-telemetry)).
-16. The words of printer delivery's sentences, the daemon's screen and its names, without
-    "student", "mentor" or "team": [The words](#the-words) (the plan's known future work,
-    needed by phase 5).
+15. **Built:** daemon telemetry, on both halves; its text is in the body, under
+    [Daemon telemetry](#daemon-telemetry) ([the guide](README.md#daemon-telemetry)).
+16. **Built:** the words of printer delivery's sentences, the daemon's screen and its names,
+    without "student", "mentor" or "team"; its text is in the body, under
+    [The words](#the-words).
 17. The session at the H2S, and recordings in place of invented scenarios:
     [To confirm](#to-confirm)
     ([the guide](README.md#what-only-the-session-at-the-h2s-can-settle)). Not buildable by
@@ -276,7 +280,7 @@ the connection, so a small asynchronous server can later take over that one requ
 is decided when the number of daemons calls for it. The daemon's routes and the bodies of
 its requests are printer delivery's own: the daemon routes of the code as built, under
 `/printer/daemon/` and `/printer/download/`, are kept, with fields added and none removed,
-so that an installed daemon keeps working; daemon telemetry adds one,
+so that an installed daemon keeps working; daemon telemetry added one,
 `POST /printer/daemon/telemetry` ([Daemon telemetry](#daemon-telemetry)). The front server
 hands every path under `/printer/` to `daemon_app` unchanged
 ([the contract](../contracts/relay-caller.md#the-daemons-requests)), so a new daemon route
@@ -285,225 +289,6 @@ needs nothing of the front server.
 **Built meanwhile:** [Capacity](README.md#capacity): 100 threads and the figure of about
 fifty idle daemons, unmeasured; the front server's memory with fifty held syncs is measured
 on the hosted front server before the figure is relied on.
-
-#### Daemon telemetry
-
-Implements [Daemon telemetry](README.md#daemon-telemetry) in the guide. The daemon notes
-**reports** about itself as things happen and sends them to the relay in a request of their
-own; the relay checks each against a fixed list of events and fields, keeps only those, and
-hands each to the caller's `log` as one line of component `daemon`. Modelled on the wizard's
-reports about itself ([the page's reports](../contracts/wizard-front-server.md#the-pages-reports-about-itself)):
-only named fields, cut to their lengths; a size limit; a limit on how many a minute; a report
-that is refused is not sent again in a loop. Everything here is printer delivery's alone,
-both halves, and in no contract; the front server only routes the request
-([the daemon's requests](../contracts/relay-caller.md#the-daemons-requests)) and writes the
-lines.
-
-**The request.** `POST /printer/daemon/telemetry`, JSON, with `User-Agent:
-penguincam-printer/<version>` as every daemon request, and `Authorization: Bearer <token>`
-when the daemon has a token. The body, at most 32,768 bytes:
-
-```json
-{
-  "daemon": "d3f8a61c09b27e45",
-  "boot": "b71c0e2a",
-  "version": "1.1.0",
-  "platform": {"os": "Windows", "os_version": "10.0.19045", "machine": "AMD64", "runtime": "CPython 3.12.7"},
-  "reports": [
-    {"n": 17, "at": "2026-11-28T18:02:09.880Z", "event": "printer_connect_failed", "level": "warning",
-     "fields": {"attempt": 3, "reason": "timeout", "took_ms": 10002, "next_try_s": 20,
-                "detail": "no answer from the printer's status channel within 10 s"}}
-  ]
-}
-```
-
-| Field | Meaning |
-|---|---|
-| `daemon` | The daemon id, `d` and sixteen lowercase hexadecimal digits, made at the first `pair` and kept (a daemon with none yet makes it at its first start) |
-| `boot` | Eight lowercase hexadecimal digits the daemon makes at each start of its process |
-| `version` | The daemon's version, a string of at most 32 characters |
-| `platform` | `os` (`Windows`, `macOS`, `Linux` or the system's own name), `os_version`, `machine` (the processor's kind as the system names it) and `runtime` (the language and its version, `CPython 3.12.7`); each a string of at most 64 characters |
-| `reports` | 1 to 50 reports, in rising `n` |
-| `reports[].n` | Rises by one with each report the daemon notes since its process started, from 1 |
-| `reports[].at` | When the daemon noted it, by the daemon's own clock, UTC, RFC 3339 to the millisecond |
-| `reports[].event` | One of the events below |
-| `reports[].level` | `info`, `warning` or `error`, as the event's row gives it |
-| `reports[].fields` | That event's fields, and only those |
-
-The relay cuts `version` to 32 characters and each `platform` field to 64, and replaces in
-these five any character outside printable ASCII by `?`, so that each of them is at most as
-many bytes as characters in the line.
-
-**The answers.**
-
-| Status | Body | The daemon |
-|---|---|---|
-| `200` | `{"accepted_through": 17}`: every report up to that `n` of this `boot` is taken (kept, or dropped by the relay's rules) | Forgets those reports; sends the rest at the next request |
-| `401` | `{"error": "repair"}`, a token that does not verify, as on every daemon route | Sends its reports from then on without the token, as unproven, and its sync's own rules apply |
-| `403` | `{"error": "unpaired"}`, a token whose daemon no paired-printer record names | The same |
-| `400` | `{"error": "…"}`, a body that is not this shape, or over 32,768 bytes | Drops that request's reports, counting them in its next `reports_dropped`, so that one bad report never blocks the rest |
-| `429` | `{"error": "rate limited"}`, with `Retry-After` | Waits that long and sends again; keeps its reports |
-| anything else, or no answer | | Keeps its reports and tries again with the sync's backoff (5 to 60 s, shortened by up to a quarter at random) |
-
-A repeat is harmless: the relay remembers, in memory, the highest `n` it took for each key
-and skips a report it took already. The key of a verified request is the token's daemon and
-the body's `boot`; the key of an unverified request is the request's address with the body's
-`daemon` and `boot`, kept apart from every verified key, so that an unverified request
-claiming a real daemon's id and `boot` with a high `n` changes nothing of what the relay
-takes from that daemon with its token. After a restart of the front server a report may be
-written twice, and the reader tells the two apart by `boot` and `n`.
-
-This memory is bounded. For a verified daemon the relay keeps the key of its latest `boot`
-only, since a daemon runs one process at a time: a request of another `boot` than the one
-kept replaces it. Unverified keys are
-kept at most 2,000 (*proposed* `RelaySettings.telemetry_unverified_keys`), the one used
-longest ago forgotten first, and each is forgotten an hour after its last request. A
-forgotten key only lets a resent unverified request be written twice, marked `verified`
-false like the first; so a stranger who varies `boot` grows the memory to at most 2,000 keys
-(well under a megabyte) and no further.
-
-**What proves a report comes from a paired daemon.** The daemon's token: one that verifies
-with either secret key, names the body's `daemon`, and is named by its group's paired-printer
-record. Its reports are written with `verified` true and the token's `group`. A request with
-no token is taken too, since a daemon that cannot pair is when telemetry is most needed: its
-reports are written with `verified` false and `group` `null`, whatever daemon id the body
-claims, and it may carry only the events marked "before pairing" below. A request whose
-token fails is answered as above and its reports are not written.
-
-**What a report never holds.** The printer's access code, the token, a pairing code, the
-contents of any file, the settings file's text, an environment variable, or a path on the
-daemon's computer. The daemon builds every text field through one function (*proposed*
-`telemetry.clean`) that replaces each of the three secrets it holds, wherever it appears,
-by `<secret>`, replaces the daemon's home folder and the user's home by `<home>`, and cuts
-the text to its length; the relay cuts again and removes anything that looks like a pairing
-code in the display form (*proposed*: eight of the code's symbols in two groups of four).
-Only the fields listed for an event are written; any other is dropped.
-
-**Lengths.** A text field at most 300 characters; `detail` at most 1,000; `trace` at most
-2,000; a number kept only when plain and finite, as the snapshot's are; one report at most
-2,048 bytes as JSON (UTF-8). The daemon fits a report to that before it queues it: it drops
-the outermost frames of `trace`, then shortens `detail`, then `message`, each ending in `…`,
-so that an error is never lost for its size; a report that still does not fit, which the
-first set of events cannot make, is dropped and counted.
-
-**The events, first set.** "Before pairing" marks the events a daemon with no token may send.
-
-| Event | Level | When | Fields | Before pairing |
-|---|---|---|---|---|
-| `daemon_started` | info | The process starts | `paired` (bool), `previous_run` (`clean`, `cut_off`, `first`), `relay_host` (the relay's host name only), `printer_model` | yes |
-| `daemon_stopping` | info | The process stops on purpose | `why` (`keyboard`, `signal`, `unpaired`, `error`), `ran_s` | yes |
-| `daemon_unpaired` | warning | A sync is answered that the daemon is unpaired | | yes |
-| `pairing_offered` | info | The first offer of a new pairing code (never the code) | `code_valid_s` | yes |
-| `printer_connecting` | info | Each attempt to connect to the printer | `attempt`, `printer_address` (the printer's address on its own network), `found_by` (`typed`, `discovered`) | yes |
-| `printer_connected` | info | An attempt succeeds | `attempt`, `took_ms`, `tls_version` | yes |
-| `printer_connect_failed` | warning | An attempt fails | `attempt`, `reason` (`timeout`, `refused`, `tls`, `access_code`, `no_route`, `name`, `other`), `took_ms`, `next_try_s`, `detail` | yes |
-| `printer_connection_lost` | warning | A connection that was up drops | `connected_s`, `reason`, `last_document_age_s`, `detail` | yes |
-| `printer_reconnected` | info | The first connection after a loss | `out_of_reach_s`, `attempts` | yes |
-| `relay_unreachable` | warning | The relay answers again after one or more failed requests | `for_s`, `failures`, `last_reason` (`timeout`, `refused`, `tls`, `name`, `challenge`, `http_5xx`, `other`), `detail` | yes |
-| `computer_slept` | info | The wall clock moved more than 30 s further than the daemon's own clock between two looks | `slept_s` | yes |
-| `daemon_late` | warning | A wait the daemon asked for took more than 5 s longer than asked; at most one in ten minutes | `asked_s`, `took_s`, `doing` | yes |
-| `reports_dropped` | warning | Reports were dropped (the memory full, a refused request, a report too large) | `count`, `why` (`memory_full`, `refused`, `too_large`), `since` | yes |
-| `job_received` | info | A sync's answer hands it a delivery job | `delivery`, `size_bytes` | no |
-| `fetch_done` | info | The sliced file fetched and checked | `delivery`, `took_ms`, `bytes`, `attempts` | no |
-| `fetch_failed` | warning | One attempt at the fetch fails | `delivery`, `attempt`, `reason`, `detail` | no |
-| `upload_done` | info | The file uploaded and its size seen on the printer | `delivery`, `took_ms`, `bytes`, `attempts`, `tls_version` | no |
-| `upload_failed` | warning | One attempt at the upload fails | `delivery`, `attempt`, `reason`, `detail` | no |
-| `gate_answered` | info | The start gate answers | `delivery`, `outcome` (`start`, `cancelled`, `refused`, `unknown`, `unreachable`), `took_ms` | no |
-| `start_sent` | info | The start command is sent | `delivery`, `after_gate_ms` | no |
-| `first_status_after_start` | info | The first status document after the start command | `delivery`, `after_ms`, `printer_state`, `shows_print` (bool), `stage_code` | no |
-| `job_ended` | info | The daemon acknowledges the delivery job's end | `delivery`, `ok` (bool), `code`, `stage` | no |
-| `error` | error | Any error the daemon reports or any exception it catches | `doing` (`starting`, `pairing`, `syncing`, `connecting_printer`, `fetching`, `uploading`, `starting_print`, `watching_print`, `saving_settings`, `telemetry`, `other`), `kind` (the exception's class), `message`, `where` (the innermost frame inside the daemon, `module:function:line`), `trace` (the frames inside the daemon and the printer library, `module:function:line`, newest last, no values), `delivery` when one is concerned | yes |
-
-The fetch and the upload each start with no report of their own; their `took_ms` says how
-long they took, and the `fetch_failed` and `upload_failed` of each attempt say what went
-wrong. An event not in this list, or a field not in its row, is dropped by the relay and
-counted in one relay line `telemetry_unknown` (`daemon`, `event`, `count`) at most once a
-minute for each daemon.
-
-**The daemon's memory of unsent reports.** At most 500 reports (*proposed*
-`TELEMETRY_QUEUE_REPORTS`), in memory only. Past it the oldest is dropped and counted, and
-the next request begins with a `reports_dropped`. The daemon sends one request when it has a
-report and ten seconds have passed since its last request (*proposed*
-`TELEMETRY_EVERY_S`), at once for the first report after a start; never more than one request
-is in flight; a held sync never delays it, since it has a thread of its own (or is sent by the
-loop between syncs, the builder's choice) and its own connection. Whether the previous run was
-cut off is known from a marker file in the daemon's home (*proposed* `running`), written at
-start and removed at a clean stop; it holds no secret.
-
-**The relay's limits.** For a verified daemon: 12 requests a minute (`429` past them), twice
-an honest daemon's six, so that a sliding window that counts seven and the request sent at
-once after a start are never refused; 60 reports kept a minute (the rest of a request
-answered by an `accepted_through` that stops before them, so the daemon sends them later);
-5,000 reports a day (past them the relay takes and drops the rest of the day's, writing one
-line `telemetry_day_full` with the daemon and the count when the day ends or at the first
-report of the next). Unverified, counted for the request's address: 60 requests a minute
-(twice the thirty that five unpaired daemons behind one address make at six each, so that,
-as for a verified daemon, a sliding window and the requests sent at once after a start
-never refuse them), 30 reports kept a minute and 1,000 a day; and for the whole relay, 300 unverified
-reports a minute and 10,000 a day, past which the relay takes and drops every unverified
-report until the day is out, writing one line `telemetry_day_full` with `daemon` `null` and
-the count. A day is the UTC day of the front server's clock. Each figure is a field of
-`RelaySettings`.
-
-**What the limits allow into the log.** A line is at most about 2,550 bytes: the report's
-2,048 and at most about 500 of the fields the relay puts before it (the ids, the version of
-at most 32 characters, the four platform fields of at most 64, the two times, with their
-names), less the report's own wrapping, which the line does not repeat; about 2.5 KB. So one paired daemon writes at
-most about 12.5 MB a day (5,000 lines); one address without a token at most about 2.5 MB a
-day (1,000 lines); and all unverified reports together, from however many addresses, at
-most about 25 MB a day (10,000 lines), which is the most a stranger can add. The log bucket
-keeps ninety days.
-
-**The line each report becomes.** The relay calls `log("daemon", <event>, fields)` with, in
-this order: `daemon`, `group`, `verified`, `daemon_version`, `os`, `os_version`, `machine`,
-`runtime`, `boot`, `n`, `daemon_time` (the report's `at`), `level`, then the event's own
-fields; the front server adds `time`, its own clock, so that the two clocks sit side by side
-([the example](../contracts/examples/relay-caller/log-line-telemetry.json)). The relay's own
-lines about the same daemon carry the same `daemon`, so that one daemon's story is every line
-with that `daemon`, read in order of `time`, and within one `boot` of `n`.
-
-**Carrying it to another language.** What a daemon in Rust or Go must keep: this request,
-these answers and what the daemon does on each; the daemon id and `boot` and `n`; the events
-and fields of the table with their types and lengths; the cleaning of every text; the
-memory of 500; one request at a time, every ten seconds at most, waiting on `Retry-After`.
-Printer delivery's tests keep the protocol in files a daemon of any language can be checked
-against: example bodies for each event and the relay's answer to each
-(*proposed* `delivery/relay/tests/fixtures/telemetry/`), which the relay's tests read, and a
-scripted run of the simulated printer (a refused connection, a reconnect, one delivery job,
-one exception) whose expected reports the daemon's tests compare with what the daemon sent,
-field by field, ignoring only `at`, `took_ms` and the like.
-
-*Replaces in the code as built:* nothing; the daemon writes its own log only, and sends
-its name and version with every request, which the relay does not read.
-
-*Tests:* in the relay, on a fake clock and a list as its log: each event of the table, sent
-with exactly its fields, becomes one line with the fields in their order; a field not in its
-row, an event not in the list and a text over its length are dropped or cut; a report with a
-pairing code in the display form in its `message` is written with it removed; a token that
-verifies and names the record's daemon writes `verified` true with the group, no token writes
-`verified` false with `group` `null`, and an event not marked "before pairing" without a
-token is dropped; a bad token is `401`, an unpaired daemon's token `403`; a body of 32,769
-bytes is `400` and one of 51 reports is `400`; a verified daemon sending every ten seconds
-on the fake clock, with its request at once after a start, is never refused, and the
-thirteenth request in a minute is `429` with `Retry-After`; 61 reports in a minute answer
-`accepted_through` the sixtieth; the 5,001st of a day is dropped and the day's line written;
-unverified reports past 30 from one address are refused while another address still passes,
-the whole relay stops at 300 a minute, and the 10,001st unverified report of a day from any
-address is dropped with its one line; a repeated request is written once; an unverified
-request naming a verified daemon's id and `boot` with `n` 10,000 is written as unverified,
-and that daemon's next verified reports, from `n` 18, are still written; unverified requests
-of 2,001 different `boot`s keep 2,000 keys, the first forgotten, and a key unused for an hour
-on the fake clock is forgotten; a verified daemon's request of a new `boot` leaves one key for
-it; a `version` of 40 characters is written cut to 32, and a non-ASCII character in a
-platform field as `?`. In the daemon, on fake clocks and a fake relay: each situation of the
-table notes its report (a refused connection, a reconnect, a cut-off previous run, a clock
-that jumps, a wait that runs late, a fetch and an upload failing then passing, a gate
-answer, an exception in each `doing`); no report holds the access code, the token or a
-pairing code, whichever field they were put in, nor the home folder's path; the 501st report
-drops the oldest and the next request begins with `reports_dropped`; a `429` waits its
-`Retry-After`; a `400` drops its reports and counts them; at most one request in ten seconds
-and none in flight twice; a held sync does not delay a report. Both halves read the fixture
-files.
 
 #### Already built, kept as they are
 
@@ -521,25 +306,6 @@ the computer beside the printer ([the architecture](../docs/architecture.md)). A
 installed daemon, which may be much older than the relay, keeps working: a change to the
 relay may add to what it sends a daemon, and may not remove or change what an installed
 daemon relies on ([the architecture](../docs/architecture.md)).
-
-#### The words
-
-The plan's known future work, needed by phase 5, the first time a user reads printer
-delivery's sentences
-([the plan](../docs/plans/penguin-slicer-plan.md#known-future-work)): every `message` and
-`remedy` of `CODES` in `errors.py`, every `stage_label`, the text the daemon prints (its
-`pair` command's "your team's print server", "a team configuration file"), the log field
-`team=` and the caller interface's `Team`, said without "student", "mentor" or "team"; the
-daemon's computer is "the computer beside the printer" in a sentence a user reads. The
-sentences of the codes the page's example files carry, and the nine stage labels, are those
-of [the contract](../contracts/wizard-front-server.md#a-delivery-jobs-progress-report) and its
-[examples](../contracts/examples/wizard-front/README.md); the rest are the builder's to write
-in the same words, each sentence saying what is in the way and what to do, as the standing
-requirement "Errors" asks.
-
-*Tests:* no `message`, `remedy`, `stage_label` or line the daemon prints contains
-"student", "mentor" or "team", in any case; each code's sentences that an example file
-carries equal the file's.
 
 #### To confirm
 
@@ -622,8 +388,9 @@ command, else `%LOCALAPPDATA%\PenguinDelivery` on Windows and `~/.penguin-delive
 elsewhere (`daemon/penguin_delivery_daemon/paths.py` decides). It holds `config.toml`
 (the relay's address, the daemon id, the printer's address, access code, name and model,
 the token), `pairing-code.json` (the pairing code being offered, until the token is
-collected; [Pairing](#pairing)), `downloads/`, `recordings/` and, while a start command's
-outcome is not yet known, `start.json` (see [How a start is decided](#how-a-start-is-decided)).
+collected; [Pairing](#pairing)), `downloads/`, `recordings/`, `running` (whether the last
+run stopped on purpose, for [daemon telemetry](#daemon-telemetry)) and, while a start
+command's outcome is not yet known, `start.json` (see [How a start is decided](#how-a-start-is-decided)).
 
 **Recording a real print**, for the simulated printer:
 `python -m penguin_delivery_daemon record` saves every status document the printer sends,
@@ -1390,7 +1157,7 @@ caller's `log`:
 ```
 printer-delivery request=sync printer=3f2a9c1e status=200 state=running printer_job=sample_part-j8f3a2c1 job=- stage=-
 printer-delivery request=start printer=3f2a9c1e status=200 job=j8f3a2c1 outcome=start
-printer-delivery event=transition job=j8f3a2c1 printer=3f2a9c1e team=6238 state=running stage=printing code=-
+printer-delivery event=transition job=j8f3a2c1 printer=3f2a9c1e group=6238 state=running stage=printing code=-
 ```
 
 Every caller request (status polls included, so support can see whether a page kept
@@ -1398,9 +1165,9 @@ asking) and every daemon exchange (pair, sync, ack, start, download, ping) has a
 So does every refused request, on every route: its line names the route, the refusal
 (`error=not_signed_in`, `identity_unreadable`, `rate_limited`, `https_required`,
 `token_invalid`, `not_paired`, `file_unknown`, `job_unknown` and the send's refusals) and
-`team`, the team number the caller passed with the request's identity, when it is known,
-for example
-`printer-delivery request=events printer=- status=401 team=- job=j8f3a2c1 error=not_signed_in`.
+`group`, the group number the caller passed with the request's identity, when it is
+known, for example
+`printer-delivery request=events printer=- status=401 group=- job=j8f3a2c1 error=not_signed_in`.
 `printer` is eight hex digits of a hash of the pairing code, never the code; no line
 holds a pairing code, a token, a download token or an access code.
 
@@ -1426,7 +1193,7 @@ it on purpose.
 | Code | Comes from | Retryable |
 |---|---|---|
 | `delivery.no_session` | `identify` answered None | no |
-| `delivery.identity_unreadable` | `identify` raised or returned something that is not a `Team`, on a send | no |
+| `delivery.identity_unreadable` | `identify` raised or returned something that is not a `Group`, on a send | no |
 | `delivery.not_paired` | The request's identity has no pairing code | no |
 | `delivery.sliced_file_missing` | `find_sliced_file` found nothing, the token was not a string, or the `path` is not a file (`action`: `slice_again`) | no |
 | `delivery.sliced_file_unreadable` | `find_sliced_file` raised or returned the wrong type, or the `stream` failed while copied | yes |
@@ -1766,6 +1533,8 @@ with the token naming the daemon id and the group (`{"daemon", "group"}`, salt
   characters left out. A wrong `<download>` or an ended delivery job (cancelled, done or
   failed) is `404 {"error": "File not found or expired"}`; `SlicedFileGone` is the same
   `404` and fails the delivery job unstarted with `delivery.download_failed`.
+- `POST /printer/daemon/telemetry`, with the token or without it, is daemon telemetry
+  ([Daemon telemetry and the words in phase 5](#daemon-telemetry-and-the-words-in-phase-5)).
 - A sync's `job_progress.stage` that is not a string is ignored like an unknown stage.
 - A body over 65,536 bytes is `413` with `delivery.request_too_large` before anything else
   is looked at; an unknown path is `404 {"error": "not found"}`; an exception that
@@ -1780,7 +1549,9 @@ change of a delivery job's state or stage, `delivery_ended` with `to_printer_s`,
 `token_collected`, `delivery_restored`, `delivery_unknown`, `pairing_undone`,
 `record_unreadable`, `record_write_failed`, `record_gone`, `record_removed`,
 `record_remove_failed`, `listener_closed` and `tick_failed`, with `previous_key_used` and
-`token_key_moved` since item 11; what each line carries since item 14, and the guard that
+`token_key_moved` since item 11, and `telemetry_unknown` and `telemetry_day_full` since
+item 15, beside one line of component `daemon` for each telemetry report kept; what each
+line carries since item 14, and the guard that
 finds a secret in any line of any test, are under [The log](#the-log). No line holds a
 pairing code, a token or a download address.
 
@@ -1814,11 +1585,8 @@ the held wait and the rhythms, staleness at 40 s, and writing and clearing `sile
 [The rhythms, the sliced file and the printer's status in phase 5](#the-rhythms-the-sliced-file-and-the-printers-status-in-phase-5).
 Items 11 to 14 are built since, under
 [Keys, limits, stopping and the log in phase 5](#keys-limits-stopping-and-the-log-in-phase-5).
-Left to the later items: daemon telemetry (item 15); of the words (item 16), the daemon's screen, the
-log field `team=`, the name `Team` and the sentences the example files carry (the codes'
-sentences and the stage labels no longer use "student", "mentor" or "team", and the two
-labels the contract fixes differently, `waiting_for_daemon` and `downloading`, are now the
-contract's, both tested).
+Daemon telemetry (item 15) and the words (item 16) are built since, under
+[Daemon telemetry and the words in phase 5](#daemon-telemetry-and-the-words-in-phase-5).
 
 ## Pairing, sending and unpairing in phase 5
 
@@ -2090,8 +1858,8 @@ first unpairing did (the token blanked, the line written, nothing sent), however
 times the daemon has been paired and unpaired since `run` started. Acknowledgements queued
 before an unpairing are never sent under the new pairing: collecting a token drops any
 that are queued.
-Daemon telemetry's report `daemon_unpaired`, the one thing the design lets an unpaired
-daemon send, is item 15's and not built.
+The one thing an unpaired daemon sends is its telemetry, without a token, as unproven: its
+`daemon_unpaired` report among them ([Daemon telemetry](#daemon-telemetry)).
 
 **A token that verifies under neither key** is `401 {"error": "repair"}`
 (`TokenRejected`): the daemon blanks its token, makes a new code at once, writes it to
@@ -2702,7 +2470,7 @@ first,** and only an offer its address allows is counted toward the whole relay'
 an offer the whole relay refuses is given back to its address. So one stranger offering
 without pause from one address is refused after ten a minute and uses up nothing of the
 other addresses' offers; only six addresses at their ten each fill the relay. Daemon
-telemetry's limits are item 15's ([Daemon telemetry](#daemon-telemetry)).
+telemetry's limits are its own ([Daemon telemetry](#daemon-telemetry)).
 
 **Built meanwhile:** those figures, the guide's recommendations
 ([The rate limits of phase 5](README.md#the-rate-limits-of-phase-5)); and the progress
@@ -2842,9 +2610,11 @@ It hands each line to the caller's `log(component, event, fields)`, which adds t
 and writes it with every other component's lines into one file each minute in the log
 bucket, kept ninety days ([the front server](../front/README.md#the-log),
 [the contract](../contracts/relay-caller.md#the-log)): `component` `"relay"` for the
-relay's lines (and `"daemon"` for daemon telemetry, item 15), `event` the line's name, and
-`fields` plain JSON (strings, numbers, booleans, lists and objects), never `time`,
-`component` or `event`, and with no field whose value is `None`. A line carries whichever
+relay's lines (and `"daemon"` for daemon telemetry, [below](#daemon-telemetry)), `event`
+the line's name, and `fields` plain JSON (strings, numbers, booleans, lists and objects),
+never `time`, `component` or `event`, and with no field whose value is `None` but where a
+line says `null` on purpose (a telemetry line's `group` for an unproven report, and the
+`daemon` of a `telemetry_day_full` line for an address or the whole relay). A line carries whichever
 of `group`, `user_key`, `delivery`, `daemon` and `slice` it concerns, under those names.
 
 - One line for each page's call, event the call's name, with `status`, `group` and
@@ -2901,6 +2671,376 @@ its forms, a code typed wrong, a download address, a secret key raw and in hexad
 an access code, and an access code or a token set in a daemon's settings after their
 creation, each planted on purpose, and nothing in a line without one.
 
+## Daemon telemetry and the words in phase 5
+
+Items 15 and 16 of [By phase](#by-phase): daemon telemetry on both halves, and the words of
+printer delivery's sentences. The guide's sections are
+[Daemon telemetry](README.md#daemon-telemetry) and
+[The log, and daemon telemetry](README.md#the-log-and-daemon-telemetry).
+
+### Daemon telemetry
+
+The daemon notes **reports** about itself as things happen
+(`penguin_delivery_daemon/telemetry.py`) and sends them to the relay in a request of their
+own; the relay (`penguin_delivery_relay/telemetry.py`) checks each against a fixed list of
+events and fields, keeps only those, and hands each to the caller's `log` as one line of
+component `daemon`. Modelled on the wizard's reports about itself
+([the page's reports](../contracts/wizard-front-server.md#the-pages-reports-about-itself)):
+only named fields, cut to their lengths; a size limit; a limit on how many a minute; a report
+that is refused is not sent again in a loop. Everything here is printer delivery's alone,
+both halves, and in no contract; the front server only routes the request
+([the daemon's requests](../contracts/relay-caller.md#the-daemons-requests)) and writes the
+lines.
+
+**The request.** `POST /printer/daemon/telemetry`, JSON, with `User-Agent:
+penguincam-printer/<version>` as every daemon request, and `Authorization: Bearer <token>`
+when the daemon has a token it may use (`RelayClient.telemetry`, ten seconds to answer at
+most). The body, at most 32,768 bytes (`MAX_BODY_BYTES`, both halves), measured by the
+daemon as the relay client sends it (JSON with its default spaces and every character
+outside ASCII escaped, so a message in another language counts six bytes or twelve for
+each of its characters): the daemon puts in a request as many of its oldest reports as keep
+the whole body within that, and the rest wait for the next request:
+
+```json
+{
+  "daemon": "d3f8a61c09b27e45",
+  "boot": "b71c0e2a",
+  "version": "1.1.0",
+  "platform": {"os": "Windows", "os_version": "10.0.19045", "machine": "AMD64", "runtime": "CPython 3.12.7"},
+  "reports": [
+    {"n": 17, "at": "2026-11-28T18:02:09.880Z", "event": "printer_connect_failed", "level": "warning",
+     "fields": {"attempt": 3, "reason": "timeout", "took_ms": 10002, "next_try_s": 20,
+                "detail": "no answer from the printer's status channel within 10 s"}}
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `daemon` | The daemon id, `d` and sixteen lowercase hexadecimal digits, made at the first `pair` and kept (a daemon with none yet makes it at its first start) |
+| `boot` | Eight lowercase hexadecimal digits the daemon makes at each start of its process |
+| `version` | The daemon's version, a string of at most 32 characters |
+| `platform` | `os` (`Windows`, `macOS`, `Linux` or the system's own name), `os_version`, `machine` (the processor's kind as the system names it) and `runtime` (the language and its version, `CPython 3.12.7`); each a string of at most 64 characters (`platform_facts`) |
+| `reports` | 1 to 50 reports, in rising `n` |
+| `reports[].n` | Rises by one with each report the daemon notes since its process started, from 1 |
+| `reports[].at` | When the daemon noted it, by the daemon's own wall clock, UTC, RFC 3339 to the millisecond |
+| `reports[].event` | One of the events below |
+| `reports[].level` | `info`, `warning` or `error`, as the event's row gives it |
+| `reports[].fields` | That event's fields, and only those |
+
+The relay cuts `version` to 32 characters and each `platform` field to 64, and replaces in
+these five any character outside printable ASCII by `?`, so that each of them is at most as
+many bytes as characters in the line; a missing one is written `unknown`.
+
+**The answers.**
+
+| Status | Body | The daemon |
+|---|---|---|
+| `200` | `{"accepted_through": 17}`: every report up to that `n` of this `boot` is taken (kept, or dropped by the relay's rules) | Forgets those reports; sends the rest at the next request |
+| `401` | `{"error": "repair"}`, a token that does not verify, or one that names another daemon than the body's `daemon` | Sends its reports from then on without that token, as unproven, at once; its sync's own rules apply to the token |
+| `403` | `{"error": "unpaired"}`, a token whose daemon no paired-printer record names | The same |
+| `503` | `{"error": "store unavailable"}`, the store failing while the token is proven | Keeps its reports and tries again with the backoff, as for any answer below |
+| `400` | `{"error": "…"}`, a body that is not this shape (the text names what is wrong: among them an `n` that does not rise or is past 10¹², and JSON nested deeper than the parser reads, which is "the body is not a JSON object"), or `{"error": "request too large"}` for one over 32,768 bytes | Drops that request's reports, counting them in a `reports_dropped` (`why` `refused`), so that one bad report never blocks the rest |
+| `429` | `{"error": "rate limited"}`, with `Retry-After` | Waits that long (at least ten seconds, at most 300) and sends again; keeps its reports |
+| anything else, or no answer | | Keeps its reports and tries again with the sync's backoff (5 to 60 s, doubling, shortened by up to a quarter at random, never sooner than ten seconds) |
+
+A telemetry request is not refused for a daemon below `oldest_daemon_version`: telemetry is
+what shows why an old daemon fails. It is refused over plain HTTP outside `dev`, as every
+daemon route is. Each answer writes one relay line `daemon_request` with `route`
+`telemetry`, its `status`, the daemon and its group when proven, and on a `200` `verified`,
+`reports` and `accepted_through`. The `200` of an unproven request carries the daemon id the
+body claims beside `verified` false and `group` `null`, as its report lines do, so that an
+unpaired daemon's story is read by its id like any other; every other answer to an unproven
+request writes no daemon id.
+
+A repeat is harmless: the relay remembers, in memory, the highest `n` it took for each key
+and skips a report it took already. The key of a verified request is the token's daemon and
+the body's `boot`; the key of an unverified request is the request's address with the body's
+`daemon` and `boot`, kept apart from every verified key, so that an unverified request
+claiming a real daemon's id and `boot` with a high `n` changes nothing of what the relay
+takes from that daemon with its token. After a restart of the front server a report may be
+written twice, and the reader tells the two apart by `boot` and `n`.
+
+This memory is bounded (`Intake`). For a verified daemon the relay keeps the key of its
+latest `boot` only, since a daemon runs one process at a time: a request of another `boot`
+than the one kept replaces it. Unverified keys are kept at most 2,000
+(`RelaySettings.telemetry_unverified_keys`), the one used longest ago forgotten first, and
+each is forgotten an hour after its last request (`telemetry_unverified_key_s`). A forgotten
+key only lets a resent unverified request be written twice, marked `verified` false like
+the first; so a stranger who varies `boot` grows the memory to at most 2,000 keys (well
+under a megabyte) and no further.
+
+**What proves a report comes from a paired daemon.** The daemon's token: one that verifies
+with either secret key, names the body's `daemon`, and is named by its group's paired-printer
+record. Its reports are written with `verified` true and the token's `group`. A request with
+no token is taken too, since a daemon that cannot pair is when telemetry is most needed: its
+reports are written with `verified` false and `group` `null`, whatever daemon id the body
+claims, and only the events marked "before pairing" below are kept from it; the others are
+taken and dropped. A request whose token fails is answered as above and its reports are not
+written.
+
+**What a report never holds.** The printer's access code, the token, a pairing code, the
+contents of any file, the settings file's text, an environment variable, or a path on the
+daemon's computer. The daemon builds every text field through one function (`clean`, and
+`clean_trace` for a trace) that replaces each of the secrets it holds (the access code, its
+token and any token the relay refused, the pairing code in each of its forms), wherever it
+appears and in any case, by `<secret>`, the daemon's home folder and the user's home by
+`<home>` and its other folders (its downloads, the system's temporary folder) by
+`<folder>`, the longest first, and cuts the text to its length. The relay cuts again,
+removes anything that looks like a pairing code in the display form (eight of the code's
+symbols in two groups of four, with a dash or a space, in any case) as `<code>`, and cuts out
+a download address's secret part and a bearer token as every line of the relay does. Only
+the fields listed for an event are written; any other is dropped.
+
+**Lengths.** A text field at most 300 characters; `detail` at most 1,000; `trace` at most
+2,000, kept from its newest end; a number kept only when plain and finite and at most 10¹²
+in size, a whole number where the field is one; one report at most 2,048 bytes as JSON
+(UTF-8). The daemon fits a report to that before it queues it (`fit`): it drops the
+outermost frames of `trace`, then shortens `detail`, then `message`, each ending in `…`, so
+that an error is never lost for its size; a report that still does not fit, which the first
+set of events cannot make, is dropped and counted (`why` `too_large`). The relay does not
+trust that fit, since a report without a token can come from anyone: after cutting each
+text to its length it fits the report's own fields to 2,048 bytes as the log writes them
+(`MAX_REPORT_BYTES`, `fit_fields`; JSON with every character outside ASCII escaped, so
+never fewer bytes than the same JSON in UTF-8), in the daemon's order: the outermost frames
+of `trace` first, its newest frame kept, then `detail`, then `message`, then each other text
+the longest first (of texts of equal length `kind` last, so that the exception's class is
+the last to go), and last the newest frame itself, each cut marked by `…`. No event of the
+first set has both `detail` and `message`, so which of the two goes first is never seen. A report the
+daemon fitted is never cut again by the relay, its wrapping (`n`, `at`, `event`, `level`)
+being larger than the spaces the log's JSON adds; a text outside ASCII may be, since its
+escaped form is longer than its UTF-8. A field of a fixed
+set of words with a word outside it is written `other` when the set has it, and dropped
+otherwise; a field of the wrong kind is dropped.
+
+**The events, first set.** "Before pairing" marks the events a daemon with no token may send.
+
+| Event | Level | When | Fields | Before pairing |
+|---|---|---|---|---|
+| `daemon_started` | info | The process starts (`run`) | `paired` (bool), `previous_run` (`clean`, `cut_off`, `first`), `relay_host` (the relay's host name only), `printer_model` | yes |
+| `daemon_stopping` | info | The process stops on purpose | `why` (`keyboard`, `signal`, `unpaired`, `error`), `ran_s` | yes |
+| `daemon_unpaired` | warning | A request is answered that the daemon is unpaired (once) | | yes |
+| `pairing_offered` | info | The first offer of a new pairing code (never the code) | `code_valid_s` | yes |
+| `printer_connecting` | info | Each attempt to connect to the printer | `attempt`, `printer_address` (the printer's address on its own network), `found_by` (`typed`, `discovered`) | yes |
+| `printer_connected` | info | An attempt succeeds | `attempt`, `took_ms`, `tls_version` | yes |
+| `printer_connect_failed` | warning | An attempt fails | `attempt`, `reason` (`timeout`, `refused`, `tls`, `access_code`, `no_route`, `name`, `other`), `took_ms`, `next_try_s`, `detail` | yes |
+| `printer_connection_lost` | warning | A connection that was up drops | `connected_s`, `reason`, `last_document_age_s`, `detail` | yes |
+| `printer_reconnected` | info | The first connection after a loss | `out_of_reach_s`, `attempts` | yes |
+| `relay_unreachable` | warning | The relay answers again after one or more failed requests | `for_s`, `failures`, `last_reason` (`timeout`, `refused`, `tls`, `name`, `challenge`, `http_5xx`, `other`), `detail` | yes |
+| `computer_slept` | info | The wall clock moved more than 30 s further than the daemon's own clock over one wait of the loop | `slept_s` | yes |
+| `daemon_late` | warning | A wait of the loop took more than 5 s longer than asked; at most one in ten minutes | `asked_s`, `took_s`, `doing` | yes |
+| `reports_dropped` | warning | Reports were dropped (the memory full, a refused request, a report too large) | `count`, `why` (`memory_full`, `refused`, `too_large`), `since` | yes |
+| `job_received` | info | A sync's answer hands it a delivery job | `delivery`, `size_bytes` | no |
+| `fetch_done` | info | The sliced file fetched and checked | `delivery`, `took_ms`, `bytes`, `attempts` | no |
+| `fetch_failed` | warning | One attempt at the fetch fails, answered or not | `delivery`, `attempt`, `reason`, `detail` | no |
+| `upload_done` | info | The file uploaded and its size seen on the printer | `delivery`, `took_ms`, `bytes`, `attempts`, `tls_version` | no |
+| `upload_failed` | warning | One attempt at the upload fails | `delivery`, `attempt`, `reason`, `detail` | no |
+| `gate_answered` | info | The start gate answers, or cannot be reached (`unreachable`) | `delivery`, `outcome` (`start`, `cancelled`, `refused`, `unknown`, `unreachable`), `took_ms` | no |
+| `start_sent` | info | The start command is sent | `delivery`, `after_gate_ms` | no |
+| `first_status_after_start` | info | The first whole, fresh status document the printer sent after this process's start command | `delivery`, `after_ms`, `printer_state`, `shows_print` (bool), `stage_code` | no |
+| `job_ended` | info | The daemon acknowledges the delivery job's end (its first acknowledgement of it) | `delivery`, `ok` (bool), `code`, `stage` | no |
+| `error` | error | An exception the daemon catches, and an error it reports (a token it cannot save, a note of a start it cannot write) | `doing` (`starting`, `pairing`, `syncing`, `connecting_printer`, `fetching`, `uploading`, `starting_print`, `watching_print`, `saving_settings`, `telemetry`, `other`), `kind` (the exception's class), `message`, `where` (the innermost frame inside the daemon, `module:function:line`), `trace` (the frames inside the daemon and the printer library, `module:function:line`, newest last, joined by ` > `, no values), `delivery` when one is concerned | yes |
+
+The table is `EVENTS` in both halves, and the fixture file `events.json` (below) holds the two
+to the same list. The fetch and the upload each start with no report of their own; their
+`took_ms` says how long they took, and the `fetch_failed` and `upload_failed` of each attempt
+say what went wrong. An event not in this list, or a field not in its row, is dropped by the
+relay and counted in one relay line `telemetry_unknown` (`daemon`, `event`, `count`) at most
+once a minute for each daemon, written at the daemon's next request or the relay's next
+round. The `tls_version` of an upload is written only when the printer link names it, which
+the link as built does not.
+
+**Where the daemon notes each.** The printer's connection: `PrinterLink` hands what the
+printer library underneath says (paho's `on_pre_connect` for each attempt, `on_connect_fail`
+inside the handler of the error, so that the error gives the reason; the connect hook's
+reason code, 4, 5, 134 or 135 being the access code refused; the disconnect hook) to
+`on_connection`, which is `PrinterWatch`; the wait before the next attempt is the library's
+doubling delay, from one second to 120. The relay out of reach: `RelayWatch`, fed by every
+failed and answered request of the run loop and of telemetry itself, the reason read from the
+words `RelayClient` gives each failure. The computer asleep and the daemon late: `LoopWatch`,
+around each one-second wait of the loop. The rest: the run loop (`_note`, `_note_error`) and
+`run` (`daemon_started`, `daemon_stopping`, an error while starting). `found_by` is
+`discovered` when the settings hold the printer's name, which only the printer's own
+announcement gives, and `typed` otherwise.
+
+**The daemon's memory of unsent reports.** At most 500 reports (`QUEUE_REPORTS`), in memory
+only. Past it the oldest is dropped and counted; the next request notes a `reports_dropped`
+for each reason with the count and the time of the first drop (`since`), in its turn: since
+`n` rises, it goes after the reports noted before it, and noting it in a full memory drops
+one more, said in the next. The daemon sends one request when it has a report and ten
+seconds have passed since its last request (`EVERY_S`), at once for the first report after a
+start; never more than one request is in flight (`send_due`); a held sync never delays it,
+since the run loop sends it at the start of each tick, apart from the sync and its backoff,
+while the held sync waits on a thread of its own. At a stop, `run` notes `daemon_stopping`
+and makes one last request (`flush`); what it cannot send is lost with the process. As
+built, `why` is `keyboard` for Ctrl-C, `error` for a start that failed, and `signal` when the
+loop returns of itself; a termination signal (`SIGTERM`, a service manager's stop) is not
+caught, so it sends no `daemon_stopping` and the next start says `cut_off`; and `unpaired`
+is never written, since an unpaired daemon does not stop but waits to be paired again. Whether
+the previous run was cut off is known from a marker file in the daemon's home (`running`,
+`paths.DaemonHome.running`), written `running` at start and `stopped` at a stop on purpose,
+so that a daemon with no marker is `first`; it holds no secret.
+
+**The relay's limits.** For a verified daemon: 12 requests a minute (`429` past them;
+`telemetry_requests_per_minute`), twice an honest daemon's six, so that a window that counts
+seven and the request sent at once after a start are never refused; 60 reports kept a minute
+(`telemetry_reports_per_minute`; the rest of a request answered by an `accepted_through` that
+stops before them, so the daemon sends them later); 5,000 reports a day
+(`telemetry_reports_per_day`; past them the relay takes and drops the rest of the day's).
+Unverified, counted for the request's address: 60 requests a minute
+(`telemetry_unverified_requests_per_minute`), twice the thirty that five unpaired daemons
+behind one address make at six each, 30 reports kept a minute and 1,000 a day
+(`telemetry_unverified_reports_per_minute`, `telemetry_unverified_reports_per_day`); and for
+the whole relay, 300 unverified reports a minute and 10,000 a day
+(`telemetry_relay_unverified_reports_per_minute`, `telemetry_relay_unverified_reports_per_day`),
+past which the relay keeps no unverified report until the minute or the day is out; a paired
+daemon is not touched. A day is the UTC day of the front server's clock; when it ends (at the
+relay's next round or next telemetry request) the relay writes one line
+`telemetry_day_full` (`daemon`, `scope`, `count`, `day`) for each count that dropped reports:
+`scope` `daemon` with the daemon's id, `address` or `relay` with `daemon` `null` (no address
+is written in a line). The minute's counts are the rate limiter's fixed windows, as every
+other limit of the relay.
+
+**What the limits allow into the log.** A line is at most about 2,750 bytes, in either of
+its JSON forms: the report's own fields, which the relay holds to 2,048 bytes as the log
+writes them, and at most about 700 of the fields the relay and the front server put before
+them (the ids, the version of at most 32 characters, the four platform fields of at most 64,
+the two times, the component and the event, with their names). The largest line the relay
+writes for any event of the first set, with every text of four-byte characters and every
+field at its longest, is 2,748 bytes as the front server's log writes it (measured on Sun
+2026-11-29). So one paired daemon writes at most about 14 MB a day (5,000 lines); one
+address without a token at most about 2.75 MB a day (1,000 lines); and all unverified
+reports together, from however many addresses, at most about 27.5 MB a day (10,000 lines),
+which is the most a stranger can add. The log bucket keeps ninety days.
+
+**The line each report becomes.** The relay calls `log("daemon", <event>, fields)` with, in
+this order: `daemon`, `group`, `verified`, `daemon_version`, `os`, `os_version`, `machine`,
+`runtime`, `boot`, `n`, `daemon_time` (the report's `at`), `level`, then the event's own
+fields in the order of its row; the front server adds `time`, its own clock, so that the two
+clocks sit side by side ([the example](../contracts/examples/relay-caller/log-line-telemetry.json)).
+The relay's own lines about the same daemon carry the same `daemon`, so that one daemon's
+story is every line with that `daemon`, read in order of `time`, and within one `boot` of
+`n`.
+
+**Carrying it to another language.** What a daemon in Rust or Go must keep: this request,
+these answers and what the daemon does on each; the daemon id and `boot` and `n`; the events
+and fields of the table with their types and lengths; the cleaning of every text; the
+memory of 500; one request at a time, every ten seconds at most, waiting on `Retry-After`.
+The protocol is kept in files a daemon of any language can be checked against, in
+`delivery/relay/tests/fixtures/telemetry/`: `events.json`, an example report of each event
+with exactly its fields, its level and whether it may be sent before pairing, which the
+relay's tests send and both halves' tables are checked against; `exchanges.json`, example
+requests with the relay's answer to each (accepted with the token and without it, a token
+that does not verify, an unpaired daemon's token, two bodies not of the shape); and
+`scripted-run.json`, the reports of one scripted run (a cut-off previous run, two refused
+connections, pairing, a connection lost and back, one delivery job, one exception in the
+printer library at the upload), which `tests/test_telemetry_together.py` compares with what
+the daemon sent, field by field, ignoring only the fields that measure time and an error's
+`where` and `trace`, whose line numbers move with the code.
+
+*Tests:* in the relay (`relay/tests/test_relay_telemetry.py`, on a fake clock and a list as
+its log): each event of the table, sent with exactly its fields, becomes one line with the
+fields in their order, and the contract's example line is written as it stands; the
+fixture files' exchanges answer as written; a field not in its row and an event not in the
+list are dropped and counted, at most one `telemetry_unknown` a minute; a text over its
+length is cut, a trace kept from its newest end; an error sent without a token with every
+text at its length in four-byte characters (about 35 KB as the log writes it) is written
+with its own fields at most 2,048 bytes and the newest frame of its trace kept; an ASCII
+error with a 300-character message and a 2,000-character trace of frames loses outermost
+frames only, its kind, message and `where` whole; with a trace of one frame, once the
+message is cut away the longer of `where` and `kind` is cut and the shorter kept whole, and
+of the two at equal length `kind` is kept; a
+report within 2,048 bytes is written whole; a value of the wrong kind is dropped and a word out of its set is `other`; a
+pairing code in the display form in a `message` is written with it removed; a version of
+40 characters is written cut to 32, and a non-ASCII character in a platform field as `?`; no
+token writes `verified` false with `group` `null` and drops the events not marked "before
+pairing"; a bad token is `401`, a token naming another daemon `401`, an unpaired daemon's
+token `403`, and nothing is written; a store that fails while a token is proven is `503`
+and the daemon's reports are taken at its next request; plain HTTP outside `dev` is `403`;
+a daemon below the oldest version is not refused its telemetry; a body of exactly 32,768 bytes is taken and one of
+32,769 is `400`, as is one of 51 reports and one that is not JSON, and each other body not
+of the shape is `400` naming what is wrong (with or without a token), JSON nested 15,000
+deep and an `n` past 10¹² among them; a number past 10¹² is dropped; a missing version or
+platform field is written `unknown`; a verified daemon sending
+every ten seconds, with its request at once after a start, is never refused, and the
+thirteenth request in a minute is `429` with `Retry-After`; 61 reports in a minute answer
+`accepted_through` the sixtieth; the 5,001st of a day is dropped and the day's line written
+when the day ends; unverified reports past 30 from one address wait while another address
+still passes; unverified requests past 60 a minute from one address are `429`; the whole
+relay keeps at most 300 unverified reports a minute and a paired daemon still passes, and
+a report the full relay refuses is not counted against its address; the
+10,001st unverified report of a day is dropped with its one line; one address past 1,000
+unverified reports a day is dropped while another passes; a repeated request is written
+once, unverified and verified apart; an unverified request naming a verified daemon's id and
+`boot` with `n` 10,000 is written as unverified, and that daemon's next verified reports,
+from `n` 18, are still written; unverified requests of 2,001 different `boot`s keep 2,000
+keys, the first forgotten, and keys unused for an hour are forgotten; a verified daemon's
+request of a new `boot` leaves one key for it; each answer writes its request line. In the
+daemon (`daemon/tests/test_daemon_telemetry.py`, on fake clocks and a fake relay): the
+daemon's table is the fixture file's; a report carries exactly its event's fields, its level,
+`n` from 1 and the wall clock to the millisecond; no report holds the access code, the
+token, a pairing code in any form, whichever field it was put in, nor a home folder or the
+downloads folder; texts are cut, an error's report is fitted to 2,048 bytes outermost frames
+first, an exception names its kind, message, `where` and trace with no path; each situation
+of the table notes its report (refused, timed-out, TLS, name, no-route connections and the
+access code refused, a connection lost and the reconnection, a cut-off previous run, a clock
+that jumps, a wait that runs late, a wait 40 s late on both clocks noting `daemon_late` and
+no `computer_slept`, a fetch and an upload failing then passing, each answer of
+the gate, an exception in each stage of a job, while pairing and while saving the settings,
+an unpairing, the relay out of reach and back); a printer that shows the print only after
+several fresh status documents notes one `first_status_after_start`, and a fresh document
+sent before the start command is not it (the next, sent 1.5 s after the command, is, with
+`after_ms` 1500); an acknowledgement sent again after a failure, and one of the oldest job
+within the latest 200, notes no second `job_ended`, while the job just past the 200 is
+forgotten and its end said again; a secret and a home folder are found in any case; a report too large is dropped
+and said as `too_large`, and `since` is the time of the first drop; the older relay's `404`
+is not the relay out of reach, and a page in front of the relay answering telemetry is; the
+first report goes at once and then one request in ten seconds, 50 reports at most, and a
+body of twenty errors of about two kilobytes each stays within 32,768 bytes, the rest going
+in the next request, and so does one of twenty errors whose message is in Japanese, as the
+relay client sends it; `accepted_through` forgets only what it names;
+the 501st report drops the oldest and a `reports_dropped` is sent; a `429` waits its
+`Retry-After`; a `400` drops its reports and counts them; a relay out of reach keeps the
+reports and waits the backoff; a refused token sends the reports again without it; no
+request is in flight twice; a held sync does not delay a report; a note never raises; the
+relay client reads each answer; the platform names macOS, Windows and the runtime. `run`
+reports its start and its stop and writes the marker (`test_daemon_cli.py`), and the next run
+says whether the previous one was cut off. The upstream check pins the printer library's
+hooks PrinterLink reads (`test_upstream_printer_library.py`). Both halves together
+(`tests/test_telemetry_together.py`): one daemon's story end to end, read from the log alone,
+compared with `scripted-run.json`. And the guard of every test of the suite
+(`tests/secret_guard.py`) searches every report any daemon's telemetry keeps for the secrets,
+pairing codes, folders and file contents that passed through the test.
+
+### The words
+
+No sentence of printer delivery that a user or an administrator reads says "student",
+"mentor" or "team": every `message` and `remedy` of `CODES` in `errors.py`, every
+`stage_label`, every printer stage's words, the text the daemon prints (its screen and its
+`pair` command), the log lines and the names of the older relay's interface to its caller
+(`Group`, with `group_number`, and the log field `group=`, where the code as built had
+`Team`, `team_number` and `team=`). The daemon's computer is "the computer beside the
+printer" in a sentence a user reads, and the service is "PenguinSlicer". The sentences of
+the codes the page's example files carry are those of
+[the contract](../contracts/wizard-front-server.md#the-codes-of-the-printer-requests) and its
+[examples](../contracts/examples/wizard-front/README.md); the rest are written in the same
+words, each saying what is in the way and what to do, as the standing requirement "Errors"
+asks. The older relay's one-line refusal texts beside its error reports (`RULES`, "The
+daemon's computer has not reported since the service started; check the setup guide.") are
+kept as built, since an installed caller of it may match them.
+
+*Tests* (`tests/test_words.py`, and the guard): no string written in printer delivery's code
+(the two halves, the together run, the simulated printer and the scripts), docstrings
+apart but for a module's docstring that its `--help` prints (a file naming `__doc__`), says
+any of the three words in any case, and the scan finds one planted on purpose, in a string
+and in such a docstring;
+no code's sentence or remedy, stage label, printer stage's words or printer error's meaning
+says them; each code's sentence and remedy that an example file carries matches the code's
+own, its figures and optional parts aside (a rate limit's, which the contract's `Relay`
+builds for each request, is compared whole in `test_relay_service.py`); and every line a
+daemon's run loop writes to its screen in any test of the suite is searched for them at the
+test's end.
+
 ## The interface the relay offers its caller
 
 As built, beside [the contract's Relay](#the-contracts-relay): the relay as a Flask
@@ -2908,32 +3048,31 @@ application of its own, keyed by pairing code. The caller's sliced file is `Call
 here, so that `SlicedFile` is the contract's alone.
 
 ```python
-from penguin_delivery_relay import create_app, relay_of, CallerFile, Team
+from penguin_delivery_relay import create_app, relay_of, CallerFile, Group
 
 app = create_app(
     secret_key=KEY,                                  # stable across restarts
-    identify=lambda request: Team(pairing_code=..., team_number=..., user=...) or None,
-    find_sliced_file=lambda token, team: CallerFile(filename=..., path=... or stream=...),
+    identify=lambda request: Group(pairing_code=..., group_number=..., user=...) or None,
+    find_sliced_file=lambda token, group: CallerFile(filename=..., path=... or stream=...),
 )
 relay_of(app).relay.note_code(code)                  # optional: present a code at sign-in
 ```
 
-`identify(request)` answers who is asking: a `Team`, or `None` (401). `Team` is the
-code's name for a request's identity: the pairing code it may use (the only field the
-relay trusts), with a team number, passed through to the log and events, and a user name,
-passed through to events.
-The name is one of the old words that are still to change in the code. If `identify`
-raises or returns anything else, a status poll reads as an identity with no pairing code
-and a send is refused with `delivery.identity_unreadable`.
+`identify(request)` answers who is asking: a `Group`, or `None` (401). `Group` is the
+code's name for a request's identity: the pairing code its users may use (the only field
+the relay trusts), with a group number, passed through to the log (`group=`) and events,
+and a user name, passed through to events. If `identify` raises or returns anything else,
+a status poll reads as an identity with no pairing code and a send is refused with
+`delivery.identity_unreadable`.
 
-`find_sliced_file(token, team)` turns the token the caller's page posted into a
+`find_sliced_file(token, group)` turns the token the caller's page posted into a
 `CallerFile`, or `None` (404). It is asked only for a non-empty string. If it raises or
 returns anything but a well-formed `CallerFile`, the send is refused with
 `delivery.sliced_file_unreadable`.
 
 **The caller's duty: `find_sliced_file` must return `None` for a token that the
 request's identity may not use** (a sliced file made for the users of another pairing
-code). The relay cannot know who owns a send token. It passes the very `Team`
+code). The relay cannot know who owns a send token. It passes the very `Group`
 that `identify` answered for the request; everything else is keyed on the pairing code.
 
 A `CallerFile` has exactly one of `path` (a file the caller owns and keeps until the job
@@ -2952,7 +3091,12 @@ was made; a send more than forty minutes (`SLICE_MAX_AGE_SECONDS`) later is refu
 | `GET /printer/daemon/ping` | `{ok, waiting, online}`. Stores nothing |
 | `GET /printer/download/<token>` | The sliced file while the relay holds the job |
 
-`on_event(kind, team_number=, user=, metadata=)` receives `printer_send` and
+The older relay has no daemon telemetry route: a daemon talking to it is answered `404` to
+its telemetry requests, keeps its reports (at most 500) and tries again with the backoff,
+which costs it nothing else: an answered `404` is the relay within reach, so it never counts
+toward a `relay_unreachable`.
+
+`on_event(kind, group_number=, user=, metadata=)` receives `printer_send` and
 `printer_ack` (with the daemon's `code`; `metadata.expired` on an expiry).
 
 ## The simulated printer

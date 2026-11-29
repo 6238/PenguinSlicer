@@ -485,7 +485,7 @@ class TestUntrustedJobFields(RunLoopTestCase):
 
 
 class TestJobProgressIsLogged(RunLoopTestCase):
-    """A mentor running the daemon by hand watches its output, so every stage of a job,
+    """An administrator running the daemon by hand watches its output, so every stage of a job,
     and its outcome, has to appear there. The download path never does."""
 
     def test_a_successful_job_logs_each_stage_in_order_and_the_ok(self):

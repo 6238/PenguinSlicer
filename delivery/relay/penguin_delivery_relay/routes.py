@@ -28,7 +28,7 @@ from werkzeug.exceptions import HTTPException
 
 from . import deliveries as dl
 from . import relay as relay_module
-from .caller import CallerFile, Team
+from .caller import CallerFile, Group
 from .errors import (MAX_DETAIL_CHARS, error_report, exception_text, reason_text,
                      report_for_code)
 from .limits import Limit, RateLimiter
@@ -40,7 +40,7 @@ from .sliced_files import SlicedFileStore
 # when the caller says when the file was made (CallerFile.sliced_at).
 SLICE_MAX_AGE_SECONDS = 40 * 60
 
-STATUS_LIMIT = Limit(120, 60.0)        # ten open status lines per team, polling every 5 s
+STATUS_LIMIT = Limit(120, 60.0)        # ten open status lines per group, polling every 5 s
 JOBS_LIMIT = Limit(10, 60.0)
 DAEMON_LIMIT = Limit(60, 60.0)
 SYNC_LIMIT = Limit(120, 60.0)          # a sync a second while an upload moves, and room
@@ -163,19 +163,19 @@ def register_routes(app, ctx):
         return request.remote_addr or 'unknown'
 
     def identify():
-        """(team or None, the caller function's failure or None). A caller function that
-        raises, or answers with something that is not a Team, reads as a team with no
+        """(group or None, the caller function's failure or None). A caller function that
+        raises, or answers with something that is not a Group, reads as a group with no
         code, and the failure is handed back so a send can say what really happened."""
         try:
-            team = ctx.identify(request)
+            group = ctx.identify(request)
         except Exception as e:      # a stale cookie must not turn a poll into a 500
             log(f"⚠️  Printer: unreadable identity: {exception_text(e)}")
-            return Team(pairing_code=None), e
-        if team is not None and not isinstance(team, Team):
-            error = TypeError(f'identify returned {type(team).__name__}, not a Team')
+            return Group(pairing_code=None), e
+        if group is not None and not isinstance(group, Group):
+            error = TypeError(f'identify returned {type(group).__name__}, not a Group')
             log(f"⚠️  Printer: unreadable identity: {exception_text(error)}")
-            return Team(pairing_code=None), error
-        return team, None
+            return Group(pairing_code=None), error
+        return group, None
 
     def checked_sliced_file(value):
         """The caller's answer, or a TypeError naming what is wrong with it."""
@@ -200,10 +200,10 @@ def register_routes(app, ctx):
         body = request.get_json(silent=True)
         return body if isinstance(body, dict) else {}
 
-    def team_code(team):
-        if team is None:
+    def group_code(group):
+        if group is None:
             return None
-        return relay_module.normalize_code(team.pairing_code)
+        return relay_module.normalize_code(group.pairing_code)
 
     def code_key(code):
         return f'printer-code:{code}' if code else address_key()
@@ -243,12 +243,12 @@ def register_routes(app, ctx):
         ctx.files.prune(lambda code, job_id: ctx.relay.held_job_id(code) == job_id)
         for expired in ctx.relay.drain_expiry_events():
             log(f"🖨️  Printer job {expired.job_id} expired: {expired.reason}")
-            event('printer_ack', team_number=expired.team_number,
+            event('printer_ack', group_number=expired.group_number,
                   metadata={'job_id': expired.job_id, 'ok': False,
                             'error': expired.reason, 'expired': True})
         for step in ctx.relay.drain_transitions():
             log_line('event', 'transition', job=step.job_id,
-                     printer=relay_module.printer_tag(step.code), team=step.team_number,
+                     printer=relay_module.printer_tag(step.code), group=step.group_number,
                      state=step.state, stage=step.stage, code=step.error_code)
 
     def with_error_reports(payload):
@@ -288,14 +288,14 @@ def register_routes(app, ctx):
 
     @app.route('/printer/status')
     def printer_status():
-        team, _unreadable = identify()
-        code = team_code(team)
+        group, _unreadable = identify()
+        code = group_code(group)
         refusal = limited('status', code_key(code), STATUS_LIMIT, caller=True)
         if refusal is not None:
-            request_line('status', 429, code, team=getattr(team, 'team_number', None),
+            request_line('status', 429, code, group=getattr(group, 'group_number', None),
                          error='rate_limited')
             return refusal
-        if team is None:
+        if group is None:
             request_line('status', 401, code, error='not_signed_in')
             return unauthorized_session()
         maybe_seed_dev_code()
@@ -303,21 +303,21 @@ def register_routes(app, ctx):
             ctx.relay.note_code(code)
         payload = ctx.relay.status_for(code)
         housekeeping()
-        request_line('status', 200, code, team=team.team_number,
+        request_line('status', 200, code, group=group.group_number,
                      state=(payload.get('status') or {}).get('state'),
                      job=(payload.get('job') or {}).get('id'))
         return jsonify(with_error_reports(payload))
 
     @app.route('/printer/jobs', methods=['POST'])
     def printer_jobs():
-        team, unreadable = identify()
-        code = team_code(team)
+        group, unreadable = identify()
+        code = group_code(group)
         refusal = limited('jobs', code_key(code), JOBS_LIMIT, caller=True)
         if refusal is not None:
-            request_line('send', 429, code, team=getattr(team, 'team_number', None),
+            request_line('send', 429, code, group=getattr(group, 'group_number', None),
                          error='rate_limited')
             return refusal
-        if team is None:
+        if group is None:
             request_line('send', 401, code, error='not_signed_in')
             return unauthorized_session()
         if unreadable is not None:
@@ -325,7 +325,7 @@ def register_routes(app, ctx):
             return caller_failure(
                 f'Could not read who is asking: {exception_text(unreadable)}', 401)
         if not code:
-            request_line('send', 409, code, team=team.team_number, error='not_paired')
+            request_line('send', 409, code, group=group.group_number, error='not_paired')
             return caller_failure('No printer paired', 409)
         ctx.relay.note_code(code)
 
@@ -335,29 +335,29 @@ def register_routes(app, ctx):
         sliced = None
         if isinstance(token, str) and token:
             try:
-                sliced = checked_sliced_file(ctx.find_sliced_file(token, team))
+                sliced = checked_sliced_file(ctx.find_sliced_file(token, group))
             except Exception as e:
-                request_line('send', 500, code, team=team.team_number,
+                request_line('send', 500, code, group=group.group_number,
                              error='sliced_file_unreadable')
                 return unreadable_sliced_file(e)
         if not sliced:
-            request_line('send', 404, code, team=team.team_number, error='sliced_file_missing')
+            request_line('send', 404, code, group=group.group_number, error='sliced_file_missing')
             return caller_failure('File not found or expired', 404)
         # A path that is not a file now will not be one when the daemon downloads it:
         # refuse here, where "slice again" can still help, not seconds later as a failed job.
         if sliced.path is not None and not os.path.isfile(sliced.path):
-            request_line('send', 404, code, team=team.team_number, error='sliced_file_missing')
+            request_line('send', 404, code, group=group.group_number, error='sliced_file_missing')
             return caller_failure('File not found or expired', 404)
         if (sliced.sliced_at is not None
                 and ctx.clock() - sliced.sliced_at > SLICE_MAX_AGE_SECONDS):
-            request_line('send', 409, code, team=team.team_number, error='sliced_file_too_old')
+            request_line('send', 409, code, group=group.group_number, error='sliced_file_too_old')
             return caller_failure('slice again', 409)
 
         job_id = relay_module.new_job_id()
         try:
             download_token = ctx.files.add(code, job_id, sliced)
         except Exception as e:      # the caller's stream failed while it was copied
-            request_line('send', 500, code, team=team.team_number,
+            request_line('send', 500, code, group=group.group_number,
                          error='sliced_file_unreadable')
             return unreadable_sliced_file(e)
         held = ctx.files.get(download_token)
@@ -365,7 +365,7 @@ def register_routes(app, ctx):
         try:
             ok, reason, _job = ctx.relay.claim_job(
                 code, job_id=job_id, download_path=f'{DOWNLOAD_PREFIX}{download_token}',
-                filename=sliced.filename, team_number=team.team_number,
+                filename=sliced.filename, group_number=group.group_number,
                 size=held.size, sha256=held.sha256)
         finally:
             # Until here the file waited for its claim, out of every other request's
@@ -376,30 +376,30 @@ def register_routes(app, ctx):
                 ctx.files.discard(download_token)
         housekeeping()
         if not ok:
-            request_line('send', 409, code, team=team.team_number,
+            request_line('send', 409, code, group=group.group_number,
                          error=error_report(reason)['code'])
             return caller_failure(reason, 409)
 
         log(f"🖨️  Printer job {job_id} queued: {sliced.filename}")
-        request_line('send', 202, code, team=team.team_number, job=job_id,
+        request_line('send', 202, code, group=group.group_number, job=job_id,
                      file=sliced.filename, bytes=held.size)
-        event('printer_send', team_number=team.team_number, user=team.user,
+        event('printer_send', group_number=group.group_number, user=group.user,
               metadata={'job_id': job_id, 'filename': sliced.filename})
         return jsonify({'ok': True, 'job_id': job_id}), 202
 
-    def caller_team(name, limit):
-        """(code, refusal): the identified team's code for a delivery job route. Every
-        refusal leaves its line: the route, the refusal, the team when known."""
-        team, unreadable = identify()
-        code = team_code(team)
-        team_number = getattr(team, 'team_number', None)
+    def caller_group(name, limit):
+        """(code, refusal): the identified group's code for a delivery job route. Every
+        refusal leaves its line: the route, the refusal, the group when known."""
+        group, unreadable = identify()
+        code = group_code(group)
+        group_number = getattr(group, 'group_number', None)
         job = (request.view_args or {}).get('job_id')
         refusal = limited(name, code_key(code), limit, caller=True)
         if refusal is not None:
-            request_line(name, 429, code, team=team_number, job=job, error='rate_limited')
+            request_line(name, 429, code, group=group_number, job=job, error='rate_limited')
             return code, refusal
-        if team is None or unreadable is not None:
-            request_line(name, 401, code, team=team_number, job=job,
+        if group is None or unreadable is not None:
+            request_line(name, 401, code, group=group_number, job=job,
                          error='identity_unreadable' if unreadable is not None
                          else 'not_signed_in')
             return code, unauthorized_session()
@@ -413,7 +413,7 @@ def register_routes(app, ctx):
     @app.route('/printer/jobs/<job_id>')
     def printer_job(job_id):
         """The latest progress report of one delivery job: what a late caller gets at once."""
-        code, refusal = caller_team('job', STATUS_LIMIT)
+        code, refusal = caller_group('job', STATUS_LIMIT)
         if refusal is not None:
             return refusal
         report = ctx.relay.delivery_report(code, job_id)
@@ -429,7 +429,7 @@ def register_routes(app, ctx):
         """The delivery job's progress reports as a server-sent event stream: the latest at
         once, then each new one, until a final state. A comment line every
         STREAM_HEARTBEAT_SECONDS of quiet keeps proxies from closing it."""
-        code, refusal = caller_team('events', STATUS_LIMIT)
+        code, refusal = caller_group('events', STATUS_LIMIT)
         if refusal is not None:
             return refusal
         first = ctx.relay.delivery_report(code, job_id)
@@ -462,7 +462,7 @@ def register_routes(app, ctx):
 
     @app.route('/printer/jobs/<job_id>/cancel', methods=['POST'])
     def printer_job_cancel(job_id):
-        code, refusal = caller_team('cancel', JOBS_LIMIT)
+        code, refusal = caller_group('cancel', JOBS_LIMIT)
         if refusal is not None:
             return refusal
         outcome = ctx.relay.cancel(code, job_id)
@@ -491,7 +491,7 @@ def register_routes(app, ctx):
         it ends `failed`, `delivery.outcome_unknown`. Refused while the printer still
         reports it (`delivery.still_reporting`), and before the gate (`delivery.not_started`:
         cancel it instead)."""
-        code, refusal = caller_team('stop_following', JOBS_LIMIT)
+        code, refusal = caller_group('stop_following', JOBS_LIMIT)
         if refusal is not None:
             return refusal
         outcome = ctx.relay.stop_following(code, job_id)
@@ -591,7 +591,7 @@ def register_routes(app, ctx):
         error_code = (body.get('code')[:MAX_CODE_CHARS] if isinstance(body.get('code'), str)
                       else None)
         detail = reason_text(body.get('detail'), MAX_DETAIL_CHARS)
-        found, team_number = ctx.relay.finish_job(code, job_id, ok=ok, reason=reason,
+        found, group_number = ctx.relay.finish_job(code, job_id, ok=ok, reason=reason,
                                                   error_code=error_code, detail=detail,
                                                   fields=body.get('fields'))
         housekeeping()
@@ -602,7 +602,7 @@ def register_routes(app, ctx):
         log(f"🖨️  Printer job {_field(job_id)} acknowledged: {'ok' if ok else reason}")
         request_line('ack', 200, code, job=job_id, ok=ok, code_reported=error_code,
                      reason=reason)
-        event('printer_ack', team_number=team_number,
+        event('printer_ack', group_number=group_number,
               metadata={'job_id': job_id, 'ok': ok, 'error': reason, 'code': error_code})
         return jsonify({'ok': True})
 

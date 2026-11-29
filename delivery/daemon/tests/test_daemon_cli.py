@@ -416,7 +416,8 @@ class RunTestCase(unittest.TestCase):
              mock.patch.object(main_mod, 'RelayClient', make_relay), \
              mock.patch.object(main_mod, 'RunLoop', make_loop):
             return main_mod.cmd_run(args, out=self.out, download_dir=self.downloads,
-                                    clock=self.clock, sleep=sleep or self.clock.sleep)
+                                    clock=self.clock, sleep=sleep or self.clock.sleep,
+                                    wall=lambda: 1_789_300_000.0 + self.clock())
 
 
 class TestRun(RunTestCase):
@@ -470,6 +471,53 @@ class TestRun(RunTestCase):
         worker.join(5)
         self.assertFalse(interrupts.installed)
         self.assertIs(signal.getsignal(signal.SIGINT), before)
+
+    def sent_reports(self):
+        return [report for body, _token in self.relay.telemetry_bodies
+                for report in body['reports']]
+
+    def test_run_reports_its_start_and_its_stop_to_the_relay(self):
+        """Daemon telemetry: `daemon_started` goes at once, `daemon_stopping` in a last
+        request as the daemon stops, and the marker in its home says it stopped on
+        purpose."""
+        self.write_config(printer_model='H2S')
+        self.assertEqual(self.run_run(), 0)
+        reports = self.sent_reports()
+        self.assertEqual([r['event'] for r in reports], ['daemon_started', 'daemon_stopping'])
+        self.assertEqual(reports[0]['fields'], {'paired': True, 'previous_run': 'first',
+                                                'relay_host': 'example.test',
+                                                'printer_model': 'H2S'})
+        self.assertEqual(reports[1]['fields']['why'], 'keyboard')
+        body, token = self.relay.telemetry_bodies[0]
+        self.assertEqual(token, 'signed')
+        self.assertEqual(set(body['platform']), {'os', 'os_version', 'machine', 'runtime'})
+        with open(os.path.join(self.dir, 'running'), encoding='utf-8') as handle:
+            self.assertEqual(handle.read(), 'stopped\n')
+
+    def test_the_next_run_says_whether_the_previous_one_was_cut_off(self):
+        self.write_config()
+        self.run_run()
+        self.relay.telemetry_bodies.clear()
+        self.run_run()
+        self.assertEqual(self.sent_reports()[0]['fields']['previous_run'], 'clean')
+        with open(os.path.join(self.dir, 'running'), 'w', encoding='utf-8') as handle:
+            handle.write('running\n')             # what a power cut leaves
+        self.relay.telemetry_bodies.clear()
+        self.run_run()
+        self.assertEqual(self.sent_reports()[0]['fields']['previous_run'], 'cut_off')
+
+    def test_a_start_that_fails_is_reported_as_an_error_while_starting(self):
+        class Broken(FakePrinterLink):
+            def connect(self):
+                raise OSError('no printer library on this computer')
+
+        self.write_config()
+        self.assertEqual(self.run_run(link=Broken), 1)
+        reports = self.sent_reports()
+        self.assertEqual([r['event'] for r in reports],
+                         ['daemon_started', 'error', 'daemon_stopping'])
+        self.assertEqual(reports[1]['fields']['doing'], 'starting')
+        self.assertEqual(reports[2]['fields']['why'], 'error')
 
     def test_the_note_of_a_start_lives_in_the_daemons_home(self):
         """Review 5, defect 3: `run` keeps the note of a start command beside its

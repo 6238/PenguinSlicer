@@ -1,8 +1,8 @@
 """In-memory relay state for the printer daemon.
 
-Keyed by the team's eight-character pairing code, which is the ONLY identity the relay
-trusts: a caller can claim any team number it likes, but the pairing code is
-forty random bits that live only with the team and on the daemon's computer.
+Keyed by the group's eight-character pairing code, which is the ONLY identity the relay
+trusts: a caller can claim any group number it likes, but the pairing code is
+forty random bits that live only with the group and on the daemon's computer.
 Nothing here is
 written to disk -- a restart empties the relay, and the daemon recovers by syncing again.
 
@@ -23,7 +23,7 @@ from itsdangerous import URLSafeSerializer
 from . import deliveries as dl
 from . import errors
 
-# Crockford base32 without I, L, O and U, so no two symbols look alike when a mentor reads
+# Crockford base32 without I, L, O and U, so no two symbols look alike when an administrator reads
 # the code off the daemon's console and types it into a YAML file.
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CODE_LENGTH = 8
@@ -95,9 +95,9 @@ def bounded_snapshot(snapshot):
 
 # Emitted by the relay when a job dies on a deadline; the routes drain these and log a
 # printer_ack metrics event, so the metrics show every job's end, not just the acked ones.
-ExpiryEvent = namedtuple('ExpiryEvent', 'code job_id team_number reason')
+ExpiryEvent = namedtuple('ExpiryEvent', 'code job_id group_number reason')
 # Emitted on every change of a delivery job's state or stage, for the log.
-Transition = namedtuple('Transition', 'code job_id team_number state stage error_code')
+Transition = namedtuple('Transition', 'code job_id group_number state stage error_code')
 
 
 def printer_tag(code):
@@ -112,7 +112,7 @@ def generate_code():
     """A fresh pairing code: eight symbols, forty bits, never all digits.
 
     An all-digit code would be read out of an unquoted YAML value as an int, so it is
-    redrawn -- that way the mentor can quote it or not and the file still works."""
+    redrawn -- that way the administrator can quote it or not and the file still works."""
     while True:
         code = ''.join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
         if not code.isdigit():
@@ -122,7 +122,7 @@ def generate_code():
 def normalize_code(value):
     """The canonical form of a pairing code, or None when it is not one.
 
-    Accepts what a mentor might actually type or what YAML might hand us: lower case, a
+    Accepts what an administrator might actually type or what YAML might hand us: lower case, a
     dash or spaces, an int from an unquoted all-digit value. O becomes 0; I and L become 1.
     """
     if value is None or isinstance(value, bool):
@@ -158,7 +158,7 @@ def strip_job_suffix(name):
     """The printer's reported file name with the job id taken back out.
 
     The daemon uploads 'sample_part-j8f3a2c1.gcode.3mf' so the printer's own display names
-    the job; a student reading PenguinCAM should see 'sample_part.gcode.3mf'. Any other
+    the job; a user reading the page should see 'sample_part.gcode.3mf'. Any other
     name -- one printed from an SD card, say -- is left exactly as the printer reported it."""
     if not isinstance(name, str):
         return name
@@ -219,9 +219,9 @@ class _Record:
         self.status = None
         self.status_received_at = None
         self.job = None                 # {'id','download_path','filename','created_at',
-                                        #  'state','team_number','handed_out_at'}
+                                        #  'state','group_number','handed_out_at'}
         self.last_result = None         # {'ok': bool, 'reason': str | None,
-                                        #  'job_id': str, 'team_number': int | None}
+                                        #  'job_id': str, 'group_number': int | None}
         self.last_result_at = None
         self.touched_at = now
         self.latest_delivery = None     # the id of this printer's most recent delivery job
@@ -325,13 +325,13 @@ class PrinterRelay:
         if error_code == 'delivery.cancelled':
             report = None
         record.last_result = {'ok': ok, 'reason': reason, 'job_id': job['id'],
-                              'team_number': job.get('team_number'),
+                              'group_number': job.get('group_number'),
                               'error_report': report,
                               'cancelled': error_code == 'delivery.cancelled'}
         record.last_result_at = now
         if record_event:
             self._expiry_events.append(
-                ExpiryEvent(code, job['id'], job.get('team_number'), reason))
+                ExpiryEvent(code, job['id'], job.get('group_number'), reason))
         delivery = self._deliveries.get(job['id'])
         if delivery is not None:
             if ok:
@@ -363,14 +363,14 @@ class PrinterRelay:
                 record.last_result = {
                     'ok': delivery.state == dl.DONE,
                     'reason': None if delivery.error is None else delivery.error['message'],
-                    'job_id': job['id'], 'team_number': job.get('team_number'),
+                    'job_id': job['id'], 'group_number': job.get('group_number'),
                     'error_report': copy.deepcopy(delivery.error),
                     'cancelled': delivery.state == dl.CANCELLED}
                 record.last_result_at = self._clock()
         for state, stage in delivery.transitions:
             error_code = (delivery.error or {}).get('code') if state == dl.FAILED else None
             self._transitions.append(Transition(delivery.code, delivery.job_id,
-                                                delivery.team_number, state, stage,
+                                                delivery.group_number, state, stage,
                                                 error_code))
         delivery.transitions.clear()
         self._touched.add(delivery.job_id)
@@ -415,7 +415,7 @@ class PrinterRelay:
     # -- how a code becomes known ------------------------------------------------------
 
     def note_code(self, code):
-        """The caller has presented this pairing code for a team it vouches for. The only way
+        """The caller has presented this pairing code for a group it vouches for. The only way
         a code becomes known to the relay (besides seed_code in development). Returns the
         normalised code, or None if it was not one."""
         code = self._key(code)
@@ -429,7 +429,7 @@ class PrinterRelay:
 
     def seed_code(self, code):
         """Development only: pretend the caller presented this code, so a daemon can pair
-        against a relay no team has used yet. Wired to create_app's dev_pairing_code, which
+        against a relay no group has used yet. Wired to create_app's dev_pairing_code, which
         the routes honour ONLY in development mode."""
         return self.note_code(code)
 
@@ -532,7 +532,7 @@ class PrinterRelay:
     def _refusal(self, record):
         """Why a send cannot go ahead right now, or None. Caller holds the lock.
 
-        The text is what a caller shows, so it reads as a sentence to a student."""
+        The text is what a caller shows, so it reads as a sentence to a user."""
         now = self._clock()
         if record.daemon_seen_at is None:
             return ("The daemon's computer has not reported since the service "
@@ -566,7 +566,7 @@ class PrinterRelay:
             return 'A job is already on its way to the printer'
         return None
 
-    def claim_job(self, code, *, job_id, download_path, filename, team_number, size=None,
+    def claim_job(self, code, *, job_id, download_path, filename, group_number, size=None,
                   sha256=None, published=True):
         """Store a pending job, or refuse with a reason.
 
@@ -589,12 +589,12 @@ class PrinterRelay:
             now = self._clock()
             job = {'id': job_id, 'download_path': download_path, 'filename': filename,
                    'created_at': now, 'state': 'pending',
-                   'team_number': team_number, 'handed_out_at': None, 'size': size,
+                   'group_number': group_number, 'handed_out_at': None, 'size': size,
                    'sha256': sha256, 'cancel_requested': False, 'start_granted_to': None,
                    'published': bool(published)}
             record.job = job
             record.latest_delivery = job_id
-            delivery = dl.Delivery(job_id, code, filename=filename, team_number=team_number,
+            delivery = dl.Delivery(job_id, code, filename=filename, group_number=group_number,
                                    now=now)
             self._deliveries[job_id] = delivery
             self._note(delivery)
@@ -690,7 +690,7 @@ class PrinterRelay:
 
     def finish_job(self, code, job_id, *, ok, reason, error_code=None, detail=None,
                    fields=None):
-        """Record an acknowledgement. Returns (found, team_number); found False means the
+        """Record an acknowledgement. Returns (found, group_number); found False means the
         daemon acked a job this relay no longer holds, which the daemon treats as final.
 
         `error_code` is the daemon's code for the failure, `detail` its evidence, `fields`
@@ -703,7 +703,7 @@ class PrinterRelay:
             if record is None or record.job is None or record.job['id'] != job_id:
                 return False, None
             job = record.job
-            team_number = job.get('team_number')
+            group_number = job.get('group_number')
             if not isinstance(error_code, str) or not error_code:
                 error_code = None
             # The caller cancelled and the job stopped before the start, whatever stopped
@@ -714,7 +714,7 @@ class PrinterRelay:
                          error_code=None if ok else error_code, detail=detail,
                          fields=fields)
             self._touch(record)
-            return True, team_number
+            return True, group_number
 
     # -- the start gate and cancellation -------------------------------------------------
 
@@ -899,7 +899,7 @@ class PrinterRelay:
     def ping(self, code):
         """Read-only health answer for `penguincam-printer status`.
 
-        Stores nothing -- deliberately NOT recording daemon_seen_at, so a mentor running
+        Stores nothing -- deliberately NOT recording daemon_seen_at, so an administrator running
         status while the service is down cannot block the service's next exchange."""
         code = self._key(code)
         with self._lock:
@@ -1035,7 +1035,7 @@ class PrinterRelay:
                 return
             record = self._get(code, create=True)
             now = self._clock()
-            delivery = dl.Delivery(job_id, code, filename=filename, team_number=None, now=now)
+            delivery = dl.Delivery(job_id, code, filename=filename, group_number=None, now=now)
             if collected_at is not None:
                 delivery.state = dl.RUNNING
                 delivery.running_since = collected_at
@@ -1062,7 +1062,7 @@ class PrinterRelay:
                     'id': job_id, 'download_path': download_path, 'filename': filename,
                     'created_at': sent_at,
                     'state': 'pending' if collected_at is None else 'handed_out',
-                    'team_number': None, 'handed_out_at': collected_at, 'size': size,
+                    'group_number': None, 'handed_out_at': collected_at, 'size': size,
                     'sha256': sha256, 'cancel_requested': bool(cancel_asked),
                     'start_granted_to': start_allowed_to, 'published': True}
                 if start_allowed_at is not None:

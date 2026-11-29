@@ -182,7 +182,7 @@ def test_the_daemons_failure_sentences_carry_their_figures(tmp_path):
     assert shop.drive(1200, lambda: shop.final(job_id))
     error = shop.report(job_id)['error']
     assert error['code'] == 'delivery.printer_unreachable_at_start'
-    assert error['message'] == ("The daemon's computer could not reach the "
+    assert error['message'] == ('The computer beside the printer could not reach the '
                                 'printer for 10 minutes.')
 
 

@@ -12,6 +12,8 @@ on working, with the daemon id and the group in the token in place of the pairin
   `POST /printer/daemon/jobs/<id>/start`, `GET /printer/daemon/ping`, each with
   `Authorization: Bearer <token>`: `401 {"error": "repair"}` for a token that does not
   verify, `403 {"error": "unpaired"}` for one whose group no longer names this daemon;
+- `POST /printer/daemon/telemetry`, with the token or without it: daemon telemetry
+  (telemetry.py), `200 {"accepted_through": n}`;
 - `GET /printer/download/<delivery>/<download>`: the sliced file of a delivery job that has
   not ended, read through the caller's sliced files; the unguessable `<download>` is its
   whole authority.
@@ -26,6 +28,7 @@ import math
 from flask import Flask, Response, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+from . import telemetry as tm
 from .contract import SlicedFileGone, StoreUnavailable
 from .errors import MAX_DETAIL_CHARS, error_report, exception_text, reason_text, report_for_code
 from .limits import Limit
@@ -271,7 +274,7 @@ def make_daemon_app(relay):
         code = body.get('code')[:MAX_CODE_CHARS] if isinstance(body.get('code'), str) \
             else None
         detail = reason_text(body.get('detail'), MAX_DETAIL_CHARS)
-        found, _team = relay.engine.finish_job(daemon, job_id, ok=ok, reason=reason,
+        found, _number = relay.engine.finish_job(daemon, job_id, ok=ok, reason=reason,
                                                error_code=code, detail=detail,
                                                fields=body.get('fields'))
         # A repeat of an acknowledgement answered 503: the engine took it the first time and
@@ -318,6 +321,58 @@ def make_daemon_app(relay):
                                 'delivery.start_without_instance',
                                 detail=f'instance {instance!r:.80}')}), 400
         return jsonify({'start': outcome == 'start', 'outcome': outcome})
+
+    @app.route('/printer/daemon/telemetry', methods=['POST'])
+    def telemetry():
+        """Daemon telemetry (telemetry.py): a token is optional, and when there is one it
+        must verify, name the body's daemon and be the paired daemon's. Not refused for an
+        outdated daemon: telemetry is what shows why an old daemon fails."""
+        data = request.get_data(cache=True)
+        if len(data) > tm.MAX_BODY_BYTES:
+            line('telemetry', 400, code='too_large', bytes=len(data))
+            return jsonify({'error': 'request too large'}), 400
+        try:
+            parsed = request.get_json(silent=True)
+        except RecursionError:
+            parsed = None                   # JSON nested deeper than the parser goes
+        try:
+            daemon, boot, head, reports = tm.parse(parsed)
+        except tm.BadRequest as error:
+            line('telemetry', 400, code='bad_request', error=str(error))
+            return jsonify({'error': str(error)}), 400
+        token = bearer()
+        identity = relay.read_token_and_key(token) if token else None
+        named = identity is not None and identity[0] == daemon
+        group = identity[1] if named else None
+        retry = relay.telemetry.limited(named, daemon, address())
+        if retry is not None:
+            line('telemetry', 429, daemon=daemon if named else None, group=group,
+                 code='rate_limited')
+            response = jsonify({'error': 'rate limited'})
+            response.status_code = 429
+            response.headers['Retry-After'] = str(retry)
+            return response
+        refusal = https_refused()
+        if refusal is not None:
+            line('telemetry', 403, code='https_required')
+            return refusal
+        if token and not named:
+            line('telemetry', 401, code='token_invalid')
+            return jsonify({'error': 'repair'}), 401
+        if named:
+            try:
+                paired = relay.paired_daemon(daemon, group)
+            except StoreUnavailable as error:
+                return unavailable('telemetry', error, daemon=daemon, group=group)
+            if not paired:
+                line('telemetry', 403, daemon=daemon, group=group, code='unpaired')
+                return jsonify({'error': 'unpaired'}), 403
+            relay.heard(daemon, request.headers.get('User-Agent'))
+        through = relay.telemetry.take(daemon=daemon, boot=boot, head=head, reports=reports,
+                                       group=group, address=address())
+        line('telemetry', 200, daemon=daemon, group=group, verified=named,
+             reports=len(reports), accepted_through=through)
+        return jsonify({'accepted_through': through})
 
     @app.route('/printer/daemon/ping')
     def ping():

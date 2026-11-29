@@ -92,6 +92,47 @@ def test_the_message_hook_gets_the_message_and_the_connect_hook_fires_on_each_co
     assert connects == [6]
 
 
+def test_the_paho_client_calls_the_attempt_and_failed_attempt_hooks_inside_the_error():
+    """PROTECTS: daemon telemetry's reports about connecting to the printer. PrinterLink sets
+    the paho client's `on_pre_connect` (each attempt) and `on_connect_fail` (an attempt
+    whose connection failed), reads the error being handled inside the second, and reads
+    the doubling delay between attempts from `_reconnect_delay`, `_reconnect_min_delay` and
+    `_reconnect_max_delay`. An attempt on a loopback port nothing listens on is refused at
+    once, with no printer and no wait."""
+    import sys
+    closed = socket.socket()
+    closed.bind(('127.0.0.1', 0))
+    port = closed.getsockname()[1]
+    closed.close()                            # nothing listens there now
+    paho = make_printer().mqtt_client._client
+    events = []
+    paho.on_pre_connect = lambda client, userdata: events.append('attempt')
+    paho.on_connect_fail = lambda client, userdata: events.append(sys.exc_info()[1])
+    paho.connect_async('127.0.0.1', port, 60)
+    with pytest.raises(OSError):
+        paho.loop_forever(retry_first_connection=False)
+    assert events[0] == 'attempt'
+    assert isinstance(events[1], ConnectionRefusedError)
+    assert (paho._reconnect_min_delay, paho._reconnect_max_delay) == (1, 120)
+    assert paho._reconnect_delay is None or isinstance(paho._reconnect_delay, (int, float))
+
+
+def test_the_disconnect_hook_and_the_reason_code_of_a_refused_login():
+    """PROTECTS: PrinterLink reads a connection lost from `mqtt_client.on_disconnect_handler`
+    and a refused access code from the reason code the connect hook is given (paho's
+    ReasonCode, `is_failure` and `value` 134 or 135)."""
+    from paho.mqtt.packettypes import PacketTypes
+    from paho.mqtt.reasoncodes import ReasonCode
+    client = make_printer().mqtt_client
+    seen = []
+    client.on_disconnect_handler = lambda *args: seen.append(len(args))
+    client._on_disconnect(client._client, None, None, None, None)
+    assert seen == [6]
+    refused = ReasonCode(PacketTypes.CONNACK, identifier=135)
+    assert refused.is_failure and refused.value == 135
+    assert str(refused) == 'Not authorized'
+
+
 def test_pushall_and_the_paho_client_disconnect_exist():
     """PROTECTS: PrinterLink.request_report calls mqtt_client.pushall(), and disconnect()
     calls the paho client's disconnect() before mqtt_stop() so the network thread ends at

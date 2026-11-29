@@ -27,7 +27,7 @@ class TestCodeGeneration(unittest.TestCase):
             self.assertNotIn(ch, relay_module.ALPHABET)
 
     def test_code_is_never_all_digits(self):
-        # An all-digit code would be loaded from YAML as an int unless the mentor quotes it.
+        # An all-digit code would be loaded from YAML as an int unless the administrator quotes it.
         for _ in range(500):
             self.assertFalse(relay_module.generate_code().isdigit())
 
@@ -122,7 +122,7 @@ class RelayTestCase(unittest.TestCase):
 
     def claim(self, job_id='j8f3a2c1', filename='sample_part.gcode.3mf'):
         return self.relay.claim_job(self.CODE, job_id=job_id, download_path='/download/tok',
-                                    filename=filename, team_number=6238)
+                                    filename=filename, group_number=6238)
 
     def online(self, snapshot=IDLE):
         self.relay.note_daemon(self.CODE)
@@ -257,7 +257,7 @@ class TestSendRefusals(RelayTestCase):
 
     def test_refused_for_a_code_the_relay_does_not_hold(self):
         self.assertEqual(self.relay.claim_job('ABCDEFGH', job_id='j1', download_path='/d',
-                                              filename='f', team_number=None),
+                                              filename='f', group_number=None),
                          (False, 'No printer paired', None))
 
     def test_refused_when_no_daemon_has_ever_been_heard(self):
@@ -481,7 +481,7 @@ class TestDaemonSurvivesARelayRestart(RelayTestCase):
 class TestPing(RelayTestCase):
     def test_ping_reports_flags_and_stores_nothing(self):
         """`penguincam-printer status` must not be able to disturb the running service, so
-        ping does NOT record daemon_seen_at -- otherwise a mentor running status could
+        ping does NOT record daemon_seen_at -- otherwise an administrator running status could
         block the real daemon's re-exchange for two minutes."""
         self.assertEqual(self.relay.ping(self.CODE),
                          {'ok': True, 'waiting': True, 'online': False})
@@ -543,7 +543,7 @@ class TestEveryEntryPointNormalizes(RelayTestCase):
             ok, _, job = self.relay.claim_job(bad, job_id='jaaaaaaaa',
                                               download_path='/download/tok',
                                               filename='sample_part.gcode.3mf',
-                                              team_number=6238)
+                                              group_number=6238)
             self.assertFalse(ok, bad)
             self.assertIsNone(job, bad)
             self.assertFalse(self.relay.ping(bad)['online'], bad)

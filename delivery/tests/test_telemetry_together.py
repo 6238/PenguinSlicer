@@ -1,0 +1,198 @@
+"""Daemon telemetry with both halves together (README-details.md, "Daemon telemetry"): one
+daemon's story, end to end, read from the log alone.
+
+The daemon's real RelayClient, RunLoop, Telemetry and PrinterLink talk to the contract's
+Relay (`relay.daemon_app`) through an in-process session; the printer library underneath
+the link is the fake of daemon_fakes, whose connection's steps the test plays in order. A
+daemon starts, cannot reach its printer, reaches it, is paired, loses the printer and gets
+it back, receives a delivery job, and fails at the upload with an exception. The test then
+reads only the lines the relay handed its caller's log, as the owner would, and finds in
+them what happened and why. The reports the daemon sent are compared, field by field but
+for the times, with the fixture file `scripted-run.json`, which a daemon in another
+language is checked against."""
+
+import json
+import os
+
+from penguin_delivery_daemon import config as cfg
+from penguin_delivery_daemon import pairing
+from penguin_delivery_daemon import printer as pr
+from penguin_delivery_daemon import telemetry as tm
+from penguin_delivery_daemon.relay_client import RelayClient
+from penguin_delivery_daemon.run_loop import InlineExecutor, RunLoop
+
+import daemon_fakes
+from service_fakes import ALEX, GROUP, Bench, sliced_file
+from together.transport import InProcessSession
+
+BASE = 'https://relay.test'
+DAEMON = 'd3f8a61c09b27e450'
+DATA = b'a sliced file, all of it'
+FIXTURE = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', 'relay', 'tests',
+                                        'fixtures', 'telemetry', 'scripted-run.json'))
+#: The fields not compared with the scripted run's file: those that measure time, which
+#: differ from one run of a real daemon to another, and an error's `where` and `trace`,
+#: whose line numbers move with every change to the code and differ in another language.
+IGNORED = {'took_ms', 'after_ms', 'after_gate_ms', 'for_s', 'ran_s', 'connected_s',
+           'out_of_reach_s', 'last_document_age_s', 'next_try_s', 'slept_s', 'asked_s',
+           'took_s', 'since', 'where', 'trace'}
+
+
+class BrokenFtp:
+    """The printer library's file transfer, failing inside the library: a fault of its own,
+    not one of the network."""
+
+    @property
+    def ftps(self):
+        raise TypeError("'NoneType' object is not subscriptable")
+
+
+class Story:
+    def __init__(self, tmp_path):
+        self.bench = Bench()
+        self.relay = self.bench.relay
+        self.wall = self.bench.clock
+        self.mono = daemon_fakes.FakeClock()
+        self.session = InProcessSession(self.relay.daemon_app)
+        self.home = str(tmp_path / 'home')
+        os.makedirs(self.home)
+        self.config_path = os.path.join(self.home, 'config.toml')
+        self.code_path = os.path.join(self.home, 'pairing-code.json')
+        cfg.save_config(cfg.DaemonConfig(backend_url=BASE, daemon_id=DAEMON,
+                                         printer_ip='192.168.1.40', printer_serial='01P00A',
+                                         access_code='40917253', printer_name='Shop H2S',
+                                         printer_model='H2S'), path=self.config_path)
+        pairing.save_code(self.code_path, 'B6MQDN77')    # what `pair` wrote
+        self.screen = []
+        self.mqtt = daemon_fakes.FakeMqtt()
+        self.library = None
+
+        def factory(ip, access_code, serial):
+            self.library = daemon_fakes.FakeBambuPrinter(ip, access_code, serial)
+            self.library.mqtt_client = self.mqtt
+            self.library.report = dict(daemon_fakes.H2S['idle'])
+            return self.library
+
+        self.config = cfg.load_config(self.config_path)
+        self.client = RelayClient(BASE, token=None, session=self.session)
+        self.downloads = str(tmp_path / 'home' / 'downloads')
+        self.telemetry = tm.Telemetry(
+            self.client, self.config, version='1.1.0', clock=self.mono, wall=self.wall.now,
+            rand=lambda: 0.0, boot='b71c0e2a',
+            platform={'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
+                      'runtime': 'CPython 3.12.7'},
+            homes=(self.home,), folders=(self.downloads,))
+        self.link = pr.PrinterLink('192.168.1.40', '01P00A', '40917253',
+                                   printer_factory=factory, clock=self.mono)
+        self.link.on_connection = tm.PrinterWatch(self.telemetry, self.mono,
+                                                  address='192.168.1.40', found_by='typed')
+        self.loop = RunLoop(self.config, self.client, self.link, clock=self.mono,
+                            sleep=self.advance,
+                            log=lambda *a: self.screen.append(' '.join(map(str, a))),
+                            executor=InlineExecutor(), download_dir=self.downloads,
+                            pairing_code_path=self.code_path, rand=lambda: 0.0,
+                            telemetry=self.telemetry)
+
+    def advance(self, seconds):
+        self.wall.advance(seconds)
+        self.mono.advance(seconds)
+
+    def tick(self, seconds=1):
+        self.advance(seconds)
+        self.loop.tick()
+
+    def ticks(self, count, seconds=1):
+        for _ in range(count):
+            self.tick(seconds)
+
+
+def test_one_daemons_story_end_to_end_read_from_the_log_alone(tmp_path):
+    story = Story(tmp_path)
+    # The daemon starts, as `run` does: its first report, then the printer's connection.
+    story.telemetry.note('daemon_started', paired=False, previous_run='cut_off',
+                         relay_host='relay.test', printer_model='H2S')
+    story.link.connect()
+    story.mqtt.attempt_fails(ConnectionRefusedError(111, 'Connection refused'))
+    story.tick()                                  # telemetry at once; the code offered
+    story.advance(1)
+    story.mqtt.attempt_fails(ConnectionRefusedError(111, 'Connection refused'))
+    story.advance(2)
+    story.mqtt.attempt_connects()
+    assert story.relay.pair(ALEX, 'B6MQ-DN77').status == 201
+    story.ticks(30)                               # the next offer collects the token
+    story.ticks(12)
+    # The printer goes away for a while, and comes back.
+    story.advance(600)
+    story.mqtt.drops('Keep alive timeout')
+    story.advance(45)
+    story.mqtt.attempt_connects()
+    story.ticks(12)
+    # A user sends a print; the daemon takes it, fetches it, and the upload fails inside
+    # the printer library.
+    story.library.ftp_client = BrokenFtp()
+    sliced = sliced_file('5e2b8c19', user=ALEX, data=DATA)
+    story.bench.files.add(sliced, DATA)
+    story.mqtt.speaks(story.library.report)       # the printer's status, whole and fresh
+    answer = story.relay.send(ALEX, sliced)
+    assert answer.status == 202
+    delivery = answer.body['delivery']['id']
+    story.ticks(30)
+
+    # -- what a person reading only the log finds ---------------------------------------
+    lines = [(component, event, fields) for component, event, fields in story.bench.log
+             if fields.get('daemon') == DAEMON]
+    # What the daemon said happened on its computer, in the order of its `n`.
+    assert [event for component, event, _fields in lines if component == 'daemon'] == [
+        'daemon_started', 'printer_connecting', 'printer_connect_failed', 'pairing_offered',
+        'printer_connecting', 'printer_connect_failed', 'printer_connecting',
+        'printer_connected', 'printer_connection_lost', 'printer_connecting',
+        'printer_connected', 'printer_reconnected', 'job_received', 'fetch_done', 'error',
+        'job_ended']
+    # What the relay saw of the same daemon, under the same id.
+    relay_saw = [event for component, event, _fields in lines if component == 'relay'
+                 and event in ('token_collected', 'send', 'delivery_ended')]
+    assert relay_saw == ['token_collected', 'send', 'delivery_ended']
+    by_event = {}
+    for component, event, fields in lines:
+        by_event.setdefault((component, event), []).append(fields)
+    # Why it could not reach the printer at first: refused, twice, before pairing.
+    refused = by_event[('daemon', 'printer_connect_failed')]
+    assert [(f['reason'], f['verified'], f['group']) for f in refused] == [
+        ('refused', False, None), ('refused', False, None)]
+    # The previous run was cut off; the daemon's computer and its version.
+    started = by_event[('daemon', 'daemon_started')][0]
+    assert (started['previous_run'], started['os'], started['daemon_version']) == (
+        'cut_off', 'Windows', '1.1.0')
+    # After pairing, every report is the paired daemon's, with its group.
+    after = by_event[('daemon', 'printer_reconnected')][0]
+    assert (after['verified'], after['group'], after['out_of_reach_s']) == (True, GROUP, 45)
+    # The delivery job: received, fetched whole, then the exception, where and what.
+    assert by_event[('daemon', 'job_received')][0]['delivery'] == delivery
+    assert by_event[('daemon', 'fetch_done')][0]['bytes'] == len(DATA)
+    [error] = by_event[('daemon', 'error')]
+    assert (error['doing'], error['kind'], error['delivery']) == ('uploading', 'TypeError',
+                                                                  delivery)
+    assert error['message'] == "'NoneType' object is not subscriptable"
+    assert error['where'].startswith('penguin_delivery_daemon.printer:upload:')
+    [ended] = by_event[('daemon', 'job_ended')]
+    assert (ended['ok'], ended['code'], ended['stage']) == (False, 'delivery.job_failed',
+                                                            'uploading')
+    [relay_end] = by_event[('relay', 'delivery_ended')]
+    assert relay_end['ended'] == 'failed' and relay_end['delivery'] == delivery
+    # Read in order of the server's clock, then of n within one boot: the daemon's own
+    # clock and the server's sit side by side on every line.
+    reports = [f for c, _e, f in lines if c == 'daemon']
+    assert [f['n'] for f in reports] == sorted(f['n'] for f in reports)
+    assert all(f['boot'] == 'b71c0e2a' and f['daemon_time'].endswith('Z') for f in reports)
+
+    # -- the scripted run's reports, as the fixture file has them ------------------------
+    with open(FIXTURE, encoding='utf-8') as handle:
+        expected = json.load(handle)['reports']
+    sent = [{'event': event, 'fields': {k: v for k, v in fields.items()
+                                        if k in tm.EVENTS[event][2] and k not in IGNORED}}
+            for component, event, fields in story.bench.log if component == 'daemon']
+    for report in expected:
+        report['fields'] = {k: v for k, v in report['fields'].items() if k not in IGNORED}
+    expected = [dict(r, fields={k: (delivery if v == '<delivery>' else v)
+                                for k, v in r['fields'].items()}) for r in expected]
+    assert sent == expected

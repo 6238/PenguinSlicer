@@ -28,12 +28,12 @@ def create_app(*, secret_key, identify, find_sliced_file, clock=time.time, log=N
     secret_key        Signs the daemon's token. Must be the same across restarts: a new key
                       makes every daemon re-pair, and a daemon can only re-pair after the
                       caller has presented its code again.
-    identify          `identify(request) -> Team | None`; see caller.py.
-    find_sliced_file  `find_sliced_file(token, team) -> CallerFile | None`; see caller.py.
+    identify          `identify(request) -> Group | None`; see caller.py.
+    find_sliced_file  `find_sliced_file(token, group) -> CallerFile | None`; see caller.py.
     clock             Wall-clock seconds. Every age, deadline and rate-limit window of the
                       relay is measured on it.
     log               `log(text)` for the relay's log lines. None logs nothing.
-    on_event          `on_event(kind, team_number=..., user=..., metadata={...})` for each
+    on_event          `on_event(kind, group_number=..., user=..., metadata={...})` for each
                       job sent (`printer_send`) and each job finished or expired
                       (`printer_ack`). None drops them.
     dev               Development mode: the daemon routes accept plain HTTP, and
@@ -70,6 +70,6 @@ def create_app(*, secret_key, identify, find_sliced_file, clock=time.time, log=N
 
 def relay_of(app):
     """The relay state behind an app made by create_app: `.relay` is the PrinterRelay, so a
-    caller can call `relay_of(app).relay.note_code(code)` when a team's code first reaches it
+    caller can call `relay_of(app).relay.note_code(code)` when a group's code first reaches it
     (on sign-in, say), before any status poll."""
     return app.extensions[EXTENSION]

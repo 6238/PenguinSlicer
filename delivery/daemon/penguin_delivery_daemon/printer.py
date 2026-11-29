@@ -21,8 +21,13 @@ import logging
 import os
 import re
 import socket
+import sys
 import threading
 import time
+
+#: The MQTT reason codes of a refused login: 4 and 5 (MQTT 3.1.1, "bad user name or
+#: password", "not authorized") and 134 and 135 (MQTT 5): the access code refused.
+_ACCESS_REFUSED = frozenset({4, 5, 134, 135})
 
 # The only state names that leave this module.
 IDLE = 'idle'
@@ -164,7 +169,7 @@ STAGE_VALUES = {value: row for (field, value), row in PRINTER_VALUES.items()
                 if field == 'stg_cur'}
 STG_IDLE = 255
 STG_PAUSED = frozenset(code for code, row in STAGE_VALUES.items() if row[0] == WAITING)
-#: The printer's stage (`stg_cur`) as a stable name and words a student understands. A code
+#: The printer's stage (`stg_cur`) as a stable name and words a user understands. A code
 #: not listed becomes `stage_<n>`, "Busy (stage n)".
 PRINTER_STAGES = {code: (row[1], row[2]) for code, row in STAGE_VALUES.items()}
 #: The HMS severities that mean the printer waits for a person (1 fatal, 2 serious).
@@ -621,6 +626,9 @@ class PrinterLink:
         self._whole_since_connect = None
         #: Called with no arguments after each status document, on the library's thread.
         self.on_document = None
+        #: Called with each fact about the connection, `(kind, **facts)`, on the library's
+        #: thread: 'attempting', 'connected', 'failed', 'lost' (telemetry.PrinterWatch).
+        self.on_connection = None
 
     def _document_arrived(self, *args):
         """The library's message callback: the printer has just spoken. The library hands
@@ -632,11 +640,69 @@ class PrinterLink:
         if self.on_document is not None:
             self.on_document()
 
-    def _connected(self, *_args):
+    def _connected(self, *args):
         """The library's connect callback (also on its own reconnects): until a document
         with the main state arrives, the merged picture is the last connection's, so it
-        is not whole."""
+        is not whole. Its reason code (the fifth argument) says whether the printer took
+        the connection or refused it, the access code among the reasons."""
         self._whole_since_connect = False
+        code = args[4] if len(args) > 4 else None
+        if code is not None and getattr(code, 'is_failure', False):
+            value = getattr(code, 'value', None)
+            self._tell('failed', reason='access_code' if value in _ACCESS_REFUSED else 'other',
+                       detail=f'the printer refused the connection: {_one_line(code)}',
+                       next_try_s=self._next_try_s())
+            return
+        self._tell('connected', tls_version=self._tls_version())
+
+    def _tell(self, kind, **facts):
+        """Hand one fact about the connection to `on_connection` (telemetry.PrinterWatch).
+        Never raises: it runs on the library's thread."""
+        if self.on_connection is None:
+            return
+        try:
+            self.on_connection(kind, **facts)
+        except Exception:
+            pass
+
+    def _paho(self):
+        client = getattr(self._printer, 'mqtt_client', None)
+        return getattr(client, '_client', None)
+
+    def _next_try_s(self):
+        """The wait before the library's next attempt, as its doubling delay will make it."""
+        paho = self._paho()
+        try:
+            delay = paho._reconnect_delay
+            low, high = paho._reconnect_min_delay, paho._reconnect_max_delay
+            return low if delay is None else min(delay * 2, high)
+        except Exception:
+            return None
+
+    def _tls_version(self):
+        try:
+            return self._paho().socket().version()
+        except Exception:
+            return None
+
+    def _attempting(self, *_args):
+        self._tell('attempting')
+
+    def _attempt_failed(self, *_args):
+        """The library's callback for an attempt whose connection failed: called inside the
+        library's handler of the error, so the error is the one being handled."""
+        error = sys.exc_info()[1]
+        from penguin_delivery_daemon.telemetry import connect_reason
+        self._tell('failed', reason=connect_reason(error) if error else 'other',
+                   detail=_one_line(error) if error else 'the connection failed',
+                   next_try_s=self._next_try_s())
+
+    def _disconnected(self, *args):
+        code = args[4] if len(args) > 4 else None
+        age = None if self._document_at is None else int(self._clock() - self._document_at)
+        self._tell('lost', reason='other', last_document_age_s=age,
+                   detail=f'the connection to the printer closed: {_one_line(code)}'
+                   if code is not None else 'the connection to the printer closed')
 
     def _make(self):
         if self._factory is not None:
@@ -672,6 +738,17 @@ class PrinterLink:
         if client is not None and hasattr(client, 'on_connect_handler'):
             client.on_connect_handler = self._connected
             self._whole_since_connect = False
+        if client is not None and hasattr(client, 'on_disconnect_handler'):
+            client.on_disconnect_handler = self._disconnected
+        # Each attempt and each failed one, from the MQTT library underneath (paho's
+        # callbacks): what daemon telemetry reports about connecting to the printer.
+        paho = getattr(client, '_client', None)
+        if paho is not None:
+            try:
+                paho.on_pre_connect = self._attempting
+                paho.on_connect_fail = self._attempt_failed
+            except Exception:
+                pass
 
     def connect(self):
         """Open the MQTT subscription. Deliberately NOT Printer.connect(), which also
@@ -852,7 +929,7 @@ class PrinterLink:
     def start(self, remote_name):
         """Start the uploaded file. Plate 1 is what the slicer writes.
 
-        use_ams is False: the slice is single-material, and an AMS mapping the team has not
+        use_ams is False: the slice is single-material, and an AMS mapping the group has not
         asked for would be a surprising default. Revisit if the shop prints from an
         AMS.
 

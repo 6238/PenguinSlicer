@@ -107,11 +107,11 @@ def _number(value):
 class Delivery:
     """One delivery job. Plain attributes; the relay's lock guards every access."""
 
-    def __init__(self, job_id, code, *, filename, team_number, now):
+    def __init__(self, job_id, code, *, filename, group_number, now):
         self.job_id = job_id
         self.code = code
         self.filename = filename
-        self.team_number = team_number
+        self.group_number = group_number
         self.created_at = now
         self.running_since = None
         self.state = QUEUED
