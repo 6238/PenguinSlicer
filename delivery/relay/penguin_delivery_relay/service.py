@@ -1118,6 +1118,7 @@ class Relay:
             'delivery': delivery.id if you else None,
             'sent_at': record['sent_at'],
             'percent': self._figure(report.get('percent')),
+            'sent_percent': self._sent_percent(report),
             'layer': self._figure(report.get('layer')),
             'total_layers': self._figure(report.get('total_layers')),
             'remaining_min': self._figure(report.get('remaining_min')),
@@ -1128,12 +1129,26 @@ class Relay:
             else None,
         }
 
+    @classmethod
+    def _sent_percent(cls, report):
+        """`current.sent_percent`: the share of the sliced file the daemon has uploaded to
+        the printer, in whole percent rounded down, from the bytes its report names while
+        it uploads; None before the upload begins and after it (the contract's printer
+        object). Nothing is estimated: no bytes, no figure."""
+        if report.get('state') in dl.FINAL or report.get('stage') != 'uploading':
+            return None
+        sent, total = cls._figure(report.get('bytes_sent')), cls._figure(report.get('bytes_total'))
+        if sent is None or not total or total < 0:
+            return None
+        return int(max(0, min(100, sent * 100 // total)))
+
     def _current_at_the_printer(self, snapshot):
         paused = snapshot.get('state') == 'paused'
         return {
             'from_penguinslicer': False, 'sender': None, 'description': None,
             'delivery': None, 'sent_at': None,
             'percent': self._figure(snapshot.get('percent')),
+            'sent_percent': None,
             'layer': self._figure(snapshot.get('layer')),
             'total_layers': self._figure(snapshot.get('layers')) or None,
             'remaining_min': self._figure(snapshot.get('remaining_min')),

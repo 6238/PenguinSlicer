@@ -99,7 +99,7 @@ FINAL_TTL_SECONDS = 24 * 60 * 60
 _EXTRAS = ('printer_stage', 'printer_stage_label', 'percent', 'layer', 'total_layers',
            'remaining_min', 'bytes_sent', 'bytes_total', 'cancel_requested', 'waiting_for',
            'waiting_label', 'at_the_printer', 'printer_error', 'printer_error_meaning',
-           'unrecognised', 'waited_s')
+           'unrecognised', 'waited_s', 'failure_details')
 #: The printer states in which the printer's own report shows a print under way.
 _GOING = frozenset({'running', 'paused'})
 
@@ -371,6 +371,7 @@ class Delivery:
             if code in errors.PRINTER_STOP_CODES:
                 self.fail(now, errors.report_for_code('delivery.print_stopped', detail=detail))
             else:
+                self.extras['failure_details'] = errors.failure_details(code)
                 self.fail(now, errors.report_for_code(
                     'delivery.print_failed', detail=detail, meaning=errors.meaning_of(code)))
             return

@@ -12,6 +12,7 @@
       "delivery": "j5b20e7c4",
       "sent_at": "2026-11-28T18:12:30Z",
       "percent": 38,
+      "sent_percent": null,
       "layer": 76,
       "total_layers": 200,
       "remaining_min": 33,

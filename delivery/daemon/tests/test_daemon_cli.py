@@ -393,10 +393,10 @@ class RunTestCase(unittest.TestCase):
     def _stop(self, seconds):
         raise KeyboardInterrupt
 
-    def run_run(self, link=FakePrinterLink, sleep=None):
+    def run_run(self, link=FakePrinterLink, sleep=None, extra=()):
         """Runs the real RunLoop, so the real preflight check runs, with the tick sleep
         replaced by a Ctrl-C: one tick, then out."""
-        args = main_mod.build_parser().parse_args(['run', '--config', self.path])
+        args = main_mod.build_parser().parse_args(['run', '--config', self.path, *extra])
         relay = self.relay
         self.relay_args = []
 
@@ -427,6 +427,22 @@ class TestRun(RunTestCase):
         self.write_config()
         self.run_run()
         self.assertIsInstance(self.loops[-1].held_executor, rl.HeldThread)
+
+    def test_run_offers_its_pairing_code_every_thirty_seconds_unless_told(self):
+        self.write_config()
+        self.run_run()
+        self.assertEqual(self.loops[-1].exchange_interval, 30.0)
+
+    def test_run_takes_the_offer_rhythm_a_test_gives_it(self):
+        self.write_config()
+        self.run_run(extra=['--pairing-offer-seconds', '5'])
+        self.assertEqual(self.loops[-1].exchange_interval, 5.0)
+
+    def test_an_offer_rhythm_under_one_second_is_refused(self):
+        for bad in ('0', '0.5', '-3', 'soon'):
+            with self.assertRaises(SystemExit), mock.patch('sys.stderr', io.StringIO()):
+                main_mod.build_parser().parse_args(
+                    ['run', '--config', self.path, '--pairing-offer-seconds', bad])
 
     def test_ctrl_c_shuts_the_executor_down_and_exits_zero(self):
         self.write_config()

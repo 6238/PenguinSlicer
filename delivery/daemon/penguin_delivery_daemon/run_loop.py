@@ -303,8 +303,12 @@ class RunLoop:
                  log=print, executor=None, download_dir=None,
                  save_token=config_module.save_token, rand=random.random, instance=None,
                  start_record_path=None, stopping=None, pairing_code_path=None,
-                 new_code=pairing.generate_pairing_code, held_executor=None, telemetry=None):
+                 new_code=pairing.generate_pairing_code, held_executor=None, telemetry=None,
+                 exchange_interval=EXCHANGE_INTERVAL):
         self.config = config
+        #: How often the pairing code is offered for a token: EXCHANGE_INTERVAL, unless
+        #: `run --pairing-offer-seconds` gives another (a setting for the joined suite).
+        self.exchange_interval = float(exchange_interval)
         #: Daemon telemetry (telemetry.py): the reports this loop notes and sends between
         #: its syncs. None notes nothing, which only a test may choose.
         self.telemetry = telemetry
@@ -627,11 +631,11 @@ class RunLoop:
                  "shows into PenguinSlicer, in the printer details")
 
     def _exchange(self, code):
-        """Offer the pairing code for a token, every thirty seconds until a user has typed
-        it; then never again unless the relay refuses the token."""
+        """Offer the pairing code for a token, every thirty seconds (`exchange_interval`)
+        until a user has typed it; then never again unless the relay refuses the token."""
         if self.next_exchange_at is not None and self.clock() < self.next_exchange_at:
             return
-        if not self._due(self.last_exchange_at, EXCHANGE_INTERVAL):
+        if not self._due(self.last_exchange_at, self.exchange_interval):
             return
         self.last_exchange_at = self.clock()
         try:

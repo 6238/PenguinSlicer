@@ -105,6 +105,22 @@ class TestExchange(RunLoopTestCase):
         loop.tick()
         self.assertEqual(len(self.relay.exchanges), 2)
 
+    def test_the_offer_rhythm_given_to_the_loop_replaces_the_thirty_seconds(self):
+        # `run --pairing-offer-seconds`: a setting for the joined suite, 30 s by default.
+        self.relay.exchange_result = None
+        loop = self.make(exchange_interval=5.0)
+        loop.tick()
+        self.clock.advance(4.9)
+        loop.tick()
+        self.assertEqual(len(self.relay.exchanges), 1)
+        self.clock.advance(0.1)
+        loop.tick()
+        self.assertEqual(len(self.relay.exchanges), 2)
+
+    def test_the_offer_rhythm_is_thirty_seconds_unless_given(self):
+        self.assertEqual(rl.EXCHANGE_INTERVAL, 30.0)
+        self.assertEqual(self.make().exchange_interval, 30.0)
+
     def test_a_429_honours_retry_after(self):
         self.relay.exchange_error = RateLimited(90.0)
         loop = self.make()

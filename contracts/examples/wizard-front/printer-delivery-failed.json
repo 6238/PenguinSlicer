@@ -1,0 +1,27 @@
+{
+  "progress": {
+    "job": "j0e4d27b1",
+    "state": "failed",
+    "stage": "printing",
+    "stage_label": "Printing",
+    "elapsed_s": 2788.4,
+    "sequence": 87,
+    "file": "Motor_Mount-20261128-1259.gcode.3mf",
+    "printer_stage": "printing",
+    "printer_stage_label": "Printing",
+    "percent": 38,
+    "layer": 51,
+    "total_layers": 134,
+    "remaining_min": 71,
+    "error": {
+      "code": "delivery.print_failed",
+      "message": "The print failed partway through: the nozzle may be clogged.",
+      "remedy": "Look at the printer and clear its screen, then send the print again.",
+      "retryable": true,
+      "detail": "printer error PRINT_ERROR_03004002; stage 0; 38 percent",
+      "where": {"stage": "printing"}
+    },
+    "failure_details": "The printer reported error 0300 4002. The printer's screen shows the fault and its own help for it.",
+    "sliced_file_kept": {"slice": "b71c4e09", "expires_at": "2026-11-28T15:48:39Z", "expires_in_s": 6840}
+  }
+}

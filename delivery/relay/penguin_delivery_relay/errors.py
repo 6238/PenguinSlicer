@@ -326,6 +326,41 @@ def exception_text(error):
     return redact(text[:200])
 
 
+_PRINT_ERROR_RE = re.compile(r'PRINT_ERROR_([0-9A-F]{4})([0-9A-F]{4})')
+_HMS_RE = re.compile(r'HMS_([0-9A-F]{4})_([0-9A-F]{4})_([0-9A-F]{4})_([0-9A-F]{4})')
+#: Where a user looks for more of a fault the printer reported: the one thing printer
+#: delivery can truthfully say of every such fault, since what to check is the printer's own
+#: help, shown on its screen, and printer delivery knows no fault's remedy of its own.
+LOOK_AT_THE_SCREEN = "The printer's screen shows the fault and its own help for it."
+
+
+def printer_code_shown(printer_error):
+    """A printer's error code as a person reads it: `PRINT_ERROR_03004002` as `0300 4002`,
+    `HMS_0300_0100_0001_0007` as `0300-0100-0001-0007`, any other as given. PROVISIONAL:
+    Bambu's wiki writes them so; how the H2S's own screen writes them is for the session at
+    the H2S."""
+    text = str(printer_error)[:MAX_FIELD_CHARS]
+    match = _PRINT_ERROR_RE.fullmatch(text)
+    if match:
+        return ' '.join(match.groups())
+    match = _HMS_RE.fullmatch(text)
+    if match:
+        return '-'.join(match.groups())
+    return text
+
+
+def failure_details(printer_error):
+    """`failure_details` of a print the printer reported failed (contracts/wizard-front-
+    server.md, "A delivery job's progress report"): the printer's own error code, as a
+    person reads it, and where to look for more. Only what the printer said: never a cause
+    or a remedy printer delivery does not know."""
+    if printer_error:
+        said = f'The printer reported error {redact(printer_code_shown(printer_error))}.'
+    else:
+        said = 'The printer reported the fault without an error code.'
+    return f'{said} {LOOK_AT_THE_SCREEN}'
+
+
 def meaning_of(printer_error):
     """', which means <meaning>' for a known printer error code, else ''."""
     meaning = PRINTER_ERROR_MEANINGS.get(printer_error or '')

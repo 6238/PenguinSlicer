@@ -880,6 +880,107 @@ def test_a_failed_last_print_reads_failed_with_its_layer(bench):
     assert (printer['last_print']['layer'], printer['last_print']['total_layers']) == (51, 134)
 
 
+def test_a_plate_on_its_way_reads_the_share_uploaded_to_every_user_of_the_group(bench):
+    # `current.sent_percent`: null until the upload begins, then the share of the sliced
+    # file's bytes the daemon has uploaded, rounded down, to the sender and to the others.
+    bench.paired()
+    job = bench.collected()
+    for asker in (ALEX, SAM):
+        printer = bench.relay.printer(asker).body['printer']
+        assert (printer['state'], printer['current']['sent_percent']) == ('sending', None)
+    bench.sync(progress={'id': job, 'stage': 'downloading', 'bytes_sent': 50, 'bytes_total': 100})
+    assert bench.relay.printer(SAM).body['printer']['current']['sent_percent'] is None
+    bench.uploading(job, sent=3_774_873, total=9_437_184)        # 39.99999 percent
+    for asker in (ALEX, SAM):
+        current = bench.relay.printer(asker).body['printer']['current']
+        assert current['sent_percent'] == 39, current
+    bench.uploading(job, sent=9_437_184, total=9_437_184)
+    assert bench.relay.printer(SAM).body['printer']['current']['sent_percent'] == 100
+    printer = bench.relay.printer(SAM).body['printer']
+    same_shape(printer, example('wizard-front/printer-sending.json')['printer'])
+    # Past the start it is no longer on its way: null again, while the printer's percent
+    # takes over.
+    assert bench.start(job).get_json()['start'] is True
+    printer = bench.relay.printer(SAM).body['printer']
+    assert (printer['state'], printer['current']['sent_percent']) == ('starting', None)
+    bench.ack(job)
+    bench.sync(running(f'Gusset_Plate-20261128-1205-{job}.gcode.3mf', 12))
+    current = bench.relay.printer(SAM).body['printer']['current']
+    assert (current['sent_percent'], current['percent']) == (None, 12)
+
+
+def test_an_upload_report_without_its_total_gives_no_share(bench):
+    bench.paired()
+    job = bench.collected()
+    bench.sync(progress={'id': job, 'stage': 'uploading', 'bytes_sent': 10})
+    assert bench.relay.printer(ALEX).body['printer']['current']['sent_percent'] is None
+
+
+def test_a_print_started_at_the_printer_has_no_share_sent(bench):
+    bench.paired()
+    bench.sync(running('someone-else.gcode.3mf', 20))
+    current = bench.relay.printer(ALEX).body['printer']['current']
+    assert current['from_penguinslicer'] is False and current['sent_percent'] is None
+
+
+@pytest.mark.parametrize('error, words', [
+    ('PRINT_ERROR_03004002', 'The printer reported error 0300 4002.'),
+    ('HMS_0300_0100_0001_0007', 'The printer reported error 0300-0100-0001-0007.'),
+    ('SOMETHING_NEW', 'The printer reported error SOMETHING_NEW.'),
+    (None, 'The printer reported the fault without an error code.'),
+])
+def test_a_print_failed_at_the_printer_carries_its_details_for_the_user(bench, error, words):
+    bench.paired()
+    job = bench.printing()
+    file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
+    bench.sync(dict(running(file, 38, layer=51, layers=134), state='error', error=error,
+                    stage_code=0))
+    final = bench.relay.delivery(ALEX, job).body['progress']
+    assert final['state'] == 'failed' and final['error']['code'] == 'delivery.print_failed'
+    assert final['failure_details'] == (
+        f"{words} The printer's screen shows the fault and its own help for it.")
+    # Kept on the record: the same after a restart, and in the user's last print.
+    again = bench.restarted()
+    assert again.relay.delivery(ALEX, job).body['progress']['failure_details'] == \
+        final['failure_details']
+    assert again.relay.mine(ALEX).body['last_print']['progress']['failure_details'] == \
+        final['failure_details']
+
+
+def test_a_failed_report_is_the_examples_shape(bench):
+    bench.paired()
+    job = bench.printing()
+    file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
+    bench.sync(dict(running(file, 38, layer=51, layers=134), state='error',
+                    error='PRINT_ERROR_03004002', stage_code=0))
+    body = bench.relay.delivery(ALEX, job).body
+    same_shape(body, example('wizard-front/printer-delivery-failed.json'))
+
+
+@pytest.mark.parametrize('ending', ['stopped', 'vanished', 'upload_failed', 'outcome_unknown'])
+def test_a_failure_the_printer_did_not_report_carries_no_details(bench, ending):
+    bench.paired()
+    if ending == 'upload_failed':
+        job = bench.collected()
+        bench.ack(job, ok=False, error='the printer refused the upload',
+                  code='delivery.upload_failed')
+    else:
+        job = bench.printing()
+        file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
+        if ending == 'stopped':
+            bench.sync(dict(running(file, 38), state='error', error='PRINT_ERROR_0300400C'))
+        elif ending == 'vanished':
+            bench.sync(dict(IDLE))
+            bench.clock.advance(121)
+            bench.sync(dict(IDLE))
+        else:
+            bench.clock.advance(41)
+            assert bench.relay.stop_following(ALEX, job).status == 200
+    final = bench.relay.delivery(ALEX, job).body['progress']
+    assert final['state'] == 'failed', final
+    assert 'failure_details' not in final, final
+
+
 @pytest.mark.parametrize('snapshot, state', [
     (IDLE, 'free'),
     (dict(IDLE, state='finished'), 'free'),
