@@ -502,6 +502,12 @@ class FakeMqtt:
         self._client._reconnect_delay = None
         self.on_connect_handler(self, self._client, None, {}, CONNECTED, None)
 
+    def speaks(self, report):
+        """The printer sends a status document: the library's message callback, with the
+        MQTT message last."""
+        message = type('FakeMessage', (), {'payload': json.dumps({'print': report}).encode()})()
+        self.on_message_handler(self, self._client, None, message)
+
     def drops(self, words='Unspecified error'):
         self.on_disconnect_handler(self, self._client, None, {},
                                    FakeReasonCode(128, words), None)
