@@ -152,26 +152,98 @@ test('a `printing` with none of the printer\'s word after the card has shown the
   assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: 'heating_nozzle' }, 3), { at: 2, mark: 'now' });
 });
 
-test('the front server restarted during a print: its first report, with none of the printer\'s figures, keeps the card on Printing and the button on Printing…, never back to Starting', async () => {
+test('the front server restarted during a print: its first report, with none of the printer\'s figures, keeps the card on Printing with its last figures and the button on Printing…, never back to Starting', async () => {
   const t = await setUp();
   await sent(t);
   await feed(t, report(11, { printer_stage: 'heating_bed', printer_stage_label: 'Heating the bed', percent: 0, layer: 0 }));
   await feed(t, report(57));
   assert.equal(card(t).kind, 'printing');
+  const before = card(t);
+  // the restart comes a while after the last figures: the expected finish stays as of their arrival
+  await t.clock.advance(15_000);
   // the relay's report rebuilt from its record: `printing`, no printer_stage, no percent
   t.server.restart({ sequence: 50 });
   await t.clock.advance(0);
   assert.equal(t.server.made('GET', EVENTS).length, 2, 'the stream reopened');
   assert.equal(t.server.printer.deliveries.get(ID).report.printer_stage, undefined);
+  assert.equal(t.server.printer.deliveries.get(ID).report.percent, undefined);
   const c = card(t);
   assert.equal(c.kind, 'printing');
   assert.equal(c.head, 'Printing');
   assert.equal(c.track[3].state, 'now');
-  assert.equal(c.pct, '', 'no figure the report does not carry');
+  assert.equal(c.pct, '38%', 'the last figures kept');
+  assert.equal(c.bar, 0.38);
+  assert.deepEqual(c.cells, before.cells, 'layer, time left, expected finish (as of the figures\' arrival) and sent at, as before');
+  assert.equal(c.stale, null);
   assert.equal(t.sending.model().button.label, 'Printing…');
-  // the daemon's next sync brings the figures back
-  await feed(t, report(51));
-  assert.equal(card(t).pct, '38%');
+  // the daemon's next sync brings the figures, which replace the kept ones
+  await feed(t, report(51, { percent: 40, layer: 80, remaining_min: 30 }));
+  assert.equal(card(t).pct, '40%');
+  assert.deepEqual(card(t).cells.find((x) => x[1] === 'layer'), ['80 of 200', 'layer']);
+});
+
+test('the figures kept through a restart are the last the printer gave: a card that has shown only Heating keeps Heating and no percent; one never given figures shows none', async () => {
+  let t = await setUp();
+  await sent(t);
+  await feed(t, report(11, { printer_stage: 'heating_bed', printer_stage_label: 'Heating the bed', percent: 0, layer: 0, total_layers: 200, remaining_min: 40 }));
+  t.server.restart({ sequence: 5 });
+  await t.clock.advance(0);
+  let c = card(t);
+  assert.equal(c.kind, 'heating');
+  assert.equal(c.pct, '');
+  assert.deepEqual(c.cells.find((x) => x[1] === 'time left'), ['40 min', 'time left']);
+  // the daemon's acknowledgment of the start, before the printer's first report: nothing to keep
+  t = await setUp();
+  await sent(t);
+  await feed(t, stage(12, 'printing', { stage_label: 'Printing' }));
+  c = card(t);
+  assert.equal(c.kind, 'starting');
+  assert.equal(c.pct, '');
+  assert.deepEqual(c.cells.map((x) => x[1]), ['sent at']);
+});
+
+test('the kept figures are never another report\'s: a report that carries the printer\'s own figures shows those, and a final report its own', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, report(57));
+  await feed(t, report(58, { percent: 0, layer: undefined, total_layers: undefined, remaining_min: undefined }));
+  assert.equal(card(t).pct, '0%');
+  assert.deepEqual(card(t).cells.map((x) => x[1]), ['sent at'], 'no layer or time the report does not carry');
+  await feed(t, failedReport(60, { layer: undefined, total_layers: undefined, percent: undefined }));
+  assert.equal(card(t).kind, 'failed');
+  assert.equal(card(t).cells.find((x) => x[1] === 'layer reached'), undefined);
+});
+
+test('the wait after the upload keeps the bar full: 100%, with the file said to be on the printer before printer delivery\'s words; a new upload shows its own share', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, stage(6, 'uploading', { stage_label: 'Sending the file to the printer', bytes_sent: 9437184, bytes_total: 9437184 }));
+  assert.equal(card(t).pct, '100%');
+  for (const [sequence, name, label] of [[7, 'waiting_for_printer', 'Waiting for the printer to answer'], [8, 'waiting_for_earlier_print', 'Waiting for the printer to show that no earlier print is about to start']]) {
+    await feed(t, stage(sequence, name, { stage_label: label }));
+    const c = card(t);
+    assert.equal(c.kind, 'sending', name);
+    assert.equal(c.pct, '100%', name);
+    assert.equal(c.bar, 1, name);
+    assert.equal(c.stage, `The file is on the printer. ${label}`, name);
+    assert.equal(c.cancel.offered, true, 'still before the start');
+  }
+  // the daemon fetched and uploads again: its own share, not the earlier upload's
+  await feed(t, stage(9, 'uploading', { stage_label: 'Sending the file to the printer', bytes_sent: 1, bytes_total: 4 }));
+  assert.equal(card(t).pct, '25%');
+  await feed(t, stage(10, 'waiting_for_printer', { stage_label: 'Waiting for the printer to answer' }));
+  assert.equal(card(t).pct, '');
+  assert.equal(card(t).stage, 'Waiting for the printer to answer');
+});
+
+test('the wait before any upload is as before: no figure, an empty bar, printer delivery\'s words alone', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, stage(6, 'waiting_for_printer', { stage_label: 'Waiting for the printer to answer' }));
+  const c = card(t);
+  assert.equal(c.pct, '');
+  assert.equal(c.bar, 0);
+  assert.equal(c.stage, 'Waiting for the printer to answer');
 });
 
 test('a card that has shown only Heating stays on Heating at the restart\'s first report', async () => {
@@ -603,9 +675,9 @@ test('a restart of the front server: the stream reopened, its first report taken
   assert.equal(t.server.made('GET', EVENTS).length, 2);
   const c = card(t);
   assert.equal(c.head, 'Printing');
-  assert.equal(c.pct, '', 'the figures left out until the daemon\'s next sync');
-  await feed(t, report(41));
-  assert.equal(card(t).pct, '38%');
+  assert.equal(c.pct, '38%', 'the last figures kept until the daemon\'s next sync');
+  await feed(t, report(41, { percent: 39 }));
+  assert.equal(card(t).pct, '39%');
 });
 
 // ---- a print that has gone quiet
@@ -925,4 +997,85 @@ test('against a front server without the printer\'s requests, GET /api/printer/m
   assert.equal(await t.printing.find(SLICE), null);
   assert.equal(t.server.made('GET', '/api/printer/mine').length, 0);
   assert.equal(t.printing.model().note, null);
+});
+
+// ---- the user's other plate, printing from another tab
+
+test('the Send step of a plate while the same user\'s other plate prints (sent from another tab): the busy card in the user\'s own words, Send off, never "Printing…" under a plate never sent', async () => {
+  const t = await setUp({ printer: 'printer-printing-yours.json' });
+  // before the opening has decided what the page follows, the print may be this plate's own
+  assert.equal(t.sending.model().view.kind, 'mine');
+  await t.printing.start();
+  const s = t.sending.model();
+  assert.equal(s.view.kind, 'busy');
+  assert.equal(s.view.busy.title, 'Shop H2S is busy: printing your other plate.');
+  assert.equal(s.view.busy.description, '8 instances of Gusset Plate');
+  assert.deepEqual(s.view.busy.cells.map((c) => c[1]), ['done', 'layer', 'time left', 'expected finish']);
+  assert.equal(s.view.busy.line, 'Send comes back when the printer is free; nothing queues.');
+  assert.deepEqual(s.button, { label: 'Send to Shop H2S', disabled: true, caret: true });
+  assert.equal(s.following, false);
+  assert.equal(card(t), null);
+  assert.equal((await t.sending.send()).ok, false, 'a press sends nothing');
+  assert.equal(t.server.made('POST', '/api/printer/deliveries').length, 0);
+});
+
+test('a print of the user\'s own that this page followed stays the page\'s own after it ended, until the status says the printer is free', async () => {
+  const t = await setUp();
+  await t.printing.start();
+  await sent(t);
+  t.server.setPrinter(yours());
+  await t.printerStatus.refresh();
+  assert.equal(t.sending.model().view.kind, 'mine');
+  t.server.script('GET', '/api/printer', steps.hold());
+  await feed(t, doneReport(141));
+  assert.equal(card(t), null);
+  // the status asked at the end has not answered: it still names the delivery job this page followed
+  assert.equal(t.sending.model().view.kind, 'mine', 'never "your other plate" for this page\'s own print');
+});
+
+// ---- the last print and the pairing
+
+test('Unpair drops the user\'s last print: the note goes, and a new pairing never brings back the note or the details\' "Last print finished" line of a print before it', async () => {
+  const t = await setUp();
+  await t.printing.start();
+  await sent(t);
+  await feed(t, doneReport(141));
+  const endedAt = new Date(t.clock.now()).toISOString();
+  const finished = { ...file('printer-free.json').printer, last_print: { ...file('printer-free.json').printer.last_print, sender: { name: 'Alex Chen', you: true }, delivery: ID, ended_at: endedAt } };
+  t.server.setPrinter({ printer: finished });
+  await t.printerStatus.refresh();
+  assert.equal(t.printing.model().note, 'Your print finished at 8:00 pm.');
+  await t.clock.advance(60_000);
+  t.server.setPrinter(file('printer-unpaired.json'));
+  await t.printerStatus.refresh();
+  assert.equal(t.printing.model().note, null, 'gone with the pairing');
+  assert.equal(t.store.get().printerStatus.unpairedAt, t.clock.now());
+  // paired again: the front server's last_print still names the print before the unpairing
+  await t.clock.advance(60_000);
+  t.server.setPrinter({ printer: finished });
+  await t.printerStatus.refresh();
+  assert.equal(t.printing.model().note, null);
+  const status = t.store.get().printerStatus;
+  const notes = detailsOf(status.printer, { now: t.clock.now(), answeredAt: status.answeredAt, unpairedAt: status.unpairedAt, offsetMin: UTC }).rows.map((r) => r.note).filter(Boolean);
+  assert.deepEqual(notes, ['Nothing is printing.']);
+  // a print that ends on the new pairing is the note again
+  const later = { ...finished, last_print: { ...finished.last_print, delivery: 'j00000002', ended_at: new Date(t.clock.now() + 1000).toISOString() } };
+  t.server.setPrinter({ printer: later });
+  await t.clock.advance(1000);
+  await t.printerStatus.refresh();
+  assert.equal(t.printing.model().note, 'Your print finished at 8:02 pm.');
+});
+
+test('the details leave out every line of a print that ended before the page saw the printer unpaired: finished, no longer followed, failed', () => {
+  const free = file('printer-free.json').printer;
+  const now = Date.UTC(2026, 10, 28, 20, 0);
+  const unpairedAt = Date.UTC(2026, 10, 28, 19, 0);
+  const notes = (p, at) => detailsOf(p, { now, unpairedAt: at, offsetMin: UTC }).rows.map((r) => r.note || (r.grid ? 'grid' : null)).filter(Boolean);
+  const before = { ...free.last_print, ended_at: '2026-11-28T18:30:00Z' };
+  assert.ok(notes({ ...free, last_print: before }).some((n) => n.startsWith('Last print finished')), 'shown without an unpairing seen');
+  assert.deepEqual(notes({ ...free, last_print: before }, unpairedAt), ['Nothing is printing.']);
+  assert.deepEqual(notes({ ...free, last_print: { ...before, ended: 'stopped_following' } }, unpairedAt), ['Nothing is printing.']);
+  assert.deepEqual(notes({ ...free, state: 'failed', last_print: { ...before, ended: 'failed' } }, unpairedAt), [T.FAILED_AT_PRINTER]);
+  const after = { ...free.last_print, ended_at: '2026-11-28T19:30:00Z' };
+  assert.ok(notes({ ...free, last_print: after }, unpairedAt).some((n) => n.startsWith('Last print finished')));
 });

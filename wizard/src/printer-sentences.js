@@ -90,6 +90,10 @@ export const BUSY_PRINTING_FOR = (name, who) => `${name} is busy: printing for $
 export const BUSY_RECEIVING_FROM = (name, who) => `${name} is busy: receiving a plate from ${who}.`;
 export const BUSY_WAITING_FOR = (name, who) => `${name} is busy: waiting for a person, printing for ${who}.`;
 export const BUSY_AT_PRINTER = (name) => `${name} is busy: printing something that was started at the printer, not from PenguinSlicer.`;
+// The user's own other plate, sent from another tab or browser.
+export const BUSY_PRINTING_YOURS = (name) => `${name} is busy: printing your other plate.`;
+export const BUSY_RECEIVING_YOURS = (name) => `${name} is busy: receiving your other plate.`;
+export const BUSY_WAITING_YOURS = (name) => `${name} is busy: waiting for a person, printing your other plate.`;
 export const SOMEONE = 'another user';
 export const NOTHING_QUEUES = 'Send comes back when the printer is free; nothing queues.';
 export const CELL = { sent: 'sent', done: 'done', layer: 'layer', timeLeft: 'time left', finish: 'expected finish' };
@@ -126,6 +130,8 @@ export const CARD_CELL = {
   layer: 'layer', timeLeft: 'time left', finish: 'expected finish', sentAt: 'sent at',
   layerReached: 'layer reached', stoppedAt: 'stopped at',
 };
+// Before printer delivery's words of a wait that comes after the whole file was uploaded.
+export const FILE_ON_PRINTER = 'The file is on the printer.';
 export const CANCEL_SENDING = 'Cancel sending';
 export const CANCELLING = 'Cancelling…';
 export const CANCELLED_WHAT = (name) => `Sending cancelled. Nothing reached ${name} and nothing will print.`;

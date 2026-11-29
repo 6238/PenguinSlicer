@@ -30,6 +30,15 @@ export function createPrinterStatus({ api, clock, store }) {
   let waitingNext = [];
 
   const tell = (list) => { for (const resolve of list) resolve(store.get().printerStatus); };
+  // A printer shown, with `unpairedAt`: the moment this page last saw the current group with no
+  // printer paired, kept from answer to answer until the group changes, so that a print that
+  // ended before it is never shown as the new pairing's (printing.js, printer-model.js's
+  // detailsOf). Left out while the page has seen none.
+  const shown = (printer, answeredAt) => {
+    const before = store.get().printerStatus;
+    const unpairedAt = printer && printer.state === 'no_printer' ? answeredAt : (before && before.unpairedAt) ?? null;
+    return { offered: true, printer, answeredAt, ...(unpairedAt !== null ? { unpairedAt } : {}) };
+  };
 
   function schedule() {
     if (timer !== null) clock.cancel(timer);
@@ -63,7 +72,7 @@ export function createPrinterStatus({ api, clock, store }) {
         return;
       }
       const printer = answer.ok && answer.body && isPrinter(answer.body.printer) ? answer.body.printer : null;
-      store.set({ printerStatus: { offered: true, printer, answeredAt } });
+      store.set({ printerStatus: shown(printer, answeredAt) });
       tell(waitingThis.splice(0));
     } else unanswered();
     if (again || waitingNext.length) ask(); else schedule();
@@ -98,7 +107,7 @@ export function createPrinterStatus({ api, clock, store }) {
     // latest news; a body the page cannot show changes nothing.
     show(printer) {
       if (!offered || !isPrinter(printer)) return;
-      store.set({ printerStatus: { offered: true, printer, answeredAt: clock.now() } });
+      store.set({ printerStatus: shown(printer, clock.now()) });
     },
   };
 }

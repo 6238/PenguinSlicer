@@ -187,6 +187,26 @@ test('a print followed beside offline: the print\'s rows win, the busy card and 
   assert.equal(v.message, null);
 });
 
+test('the user\'s own print of another plate (elsewhere): the busy card in the user\'s own words at each stage, Send off under its own label', () => {
+  const s = status('printer-printing-yours.json');
+  const at = (state, current = {}) => view({ ...s, printer: { ...s.printer, state, current: { ...s.printer.current, ...current } } }, { elsewhere: (d) => d === 'j5b20e7c4' });
+  const v = at('printing');
+  assert.equal(v.kind, 'busy');
+  assert.equal(v.sendOff, true);
+  assert.equal(v.label, 'Send to Shop H2S');
+  assert.equal(v.busy.title, 'Shop H2S is busy: printing your other plate.');
+  assert.equal(v.busy.line, T.NOTHING_QUEUES);
+  assert.equal(at('heating').busy.title, 'Shop H2S is busy: printing your other plate.');
+  assert.equal(at('sending').busy.title, 'Shop H2S is busy: receiving your other plate.');
+  assert.equal(at('starting').busy.title, 'Shop H2S is busy: receiving your other plate.');
+  const waiting = at('waiting_for_person', { waiting_label: 'Filament ran out', at_the_printer: 'Load new filament.' });
+  assert.equal(waiting.busy.title, 'Shop H2S is busy: waiting for a person, printing your other plate.');
+  assert.equal(waiting.busy.late, 'Filament ran out. Load new filament.');
+  // a delivery job not known to be elsewhere is the plate's own
+  assert.equal(at('printing', { delivery: 'j0000other' }).kind, 'mine');
+  assert.equal(view(s).kind, 'mine', 'without the question, as before');
+});
+
 test('the user\'s own print: Send off, the button following the stage', () => {
   const s = status('printer-printing-yours.json');
   const at = (state) => view({ ...s, printer: { ...s.printer, state } });
