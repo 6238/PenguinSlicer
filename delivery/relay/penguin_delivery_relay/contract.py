@@ -135,3 +135,21 @@ class RelaySettings:
     #: guide's recommendation, "Daemon versions"); a daemon whose version cannot be read is
     #: never refused.
     oldest_daemon_version: Optional[str] = None
+    #: Daemon telemetry's limits (README-details.md, "Daemon telemetry"). A paired daemon:
+    #: requests a minute (`429` past them), reports kept a minute (the rest sent later) and
+    #: reports kept a day (the rest dropped, with one line).
+    telemetry_requests_per_minute: int = 12
+    telemetry_reports_per_minute: int = 60
+    telemetry_reports_per_day: int = 5000
+    #: Without a token, for the request's address: requests and reports a minute, reports
+    #: a day.
+    telemetry_unverified_requests_per_minute: int = 60
+    telemetry_unverified_reports_per_minute: int = 30
+    telemetry_unverified_reports_per_day: int = 1000
+    #: Without a token, for the whole relay: reports a minute and a day.
+    telemetry_relay_unverified_reports_per_minute: int = 300
+    telemetry_relay_unverified_reports_per_day: int = 10_000
+    #: The relay's memory of what it took from requests without a token: at most this many
+    #: keys, each forgotten this long after its last request.
+    telemetry_unverified_keys: int = 2000
+    telemetry_unverified_key_s: float = 3600.0
