@@ -2234,9 +2234,13 @@ the pairing code's file and shows it, saying that the relay no longer accepts it
 and to unpair the printer in PenguinSlicer and type the new code there. The relay's record
 still names the daemon, so the group must unpair before the new code can be typed. The
 loop's sync and a held sync sent with the same token can both be refused: the first
-refusal, under the run loop's lock, makes the code before it blanks the token, and a
-refusal that finds the token already blank does nothing, so one new code is made
-(`test_a_token_rejected_on_both_threads_makes_one_new_code`).
+refusal, under the run loop's lock, makes the code before it blanks the token
+(`test_a_refused_token_has_its_new_code_before_the_token_is_blanked`), and a refusal that
+finds the token already blank does nothing, so one new code is made
+(`test_a_token_rejected_on_both_threads_makes_one_new_code`). A refusal of a token that is
+no longer the daemon's, because the user paired again while a held sync sent with the old
+one was out, does nothing either and keeps the new token
+(`test_a_refusal_of_the_old_token_keeps_the_new_one`).
 
 *Error report:* the refusals of the table above and `delivery.unpair_while_printing`, each
 produced on purpose by a test. The unpaired daemon's answer is not an error report to a

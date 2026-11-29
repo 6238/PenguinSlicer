@@ -701,6 +701,7 @@ class RunLoop:
 
     def _post_sync(self, snapshot, progress, *, hold=False):
         """One sync and its answer, on the loop's thread or on the held sync's."""
+        sent_token = self.relay.token
         try:
             answer = self._ask_relay(snapshot, progress, hold)
         except Unpaired:
@@ -708,11 +709,12 @@ class RunLoop:
             return
         except TokenRejected:
             # Decided under the lock: the loop's sync and the held sync, both sent with the
-            # old token, can both be refused, and only the first makes a new code. The code
-            # is made before the token is blanked, so the loop never finds no token and no
-            # code in between.
+            # old token, can both be refused, and only the first makes a new code. A refusal
+            # of a token that is no longer the daemon's (the user paired again while a held
+            # sync was out) leaves the new one alone. The code is made before the token is
+            # blanked, so the loop never finds no token and no code in between.
             with self._lock:
-                if not self.relay.token:
+                if not self.relay.token or self.relay.token != sent_token:
                     return
                 code = self._make_new_code()
                 self._forget_token()

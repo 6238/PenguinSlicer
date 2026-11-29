@@ -448,8 +448,9 @@ class Relay:
             if paired.get('silent_since') == stamp:
                 continue
 
-            # The change made on the last attempt: None when the record needed none (re-paired
-            # with another daemon, or the time already written by another process).
+            # The change made on the last attempt, empty when the record needed none (re-paired
+            # with another daemon, or the time already written by another process). The
+            # update returns only after writing a change, so a change left here was written.
             made = []
 
             def change(record, daemon=daemon, stamp=stamp, made=made):
@@ -461,14 +462,14 @@ class Relay:
                 return record
 
             try:
-                written = self._update_paired(group_id, change)
+                self._update_paired(group_id, change)
             except _Abort:
                 continue                          # unpaired meanwhile
             except StoreUnavailable as error:
                 self.log('record_write_failed', group=group_id, daemon=daemon,
                          what='silent_since', error=str(error))
                 continue
-            if made and written is made[0]:       # this process wrote the time
+            if made:                              # this process wrote the time
                 self.log('daemon_offline', group=group_id, daemon=daemon,
                          silent_since=stamp)
 

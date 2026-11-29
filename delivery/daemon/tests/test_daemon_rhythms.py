@@ -178,6 +178,42 @@ def test_a_token_rejected_on_both_threads_makes_one_new_code(tmp_path, relay, ru
     assert loop.config.pairing_code == 'NEWC0DE1'
 
 
+def test_a_refused_token_has_its_new_code_before_the_token_is_blanked(tmp_path, relay):
+    """The loop on another thread never finds no token and no code: when the blank token
+    is saved, the new code is already the one offered."""
+    loop, clock = make_loop(tmp_path, relay)
+    loop.new_code = lambda: 'NEWC0DE1'
+    code_when_blanked = []
+    loop.save_token = lambda token, path: code_when_blanked.append(loop.config.pairing_code)
+    relay.sync_error = TokenRejected('repair')
+    loop.tick()
+    assert code_when_blanked == ['NEWC0DE1'] and not relay.token
+
+
+class RepairedDuringTheWait(HoldingRelay):
+    """A held sync posted with the old token is refused only after the user has paired
+    again: the new token arrived while the refusal was on its way."""
+
+    def sync_answer(self, snapshot, job_progress=None, *, hold=False):
+        if hold:
+            self.token = 'fresh'                  # the new pairing's token, collected meanwhile
+            raise TokenRejected('repair')
+        return super().sync_answer(snapshot, job_progress, hold=hold)
+
+
+def test_a_refusal_of_the_old_token_keeps_the_new_one(tmp_path, runner):
+    relay = RepairedDuringTheWait()
+    loop, clock = make_loop(tmp_path, relay, runner=runner)
+    loop.new_code = lambda: 'NEWC0DE1'
+    loop.save_token = lambda token, path: None
+    loop.tick()
+    loop.tick()
+    assert len(runner.pending) == 1               # the held sync, sent with the old token
+    runner.answer()                               # refused, after the new token arrived
+    assert relay.token == 'fresh'
+    assert loop.config.pairing_code != 'NEWC0DE1'
+
+
 def test_without_a_runner_an_idle_daemon_syncs_every_five_seconds(tmp_path, relay):
     loop, clock = make_loop(tmp_path, relay)
     loop.tick()

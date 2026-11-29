@@ -31,7 +31,7 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`daemon_app.py`, `servi
 and `delivery/tests/test_sliced_file_together.py`, with one test added to
 `test_daemon_cli.py` and the tests of the old 20-second limit moved to 40. The fast suite
 went from 1,485 tests to 1,554 (1,550 after the first review's fixes, and four more after
-the second's).
+the second's), then 1,561 after the third review's fixes and 1,563 after the fourth's.
 
 ## Decisions made
 
@@ -252,6 +252,37 @@ the second's).
     daemon to carry an identity of its process, a change to the contract's sync. To
     overrule: add such an identity to the sync in the contract and have the relay refuse
     the second process.
+32. **From the fourth review (blocking): the guide's figures table said "Stale after 40
+    seconds (phase 5; 20 as built)".** Wrong since decision 10: `STALE_AFTER_SECONDS` is
+    40 and the only limit, for both relays. The row now reads "Stale after more than 40
+    seconds (built, on both relays)". The record's test count was wrong too (1,554 where
+    the suite had 1,561) and is corrected above.
+33. **From the fourth review (minor 1): the order of decision 30 has a test.** Making the
+    code after blanking the token survived every test.
+    `test_a_refused_token_has_its_new_code_before_the_token_is_blanked` records the
+    pairing code at the moment the blank token is saved; under the swapped order it is the
+    old one and the test fails. The code is unchanged.
+34. **From the fourth review (minor 2): a refusal of a token the daemon no longer holds
+    does nothing.** The guard asked only whether the token was blank, so a held sync sent
+    with the old token and refused after the user had paired again would have blanked the
+    new, valid token and made a needless code. `_post_sync` now notes the token before the
+    request and, on `TokenRejected`, does nothing unless the daemon still holds that very
+    token (and holds one at all). A test has the relay take up the new token during the
+    held sync and then refuse it; it failed on the old guard (the token was blanked). The
+    token noted is the one in memory just before the request, not the one the client put on
+    the wire; the two can differ only if a new token arrives between those two lines,
+    which leaves the old, rare outcome. To overrule: go back to the blank check alone.
+35. **From the fourth review (minor 3), declined: `body.pop('hold')` stays a pop.** The
+    reviewer is right that `get` is equivalent today: `bounded_snapshot` keeps only known
+    fields, so `hold` never reaches the stored status either way, and no test can tell them
+    apart. The pop says at the point of reading that `hold` is a request, not a part of the
+    printer's status, and keeps it out of the body `may_hold` is given. To overrule: use
+    `get`; nothing changes.
+36. **From the fourth review (minor 4): `written is made[0]` is gone.** Redundant, as the
+    reviewer says: `_update_paired` returns only after writing a change (a `None` change
+    returns at once, a refused write retries and `change` clears `made`, three refusals
+    raise), so a change left in `made` is the one written. The condition is now `if made:`
+    and the unused `written` is dropped.
 
 ## For the other builders
 
@@ -309,6 +340,8 @@ the second's).
 7. **The tests the details list "through the front server" run against the contract's
    `Relay`** (decision 15); the front server's own checks of a send (the two hours, `410`,
    storing the file afresh) are not tested here.
+8. **The fourth review's fixes (decisions 32 to 36) were merged without a further
+   review.**
 
 ## Not done
 
