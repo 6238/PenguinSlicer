@@ -76,7 +76,9 @@ def test_send_whose_label_does_not_fit_says_send_alone_never_a_cut_name(page, pr
     label = w.page.locator("#btn-do")
     assert label.inner_text() == shown
     assert label.evaluate("(b) => b.scrollWidth <= b.clientWidth"), "nothing cut"
-    assert label.get_attribute("aria-label") == f"Send to {name}"
+    # the whole label is the accessible name only where the button is shortened; a label that fits
+    # is its own name
+    assert label.get_attribute("aria-label") == (f"Send to {name}" if shown == "Send" else None)
     assert w.page.locator("#send-summary .card dd").nth(0).inner_text() == name
     # the menu keeps the whole name
     w.page.click("#btn-do-caret")
@@ -91,6 +93,7 @@ def test_send_says_its_whole_label_again_when_the_panel_is_widened(page, printer
     assert w.page.locator("#btn-do").inner_text() == "Send"
     w.page.set_viewport_size({"width": 680, "height": 900})
     w.until("return document.getElementById('btn-do').textContent === 'Send to Bambu Lab printer';")
+    assert w.page.locator("#btn-do").get_attribute("aria-label") is None
     w.page.set_viewport_size({"width": 320, "height": 900})
     w.until("return document.getElementById('btn-do').textContent === 'Send';")
     # Download chosen from the menu is never shortened

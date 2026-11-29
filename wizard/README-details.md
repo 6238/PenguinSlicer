@@ -2560,16 +2560,22 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   with no `current`, which the contract never sends: Send off, nothing shown). The offline minutes
   count on from the answer as the details' do, and say "at least" with `silent_at_least` true.
 - **The user's own other plate** (*proposed*, settled by the batch printer-fixes-wizard): a
-  `current` with `sender.you` whose `delivery` this page never followed is another plate's, sent
-  from another tab or browser, once the opening's coming back has run (`printing.start()`, after
-  which any print of this page's plate is followed). `sendView`'s option `elsewhere(delivery)`
-  (`printing.elsewhere`, false while a `202` of this page's is awaiting its following) makes it
-  `busy`, with the busy card's titles in the user's own words: "Shop H2S is busy: printing your
-  other plate.", "receiving your other plate." for `sending` and `starting`, "waiting for a
-  person, printing your other plate." for `waiting_for_person`; the description, the figures,
-  the amber line and "Send comes back when the printer is free; nothing queues." as for another
-  user's plate. Before the opening has run, and for every delivery job this page has followed in
-  the current group (also once it has ended, until the status says so), it stays `mine`.
+  `current` with `sender.you` is another plate's, sent from another tab or browser, by
+  `printing.elsewhere(delivery)`, `sendView`'s option `elsewhere`, which makes it `busy`. It is
+  never so for a delivery job this page has followed in the current group (also once it has
+  ended, until the status says so), nor while a `202` of this page's whose `delivery` it could
+  not read awaits `GET /api/printer/mine` (`awaiting`). A delivery job that `live` of
+  `GET /api/printer/mine` named is another plate's when its `slice` is not the sliced plate's
+  (`liveSlices`). Any other is another plate's once `GET /api/printer/mine` has answered in the
+  current group (`opened`): at the opening after the coming back has run (`printing.start()`,
+  which follows any live print of this page's plate), and after a change of the current group
+  when the new group's answer arrives. While it has not answered (before the opening has run,
+  after a refusal, or just after a change of group), the print stays `mine`, since it may be
+  this page's own. The busy card's titles are in the user's own words: "Shop H2S is busy:
+  printing your other plate.", "receiving your other plate." for `sending` and `starting`,
+  "waiting for a person, printing your other plate." for `waiting_for_person`; the description,
+  the figures, the amber line and "Send comes back when the printer is free; nothing queues." as
+  for another user's plate.
 - **The busy card** is the mockup's `.busy-card`: its title "Shop H2S is busy: printing for Alex
   Chen.", "receiving a plate from Alex Chen." for `sending` and `starting`, "waiting for a person,
   printing for Alex Chen." for `waiting_for_person` (the mockup's words), or for a print started at
@@ -2591,7 +2597,8 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   file". Choosing an item changes `action` and the button's words, never acts, and puts the focus
   on the button. When "Send to <name>" does not fit the button (its `scrollWidth` beyond its
   `clientWidth`: "Send to Bambu Lab printer" at 320 px), `send-step.js` writes `T.SEND`, "Send",
-  in its place, with the whole label as the button's `aria-label`, and measures again whenever
+  in its place, with the whole label as the button's `aria-label` (set only while it is
+  shortened; a label that fits is its own accessible name), and measures again whenever
   `#final-action` changes width (a `ResizeObserver`), so a widened panel shows the whole label
   again; the menu's item keeps the whole label, and Download is never shortened (*proposed*). By keyboard, Enter or Space on the caret opens the menu on its first item, the
   arrow keys move round it, Escape closes it with the focus back on the caret; a click elsewhere,
@@ -2869,7 +2876,9 @@ and the card goes on.
 `panel/print-card.js`): a report with `stale` true greys the big figure, the track, the bar and the
 cells (`.print-card.stale`, designed here) and adds the amber line "No news from Shop H2S since
 8:01 pm. The print may still be running; these figures are from then.", the time the report's
-arrival less its `stale_age_s`; the next fresh report clears both. Stop following, a `.linkish`
+arrival less its `stale_age_s`, or, when the card shows figures kept through a restart of the
+front server, the moment those figures are as of, so that "these figures are from then" stays
+true; the next fresh report clears both. Stop following, a `.linkish`
 button where Cancel sending stands, is offered while the report is `running` past the start (not
 in a stage before it, where Cancel sending is) and `stale`. In the printer details it is a kept
 link under the rows (`stopFollowingOf(printer)` in `printer-model.js`: `current.delivery` given,

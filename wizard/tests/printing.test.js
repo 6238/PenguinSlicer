@@ -156,11 +156,16 @@ test('the front server restarted during a print: its first report, with none of 
   const t = await setUp();
   await sent(t);
   await feed(t, report(11, { printer_stage: 'heating_bed', printer_stage_label: 'Heating the bed', percent: 0, layer: 0 }));
+  // (each move of the clock shorter than the stream's silence, so that the stream stays open)
+  await t.clock.advance(40_000);
   await feed(t, report(57));
   assert.equal(card(t).kind, 'printing');
   const before = card(t);
-  // the restart comes a while after the last figures: the expected finish stays as of their arrival
-  await t.clock.advance(15_000);
+  // the figures arrived at 8:00:40 pm with 33 minutes left: expected finish 8:33 pm
+  assert.deepEqual(before.cells.find((x) => x[1] === 'expected finish'), ['8:33 pm', 'expected finish']);
+  // the restart comes after the last figures, across a minute: the expected finish stays as of
+  // their arrival, never moved on by the time between them and the restart
+  await t.clock.advance(30_000);
   // the relay's report rebuilt from its record: `printing`, no printer_stage, no percent
   t.server.restart({ sequence: 50 });
   await t.clock.advance(0);
@@ -174,6 +179,7 @@ test('the front server restarted during a print: its first report, with none of 
   assert.equal(c.pct, '38%', 'the last figures kept');
   assert.equal(c.bar, 0.38);
   assert.deepEqual(c.cells, before.cells, 'layer, time left, expected finish (as of the figures\' arrival) and sent at, as before');
+  assert.deepEqual(c.cells.find((x) => x[1] === 'expected finish'), ['8:33 pm', 'expected finish'], 'never 8:34 pm, the restart\'s moment (8:01:10 pm) plus 33 minutes');
   assert.equal(c.stale, null);
   assert.equal(t.sending.model().button.label, 'Printing…');
   // the daemon's next sync brings the figures, which replace the kept ones
@@ -211,6 +217,49 @@ test('the figures kept through a restart are the last the printer gave: a card t
   assert.equal(c.kind, 'starting');
   assert.equal(c.pct, '');
   assert.deepEqual(c.cells.map((x) => x[1]), ['sent at']);
+});
+
+test('figures kept from a print that had gone quiet are as of its last news: the expected finish after a restart is reckoned from then, never from their arrival', async () => {
+  const t = await setUp();
+  await sent(t);
+  // at 8:00 pm a report gone quiet for 5 minutes: its figures are as of 7:55 pm, 33 minutes left
+  await feed(t, report(57, { stale: true, stale_age_s: 300 }));
+  assert.deepEqual(card(t).cells.find((x) => x[1] === 'expected finish'), ['8:28 pm', 'expected finish']);
+  await t.clock.advance(30_000);
+  t.server.restart({ sequence: 50 });
+  await t.clock.advance(0);
+  const c = card(t);
+  assert.equal(c.pct, '38%');
+  assert.deepEqual(c.cells.find((x) => x[1] === 'expected finish'), ['8:28 pm', 'expected finish'], 'never 8:33 pm, the quiet report\'s arrival plus 33 minutes');
+});
+
+test('the quiet line over kept figures names the moment they are as of: "these figures are from then" stays true', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, report(57));
+  await t.clock.advance(40_000);
+  t.server.restart({ sequence: 50 });
+  await t.clock.advance(0);
+  // at 8:01:20 pm a report gone quiet for 10 s, its last news at 8:01:10 pm: the figures shown are
+  // still the 8:00 pm ones
+  await t.clock.advance(40_000);
+  await feed(t, stage(51, 'printing', { stage_label: 'Printing', stale: true, stale_age_s: 10 }));
+  const c = card(t);
+  assert.equal(c.pct, '38%');
+  assert.equal(c.stale, 'No news from Shop H2S since 8:00 pm. The print may still be running; these figures are from then.');
+  assert.deepEqual(c.cells.find((x) => x[1] === 'expected finish'), ['8:33 pm', 'expected finish']);
+});
+
+test('the wait after a fetch made again is as before any upload: the earlier upload\'s full bar is not kept once a fetch begins', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, stage(6, 'uploading', { stage_label: 'Sending the file to the printer', bytes_sent: 9437184, bytes_total: 9437184 }));
+  await feed(t, stage(7, 'downloading', { stage_label: 'Fetching the file' }));
+  await feed(t, stage(8, 'waiting_for_printer', { stage_label: 'Waiting for the printer to answer' }));
+  const c = card(t);
+  assert.equal(c.pct, '');
+  assert.equal(c.bar, 0);
+  assert.equal(c.stage, 'Waiting for the printer to answer');
 });
 
 test('the kept figures are never another report\'s: a report that carries the printer\'s own figures shows those, and a final report its own', async () => {
@@ -1044,6 +1093,52 @@ test('a print of the user\'s own that this page followed stays the page\'s own a
   assert.equal(t.sending.model().view.kind, 'mine', 'never "your other plate" for this page\'s own print');
 });
 
+test('a send of this page\'s accepted with a 202 it cannot follow at once is never "your other plate", also after the status names its delivery job', async () => {
+  const t = await setUp();
+  await t.printing.start();
+  t.server.script('POST', '/api/printer/deliveries', steps.answer(202, { delivery: null }));
+  // GET /api/printer/mine, asked for the delivery job, has not answered
+  t.server.script('GET', '/api/printer/mine', steps.hold());
+  t.server.setPrinter(yours());
+  await t.sending.send();
+  await t.clock.advance(0);
+  await t.printerStatus.refresh();
+  assert.equal(t.store.get().printerStatus.printer.current.delivery, ID);
+  assert.equal(t.sending.model().sent, null, 'the status has answered since the 202');
+  assert.equal(t.sending.model().view.kind, 'mine', 'never "Shop H2S is busy: printing your other plate." about the plate just sent');
+});
+
+test('a print of this plate is never "your other plate" when GET /api/printer/mine refused at the opening: the page cannot know it was another tab\'s', async () => {
+  const t = await setUp({ printer: 'printer-printing-yours.json' });
+  t.server.script('GET', '/api/printer/mine', steps.report(errorReport('front.group_not_allowed')));
+  await t.printing.start();
+  assert.equal(t.sending.model().view.kind, 'mine');
+});
+
+test('after the group changes and changes back, the user\'s print of this plate that GET /api/printer/mine names is never "your other plate"; another plate\'s is', async () => {
+  const t = await setUp();
+  await t.printing.start();
+  await sent(t);
+  t.server.setPrinter(yours());
+  await t.printerStatus.refresh();
+  t.server.setMine({ live: { ...file('printer-mine.json').live, id: ID, slice: SLICE }, last_print: null });
+  t.store.set({ group: OTHER_GROUP });
+  await t.clock.advance(0);
+  t.store.set({ group: GROUP });
+  await t.clock.advance(0);
+  await t.printerStatus.refresh();
+  assert.equal(t.sending.model().view.kind, 'mine', 'this plate\'s own print, though no longer followed');
+  // the same, when GET /api/printer/mine names another plate's slice job
+  t.server.setMine({ live: { ...file('printer-mine.json').live, id: ID, slice: 'a0a0a0a0' }, last_print: null });
+  t.store.set({ group: OTHER_GROUP });
+  await t.clock.advance(0);
+  t.store.set({ group: GROUP });
+  await t.clock.advance(0);
+  await t.printerStatus.refresh();
+  assert.equal(t.sending.model().view.kind, 'busy');
+  assert.equal(t.sending.model().view.busy.title, 'Shop H2S is busy: printing your other plate.');
+});
+
 // ---- the last print and the pairing
 
 test('Unpair drops the user\'s last print: the note goes, and a new pairing never brings back the note or the details\' "Last print finished" line of a print before it', async () => {
@@ -1087,6 +1182,9 @@ test('the details leave out every line of a print that ended before the page saw
   assert.deepEqual(notes({ ...free, last_print: before }, unpairedAt), ['Nothing is printing.']);
   assert.deepEqual(notes({ ...free, last_print: { ...before, ended: 'stopped_following' } }, unpairedAt), ['Nothing is printing.']);
   assert.deepEqual(notes({ ...free, state: 'failed', last_print: { ...before, ended: 'failed' } }, unpairedAt), [T.FAILED_AT_PRINTER]);
+  // a print that ended at the very moment the page saw the unpairing is the earlier pairing's
+  const atIt = { ...free.last_print, ended_at: '2026-11-28T19:00:00Z' };
+  assert.deepEqual(notes({ ...free, last_print: atIt }, unpairedAt), ['Nothing is printing.']);
   const after = { ...free.last_print, ended_at: '2026-11-28T19:30:00Z' };
   assert.ok(notes({ ...free, last_print: after }, unpairedAt).some((n) => n.startsWith('Last print finished')));
 });

@@ -209,7 +209,8 @@ export function printCard(job, { name, offsetMin } = {}) {
       label: cancelling ? T.CANCELLING : T.CANCEL_SENDING,
     },
     stop: { offered: live && !beforeStart && r.stale === true, disabled: busy },
-    stale: live && r.stale === true ? T.NO_NEWS_FROM(printer, time(lastNews)) : null,
+    // "these figures are from then": the moment the figures shown are as of, kept ones' included
+    stale: live && r.stale === true ? T.NO_NEWS_FROM(printer, time(asOf)) : null,
     waiting,
     failure,
     refusal: job.refusal ? { kind: job.refusal.kind, what: job.refusal.what, todo: job.refusal.todo } : null,
@@ -246,8 +247,12 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   let mineAsked = null;
   let aside = null;        // Stop following refused for a delivery job not followed: {id, what, todo, limited, timer}
   let group = store.get().group;
-  let opened = false;      // the opening's coming back has decided what this page follows
+  let opened = false;      // GET /api/printer/mine has answered in the current group, after the
+                           // opening's coming back decided what this page follows
   const followedHere = new Set(); // the delivery jobs this page has followed, in the current group
+  const liveSlices = new Map();   // delivery job -> its slice job, as `live` of GET /api/printer/mine named them
+  let awaiting = null;     // a 202 of this page's whose delivery job it could not read, until
+                           // GET /api/printer/mine answers it
 
   const tell = () => { for (const listener of [...listeners]) listener(); };
   const printer = () => {
@@ -554,7 +559,11 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   function mine() {
     if (!mineAsked) {
       mineAsked = statusKnown().then((status) => (status.offered === false ? null : api.get(MINE)))
-        .then((answer) => (answer && answer.ok && isObject(answer.body) ? answer.body : null));
+        .then((answer) => {
+          const body = answer && answer.ok && isObject(answer.body) ? answer.body : null;
+          if (body && isDeliveryOf(body.live) && typeof body.live.slice === 'string') liveSlices.set(body.live.id, body.live.slice);
+          return body;
+        });
     }
     return mineAsked;
   }
@@ -599,16 +608,33 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       }
     }
     noteOn = store.get().step;
-    opened = true;
+    // a refusal leaves unknown whether a print of this page's plate goes on unfollowed
+    opened = body !== null;
     tell();
   }
 
+  // After a change of the current group: the new group's GET /api/printer/mine names its live
+  // delivery job's slice job, and only its answer lets a print this page does not follow be said
+  // to be another plate's.
+  function reopen() {
+    const asked = group;
+    mine().then((body) => {
+      if (group !== asked || !body) return;
+      opened = true;
+      tell();
+    });
+  }
+
   // elsewhere(delivery): whether the user's own delivery job `delivery` (the status's
-  // `current.delivery`) is known to be another plate's: once the opening has followed any print of
-  // this page's plate, a delivery job of the user's that this page never followed was sent from
-  // another tab or browser, with another plate.
+  // `current.delivery`) is known to be another plate's. Never one this page follows or followed in
+  // the current group, nor while a 202 of this page's awaits its following; one GET
+  // /api/printer/mine named is another plate's when its slice job is not the plate's; any other is
+  // another plate's once GET /api/printer/mine has answered in the current group (the opening
+  // then followed any print of this page's plate), since it was sent from another tab or browser.
   function elsewhere(delivery) {
-    return opened && typeof delivery === 'string' && delivery !== '' && !followedHere.has(delivery);
+    if (typeof delivery !== 'string' || delivery === '' || followedHere.has(delivery) || awaiting) return false;
+    if (liveSlices.has(delivery)) return liveSlices.get(delivery) !== doneSlice();
+    return opened;
   }
 
   // ---- what changes around it
@@ -617,11 +643,14 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       group = state.group;
       drop();
       followedHere.clear();
+      liveSlices.clear();
+      awaiting = null;
       clearAside();
       latest = null;
       noteEnd();
       openingLive = false;
       mineAsked = null;
+      if (opened) { opened = false; reopen(); }
       tell();
       return;
     }
@@ -657,12 +686,18 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       panel.dropNotice(STILL_HERE_NOTICE);
       panel.dropNotice('print-not-followed');
       if (slicing.hold) slicing.hold(slice);
-      if (followDelivery(delivery, { slice })) return;
-      // a 202 whose delivery job the page cannot read: the live one of this slice job, if any
+      if (followDelivery(delivery, { slice })) { awaiting = null; return; }
+      // a 202 whose delivery job the page cannot read: the live one of this slice job, if any;
+      // until GET /api/printer/mine answers, no print of the user's is said to be another plate's
+      const token = {};
+      awaiting = token;
       mineAsked = null;
       mine().then((body) => {
-        const live = body && body.live;
+        if (awaiting !== token || !body) return;
+        awaiting = null;
+        const live = body.live;
         if (isObject(live) && live.slice === slice) followDelivery(live, { slice });
+        tell();
       });
     },
     live() {

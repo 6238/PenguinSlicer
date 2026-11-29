@@ -160,9 +160,13 @@ export function createSendStep(section, { slicing, result, store, root, sending 
   function setLabel(label, short) {
     whole = short ? { label, short } : null;
     if (button.textContent !== label) button.textContent = label;
-    if (!short) { button.removeAttribute('aria-label'); return; }
-    button.setAttribute('aria-label', label);
-    if (button.clientWidth > 0 && button.scrollWidth > button.clientWidth) button.textContent = short;
+    // the whole label is the accessible name only while the button is shortened
+    button.removeAttribute('aria-label');
+    if (!short) return;
+    if (button.clientWidth > 0 && button.scrollWidth > button.clientWidth) {
+      button.textContent = short;
+      button.setAttribute('aria-label', label);
+    }
   }
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => { if (whole) setLabel(whole.label, whole.short); }).observe(finalAction);

@@ -279,12 +279,17 @@ def test_a_restart_of_the_front_server_keeps_the_cards_last_figures_until_a_repo
     printer_server.feed_delivery(ID, report(57))
     w.until("return document.querySelector('#send-live .pc-pct').textContent === '38%';")
     printing = cells_of(w)
+    assert printing[2].endswith("expected finish")
     # a print waiting for a person when the front server restarts: the relay rebuilds it as
-    # `printing` with none of the printer's word, which the card shows by its head
+    # `printing` with none of the printer's word, which the card shows by its head. The pause's
+    # report comes 30 s later and the restart 40 s after it (each shorter than the stream's
+    # silence), across a minute: the expected finish stays as of the kept figures' arrival
+    w.page.clock.run_for(30_000)
     printer_server.feed_delivery(ID, report(60, stage="waiting_for_person", stage_label="The printer is waiting for someone",
                                           printer_stage="paused_filament_runout", waiting_label="Filament ran out",
                                           at_the_printer="Load new filament."))
     w.until("return document.querySelector('#send-live .pc-state').textContent.startsWith('Waiting for a person');")
+    w.page.clock.run_for(40_000)
     printer_server.restart(50)
     w.until("return document.querySelector('#send-live .pc-state').textContent === 'Printing';")
     assert card(w).locator(".pc-pct").inner_text() == "38%", "the last figures kept"

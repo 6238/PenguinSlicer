@@ -135,8 +135,9 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     const state = store.get();
     return sendView(state.printerStatus, {
       now: clock.now(), group: groupName(state), filament: state.plate.filament, offsetMin,
-      // a send of this page's just accepted is never another plate's, also before it is followed
-      elsewhere: printing && printing.elsewhere ? (delivery) => !sent && printing.elsewhere(delivery) : undefined,
+      // (a send of this page's just accepted is never another plate's, also before it is
+      // followed: printing.js's `elsewhere` holds that rule)
+      elsewhere: printing && printing.elsewhere ? (delivery) => printing.elsewhere(delivery) : undefined,
     });
   };
 
