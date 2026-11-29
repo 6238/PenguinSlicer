@@ -64,7 +64,12 @@ a sliced plate to that printer from PenguinSlicer. A group has one printer.
    ```
 
    The address is required the first time: without it the program says so and pairs nothing.
-   A later pairing on the same computer reuses the address given before. The program listens on the network for five seconds for printers announcing
+   A later pairing on the same computer reuses the address given before. An address that
+   starts with `http://` rather than `https://`, such as that of a PenguinSlicer server
+   started by hand, is refused unless `--dev` is added at the end of the command: such a
+   server is for trying things out, not for everyday use.
+
+   The program listens on the network for five seconds for printers announcing
    themselves, and lists those it hears, each with a number: type the number of yours. If
    it hears none, which is usual on a school's network, it asks you to type the printer's
    address and serial number. It then asks for the access code, connects to the printer and

@@ -310,6 +310,29 @@ test first; all six minor ones were found true and fixed.
     its sentence that the address was not yet settled (minor 6; outside the batch, but on a page
     the walk links and cheap). To overrule: nothing.
 
+### Decisions of the fourth review's fixes
+
+The fourth review of pull request #76 found one blocking problem and three minor ones. All
+four were found true against the code and fixed, test first; none was declined.
+
+36. **A self-test of a pair into another home than status and record** (blocking 1). The third
+    round's rewrite left no self-test where a pair names one home and status or record names
+    another, so leaving pairs out of the homes passed the suite. Chosen: a self-test with a
+    Windows pair into `C:\other\daemon` and status and record into `C:\h2s-session\daemon`,
+    asking that both homes are counted. With the review's mutation (pairs left out of the
+    homes) it fails; restored, it passes. The optional "the pair's home equals the others'" is
+    already what the walk's one-home test asks once the pair is counted. To overrule: nothing.
+37. **A pair given `--config FILE` counts as naming FILE's folder** (minor 1), as the daemon
+    reads it (the home beside the file), split at backslashes for a Windows command; it is no
+    longer the default folder's check. A self-test, failing before the change. To overrule:
+    nothing; the walk has no such pair.
+38. **`pair --home ""` is said, not changed** (minor 2). The daemon reads it as the default
+    folder; the guard test counts it as a session command naming no home, which the walk's
+    check refuses. The safer reading is kept; the docstrings now say so and a self-test pins
+    it. The `is None` to `not` mutation the review found surviving stays equivalent.
+39. **How to pair a printer says an `http://` address needs `--dev`** (minor 3), since the
+    daemon refuses a plain-HTTP address without it, and its long line is wrapped.
+
 The suites after the third review's fixes: printer delivery's fast suite, 1861 passed, twice in
 random order on two workers, and once more after merging `origin/main`, which held nothing new.
 Hand mutations of the guard test: an empty `--backend` read as given (`is None`) fails the new
@@ -331,6 +354,7 @@ id; the real Orca ran once, under the shared lock, for 14 s.
 
 ## Targets missed
 
+- **The fourth review's fixes (decisions 36 to 39) were merged without a further review.**
 - **The walk has never been taken at the H2S.** Of its 32 steps, 9 were tried against the
   simulated printer as written, 12 only in part (PenguinSlicer's side ran, by the step's
   commands or a scenario standing in for what is done at the printer; the answer exists only

@@ -14,6 +14,8 @@ simulated printer when the walk was written (its transcript beside the batch's r
 import argparse
 import contextlib
 import io
+import ntpath
+import posixpath
 import re
 import shlex
 import unittest
@@ -130,21 +132,40 @@ def _option(argv, name):
     return None
 
 
+def _home(how, argv):
+    """The home a command names, as the daemon reads it: `--home` when not empty, else the
+    folder of `--config FILE`, else None. A Windows command's folder is split at
+    backslashes."""
+    home = _option(argv, '--home')
+    if home:
+        return home
+    config = _option(argv, '--config')
+    if config:
+        return (ntpath if how == PY else posixpath).dirname(config)
+    return None
+
+
 def _default_home_pair(argv):
-    """A pair command that names no home: the checklist's check of the default folder."""
-    return bool(argv) and argv[0] == 'pair' and _option(argv, '--home') is None
+    """A pair command that names neither a home nor a configuration file: the checklist's
+    check of the default folder. A pair with `--home ""` is not one: the daemon reads it as
+    the default folder too, but the guard counts it as a session command naming no home,
+    which the walk's check refuses."""
+    return (bool(argv) and argv[0] == 'pair' and _option(argv, '--home') is None
+            and _option(argv, '--config') is None)
 
 
 def homes_by_way(commands):
     """For each way of starting the daemon, the homes its pair, run, status and record
     commands name: one home each is right; None stands for a command that names none, or
-    names an empty one. A pair that names no home is the default folder's check and is
-    counted by default_home_pairs instead; what it writes is never used by a later command,
-    since every run, status and record command is counted here."""
+    names an empty one (`--home ""`, which the daemon reads as the default folder, is
+    counted as None and so refused). A `--config FILE` counts as naming FILE's folder. A pair
+    that names neither is the default folder's check and is counted by default_home_pairs
+    instead; what it writes is never used by a later command, since every run, status and
+    record command is counted here."""
     homes = {}
     for _text, how, argv in commands:
         if argv and argv[0] in HOMED and not _default_home_pair(argv):
-            homes.setdefault(how, set()).add(_option(argv, '--home') or None)
+            homes.setdefault(how, set()).add(_home(how, argv))
     return homes
 
 
@@ -152,7 +173,7 @@ def ways_with_a_homed_pair(commands):
     """The ways of starting the daemon that have a pair command naming a home, so that the
     home their run, status and record commands name is one a pair wrote."""
     return {how for _text, how, argv in commands
-            if argv and argv[0] == 'pair' and _option(argv, '--home')}
+            if argv and argv[0] == 'pair' and _home(how, argv)}
 
 
 def default_home_pairs(commands):
@@ -300,6 +321,46 @@ class TestTheWalksDaemonCommands(unittest.TestCase):
                 '```\n')
         homes = homes_by_way(walk_commands(text))
         self.assertEqual(homes, {PY: {None, 'C:\\h2s-session\\daemon'}, UV: {'/var/tmp/x'}})
+
+    def test_a_pair_into_another_home_than_status_and_record_is_caught(self):
+        """The second review's case: on Windows, pair writes one folder while status and
+        record read another. Both homes are counted, so the way has two."""
+        text = ('```\n'
+                'py -m penguin_delivery_daemon pair --home C:\\other\\daemon '
+                '--backend http://127.0.0.1:8600 --dev\n'
+                'py -m penguin_delivery_daemon status --home C:\\h2s-session\\daemon\n'
+                'py -m penguin_delivery_daemon record --home C:\\h2s-session\\daemon\n'
+                '```\n')
+        homes = homes_by_way(walk_commands(text))
+        self.assertEqual(homes, {PY: {'C:\\other\\daemon', 'C:\\h2s-session\\daemon'}})
+
+    def test_a_pair_given_a_configuration_file_is_counted_in_that_files_folder(self):
+        """The daemon puts the home of `--config FILE` beside FILE, so such a pair is not the
+        default folder's check: it is counted as naming FILE's folder."""
+        text = ('```\n'
+                'py -m penguin_delivery_daemon pair --config C:\\other\\config.toml '
+                '--backend http://127.0.0.1:8600 --dev\n'
+                'uv run --directory delivery python -m penguin_delivery_daemon pair '
+                '--config /var/tmp/x/config.toml --backend http://127.0.0.1:8600 --dev\n'
+                'py -m penguin_delivery_daemon status --home C:\\h2s\n'
+                '```\n')
+        commands = walk_commands(text)
+        self.assertEqual(default_home_pairs(commands), [])
+        self.assertEqual(homes_by_way(commands),
+                         {PY: {'C:\\other', 'C:\\h2s'}, UV: {'/var/tmp/x'}})
+        self.assertEqual(ways_with_a_homed_pair(commands), {PY, UV})
+
+    def test_a_pair_with_an_empty_home_is_counted_as_naming_none(self):
+        """The daemon reads `--home ""` as the default folder; the guard counts it as a
+        session command naming no home, which the walk's check refuses."""
+        text = ('```\n'
+                'py -m penguin_delivery_daemon pair --home "" '
+                '--backend http://127.0.0.1:8600 --dev\n'
+                'py -m penguin_delivery_daemon status --home C:\\h2s\n'
+                '```\n')
+        commands = walk_commands(text)
+        self.assertEqual(default_home_pairs(commands), [])
+        self.assertEqual(homes_by_way(commands), {PY: {None, 'C:\\h2s'}})
 
     def test_a_pair_command_without_the_front_server_is_caught(self):
         text = '`py -m penguin_delivery_daemon pair --home C:\\h2s --dev`\n'
