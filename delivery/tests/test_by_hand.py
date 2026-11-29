@@ -10,23 +10,61 @@ import pytest
 from penguin_delivery_daemon import __main__ as cli
 from penguin_delivery_daemon import config as cfg
 
-import relay_fakes
+from service_fakes import AGENT, Clock
 from together import relay_server
 
 
-def test_the_relay_on_its_own_pairs_signs_in_and_names_the_sample(tmp_path):
+def test_the_relay_on_its_own_pairs_over_plain_http_and_names_the_sample(tmp_path):
+    """The contract's Relay behind the stand-in caller, in development mode: a daemon's
+    offer over plain HTTP, the code typed through the page's request, the token collected;
+    the relay's lines on the terminal, and no pairing code among them."""
     out = io.StringIO()
     sample = tmp_path / 'part.gcode.3mf'
     sample.write_bytes(b'3mf')
-    app, _log = relay_server.build('7K3M-Q9XW', str(sample), out=out,
-                                   clock=relay_fakes.FakeClock())
-    client = app.test_client()
-    status = client.get('/printer/status').get_json()
-    assert status['paired'] is True and status['code'] == '7K3M-Q9XW'
-    # Development mode: plain HTTP pairing, and the seeded code is presented already.
-    token = client.post('/printer/daemon/pair', json={'code': '7K3MQ9XW'}).get_json()
-    assert token.get('token')
-    assert 'request=pair' in out.getvalue() and '7K3MQ9XW' not in out.getvalue()
+    caller = relay_server.build(str(tmp_path / 'state'), str(sample), out=out, clock=Clock())
+    caller.relay._started_at = caller.clock.now()
+    client = caller.relay.daemon_app.test_client()
+    offer = {'code': '7K3MQ9XW', 'daemon': 'd0123456789abcdef', 'printer_name': 'Sim'}
+    assert client.post('/printer/daemon/pair', json=offer, headers=AGENT).status_code == 404
+    page = __import__('werkzeug.test', fromlist=['Client']).Client(caller.app)
+    assert page.post('/api/printer/pairing', json={'code': '7K3M-Q9XW'}).status_code == 201
+    answer = client.post('/printer/daemon/pair', json=offer, headers=AGENT)
+    assert answer.status_code == 200 and answer.get_json()['token']
+    idle = {'state': 'idle', 'file': '', 'printer': {'model': 'H2S', 'name': 'Sim'}}
+    headers = dict(AGENT, Authorization=f"Bearer {answer.get_json()['token']}")
+    assert client.post('/printer/daemon/sync', json=idle, headers=headers).status_code == 200
+    sent = page.post('/api/printer/deliveries', json={'slice': 'sample'})
+    assert sent.status_code == 202
+    lines = out.getvalue()
+    assert 'relay daemon_request route=pair status=404' in lines
+    assert 'relay token_collected' in lines
+    assert '7K3MQ9XW' not in lines and '7K3M-Q9XW' not in lines
+
+
+def test_the_relay_on_its_own_listens_until_stopped_and_removes_its_scratch_state(
+        tmp_path, monkeypatch):
+    """`main`: a scratch folder for the records, removed at the stop; the address said."""
+    made = []
+
+    class Server:
+        server_port = 43210
+
+        def serve_forever(self):
+            raise KeyboardInterrupt
+
+        def server_close(self):
+            made.append('closed')
+
+    monkeypatch.setattr(relay_server, 'make_server', lambda *a, **k: Server())
+    monkeypatch.setattr(relay_server, 'RealClock', lambda _now: Clock())
+    monkeypatch.setattr(relay_server.tempfile, 'mkdtemp',
+                        lambda prefix: str(tmp_path / 'scratch'))
+    monkeypatch.setattr(relay_server.StandInCaller, 'start', lambda self: self)
+    out = io.StringIO()
+    assert relay_server.main(['--port', '0'], out=out) == 0
+    assert 'relay listening at http://127.0.0.1:43210' in out.getvalue()
+    assert out.getvalue().rstrip().endswith('stopped')
+    assert made == ['closed'] and not (tmp_path / 'scratch').exists()
 
 
 @pytest.mark.parametrize('text,expected', [(None, (0, 0)), ('', (0, 0)),
