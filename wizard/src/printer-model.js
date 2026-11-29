@@ -13,9 +13,11 @@ export const PRINTER_STATES = new Set([
   'waiting_for_person', 'unreachable', 'not_understood', 'failed', 'free',
 ]);
 
-// Where "How to pair a printer" and "How to update it" lead until phase 5 writes its page on how
-// to pair a printer: printer delivery's guide on pairing (proposed; wizard/README-details.md).
-export const PAIRING_GUIDE = 'https://github.com/6238/PenguinSlicer/blob/main/delivery/README.md#pairing-in-phase-5';
+// Where "How to pair a printer" and "How to update it" lead: the page on how to pair a printer,
+// docs/guides/how-to-pair-a-printer.md, which nothing serves, read on GitHub; the second at its
+// section on a program that is out of date (wizard/README-details.md).
+export const PAIRING_GUIDE = 'https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md';
+export const UPDATE_GUIDE = `${PAIRING_GUIDE}#when-the-program-is-out-of-date`;
 
 // Whether a body of GET /api/printer holds a printer the page can show: a state of the contract,
 // and every field the icon and the details read of the type the contract gives it (null or left
@@ -142,7 +144,7 @@ export function detailsOf(printer, { now, answeredAt = now, offsetMin } = {}) {
     const whose = T.WHOSE(last.sender.name, last.sender.you);
     rows.push({ note: last.ended === 'given_up' ? T.GAVE_UP(whose) : T.STOPPED_FOLLOWING(whose, time(Date.parse(last.ended_at))) });
   }
-  if (daemon && daemon.outdated) rows.push({ note: T.OUTDATED(name), link: { text: T.HOW_TO_UPDATE, href: PAIRING_GUIDE } });
+  if (daemon && daemon.outdated) rows.push({ note: T.OUTDATED(name), link: { text: T.HOW_TO_UPDATE, href: UPDATE_GUIDE } });
   return { title: name, rows };
 }
 

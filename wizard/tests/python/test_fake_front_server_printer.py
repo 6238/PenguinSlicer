@@ -102,8 +102,23 @@ def test_on_demand_a_code_with_an_example_file_is_that_file(server, entry, kind)
     status, headers, got = ask(server, *OF_KIND[kind])
     assert status == PRINTER_CODES["codes"][entry["code"]]["status"]
     assert got == example(entry["file"])
+    # the file is one of this code: the table cannot lend a code another code's answer
+    assert got["code"] == entry["code"]
     assert headers.get("Retry-After") == (None if entry.get("retry_after") is None else str(entry["retry_after"]))
     assert server.refusals == []
+
+
+@pytest.mark.parametrize("kind", ["send", "pair", "cancel"])
+@pytest.mark.parametrize("wait, remedy", [(1, "Wait 1 second, then try again."),
+                                          (7, "Wait 7 seconds, then try again."),
+                                          (45, "Wait a minute, then try again.")])
+def test_a_rate_limited_refusal_names_the_wait_its_header_gives(server, kind, wait, remedy):
+    # a test's own Retry-After never leaves a file's sentence naming another wait
+    server.refuse(kind, "delivery.rate_limited", retry_after=wait)
+    status, headers, got = ask(server, *OF_KIND[kind])
+    assert status == 429
+    assert headers.get("Retry-After") == str(wait)
+    assert got["remedy"] == remedy
 
 
 @pytest.mark.parametrize("code", sorted(PRINTER_CODES["codes"]))

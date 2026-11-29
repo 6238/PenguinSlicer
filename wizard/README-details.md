@@ -2584,7 +2584,8 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   whenever the plate is sliced. The panel turns `#btn-do` on with the sliced plate at each change of
   the store; the step puts its own state back after it.
 - **Send** (`sending.send()`) is `POST /api/printer/deliveries` with `{"slice"}`, with
-  `onAttempt` counting its attempts. `202`: `sent` is kept, the button says "Sending…", the
+  `onAttempt` counting its attempts. While it waits for its answer (`busy`) the button keeps its
+  words, off, and the plate-clear line stays. `202`: `sent` is kept, the button says "Sending…", the
   plate-clear line goes (Send has been pressed, so its check is past) and a press of Send sends
   nothing, until the status's next answer, after which the line and Send come back only if the
   view is `ready` again; the status is asked at once (`printerStatus.refresh()`), after whose answer the view decides; a
@@ -2617,8 +2618,10 @@ stands beside the busy card and the one that goes once the printer can take a pl
 after a lost answer both ways, the slice unknown and expired, a fault of the page, the rate
 limit's wait on the fake clock, a late `202`) and `tests_browser/test_send_printer.py` in Chromium
 (the card's printer row, the plate-clear line, the split button, the menu by pointer and by
-keyboard, Send's request and the button following the user's plate, the plate-clear line gone
-while "Sending…" shows and back once the status shows the printer free, the busy cards, the three amber
+keyboard, Send's request and the button following the user's plate, the plate-clear line kept
+while the send waits for its answer, gone while "Sending…" shows (also after a `202` whose delivery
+job the page cannot read, so that no print card follows it) and back once the status shows the
+printer free, the busy cards, the three amber
 messages each downloading, the line, no printer paired naming none, a refusal above the busy card,
 expired in place of Send, the rate limit's wait, and no sideways scroll at 320, 480, 520 and 680
 px). `make -C wizard look-pairing-send` writes the step beside the mockup's in its five printer
@@ -2896,7 +2899,10 @@ stream and gives each delivery job's report the lower `sequence` the test names,
 figures left out. `wizard/tests/fakes/printer-cases.json` lists the cases, request by request, that
 both `wizard/tests/printer-fakes.test.js` and `wizard/tests/python/test_fake_front_server_printer.py`
 play against their fake, so that the two answer alike; the Node test also reads the contract's two
-tables of codes and checks the shared table's statuses and `retryable` against them.
+tables of codes and checks the shared table's statuses and `retryable` against them, and reads the
+examples' README so that every error report it gives as an answer of a printer request is the
+fakes' answer to that request, with its `Retry-After`. Every refusal of a send the fakes' model
+gives, and its refusals of a cancel and a stop-following, are each answered with the example file.
 
 **As built, the printer's status.** `createPrinterStatus` in `wizard/src/printer.js` asks
 `GET /api/printer` once the page has opened (`main.js`), `PRINTER_POLL_S` after each answer, and at
@@ -3005,8 +3011,11 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   "The last print ended on a fault at the printer.", naming nobody.
 - **The line of a print no longer followed** stands while `current` is `null`, "until the next
   print".
-- **"How to pair a printer" and "How to update it"** lead, until phase 5 writes its page on pairing,
-  to printer delivery's guide on GitHub, "Pairing in phase 5" (`PAIRING_GUIDE`), in a new tab.
+- **"How to pair a printer" and "How to update it"** lead to
+  [the page on how to pair a printer](../docs/guides/how-to-pair-a-printer.md) on GitHub
+  (`PAIRING_GUIDE`), the second at its section "When the program is out of date" (`UPDATE_GUIDE`),
+  in a new tab: no document says where the page belongs, so it lives under `docs/guides/` and
+  nothing serves it (`tests/printer-status.test.js` holds both links and the page's two headings).
 - **Hover and click** follow the mockup's script: a touch pointer never opens the details by
   resting; a click on details the pointer opened pins them; the details are redrawn only when
   `printerStatus` or advanced mode changes; opening them closes the change details
@@ -3043,8 +3052,9 @@ Someone starts the PenguinSlicer program on the computer beside the printer, whi
 code of eight letters and digits ("B6MQ-DN77"); any signed-in user of the group types it into
 PenguinSlicer, from any computer. The code is good for fifteen minutes and one use. The **pairing
 form** is in the printer details only: one field, "Pairing code", taking capitals or small letters
-with or without the hyphen; a **Pair** button; a link, "How to pair a printer", to a documentation
-page written in phase 5 (fake 22). Pair sends `POST /api/printer/pairing` with `{"code": …}`.
+with or without the hyphen; a **Pair** button; a link, "How to pair a printer", to
+[the page of that name](../docs/guides/how-to-pair-a-printer.md) on GitHub (`PAIRING_GUIDE`), which
+nothing serves (fake 22). Pair sends `POST /api/printer/pairing` with `{"code": …}`.
 
 | Answer | What the user sees |
 |---|---|
@@ -4205,7 +4215,10 @@ the order and the shapes the fakes give them, that `GET /api/printer` shows the 
 `sliced_file_kept` arrives on every final report, and that a stream refused as unknown and
 `GET /api/printer/mine` agree. What the real printer reports while it heats, waits for a person and
 fails, and so the words under the card's track and the sentences of a failure, waits for the real
-printer: the example files' sentences are examples. The page "How to pair a printer" is not written.
+printer: the example files' sentences are examples. The page "How to pair a printer"
+([docs/guides/how-to-pair-a-printer.md](../docs/guides/how-to-pair-a-printer.md)) is written from the
+guides as built and untried at a real printer; what the printer's required mode costs a group waits
+for the session at the H2S.
 
 ## Where this guide departs from the mockup's decisions
 

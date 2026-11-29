@@ -1,0 +1,7 @@
+{
+  "code": "delivery.already_finished",
+  "message": "This print has already ended, so there is nothing to cancel or stop following.",
+  "remedy": "Look at the print's last report to see how it ended.",
+  "retryable": false,
+  "detail": "delivery job j19a3f6b0 ended done at 2026-11-28T15:58:00Z"
+}

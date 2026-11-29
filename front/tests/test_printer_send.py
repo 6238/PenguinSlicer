@@ -120,6 +120,28 @@ def test_the_relays_refusal_of_a_send_is_passed_unchanged(client, relay, bucket)
         (409, example("printer-send-refused-busy.json"))
 
 
+SEND_ANSWERS = sorted(file for call, file in relay_fake.example_answers() if call == "send")
+
+
+def test_every_answer_of_the_contracts_send_table_has_its_example():
+    assert {"printer-send-accepted.json", "printer-send-not-paired.json",
+            "printer-send-daemon-never-reported.json", "printer-send-daemon-silent.json",
+            "printer-send-no-printer-status.json", "printer-send-printer-unreachable.json",
+            "printer-send-state-unrecognised.json", "printer-send-refused-busy.json",
+            "printer-send-refused-paused.json", "printer-send-job-in-flight.json",
+            "printer-change-rate-limited.json", "printer-rate-limited.json"} == set(SEND_ANSWERS)
+
+
+@pytest.mark.parametrize("file", SEND_ANSWERS)
+def test_each_answer_of_the_relays_send_is_passed_unchanged(client, relay, bucket, file):
+    with_fields(bucket, sha256="ab" * 32, description="d")
+    relay.answer("send", file)
+    status, headers = relay_fake.example_answers()[("send", file)]
+    answer = send(client)
+    assert (answer.status_code, answer.get_json()) == (status, example(file))
+    assert answer.headers.get("Retry-After") == headers.get("Retry-After")
+
+
 def test_store_unavailable_from_send_is_front_state_bucket_unreachable(client, relay, bucket):
     with_fields(bucket, sha256="ab" * 32, description="d")
     relay.fail("send", relay_fake.StoreUnavailable("by the test"))
@@ -168,6 +190,37 @@ def test_another_users_slice_job_still_followed_with_no_record_is_unknown_like_a
     assert (status, body["code"]) == (404, "front.slice_unknown")
     never = refused(client, relay, "s-never")[1]
     assert body == dict(never, detail=never["detail"].replace("s-never", "j-theirs"))
+
+
+def but_detail(report):
+    return {k: v for k, v in report.items() if k != "detail"}
+
+
+def test_a_slice_not_known_is_the_examples_answer_its_detail_of_the_same_form(client, relay):
+    status, body = refused(client, relay, "s-never")
+    expected = example("printer-send-slice-unknown.json")
+    assert (status, but_detail(body)) == (404, but_detail(expected))
+    assert body["detail"] == f"no sliced file of slice 's-never' for this user in group {GROUP}"
+    assert expected["detail"] == ("no sliced file of slice '5e2b8c19' for this user in group "
+                                  "61a9c0d2e4b7f80012345678")
+
+
+def test_an_unfinished_slice_is_the_examples_answer_its_detail_of_the_same_form(
+        client, relay, bucket, clock, standin):
+    standin.add_job("j-running", USER, "plate", "sub", queued("j-running"))
+    sliced.note_submitted(bucket, USER, "j-running", GROUP, clock.now())
+    status, body = refused(client, relay, "j-running")
+    expected = example("printer-send-not-ready.json")
+    assert (status, but_detail(body)) == (409, but_detail(expected))
+    assert body["detail"] == "slice j-running: not finished, no sliced file stored"
+    assert expected["detail"] == "slice 5e2b8c19: not finished, no sliced file stored"
+
+
+def test_a_send_without_a_slice_is_the_examples_bad_request(client, relay):
+    answer = open_(client, "POST", "/api/printer/deliveries", data=json.dumps({"plate": "x"}))
+    assert (answer.status_code, answer.get_json()) == \
+        (400, example("printer-send-bad-request.json"))
+    assert calls(relay, "send") == []
 
 
 @pytest.mark.parametrize("job", ["../x", "a" * 65, "", "a b"])

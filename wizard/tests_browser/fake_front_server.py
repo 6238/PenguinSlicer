@@ -10,7 +10,8 @@ answer is `(status, body)` or `(status, body, headers)`, the body a dict sent as
 as they are (a sliced file; the default answer of `GET /api/slices/<slice>/file` is a real one), or a
 progress stream, `stream(text, ...)`: server-sent events written at once, then the stream closed,
 or with `hold=True` left open until the test calls `release()` or the server stops (the default
-answer of `GET /api/slices/<slice>/events` is the contract's example of a stream, closed). The
+answer of `GET /api/slices/<slice>/events` is the contract's example of a stream, closed); or
+`held(status, body)`, an answer that waits until `release()`. The
 requests are recorded with their headers and their bodies. `files` maps a path to bytes that a
 test's own code fetches (a part's STL file, which in use comes from the user's disk).
 
@@ -54,6 +55,20 @@ class stream:
     def __init__(self, *chunks, hold=False):
         self.chunks = chunks
         self.hold = hold
+        self.released = threading.Event()
+
+    def release(self):
+        self.released.set()
+
+
+class held:
+    """An answer `(status, body)` that waits, unanswered, until `release()` or the server's stop:
+    `arrived` is set when the request reaches the fake, so that a test sees the page while its
+    request is on its way."""
+
+    def __init__(self, status, body, headers=None):
+        self.answer = (status, body, headers or {})
+        self.arrived = threading.Event()
         self.released = threading.Event()
 
     def release(self):
@@ -216,6 +231,14 @@ class FakeFrontServer:
                 if isinstance(scripted, stream):
                     self.stream(scripted)
                     return
+                if isinstance(scripted, held):
+                    with server.lock:
+                        server.held.append(scripted)
+                        if server.stopping.is_set():
+                            scripted.release()
+                    scripted.arrived.set()
+                    scripted.released.wait()
+                    scripted = scripted.answer
                 answer = scripted if scripted is not None else default_answer(method, self.path, body)
                 status, content, *rest = answer
                 if isinstance(content, bytes):

@@ -1,0 +1,8 @@
+{
+  "code": "delivery.not_started",
+  "message": "This print has not been started on the printer yet, so there is nothing to stop following.",
+  "remedy": "Cancel the print instead if it should not go ahead.",
+  "action": "cancel",
+  "retryable": false,
+  "detail": "delivery job j7d03a9e5 is at uploading; the start was not yet allowed"
+}

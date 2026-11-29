@@ -2648,7 +2648,12 @@ First against a stand-in relay that meets [the relay and its caller](../contract
 fakes for the daemons and a fake clock. Built so far, against the stand-in:
 `tests/test_relay_fake.py` (the stand-in held to the contract's import, its tables'
 calls and arguments, and its answers to the example files the examples' README gives each
-call's request, with the statuses the contract lists for it), `tests/test_relay_store.py`,
+call's request, with the statuses the contract lists for it, an example of each status of
+each call), `tests/test_printer_examples.py` (every answer the page's contract lists for a
+printer request, each status with its code in the request's table or prose, and the `503`
+and `404` of the relay's two exceptions, has an example file named in the examples' README
+beside that request, a complete error report or answer, `Retry-After` beside each
+`delivery.rate_limited`), `tests/test_relay_store.py`,
 `tests/test_relay_start.py` (the two settings, the relay made, started before serving and
 stopped first, a start that fails and is never stopped), `tests/test_relay_log.py` (the
 relay's `log`: the contract's two example lines field for field, in standard output and the

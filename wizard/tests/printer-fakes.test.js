@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { EXAMPLES, FakeFrontServer, PRINTER_CODES, VERSION, events, example, steps } from './fakes/front_server.js';
+import { printerKind } from './fakes/printer.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CASES = JSON.parse(readFileSync(join(HERE, 'fakes', 'printer-cases.json'), 'utf8')).cases;
@@ -79,12 +80,28 @@ for (const entry of PRINTER_CODES.examples) {
       const got = await ask(server, OF_KIND[kind]);
       assert.equal(got.status, PRINTER_CODES.codes[entry.code].status);
       assert.deepEqual(got.body, printerExample(entry.file));
+      assert.equal(got.body.code, entry.code, `${entry.file} is an answer of ${entry.code}`);
       assert.equal(got.header('Retry-After'), entry.retry_after === undefined ? null : String(entry.retry_after));
       // once: the next request of the kind meets the model again
       assert.equal(server.printer.refusals.length, 0);
     });
   }
 }
+
+test('a rate-limited refusal names the wait its Retry-After gives, whatever wait the test asks for', async () => {
+  const cases = [[1, 'Wait 1 second, then try again.'], [7, 'Wait 7 seconds, then try again.'],
+    [45, 'Wait a minute, then try again.']];
+  for (const kind of ['send', 'pair', 'cancel']) {
+    for (const [wait, remedy] of cases) {
+      const server = setUp();
+      server.refuse(kind, 'delivery.rate_limited', { retryAfter: wait });
+      const got = await ask(server, OF_KIND[kind]);
+      assert.equal(got.status, 429);
+      assert.equal(got.header('Retry-After'), String(wait));
+      assert.equal(got.body.remedy, remedy, `${kind} with Retry-After ${wait}`);
+    }
+  }
+});
 
 test('on demand, every code of the table is refused with its status and retryable, as an error report', async () => {
   for (const [code, { status, retryable, action }] of Object.entries(PRINTER_CODES.codes)) {
@@ -134,6 +151,55 @@ test('the fakes\' table of codes has the contract\'s status and retryable for ev
     assert.ok(code in PRINTER_CODES.codes, `${code} is in the fakes' table`);
     assert.equal(PRINTER_CODES.codes[code].status, status, code);
     if (retryable !== undefined) assert.equal(PRINTER_CODES.codes[code].retryable, retryable, code);
+  }
+});
+
+// The examples' README: each phase 5 error report it gives as an answer, with the kinds of the
+// requests it names (`POST …/cancel` read by its path's end).
+function readmeRefusals() {
+  const text = readFileSync(join(EXAMPLES, 'wizard-front', 'README.md'), 'utf8');
+  const kindOf = (method, path) => {
+    const full = path.startsWith('…') ? `/api/printer/deliveries/j5b20e7c4${path.slice(1)}` : path.replace('<delivery>', 'j5b20e7c4');
+    return printerKind(method, full);
+  };
+  const found = [];
+  for (const line of text.split('\n')) {
+    const row = /^\| \[([\w.-]+)\]\([^)]+\) \| The `(\d{3})` answer to (.+) \| 5 \|$/.exec(line);
+    if (!row) continue;
+    const body = printerExample(row[1]);
+    if (typeof body.code !== 'string') continue;
+    const kinds = [...row[3].matchAll(/`([A-Z]+) ([^`]+)`/g)].map((m) => kindOf(m[1], m[2])).filter(Boolean);
+    const retry = /`Retry-After: (\d+)`/.exec(row[3]);
+    found.push({ file: row[1], status: Number(row[2]), code: body.code, kinds, retryAfter: retry ? Number(retry[1]) : undefined });
+  }
+  return found;
+}
+
+test('every error report the examples give as an answer is in the fakes\' table, for each request it answers, with its status and Retry-After', () => {
+  const refusals = readmeRefusals();
+  assert.ok(refusals.length >= 30, 'the README was read');
+  for (const { file, status, code, kinds, retryAfter } of refusals) {
+    assert.ok(kinds.length > 0, `${file} names a printer request`);
+    assert.equal(PRINTER_CODES.codes[code]?.status, status, `${file}: ${code}`);
+    // Each file is the fakes' answer to at least one of its requests; where two files answer one
+    // request with one code (a send's own limit, and a repeat's counted with the status
+    // requests), the fakes give one of them, and it is one the README gives.
+    const own = PRINTER_CODES.examples.filter((e) => e.file === file);
+    assert.ok(own.length > 0, `${file} is an answer of the fakes`);
+    for (const entry of own) assert.equal(entry.retry_after, retryAfter, `${file}'s Retry-After`);
+    for (const kind of kinds) {
+      const entry = PRINTER_CODES.examples.find((e) => e.code === code && e.kinds.includes(kind));
+      assert.ok(entry, `${code} to ${kind} has an example in the fakes`);
+      assert.ok(refusals.some((r) => r.file === entry.file && r.kinds.includes(kind)), `${entry.file} answers ${kind}`);
+    }
+  }
+  // and no entry of the table names a file the README does not give for that request, or a file
+  // of another code
+  for (const entry of PRINTER_CODES.examples) {
+    assert.equal(printerExample(entry.file).code, entry.code, `${entry.file} is an answer of ${entry.code}`);
+    const row = refusals.find((r) => r.file === entry.file);
+    assert.ok(row, `${entry.file} is in the README`);
+    for (const kind of entry.kinds) assert.ok(row.kinds.includes(kind), `${entry.file} answers ${kind}`);
   }
 });
 

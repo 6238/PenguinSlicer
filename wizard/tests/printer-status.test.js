@@ -7,6 +7,9 @@
 // the opening on rest and the pinning by a click are in tests_browser/test_printer_icon.py.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { createApi } from '../src/api.js';
 import { PRINTER_POLL_S, DETAILS_OPEN_MS, DETAILS_CLOSE_MS, LAST_PRINT_NOTE_H } from '../src/page-constants.js';
@@ -297,6 +300,19 @@ test('no printer paired: the note and the link to how to pair a printer', () => 
   assert.equal(d.title, 'No printer');
   assert.deepEqual(text(d), ['PenguinSlicer needs to be paired with a printer.']);
   assert.equal(d.rows[0].link.text, 'How to pair a printer');
+  assert.equal(d.rows[0].link.href, `${PAGE_ON_GITHUB}`);
+});
+
+// The page "How to pair a printer" (docs/guides/how-to-pair-a-printer.md), read on GitHub since
+// nothing serves it, with its section on a program that is out of date.
+const PAGE_ON_GITHUB = 'https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md';
+
+test('the two links lead to the page on how to pair a printer, which exists with the section the second names', () => {
+  const page = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'guides', 'how-to-pair-a-printer.md'), 'utf8');
+  assert.match(page, /^# How to pair a printer$/m);
+  assert.match(page, /^## When the program is out of date$/m);
+  const old = details({ ...printerOf('printer-free.json'), daemon: { version: '1.0.3', outdated: true } });
+  assert.equal(old.rows.at(-1).link.href, `${PAGE_ON_GITHUB}#when-the-program-is-out-of-date`);
 });
 
 test('free after another user\'s print that finished: nothing printing, and the last print with its sender', () => {

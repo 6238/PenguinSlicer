@@ -11,8 +11,8 @@ import pytest
 
 import relay_fake
 from front_helpers import shut
-from printer_helpers import (ASKER, EXAMPLES, bucket, calls, client, log, open_,  # noqa: F401
-                             printer_app, relay)
+from printer_helpers import (ASKER, EXAMPLES, bucket, calls, client, example,  # noqa: F401
+                             log, open_, printer_app, relay)
 from sliced_helpers import running
 from test_streams import Reader, Recording
 
@@ -203,6 +203,8 @@ def test_a_fifth_stream_across_slice_and_delivery_jobs_is_refused_before_it_star
     assert (answer.status_code, body["code"], answer.headers["Content-Type"]) == \
         (429, "front.too_many_streams", "application/json")
     assert body["detail"] == "4 progress streams held, the most one user may hold"
+    assert body == example("printer-delivery-too-many-streams.json")
+    assert "Retry-After" not in answer.headers
     # The refused stream's subscription is closed, and nothing more is counted.
     assert [s.closed for s in subscriptions(relay) if s.delivery_id == "j3ccccccc"] == [True]
     # A slice job already followed is let in at the limit, its oldest stream replaced.

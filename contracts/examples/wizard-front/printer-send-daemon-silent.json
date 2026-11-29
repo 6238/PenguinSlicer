@@ -1,0 +1,7 @@
+{
+  "code": "delivery.daemon_silent",
+  "message": "The computer beside the printer was last heard from 7 minutes ago.",
+  "remedy": "Check that the computer beside the printer is switched on and online, then send the print again.",
+  "retryable": true,
+  "detail": "daemon d3f8a61c09b27e45 last synced at 2026-11-28T18:05:12Z, 452 s ago"
+}
