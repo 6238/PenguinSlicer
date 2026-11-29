@@ -52,6 +52,7 @@ from penguin_delivery_daemon import config as config_module
 from penguin_delivery_daemon import pairing
 from penguin_delivery_daemon import printer as printer_module
 from penguin_delivery_daemon import start_record
+from penguin_delivery_daemon import telemetry as telemetry_module
 from penguin_delivery_daemon.relay_client import (
     Cancelled, ChallengeDetected, DownloadCorrupt, Outdated, RateLimited, RelayError,
     RelayUnreachable, TokenRejected, Unpaired,
@@ -302,8 +303,23 @@ class RunLoop:
                  log=print, executor=None, download_dir=None,
                  save_token=config_module.save_token, rand=random.random, instance=None,
                  start_record_path=None, stopping=None, pairing_code_path=None,
-                 new_code=pairing.generate_pairing_code, held_executor=None):
+                 new_code=pairing.generate_pairing_code, held_executor=None, telemetry=None):
         self.config = config
+        #: Daemon telemetry (telemetry.py): the reports this loop notes and sends between
+        #: its syncs. None notes nothing, which only a test may choose.
+        self.telemetry = telemetry
+        self.relay_watch = None
+        self.loop_watch = None
+        if telemetry is not None:
+            self.relay_watch = telemetry_module.RelayWatch(telemetry, clock)
+            telemetry.watch = self.relay_watch
+            self.loop_watch = telemetry_module.LoopWatch(telemetry, clock, telemetry.wall)
+        #: Delivery jobs whose end was reported, and the moments of the job in flight that
+        #: its reports measure from (the start gate's yes, the start command).
+        self._ended_reported = set()
+        self._gate_yes_at = None
+        self._start_sent_at = None
+        self._first_status_seen = False
         #: Runs a held sync (`submit(fn)`): `HeldThread` in `run`. None, which the tests
         #: choose unless they test the held sync, keeps an idle daemon on the rhythm as
         #: built (a sync every SYNC_INTERVAL), with every request on the loop's thread.
@@ -441,13 +457,16 @@ class RunLoop:
     def _jittered(self, seconds):
         return seconds * (1.0 - JITTER * max(0.0, min(1.0, self.rand())))
 
-    def _fail(self, kind, message):
-        """Log, name the failure, and back off, doubling to a cap, with jitter."""
+    def _fail(self, kind, message, *, error=None):
+        """Log, name the failure, and back off, doubling to a cap, with jitter. `error`, a
+        failed request to the relay, counts toward the relay being out of reach."""
         self.last_error_kind = kind
         wait = self._jittered(self.backoff)
         self.log(f"{kind}: {message}; retrying in {wait:.0f}s")
         self.backoff_until = self.clock() + wait
         self.backoff = min(self.backoff * 2, BACKOFF_CAP)
+        if error is not None and self.relay_watch is not None:
+            self.relay_watch.failed(error)
 
     def _succeeded(self):
         if self.last_error_kind is not None:
@@ -455,6 +474,30 @@ class RunLoop:
         self.backoff = BACKOFF_START
         self.backoff_until = None
         self.last_error_kind = None
+        if self.relay_watch is not None:
+            self.relay_watch.answered()
+
+    # -- daemon telemetry (telemetry.py) ---------------------------------------------------
+
+    def _note(self, event, **fields):
+        if self.telemetry is not None:
+            self.telemetry.note(event, **fields)
+
+    def _note_error(self, doing, error, delivery=None):
+        if self.telemetry is not None:
+            self.telemetry.note_error(doing, error, delivery=delivery)
+
+    #: What the daemon is doing in each stage of a delivery job, for an error's `doing`.
+    _DOING = {'downloading': 'fetching', 'uploading': 'uploading',
+              'starting': 'starting_print', 'start_not_shown': 'watching_print'}
+
+    def _doing(self, job_id=None):
+        with self._lock:
+            progress = self.job_progress if self.job_progress and (
+                job_id is None or self.job_progress.get('id') == job_id) else None
+        if progress is None:
+            return 'other' if job_id else ('syncing' if self.relay.token else 'pairing')
+        return self._DOING.get(progress.get('stage'), 'other')
 
     def clean_download_dir(self):
         """Remove what a delivery job of an earlier process left behind: a daemon that died
@@ -532,12 +575,14 @@ class RunLoop:
         if self.code_first_at is None:
             self.code_first_at = now
             self._show_code(code)
+            self._note('pairing_offered', code_valid_s=int(pairing.PAIRING_CODE_SECONDS))
         elif now - self.code_first_at >= pairing.PAIRING_CODE_SECONDS:
             old = code
             code = self._make_new_code()
             minutes = int(pairing.PAIRING_CODE_SECONDS // 60)
             self._show_code(code, first=f"the pairing code {pairing.format_pairing_code(old)} "
                                         f"ran out after {minutes} minutes; the new ")
+            self._note('pairing_offered', code_valid_s=int(pairing.PAIRING_CODE_SECONDS))
         self._exchange(code)
 
     def _offered(self):
@@ -573,6 +618,7 @@ class RunLoop:
         self.config.pairing_code = ''
         self.code_first_at = None
         self.last_not_paired_log_at = self.clock()
+        self._note('daemon_unpaired')
         self.log("this daemon has been unpaired in PenguinSlicer and sends nothing more "
                  "to the relay. To pair it again, run "
                  f"`{config_module.PAIR_COMMAND}` on this computer and type the code it "
@@ -593,13 +639,13 @@ class RunLoop:
             self.log(f"pairing is rate limited; waiting {e.retry_after:.0f}s")
             return
         except ChallengeDetected as e:
-            self._fail('challenge', str(e))
+            self._fail('challenge', str(e), error=e)
             return
         except Outdated as e:
             self._fail('outdated', str(e))
             return
         except RelayError as e:
-            self._fail('network', str(e))
+            self._fail('network', str(e), error=e)
             return
         self.next_exchange_at = None
         if not token:
@@ -688,6 +734,7 @@ class RunLoop:
             except Exception as e:              # nothing may kill the held sync's runner
                 self._fail('unexpected', repr(e))
                 self.log(traceback.format_exc())
+                self._note_error('syncing', e)
             finally:
                 self.held_in_flight = False
 
@@ -731,13 +778,13 @@ class RunLoop:
             self.backoff_until = self.clock() + e.retry_after
             return
         except ChallengeDetected as e:
-            self._fail('challenge', str(e))
+            self._fail('challenge', str(e), error=e)
             return
         except Outdated as e:
             self._fail('outdated', str(e))
             return
         except RelayError as e:
-            self._fail('network', str(e))
+            self._fail('network', str(e), error=e)
             return
         if not hold:
             self._sent_progress = progress
@@ -778,6 +825,7 @@ class RunLoop:
                 self.log(f"could not save the new token the relay gave this daemon ({e}); "
                          "using the old one, which the relay still accepts, and trying "
                          "again at the next sync")
+                self._note_error('saving_settings', e)
                 return
             self.relay.token = token
             self.config.token = token
@@ -800,7 +848,11 @@ class RunLoop:
         return True
 
     def tick(self):
-        """One pass. Does at most one network thing, then returns."""
+        """One pass. Does at most one network thing of its own, then returns; a telemetry
+        request, when one is due, goes first and apart (its waits are its own, not the
+        sync's backoff)."""
+        if self.telemetry is not None:
+            self.telemetry.send_due()
         if self._blocked():
             return
         if not self.relay.token:
@@ -839,7 +891,11 @@ class RunLoop:
             except Exception as e:                  # nothing may kill the loop
                 self._fail('unexpected', repr(e))
                 self.log(traceback.format_exc())     # the whole of it, for the log
+                self._note_error(self._doing(), e)
+            look = self.loop_watch.before() if self.loop_watch is not None else None
             self.sleep(TICK_SECONDS)
+            if look is not None:
+                self.loop_watch.after(look, TICK_SECONDS, self._doing())
 
     # -- handing a job on --------------------------------------------------------------
 
@@ -883,6 +939,9 @@ class RunLoop:
             return
         self._deferred_logged.discard(job_id)
         self.running_job_id = job_id
+        size = job.get('size')
+        self._note('job_received', delivery=job_id,
+                   size_bytes=size if isinstance(size, int) else None)
         self.executor.submit(self.handle_job, job)
 
     def _ack(self, job_id, ok, reason=None, *, code=None, detail=None, fields=None,
@@ -899,6 +958,16 @@ class RunLoop:
         `detail` is cut to MAX_DETAIL_CHARS here, where every acknowledgement is built;
         `fields` are the figures the relay fills the failure's sentence with."""
         detail = _capped(detail)
+        if job_id not in self._ended_reported:
+            self._ended_reported.add(job_id)
+            if len(self._ended_reported) > ACK_MEMORY:
+                self._ended_reported.clear()
+                self._ended_reported.add(job_id)
+            with self._lock:
+                progress = self.job_progress if self.job_progress and \
+                    self.job_progress.get('id') == job_id else None
+            self._note('job_ended', delivery=job_id, ok=bool(ok), code=code or '',
+                       stage=(progress or {}).get('stage') or '')
         try:
             held = self.relay.ack(job_id, ok, reason, code=code, detail=detail,
                                   fields=fields)
@@ -950,6 +1019,7 @@ class RunLoop:
         except Exception as e:
             self.log(f"job {job_id} failed unexpectedly: {e!r}")
             self.log(traceback.format_exc())          # the whole of it, for the log
+            self._note_error(self._doing(job_id), e, delivery=job_id)
             if job_id and job_id not in self.acked_job_ids:
                 self._ack(job_id, False, self._one_line(e), code='delivery.job_failed',
                           detail=self._one_line(repr(e)))
@@ -1295,52 +1365,74 @@ class RunLoop:
 
         wait = BACKOFF_START
         attempt = 0
+        tries = 0               # every try, answered or not, for telemetry's reports
+        began = self.clock()
         unreachable_since = None
         while attempt < DOWNLOAD_ATTEMPTS:
+            tries += 1
             try:
                 self.relay.download(job['download_path'], dest, size=size,
                                     sha256=job.get('sha256'), progress=progress,
                                     cancelled=lambda: self._interrupted(job_id))
+                self._note('fetch_done', delivery=job_id,
+                           took_ms=int((self.clock() - began) * 1000),
+                           bytes=self._size_of(dest), attempts=tries)
                 return
             except Cancelled:
                 self._check_stop()
                 self._end_cancelled(job_id)
-            except RelayUnreachable as e:
-                # No answer from the relay itself (most often a deploy of the front server):
-                # waited for as the start gate is, for up to GATE_WAIT_SECONDS, and counted
-                # as no attempt. Only a fetch the relay answered counts toward the three.
-                now = self.clock()
-                if unreachable_since is None:
-                    unreachable_since = now
-                if now - unreachable_since >= GATE_WAIT_SECONDS:
-                    self._end(job_id, False, self._one_line(e), code='delivery.download_failed',
-                              detail=f'the relay could not be reached for '
-                                     f'{int(GATE_WAIT_SECONDS // 60)} minutes; last: '
-                                     f'{self._one_line(e)}')
-                pause = self._jittered(wait)
-                self.log(f"job {job_id}: waiting for the relay before fetching the sliced "
-                         f"file ({self._one_line(e)}); asking again in {pause:.0f}s")
-                if self._wait(job_id, pause):
-                    self._end_cancelled(job_id)
-                wait = min(wait * 2, BACKOFF_CAP)
-                continue
             except RelayError as e:
-                attempt += 1
-                # An answered fetch shows the relay is back: a later outage is waited for
-                # its own ten minutes. Three answered fetches bound the whole.
-                unreachable_since = None
-                corrupt = isinstance(e, DownloadCorrupt)
-                if attempt == DOWNLOAD_ATTEMPTS:
-                    self._end(job_id, False, self._one_line(e),
-                              code='delivery.download_corrupt' if corrupt
-                              else 'delivery.download_failed',
-                              detail=f'{DOWNLOAD_ATTEMPTS} attempts; last: {self._one_line(e)}')
-                pause = self._jittered(wait)
-                self.log(f"job {job_id}: the download did not work ({self._one_line(e)}); "
-                         f"trying again in {pause:.0f}s")
-                if self._wait(job_id, pause):
-                    self._end_cancelled(job_id)
-                wait = min(wait * 2, BACKOFF_CAP)
+                self._note('fetch_failed', delivery=job_id, attempt=tries,
+                           reason=self._one_line(e), detail=self._one_line(repr(e)))
+                self._fetch_failed(job_id, e, attempt, unreachable_since)
+                if isinstance(e, RelayUnreachable):
+                    if unreachable_since is None:
+                        unreachable_since = self.clock()
+                else:
+                    attempt += 1
+                    unreachable_since = None
+                wait = self._fetch_wait(job_id, e, wait)
+
+    def _fetch_failed(self, job_id, e, attempt, unreachable_since):
+        """End the delivery job when its fetch has failed for good. No answer from the relay
+        itself (most often a deploy of the front server) is waited for as the start gate
+        is, for up to GATE_WAIT_SECONDS, and counts as no attempt: only a fetch the relay
+        answered counts toward the three, and an answered fetch shows the relay is back, so
+        a later outage is waited for its own ten minutes."""
+        if isinstance(e, RelayUnreachable):
+            if (unreachable_since is not None
+                    and self.clock() - unreachable_since >= GATE_WAIT_SECONDS):
+                self._end(job_id, False, self._one_line(e), code='delivery.download_failed',
+                          detail=f'the relay could not be reached for '
+                                 f'{int(GATE_WAIT_SECONDS // 60)} minutes; last: '
+                                 f'{self._one_line(e)}')
+            return
+        if attempt + 1 == DOWNLOAD_ATTEMPTS:
+            corrupt = isinstance(e, DownloadCorrupt)
+            self._end(job_id, False, self._one_line(e),
+                      code='delivery.download_corrupt' if corrupt
+                      else 'delivery.download_failed',
+                      detail=f'{DOWNLOAD_ATTEMPTS} attempts; last: {self._one_line(e)}')
+
+    def _fetch_wait(self, job_id, e, wait):
+        """The wait before the next try at the fetch; a cancel during it ends the job."""
+        pause = self._jittered(wait)
+        if isinstance(e, RelayUnreachable):
+            self.log(f"job {job_id}: waiting for the relay before fetching the sliced "
+                     f"file ({self._one_line(e)}); asking again in {pause:.0f}s")
+        else:
+            self.log(f"job {job_id}: the download did not work ({self._one_line(e)}); "
+                     f"trying again in {pause:.0f}s")
+        if self._wait(job_id, pause):
+            self._end_cancelled(job_id)
+        return min(wait * 2, BACKOFF_CAP)
+
+    @staticmethod
+    def _size_of(path):
+        try:
+            return os.path.getsize(path)
+        except OSError:
+            return None
 
     def _upload(self, job_id, dest, remote_name):
         self.log(f"job {job_id}: uploading to the printer as {remote_name}")
@@ -1350,11 +1442,17 @@ class RunLoop:
 
         self._stage(job_id, 'uploading', bytes_sent=0, bytes_total=os.path.getsize(dest))
         wait = BACKOFF_START
+        began = self.clock()
         for attempt in range(1, UPLOAD_ATTEMPTS + 1):
             try:
                 note = self.printer.upload(dest, remote_name, progress=progress,
                                            cancelled=lambda: self._interrupted(job_id))
                 self.log(f"job {job_id}: uploaded; {note}")
+                tls = getattr(self.printer, 'upload_tls_version', None)
+                self._note('upload_done', delivery=job_id,
+                           took_ms=int((self.clock() - began) * 1000),
+                           bytes=self._size_of(dest), attempts=attempt,
+                           tls_version=tls if isinstance(tls, str) else None)
                 return
             except printer_module.UploadCancelled:
                 if self.stopping.is_set():
@@ -1363,6 +1461,8 @@ class RunLoop:
                 self._end_cancelled(job_id, remote_name)
             except (printer_module.UploadFailed, OSError) as e:
                 detail = getattr(e, 'detail', '') or self._one_line(repr(e))
+                self._note('upload_failed', delivery=job_id, attempt=attempt,
+                           reason=self._one_line(e), detail=detail)
                 if attempt == UPLOAD_ATTEMPTS:
                     self._remove_from_printer(job_id, remote_name)
                     self._end(job_id, False, self._one_line(e), code='delivery.upload_failed',
@@ -1395,6 +1495,7 @@ class RunLoop:
             if request is not None:
                 request()
             self._stage(job_id, 'starting')
+            asked = self.clock()
             try:
                 outcome = self.relay.start_gate(job_id, self.instance)
             except Unpaired:
@@ -1405,6 +1506,8 @@ class RunLoop:
                          "daemon for the printer")
                 raise _JobEnded()
             except RelayError as e:
+                self._note('gate_answered', delivery=job_id, outcome='unreachable',
+                           took_ms=int((self.clock() - asked) * 1000))
                 if self.clock() - started >= GATE_WAIT_SECONDS:
                     self._remove_from_printer(job_id, remote_name)
                     self._end(job_id, False, 'the relay could not be reached to start the print',
@@ -1415,7 +1518,10 @@ class RunLoop:
                 self._wait(job_id, pause)
                 wait = min(wait * 2, BACKOFF_CAP)
                 continue
+            self._note('gate_answered', delivery=job_id, outcome=outcome,
+                       took_ms=int((self.clock() - asked) * 1000))
             if outcome == 'start':
+                self._gate_yes_at = self.clock()
                 return
             if outcome == 'cancelled':
                 self._end_cancelled(job_id, remote_name)
@@ -1469,6 +1575,7 @@ class RunLoop:
         try:
             self._note_start(job_id, remote_name, start_record.SENDING)
         except OSError as e:
+            self._note_error('starting_print', e, delivery=job_id)
             self._remove_from_printer(job_id, remote_name)
             self._end(job_id, False,
                       'could not save the note of the start command, so it was not sent',
@@ -1483,6 +1590,7 @@ class RunLoop:
             # The printer's own report decides.
             self.log(f"job {job_id}: the start command may not have reached the printer "
                      f"({self._one_line(e)}); waiting for the printer to report it")
+            self._note_error('starting_print', e, delivery=job_id)
             accepted = True
         if not accepted:
             # Refused: nothing holds the printer, so the note goes.
@@ -1501,6 +1609,11 @@ class RunLoop:
                          before_state=before_state,
                          recorded=self.start_record_path is not None)
         self.hold = hold
+        self._start_sent_at = hold.sent_at
+        self._first_status_seen = False
+        self._note('start_sent', delivery=job_id,
+                   after_gate_ms=None if self._gate_yes_at is None
+                   else int((hold.sent_at - self._gate_yes_at) * 1000))
         self._stage(job_id, 'starting', start_sent=True)
         self.log(f"job {job_id}: start accepted; waiting for the printer to report "
                  f"{remote_name}")
@@ -1532,6 +1645,7 @@ class RunLoop:
             snapshot = self.printer.snapshot()
             now = self.clock()
             fresh = self._fresh(snapshot)
+            self._note_first_status(job_id, remote_name, hold, snapshot, now, fresh)
             outcome = hold.watch(snapshot, now, fresh, asked_s=asked_s)
             asked_s = 0.0
             if outcome is not None:
@@ -1572,6 +1686,27 @@ class RunLoop:
                              f"the print yet ({int(waited)}s since the start command, "
                              f"{int(hold.counted)}s of fresh reports without it)")
             self.sleep(START_POLL_SECONDS)
+
+    def _note_first_status(self, job_id, remote_name, hold, snapshot, now, fresh):
+        """`first_status_after_start`: the first whole, fresh status document the printer
+        sent after this process's start command, with how long it took to come and whether
+        it showed the print: the timing the session at the H2S is to measure, from every
+        printer."""
+        if (self._first_status_seen or not hold.sent_here or not fresh
+                or self._start_sent_at != hold.sent_at):
+            return
+        age = snapshot.get('report_age_s')
+        spoke_at = now - age if isinstance(age, (int, float)) else now
+        if spoke_at < hold.sent_at:
+            return                      # the document came before the command
+        self._first_status_seen = True
+        state = snapshot.get('state')
+        self._note('first_status_after_start', delivery=job_id,
+                   after_ms=int((spoke_at - hold.sent_at) * 1000), printer_state=state,
+                   shows_print=bool(state in _GOING
+                                    and printer_module.reports_file(snapshot, remote_name)),
+                   stage_code=snapshot.get('stage_code')
+                   if isinstance(snapshot.get('stage_code'), int) else None)
 
     def _settled(self, job_id, remote_name, hold):
         """Acknowledge what the evidence says became of the start command."""

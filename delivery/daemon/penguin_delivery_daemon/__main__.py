@@ -20,12 +20,14 @@ import json
 import os
 import signal
 import sys
+import tempfile
 import time
 from urllib.parse import urlparse
 
 from penguin_delivery_daemon import VERSION
 from penguin_delivery_daemon import config as cfg
 from penguin_delivery_daemon import pairing, paths
+from penguin_delivery_daemon import telemetry as telemetry_module
 from penguin_delivery_daemon.pairing import (  # noqa: F401  (named here as before)
     ALPHABET, CODE_LENGTH, format_pairing_code, generate_pairing_code, is_pairing_code,
 )
@@ -55,6 +57,7 @@ def resolve_paths(args):
     beside = paths.DaemonHome(os.path.dirname(os.path.abspath(args.config)))
     args.start_record = beside.start_record
     args.pairing_code = beside.pairing_code
+    args.running = beside.running
     return args
 
 
@@ -356,17 +359,30 @@ class _InterruptOnce:
 
 
 def cmd_run(args, *, out=sys.stdout, download_dir=None, clock=time.monotonic,
-            sleep=time.sleep):
-    """The daemon. Waits for the config file rather than exiting."""
+            sleep=time.sleep, wall=time.time, boot=None):
+    """The daemon. Waits for the config file rather than exiting. `wall` is the clock of
+    daemon telemetry's report times and of the computer having slept; `boot` its id for
+    this process (made at random when None)."""
     interrupts = _InterruptOnce()
     interrupts.install()
     try:
-        return _run(args, out=out, download_dir=download_dir, clock=clock, sleep=sleep)
+        return _run(args, out=out, download_dir=download_dir, clock=clock, sleep=sleep,
+                    wall=wall, boot=boot)
     finally:
         interrupts.uninstall()
 
 
-def _run(args, *, out, download_dir, clock, sleep):
+def _make_telemetry(config, relay, args, *, clock, wall, boot, download_dir):
+    """Daemon telemetry for this run (telemetry.py): the daemon's home and the user's are
+    the homes it removes from every text, its downloads folder the other folder."""
+    home = os.path.dirname(os.path.abspath(config.path or args.config))
+    return telemetry_module.Telemetry(
+        relay, config, version=VERSION, clock=clock, wall=wall, boot=boot,
+        homes=(home, os.path.expanduser('~')),
+        folders=(os.path.abspath(download_dir), tempfile.gettempdir()))
+
+
+def _run(args, *, out, download_dir, clock, sleep, wall, boot):
     def log(*parts):
         print(*parts, file=out, flush=True)
 
@@ -392,33 +408,54 @@ def _run(args, *, out, download_dir, clock, sleep):
     printer = PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
                           log=log, ports=config.printer_ports(), clock=clock)
     relay = RelayClient(config.backend_url, token=config.token or None)
+    download_dir = _ensure_download_dir(download_dir)
+    telemetry = _make_telemetry(config, relay, args, clock=clock, wall=wall, boot=boot,
+                                download_dir=download_dir)
+    printer.on_connection = telemetry_module.PrinterWatch(
+        telemetry, clock, address=config.printer_ip,
+        found_by='discovered' if config.printer_name else 'typed')
     loop = RunLoop(config, relay, printer, log=log, clock=clock,
-                   download_dir=_ensure_download_dir(download_dir),
+                   download_dir=download_dir,
                    start_record_path=args.start_record,
                    pairing_code_path=args.pairing_code,
-                   held_executor=HeldThread())
+                   held_executor=HeldThread(), telemetry=telemetry)
     log(f"penguincam-printer {VERSION} running against {config.backend_url}; "
         f"printer at {config.printer_ip}; files in {os.path.dirname(args.config)}")
+    began = clock()
+    telemetry.note('daemon_started', paired=bool(config.token),
+                   previous_run=telemetry_module.previous_run(args.running),
+                   relay_host=urlparse(config.backend_url).hostname or '',
+                   printer_model=config.printer_model or None)
+    telemetry_module.mark_run(args.running, telemetry_module.RUNNING)
     status = 0
+    why = 'error'
     try:
         printer.connect()
         loop.run_forever()
+        why = 'signal'
     except ValueError as e:
         # Backstop: run_forever() calls preflight(), which makes the same check again.
         log(f"error: {e}")
         status = 2
     except KeyboardInterrupt:
         log("stopping")
+        why = 'keyboard'
     except Exception as e:
         # A connect that throws -- no bambulabs_api in the venv, a socket the daemon's
         # computer cannot open -- is a message and an exit code, not a traceback in the log.
         log(f"error: could not start: {e}")
+        telemetry.note_error('starting', e)
         status = 1
     finally:
         # Ends the job thread's waits at once; its file is never started after this.
         loop.stop()
         loop.executor.shutdown(wait=True)
         printer.disconnect()
+        telemetry.note('daemon_stopping', why=why, ran_s=round(clock() - began, 1))
+        # One last request, so that the stop and what came just before it reach the relay;
+        # what it cannot send is lost with the process, as the design says.
+        telemetry.flush()
+        telemetry_module.mark_run(args.running, telemetry_module.STOPPED)
     return status
 
 

@@ -194,12 +194,15 @@ class RelayClient:
                              f"({payload!r:.120})")
         return True
 
-    def _request(self, method, path, *, authorized=True, timeout=None, **kwargs):
+    def _request(self, method, path, *, authorized=True, timeout=None, token=None, **kwargs):
         # A download path carries its token: the message names the route, not the path.
         shown = '/printer/download/<token>' if path.startswith('/printer/download/') else path
+        headers = self._headers(authorized=authorized and token is None)
+        if token is not None:
+            headers['Authorization'] = f'Bearer {token}'
         try:
             fn = self._session.post if method == 'POST' else self._session.get
-            return fn(self._url(path), headers=self._headers(authorized=authorized),
+            return fn(self._url(path), headers=headers,
                       timeout=self.timeout if timeout is None else timeout, **kwargs)
         except requests.RequestException as e:
             raise RelayUnreachable(f"{method} {shown} failed: {_reason(e)}") from e
@@ -307,6 +310,36 @@ class RelayClient:
         if outcome not in ('start', 'cancelled', 'refused'):
             raise RelayError(f"start answered an outcome of the wrong shape ({outcome!r:.60})")
         return outcome
+
+    #: Telemetry's request waits at most this long for its answer.
+    TELEMETRY_TIMEOUT = 10.0
+
+    def telemetry(self, body, *, token=None):
+        """Daemon telemetry's request (telemetry.py), with `token` when the daemon has one it
+        may use. Returns (outcome, value): ('accepted', accepted_through), ('repair', None)
+        for a 401, ('unpaired', None) for the 403 of an unpaired daemon, ('refused', None)
+        for a 400, ('rate_limited', Retry-After seconds) for a 429. Raises RelayUnreachable
+        for no answer or a 5xx, and RelayError for anything else."""
+        response = self._request('POST', '/printer/daemon/telemetry', authorized=False,
+                                 token=token, json=body,
+                                 timeout=min(self.timeout, self.TELEMETRY_TIMEOUT))
+        status = response.status_code
+        if status == 429:
+            return 'rate_limited', self._retry_after(response)
+        if status >= 500:
+            raise RelayUnreachable(f"telemetry answered {status} (the relay or a proxy in "
+                                   "front of it failed)")
+        if status == 400:
+            return 'refused', None
+        payload = self._payload(response)
+        if status == 401 and payload.get('error') == 'repair':
+            return 'repair', None
+        if status == 403 and payload.get('error') == 'unpaired':
+            return 'unpaired', None
+        through = payload.get('accepted_through')
+        if status == 200 and isinstance(through, int) and not isinstance(through, bool):
+            return 'accepted', through
+        raise RelayError(f"telemetry answered {status}")
 
     def ping(self):
         """Read-only health check for `penguincam-printer status`. Stores nothing on the

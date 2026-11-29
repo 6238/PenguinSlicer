@@ -1,0 +1,676 @@
+"""Daemon telemetry, the daemon's half (README-details.md, "Daemon telemetry"), on fake
+clocks and a fake relay: each situation of the table notes its report, no report holds a
+secret or a path of the daemon's computer, and the reports go to the relay within their
+limits."""
+
+import json
+import os
+import socket
+import ssl
+from datetime import datetime, timezone
+
+import pytest
+
+from penguin_delivery_daemon import config as cfg
+from penguin_delivery_daemon import printer as pr
+from penguin_delivery_daemon import run_loop as rl
+from penguin_delivery_daemon import telemetry as tm
+from penguin_delivery_daemon.relay_client import (ChallengeDetected, RelayClient, RelayError,
+                                                  RelayUnreachable, Unpaired)
+
+import daemon_fakes
+from daemon_fakes import (FakeBambuPrinter, FakeClock, FakeMqtt, FakePrinter, FakeRelay,
+                          IDLE, JOB, SUFFIXED, running)
+
+FIXTURES = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', '..', 'relay',
+                                         'tests', 'fixtures', 'telemetry'))
+ACCESS_CODE = '40917253'
+TOKEN = 'eyJkYWVtb24iOiJkM2Y4YTYxYzA5YjI3ZTQ1MCJ9.signed-token'
+CODE = 'B6MQDN77'
+DAEMON = 'd3f8a61c09b27e450'
+#: 2026-11-28T18:02:00Z, the wall clock of these tests' daemon.
+WALL = datetime(2026, 11, 28, 18, 2, tzinfo=timezone.utc).timestamp()
+
+
+def fixture(name):
+    with open(os.path.join(FIXTURES, name), encoding='utf-8') as handle:
+        return json.load(handle)
+
+
+class Wall:
+    """The daemon's wall clock: the monotonic fake clock plus an offset that a test moves
+    alone to show the computer having slept."""
+
+    def __init__(self, clock):
+        self.clock = clock
+        self.offset = WALL - clock()
+
+    def __call__(self):
+        return self.clock() + self.offset
+
+
+class Daemon:
+    """One daemon's settings, fake relay, clocks and telemetry, in a home under tmp_path."""
+
+    def __init__(self, tmp_path, *, token=TOKEN, pairing_code=''):
+        self.home = str(tmp_path / 'home')
+        os.makedirs(self.home, exist_ok=True)
+        self.config = cfg.DaemonConfig(backend_url='https://relay.test', daemon_id=DAEMON,
+                                       printer_ip='192.168.1.40', printer_serial='01P00A',
+                                       access_code=ACCESS_CODE, token=token,
+                                       pairing_code=pairing_code, printer_name='Shop H2S',
+                                       printer_model='H2S',
+                                       path=os.path.join(self.home, 'config.toml'))
+        cfg.save_config(self.config, path=self.config.path)
+        self.relay = FakeRelay(token=token or None)
+        self.clock = FakeClock()
+        self.wall = Wall(self.clock)
+        self.downloads = str(tmp_path / 'home' / 'downloads')
+        os.makedirs(self.downloads, exist_ok=True)
+        self.telemetry = tm.Telemetry(
+            self.relay, self.config, version='1.1.0', clock=self.clock, wall=self.wall,
+            rand=lambda: 0.0, boot='b71c0e2a',
+            platform={'os': 'Linux', 'os_version': '6.8.0', 'machine': 'x86_64',
+                      'runtime': 'CPython 3.11.9'},
+            homes=(self.home, '/home/alex'), folders=(self.downloads,))
+        self.screen = []
+
+    def events(self):
+        return [r['event'] for r in self.telemetry.pending()]
+
+    def reports(self, event):
+        """The fields of every report of `event` the daemon noted: those it sent, then those
+        it holds unsent."""
+        sent = {r['n']: r for body, _token in self.relay.telemetry_bodies
+                for r in body['reports']}
+        held = {r['n']: r for r in self.telemetry.pending()}
+        every = [report for _n, report in sorted({**sent, **held}.items())]
+        return [r['fields'] for r in every if r['event'] == event]
+
+    def loop(self, printer=None, **kwargs):
+        kwargs.setdefault('executor', rl.InlineExecutor())
+        return rl.RunLoop(self.config, self.relay, printer or FakePrinter(),
+                          clock=self.clock, sleep=self.clock.sleep,
+                          log=lambda *a: self.screen.append(' '.join(map(str, a))),
+                          download_dir=self.downloads, rand=lambda: 0.0,
+                          telemetry=self.telemetry, **kwargs)
+
+    def link(self):
+        """A PrinterLink on the fake library, its connection's steps played by FakeMqtt."""
+        mqtt = FakeMqtt()
+
+        def factory(ip, access_code, serial):
+            printer = FakeBambuPrinter(ip, access_code, serial)
+            printer.mqtt_client = mqtt
+            printer.report = dict(daemon_fakes.H2S['idle'])
+            return printer
+
+        link = pr.PrinterLink('192.168.1.40', '01P00A', ACCESS_CODE,
+                              printer_factory=factory, clock=self.clock)
+        link.on_connection = tm.PrinterWatch(self.telemetry, self.clock,
+                                             address='192.168.1.40', found_by='discovered')
+        link.connect()
+        return link, mqtt
+
+
+@pytest.fixture
+def daemon(tmp_path):
+    return Daemon(tmp_path)
+
+
+# -- the table -----------------------------------------------------------------------------
+
+def test_the_daemons_table_is_the_fixture_files_table():
+    examples = fixture('events.json')['reports']
+    assert list(tm.EVENTS) == [r['event'] for r in examples]
+    for example in examples:
+        level, before_pairing, fields = tm.EVENTS[example['event']]
+        assert level == example['level'], example['event']
+        assert before_pairing is example['before_pairing'], example['event']
+        assert list(fields) == list(example['fields']), example['event']
+
+
+def test_a_report_carries_exactly_its_events_fields_and_its_level(daemon):
+    daemon.telemetry.note('computer_slept', slept_s=40, home='/Users/alex', extra=1)
+    daemon.telemetry.note('no_such_event', anything=1)
+    [report] = daemon.telemetry.pending()
+    assert report == {'n': 1, 'at': '2026-11-28T18:02:00.000Z', 'event': 'computer_slept',
+                      'level': 'info', 'fields': {'slept_s': 40}}
+
+
+def test_n_rises_by_one_from_1_and_at_is_the_daemons_wall_clock_to_the_millisecond(daemon):
+    daemon.telemetry.note('computer_slept', slept_s=40)
+    daemon.clock.advance(1.2345)
+    daemon.telemetry.note('computer_slept', slept_s=41)
+    assert [(r['n'], r['at']) for r in daemon.telemetry.pending()] == [
+        (1, '2026-11-28T18:02:00.000Z'), (2, '2026-11-28T18:02:01.234Z')]
+
+
+# -- what a report never holds ---------------------------------------------------------------
+
+@pytest.mark.parametrize('field', ['message', 'kind', 'where', 'trace'])
+def test_no_report_holds_a_secret_whichever_field_it_was_put_in(tmp_path, field):
+    daemon = Daemon(tmp_path, pairing_code=CODE)
+    secrets = [ACCESS_CODE, TOKEN, CODE, 'B6MQ-DN77', 'b6mq-dn77', 'B6MQ DN77']
+    for secret in secrets:
+        fields = {'doing': 'pairing', 'kind': 'E', 'message': 'm', 'where': 'w', 'trace': 't'}
+        fields[field] = f'before {secret} after'
+        daemon.telemetry.note('error', **fields)
+    for report in daemon.telemetry.pending():
+        text = json.dumps(report)
+        assert all(secret not in text for secret in secrets)
+        assert report['fields'][field] == 'before <secret> after'
+
+
+def test_no_report_holds_the_home_folders_or_the_downloads_folder(daemon):
+    daemon.telemetry.note('error', doing='saving_settings', kind='OSError',
+                          message=f"[Errno 13] Permission denied: '{daemon.home}/config.toml'",
+                          where='w', trace=f'{daemon.downloads}/x.part /home/alex/x')
+    [report] = daemon.telemetry.pending()
+    assert report['fields']['message'] == "[Errno 13] Permission denied: '<home>/config.toml'"
+    assert report['fields']['trace'] == '<folder>/x.part <home>/x'
+
+
+def test_the_token_the_relay_hands_later_and_a_refused_token_are_secrets_too(daemon):
+    daemon.relay.token = 'a-new-token-from-the-relay'
+    daemon.telemetry.note('error', doing='syncing', kind='E',
+                          message='a-new-token-from-the-relay', where='w', trace='t')
+    assert daemon.reports('error')[0]['message'] == '<secret>'
+
+
+def test_texts_are_cut_to_their_lengths(daemon):
+    daemon.telemetry.note('fetch_failed', delivery='j8f3a2c10', attempt=1, reason='r' * 400,
+                          detail='d' * 1200)
+    [fields] = daemon.reports('fetch_failed')
+    assert len(fields['reason']) == 300 and len(fields['detail']) == 1000
+
+
+def test_an_errors_report_is_fitted_to_2048_bytes_outermost_frames_first(daemon):
+    frames = [f'penguin_delivery_daemon.run_loop:f{i}:{i}' for i in range(60)]
+    daemon.telemetry.note('error', doing='uploading', kind='OSError', message='m' * 300,
+                          where=frames[-1], trace=' > '.join(frames))
+    [report] = daemon.telemetry.pending()
+    assert len(json.dumps(report, ensure_ascii=False, separators=(',', ':')).encode()) <= 2048
+    trace = report['fields']['trace']
+    assert trace.startswith('… > ') and trace.endswith(frames[-1])
+    assert report['fields']['message'] == 'm' * 300
+
+
+def test_an_error_notes_its_kind_message_where_and_trace_with_no_values_or_paths(daemon):
+    def inner(secret_value):
+        raise OSError(f'disk full writing {daemon.home}/x')
+
+    try:
+        inner(ACCESS_CODE)
+    except OSError as error:
+        daemon.telemetry.note_error('uploading', error, delivery='j8f3a2c10')
+    [fields] = daemon.reports('error')
+    assert fields['doing'] == 'uploading' and fields['kind'] == 'OSError'
+    assert fields['message'] == 'disk full writing <home>/x'
+    assert fields['delivery'] == 'j8f3a2c10'
+    # This test's own frames are outside the daemon: none is named, and `where` says so.
+    assert fields['where'] == 'unknown' and 'trace' not in fields
+
+
+def test_frames_inside_the_daemon_are_named_by_module_function_and_line(daemon):
+    loop = daemon.loop()
+    loop.relay.sync = None                     # the loop's tick then fails inside the daemon
+    loop.sleep = lambda seconds: loop.stop()
+    loop.run_forever()
+    [fields] = daemon.reports('error')
+    assert fields['kind'] == 'TypeError' and fields['doing'] == 'syncing'
+    assert fields['where'].startswith('penguin_delivery_daemon.run_loop:_ask_relay:')
+    assert [frame.split(':')[1] for frame in fields['trace'].split(' > ')] == [
+        'run_forever', 'tick', '_sync', '_post_sync', '_ask_relay']
+    assert '/' not in fields['trace'] and '\\' not in fields['trace']
+
+
+# -- each situation notes its report ---------------------------------------------------------
+
+def test_a_refused_connection_then_a_connection_notes_each_attempt(daemon):
+    _link, mqtt = daemon.link()
+    mqtt.attempt_fails(ConnectionRefusedError(111, 'Connection refused'))
+    daemon.clock.advance(1)
+    mqtt.attempt_fails(socket.timeout('timed out'))
+    daemon.clock.advance(2)
+    mqtt.attempt_connects()
+    assert daemon.events() == ['printer_connecting', 'printer_connect_failed',
+                               'printer_connecting', 'printer_connect_failed',
+                               'printer_connecting', 'printer_connected']
+    connecting = daemon.reports('printer_connecting')
+    assert connecting[0] == {'attempt': 1, 'printer_address': '192.168.1.40',
+                             'found_by': 'discovered'}
+    failed = daemon.reports('printer_connect_failed')
+    assert [(f['attempt'], f['reason'], f['next_try_s']) for f in failed] == [
+        (1, 'refused', 1), (2, 'timeout', 2)]
+    assert failed[0]['detail'] == '[Errno 111] Connection refused'
+    [connected] = daemon.reports('printer_connected')
+    assert connected == {'attempt': 3, 'took_ms': 0, 'tls_version': 'TLSv1.2'}
+
+
+def test_the_access_code_refused_is_its_own_reason(daemon):
+    _link, mqtt = daemon.link()
+    mqtt.attempt_refused()
+    [failed] = daemon.reports('printer_connect_failed')
+    assert failed['reason'] == 'access_code'
+    assert 'printer_connection_lost' not in daemon.events()
+
+
+@pytest.mark.parametrize('error, reason', [
+    (ssl.SSLError('wrong version number'), 'tls'),
+    (socket.gaierror(-2, 'Name or service not known'), 'name'),
+    (OSError(113, 'No route to host'), 'no_route'),
+    (OSError(101, 'Network is unreachable'), 'no_route'),
+    (TimeoutError('timed out'), 'timeout'),
+    (ValueError('odd'), 'other'),
+])
+def test_each_reason_of_a_failed_connection(daemon, error, reason):
+    _link, mqtt = daemon.link()
+    mqtt.attempt_fails(error)
+    assert daemon.reports('printer_connect_failed')[0]['reason'] == reason
+
+
+def test_a_connection_lost_and_the_reconnection_after_it(daemon):
+    _link, mqtt = daemon.link()
+    mqtt.attempt_connects()
+    daemon.clock.advance(3600)
+    mqtt.drops()
+    daemon.clock.advance(30)
+    mqtt.attempt_fails(ConnectionRefusedError(111, 'Connection refused'))
+    daemon.clock.advance(17)
+    mqtt.attempt_connects()
+    [lost] = daemon.reports('printer_connection_lost')
+    assert lost['connected_s'] == 3600 and lost['reason'] == 'other'
+    assert 'Unspecified error' in lost['detail']
+    [back] = daemon.reports('printer_reconnected')
+    assert back == {'out_of_reach_s': 47, 'attempts': 2}
+
+
+def test_a_cut_off_previous_run_a_clean_one_and_none(tmp_path):
+    marker = str(tmp_path / 'running')
+    assert tm.previous_run(marker) == 'first'
+    assert tm.mark_run(marker, tm.RUNNING)
+    assert tm.previous_run(marker) == 'cut_off'
+    assert tm.mark_run(marker, tm.STOPPED)
+    assert tm.previous_run(marker) == 'clean'
+    assert tm.mark_run(str(tmp_path / 'no' / 'such' / 'folder'), tm.RUNNING) is False
+
+
+def test_a_wall_clock_that_jumps_is_the_computer_having_slept(daemon):
+    loop = daemon.loop()
+
+    def sleep(seconds):
+        daemon.clock.sleep(seconds)
+        daemon.wall.offset += 1800          # the wall clock moved; the daemon's did not
+        loop.stop()
+
+    loop.sleep = sleep
+    loop.run_forever()
+    assert daemon.reports('computer_slept') == [{'slept_s': 1800}]
+
+
+def test_a_wait_that_runs_late_is_said_at_most_once_in_ten_minutes(daemon):
+    loop = daemon.loop()
+    late = []
+
+    def sleep(seconds):
+        daemon.clock.sleep(seconds + 9)     # asked one second, took ten
+        late.append(seconds)
+        if len(late) == 3:
+            loop.stop()
+
+    loop.sleep = sleep
+    loop.run_forever()
+    assert daemon.reports('daemon_late') == [{'asked_s': 1.0, 'took_s': 10.0,
+                                              'doing': 'syncing'}]
+
+
+def test_a_delivery_job_notes_each_stage_to_the_first_status_after_the_start(daemon):
+    printer = FakePrinter(starts_running=True)
+    loop = daemon.loop(printer)
+    daemon.relay.sync_job = dict(JOB, id='j8f3a2c10', size=9)
+    daemon.relay.download_errors = [RelayUnreachable('GET /printer/download/<token> failed: '
+                                                     'the relay did not answer in time'),
+                                    None]
+    printer.upload_errors = [pr.UploadFailed('the printer has 3 of 9 bytes', detail='426'),
+                             None]
+    loop.tick()
+    events = [e for e in daemon.events() if e not in ('relay_unreachable',)]
+    assert events == ['job_received', 'fetch_failed', 'fetch_done', 'upload_failed',
+                      'upload_done', 'gate_answered', 'start_sent', 'first_status_after_start',
+                      'job_ended']
+    assert daemon.reports('job_received') == [{'delivery': 'j8f3a2c10', 'size_bytes': 9}]
+    assert daemon.reports('fetch_failed')[0]['reason'].endswith('did not answer in time')
+    assert daemon.reports('fetch_done')[0]['attempts'] == 2
+    assert daemon.reports('fetch_done')[0]['bytes'] == 9
+    assert daemon.reports('upload_failed')[0]['reason'] == 'the printer has 3 of 9 bytes'
+    assert daemon.reports('upload_done')[0]['attempts'] == 2
+    assert daemon.reports('gate_answered') == [{'delivery': 'j8f3a2c10', 'outcome': 'start',
+                                                'took_ms': 0}]
+    assert daemon.reports('start_sent') == [{'delivery': 'j8f3a2c10', 'after_gate_ms': 0}]
+    [first] = daemon.reports('first_status_after_start')
+    assert first['shows_print'] is True and first['printer_state'] == 'running'
+    assert daemon.reports('job_ended') == [{'delivery': 'j8f3a2c10', 'ok': True, 'code': '',
+                                            'stage': 'starting'}]
+
+
+def test_every_gate_answer_is_noted(daemon):
+    printer = FakePrinter()
+    loop = daemon.loop(printer)
+    daemon.relay.sync_job = dict(JOB, id='j8f3a2c10')
+    daemon.relay.gate_outcomes = [RelayError('start answered 502'), 'cancelled']
+    loop.tick()
+    assert [f['outcome'] for f in daemon.reports('gate_answered')] == ['unreachable',
+                                                                      'cancelled']
+    assert daemon.reports('job_ended')[0]['code'] == 'delivery.cancelled'
+
+
+@pytest.mark.parametrize('stage, doing', [
+    ('fetch', 'fetching'), ('upload', 'uploading'), ('start', 'starting_print')])
+def test_an_exception_in_each_stage_of_a_job_names_what_the_daemon_was_doing(daemon, stage,
+                                                                             doing):
+    printer = FakePrinter()
+    loop = daemon.loop(printer)
+    daemon.relay.sync_job = dict(JOB, id='j8f3a2c10')
+    boom = RuntimeError(f'boom in {stage}')
+    if stage == 'fetch':
+        daemon.relay.download_error = boom
+    elif stage == 'upload':
+        printer.upload_error = boom
+    else:
+        daemon.relay.gate_outcomes = ['start']
+        printer.start_error = boom
+    loop.tick()
+    [fields] = daemon.reports('error')
+    assert fields['doing'] == doing and fields['kind'] == 'RuntimeError'
+    assert fields['message'] == f'boom in {stage}' and fields['delivery'] == 'j8f3a2c10'
+
+
+def test_an_exception_of_the_loop_while_pairing_and_one_saving_the_settings(tmp_path):
+    daemon = Daemon(tmp_path, token='', pairing_code=CODE)
+    loop = daemon.loop()
+    daemon.relay.exchange = None                # the offer then fails inside the daemon
+    loop.sleep = lambda seconds: loop.stop()
+    loop.run_forever()
+    assert daemon.reports('error')[0]['doing'] == 'pairing'
+    assert daemon.reports('pairing_offered') == [{'code_valid_s': 900}]
+
+    paired = Daemon(tmp_path / 'b')
+    loop = paired.loop()
+
+    def refuse(token, path):
+        raise OSError(28, 'No space left on device')
+
+    loop.save_token = refuse
+    loop._take_new_token('a-new-token', TOKEN)
+    assert paired.reports('error')[0]['doing'] == 'saving_settings'
+
+
+def test_an_unpairing_is_noted_once(daemon):
+    loop = daemon.loop()
+    daemon.relay.sync_error = Unpaired('sync answered 403: this daemon has been unpaired')
+    loop.tick()
+    loop._on_unpaired()
+    assert daemon.events().count('daemon_unpaired') == 1
+
+
+def test_the_relay_out_of_reach_is_noted_once_it_answers_with_how_long_and_why(daemon):
+    loop = daemon.loop()
+    daemon.relay.sync_error = ChallengeDetected('expected JSON from the relay')
+    loop.tick()
+    daemon.clock.advance(60)
+    daemon.relay.sync_error = RelayUnreachable('POST /printer/daemon/sync failed: the relay '
+                                               'did not answer in time')
+    loop.tick()
+    daemon.clock.advance(60)
+    assert 'relay_unreachable' not in daemon.events()
+    loop.tick()
+    [fields] = daemon.reports('relay_unreachable')
+    assert fields['failures'] == 2 and fields['last_reason'] == 'timeout'
+    assert fields['for_s'] == 120              # from the first failure to the answer
+
+
+@pytest.mark.parametrize('text, reason', [
+    ('sync answered 502 (the relay or a proxy in front of it failed)', 'http_5xx'),
+    ('POST /printer/daemon/sync failed: the relay refused the connection', 'refused'),
+    ('POST /printer/daemon/sync failed: the secure connection to the relay failed (TLS)',
+     'tls'),
+    ("POST /printer/daemon/sync failed: the relay's name could not be looked up (DNS)",
+     'name'),
+    ('sync answered 418', 'other'),
+])
+def test_each_reason_of_the_relay_out_of_reach(text, reason):
+    assert tm.relay_reason(RelayUnreachable(text)) == reason
+
+
+# -- sending ---------------------------------------------------------------------------------
+
+def test_the_first_report_after_a_start_goes_at_once_then_one_request_in_ten_seconds(daemon):
+    daemon.telemetry.note('computer_slept', slept_s=40)
+    assert daemon.telemetry.send_due() is True
+    daemon.telemetry.note('computer_slept', slept_s=41)
+    daemon.clock.advance(9.9)
+    assert daemon.telemetry.send_due() is False
+    daemon.clock.advance(0.1)
+    assert daemon.telemetry.send_due() is True
+    assert len(daemon.relay.telemetry_bodies) == 2
+    body, token = daemon.relay.telemetry_bodies[0]
+    assert token == TOKEN
+    assert body == {'daemon': DAEMON, 'boot': 'b71c0e2a', 'version': '1.1.0',
+                    'platform': {'os': 'Linux', 'os_version': '6.8.0', 'machine': 'x86_64',
+                                 'runtime': 'CPython 3.11.9'},
+                    'reports': [{'n': 1, 'at': '2026-11-28T18:02:00.000Z',
+                                 'event': 'computer_slept', 'level': 'info',
+                                 'fields': {'slept_s': 40}}]}
+    assert daemon.telemetry.pending() == []
+
+
+def test_at_most_50_reports_a_request_and_the_rest_at_the_next(daemon):
+    for n in range(70):
+        daemon.telemetry.note('computer_slept', slept_s=n)
+    daemon.telemetry.send_due()
+    assert len(daemon.relay.telemetry_bodies[0][0]['reports']) == 50
+    assert len(daemon.telemetry.pending()) == 20
+
+
+def test_accepted_through_forgets_only_what_it_names(daemon):
+    for n in range(5):
+        daemon.telemetry.note('computer_slept', slept_s=n)
+    daemon.relay.telemetry_answers = [('accepted', 3)]
+    daemon.telemetry.send_due()
+    assert [r['n'] for r in daemon.telemetry.pending()] == [4, 5]
+
+
+def test_the_501st_report_drops_the_oldest_and_a_reports_dropped_is_sent(daemon):
+    for n in range(501):
+        daemon.telemetry.note('computer_slept', slept_s=n)
+    pending = daemon.telemetry.pending()
+    assert len(pending) == 500 and pending[0]['n'] == 2
+    daemon.relay.telemetry_answers = [('accepted', 0)]
+    daemon.telemetry.send_due()
+    # Noting the report itself, in a full memory, drops one more, said in its turn.
+    [dropped] = daemon.reports('reports_dropped')
+    assert dropped == {'count': 1, 'why': 'memory_full', 'since': '2026-11-28T18:02:00.000Z'}
+    assert daemon.telemetry.pending()[-1]['event'] == 'reports_dropped'
+    daemon.clock.advance(10)
+    daemon.telemetry.send_due()
+    assert [f['count'] for f in daemon.reports('reports_dropped')] == [1, 1]
+
+
+def test_a_429_waits_its_retry_after_and_keeps_its_reports(daemon):
+    daemon.telemetry.note('computer_slept', slept_s=40)
+    daemon.relay.telemetry_answers = [('rate_limited', 41.0)]
+    daemon.telemetry.send_due()
+    assert len(daemon.telemetry.pending()) == 1
+    daemon.clock.advance(40.9)
+    assert daemon.telemetry.send_due() is False
+    daemon.clock.advance(0.1)
+    assert daemon.telemetry.send_due() is True
+    assert daemon.telemetry.pending() == []
+
+
+def test_a_400_drops_its_reports_and_counts_them_in_the_next(daemon):
+    for n in range(3):
+        daemon.telemetry.note('computer_slept', slept_s=n)
+    daemon.relay.telemetry_answers = [('refused', None)]
+    daemon.telemetry.send_due()
+    assert daemon.telemetry.pending() == []
+    daemon.clock.advance(10)
+    daemon.telemetry.send_due()
+    body, _ = daemon.relay.telemetry_bodies[1]
+    assert [r['event'] for r in body['reports']] == ['reports_dropped']
+    assert body['reports'][0]['fields']['count'] == 3
+    assert body['reports'][0]['fields']['why'] == 'refused'
+
+
+def test_a_report_too_large_to_fit_is_dropped_and_counted(daemon):
+    daemon.telemetry.note('fetch_failed', delivery='j8f3a2c10', attempt=1,
+                          reason='"' * 300, detail='"' * 1000)
+    daemon.telemetry.note('printer_connect_failed', attempt=1, reason='"' * 300,
+                          detail='"' * 1000)
+    # Each quote is two bytes as JSON: the detail is shortened until the report fits.
+    for report in daemon.telemetry.pending():
+        assert len(json.dumps(report, separators=(',', ':')).encode()) <= 2048
+    oversized = {'n': 1, 'at': 'x', 'event': 'job_ended', 'level': 'info',
+                 'fields': {'code': '"' * 2000}}
+    assert tm.fit(oversized) is None
+
+
+def test_a_relay_out_of_reach_keeps_the_reports_and_waits_the_backoff(daemon):
+    daemon.telemetry.watch = tm.RelayWatch(daemon.telemetry, daemon.clock)
+    daemon.telemetry.note('computer_slept', slept_s=40)
+    daemon.relay.telemetry_answers = [RelayUnreachable('telemetry failed: refused'),
+                                      RelayUnreachable('telemetry failed: refused')]
+    daemon.telemetry.send_due()
+    daemon.clock.advance(9.9)
+    assert daemon.telemetry.send_due() is False
+    daemon.clock.advance(0.1)
+    daemon.telemetry.send_due()
+    daemon.clock.advance(10)
+    assert daemon.telemetry.send_due() is True        # the second wait doubles to 10 s
+    assert len(daemon.relay.telemetry_bodies) == 3
+    assert [r['event'] for r in daemon.telemetry.pending()] == ['relay_unreachable']
+
+
+def test_a_refused_token_sends_the_reports_again_without_it(daemon):
+    daemon.telemetry.note('computer_slept', slept_s=40)
+    daemon.relay.telemetry_answers = [('repair', None)]
+    daemon.telemetry.send_due()
+    assert daemon.telemetry.send_due() is True
+    assert [token for _, token in daemon.relay.telemetry_bodies] == [TOKEN, None]
+    daemon.relay.token = 'a-token-after-pairing-again'
+    daemon.telemetry.note('computer_slept', slept_s=41)
+    daemon.clock.advance(10)
+    daemon.telemetry.send_due()
+    assert daemon.relay.telemetry_bodies[-1][1] == 'a-token-after-pairing-again'
+
+
+def test_a_daemon_with_no_token_sends_unproven(tmp_path):
+    daemon = Daemon(tmp_path, token='')
+    daemon.telemetry.note('daemon_started', paired=False, previous_run='first')
+    daemon.telemetry.send_due()
+    assert daemon.relay.telemetry_bodies[0][1] is None
+
+
+def test_no_request_is_in_flight_twice(daemon):
+    daemon.telemetry.note('computer_slept', slept_s=40)
+    inner = []
+
+    def telemetry(body, *, token=None):
+        inner.append(daemon.telemetry.send_due())
+        return 'accepted', body['reports'][-1]['n']
+
+    daemon.relay.telemetry = telemetry
+    daemon.telemetry.send_due()
+    assert inner == [False]
+
+
+def test_a_held_sync_out_does_not_delay_a_report(daemon):
+    held = []
+    loop = daemon.loop(held_executor=type('Held', (), {'submit': lambda s, fn: held.append(fn)})())
+    loop.relay_holds = True
+    loop.tick()                                # the held sync is out, its answer not yet in
+    assert loop.held_in_flight and len(held) == 1
+    daemon.telemetry.note('computer_slept', slept_s=40)
+    loop.tick()
+    assert len(daemon.relay.telemetry_bodies) == 1
+
+
+def test_a_note_never_raises(daemon):
+    daemon.telemetry.wall = None               # anything at all failing inside
+    daemon.telemetry.note('computer_slept', slept_s=40)
+    assert daemon.telemetry.pending() == []
+
+
+# -- the relay client's request ----------------------------------------------------------------
+
+class Response:
+    def __init__(self, status, body=None, headers=None):
+        self.status_code = status
+        self._body = body
+        self.headers = {'Content-Type': 'application/json', **(headers or {})}
+        self.text = json.dumps(body)
+
+    def json(self):
+        return self._body
+
+
+class Session:
+    def __init__(self, response):
+        self.response = response
+        self.calls = []
+
+    def post(self, url, headers=None, timeout=None, json=None):
+        self.calls.append((url, headers, timeout, json))
+        return self.response
+
+
+@pytest.mark.parametrize('response, outcome', [
+    (Response(200, {'accepted_through': 17}), ('accepted', 17)),
+    (Response(401, {'error': 'repair'}), ('repair', None)),
+    (Response(403, {'error': 'unpaired'}), ('unpaired', None)),
+    (Response(400, {'error': 'reports is not a list of 1 to 50 reports'}), ('refused', None)),
+    (Response(429, {'error': 'rate limited'}, {'Retry-After': '41'}), ('rate_limited', 41.0)),
+])
+def test_the_relay_clients_telemetry_request_reads_each_answer(response, outcome):
+    session = Session(response)
+    client = RelayClient('https://relay.test', token='the-loops-token', session=session)
+    assert client.telemetry({'reports': []}, token='the-token') == outcome
+    url, headers, timeout, _body = session.calls[0]
+    assert url == 'https://relay.test/printer/daemon/telemetry'
+    assert headers['Authorization'] == 'Bearer the-token' and timeout == 10.0
+    assert headers['User-Agent'] == 'penguincam-printer/1.1.0'
+
+
+def test_the_relay_clients_telemetry_request_without_a_token_sends_none():
+    session = Session(Response(200, {'accepted_through': 1}))
+    client = RelayClient('https://relay.test', token='the-loops-token', session=session)
+    client.telemetry({'reports': []})
+    assert 'Authorization' not in session.calls[0][1]
+
+
+@pytest.mark.parametrize('response, error', [
+    (Response(502, {'error': 'bad gateway'}), RelayUnreachable),
+    (Response(200, {'accepted': 'yes'}), RelayError),
+    (Response(404, {'error': 'not found'}), RelayError),
+])
+def test_the_relay_clients_telemetry_request_raises_for_anything_else(response, error):
+    client = RelayClient('https://relay.test', session=Session(response))
+    with pytest.raises(error):
+        client.telemetry({'reports': []})
+
+
+# -- the platform ------------------------------------------------------------------------------
+
+def test_the_platform_names_macos_and_windows_and_the_runtime():
+    def facts(system, release='', version='', mac='', win=''):
+        return tm.platform_facts(system=lambda: system, release=lambda: release,
+                                 version=lambda: version, machine=lambda: 'arm64',
+                                 implementation=lambda: 'CPython', python=lambda: '3.12.7',
+                                 mac_ver=lambda: (mac, '', ''),
+                                 win32_ver=lambda: ('10', win, '', ''))
+    assert facts('Darwin', '23.6.0', mac='14.6') == {
+        'os': 'macOS', 'os_version': '14.6', 'machine': 'arm64', 'runtime': 'CPython 3.12.7'}
+    assert facts('Windows', '10', win='10.0.19045')['os_version'] == '10.0.19045'
+    assert facts('Linux', '6.8.0')['os'] == 'Linux'
+    assert facts('', '')['os'] == 'unknown'

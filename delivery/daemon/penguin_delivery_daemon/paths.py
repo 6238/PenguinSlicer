@@ -14,7 +14,8 @@ access code, name and model, the token), `pairing-code.json` (the pairing code b
 offered, only until the daemon collects its token; pairing.py),
 `downloads/` (a sliced file on its way to the printer, removed once sent),
 `start.json` (the note of a start command whose outcome the printer has not yet shown;
-start_record.py) and `recordings/` (what `record` saves).
+start_record.py), `running` (the marker that says whether the last run stopped on purpose,
+for daemon telemetry) and `recordings/` (what `record` saves).
 
 The platform and the environment are arguments, so the tests choose each platform's answer
 on any machine.
@@ -57,6 +58,13 @@ class DaemonHome:
     @property
     def recordings(self):
         return os.path.join(self.root, 'recordings')
+
+    @property
+    def running(self):
+        """The marker of a run: written `running` at the start of `run` and `stopped` when it
+        stops on purpose, so the next start knows whether the previous run was cut off, or
+        whether there was one (telemetry.previous_run). It holds no secret."""
+        return os.path.join(self.root, 'running')
 
 
 def home_for(home=None, config=None, **platform_args):

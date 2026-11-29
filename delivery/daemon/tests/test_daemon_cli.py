@@ -416,7 +416,8 @@ class RunTestCase(unittest.TestCase):
              mock.patch.object(main_mod, 'RelayClient', make_relay), \
              mock.patch.object(main_mod, 'RunLoop', make_loop):
             return main_mod.cmd_run(args, out=self.out, download_dir=self.downloads,
-                                    clock=self.clock, sleep=sleep or self.clock.sleep)
+                                    clock=self.clock, sleep=sleep or self.clock.sleep,
+                                    wall=lambda: 1_789_300_000.0 + self.clock())
 
 
 class TestRun(RunTestCase):
