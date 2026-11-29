@@ -38,7 +38,9 @@ tokens in the search for secrets (the "As built" of
 delivery's real relay in place of the stand-in, its own store tests run against the front
 server's store, the stop answering held syncs before it closes, and the joined suite with
 the real daemon and the simulated printer
-([The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
+([The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer));
+and item 11, the command that lists the daemons still to be given a new token after the
+relay's secret key is replaced ([Running the relay](#running-the-relay-from-phase-5)).
 What needs the real printer is the hardware session's: phase 5 is built against the simulated
 printer only.
 What this file says of those is true of the code in `front/` and `together/`;
@@ -756,6 +758,25 @@ itself on Railway (*proposed*: any of the variables Railway sets, such as
 (`ONSHAPE_CLIENT_ID` or `ONSHAPE_CLIENT_SECRET`); it writes one log line saying why and
 exits with a failure status.
 
+**On one machine it listens on loopback only, or it says so** (built). With the development
+identity on, anyone who reaches the front server is signed in, and from phase 5 can pair a
+printer and start a print. The rule is the guide's
+([The development identity](README.md#the-development-identity)): the front server with the
+development identity listens on the machine's own loopback address (the default `--host`,
+`127.0.0.1`) unless the person starting it knows nobody else reaches the address given. It
+does not refuse another address, since the owner's own copy runs on `0.0.0.0` inside a
+container whose ports only the owner's computer reaches; instead, when the development identity
+is on and `--host` is not loopback (`server.is_loopback`: an address of `127.0.0.0/8` or
+`::1`, with or without brackets, or `localhost` in any case; `0.0.0.0`, `::`, the empty text,
+every other address and every other name are not), the start writes the line
+`dev_identity_reachable` (`host`, `detail`) just after the `start` line, before anything is
+served, and says the same `detail` on standard error after `penguin_front serve: warning: `.
+The `detail` (`server.dev_identity_reachable`) names the host and says that anyone who can
+reach it is signed in without a password and can pair a printer and start a print on it,
+and that the relay then accepts daemons over plain HTTP (`RelaySettings(dev=True)`), so
+their tokens and the sliced files they fetch cross the network unencrypted.
+Without the development identity no line is written, whatever the host.
+
 ### Tests
 
 - With the setting on, `/signin` sets the development identity's cookie and the stand-in
@@ -764,6 +785,11 @@ exits with a failure status.
   writes the one line and exits with a failure status; the same with an Onshape client id
   or secret present (phase 3).
 - The hosted start command, read from the repository, does not set the setting (phase 3).
+- With the setting on and `--host` `0.0.0.0`, `::` or another machine's address, the start
+  writes `dev_identity_reachable` just after `start`, naming the host, and says it on
+  standard error; with `127.0.0.1`, `localhost` or `::1`, or with the setting off on any
+  host, it writes nothing of the kind (built: `tests/test_reachable.py`, the web server
+  itself listening on loopback whatever the host, so that no test listens beyond it).
 
 ## The user key
 
@@ -2467,8 +2493,13 @@ The front server:
   (`daemon`) alike, never as another component's and never with a secret in it.
 - **Starts and stops the relay**: `relay.start()` before it serves, and `relay.stop()` when
   it is asked to stop, before it stops taking requests ([Stopping](#stopping)).
+- **Lists the daemons still to be given a new token**, for step 3 of the procedure that
+  replaces the relay's secret key
+  ([printer delivery's details](../delivery/README-details.md#replacing-the-relays-secret-key)):
+  a command of its own that prints `relay.previous_key_daemons()`, so that the previous key
+  can be removed as soon as no daemon needs it rather than after the full week.
 
-**As built** (items 1 to 10 of [Phase 5](#phase-5-the-printer), against the stand-in relay
+**As built** (items 1 to 11 of [Phase 5](#phase-5-the-printer), against the stand-in relay
 and then printer delivery's real one):
 
 - **The relay package.** The front server's code imports nothing of printer delivery's but
@@ -2671,6 +2702,28 @@ and then printer delivery's real one):
   fifteen seconds of quiet, closed after a final report; the listener's `None` closes it
   with `why` `relay_ended`. `stream_opened` and `stream_closed` carry `delivery` in place of
   `slice`. A `HEAD` subscribes, closes at once and answers the stream's headers.
+
+- **The command that lists the daemons still to be given a new token** (item 11,
+  `penguin_front.renewing`): `python -m penguin_front previous-key-daemons`, with the same
+  settings as `serve` (hosted, run where the front server's settings are, from phase 3). It
+  makes the relay as `serve` makes it, on the state folder, without starting it, and calls
+  `previous_key_daemons()`. Standard output holds the list alone: with no
+  `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`, "No previous relay secret key is set …"; with one
+  and no daemon listed, "No daemon is still to be given a new token: … so
+  PENGUIN_RELAY_SECRET_KEY_PREVIOUS can be removed."; otherwise "`<n>` daemon(s) still to be
+  given a new token:", one line `  group <group>  daemon <daemon>  printer <name>` for each,
+  and a line saying each is given one at its next sync and one still listed when the key is
+  removed must be paired again; status 0. Its one log line, `previous_key_daemons_listed`
+  (`count`, `previous_key`), goes to standard error and into the log folder. A state bucket
+  that cannot be read (`StoreUnavailable`) is the line `previous_key_daemons_unlisted`
+  (`detail`) and "penguin_front previous-key-daemons: the state bucket could not be read, so
+  the daemons could not be listed: …" on standard error, status 1; a setting refused is
+  `start_refused` and its words on standard error, status 2, as for `serve`. No key is in
+  any line (`tests/test_previous_key_command.py`, with the real relay). A daemon paired
+  through the front server under the previous key is listed; after the replacement its sync
+  with the old token is answered with a new one and it is still listed; its sync with the
+  new token moves its record's `token_key`, and the list then says the previous key may be
+  removed.
 
 **Built meanwhile** (each owned elsewhere, each the guide's recommendation as the contracts
 fix it):
@@ -3029,7 +3082,12 @@ uv run --directory delivery python -m penguin_delivery_daemon run --home $HERE/d
 ```
 
 The daemon reaches the front server on the machine itself, so its `--backend` is
-`http://127.0.0.1:$PORT` whatever `HOST` is; a browser opens `$BASE`. The simulated printer takes
+`http://127.0.0.1:$PORT` whatever `HOST` is; a browser opens `$BASE`. `HOST=0.0.0.0` is for a
+machine, such as a container whose ports only its owner's computer reaches, where nobody else
+can reach the port: with the development identity on, anyone who reaches it can pair the
+printer and start a print, and the front server says so in its `dev_identity_reachable` line
+([The development identity](#the-development-identity)). On a network other people share,
+keep the default `HOST=127.0.0.1`. The simulated printer takes
 an upload as fast as it comes; `--upload-bytes-per-second 40000` makes the share sent visible on
 the icon and the print card. After Unpair this printer in the wizard, `pair` gives a new code only
 once the running daemon has heard it was unpaired (its line "has been unpaired in
@@ -3062,7 +3120,23 @@ refused and tried again, and one too late; a print gone quiet (the printer gone 
 stopped following by its sender and refused `front.delivery_unknown` to the second user;
 unpairing, after which the daemon's sync is `403 unpaired`; the daemon stopped and started
 with no pairing again; the daemon's telemetry in the log folder, one daemon's story read from
-its lines alone and no secret in any line; restarts of the front server while a delivery job
+its lines alone and no secret in any line: every event of the first set the four processes can
+produce, each named in the test with the test that makes it arrive (`ACROSS`: starting,
+pairing, connecting to the printer, every stage of a delivery job with its id, the printer
+lost, failing and found again, the relay out of reach across a restart, `fetch_failed` with the
+sliced file removed before the fetch, `upload_failed` with the scenario `upload_refused`, an
+`error` raised on purpose by a folder at `start.json.tmp` in the daemon's home, so that no
+start is sent and the job ends `delivery.start_not_recorded`, `daemon_late` with the daemon
+stopped by `SIGSTOP` in the wait between two passes of its loop from the print's second
+running status document to its last, four of the simulated printer's 2.5 s steps
+(`Daemon.hold_up`, `HELD_UP_STEP_S`: the monotonic clock it measures each wait on counts on
+while it is stopped), and `daemon_unpaired`), and the two it cannot (`computer_slept`,
+which needs the wall clock to jump past the daemon's own, and `reports_dropped`, whose three
+causes `memory_full`, `refused` and `too_large` need an hour and a half of unsent reports, a
+body the daemon never sends or a fault of its own) named with the reason (`NOT_ACROSS`), the two lists held to printer delivery's fixture of the first set; a daemon of
+the previous version, the daemon of the commit that first built the contract's relay (1.0.0,
+`joined.printer.PreviousDaemon`, from `git archive`), pairing, coming back after a restart of
+the front server and printing a plate; restarts of the front server while a delivery job
 waits for its daemon, while a print runs and after it ended, and of the slice service while a
 print runs; a pairing code typed just before a restart and one typed just after; and the
 relay's key replaced, the previous key accepted and the daemon given a new token. What the
@@ -3529,7 +3603,7 @@ The front server's builder builds against a stand-in relay first, made from the 
 the page's example files, since printer delivery's builder builds the relay at the same
 time; the last item joins the two. Build in this order, each item with its tests:
 
-Items 1 to 10 are built (the "As built" of [Running the relay](#running-the-relay-from-phase-5)
+Items 1 to 11 are built (the "As built" of [Running the relay](#running-the-relay-from-phase-5)
 and [The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)),
 against the simulated printer; nothing has met the H2S. The build records are
 [front-p1-relay-standin-store-routing](../docs/orchestration/printer/records/front-p1-relay-standin-store-routing.md)
@@ -3582,6 +3656,14 @@ against the simulated printer; nothing has met the H2S. The build records are
     streams), the stand-in corrected where it answered unlike the real relay, and the walks
     against the simulated printer and a daemon on the same machine in `together/`
     ([The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
+11. **The command that lists the daemons still to be given a new token** (built, batch
+    [printer-fixes-front-together](../docs/orchestration/printer/records/printer-fixes-front-together.md)):
+    `python -m penguin_front previous-key-daemons`, printing the relay's
+    `previous_key_daemons()` for step 3 of printer delivery's procedure
+    ([Replacing the relay's secret key](../delivery/README-details.md#replacing-the-relays-secret-key));
+    the "As built" of [Running the relay](#running-the-relay-from-phase-5). Beside it, the
+    development identity's warning on an address other than loopback
+    ([The development identity](#the-development-identity)).
 
 ### In no phase
 

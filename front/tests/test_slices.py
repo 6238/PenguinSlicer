@@ -152,7 +152,7 @@ def test_after_acceptance_the_slice_jobs_record_holds_the_current_group(app, cli
                             "sliced_file", Lines())
     assert record == {"format": 1, "slice": job, "group": "dev-group", "state": "submitted",
                       "submitted_at": sliced.utc(clock.now()),
-                      "description": "4 instances of Bracket and Spacer"}
+                      "description": "4 instances: Bracket and Spacer"}
 
 
 def test_a_plate_configuration_with_no_description_writes_none_in_the_record(
@@ -169,7 +169,7 @@ def test_a_plate_configuration_with_no_description_writes_none_in_the_record(
 def test_the_description_reaches_the_stored_record(app, client, standin):
     job = submit(client).get_json()["slice"]["id"]
     record = end_done(app, standin, job)
-    assert record["description"] == "4 instances of Bracket and Spacer"
+    assert record["description"] == "4 instances: Bracket and Spacer"
 
 
 def test_a_record_already_there_is_not_replaced(app, client, standin):

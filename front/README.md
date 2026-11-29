@@ -427,6 +427,27 @@ never turns it on. And the front server refuses to start at all with it on when 
 finds itself running on Railway, or finds an Onshape app's credentials among its
 settings; it writes one log line saying why and stops.
 
+On one machine the setting is just as much a way past the sign-in for anyone who can reach
+the front server's address, and from phase 5 that means anyone who can reach it can pair a
+printer and start a print on it, with nobody at the printer. So the rule is that a front
+server with the development identity listens on the machine's own loopback address only,
+which is what it does unless told otherwise, unless the person starting it knows that
+nobody else can reach the address it is told to listen on. A container whose ports only
+its owner's computer reaches is such a case, and so the front server does not refuse it:
+started with the development identity on any other address, it starts, and says at once,
+in its log and to the person who started it, that anyone who can reach that address is
+signed in without a password and can pair a printer and start a print, and that the
+daemons' requests are then accepted without encryption, so a daemon's token and the sliced
+files it fetches cross the network as plain text. A front server on
+a network that other people share, a school's or a workshop's, with the daemon on another
+computer reaching it, is the case the warning is for: there it must not run with the
+development identity, and the session at the printer before anything is hosted runs the
+front server and the daemon on the same computer, or on a network nobody else is on. This
+rule is the builder's reading of the security section of the architecture, which allows
+nobody outside a group to reach its printer; the owner may rule instead that the front
+server refuses the development identity on any address but loopback unless a setting says
+in words that the risk is accepted.
+
 ### Requests from other sites
 
 A browser attaches a site's cookie to requests that other sites cause, and inside
@@ -1019,7 +1040,7 @@ writes both buckets. None is in the repository, a bucket, a log line or a page.
 
 Every one can be replaced, and a planned replacement interrupts nobody who uses
 PenguinSlicer within a week of it; how each is replaced, and what an emergency
-replacement costs, is in [the architecture](../docs/architecture.md#security). Two
+replacement costs, is in [the architecture](../docs/architecture.md#security). Three
 points are the front server's own.
 
 - **The cookie key.** The front server holds two: the current one, and the previous one
@@ -1031,6 +1052,14 @@ points are the front server's own.
   out. Whether sign-ins fail in the moments between Onshape issuing the new secret and
   the front server having it is not confirmed (see
   [Replacing the Onshape app's secret](#replacing-the-onshape-apps-secret)).
+- **The relay's secret key.** The front server holds two here too, and the relay hands
+  each daemon a token under the new key at its next sync. The front server has a command
+  of its own, run with the same settings, that lists the printers whose daemons have not
+  yet used a new token, by group, daemon and printer name, or says that none is left and
+  the previous key can be removed. So the previous key goes as soon as every daemon has
+  its new token, not only at the end of the week; a daemon still listed when the key goes
+  (a computer switched off all week) must be paired again. The steps are in
+  [printer delivery's details](../delivery/README-details.md#replacing-the-relays-secret-key).
 
 ## The log
 
@@ -1654,11 +1683,26 @@ met the H2S. Joined:
   following by its sender and by nobody else; unpairing, after which the daemon is refused;
   a daemon switched off and on with no pairing again; the daemon's reports about itself
   in the log folder, one daemon's story readable from the log alone, with no secret in any
-  line; the front server restarted while a print waits for its daemon, while it prints and
+  line: connecting to the printer, losing it, failing to reach it and finding it again;
+  every stage of sending a print; losing the front server across a restart; a failed
+  fetch of the sliced file, a failed upload and an exception raised in the daemon on
+  purpose; running late, the daemon held still for ten seconds by the test as a computer
+  too busy to run it would hold it; and being unpaired, which is every kind of report the
+  daemon makes but two: the computer having slept, which needs its clock to jump, and
+  reports thrown away, which needs the front server out of reach for an hour and a half or
+  a request the daemon never makes; a daemon as
+  it was when the relay was first built, standing for an installed daemon of the previous
+  version, pairing, coming back after a restart of the front server and printing; the front
+  server restarted while a print waits for its daemon, while it prints and
   after it ended, the print going on and the page's stream coming back; the slice service
   restarted while a print runs; a pairing code typed just before a restart and one typed
   just after; and the relay's secret key replaced, the daemon's old token still accepted
   and replaced by a new one.
+
+**Built of phase 5 since:** the command that lists the daemons still to be given a new
+token after the relay's secret key is replaced ([Secrets](#secrets)), and the warning a
+front server with the development identity gives when it listens on more than the machine
+itself ([The development identity](#the-development-identity)).
 
 What the joining found between the front server and the relay is in its record, and each
 mismatch was settled on the side that departed from the written seam. Hosted, the client's

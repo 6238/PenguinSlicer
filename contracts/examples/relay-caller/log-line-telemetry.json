@@ -2,7 +2,7 @@
   "component": "daemon",
   "event": "printer_connect_failed",
   "fields": {
-    "daemon": "d3f8a61c09b27e45",
+    "daemon": "d3f8a61c09b27e450",
     "group": "61a9c0d2e4b7f80012345678",
     "verified": true,
     "daemon_version": "1.1.0",
@@ -24,7 +24,7 @@
     "time": "2026-11-28T18:02:10.204Z",
     "component": "daemon",
     "event": "printer_connect_failed",
-    "daemon": "d3f8a61c09b27e45",
+    "daemon": "d3f8a61c09b27e450",
     "group": "61a9c0d2e4b7f80012345678",
     "verified": true,
     "daemon_version": "1.1.0",

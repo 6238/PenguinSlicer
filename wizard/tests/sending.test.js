@@ -148,7 +148,7 @@ test('busy with another user\'s plate: the busy card with whose, what, the figur
   assert.equal(v.clearLine, null);
   assert.deepEqual(v.busy, {
     title: 'Shop H2S is busy: waiting for a person, printing for Sam Rivera.',
-    description: '12 instances of Gusset Plate and L Bracket',
+    description: '12 instances: Gusset Plate and L Bracket',
     cells: [['54%', 'done'], ['81 of 150', 'layer'], ['41 min', 'time left'], ['7:11 pm', 'expected finish']],
     late: 'Paused: the filament ran out. Load new filament, then resume the print on the printer\'s screen.',
     line: 'Send comes back when the printer is free; nothing queues.',

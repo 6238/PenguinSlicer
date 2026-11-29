@@ -13,16 +13,23 @@ code every 30 s by default, which the suite shortens to 6 s with the daemon's ow
 across a restart, which needs the thirty; it syncs every 10 s while a print runs, and it
 sends its telemetry every 10 s and at its stop."""
 
+import inspect
 import json
 import re
+import sys
 
 import pytest
 
 from joined.page import Page
-from joined.paths import EXAMPLES
+from joined.paths import EXAMPLES, ROOT
 from joined.plates import clamp_plate
+from joined.waits import BACKSTOP_S
 
 DAEMON_ID = r"d[0-9a-f]{16}"
+#: The longest wait the daemon's backoff makes between two requests to an unanswering relay
+#: (`BACKOFF_CAP` of `penguin_delivery_daemon.run_loop`, read across the process boundary as
+#: a figure, since the daemon is another project).
+DAEMON_BACKOFF_CAP_S = 60.0
 
 
 def as_example(body, name):
@@ -223,12 +230,19 @@ def test_a_send_while_the_printer_is_paused_is_refused(page, front_server, daemo
 @pytest.mark.scenario("upload_refused")
 def test_a_cancel_while_sending_ends_the_delivery_job_cancelled(
         page, front_server, daemon, simulated_printer):
-    paired(page, front_server, daemon)
+    code = paired(page, front_server, daemon)
+    daemon_id = daemon_id_of(daemon)
     slice_id, _data = sliced(page)
+    mark = front_server.running.mark()
     delivery = sent(page, slice_id)
+    download = download_of(front_server, delivery["id"])
     stream = page.delivery_stream(delivery["id"])
-    # The printer refuses each upload, so the daemon holds the job, trying again.
+    # The printer refuses each upload, so the daemon holds the job, trying again; each
+    # failed try is the daemon's report "upload_failed" in the front server's log.
     daemon.wait_for(r"upload", "the daemon's first try at the upload")
+    failed = told(front_server, "upload_failed", since=mark, delivery=delivery["id"])
+    assert failed["attempt"] >= 1 and failed["reason"], failed
+    assert simulated_printer.access_code not in json.dumps(failed)
     # The daemon holds the job, so the cancel is only marked (contracts/wizard-front-server.md,
     # "cancel a send"): 202 with its latest report saying `cancel_requested`, and `cancelled`
     # comes later on the stream, once the daemon has stopped.
@@ -252,6 +266,12 @@ def test_a_cancel_while_sending_ends_the_delivery_job_cancelled(
     # Nothing was ever started at the printer.
     assert not any("command: project_file" in line.text
                    for line in simulated_printer.running.lines)
+    # The failed uploads in the log folder, and no secret in any line of it.
+    lines = gathered_after_stop(front_server, daemon)
+    uploads = [line for line in daemons_lines(lines, daemon_id)
+               if line["event"] == "upload_failed"]
+    assert uploads and all(line["delivery"] == delivery["id"] for line in uploads), uploads
+    no_secret_in(lines, download, *secrets_of(front_server, daemon, simulated_printer, code))
 
 
 @pytest.mark.printer_step(3.0)
@@ -287,6 +307,8 @@ def test_unpairing_refuses_the_daemon_after_it(page, front_server, daemon):
                                         code="unpaired", since=mark)
     daemon.wait_for(r"has been unpaired in PenguinSlicer", "the daemon's word that it was unpaired")
     assert 'token = ""' in daemon.config_text()
+    # The daemon says so in the log too, sent with no token, as a daemon unpaired may.
+    told(front_server, "daemon_unpaired", since=mark)
     status, body, _ = page.unpair()
     assert (status, body["printer"]["state"]) == (200, "no_printer")
 
@@ -308,36 +330,351 @@ def test_a_daemon_switched_off_and_on_again_needs_no_pairing_again(page, front_s
     assert stream.final["state"] == "done"
 
 
-def test_the_daemons_telemetry_reaches_the_log_folder_and_tells_its_story_with_no_secret(
+# Daemon telemetry across the real processes (delivery/README-details.md, "Daemon
+# telemetry"): the daemon's story, as the owner asked for it, read from the front server's
+# log folder alone. Each event of the first set that the four processes can produce is
+# named here with the test that makes it arrive; the two that they cannot are named with
+# the reason, and `test_every_event_of_the_first_set_is_produced_across_the_processes_or_
+# said_why_not` holds the two lists to printer delivery's own list of the first set.
+
+#: The daemon's own list of the first set, the file both halves are held to (data, not code).
+FIRST_SET = ROOT / "delivery" / "relay" / "tests" / "fixtures" / "telemetry" / "events.json"
+#: Each event produced across the processes, with the test that asserts its line.
+ACROSS = {
+    "daemon_started": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "pairing_offered": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "printer_connecting": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "printer_connected": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "job_received": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "fetch_done": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "upload_done": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "gate_answered": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "start_sent": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "first_status_after_start":
+        "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "job_ended": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "daemon_stopping": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "printer_connection_lost":
+        "test_the_daemons_story_of_losing_the_printer_and_the_relay_and_finding_them_again",
+    "printer_connect_failed":
+        "test_the_daemons_story_of_losing_the_printer_and_the_relay_and_finding_them_again",
+    "printer_reconnected":
+        "test_the_daemons_story_of_losing_the_printer_and_the_relay_and_finding_them_again",
+    "relay_unreachable":
+        "test_the_daemons_story_of_losing_the_printer_and_the_relay_and_finding_them_again",
+    "fetch_failed": "test_a_fetch_that_fails_in_the_daemon_is_told_in_the_log_folder",
+    "upload_failed": "test_a_cancel_while_sending_ends_the_delivery_job_cancelled",
+    "error": "test_an_exception_raised_in_the_daemon_on_purpose_is_told_in_the_log_folder",
+    "daemon_unpaired": "test_unpairing_refuses_the_daemon_after_it",
+    "daemon_late": "test_a_daemon_held_up_past_its_wait_says_it_ran_late",
+}
+#: The events of the first set the four processes cannot be made to produce, and why: each
+#: is held only in printer delivery's own suite, on its fake clock and its fake relay.
+NOT_ACROSS = {
+    "computer_slept": "needs the computer's wall clock to jump thirty seconds past the "
+                      "daemon's own clock, which no process here can do to another; a daemon "
+                      "held up (`SIGSTOP`) does not do it, since the monotonic clock it "
+                      "measures on counts on while it is stopped",
+    "reports_dropped": "has three causes and the four processes make none of them: "
+                       "`memory_full` needs 500 reports unsent in the daemon's memory, about an "
+                       "hour and a half of a relay out of reach while the daemon runs on; "
+                       "`refused` needs the relay to answer a request of reports 400, which it "
+                       "does only to a body not of the request's shape, which the real daemon "
+                       "does not send; `too_large` needs a report still over 2,048 bytes once "
+                       "its trace, detail and message are shortened, which only a fault in the "
+                       "daemon's own code would make",
+}
+STORY = ("job_received", "fetch_done", "upload_done", "gate_answered", "start_sent",
+         "first_status_after_start", "job_ended")
+
+
+def test_every_event_of_the_first_set_is_produced_across_the_processes_or_said_why_not():
+    first_set = {report["event"] for report in json.loads(FIRST_SET.read_text())["reports"]}
+    assert set(ACROSS) | set(NOT_ACROSS) == first_set, \
+        (first_set - set(ACROSS) - set(NOT_ACROSS), set(ACROSS) | set(NOT_ACROSS) - first_set)
+    assert not set(ACROSS) & set(NOT_ACROSS)
+    # Each test named asserts the line of each event it is named for.
+    module = sys.modules[__name__]
+    for event, name in ACROSS.items():
+        source = inspect.getsource(getattr(module, name))
+        assert f'"{event}"' in source or (event in STORY and "STORY" in source), (event, name)
+
+
+def told(front, event, *, since=0, **fields):
+    """The daemon's report `event` as the front server wrote it, waited for: its telemetry
+    reaches the relay at most every 10 s."""
+    return front.running.wait_for_event(event, since=since, component="daemon", **fields)
+
+
+def daemon_id_of(daemon):
+    return re.search(r'daemon_id = "([^"]+)"', daemon.config_text()).group(1)
+
+
+def gathered_after_stop(front, daemon):
+    """The daemon stopped (its stop sends its last reports), then the front server (its stop
+    writes what it gathered into the log folder): every line of the log folder."""
+    mark = front.running.mark()
+    assert daemon.stop() == 0
+    told(front, "daemon_stopping", since=mark)
+    front.stop()
+    return front.gathered()
+
+
+def no_secret_in(lines, *secrets):
+    texts = [json.dumps(line) for line in lines]
+    for secret in secrets:
+        assert secret and not [text for text in texts if secret in text], \
+            f"a secret in the log: {str(secret)[:4]}…"
+
+
+def secrets_of(front, daemon, printer, code, *more):
+    token = re.search(r'token = "([^"]*)"', daemon.config_text()).group(1)
+    return [s for s in (token, code, code.replace("-", ""), printer.access_code,
+                        front.relay_key, front.cookie_key, *more) if s]
+
+
+def download_of(front, delivery_id):
+    [record] = list(front.state.rglob(f"{delivery_id}.json"))
+    return json.loads(record.read_text())["download"]
+
+
+def daemons_lines(lines, daemon_id):
+    """The daemon's own lines of one daemon, in the order it noted them (its `boot` and its
+    count `n`: a batch of reports arrives at one moment of the front server's)."""
+    told_lines = [line for line in lines if line["component"] == "daemon"]
+    assert told_lines and all(line.get("daemon") == daemon_id for line in told_lines)
+    return told_lines
+
+
+def test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret(
         page, front_server, daemon, simulated_printer):
     code = paired(page, front_server, daemon)
     slice_id, _data = sliced(page)
     delivery = sent(page, slice_id)
     page.delivery_stream(delivery["id"]).wait_closed()
     token = re.search(r'token = "([^"]+)"', daemon.config_text()).group(1)
-    daemon_id = re.search(r'daemon_id = "([^"]+)"', daemon.config_text()).group(1)
-    [record] = list(front_server.state.rglob(f"{delivery['id']}.json"))
-    download = json.loads(record.read_text())["download"]
-    # The daemon's stop sends its last telemetry; then the front server's stop writes what it
-    # gathered into the log folder.
-    mark = front_server.running.mark()
-    assert daemon.stop() == 0
-    front_server.running.wait_for_event("daemon_stopping", since=mark)
-    front_server.stop()
-    lines = front_server.gathered()
-    told = [line for line in lines if line["component"] == "daemon"]
-    events = [line["event"] for line in told]
-    assert {"daemon_started", "pairing_offered", "daemon_stopping"} <= set(events), events
-    assert all(line.get("daemon") == daemon_id for line in told)
+    daemon_id = daemon_id_of(daemon)
+    download = download_of(front_server, delivery["id"])
+    lines = gathered_after_stop(front_server, daemon)
+    told_lines = daemons_lines(lines, daemon_id)
+    events = [line["event"] for line in told_lines]
+    # Starting, pairing and connecting to the printer.
+    for event in ("daemon_started", "pairing_offered", "printer_connecting",
+                  "printer_connected", "daemon_stopping"):
+        assert event in events, (event, events)
+    [started] = [line for line in told_lines if line["event"] == "daemon_started"]
+    assert started["previous_run"] == "first"
+    connected = next(line for line in told_lines if line["event"] == "printer_connected")
+    assert connected["attempt"] >= 1
+    # Every stage of sending the delivery job, each with its delivery job's id, in order.
+    job = [line for line in told_lines if line.get("delivery") == delivery["id"]]
+    assert [line["event"] for line in job] == list(STORY), [line["event"] for line in job]
+    assert sorted(job, key=lambda line: line["n"]) == job
+    by_event = {line["event"]: line for line in job}
+    assert by_event["fetch_done"]["bytes"] == by_event["upload_done"]["bytes"] > 0
+    assert by_event["gate_answered"]["outcome"] == "start"
+    assert by_event["job_ended"]["ok"] is True
     # One daemon's story from the log alone: every line naming it, relay's and daemon's.
     story = [line["event"] for line in lines if line.get("daemon") == daemon_id]
     for event in ("token_collected", "send", "delivery_ended", "daemon_stopping"):
         assert event in story, (event, story)
-    texts = [json.dumps(line) for line in lines]
-    for secret in (token, code, code.replace("-", ""), download,
-                   simulated_printer.access_code, front_server.relay_key,
-                   front_server.cookie_key):
-        assert not [text for text in texts if secret in text], f"a secret in the log: {secret[:4]}…"
+    no_secret_in(lines, token, code, code.replace("-", ""), download,
+                 simulated_printer.access_code, front_server.relay_key, front_server.cookie_key)
+
+
+def test_the_daemons_story_of_losing_the_printer_and_the_relay_and_finding_them_again(
+        page, front_server, daemon, simulated_printer):
+    code = paired(page, front_server, daemon)
+    daemon_id = daemon_id_of(daemon)
+    # The printer switched off: the connection lost, then each try at it failing.
+    mark = front_server.running.mark()
+    simulated_printer.stop()
+    lost = told(front_server, "printer_connection_lost", since=mark)
+    failed = told(front_server, "printer_connect_failed", since=mark)
+    assert lost["connected_s"] >= 0 and failed["reason"], failed
+    # Switched on again: the daemon finds it by itself, and says how long it was out.
+    mark = front_server.running.mark()
+    simulated_printer.restart()
+    told(front_server, "printer_connected", since=mark)
+    back = told(front_server, "printer_reconnected", since=mark)
+    assert back["attempts"] >= 1 and back["out_of_reach_s"] > 0, back
+    # The front server stopped, as at a deploy, and started again once a request of the
+    # daemon's has failed (its screen says when it will try again); once the relay answers
+    # again the daemon says for how long it was out.
+    seen = daemon.running.mark()
+    front_server.stop()
+    daemon.wait_for(r"retrying in \d+s", "the daemon's word that the relay did not answer",
+                    since=seen)
+    front_server.restart()
+    # The daemon's next try may be a whole backoff away (it doubles from 5 s to its cap of
+    # 60 s while the front server is down, and a slow restart on a busy machine lets it grow):
+    # its first sync with the new process is awaited behind that cap and the usual backstop.
+    front_server.running.wait_for_event("daemon_request", route="sync", status=200,
+                                        backstop_s=DAEMON_BACKOFF_CAP_S + BACKSTOP_S)
+    gone = told(front_server, "relay_unreachable")     # the new process's lines, from its first
+    assert gone["failures"] >= 1 and gone["last_reason"], gone
+    lines = gathered_after_stop(front_server, daemon)
+    events = [line["event"] for line in daemons_lines(lines, daemon_id)]
+    for event in ("printer_connection_lost", "printer_connect_failed", "printer_connected",
+                  "printer_reconnected", "relay_unreachable"):
+        assert event in events, (event, events)
+    assert events.index("printer_connection_lost") < events.index("printer_reconnected")
+    no_secret_in(lines, *secrets_of(front_server, daemon, simulated_printer, code))
+
+
+def test_a_fetch_that_fails_in_the_daemon_is_told_in_the_log_folder(
+        page, front_server, daemon, simulated_printer):
+    code = paired(page, front_server, daemon)
+    daemon_id = daemon_id_of(daemon)
+    slice_id, _data = sliced(page)
+    # The daemon switched off while the send is accepted, and the sliced file removed from the
+    # state folder before it comes back, as the backstop removes one: its fetch is refused.
+    assert daemon.stop() == 0
+    delivery = sent(page, slice_id)
+    download = download_of(front_server, delivery["id"])
+    for path in front_server.state.rglob(f"{slice_id}*"):
+        if not path.name.endswith(".json"):
+            path.unlink()
+    mark = front_server.running.mark()
+    daemon.start()
+    failed = told(front_server, "fetch_failed", since=mark, delivery=delivery["id"])
+    assert failed["attempt"] == 1 and failed["reason"], failed
+    stream = page.delivery_stream(delivery["id"]).wait_closed()
+    assert stream.final["state"] == "failed", stream.reports[-3:]
+    told(front_server, "job_ended", since=mark, delivery=delivery["id"], ok=False)
+    lines = gathered_after_stop(front_server, daemon)
+    fetch = [line for line in daemons_lines(lines, daemon_id) if line["event"] == "fetch_failed"]
+    assert fetch and fetch[0]["delivery"] == delivery["id"]
+    assert not simulated_printer.received()
+    no_secret_in(lines, download, *secrets_of(front_server, daemon, simulated_printer, code))
+
+
+def test_an_exception_raised_in_the_daemon_on_purpose_is_told_in_the_log_folder(
+        page, front_server, daemon, simulated_printer):
+    code = paired(page, front_server, daemon)
+    daemon_id = daemon_id_of(daemon)
+    slice_id, _data = sliced(page)
+    # The daemon writes its note of a start command to its home before it sends the command
+    # (`start.json`, through `start.json.tmp`); a folder in the way makes that write raise, so
+    # the daemon sends no start command and ends the delivery job failed.
+    (daemon.home / "start.json.tmp").mkdir()
+    mark = front_server.running.mark()
+    delivery = sent(page, slice_id)
+    error = told(front_server, "error", since=mark, delivery=delivery["id"])
+    assert (error["doing"], error["kind"], error["level"]) == \
+        ("starting_print", "IsADirectoryError", "error"), error
+    assert error["where"].startswith("penguin_delivery_daemon"), error
+    assert "<home>" in error["message"] and str(daemon.home) not in error["message"], error
+    stream = page.delivery_stream(delivery["id"]).wait_closed()
+    assert stream.final["state"] == "failed", stream.reports[-3:]
+    ended = told(front_server, "job_ended", since=mark, delivery=delivery["id"], ok=False)
+    assert ended["code"] == "delivery.start_not_recorded", ended
+    lines = gathered_after_stop(front_server, daemon)
+    [logged] = [line for line in daemons_lines(lines, daemon_id) if line["event"] == "error"]
+    assert logged["delivery"] == delivery["id"] and logged["trace"], logged
+    # Nothing was started at the printer, and no path of the daemon's computer is in a line.
+    assert not any("command: project_file" in line.text
+                   for line in simulated_printer.running.lines)
+    no_secret_in(lines, str(daemon.home), download_of(front_server, delivery["id"]),
+                 *secrets_of(front_server, daemon, simulated_printer, code))
+
+
+#: Seconds between the simulated printer's status documents in the test of a daemon held up:
+#: the daemon is stopped from the print's second running document to its last, four steps,
+#: at least ten seconds, which is twice the five seconds a wait of the daemon's must overrun
+#: by (printer delivery's LATE_S) and long enough for its telemetry to be due again at once.
+HELD_UP_STEP_S = 2.5
+
+
+@pytest.mark.printer_step(HELD_UP_STEP_S)
+def test_a_daemon_held_up_past_its_wait_says_it_ran_late(
+        page, front_server, daemon, simulated_printer):
+    code = paired(page, front_server, daemon)
+    daemon_id = daemon_id_of(daemon)
+    slice_id, _data = sliced(page)
+    sending = front_server.running.mark()
+    delivery = sent(page, slice_id)
+    stream = page.delivery_stream(delivery["id"])
+    # The daemon's part of the delivery job is over once it has acknowledged the start; the
+    # print runs on, the daemon syncing every 10 s and otherwise waiting a second between two
+    # passes of its loop.
+    front_server.running.wait_for_event("daemon_request", route="ack", since=sending)
+    playing = simulated_printer.running.mark()
+    simulated_printer.wait_for(r"'stg_cur': 14", "the print's second running document",
+                               since=playing)
+    # The daemon stopped where it stands, as a computer too busy to run it holds it up,
+    # until the printer has sent the print's last document four steps later.
+    mark = front_server.running.mark()
+    daemon.hold_up()
+    try:
+        simulated_printer.wait_for(r"'gcode_state': 'FINISH'", "the print's last document",
+                                   since=playing)
+    finally:
+        daemon.let_go()
+    late = told(front_server, "daemon_late", since=mark)
+    assert (late["level"], late["asked_s"], late["doing"]) == ("warning", 1.0, "syncing"), late
+    assert late["took_s"] - late["asked_s"] > 5, late
+    assert stream.wait_closed().final["state"] == "done", stream.reports[-3:]
+    # (A stop is not a sleep: the wall clock moves with the daemon's own, so the stop makes
+    # no `computer_slept`. That is not asserted, since a machine that really sleeps during
+    # the run, a virtual machine paused under it, reports one truly.)
+    lines = gathered_after_stop(front_server, daemon)
+    events = [line["event"] for line in daemons_lines(lines, daemon_id)]
+    assert "daemon_late" in events, events
+    no_secret_in(lines, download_of(front_server, delivery["id"]),
+                 *secrets_of(front_server, daemon, simulated_printer, code))
+
+
+def test_a_daemon_of_the_previous_version_pairs_and_prints_against_the_real_front_server(
+        page, front_server, simulated_printer, tmp_path):
+    # The standing requirement "Deploys": a daemon made for the previous version keeps
+    # working. Until a second release there is no installed daemon; the daemon as it was at
+    # the commit that first built the contract's relay (1.0.0: no held sync, no telemetry,
+    # no daemon id at pairing) stands for one, from its own start commands.
+    from joined.printer import PreviousDaemon
+
+    previous = PreviousDaemon(tmp_path / "previous-daemon", front_server.url, simulated_printer)
+    try:
+        where, version = previous.version()
+        assert version == "1.0.0" and previous.source in where.parents, (where, version)
+        code = previous.pair()
+        mark = front_server.running.mark()
+        previous.start()
+        front_server.running.wait_for_event("daemon_request", route="pair", status=404,
+                                            since=mark)
+        status, body, _ = page.pair(code)
+        assert status == 201, body
+        # Its next offer, within its own thirty seconds, collects its token.
+        front_server.running.wait_for_event("token_collected", since=mark)
+        front_server.running.wait_for_event("daemon_request", route="sync", status=200,
+                                            since=mark)
+        previous.wait_for(r"paired with the relay", "the previous daemon's word that it is paired")
+        _status, body, _ = page.printer()
+        assert (body["printer"]["state"], body["printer"]["pairing"]) == ("free", "complete")
+        assert body["printer"]["daemon"]["version"] == "1.0.0", body["printer"]
+        # A deploy: the front server restarted under it; it comes back by itself with the
+        # token it holds, and is sent a print by the new one.
+        restarted(front_server)
+        front_server.running.wait_for_event("daemon_request", route="sync", status=200)
+        slice_id, data = sliced(page)
+        delivery = sent(page, slice_id)
+        download = download_of(front_server, delivery["id"])
+        stream = page.delivery_stream(delivery["id"]).wait_closed()
+        assert stream.final["state"] == "done", stream.reports[-3:]
+        [name] = simulated_printer.received()
+        assert simulated_printer.received()[name] == data
+        assert previous.stop() == 0
+        front_server.stop()
+        lines = front_server.gathered()
+        # The relay's lines name it by its version; it sends no telemetry of its own.
+        assert [line for line in lines if line.get("daemon_version") == "1.0.0"]
+        assert not [line for line in lines if line["component"] == "daemon"]
+        token = re.search(r'token = "([^"]*)"', previous.config_text()).group(1)
+        no_secret_in(lines, token, code, code.replace("-", ""), download,
+                     simulated_printer.access_code, front_server.relay_key,
+                     front_server.cookie_key)
+    finally:
+        previous.close()
 
 
 def restarted(front):

@@ -265,7 +265,7 @@ def test_the_plate_clear_line_stays_while_the_send_awaits_its_answer_and_goes_wi
 
 BUSY = [
     ("printer-waiting-for-person.json", "Shop H2S is busy: waiting for a person, printing for Sam Rivera.",
-     "12 instances of Gusset Plate and L Bracket", ["54%done", "81 of 150layer", "41 mintime left"]),
+     "12 instances: Gusset Plate and L Bracket", ["54%done", "81 of 150layer", "41 mintime left"]),
     ("printer-busy-at-the-printer.json",
      "Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.",
      None, ["12%done", "9 of 160layer", "1 h 35 mintime left"]),

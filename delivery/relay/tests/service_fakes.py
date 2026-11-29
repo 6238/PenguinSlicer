@@ -24,10 +24,9 @@ EXAMPLES = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', '..', 
 #: Alex Chen and Sam Rivera.
 GROUP = '61a9c0d2e4b7f80012345678'
 OTHER_GROUP = '72b0d1e3f5c8a90123456789'
-#: The examples' daemon id, `d3f8a61c09b27e45`, has fifteen hexadecimal digits where the
-#: contract says sixteen; the contract wins, so the tests use it with one more digit.
-EXAMPLES_DAEMON = 'd3f8a61c09b27e45'
+#: The examples' daemon id: `d` and sixteen hexadecimal digits, as the contract says.
 DAEMON = 'd3f8a61c09b27e450'
+EXAMPLES_DAEMON = DAEMON
 OTHER_DAEMON = 'd0000000000000a1'
 ALEX = Asker('5f0c2a9e1b7d4c3a8e6f1234', 'Alex Chen', GROUP)
 SAM = Asker('6a1d3b0f2c8e5d4b9f7a2345', 'Sam Rivera', GROUP)

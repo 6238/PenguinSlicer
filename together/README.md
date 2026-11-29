@@ -74,6 +74,26 @@ importing their code.
   bytes a second (`--upload-bytes-per-second`), with the sliced file padded to 8 MiB, so that the
   share of a plate sent is seen rising. One timer of the relay's is waited through: a print goes
   quiet 40 s after the daemon's last word.
+- **The daemon's story in the log** (`tests/test_printer.py`): every event of daemon
+  telemetry's first set that the four processes can produce arrives in the front server's log
+  folder, named in the test with the test that makes it (`ACROSS`): starting, pairing and
+  connecting to the printer; every stage of a delivery job, each with its id; the printer lost,
+  each try failing and the printer found again; the relay out of reach across a restart; a
+  failed fetch (the sliced file removed before the daemon fetches it); a failed upload (the
+  scenario `upload_refused`); an exception raised in the daemon on purpose (a folder where its
+  note of a start command is written, so the write raises and no start is sent); the daemon
+  running late (stopped with `SIGSTOP` in the wait between two passes of its loop while the
+  simulated printer sends four status documents 2.5 s apart, `Daemon.hold_up`); and the
+  daemon unpaired. The two it cannot (`computer_slept`, `reports_dropped`) are named with the
+  reason (`NOT_ACROSS`), and a test holds the two lists to printer
+  delivery's own list of the first set (`delivery/relay/tests/fixtures/telemetry/events.json`,
+  read as data). No secret, and no folder of the daemon's computer, is in any line.
+- **A daemon of the previous version** (`joined/printer.py`'s `PreviousDaemon`): the daemon as
+  it was at the commit that first built the relay as the contract's `Relay` (version 1.0.0),
+  its package taken from the repository's history with `git archive` and run ahead of today's
+  from printer delivery's environment, with its own `pair` and `run`. It pairs from its code
+  (offered every 30 s, its own rhythm), comes back after a restart of the front server, and
+  prints a plate sent to it, against the real front server.
 - **The printer in the browser** (`joined/wizard_printer.py`): the icon's word and the print
   card's model are kept by the page itself as they change (`watch`, `seen`), so that a test can
   say they followed a delivery job through every stage without having looked at each moment;

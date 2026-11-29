@@ -3,5 +3,5 @@
   "message": "This group already has a printer paired, Shop H2S.",
   "remedy": "Unpair Shop H2S in the printer details first, then type the new code.",
   "retryable": false,
-  "detail": "group 61a9c0d2e4b7f80012345678 has a paired-printer record naming daemon d3f8a61c09b27e45"
+  "detail": "group 61a9c0d2e4b7f80012345678 has a paired-printer record naming daemon d3f8a61c09b27e450"
 }

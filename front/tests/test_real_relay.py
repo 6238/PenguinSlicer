@@ -42,7 +42,7 @@ IDLE = {"state": "idle", "file": "", "percent": None, "remaining_min": None, "la
         "layers": 0, "error": None,
         "printer": {"model": "H2S", "name": "Shop H2S", "serial": "01P00A"}}
 CODE = "B6MQ-DN77"
-DAEMON = "d3f8a61c09b27e45"
+DAEMON = "d3f8a61c09b27e450"
 INSTANCE = "shop-pc-4182-1732816300"
 DESCRIPTION = "3 instances of Bracket"
 
@@ -378,7 +378,7 @@ def collected_token(relay, daemon, group, user, code=CODE):
     relay.offer(offer, AGENT["User-Agent"])
     asker = real.Asker(user_key=user, user_name=f"User {user}", group=group)
     assert relay.pair(asker, offer["code"]).status == 201
-    token, _daemon, _group = relay.offer(offer, AGENT["User-Agent"])
+    token, _daemon, _group, _why = relay.offer(offer, AGENT["User-Agent"])
     assert token
     secret_watch.current.secret(token)
     return token
