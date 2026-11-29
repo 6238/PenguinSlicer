@@ -213,7 +213,8 @@ def test_the_front_server_restarted_during_a_print_the_pages_stream_comes_back_a
     pair_in_the_details(w, wizard_front, wizard_daemon)
     sliced_to_send(w, [CLAMP_PLATE])
     delivery = press_send(w)
-    wait_card(w, "c && c.kind === 'printing'", "the card printing")
+    wait_card(w, "c && c.kind === 'printing' && c.pct !== ''", "the card printing, with a percent")
+    before = len(seen(w)["card"])
     wizard_front.stop()
     wizard_front.restart()
     # The page's stream was closed with no final report; it reopens by itself, and the card
@@ -222,9 +223,15 @@ def test_the_front_server_restarted_during_a_print_the_pages_stream_comes_back_a
     # The first report after the restart names the print with none of the printer's figures
     # (the relay has none until the daemon's next sync): the card never goes back past a stage
     # it has shown, so it stays on Printing, never back to Starting or Heating.
-    shown_kinds = kinds(seen(w)["card"])
+    cards = seen(w)["card"]
+    shown_kinds = kinds(cards)
     assert shown_kinds == ["none", "sending", "starting", "heating", "printing", "none"], (
-        shown_kinds, seen(w)["card"])
+        shown_kinds, cards)
+    # And it keeps its figures across the restart: from the percent shown before the stop to the
+    # end of the print, every Printing card the page drew has a percent, the kept one until the
+    # daemon's next sync brings new ones (the architecture's restart table).
+    after = [entry for entry in cards[before - 1:] if entry.startswith("printing|")]
+    assert after and all(entry.split("|")[2] != "" for entry in after), cards
     assert len([line for line in simulated_printer.running.lines
                 if "command: project_file" in line.text]) == 1
     _ = delivery

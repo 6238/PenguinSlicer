@@ -97,7 +97,10 @@ importing their code.
 - **The printer in the browser** (`joined/wizard_printer.py`): the icon's word and the print
   card's model are kept by the page itself as they change (`watch`, `seen`), so that a test can
   say they followed a delivery job through every stage without having looked at each moment;
-  pairing is done in the printer details as a user does it.
+  pairing is done in the printer details as a user does it. Across a restart of the front
+  server during a print, every Printing card the page draws, from the percent shown before
+  the stop to the end of the print, has a percent: the card keeps its last figures until the
+  daemon's next sync brings new ones.
 
 Every wait is on an event: a line a server writes when it listens or when something
 happens, a report on a progress stream, a process ending, the page reaching a state it is
