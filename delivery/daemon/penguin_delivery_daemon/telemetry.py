@@ -202,10 +202,8 @@ def fit(report, limit=MAX_REPORT_BYTES):
         while isinstance(value, str) and len(value) > 1 and _size(report) > limit:
             over = _size(report) - limit
             keep = max(0, len(value) - max(over, len(value) // 8, 1) - 1)
-            value = value[:keep] + '…'
+            value = value[:keep] + '…'      # keep 0 leaves '…' alone, and the loop ends
             fields[name] = value
-            if keep == 0:
-                break
     return report if _size(report) <= limit else None
 
 
@@ -480,7 +478,9 @@ class Telemetry:
     def _send(self):
         self._say_dropped()
         body = self._body()
-        if not body['reports']:
+        if not body['reports']:             # pragma: no cover
+            # Only a guard: due() needs a report or a drop, a drop is said in a report, and
+            # one report is at most 2,048 bytes, so a body never comes out empty.
             return
         token = self._token()
         self.requests += 1

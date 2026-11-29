@@ -668,6 +668,52 @@ def test_a_body_of_non_ascii_errors_stays_within_32768_bytes_as_the_client_sends
     assert sent + len(second['reports']) == 20
 
 
+#: A body's head as the daemon of these tests sends it, with no reports.
+HEAD = {'daemon': DAEMON, 'boot': 'b71c0e2a', 'version': '1.1.0',
+        'platform': {'os': 'Linux', 'os_version': '6.8.0', 'machine': 'x86_64',
+                     'runtime': 'CPython 3.11.9'},
+        'reports': []}
+
+
+def _as_sent(body):
+    return len(json.dumps(body).encode())
+
+
+@pytest.mark.parametrize('over', [0, 1])
+def test_a_body_is_filled_to_32768_bytes_exactly_and_never_one_byte_more(tmp_path, over):
+    """49 errors sized so the body holding all of them is `32,768 + over` bytes as the relay
+    client sends it, its head and the ', ' between reports counted: at 32,768 all 49 go in
+    one request; one byte more and the 49th waits for the next, the 48 filling the body with
+    no room for it."""
+    trace = ' > '.join(f'penguin_delivery_daemon.run_loop:f{i}:{i}' for i in range(10))
+
+    def note(daemon, lengths):
+        for length in lengths:
+            daemon.telemetry.note('error', doing='uploading', kind='OSError',
+                                  message='m' * length, where='penguin_delivery_daemon.x:f:1',
+                                  trace=trace)
+
+    probe = Daemon(tmp_path / 'probe')
+    note(probe, [0] * 49)
+    bare = _as_sent({**HEAD, 'reports': probe.telemetry.pending()})
+    lengths = [0] * 49
+    room = tm.MAX_BODY_BYTES + over - bare
+    for index in range(49):
+        lengths[index] = min(tm.MAX_TEXT_CHARS, room)
+        room -= lengths[index]
+    assert room == 0
+    daemon = Daemon(tmp_path / 'real')
+    note(daemon, lengths)
+    queued = daemon.telemetry.pending()
+    assert len(queued) == 49
+    assert _as_sent({**HEAD, 'reports': queued}) == tm.MAX_BODY_BYTES + over
+    daemon.telemetry.send_due()
+    first, _token = daemon.relay.telemetry_bodies[0]
+    assert _as_sent(first) <= tm.MAX_BODY_BYTES
+    assert len(first['reports']) == 49 - over
+    assert [r['n'] for r in daemon.telemetry.pending()] == ([49] if over else [])
+
+
 def test_accepted_through_forgets_only_what_it_names(daemon):
     for n in range(5):
         daemon.telemetry.note('computer_slept', slept_s=n)

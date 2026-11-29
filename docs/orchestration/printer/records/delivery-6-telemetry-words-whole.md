@@ -330,6 +330,28 @@ The third review of #71 (Sun 2026-11-29) found two blocking problems and two min
     would cut honest non-ASCII messages to a third, which the relay's fit already does
     only when it must.
 
+The fourth and last review of #71 (Sun 2026-11-29) found one blocking problem and two
+minor ones.
+
+51. **A test fills a body to 32,768 bytes exactly** (fourth review, blocking finding 1).
+    The code was right, the tests weak: the two body tests stopped hundreds of bytes short
+    of the limit, so not counting the body's head, or not counting the `, ` between
+    reports, left the suite passing. The new test, run at two sizes, notes 49 errors whose
+    messages are sized (from a second daemon that notes the same reports with empty
+    messages) so the body holding all of them is 32,768 and then 32,769 bytes as
+    `json.dumps` sends it. At 32,768 all 49 go in one request; at 32,769 the first request
+    holds 48, is within the limit, and the 49th waits. Each of the reviewer's two mutations
+    and a third (`>=` for `>`) were made by hand and each failed it. To overrule: nothing
+    to overrule; the test pins what decision 48 states.
+52. **`fit`'s `if keep == 0: break` is gone** (minor finding 2). It could never change the
+    outcome: with `keep` 0 the value becomes `…`, of length 1, and the loop's own
+    condition ends it.
+53. **`_send`'s empty-body return stays, as a guard** (minor finding 1), marked
+    `pragma: no cover` with a comment saying why it is never reached: `due()` needs a
+    report or a drop, a drop is said in a report, and one report is at most 2,048 bytes.
+    It is kept so that a note that fails silently inside `_say_dropped` never sends an
+    empty body.
+
 ## Targets missed
 
 1. **The daemon's tests were written after its code, not before.** The relay's tests were
@@ -363,6 +385,8 @@ The third review of #71 (Sun 2026-11-29) found two blocking problems and two min
 8. **The relay may shorten an honest daemon's report whose texts are outside ASCII**
    (decision 39): such a report fitted by the daemon to 2,048 bytes in UTF-8 can be longer
    escaped. The texts are cut, marked `…`; nothing is lost but their ends.
+9. **The fourth review's fixes (decisions 51 to 53) were merged without a further
+   review.**
 
 The figures of the whole, after the second review (Sun 2026-11-29), on an aarch64 Linux
 machine with two workers' share of eight processors; the fast suite each time in random
@@ -384,7 +408,9 @@ The fast suite was 1,697 tests when the batch began, 1,853 after the first revie
 second review's fixes add seven. The third review's fixes add four: after them the fast
 suite, in random order, passed 1,864 with 344 subtests in 13.4 s and 13.7 s, and again in
 13.7 s with the branch up to date with `main`; the other targets were not run again, the
-change touching only the body's measure and the relay's order of cutting.
+change touching only the body's measure and the relay's order of cutting. The fourth
+review's fixes add two (the body filled to the limit at two sizes): the fast suite then
+passed 1,866 with 344 subtests, in random order on two workers, in 8.1 s and 9.0 s.
 
 ## Not done
 
