@@ -42,7 +42,7 @@ IDLE = {"state": "idle", "file": "", "percent": None, "remaining_min": None, "la
         "layers": 0, "error": None,
         "printer": {"model": "H2S", "name": "Shop H2S", "serial": "01P00A"}}
 CODE = "B6MQ-DN77"
-DAEMON = "d3f8a61c09b27e45"
+DAEMON = "d3f8a61c09b27e450"
 INSTANCE = "shop-pc-4182-1732816300"
 DESCRIPTION = "3 instances of Bracket"
 

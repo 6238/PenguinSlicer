@@ -292,7 +292,7 @@ subscription.close()   # the page has gone, or the stream is closed by the front
 | Call | Gives | For |
 |---|---|---|
 | `slice_use(group, slice) -> SliceUse(live: bool, last_ended_at: float \| None)` | Whether a delivery job of that group that uses the slice job has not ended, and when the latest one that used it ended (seconds since the epoch), `None` when none has; raises `StoreUnavailable` | The front server's rule for how long a sliced file is kept: never while `live`, else two hours after the later of the slice's end and `last_ended_at` ([Two hours, the sweep and the backstop](../front/README-details.md#two-hours-the-sweep-and-the-backstop)) |
-| `previous_key_daemons() -> list[dict]` | Each paired daemon whose token was last issued under the previous secret key: `{"group", "daemon", "printer_name"}`; raises `StoreUnavailable` | The command that lists the daemons still to be given a new token |
+| `previous_key_daemons() -> list[dict]` | Each paired daemon whose record's `token_key` is the previous secret key's, that is each daemon not yet known to use a token under the current key (one handed a new token that has not used it yet is still listed): `{"group", "daemon", "printer_name"}`; an empty list when no previous key is set; raises `StoreUnavailable` | The front server's command that lists the daemons still to be given a new token ([Running the relay](../front/README-details.md#running-the-relay-from-phase-5)) |
 | `started_at` | The front server's start, as the relay noted it at `start()` | Nothing of the front server's own; it is the moment `silent_at_least` counts from |
 
 `slice_use` reads only the delivery jobs' records of that group, so the sweep calls it for
@@ -370,7 +370,7 @@ the group unpairs. See
 | `paired_at` | string | When the code was typed |
 | `code_hash` | string or null | The SHA-256 of the normalised pairing code, from the typing until the daemon collects its token; then `null` |
 | `token_collected_at` | string or null | When the daemon collected its token; `null` until then. A record whose token is not collected within fifteen minutes of `paired_at` is removed |
-| `token_key` | string or null | Which of the two secret keys the daemon's token was last issued under: the first sixteen hexadecimal digits of the SHA-256 of the key; `null` until the token is collected |
+| `token_key` | string or null | Which of the two secret keys signed the token the daemon is known to use: the first sixteen hexadecimal digits of the SHA-256 of the key; `null` until the token is collected. It is the key of the token collected at pairing, and moves to the current key at the daemon's first request with a token under it, not when that token is issued, so that a daemon handed a new token and lost it still shows the previous key ([printer delivery's details](../delivery/README-details.md#replacing-the-relays-secret-key)) |
 | `silent_since` | string or null | The time of the daemon's last sync, written once when the daemon goes offline; cleared to `null` at the daemon's next sync, a failed clearing tried again at each following sync |
 
 ### A delivery job's record
