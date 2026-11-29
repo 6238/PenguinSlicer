@@ -178,6 +178,12 @@ def _size(report):
     return len(json.dumps(report, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
 
 
+def _sent_size(report):
+    """The bytes of `report` as the relay client sends it: JSON with its default spaces and
+    every character outside ASCII escaped, never fewer than `_size`."""
+    return len(json.dumps(report).encode('ascii'))
+
+
 def fit(report, limit=MAX_REPORT_BYTES):
     """The report fitted to `limit` bytes: the outermost frames of `trace` dropped first,
     then `detail` shortened, then `message`, each ending in `…`. None when it still does not
@@ -451,19 +457,21 @@ class Telemetry:
             self.note('reports_dropped', count=count, why=why, since=since)
 
     def _body(self):
+        """The next request's body, measured as the relay client sends it: its head and as
+        many of the oldest reports as keep it within MAX_BODY_BYTES."""
+        body = {'daemon': getattr(self.config, 'daemon_id', None), 'boot': self.boot,
+                'version': self.version, 'platform': dict(self.platform), 'reports': []}
         with self._lock:
-            reports, size = [], 0
+            reports, size = body['reports'], _sent_size(body)
             for report in self._queue:
                 if len(reports) == MAX_REPORTS:
                     break
-                grown = size + _size(report) + 1
-                if grown > MAX_BODY_BYTES - 1024:
+                grown = size + _sent_size(report) + (2 if reports else 0)    # ', '
+                if grown > MAX_BODY_BYTES:
                     break
                 reports.append(report)
                 size = grown
-        return {'daemon': getattr(self.config, 'daemon_id', None), 'boot': self.boot,
-                'version': self.version, 'platform': dict(self.platform),
-                'reports': reports}
+        return body
 
     def _token(self):
         token = getattr(self.relay, 'token', None)

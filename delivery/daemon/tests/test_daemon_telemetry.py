@@ -646,6 +646,28 @@ def test_a_body_stays_within_32768_bytes_and_the_rest_go_in_the_next_request(dae
     assert daemon.telemetry.pending() == []
 
 
+def test_a_body_of_non_ascii_errors_stays_within_32768_bytes_as_the_client_sends_it(daemon):
+    """An operating system's message in another language: each character is 3 bytes in
+    UTF-8 and 6 as the relay client's JSON escapes it. The body is measured as it is sent,
+    so the relay never answers it 'request too large'."""
+    frames = [f'penguin_delivery_daemon.run_loop:f{i}:{i}' for i in range(60)]
+    for _ in range(20):
+        daemon.telemetry.note('error', doing='uploading', kind='OSError',
+                              message='拒否' * 150, where=frames[-1],
+                              trace=' > '.join(frames))
+    daemon.telemetry.send_due()
+    first, _token = daemon.relay.telemetry_bodies[0]
+    assert len(json.dumps(first).encode()) <= 32_768
+    sent = len(first['reports'])
+    assert 0 < sent < 20
+    daemon.clock.advance(10)
+    daemon.telemetry.send_due()
+    second, _token = daemon.relay.telemetry_bodies[1]
+    assert len(json.dumps(second).encode()) <= 32_768
+    assert [r['n'] for r in second['reports']][0] == sent + 1
+    assert sent + len(second['reports']) == 20
+
+
 def test_accepted_through_forgets_only_what_it_names(daemon):
     for n in range(5):
         daemon.telemetry.note('computer_slept', slept_s=n)

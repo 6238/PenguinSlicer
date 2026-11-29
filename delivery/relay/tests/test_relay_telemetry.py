@@ -188,6 +188,55 @@ def test_a_report_over_2048_bytes_as_the_log_writes_it_is_fitted_newest_frames_k
     assert own['doing'] == 'uploading' and own['delivery'] == 'j8f3a2c10'
 
 
+def test_an_ascii_error_over_2048_bytes_loses_trace_frames_and_keeps_its_texts_whole(bench):
+    """An ordinary error: a 300-character message and a trace of frames that, together,
+    are over 2,048 bytes. The trace's outermost frames go first, so the message, the kind
+    and the where come through whole."""
+    frames = ' > '.join(f'penguin_delivery_daemon.m{i}:f:{i}' for i in range(200))[-2000:]
+    fields = {'doing': 'uploading', 'kind': 'OSError', 'message': 'm' * 300,
+              'where': 'penguin_delivery_daemon.printer:upload:412',
+              'trace': frames, 'delivery': 'j8f3a2c10'}
+    post(bench, body([report(1, 'error', dict(fields))]), token=bench.token)
+    [(_, line)] = lines(bench)
+    own = own_fields(line)
+    assert len(json.dumps(own).encode()) <= tm.MAX_REPORT_BYTES
+    assert {name: own[name] for name in ('doing', 'kind', 'message', 'where', 'delivery')} \
+        == {name: fields[name] for name in ('doing', 'kind', 'message', 'where', 'delivery')}
+    assert own['trace'].startswith('… > ')
+    assert own['trace'].endswith(' > penguin_delivery_daemon.m199:f:199')
+    assert len(own['trace']) < len(fields['trace'])
+
+
+def test_after_the_message_the_longest_other_text_is_cut_first(bench):
+    """A trace of one frame cannot lose frames; once the message is the cut mark alone,
+    the longer of the where and the kind is cut and the shorter kept whole."""
+    fields = {'doing': 'uploading', 'kind': ('OSError ' * 13)[:100], 'message': 'm' * 300,
+              'where': ('penguin_delivery_daemon.printer:upload:412 ' * 6)[:250],
+              'trace': 't' * 1700, 'delivery': 'j8f3a2c10'}
+    post(bench, body([report(1, 'error', dict(fields))]), token=bench.token)
+    [(_, line)] = lines(bench)
+    own = own_fields(line)
+    assert len(json.dumps(own).encode()) <= tm.MAX_REPORT_BYTES
+    assert own['message'] == '…'
+    assert own['kind'] == fields['kind']
+    assert own['where'].endswith('…') and len(own['where']) > 100
+    assert own['trace'] == fields['trace']
+
+
+def test_texts_of_equal_length_are_cut_with_the_kind_last(bench):
+    """The where and the kind at the same length: the where is cut first, so the
+    exception's class is the last text to go before the trace."""
+    fields = {'doing': 'uploading', 'kind': ('OSError ' * 38)[:300], 'message': 'm' * 300,
+              'where': ('penguin_delivery_daemon.printer:upload:412 ' * 7)[:300],
+              'trace': 't' * 1500, 'delivery': 'j8f3a2c10'}
+    post(bench, body([report(1, 'error', dict(fields))]), token=bench.token)
+    [(_, line)] = lines(bench)
+    own = own_fields(line)
+    assert len(json.dumps(own).encode()) <= tm.MAX_REPORT_BYTES
+    assert own['kind'] == fields['kind']
+    assert own['where'] != fields['where']
+
+
 def test_a_report_within_2048_bytes_is_written_whole(bench):
     fields = {'doing': 'uploading', 'kind': 'OSError', 'message': 'm' * 300,
               'where': 'penguin_delivery_daemon.printer:upload:412',

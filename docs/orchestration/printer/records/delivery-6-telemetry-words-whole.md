@@ -264,8 +264,8 @@ decisions the fixes made:
     fixing finding 1. To overrule: `clean_text`'s `newest_end`.
 41. **The body test uses twenty errors of about two kilobytes, and measures the body as the
     relay client sends it** (`json.dumps` with its defaults, as `requests` does), against
-    the relay's 32,768 bytes (blocking finding 2). The daemon's 1,024 bytes of room are for
-    the body's head and the spaces the client's JSON adds.
+    the relay's 32,768 bytes (blocking finding 2). The 1,024 bytes of room this decision
+    first kept were not enough for text outside ASCII; decision 48 replaces them.
 42. **The test of a document from before the start command uses a printer whose first fresh
     document after the command is three seconds old and whose next, two seconds later, is
     half a second old**, and asserts `after_ms` 1500 and `shows_print` true (blocking
@@ -290,6 +290,45 @@ decisions the fixes made:
     To overrule: a `field` in the line, with a cap on the distinct names counted for each
     key in a minute.
 47. **The record's figures are from the runs after the second review** (minor finding 2).
+
+The third review of #71 (Sun 2026-11-29) found two blocking problems and two minor ones.
+
+48. **The daemon measures a request's body as the relay client sends it** (third review,
+    blocking finding 2). The details said a body stays within 32,768 bytes and were silent
+    on how the daemon counts it. `_body` counted each report in compact UTF-8 and kept
+    1,024 bytes of room; the client sends `json.dumps` with its defaults, spaces and every
+    character outside ASCII escaped, so twenty errors whose message was `'拒否' * 150` made a
+    first body of 15 reports and 44,337 bytes, which the relay answers `400` "request too
+    large" and the daemon drops as refused. Now `_body` measures the head (`daemon`,
+    `boot`, `version`, `platform`, an empty `reports`) and each report with `_sent_size`
+    (`json.dumps(report)` with its defaults) plus the two bytes of `, ` between reports,
+    and keeps the whole within `MAX_BODY_BYTES` exactly, with no room left over: the count
+    is of the bytes sent, so none is needed. The same twenty errors now go eleven and nine
+    (the test asserts that each body is within 32,768 bytes as sent, and that the second
+    starts where the first stopped and holds the rest). One fitted report is at most about 6 KB escaped (2,048 bytes
+    of UTF-8, each 4-byte character 12 bytes escaped), so a body always holds at least one.
+    To overrule: send the body as compact UTF-8 JSON in `RelayClient.telemetry` (`data=`
+    with a content type) and measure that form instead.
+49. **The relay's order of cutting is tested by three cases, and texts of equal length lose
+    `kind` last** (third review, blocking finding 1 and minor finding 2). The details gave
+    the order; nothing tested the first and fourth steps, and two mutations (frames never
+    dropped, other texts shortest first) left the suite passing. The new tests are an ASCII
+    error (300-character message, short `kind` and `where`, a 2,000-character trace of
+    frames) whose texts come through whole while frames are dropped, which fails when frames
+    are never dropped; a trace of one frame with a 100-character `kind` and a 250-character
+    `where`, where once `message` is cut away `where` is cut and `kind` kept, which fails
+    shortest first; and `kind` and `where` both 300 characters, `kind` kept. Both
+    mutations were run again by hand and each failed its test. For equal lengths the
+    stable sort cut `kind` first, as the order of the event's row puts it; the sort key now
+    puts `kind` after the others of its length, since an exception's class says more than
+    part of a frame. `detail` and `message` share no row of the first set, so their order
+    cannot be seen; the details and `fit_fields`'s docstring now say so rather than claim
+    an order no test can check. To overrule: the sort key in `fit_fields`.
+50. **Minor finding 1 needs no change**: the details already say a report the daemon fitted
+    can be cut again by the relay only when its text is outside ASCII, and Targets missed 8
+    records it. The daemon's own fit still counts UTF-8; making it count the escaped form
+    would cut honest non-ASCII messages to a third, which the relay's fit already does
+    only when it must.
 
 ## Targets missed
 

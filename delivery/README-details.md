@@ -2695,7 +2695,11 @@ lines.
 **The request.** `POST /printer/daemon/telemetry`, JSON, with `User-Agent:
 penguincam-printer/<version>` as every daemon request, and `Authorization: Bearer <token>`
 when the daemon has a token it may use (`RelayClient.telemetry`, ten seconds to answer at
-most). The body, at most 32,768 bytes (`MAX_BODY_BYTES`, both halves):
+most). The body, at most 32,768 bytes (`MAX_BODY_BYTES`, both halves), measured by the
+daemon as the relay client sends it (JSON with its default spaces and every character
+outside ASCII escaped, so a message in another language counts six bytes or twelve for
+each of its characters): the daemon puts in a request as many of its oldest reports as keep
+the whole body within that, and the rest wait for the next request:
 
 ```json
 {
@@ -2800,7 +2804,9 @@ text to its length it fits the report's own fields to 2,048 bytes as the log wri
 (`MAX_REPORT_BYTES`, `fit_fields`; JSON with every character outside ASCII escaped, so
 never fewer bytes than the same JSON in UTF-8), in the daemon's order: the outermost frames
 of `trace` first, its newest frame kept, then `detail`, then `message`, then each other text
-the longest first, and last the newest frame itself, each cut marked by `…`. A report the
+the longest first (of texts of equal length `kind` last, so that the exception's class is
+the last to go), and last the newest frame itself, each cut marked by `…`. No event of the
+first set has both `detail` and `message`, so which of the two goes first is never seen. A report the
 daemon fitted is never cut again by the relay, its wrapping (`n`, `at`, `event`, `level`)
 being larger than the spaces the log's JSON adds; a text outside ASCII may be, since its
 escaped form is longer than its UTF-8. A field of a fixed
@@ -2939,7 +2945,11 @@ fixture files' exchanges answer as written; a field not in its row and an event 
 list are dropped and counted, at most one `telemetry_unknown` a minute; a text over its
 length is cut, a trace kept from its newest end; an error sent without a token with every
 text at its length in four-byte characters (about 35 KB as the log writes it) is written
-with its own fields at most 2,048 bytes and the newest frame of its trace kept, and a
+with its own fields at most 2,048 bytes and the newest frame of its trace kept; an ASCII
+error with a 300-character message and a 2,000-character trace of frames loses outermost
+frames only, its kind, message and `where` whole; with a trace of one frame, once the
+message is cut away the longer of `where` and `kind` is cut and the shorter kept whole, and
+of the two at equal length `kind` is kept; a
 report within 2,048 bytes is written whole; a value of the wrong kind is dropped and a word out of its set is `other`; a
 pairing code in the display form in a `message` is written with it removed; a version of
 40 characters is written cut to 32, and a non-ASCII character in a platform field as `?`; no
@@ -2987,7 +2997,8 @@ and said as `too_large`, and `since` is the time of the first drop; the older re
 is not the relay out of reach, and a page in front of the relay answering telemetry is; the
 first report goes at once and then one request in ten seconds, 50 reports at most, and a
 body of twenty errors of about two kilobytes each stays within 32,768 bytes, the rest going
-in the next request; `accepted_through` forgets only what it names;
+in the next request, and so does one of twenty errors whose message is in Japanese, as the
+relay client sends it; `accepted_through` forgets only what it names;
 the 501st report drops the oldest and a `reports_dropped` is sent; a `429` waits its
 `Retry-After`; a `400` drops its reports and counts them; a relay out of reach keeps the
 reports and waits the backoff; a refused token sends the reports again without it; no

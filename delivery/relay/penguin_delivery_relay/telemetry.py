@@ -193,9 +193,11 @@ def _shorten(fields, name, limit, *, from_start):
 def fit_fields(fields, kinds):
     """A report's own fields fitted to MAX_REPORT_BYTES as the log writes them, as the daemon
     fits its report: the outermost frames of `trace` first (its newest frame kept), then
-    `detail`, then `message`, then each other text, the longest first, and last the newest
-    frame of `trace` itself. Words, numbers and ids are never cut; the first set of events
-    has no row whose fields other than texts come near the limit."""
+    `detail`, then `message`, then each other text, the longest first and `kind` last of
+    those of equal length, and last the newest frame of `trace` itself. Words, numbers and
+    ids are never cut; the first set of events has no row whose fields other than texts
+    come near the limit. No row of the first set holds both `detail` and `message`, so
+    their order between them is never seen."""
     if written_size(fields) <= MAX_REPORT_BYTES:
         return fields
     trace = fields.get('trace')
@@ -208,7 +210,7 @@ def fit_fields(fields, kinds):
              if kind in _LENGTHS and isinstance(fields.get(name), str)]
     order = [name for name in ('detail', 'message') if name in texts]
     order += sorted((name for name in texts if name not in order and name != 'trace'),
-                    key=lambda name: -written_size(fields[name]))
+                    key=lambda name: (-written_size(fields[name]), name == 'kind'))
     for name in order:
         _shorten(fields, name, MAX_REPORT_BYTES, from_start=False)
     if 'trace' in texts:
