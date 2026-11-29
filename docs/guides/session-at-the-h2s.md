@@ -91,9 +91,11 @@ printer's network. The hosted front server does not exist yet (hosting is phase 
 daemon has no address of its own: its pair command is always given the address of a front
 server you started, with `--backend`.
 
-<a id="the-renaming-change"></a>**The renaming change.** The daemon is being changed while this
-walk is written: the change makes the front server's address required (a daemon from before
-it, given none, falls back to an address where no PenguinSlicer runs), and has the daemon
+<a id="the-renaming-change"></a>**The renaming change.** The daemon was changed while this
+walk was written, and the change reached `main` on Sun 2026-11-29 (pull request #79): a daemon
+installed from `main` since then has it, one installed earlier does not. The change makes the
+front server's address required (a daemon from before it, given none, falls back to an
+address where no PenguinSlicer runs), and has the daemon
 call itself "PenguinSlicer's printer program" and speak of "PenguinSlicer" on its screen where
 it said "penguincam-printer", "backend" and "the relay". This walk calls it the renaming
 change. Where the daemon's screen differs on the two sides of it, the walk gives the new words

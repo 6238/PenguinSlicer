@@ -259,6 +259,14 @@ declined (decision 30).
     rules for starting (minor 5). The diagram shows Setup C (minor 8), rendered in Chromium with
     Mermaid 11. Decision 19 and the transcript name 946e9e0 (minor 1).
 
+The suites after the second review's fixes: printer delivery's fast suite, 1765 passed, twice
+in random order on two workers; then `origin/main` merged at 4e2ad04, which holds the renaming
+change (pull request #79), and 1856 passed, twice in random order on two workers. The walk's
+paragraph on the renaming change now says it reached `main` that day; the daemon's words the
+walk quotes (the status lines, the idle line, "PenguinSlicer has been told it started",
+"waiting for a fresh report from the printer") and the relay's codes, its 409 on a refused
+send and its 40 and 60 second rules were checked against the merged code.
+
 The suites after the first review's fixes: printer delivery's fast suite, 1758 passed, twice in
 random order on two workers, and once more after merging `origin/main` at 4c39e2a. The second trial
 started its servers on ports 27416, 27456, 27883 and 27990 and stopped each by its process
