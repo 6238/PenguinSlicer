@@ -125,9 +125,11 @@ def parse_version(text):
 
 
 def version_from_agent(agent):
-    """The daemon's version from its User-Agent (`penguincam-printer/<version>`), or
-    'unknown'."""
-    match = re.fullmatch(r'penguincam-printer/(\S{1,32})', (agent or '').strip())
+    """The daemon's version from its User-Agent (`penguinslicer-daemon/<version>`, or
+    `penguincam-printer/<version>` for a daemon installed under the first attempt's name),
+    or 'unknown'."""
+    match = re.fullmatch(r'(?:penguinslicer-daemon|penguincam-printer)/(\S{1,32})',
+                         (agent or '').strip())
     if match and parse_version(match.group(1)) is not None:
         return match.group(1)
     return 'unknown'

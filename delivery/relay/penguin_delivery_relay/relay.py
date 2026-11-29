@@ -675,7 +675,7 @@ class PrinterRelay:
             return {'records': len(self._records), 'deliveries': len(self._deliveries)}
 
     def ping(self, code):
-        """Read-only health answer for `penguincam-printer status`.
+        """Read-only health answer for the daemon's status command.
 
         Stores nothing: it is no word of the daemon's run, so the record's `daemon_seen_at`
         is left as it was."""

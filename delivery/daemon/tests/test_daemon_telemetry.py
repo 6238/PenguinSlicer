@@ -1035,7 +1035,7 @@ def test_the_relay_clients_telemetry_request_reads_each_answer(response, outcome
     url, headers, timeout, _body = session.calls[0]
     assert url == 'https://relay.test/printer/daemon/telemetry'
     assert headers['Authorization'] == 'Bearer the-token' and timeout == 10.0
-    assert headers['User-Agent'] == 'penguincam-printer/1.1.0'
+    assert headers['User-Agent'] == 'penguinslicer-daemon/1.1.0'
 
 
 def test_the_relay_clients_telemetry_request_without_a_token_sends_none():

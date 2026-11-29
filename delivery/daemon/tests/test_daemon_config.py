@@ -20,7 +20,7 @@ class ConfigTempFile(unittest.TestCase):
         self.path = os.path.join(self.dir, 'config.toml')
 
     def write(self, **overrides):
-        values = dict(backend_url='https://penguincam.popcornpenguins.com',
+        values = dict(backend_url='https://penguinslicer.popcornpenguins.com',
                       printer_ip='10.0.0.42', printer_serial='01P00A',
                       access_code='12345678', daemon_id='d3f8a61c09b27e450', token='')
         values.update(overrides)
@@ -126,7 +126,7 @@ class TestSaveToken(ConfigTempFile):
 
 class TestBackendUrlPolicy(ConfigTempFile):
     def test_https_is_always_accepted(self):
-        cfg.check_backend_url('https://penguincam.popcornpenguins.com', dev=False)
+        cfg.check_backend_url('https://penguinslicer.popcornpenguins.com', dev=False)
 
     def test_http_is_refused_without_dev(self):
         with self.assertRaises(ValueError) as caught:
@@ -138,16 +138,16 @@ class TestBackendUrlPolicy(ConfigTempFile):
 
     def test_a_url_that_is_not_a_url_is_refused(self):
         with self.assertRaises(ValueError):
-            cfg.check_backend_url('penguincam.popcornpenguins.com', dev=True)
+            cfg.check_backend_url('penguinslicer.popcornpenguins.com', dev=True)
 
     def test_a_trailing_slash_is_stripped_on_save(self):
         self.write(backend_url='https://example.test/')
         self.assertEqual(cfg.load_config(self.path).backend_url, 'https://example.test')
 
-    def test_a_file_without_a_backend_url_gets_the_default(self):
+    def test_a_file_without_a_backend_url_has_none(self):
         with open(self.path, 'w') as fh:
             fh.write('printer_ip = "10.0.0.42"\n')
-        self.assertEqual(cfg.load_config(self.path).backend_url, cfg.DEFAULT_BACKEND_URL)
+        self.assertEqual(cfg.load_config(self.path).backend_url, '')
 
     def test_save_creates_the_directory(self):
         path = os.path.join(self.dir, 'nested', 'config.toml')
@@ -167,7 +167,8 @@ class TestBackendUrlPolicy(ConfigTempFile):
         with open(self.path, 'rb') as fh:
             self.assertEqual(set(tomllib.load(fh)),
                              {'backend_url', 'daemon_id', 'printer_ip', 'printer_serial',
-                              'access_code', 'printer_name', 'printer_model', 'token', 'dev'})
+                              'access_code', 'printer_name', 'printer_model', 'token',
+                              'former_token', 'dev'})
 
 
 class TestWaitForConfig(ConfigTempFile):

@@ -600,6 +600,10 @@ class RunLoop:
             value = pairing.printer_text(getattr(self.config, key, ''))
             if value:
                 offered[key] = value
+        # The former pairing's token, kept by `pair --fresh`: the proof that the daemon id
+        # is this daemon's own while its former group's record still names it.
+        if getattr(self.config, 'former_token', ''):
+            offered['former_token'] = self.config.former_token
         return offered
 
     def _forget_token(self):
@@ -664,6 +668,7 @@ class RunLoop:
             return
         self.save_token(token, self.config.path)
         self.config.token = token
+        self.config.former_token = ''           # saving the token dropped it from the file
         # The code is dead once its token is collected: kept nowhere from now on.
         self.config.pairing_code = ''
         self.used_code = code

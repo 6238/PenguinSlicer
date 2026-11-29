@@ -83,6 +83,7 @@ def test_bad_printer_ports_are_refused(text):
 def test_pair_refuses_bad_printer_ports_before_asking_anything(tmp_path):
     out = io.StringIO()
     args = cli.build_parser().parse_args(['pair', '--home', str(tmp_path),
+                                          '--backend', 'https://example.test',
                                           '--printer-ports', 'nonsense'])
     assert cli.cmd_pair(args, ask=lambda: pytest.fail('asked'), out=out) == 2
     assert '--printer-ports takes two port numbers' in out.getvalue()
