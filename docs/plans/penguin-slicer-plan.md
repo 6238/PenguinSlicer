@@ -2,8 +2,9 @@
 
 Written Tue 2026-11-24, Pacific time, from the owner's plan of attack of that evening, and
 revised Thu 2026-11-26, to bring it into line with the approved hosted architecture, and
-Fri 2026-11-27, with the owner's decisions of that day, and Sat 2026-11-28, to the state
-at the end of phase 2's building. It says what PenguinSlicer is,
+Fri 2026-11-27, with the owner's decisions of that day, Sat 2026-11-28, to the state
+at the end of phase 2's building, and Sun 2026-11-29, to the state after phase 5's
+building against the simulated printer. It says what PenguinSlicer is,
 where each component stands, and the five phases of work that come next, in the owner's
 order. It is kept to the present state: when something is decided, the text says the
 result. It gives no time estimates. Where something is open, it says so.
@@ -13,14 +14,20 @@ result. It gives no time estimates. Where something is open, it says so.
 - **PenguinSlicer** (https://github.com/6238/PenguinSlicer, public, MIT) takes parts, lays
   them out on a printer's plate, slices them with Orca on a server and sends the sliced
   file to the printer. It holds five components, each its own project, which depend only
-  on the shapes in [contracts/](../../contracts/README.md).
+  on the shapes in [contracts/](../../contracts/README.md), but for the front server, which
+  runs printer delivery's relay in its own process as
+  [the relay and its caller](../../contracts/relay-caller.md) says.
 - **Built and tested:** the slice service (built and tested for one slice service process)
   and printer delivery (tested against the simulated printer only, never against the real
   H2S). **Built for phase 2 and awaiting the owner's review:** the wizard, all five steps,
   and the front server, with the slice service extended for them and the joined suite
   walking the phase's whole path in a browser over the two servers; only the tests that
   run a previous release's page and slice service against the new front server wait, for
-  a second release. Whether phase 2 is done is the owner's to say. **Not started:** the
+  a second release. Whether phase 2 is done is the owner's to say. **Built for phase 5
+  against the simulated printer, and unproven at the H2S:** the front server running the
+  relay, the wizard's printer-status icon, pairing, Send and print card, joined on one
+  machine with the real daemon; the phase is not done until the session at the H2S.
+  **Not started:** the
   Onshape integration. The wizard's mockup, version 8, which
   the owner accepted as the last version on Thu 2026-11-26, is kept as the reference for
   how the wizard looks.
@@ -35,7 +42,9 @@ result. It gives no time estimates. Where something is open, it says so.
 - **Phase 2 is built from the four guides, their details files and the contracts,**
   which are written in full. It opens with the two trials the wizard's guide names. Each
   later phase that builds something starts with a design spec agreed with the owner, for
-  what the guides do not yet settle.
+  what the guides do not yet settle, unless the owner directs otherwise: phase 5 is built
+  without one, from the contracts for the printer, on the owner's direction of Sat
+  2026-11-28.
 
 ## The documents
 
@@ -153,19 +162,20 @@ contracts.
   the model.
 - **The front server**, in `front/`, is everything behind the wizard's address: it serves
   the wizard's pages, signs users in, calls the slice service, keeps sliced files and
-  configurations, and from phase 5 runs the relay. It is built for phase 2, on one machine
-  with the development identity and a folder for each bucket
-  ([its guide](../../front/README.md)).
+  configurations, and runs the relay. It is built for phase 2, on one machine with the
+  development identity and a folder for each bucket, and its half of phase 5 is built
+  against the simulated printer ([its guide](../../front/README.md)).
 - **The Onshape integration**, in `onshape/` (not yet created), makes PenguinSlicer work
   inside Onshape (phase 4): the Onshape app and its panel; the exchange with Onshape's page
   that tells the wizard which document and element it is in and what is selected; and the
   export of the selected parts and the document's units, delivered to the wizard as a part
   set. Signing in is not part of it; that is the front server's.
 - **The joined suite**, in `together/`, is not a component: it runs the real front server
-  and the real slice service together on one machine, through their start commands and
-  interfaces alone. Both halves are built: the first drives the front server's requests as
-  the wizard makes them; the second drives the real wizard in a browser over the two
-  servers; each has one walk with the real Orca ([its README](../../together/README.md)).
+  and the real slice service together on one machine, and for the printer the real daemon
+  and the simulated printer beside them, through their start commands and interfaces
+  alone. Both halves are built: the first drives the front server's requests as the wizard
+  makes them; the second drives the real wizard in a browser over the servers; three walks
+  run with the real Orca ([its README](../../together/README.md)).
 
 ```mermaid
 flowchart TB
@@ -186,7 +196,9 @@ part set reaches the wizard, is settled by phase 4's design spec.
 
 Rules that keep the components separate:
 
-- A component depends only on `contracts/`, never on another component's code.
+- A component depends on `contracts/`, and on another component's code only where a
+  contract says so: the front server runs printer delivery's relay in its own process and
+  imports only the names [the relay and its caller](../../contracts/relay-caller.md) lists.
 - **One interface per component is the default, not a hard rule.** The slice service has
   one, its HTTP interface; there is no command for slicing by hand, and for testing an
   agent writes throwaway scripts against its routes. The wizard may exist both inside
@@ -227,9 +239,9 @@ nothing of PenguinSlicer's internals.
 
 **Words.** No sentence a user sees says "student", "mentor" or "team": PenguinSlicer is
 used by people who are not FRC teams. Where a difference in permissions must be named, the
-word is "administrator". The slice service's sentences meet this from phase 2; printer
-delivery's sentences and the text its daemon prints still use the old words, and changing
-them is known future work.
+word is "administrator". Every component's sentences meet this, printer delivery's and
+the text its daemon prints included, and a test of printer delivery reads its sentences
+and every line its daemon prints for the three words.
 
 **Progress.** Every job that can take more than a few seconds sends progress reports from
 start to finish: the stage, how far through when that can be known (never invented), the
@@ -324,8 +336,10 @@ As of Sun 2026-11-29:
   [the architecture](../architecture.md). What of it runs on one machine is built in
   phase 2: the front server and the slice service with a folder for each bucket, the
   browser's storage, coming back, restarts of either server and the log gathered into
-  the folder that stands in for the log bucket. Hosting, Onshape and printers are not built; each component's guide
-  says what the design asks of that component and which phase builds it.
+  the folder that stands in for the log bucket; and, in phase 5, the printer's part of it
+  on one machine against the simulated printer. Hosting and Onshape are not built, and
+  nothing of the printer's part has met the H2S; each component's guide says what the
+  design asks of that component and which phase builds it.
 - **The four guides** (the slice service's, printer delivery's, the front server's and
   the wizard's) were reviewed by the owner on Fri 2026-11-27, except printer delivery's,
   which the owner has not yet read; it carries the decisions of the other reviews that
@@ -645,36 +659,35 @@ machine, and the session at the H2S.
   H2S through the relay and the daemon, the printer-status icon follows it to the end,
   every line of the hardware checklist in printer delivery's details is answered, and
   daemon telemetry does what its own design says.
-- **Components:** printer delivery (the relay in the front server, the daemon on the
-  daemon's computer, the simulated printer's invented sequences replaced by recordings),
-  the wizard (the Send step exists from phase 2 with Download as its one button; this
-  phase adds sending to the printer, the print card, the printer-status icon and pairing
-  in the printer details), and the front server (the relay's caller, and the store for
-  the relay's records).
-- **First, printer delivery's tests on a fake clock.** The first piece of this phase's work
-  on printer delivery rewrites its tests that wait on the wall clock to use a fake clock
-  and fakes that put network events in an exact order, and the new work of the phase is
-  built on those fakes. Six tests ran on the wall clock before it: two in the fast suite,
-  whose code waited on the real clock until the test stopped it, two that used the
-  simulated printer, and two of the together run on real threads; the slice service's fast
-  suite had none ([the audit](../orchestration/guides/sleep-audit.md)). All six are
-  rewritten on fakes, and a check fails any test that sleeps or reads the wall clock.
+- **Components:** printer delivery (the relay in the front server and the daemon on the
+  daemon's computer, built; the simulated printer's invented sequences replaced by
+  recordings, not yet), the wizard (sending to the printer, the print card, the
+  printer-status icon and pairing in the printer details, built beside phase 2's
+  Download), and the front server (the relay's caller, and the store for the relay's
+  records, built).
+- **Printer delivery's tests on a fake clock.** Every test of printer delivery runs on a
+  fake clock and fakes that put network events in an exact order, and the phase's work is
+  built on those fakes; a check fails any test that sleeps or reads the wall clock
+  ([No test waits on the wall clock](../../delivery/README.md#no-test-waits-on-the-wall-clock)).
 - **The session at the H2S.** One session at the H2S, with the daemon saving every status
   document, gives the simulated printer real sequences and measures what the timed rule
   after a start command depends on. Its checklist is in printer delivery's details,
   [Before trusting it at the H2S](../../delivery/README-details.md#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm).
-  A print started by the daemon needs a relay. The only one today is for tests on one
-  machine, with the relay and the daemon on the same computer; a relay the daemon reaches
-  from another machine is the hosted front server of this phase. An agent prepares the
-  print started by the daemon as a written walk and tries it against the simulated
-  printer first.
+  A print started by the daemon needs a relay the daemon's computer can reach. The front
+  server runs one, and has run it only with the daemon on the same computer; a daemon on
+  another computer reaching it, whether the front server is hosted (phase 3) or started
+  by hand on the printer's network, has not been tried. An agent prepares the print
+  started by the daemon as a written walk and tries it against the simulated printer
+  first.
 - **Settled by the architecture:** pairing with a code used once and how often a
   daemon talks to the relay ([Printers](../architecture.md#printers)), what a restart of
   the front server does to a print
   ([What a restart does](../architecture.md#what-a-restart-does)), and how the relay's
   secret key is replaced ([Security](../architecture.md#security)). What that asks of the
   relay and the daemon is in [printer delivery's guide](../../delivery/README.md). The
-  messages of the pairing exchange in detail are left to this phase's design spec.
+  messages of the pairing exchange in detail are printer delivery's own, in
+  [its details](../../delivery/README-details.md#pairing), and the page's side of pairing
+  is in [the page's printer requests](../../contracts/wizard-front-server.md#the-printer-from-phase-5).
 - **Daemon telemetry.** A protocol by which the daemon sends messages about its own state
   to the relay from the moment it starts, where they are kept. It matters because the
   daemon runs on a wide variety of hardware and its problems are hard to foresee: a
@@ -686,28 +699,28 @@ machine, and the session at the H2S.
   [printer delivery's guide](../../delivery/README.md#daemon-telemetry): short reports of
   named facts, sent in a request of their own beside the sync, proven by the daemon's token,
   limited in size and in number for each daemon, and written into the log as the daemon's.
-  It is built on both halves and tested against fakes of the printer library and of the
-  front server only; the real printer and a daemon on another machine have not sent a
-  report yet.
+  It is built on both halves, tested against fakes of the printer library and of the
+  front server, and in the joined suite the real daemon, on one machine with the
+  simulated printer, sends its reports through the real front server into the log folder;
+  no daemon beside a real printer, and none on another computer, has sent a report yet.
 - **What the wizard needs from printer delivery:** who sent a delivery job, a one-line
   description of the plate, when it ended and, for a failure, its layer; "stop following"
   accepted from the sender only; the printer's name as the printer itself reports it,
   sent by the daemon when it is paired; the sliced file each delivery job used; a page's way to find its user's live delivery job and last
   print; and the time of a daemon's last sync before it went offline, written once to the
-  paired-printer record (whether it is cleared when the daemon syncs again is undecided:
+  paired-printer record and cleared at its next sync (the recommendation of an item still
+  open to the owner:
   [printer delivery's item](../../delivery/README.md#clearing-the-recorded-time-of-silence)).
-  Each is not provided, or only in part
-  ([printer delivery's details](../../delivery/README-details.md#what-the-wizard-needs)
-  list them as to be built).
+  Each is built and joined against the simulated printer
+  ([printer delivery's details](../../delivery/README-details.md#what-the-wizard-needs)).
 - **Risks:** feasibility: everything printer delivery knows about the H2S beyond one
   status document is invented; the upload's TLS version, the format of the printer's file
   listing and the first status documents after a start command can each break delivery
   outright, and the timed rule after a start command rests on timings nobody has measured.
   The daemon has never run on Windows, where the daemon's computer is likely to be. What
   telemetry must report is what is hard to foresee on hardware nobody controls. Resources:
-  the owner, the printer and the daemon's computer together, a relay the daemon can reach
-  from another machine (today's is for one machine only), and new design on both halves
-  for telemetry.
+  the owner, the printer and the daemon's computer together, and a relay the daemon can
+  reach from another computer, which has not been tried.
 
 The security questions of this phase are answered in
 [the architecture](../architecture.md#security): who may send to a printer, the pairing
