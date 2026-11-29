@@ -311,8 +311,9 @@ As of Sat 2026-11-28:
   [its guide](../../slice/README.md).
 - **Printer delivery** is built for phase 5 but for the session at the H2S (its item 17),
   daemon telemetry and its words included, and tested against the simulated printer and
-  fakes only; the front server does not run its relay yet. Its state is in
-  [its guide](../../delivery/README.md).
+  fakes only; from Sat 2026-11-28 the front server runs its relay, joined to the real daemon
+  and the simulated printer on one machine. Phase 5 is built against the simulated printer
+  and unproven at the H2S. Its state is in [its guide](../../delivery/README.md).
 - **The mockup** is at version 8, which the owner accepted as the last version on Thu
   2026-11-26, every step reviewed. It is kept as the reference for the look, with its
   [DECISIONS.md](../mockups/print-wizard/DECISIONS.md); the wizard's guide says where
@@ -347,13 +348,17 @@ As of Sat 2026-11-28:
   the relay only, all but the last step: the relay's records, keys, start and stop, the
   daemon's requests let in, the page's printer requests, the send's checks, the sliced
   file's second rule, a print's progress stream, and the relay's lines and the daemons'
-  telemetry in the log. Joining printer delivery's real relay, and everything that needs
-  it, the real daemon or the H2S, is not built. Its state is in
-  [its guide](../../front/README.md).
+  telemetry in the log; and then printer delivery's real relay joined, which the front
+  server's command runs, with the stop answering held syncs before it closes
+  ([the seam of the two](../orchestration/printer/seam-front-relay.md)). What needs the H2S
+  is not built. Its state is in [its guide](../../front/README.md).
 - **The joined suite** runs the front server and the slice service together and drives
   the wizard in Chromium over them, through the phase's "Done when", every row of the
   table of what a restart of the slice container does, and a walk of each with the real
-  Orca ([its README](../../together/README.md)).
+  Orca ([its README](../../together/README.md)); and, without the browser, the front server
+  running the real relay beside the real daemon and the simulated printer, from pairing to a
+  finished print, the refusals, cancels, unpairing, restarts and a replaced relay key. The
+  wizard against the real relay in Chromium is the next batch's.
 - **The Onshape integration** has no code.
 
 **What is undecided.** The last part of each of the four guides, "What is undecided or

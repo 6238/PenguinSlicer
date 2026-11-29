@@ -414,6 +414,27 @@ class _NotingHandler(io.StringIO):
         return super().write(text)
 
 
+def test_a_sigterm_while_serving_ends_the_serving_with_the_stop_line(tmp_path, clock):
+    # The signal a deploy sends, while the web server's loop waits for its sockets: the
+    # handler raises KeyboardInterrupt there, and the stop is the same as every other. Run
+    # in the main thread, where the front server takes the signals.
+    stdout, answered = io.StringIO(), []
+
+    def answered_then_stopped(port):
+        # An answer over HTTP shows the loop is serving; the signal then reaches it there.
+        answered.append(httpx.get(f"http://127.0.0.1:{port}/nothing", timeout=10).status_code)
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    status = serve(parse_args(["serve", "--port", "0"]),
+                   environ=environ(tmp_path, PENGUIN_FRONT_THREADS="2"), stdout=stdout,
+                   stderr=io.StringIO(), clock=clock,
+                   on_listening=lambda server: threading.Thread(
+                       target=answered_then_stopped,
+                       args=(int(server.effective_port),)).start())
+    assert status == 0 and answered == [404]
+    assert [json.loads(line)["event"] for line in stdout.getvalue().splitlines()][-1] == "stop"
+
+
 def test_a_stop_is_heard_from_before_the_start_line(tmp_path, clock):
     # A stop sent the moment the start line appears (a deploy, or the joined suite) must end
     # the serving as every stop does, with its stop line and what the log gathered: so the

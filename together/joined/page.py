@@ -33,12 +33,16 @@ class Refused(Exception):
 
 
 class Page:
-    def __init__(self, front, group=GROUP):
+    def __init__(self, front, group=GROUP, cookie=None):
+        """`cookie`: a cookie the front server sealed for another user, in place of the
+        trip that signs the development identity in."""
         self.front = front
         self.group = group
         self.version = None
         self.client = httpx.Client(base_url=front.url, timeout=BACKSTOP_S, trust_env=False,
                                    follow_redirects=False)
+        if cookie is not None:
+            self.client.cookies.set("penguinslicer", cookie)
 
     def close(self):
         self.client.close()
@@ -142,14 +146,56 @@ class Page:
         stream.wait_closed()
         return stream.reports
 
+    # The printer, from phase 5 (contracts/wizard-front-server.md, "The printer"). Each
+    # gives the answer whatever it is: (status, JSON body, headers).
+
+    def _printer(self, method, path, body=None):
+        headers = self._headers(changing=method != "GET")
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        answer = self.client.request(method, path, headers=headers,
+                                     content=None if body is None else json.dumps(body).encode())
+        self._answer(answer, range(100, 600))
+        return answer.status_code, answer.json(), answer.headers
+
+    def printer(self):
+        return self._printer("GET", "/api/printer")
+
+    def pair(self, code):
+        return self._printer("POST", "/api/printer/pairing", {"code": code})
+
+    def unpair(self):
+        return self._printer("DELETE", "/api/printer/pairing")
+
+    def send(self, slice_id):
+        return self._printer("POST", "/api/printer/deliveries", {"slice": slice_id})
+
+    def delivery(self, delivery_id):
+        return self._printer("GET", f"/api/printer/deliveries/{delivery_id}")
+
+    def cancel(self, delivery_id):
+        return self._printer("POST", f"/api/printer/deliveries/{delivery_id}/cancel")
+
+    def stop_following(self, delivery_id):
+        return self._printer("POST", f"/api/printer/deliveries/{delivery_id}/stop-following")
+
+    def mine(self):
+        return self._printer("GET", "/api/printer/mine")
+
+    def delivery_stream(self, delivery_id):
+        """A delivery job's progress stream, opened now, read as a slice job's is."""
+        return Stream(self, delivery_id,
+                      path=f"/api/printer/deliveries/{delivery_id}/events")
+
 
 class Stream:
     """One progress stream of the front server's, read as server-sent events. The events
     arrive in `events` ((name, data) pairs) and the progress reports in `reports`; each wakes
     every waiter."""
 
-    def __init__(self, page, slice_id):
+    def __init__(self, page, slice_id, path=None):
         self.slice_id = slice_id
+        self.path = path or f"/api/slices/{slice_id}/events"
         self.events = []
         self.reports = []
         #: How many comment lines (`:`, the keep-alive) the stream has carried.
@@ -168,8 +214,7 @@ class Stream:
 
     def _read(self):
         try:
-            with self._client.stream("GET", f"/api/slices/{self.slice_id}/events",
-                                     headers=self._headers) as answer:
+            with self._client.stream("GET", self.path, headers=self._headers) as answer:
                 with self._changed:
                     self.status = answer.status_code
                     self._changed.notify_all()

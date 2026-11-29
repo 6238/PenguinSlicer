@@ -32,6 +32,7 @@ its answer is raised to the web server, which ends the connection.
 """
 
 import json
+import re
 import secrets
 import traceback
 
@@ -40,6 +41,8 @@ from .errors import error_report
 
 #: The start of every path the relay serves.
 PREFIX = "/printer/"
+#: The start of a daemon's download of a sliced file; the rest of its path is a secret.
+DOWNLOAD_PREFIX = "/printer/download/"
 #: The headers the front server puts on every answer, the relay's own of these names
 #: replaced.
 OWN_HEADERS = ("X-PenguinSlicer-Version", "Cache-Control")
@@ -48,6 +51,22 @@ OWN_HEADERS = ("X-PenguinSlicer-Version", "Cache-Control")
 def is_daemon_request(environ):
     """Whether the request is the relay's: its path, as sent, begins `/printer/`."""
     return target_path_of(environ).startswith(PREFIX)
+
+
+def logged_path(environ):
+    """The path a line of the front server's may hold: cut to 200 characters, and for a
+    daemon's download, the route alone, since what follows it is the download's secret,
+    which no line holds (contracts/relay-caller.md). A download is known by the target as
+    sent and by the decoded `PATH_INFO` the relay routes on (which both waitress and the test
+    client decode from the target, `%2F` included), each with its runs of slashes made one,
+    so that no spelling of the route (`/printer/%64ownload/`, `/printer/download%2F`,
+    `/printer//download/`) brings its secret into a line. The web server's refusal of a large
+    body, which has no environment, passes its decoded path as `PATH_INFO`."""
+    path = target_path_of(environ)
+    spellings = (path, environ.get("PATH_INFO", ""))
+    if any(re.sub("/+", "/", spelling).startswith(DOWNLOAD_PREFIX) for spelling in spellings):
+        return DOWNLOAD_PREFIX + "…"
+    return path[:200]
 
 
 def client_of(environ):
@@ -91,7 +110,7 @@ def _to_relay(relay, environ, start_response, version, log):
             raise
         incident = secrets.token_hex(6)
         log.write("error", code="front.unexpected", status=500,
-                  method=environ.get("REQUEST_METHOD"), path=target_path_of(environ)[:200],
+                  method=environ.get("REQUEST_METHOD"), path=logged_path(environ),
                   incident=incident, trace="".join(traceback.format_exception(exc)))
         body = json.dumps(error_report(
             "front.unexpected", f"unexpected failure, incident {incident}; its trace is in "

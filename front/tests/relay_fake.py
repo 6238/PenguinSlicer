@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import secret_watch
+from front_fakes import BACKSTOP_S
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "wizard-front"
 
@@ -234,6 +235,16 @@ class Relay:
         self._scripts = {call: _default(call) for call in REQUESTS}
         self.uses = {}
         self.firsts = {}
+        #: delivery id -> reports (None among them: the relay stopping) handed to a new
+        #: subscription's listener inside `subscribe`, before it returns, as the real relay
+        #: does for a report made while it subscribes.
+        self.during_subscribe = {}
+        #: While set, each request to `daemon_app` is held, as the real relay holds an idle
+        #: daemon's sync, until `stop()` answers it `{"job": null, "holds": true,
+        #: "stopping": true}`; `held` is set once a request is being held.
+        self.hold_daemon_requests = False
+        self.held = threading.Event()
+        self._stopped_event = threading.Event()
         self._subscriptions = []
         self.daemon_answer = ("200 OK", [("Content-Type", "application/json")],
                               b'{"stand_in": "daemon_app"}')
@@ -318,6 +329,16 @@ class Relay:
                 subscription.close()
             else:
                 self._subscriptions.append(subscription)
+            early = list(self.during_subscribe.pop(delivery_id, ()))
+        # As the real relay does: a report made between `first` and the listener's joining
+        # is handed over before `subscribe` returns, and a relay already stopping gives None.
+        for report in early:
+            listener_now = subscription._take()
+            if listener_now is None:
+                break
+            if report is None or report.get("state") in FINAL:
+                subscription.close()
+            listener_now(copy.deepcopy(report))
         return subscription
 
     def feed(self, delivery_id, report):
@@ -370,6 +391,7 @@ class Relay:
             self.calls.append(("stop", {}))
             self.stopped = True
             subscriptions, self._subscriptions = self._subscriptions, []
+        self._stopped_event.set()
         for subscription in subscriptions:
             listener = subscription._take()
             if listener is not None:
@@ -398,8 +420,15 @@ class Relay:
             self.daemon_requests.append(request)
             answer = self.daemon_answer
             hook = self.on_daemon_request
+            holding = self.hold_daemon_requests and not self.stopped
         if hook is not None:
             hook(request)
+        if holding:
+            # The real relay's held wait: answered at once when it stops.
+            self.held.set()
+            assert self._stopped_event.wait(BACKSTOP_S), "the held request was never answered"
+            answer = ("200 OK", [("Content-Type", "application/json")],
+                      b'{"job": null, "holds": true, "stopping": true}')
         if isinstance(answer, BaseException):
             raise answer
         status, answer_headers, answer_body = answer

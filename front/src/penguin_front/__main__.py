@@ -24,11 +24,14 @@ def parse_args(argv):
 
 
 def main(argv=None, environ=None, stdout=None, stderr=None):
-    from .server import serve
+    import penguin_delivery_relay
+
+    from . import server
 
     args = parse_args(sys.argv[1:] if argv is None else argv)
-    return serve(args, environ=environ, stdout=stdout or sys.stdout,
-                 stderr=stderr or sys.stderr)
+    # Printer delivery's relay, run inside this process (contracts/relay-caller.md).
+    return server.serve(args, environ=environ, stdout=stdout or sys.stdout,
+                        stderr=stderr or sys.stderr, relay_package=penguin_delivery_relay)
 
 
 if __name__ == "__main__":  # pragma: no cover - the command line's entry

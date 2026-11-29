@@ -168,6 +168,7 @@ def _no_secret_written(monkeypatch):
         return keys, made
 
     monkeypatch.setattr(relaying, "secret_keys", relay_keys)
+    _watch_the_real_relay(monkeypatch, watch)
     monkeypatch.setattr(CookieKey, "__init__", init)
     monkeypatch.setattr(CookieKey, "seal_bytes", seal)
     monkeypatch.setattr(Log, "_print", printed)
@@ -177,6 +178,41 @@ def _no_secret_written(monkeypatch):
     secret_watch.current = secret_watch.Watch()
     leaks = watch.leaks()
     assert not leaks, f"a secret was written: {leaks[:5]}"
+
+
+def _watch_the_real_relay(monkeypatch, watch):
+    """The secrets printer delivery's real relay hands out or is handed, noted for the watch
+    as the stand-in notes its own (tests/relay_fake.py): each pairing code typed (as typed,
+    normalised and in its display form), each daemon's token the relay issues, and the
+    unguessable part of each address a daemon fetches a sliced file from. A line or an
+    answer of the front server holding one fails the test."""
+    import re
+
+    import penguin_delivery_relay
+
+    relay_class = penguin_delivery_relay.Relay
+    real_pair, real_issue = relay_class.pair, relay_class.issue_token
+    real_path = relay_class.download_path
+
+    def pair(self, asker, code):
+        if isinstance(code, str):
+            normal = re.sub(r"[^0-9A-Za-z]", "", code).upper()
+            for form in (code, normal, f"{normal[:4]}-{normal[4:]}", f"{normal[:4]} {normal[4:]}"):
+                watch.secret(form)
+        return real_pair(self, asker, code)
+
+    def issue_token(self, daemon, group_id):
+        token = real_issue(self, daemon, group_id)
+        watch.secret(token)
+        return token
+
+    def download_path(delivery_id, download):
+        watch.secret(download)
+        return real_path(delivery_id, download)
+
+    monkeypatch.setattr(relay_class, "pair", pair)
+    monkeypatch.setattr(relay_class, "issue_token", issue_token)
+    monkeypatch.setattr(relay_class, "download_path", staticmethod(download_path))
 
 
 class PartStored(AssertionError):

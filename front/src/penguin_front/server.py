@@ -50,6 +50,15 @@ CONNECTION_LIMIT = 400
 #: machine (together/tests/test_limits.py, 52,428,800 bytes): the stand-in's slice, the
 #: storing and the download back took 0.89 s together.
 FINISH_STORING_S = 10
+#: The longest a stop lets the answers to the daemons' requests in flight be sent once the
+#: relay has stopped (*proposed*), or the stop's own bound when that is shorter: the relay's
+#: stop answers every held sync at once, and a daemon's fetch of a sliced file in flight is
+#: let finish within it. Measured on one machine (tests/test_real_relay.py): fifty held
+#: syncs answered and sent in well under a second.
+DAEMON_ANSWERS_S = 5
+#: How long one round of that wait waits for the web server's sockets; the round ends at
+#: once when a socket is ready.
+SEND_ROUND_S = 0.05
 
 
 def build(settings, *, clock, stdout, relay_package=None):
@@ -80,11 +89,12 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
                          "detail": str(exc)}), file=stdout, flush=True)
         print(f"penguin_front serve: {exc}", file=stderr, flush=True)
         return 2
-    in_flight = InFlight(app)
+    in_flight = InFlight(app, apart=daemon_routes.is_daemon_request)
     server = waitress.create_server(in_flight, host=args.host, port=args.port,
                                     threads=settings.threads, ident="",
                                     max_request_body_size=MAX_BODY_BYTES + 1,
                                     connection_limit=CONNECTION_LIMIT)
+    server.stop_asked = threading.Event()
     server.channel_class = _channel_refusing_large_bodies(
         log, app.extensions[EXTENSION]["version"])
     stopping = threading.Event()
@@ -106,7 +116,7 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
     with _stop_on_signals() as signals:
         try:
             _begin(args, settings, app, log, ctx, server, on_listening)
-            server.run()
+            _run(server)
         except KeyboardInterrupt:
             # A stop asked before the web server ran (which takes one itself, and closes).
             server.close()
@@ -120,8 +130,68 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
             # the process outright.
             signals.ignore()
             stopping.set()
-            _end(follower, ctx, server, log, settings)
+            _end(follower, ctx, server, log, settings, in_flight, clock)
     return status
+
+
+def _run(server):
+    """Serve until asked to stop (a signal, or `stop_server`). Unlike waitress's own `run`,
+    the stop leaves every connection open and the web server's threads running, so that the
+    stop can answer the daemons' requests in flight once the relay has stopped
+    (`_send_daemon_answers`) before it closes them. The wait for the sockets is waitress's
+    `select` loop, as its own `run` uses by default (at most `CONNECTION_LIMIT` connections,
+    well under `select`'s 1,024)."""
+    try:
+        while server._map and not server.stop_asked.is_set():
+            wasyncore.poll(server.adj.asyncore_loop_timeout, server._map)
+    except KeyboardInterrupt:
+        pass
+
+
+def _send_daemon_answers(server, in_flight, clock, log, bound):
+    """After the relay's stop has answered every held sync: no new connection is taken, and
+    the web server's loop runs until each daemon's request in flight has been answered and
+    every answer waiting in a connection's buffer has been sent, for at most `bound` seconds
+    on the clock; past it the line `stop_daemon_answers_cut` (`bound_s`, `in_flight`)."""
+    wasyncore.dispatcher.close(server)       # the listening socket only
+    end = clock.now() + bound
+    while True:
+        if not daemon_answers_waiting(list(server._map.values()), in_flight):
+            return
+        if clock.now() >= end:
+            log.write("stop_daemon_answers_cut", bound_s=bound,
+                      in_flight=in_flight.count_apart())
+            return
+        wasyncore.poll(SEND_ROUND_S, server._map)
+
+
+def daemon_answers_waiting(channels, in_flight):
+    """Whether the stop still has a daemon's answer to send: a daemon's request being served,
+    or a connection that carried a daemon's request (`daemon`) with a request queued and not
+    yet started or an answer not yet all sent. A page's connection is never waited for: its
+    progress stream is ended after, and a page that reads slowly must not hold the stop."""
+    if in_flight.count_apart():
+        return True
+    return any(getattr(channel, "daemon", False)
+               and (getattr(channel, "total_outbufs_len", 0) or getattr(channel, "requests", ()))
+               for channel in channels)
+
+
+class StopDeadline:
+    """The stop's own bound (`PENGUIN_FRONT_STOP_S`), shared by every wait of the stop: it
+    runs from the stop's beginning, so each wait gets its own figure or what is left of the
+    bound, whichever is shorter, and none once it has passed. Unset, each wait gets its own
+    figure. The relay's `stop()` takes no bound (the contract's), so the time it takes is
+    taken from the waits after it, never cut short."""
+
+    def __init__(self, clock, stop_s):
+        self._clock = clock
+        self._end = None if stop_s is None else clock.now() + stop_s
+
+    def bound(self, own_s):
+        if self._end is None:
+            return own_s
+        return max(0, min(own_s, self._end - self._clock.now()))
 
 
 class RelayStartFailed(Exception):
@@ -162,7 +232,7 @@ def _begin(args, settings, app, log, ctx, server, on_listening):
     (on_listening or _nothing)(server)
 
 
-def _end(follower, ctx, server, log, settings):
+def _end(follower, ctx, server, log, settings, in_flight, clock):
     """The stop: everything beside the web server ended, the stop line, the log written."""
     # The slice jobs being followed are left to run; a front server started later follows
     # them again. The web server's threads are no longer adjusted, so that a following ending
@@ -170,24 +240,28 @@ def _end(follower, ctx, server, log, settings):
     # opens its stream again on the front server started next; they end first, so that each
     # is closed as `stopping`, not as its following's end.
     follower.on_count = None
-    # The relay first: it answers its held syncs at once and calls each delivery job's
-    # listener with None, so its progress streams end with the pages' others below.
+    deadline = StopDeadline(clock, settings.stop_s)
+    # The relay first, while the web server still holds its connections: it answers its
+    # held syncs at once and calls each delivery job's listener with None, so its progress
+    # streams end with the pages' others below; then the daemons' answers are sent before
+    # anything is closed, so that each daemon reconnects to the next start at once.
     if ctx.get("relay_started"):
         stop_relay(ctx["relay"], log)
+        _send_daemon_answers(server, in_flight, clock, log, deadline.bound(DAEMON_ANSWERS_S))
     ctx["collector"].stop()
     ctx["streams"].stop()
     follower.stop()
     # A sliced file being written now is let finish, for a bounded time: a write cut short
     # leaves a temporary file (the sweep of the next start removes it) and the slice job to be
     # collected again. The followings are daemon threads, ended with the process.
-    bound = FINISH_STORING_S if settings.stop_s is None else min(FINISH_STORING_S,
-                                                                  settings.stop_s)
+    bound = deadline.bound(FINISH_STORING_S)
     if not follower.finish_storing(bound):
         log.write("stop_storing_cut", bound_s=bound)
     ctx["sweeper"].stop()
     ctx["gatherer"].stop()
     ctx["load_loop"].stop()
     server.task_dispatcher.shutdown()
+    wasyncore.close_all(server._map)
     log.write("stop")
     log.stop()
 
@@ -260,10 +334,22 @@ def _channel_refusing_large_bodies(log, version):
             self.content_length = len(body)
             self.write(body)
             log.write("error", code=report["code"], status=status, method=method,
-                      path=path[:200], detail=report.get("detail"))
+                      path=daemon_routes.logged_path({"PATH_INFO": path}),
+                      detail=report.get("detail"))
 
     class Channel(HTTPChannel):
         error_task_class = RefusingTask
+        #: Whether this connection has carried a daemon's request: the stop waits for such a
+        #: connection's queued requests and unsent answers (`daemon_answers_waiting`).
+        daemon = False
+
+        def received(self, data):
+            taken = super().received(data)
+            if not self.daemon:
+                with self.requests_lock:
+                    self.daemon = any(request.path.startswith(daemon_routes.PREFIX)
+                                      for request in self.requests)
+            return taken
 
     return Channel
 
@@ -273,8 +359,11 @@ def _nothing(_server):
 
 
 def stop_server(server):
-    """End `server.run()` from any thread, as a signal does."""
-    server.trigger.pull_trigger(lambda: wasyncore.close_all(server._map))
+    """End the serving from any thread, as a signal does. A web server `serve` did not make
+    (a test's own waitress) has its loop ended by closing every socket."""
+    asked = getattr(server, "stop_asked", None)
+    server.trigger.pull_trigger(asked.set if asked is not None
+                                else lambda: wasyncore.close_all(server._map))
 
 
 class _stop_on_signals:

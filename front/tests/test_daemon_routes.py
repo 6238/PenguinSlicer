@@ -294,6 +294,22 @@ def test_over_http_a_body_over_the_web_servers_bound_is_refused_before_the_relay
     assert (error["code"], error["path"]) == ("front.bad_request", "/printer/daemon/telemetry")
 
 
+@pytest.mark.parametrize("target", ["/printer/download/j7d03a9e5/Zq3x9secretpart",
+                                    "/printer/%64ownload/j7d03a9e5/Zq3x9secretpart"])
+def test_over_http_the_large_bodys_error_line_never_holds_a_download_address_secret(
+        running, target):
+    # The web server's refusal of a body over its bound writes its own `error` line, outside
+    # the relay's routing: it too names the download's route alone (contracts/relay-caller.md).
+    from penguin_front.server import MAX_BODY_BYTES
+
+    port, relay, lines = running
+    status, _, _ = head_only(port, "POST", target, MAX_BODY_BYTES + 1)
+    assert status in (400, 413)
+    [error] = [line for line in lines() if line["event"] == "error"]
+    assert error["path"] == "/printer/download/…", error
+    assert "Zq3x9secretpart" not in json.dumps(lines())
+
+
 @pytest.mark.parametrize("target", ["//printer/daemon/sync", "/printer%2Fdaemon/sync",
                                     "/printer%2fdaemon"])
 def test_over_http_a_target_not_beginning_printer_as_sent_does_not_reach_the_relay(
@@ -307,6 +323,30 @@ def test_over_http_an_absolute_target_under_printer_reaches_the_relay(served, se
     status, _ = send(served, "GET http://h/printer/daemon/sync?b=2 HTTP/1.1\r\nHost: h\r\n"
                              "Connection: close\r\n\r\n")
     assert status == 200 and served_relay.daemon_requests[0].path == "/printer/daemon/sync"
+
+
+def test_the_backstops_line_never_holds_a_download_address_secret(client, relay, log):
+    # The download's last part is a secret of the log (contracts/relay-caller.md): the line
+    # names the route and leaves out the delivery job's id and the secret.
+    relay.daemon_answer = RuntimeError("escaped the relay")
+    client.get("/printer/download/j7d03a9e5/Zq3x9secretpart")
+    [line] = log.events("error")
+    assert line["path"] == "/printer/download/…"
+    assert "Zq3x9secretpart" not in json.dumps(log.lines)
+
+
+@pytest.mark.parametrize("target", ["/printer/%64ownload/j7d03a9e5/Zq3x9secretpart",
+                                    "/printer/download%2Fj7d03a9e5/Zq3x9secretpart",
+                                    "/printer//download/j7d03a9e5/Zq3x9secretpart"])
+def test_the_backstops_line_hides_a_download_whose_target_is_encoded_or_doubled(
+        client, relay, log, target):
+    # The target as sent begins `/printer/`, so it reaches the relay, which reads the decoded
+    # path: whatever spelling reaches the download's route, the line holds no secret.
+    relay.daemon_answer = RuntimeError("escaped the relay")
+    client.get(target)
+    [line] = log.events("error")
+    assert line["path"] == "/printer/download/…", line
+    assert "Zq3x9secretpart" not in json.dumps(log.lines)
 
 
 def test_the_backstops_line_cuts_a_long_path_to_200_characters(client, relay, log):

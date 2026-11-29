@@ -84,6 +84,29 @@ def test_the_stream_is_the_contracts_example_event_for_event(client, relay, cloc
     assert reader.answer.headers["Cache-Control"] == "no-store"
 
 
+def test_a_report_the_relay_gives_before_subscribe_returns_follows_the_first(client, relay):
+    # The real relay hands over, inside `subscribe`, a report made between its `first` and
+    # its taking the listener (penguin_delivery_relay's `Relay.subscribe`): the page gets it
+    # after the first report, as any other.
+    relay.during_subscribe[DELIVERY] = [REPORTS[1]]
+    reader = open_stream(client)
+    reader.wait(lambda r: len(r.progress()) == 2, "the first report and the early one")
+    assert [r["sequence"] for r in reader.progress()] == [1, 3]
+    relay.feed(DELIVERY, REPORTS[6])
+    reader.wait_for_end()
+
+
+def test_a_relay_stopped_before_subscribe_returns_closes_the_stream_at_once(client, relay,
+                                                                           log):
+    # The real relay, already stopping, gives its listener None inside `subscribe`.
+    relay.during_subscribe[DELIVERY] = [None]
+    reader = open_stream(client)
+    reader.wait_for_end()
+    assert len(reader.progress()) == 1
+    [closed] = log.events("stream_closed")
+    assert closed["why"] == "relay_ended"
+
+
 def test_a_report_of_a_sequence_already_sent_is_not_sent_again(client, relay):
     reader = open_stream(client)
     reader.wait(lambda r: len(r.progress()) == 1, "the first report")

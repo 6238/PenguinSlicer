@@ -10,6 +10,7 @@ delivery/README-details.md; the suites drive the same class step by step instead
 """
 
 import argparse
+import os
 import sys
 import threading
 import time
@@ -21,9 +22,22 @@ from simulator.printer import SimulatedPrinter, scenario_names
 ROUND_SECONDS = 0.2
 
 
+def newly_received(files, seen):
+    """The names, sorted, of the files in `files` ({name: bytes}) received since `seen` was
+    last given them: a name not seen, or one received again (a retry after a short upload),
+    whose bytes are a new object. `seen` is brought up to date."""
+    names = sorted(name for name, data in files.items() if seen.get(name) is not data)
+    for name in names:
+        seen[name] = files[name]
+    return names
+
+
 def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=None,
-        ready=None, clock=time.monotonic):
+        ready=None, clock=time.monotonic, keep_files=None):
     """Serve until `stop` is set (or Ctrl-C). `ready(printer)` is called once listening.
+    With `keep_files`, a folder, each file the printer receives is also written there
+    whole under its own name, once received, so that whoever runs it can compare it with
+    the file sent (the joined suite does).
 
     Each round waits ROUND_SECONDS on `stop` and measures the steps on `clock`: a test
     passes a fake clock and that clock's event, and moves the rounds on itself."""
@@ -41,16 +55,20 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
         f"{printer.mqtt_port},{printer.ftps_port} ... (IP 127.0.0.1)")
     if ready is not None:
         ready(printer)
-    seen = {'logins': 0, 'files': set(), 'commands': 0, 'published': 0}
+    seen = {'logins': 0, 'files': {}, 'commands': 0, 'published': 0}
 
     def tell():
         """Print what happened since the last call."""
         for protocol, accepted in printer.logins[seen['logins']:]:
             say(f"{protocol} login {'accepted' if accepted else 'refused'}")
         seen['logins'] = len(printer.logins)
-        for name in sorted(set(printer.files) - seen['files']):
-            say(f"received {name} ({len(printer.files[name])} bytes)")
-        seen['files'] = set(printer.files)
+        files = dict(printer.files)
+        for name in newly_received(files, seen['files']):
+            if keep_files is not None:
+                os.makedirs(keep_files, exist_ok=True)
+                with open(os.path.join(keep_files, os.path.basename(name)), 'wb') as fh:
+                    fh.write(files[name])
+            say(f"received {name} ({len(files[name])} bytes)")
         for command in printer.commands[seen['commands']:]:
             say(f"command: {command.get('command')} {command.get('file') or ''}".rstrip())
         seen['commands'] = len(printer.commands)
@@ -88,9 +106,11 @@ def main(argv=None):
                              'pick)')
     parser.add_argument('--step-seconds', type=float, default=3.0,
                         help='seconds between the status documents of the print (default 3)')
+    parser.add_argument('--keep-files', default=None, metavar='DIR',
+                        help='also write each file the printer receives into DIR')
     args = parser.parse_args(argv)
     return run(args.scenario, mqtt_port=args.mqtt_port, ftps_port=args.ftps_port,
-               step_seconds=args.step_seconds)
+               step_seconds=args.step_seconds, keep_files=args.keep_files)
 
 
 if __name__ == '__main__':

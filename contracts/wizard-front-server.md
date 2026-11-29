@@ -1254,6 +1254,14 @@ repeat, `202` (step 3), or `429` past the status requests' limit; then the user'
 sends, `429`; then the relay's `409` refusals in the order the table lists them, from
 `delivery.not_paired` to `delivery.job_in_flight` (step 4).
 
+"The printer is printing" and "has a paused print" are the printer's own report, as the
+daemon last brought it, not the printer object's `state`: while a delivery job of the group
+has not ended and the printer's report shows no print yet (from the send until the daemon's
+sync brings the report of the print it started, including the moment its stage has turned
+`printing` because the daemon said the start command went), a send of another slice job is
+`delivery.job_in_flight`, although `GET /api/printer` may already read `starting` or
+`printing`; once the report shows the print, it is `delivery.printer_busy`.
+
 **Mark:** yes. **Repeat:** step 3. **Limit:** a send that is not a repeat, with cancels,
 stop-followings and unpairing, 10 a minute for each user; a repeat, with the status
 requests, 120 a minute for each user.

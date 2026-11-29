@@ -1,0 +1,159 @@
+"""Printer delivery's two processes beside the front server, each started by its own start
+command (delivery/README-details.md, "Running the daemon" and "The simulated printer"), on
+ports the system chooses, with fresh folders.
+
+- `SimulatedPrinter`: `python -m simulator --scenario <name> --mqtt-port 0 --ftps-port 0
+  --step-seconds <s> --keep-files <folder>`, found listening by the line that names its two
+  ports, and its serial and access code read from the line it prints for `pair`. Each file
+  it receives is also written whole into its kept folder (`received`), so a test compares
+  it with the sliced file. A restart starts a new simulated printer on the same two ports,
+  with the scenario the test names.
+- `Daemon`: `python -m penguin_delivery_daemon pair --home <folder> --backend <front server>
+  --dev --printer-ports <mqtt>,<ftps>`, answered on its standard input as an administrator
+  answers it (the printer's address, serial and access code), gives the pairing code it
+  shows; then `run --home <folder>` is the daemon itself, stopped by Ctrl-C (`SIGINT`) as a
+  person stops it, and started again from the same folder.
+
+Both run from printer delivery's environment (`make -C delivery install`). Nothing here
+imports printer delivery's code.
+"""
+
+import re
+import signal
+import subprocess
+from pathlib import Path
+
+from .paths import ROOT
+from .processes import Running
+from .servers import _clean_environ, _each
+from .waits import BACKSTOP_S
+
+DELIVERY = ROOT / "delivery"
+DELIVERY_PYTHON = DELIVERY / ".venv" / "bin" / "python"
+LOOPBACK = "127.0.0.1"
+#: Seconds between the simulated printer's status documents once a print has started
+#: (`--step-seconds`; 3 by default): short, so a print of the scenario's seven documents
+#: takes a few seconds.
+STEP_S = 0.5
+
+
+class SimulatedPrinter:
+    def __init__(self, folder, scenario="whole_print", step_s=STEP_S):
+        self.folder = Path(folder)
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.kept = self.folder / "received"
+        self.scenario = scenario
+        self.step_s = step_s
+        self.mqtt_port = self.ftps_port = 0
+        self.serial = self.access_code = None
+        self.running = None
+        self.previous = []
+        self.starts = 0
+
+    def start(self, scenario=None):
+        """Start it and wait until it listens: on ports the system chooses the first time,
+        on the same ones after."""
+        self.scenario = scenario or self.scenario
+        self.starts += 1
+        argv = [DELIVERY_PYTHON, "-m", "simulator", "--scenario", self.scenario,
+                "--mqtt-port", self.mqtt_port, "--ftps-port", self.ftps_port,
+                "--step-seconds", self.step_s, "--keep-files", self.kept]
+        self.running = Running(f"printer-{self.starts}", argv, cwd=DELIVERY,
+                               env=_clean_environ({}), log_path=self.folder / "printer.log")
+        listening = self.running.wait_for_line(
+            lambda line: re.search(r"MQTT (\d+), FTPS (\d+)", line.text), "its two ports")
+        self.mqtt_port, self.ftps_port = map(int, re.search(r"MQTT (\d+), FTPS (\d+)",
+                                                            listening.text).groups())
+        named = self.running.wait_for_line(
+            lambda line: re.search(r"serial (\S+), access code (\S+)", line.text),
+            "its serial and access code")
+        self.serial, self.access_code = re.search(r"serial (\S+), access code (\S+)",
+                                                  named.text).groups()
+        return self
+
+    def stop(self):
+        """Ctrl-C, as a person stops it; it says `stopped` and exits."""
+        self.running.signal(signal.SIGINT)
+        self.running.wait_for_exit()
+        self.previous.append(self.running)
+
+    def restart(self, scenario=None):
+        return self.start(scenario)
+
+    def received(self):
+        """{name: bytes} of every file it received, as it received them."""
+        if not self.kept.is_dir():
+            return {}
+        return {path.name: path.read_bytes() for path in self.kept.iterdir()}
+
+    def wait_for(self, pattern, what, since=0):
+        """The first line of its output from `since` on matching `pattern`."""
+        return self.running.wait_for_line(lambda line: re.search(pattern, line.text), what,
+                                          since=since)
+
+    def close(self):
+        for running in _each(self.previous, self.running):
+            running.close()
+
+
+class Daemon:
+    def __init__(self, folder, front_url, printer):
+        self.home = Path(folder)
+        self.home.mkdir(parents=True, exist_ok=True)
+        self.front_url = front_url
+        self.printer = printer
+        self.running = None
+        self.previous = []
+        self.starts = 0
+        self.code = None
+
+    def _command(self, *args):
+        return [str(a) for a in (DELIVERY_PYTHON, "-m", "penguin_delivery_daemon", *args,
+                                 "--home", self.home)]
+
+    def pair(self, *, fresh=False):
+        """`pair`, answered as an administrator answers it; gives the pairing code it shows
+        (`B6MQ-DN77`). It connects to the simulated printer and waits for its first report,
+        within its own 20 s (CONNECT_WAIT_SECONDS)."""
+        argv = self._command("pair", *(["--fresh"] if fresh else []), "--backend",
+                             self.front_url, "--dev", "--printer-ports",
+                             f"{self.printer.mqtt_port},{self.printer.ftps_port}")
+        answers = f"{LOOPBACK}\n{self.printer.serial}\n{self.printer.access_code}\n"
+        done = subprocess.run(argv, input=answers, capture_output=True, text=True, cwd=DELIVERY,
+                              env=_clean_environ({}), timeout=BACKSTOP_S)
+        (self.home / "pair.log").write_text(done.stdout + done.stderr)
+        assert done.returncode == 0, f"pair exited {done.returncode}: {done.stdout}{done.stderr}"
+        found = re.search(r"Pairing code:\s+(\S+)", done.stdout)
+        assert found, f"pair showed no pairing code: {done.stdout}"
+        self.code = found.group(1)
+        return self.code
+
+    def start(self):
+        """`run`, the daemon itself, from its home."""
+        self.starts += 1
+        self.running = Running(f"daemon-{self.starts}", self._command("run"), cwd=DELIVERY,
+                               env=_clean_environ({}), log_path=self.home / "daemon.log")
+        return self
+
+    def stop(self):
+        """Ctrl-C, as a person stops it: it ends its waits, sends its last telemetry and
+        exits."""
+        self.running.signal(signal.SIGINT)
+        code = self.running.wait_for_exit()
+        self.previous.append(self.running)
+        return code
+
+    def restart(self):
+        return self.start()
+
+    def wait_for(self, pattern, what, since=0):
+        """The first line of its screen from `since` on matching `pattern`."""
+        return self.running.wait_for_line(lambda line: re.search(pattern, line.text), what,
+                                          since=since)
+
+    def config_text(self):
+        return (self.home / "config.toml").read_text()
+
+    def close(self):
+        for running in _each(self.previous, self.running):
+            running.close()

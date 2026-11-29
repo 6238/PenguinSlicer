@@ -11,6 +11,7 @@ import pytest
 
 import relay_fake
 import secret_watch
+from front_fakes import BACKSTOP_S
 from front_helpers import RELAY_KEY, Lines, environ, front
 from penguin_front.app import create_app
 from penguin_front.relay_store import RelayStore
@@ -265,13 +266,13 @@ def _run(built, tmp_path, clock, environment, use, relay_package, stdout):
         stderr=io.StringIO(), clock=clock, on_listening=ready,
         relay_package=relay_package)))
     thread.start()
-    assert listening.wait(10)
+    assert listening.wait(BACKSTOP_S)
     relay = built[0].extensions["penguin_front"]["relay"]
     try:
         use(int(servers[0].effective_port), relay, built[0])
     finally:
         stop_server(servers[0])
-        thread.join(10)
+        thread.join(BACKSTOP_S)
     return [json.loads(line) for line in stdout.getvalue().splitlines()], result, relay
 
 
@@ -320,6 +321,34 @@ def test_asked_to_stop_the_relay_is_stopped_first_before_the_streams_and_the_sto
     assert [who for who, _ in order] == ["relay", "streams"]
     assert "stop" not in order[0][1]
     assert [line["event"] for line in lines][-1] == "stop"
+
+
+def test_a_daemons_request_the_relay_holds_is_answered_at_the_stop_and_reaches_the_daemon(
+        tmp_path, clock, run):
+    # The relay answers its held syncs at its stop (contracts/relay-caller.md, "Start,
+    # restart and stop"); the front server stops the relay while its web server still holds
+    # the connections, and sends those answers before it closes them. The stand-in holds a
+    # request as the real relay holds a sync (test_real_relay.py holds the real one).
+    import httpx
+
+    answers, threads = [], []
+
+    def use(port, relay, _app):
+        relay.hold_daemon_requests = True
+
+        def sync():
+            answer = httpx.post(f"http://127.0.0.1:{port}/printer/daemon/sync", json={},
+                                timeout=BACKSTOP_S)
+            answers.append((answer.status_code, answer.json()))
+        threads.append(threading.Thread(target=sync, daemon=True))
+        threads[0].start()
+        assert relay.held.wait(BACKSTOP_S)
+
+    lines, result, relay = run(tmp_path, clock, environ(tmp_path, PENGUIN_FRONT_THREADS="2"),
+                               use)
+    threads[0].join(BACKSTOP_S)
+    assert result == [0] and relay.stopped
+    assert answers == [(200, {"job": None, "holds": True, "stopping": True})]
 
 
 def test_a_relay_whose_stop_fails_still_lets_the_stop_finish_with_a_line(tmp_path, clock, run):

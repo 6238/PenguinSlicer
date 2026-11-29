@@ -8,7 +8,9 @@ ORCA_LOCK ?= /var/tmp/penguin-locks/real-orca.lock
 # which a timeout would kill while leaving pytest running: a wall-clock limit for the whole run
 # and a limit on its address space. The two servers each test starts are processes of their
 # own, outside this limit; each test stops them, and pytest's own end stops any left.
-RUN_LIMIT_S ?= 900
+# The whole suite took 820 s on one machine once the printer's tests joined it (about twelve
+# minutes of them, the daemon's thirty seconds between offers of its pairing code).
+RUN_LIMIT_S ?= 1800
 RUN_MEMORY ?= 4G
 PYTHON = $(CURDIR)/.venv/bin/python
 TIMED = env MALLOC_ARENA_MAX=2 timeout --kill-after=10 $(RUN_LIMIT_S)
@@ -26,13 +28,15 @@ BROWSERS := $(shell d="$${PLAYWRIGHT_BROWSERS_PATH:-$$HOME/.cache/ms-playwright}
 	else echo "$$HOME/.cache/ms-playwright"; fi)
 export PLAYWRIGHT_BROWSERS_PATH := $(BROWSERS)
 
-# The suite's environment, the two servers' environments it starts them from, and the wizard's
-# build tools with Playwright's Chromium. The real Orca (about 506 MB) is installed only by
+# The suite's environment, the two servers' environments it starts them from, printer
+# delivery's (the daemon and the simulated printer), and the wizard's build tools with
+# Playwright's Chromium. The real Orca (about 506 MB) is installed only by
 # test-orca.
 install:
 	$(UV) sync --project $(CURDIR)
 	$(MAKE) -C $(CURDIR)/../slice sync
 	$(MAKE) -C $(CURDIR)/../front install
+	$(MAKE) -C $(CURDIR)/../delivery install
 	$(MAKE) -C $(CURDIR)/../wizard sync install-browser
 
 # The wizard's page files, wizard/dist/, which the browser tests' front server serves.
