@@ -26,13 +26,15 @@ BROWSERS := $(shell d="$${PLAYWRIGHT_BROWSERS_PATH:-$$HOME/.cache/ms-playwright}
 	else echo "$$HOME/.cache/ms-playwright"; fi)
 export PLAYWRIGHT_BROWSERS_PATH := $(BROWSERS)
 
-# The suite's environment, the two servers' environments it starts them from, and the wizard's
-# build tools with Playwright's Chromium. The real Orca (about 506 MB) is installed only by
+# The suite's environment, the two servers' environments it starts them from, printer
+# delivery's (the daemon and the simulated printer), and the wizard's build tools with
+# Playwright's Chromium. The real Orca (about 506 MB) is installed only by
 # test-orca.
 install:
 	$(UV) sync --project $(CURDIR)
 	$(MAKE) -C $(CURDIR)/../slice sync
 	$(MAKE) -C $(CURDIR)/../front install
+	$(MAKE) -C $(CURDIR)/../delivery install
 	$(MAKE) -C $(CURDIR)/../wizard sync install-browser
 
 # The wizard's page files, wizard/dist/, which the browser tests' front server serves.

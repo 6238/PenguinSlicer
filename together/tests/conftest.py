@@ -21,6 +21,9 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "slice_env(**settings): settings of the slice service's own")
     config.addinivalue_line("markers", "keep_sliced: keep a copy of each sliced file the stand-in "
                                        "Orca writes (SliceService.sliced_files)")
+    config.addinivalue_line("markers", "scenario(name): the simulated printer's scenario")
+    config.addinivalue_line("markers", "printer_step(seconds): the simulated printer's seconds "
+                                       "between the status documents of a print")
 
 
 @pytest.fixture
@@ -50,6 +53,37 @@ def page(front_server):
         yield page
     finally:
         page.close()
+
+
+@pytest.fixture
+def simulated_printer(tmp_path, request):
+    """The simulated printer, from its start command, on ports the system chooses. A test
+    marked `@pytest.mark.scenario("name")` plays that scenario (whole_print otherwise)."""
+    from joined.printer import SimulatedPrinter
+
+    from joined.printer import STEP_S
+
+    marker = request.node.get_closest_marker("scenario")
+    step = request.node.get_closest_marker("printer_step")
+    printer = SimulatedPrinter(tmp_path / "printer", *(marker.args if marker else ()),
+                               step_s=step.args[0] if step else STEP_S)
+    try:
+        yield printer.start()
+    finally:
+        printer.close()
+
+
+@pytest.fixture
+def daemon(tmp_path, front_server, simulated_printer):
+    """A daemon beside the simulated printer, its home a fresh folder, relaying to the front
+    server; not yet paired or started."""
+    from joined.printer import Daemon
+
+    daemon = Daemon(tmp_path / "daemon-home", front_server.url, simulated_printer)
+    try:
+        yield daemon
+    finally:
+        daemon.close()
 
 
 @pytest.fixture(scope="session")

@@ -493,7 +493,8 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
     thread = threading.Thread(target=sim_main.run, args=('whole_print',),
                               kwargs={'mqtt_port': 0, 'ftps_port': 0,
                                       'step_seconds': step_seconds, 'out': out, 'stop': stop,
-                                      'ready': on_ready, 'clock': clock},
+                                      'ready': on_ready, 'clock': clock,
+                                      'keep_files': str(tmp_path / 'kept')},
                               daemon=True)
     thread.start()
     try:
@@ -538,6 +539,8 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
     assert '--printer-ports' in text and 'access code 12345678' in text
     assert f'received {SUFFIXED}' in text and "'gcode_state': 'FINISH'" in text
     assert text.rstrip().endswith('stopped')
+    # --keep-files: the file the printer received, whole, for the joined suite to compare.
+    assert (tmp_path / 'kept' / SUFFIXED).read_bytes() == CONTENT
 
 
 class TestStoppedAtPrinter(SimTestCase):

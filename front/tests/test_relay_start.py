@@ -322,6 +322,34 @@ def test_asked_to_stop_the_relay_is_stopped_first_before_the_streams_and_the_sto
     assert [line["event"] for line in lines][-1] == "stop"
 
 
+def test_a_daemons_request_the_relay_holds_is_answered_at_the_stop_and_reaches_the_daemon(
+        tmp_path, clock, run):
+    # The relay answers its held syncs at its stop (contracts/relay-caller.md, "Start,
+    # restart and stop"); the front server stops the relay while its web server still holds
+    # the connections, and sends those answers before it closes them. The stand-in holds a
+    # request as the real relay holds a sync (test_real_relay.py holds the real one).
+    import httpx
+
+    answers, threads = [], []
+
+    def use(port, relay, _app):
+        relay.hold_daemon_requests = True
+
+        def sync():
+            answer = httpx.post(f"http://127.0.0.1:{port}/printer/daemon/sync", json={},
+                                timeout=10)
+            answers.append((answer.status_code, answer.json()))
+        threads.append(threading.Thread(target=sync, daemon=True))
+        threads[0].start()
+        assert relay.held.wait(10)
+
+    lines, result, relay = run(tmp_path, clock, environ(tmp_path, PENGUIN_FRONT_THREADS="2"),
+                               use)
+    threads[0].join(10)
+    assert result == [0] and relay.stopped
+    assert answers == [(200, {"job": None, "holds": True, "stopping": True})]
+
+
 def test_a_relay_whose_stop_fails_still_lets_the_stop_finish_with_a_line(tmp_path, clock, run):
     def use(_port, relay, _app):
         def fail():

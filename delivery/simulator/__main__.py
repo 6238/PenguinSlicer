@@ -10,6 +10,7 @@ delivery/README-details.md; the suites drive the same class step by step instead
 """
 
 import argparse
+import os
 import sys
 import threading
 import time
@@ -22,8 +23,11 @@ ROUND_SECONDS = 0.2
 
 
 def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=None,
-        ready=None, clock=time.monotonic):
+        ready=None, clock=time.monotonic, keep_files=None):
     """Serve until `stop` is set (or Ctrl-C). `ready(printer)` is called once listening.
+    With `keep_files`, a folder, each file the printer receives is also written there
+    whole under its own name, once received, so that whoever runs it can compare it with
+    the file sent (the joined suite does).
 
     Each round waits ROUND_SECONDS on `stop` and measures the steps on `clock`: a test
     passes a fake clock and that clock's event, and moves the rounds on itself."""
@@ -49,6 +53,10 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
             say(f"{protocol} login {'accepted' if accepted else 'refused'}")
         seen['logins'] = len(printer.logins)
         for name in sorted(set(printer.files) - seen['files']):
+            if keep_files is not None:
+                os.makedirs(keep_files, exist_ok=True)
+                with open(os.path.join(keep_files, os.path.basename(name)), 'wb') as fh:
+                    fh.write(printer.files[name])
             say(f"received {name} ({len(printer.files[name])} bytes)")
         seen['files'] = set(printer.files)
         for command in printer.commands[seen['commands']:]:
@@ -88,9 +96,11 @@ def main(argv=None):
                              'pick)')
     parser.add_argument('--step-seconds', type=float, default=3.0,
                         help='seconds between the status documents of the print (default 3)')
+    parser.add_argument('--keep-files', default=None, metavar='DIR',
+                        help='also write each file the printer receives into DIR')
     args = parser.parse_args(argv)
     return run(args.scenario, mqtt_port=args.mqtt_port, ftps_port=args.ftps_port,
-               step_seconds=args.step_seconds)
+               step_seconds=args.step_seconds, keep_files=args.keep_files)
 
 
 if __name__ == '__main__':
