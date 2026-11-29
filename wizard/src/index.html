@@ -47,6 +47,8 @@
       <!-- the change details, joined to the "+2 changes" pill -->
       <div id="chg-pop" class="chg-pop" hidden></div>
     </div>
+    <!-- the user's own last print, one line: "Your print finished at 11:25 am." (phase 5) -->
+    <p id="last-print" class="last-print" hidden></p>
     <div id="notices" aria-live="polite"></div>
 
     <!-- the Settings step comes first in the markup, as in the mockup -->
@@ -174,9 +176,9 @@
     </section>
     <section class="step" data-step="send" hidden>
       <h2>Send</h2>
-      <!-- phase 2: the card of what will be printed, with no printer, filled by panel/send-step.js;
-           the expired message in place of Send; a refused Download's message. The print card
-           (#send-live) and the printer's messages come in phase 5. -->
+      <!-- the print card of the user's own plate (#send-live, panel/print-card.js, phase 5); the card
+           of what will be printed and the printer's part beside it (panel/send-step.js); the
+           expired message in place of Send; a refused Download's or send's message. -->
       <div id="send-live"></div>
       <div class="send-cols">
         <div id="send-printer"></div>

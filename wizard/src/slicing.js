@@ -126,9 +126,12 @@ export const STILL_HERE_NOTICE = 'sliced-plate-still-here';
 //   back()    resolves to {quiet} when the page has opened on a stored plate it comes back to
 //             (quiet: the page's own reload for a new version, which says nothing), or to null when
 //             there is nothing to come back to (the opening failed); by default null
+//   printer   {find(slice), resume(found, {quiet})} (printing.js, phase 5): the user's own delivery
+//             job of the plate's slice job, found through GET /api/printer/mine, which coming back
+//             tries first; none before phase 5
 export function createSlicing({
   api, clock, storage, store, settings, layout, panel, report, newId, random = Math.random, mode = 'stream', follow = followJob,
-  ready = () => layout.idle(), back = () => Promise.resolve(null),
+  ready = () => layout.idle(), back = () => Promise.resolve(null), printer = null,
 }) {
   let run = 0;                  // moves on each time the page decides to slice; older work stops
   let current = null;           // {id, submissionId, fingerprint, submittedMs, body}
@@ -215,13 +218,15 @@ export function createSlicing({
     });
     if (panel.dropNotice) panel.dropNotice(STILL_HERE_NOTICE);
   }
-  async function askDetails(mine) {
+  // quietly: a refusal changes nothing (a returning page whose print keeps its sliced file)
+  async function askDetails(mine, { quietly = false } = {}) {
     const path = `/api/slices/${encodeURIComponent(current.id)}/summary`;
     const answer = await api.get(path);
     // a new slice raises run; the same slice expired meanwhile (another request refused as expired)
     // leaves run as it was and is no longer 'done'
     if (mine !== run || view.kind !== 'done') return;
     if (answer.ok && answer.body && isDetails(answer.body.sliced_file)) takeDetails(answer.body.sliced_file);
+    else if (quietly) return;
     else if (answer.ok) fail(badAnswer(path, answer.status, JSON.stringify(answer.body)));
     else if (answer.report.code === EXPIRED_CODE) expire(answer.report);
     else fail(answer.report);
@@ -525,7 +530,11 @@ export function createSlicing({
     lastSequence = -Infinity;
     current = { id: kept.id, submissionId: kept.submission_id, fingerprint: kept.fingerprint, submittedMs: kept.submitted_ms, body: built.configuration };
     const path = `/api/slices/${encodeURIComponent(kept.id)}`;
-    const answer = await api.get(path);
+    // from phase 5 the printer's row comes first: the user's own delivery jobs, asked beside it
+    const [answer, found] = await Promise.all([
+      api.get(path),
+      printer ? Promise.resolve(printer.find(kept.id)).catch(() => null) : Promise.resolve(null),
+    ]);
     if (mine !== run) return;          // the page decided something newer meanwhile
     // The plate changed while the asking was answered (a retried asking takes seconds): the answer
     // is about a plate that is no longer there, which counts as no slice job.
@@ -545,6 +554,23 @@ export function createSlicing({
       expire(r);
       if (stored === 'preview' || stored === 'send') took();
     };
+    // The plate's slice job has a delivery job, running or ended, whose sliced file is still kept
+    // (phase 5): the Send step with the sliced plate, whatever the slice job's own answer, since a
+    // print keeps its sliced file longer than the slice service remembers its slice job. The
+    // sliced file's details come with a finished slice job's answer, else they are asked, and a
+    // refusal of them changes nothing here: the print's keeping is printing.js's to tell.
+    if (found) {
+      const r = answer.ok && answer.body ? answer.body.progress : null;
+      stopFollowing();
+      setSliced(true);
+      show({ kind: 'done', report: isProgress(r) && r.job === current.id ? r : null, details: null, slice: current.id, body: current.body });
+      if (isProgress(r) && r.job === current.id && r.state === 'done' && isDetails(r.sliced_file)) takeDetails(r.sliced_file);
+      else askDetails(mine, { quietly: true });
+      if (!quiet && store.get().step !== 'send') store.set({ step: 'send' });
+      took();
+      await printer.resume(found, { quiet });
+      return;
+    }
     if (!answer.ok) {
       const r = answer.report;
       if (r.code === 'front.slice_unknown') {
@@ -760,5 +786,23 @@ export function createSlicing({
     expire(report, slice) {
       if (view.kind === 'done' && view.slice === slice) expire(report);
     },
+    // A send of the sliced plate `slice` was accepted (phase 5): its sliced file is kept while the
+    // delivery job has not ended (the details' expires_at is then null), so no expiry is counted.
+    hold(slice) {
+      if (view.kind === 'done' && view.slice === slice) endExpiry();
+    },
+    // A delivery job of `slice` ended, its final report's sliced_file_kept the new keeping: the
+    // expiry counted afresh on the page's own clock from its expires_in_s, or, null, the sliced file
+    // no longer kept, the expired message.
+    kept(slice, keeping) {
+      if (view.kind !== 'done' || view.slice !== slice) return;
+      if (keeping === null) { expire(null); return; }
+      if (keeping && typeof keeping.expires_in_s === 'number' && Number.isFinite(keeping.expires_in_s)) {
+        endExpiry();
+        expiry = clock.after(Math.max(0, keeping.expires_in_s) * 1000, () => { expiry = null; expire(null); });
+      }
+    },
+    // Resolves once coming back has decided where the page opens (at once with nothing to come back to).
+    cameBack,
   };
 }

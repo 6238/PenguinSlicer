@@ -105,6 +105,40 @@ export const NO_PRINTER_TODO = (group) => `Anyone in ${group} can pair one: star
 export const PAIR_A_PRINTER = 'Pair a printer';
 export const MEANWHILE = 'Meanwhile, download the file and print it from Orca Slicer or Bambu Studio.';
 
+// After Send (wizard/README.md, "After Send", "A print that has gone quiet", "The user's last
+// print"): the print card of the user's own plate, its track, its figures, Cancel sending, Stop
+// following, and the last-print note. The words of the card's head and figures are the mockup's.
+export const TRACK = ['Sending', 'Starting', 'Heating', 'Printing', 'Done'];
+export const THE_PRINTER = 'the printer';
+export const CARD_HEAD = {
+  sending: (name) => `Sending to ${name}`,
+  starting: 'Starting the print',
+  heating: 'Heating the bed and nozzle',
+  printing: 'Printing',
+  waiting: (label) => (label ? `Waiting for a person: ${label.charAt(0).toLowerCase()}${label.slice(1)}` : 'Waiting for a person'),
+  failed: 'Print stopped',
+};
+export const PLATE_ON = (count, name) => {
+  const plate = `${count} ${count === 1 ? 'instance' : 'instances'}`;
+  return name ? `${plate}, on ${name}` : plate;
+};
+export const CARD_CELL = {
+  layer: 'layer', timeLeft: 'time left', finish: 'expected finish', sentAt: 'sent at',
+  layerReached: 'layer reached', stoppedAt: 'stopped at',
+};
+export const CANCEL_SENDING = 'Cancel sending';
+export const CANCELLING = 'Cancelling…';
+export const CANCELLED_WHAT = (name) => `Sending cancelled. Nothing reached ${name} and nothing will print.`;
+export const CANCELLED_TODO = 'Your sliced plate is still here.';
+export const NO_NEWS_FROM = (name, time) => `No news from ${name} since ${time}. The print may still be running; these figures are from then.`;
+export const STOP_FOLLOWING = 'Stop following';
+export const KEEP_FOLLOWING = 'Keep following';
+export const STOP_QUESTION = 'Stop following this print? PenguinSlicer will no longer show its progress and cannot say how it ended. The print itself is not stopped; that is done at the printer\'s screen.';
+export const STOPPED_YOURS_WHAT = (name) => `Stopped following your print on ${name}.`;
+export const STOPPED_YOURS_TODO = 'How it ended is not known.';
+export const BACK_PRINTING = (name) => `Back where you were. You had sent your plate to ${name} before you left; its progress is below.`;
+export const LAST_PRINT_NOTE = (time) => `Your print finished at ${time}.`;
+
 // The labels of the details' figures (the mockup's).
 export const LABEL = {
   sending: 'Sending',

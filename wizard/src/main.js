@@ -25,6 +25,8 @@ import { createPartsStep } from './panel/parts-step.js';
 import { createPrinterIcon } from './panel/printer-icon.js';
 import { createPrinterStatus } from './printer.js';
 import { createPairing } from './pairing.js';
+import { createPrintCard } from './panel/print-card.js';
+import { createPrinting } from './printing.js';
 import { createSending } from './sending.js';
 import { createPreviewStep } from './panel/preview-step.js';
 import { createSlicing } from './slicing.js';
@@ -101,11 +103,15 @@ const opened = openWizard({ api, store, panel, storage }).then(async (outcome) =
 // (a tab click from the Parts step goes past the Layout step) and the Layout step's work is done.
 // Coming back: once opened on a stored plate, the page asks about its slice job and opens where the
 // user will want to be, saying nothing after its own reload for a new version or its own sign-in trip.
+// From phase 5 coming back tries the printer's row first: the user's own delivery job of the plate's
+// slice job, through printing.js (made below, before coming back can run).
+let printing = null;
 const slicing = createSlicing({
   api, clock: realClock, storage, store, settings, layout, panel, newId: () => randomId(),
   report: (what, fields) => reports.failure(what, fields),
   ready: () => opened.then(() => layout.catchUp()).then(() => layout.idle()),
   back: () => opened.then((outcome) => (outcome.opened ? { quiet: Boolean(outcome.selfReload) || signIn.cameBack() } : null)),
+  printer: { find: (slice) => printing.find(slice), resume: (found, how) => printing.resume(found, how) },
 });
 // The result around the layer preview, and the Send step with Download as its one button.
 const result = createResult({ api, slicing, store, panel, geometry, save: saveLink });
@@ -120,17 +126,21 @@ const previewStep = createPreviewStep(document.querySelector('section.step[data-
 // The printer (phase 5): its status asked once the page has opened for the current group, and
 // every PRINTER_POLL_S after; the printer-status icon and its details drawn from it.
 // Pairing and unpairing in the printer details, and Send with the printer on the Send step.
+// After Send: the user's own delivery job followed on the print card, Cancel sending and Stop
+// following, the last-print note, and the returning page's delivery job.
 const printerStatus = createPrinterStatus({ api, clock: realClock, store });
+printing = createPrinting({ api, clock: realClock, store, slicing, printerStatus, panel });
 const pairing = createPairing({ api, clock: realClock, store, panel, printerStatus });
+const confirm = (anchor, spec) => panel.tell.confirm(anchor, spec);
 const printerIcon = createPrinterIcon(document.getElementById('wizard'), {
-  store, clock: realClock, closeChangeDetails: () => panel.closeChangeDetails(),
-  pairing, confirm: (anchor, spec) => panel.tell.confirm(anchor, spec),
+  store, clock: realClock, closeChangeDetails: () => panel.closeChangeDetails(), pairing, confirm, printing,
 });
-opened.then((outcome) => { if (outcome.opened) printerStatus.start(); });
-const sending = createSending({ api, clock: realClock, store, slicing, printerStatus });
+opened.then((outcome) => { if (outcome.opened) { printerStatus.start(); printing.start(); } });
+const sending = createSending({ api, clock: realClock, store, slicing, printerStatus, printing });
 const sendStep = createSendStep(document.querySelector('section.step[data-step="send"]'), {
   slicing, result, store, root: document.getElementById('wizard'), sending, printerIcon,
 });
+const printCard = createPrintCard(document.getElementById('wizard'), { printing, store, confirm });
 // a change to the plate makes a sliced plate unsliced, until it is the sliced plate again
 for (const source of [layout, settings, parts, store]) source.subscribe(() => slicing.plateChanged());
 
@@ -152,7 +162,7 @@ const opening = endOpening(opened, {
   mark: (how) => { document.documentElement.dataset.opened = how; },
 });
 
-export const wizard = { version, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, pairing, printerIcon, sending, opening, reloader };
+export const wizard = { version, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, pairing, printerIcon, sending, printing, printCard, opening, reloader };
 
 document.documentElement.dataset.version = version;
 document.documentElement.dataset.started = 'true';

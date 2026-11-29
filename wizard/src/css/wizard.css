@@ -81,7 +81,9 @@ body { background: #f6f8fa; }
    pairing form and Unpair this printer below them are kept. */
 .pstat-pop .pp-main { display: contents; }
 .pstat-pop .pp-tail[hidden], .pstat-pop .pp-pair[hidden], .pstat-pop .pp-unpair[hidden],
-.pstat-pop .pp-error[hidden], .pstat-pop .pp-unpair-line[hidden] { display: none; }
+.pstat-pop .pp-error[hidden], .pstat-pop .pp-unpair-line[hidden], .pstat-pop .pp-stop-error[hidden] { display: none; }
+/* Stop following's refusal under its link, as the pairing form's under its field */
+.pstat-pop .pp-stop-error { margin-top: 6px; font-size: 12px; color: var(--danger); }
 /* The pairing form (designed in the guide; the mockup never drew it): the label as the panel's
    field labels, the field and Pair on one line, a refusal in red under them. */
 .pstat-pop .pp-pair { margin-top: 10px; }
@@ -113,3 +115,16 @@ body { background: #f6f8fa; }
                padding: 8px 12px 10px; font-size: 13px; line-height: 1.45; }
 .confirm-pop p { margin: 0; }
 .confirm-pop .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+
+/* The print card (the mockup's .print-card). Designed here, as the mockup never drew them: a print
+   gone quiet keeps its last figures greyed under the amber line; the card's messages (waiting for
+   a person, a failure, a refusal) sit under its figures; Stop following is a quiet link beside
+   Cancel sending's place. */
+.print-card.stale .pc-pct, .print-card.stale .pc-bar, .print-card.stale .pc-grid, .print-card.stale .pc-track { opacity: 0.5; }
+.print-card .pc-quiet { margin-top: 8px; }
+.print-card .msg { margin: 8px 0 0; }
+.print-card .pc-acts { gap: 12px; align-items: center; }
+#wizard .print-card .pc-stop { font-size: 13px; }
+#wizard .print-card .pc-stop:disabled, #wizard .pstat-pop .pp-stop:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+#wizard .pstat-pop .pp-stop { font-size: 12px; }
+.pstat-pop .pp-stop-box { margin-top: 4px; }

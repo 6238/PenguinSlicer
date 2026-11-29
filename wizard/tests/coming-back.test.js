@@ -30,7 +30,7 @@ async function sliced({ step = 'layout' } = {}) {
 }
 
 // A second page on the same stored plate, opened on `step` (the stored step), coming back.
-async function comeBack(page, { step = 'layout', quiet = false, answer = null, ids = 'again' } = {}) {
+async function comeBack(page, { step = 'layout', quiet = false, answer = null, ids = 'again', printer = undefined } = {}) {
   if (answer) page.server.script('GET', ASK, answer);
   // the store begins on the Parts step and the opening sets the stored step, as opening.js does
   const store = createStore();
@@ -43,7 +43,7 @@ async function comeBack(page, { step = 'layout', quiet = false, answer = null, i
   let n = 0;
   const slicing = createSlicing({
     api: page.api, clock: page.clock, storage: page.storage, store, settings: {}, layout: page.layout, panel,
-    report() {}, newId: () => `${ids}-${(n += 1)}`, random: () => 0.5, back: () => Promise.resolve({ quiet }),
+    report() {}, newId: () => `${ids}-${(n += 1)}`, random: () => 0.5, back: () => Promise.resolve({ quiet }), printer,
   });
   const asked = page.server.made('GET', ASK).length;
   store.set({ ...page.store.get(), step, sliced: false, expired: false });
@@ -398,6 +398,110 @@ test('an opening that throws leaves coming back with no rejected promise of its 
     process.off('unhandledRejection', listener);
   }
   assert.deepEqual(unhandled, []);
+});
+
+// ---- the printer's row (phase 5): the plate's slice job has a delivery job in GET /api/printer/mine
+
+// A stand-in for printing.js's find and resume: `found` is what GET /api/printer/mine found for
+// the plate's slice job; resume records what it was told.
+function printerBack(found) {
+  const calls = [];
+  return {
+    calls,
+    find: async (slice) => { calls.push(['find', slice]); return found; },
+    resume: async (f, how) => { calls.push(['resume', f && f.kind, how.quiet]); },
+  };
+}
+const LIVE = { kind: 'live', job: { id: 'j5b20e7c4', slice: JOB } };
+const ENDED = { kind: 'ended', job: { id: 'j19a3f6b0', slice: JOB } };
+
+for (const step of ['parts', 'layout', 'preview', 'send']) {
+  test(`the plate's slice job has a print running: the Send step from the ${step} step, the result kept, the print followed, nothing said of the slice`, async () => {
+    const page = await sliced({ step });
+    const printer = printerBack(LIVE);
+    const back = await comeBack(page, { step, answer: progressAnswer(doneReport()), printer });
+    assert.equal(back.store.get().step, 'send');
+    assert.equal(back.view().kind, 'done');
+    assert.equal(back.view().slice, JOB);
+    assert.equal(back.store.get().sliced, true);
+    assert.deepEqual(printer.calls, [['find', JOB], ['resume', 'live', false]]);
+    assert.deepEqual(back.notices, [], 'the print\'s notification is printing.js\'s, not "sliced and ready"');
+    assert.equal(submitted(page), 1);
+  });
+}
+
+test('the rows\' order: a plate with an ended print and an unknown slice job submitted three hours ago opens on the Send step', async () => {
+  const page = await sliced();
+  await page.clock.advance(3 * 3600 * S);
+  const printer = printerBack(ENDED);
+  const back = await comeBack(page, { answer: steps.report(errorReport('front.slice_unknown')), printer });
+  assert.equal(back.store.get().step, 'send');
+  assert.equal(back.view().kind, 'done');
+  assert.equal(back.view().slice, JOB);
+  assert.deepEqual(printer.calls.at(-1), ['resume', 'ended', false]);
+  assert.equal(submitted(page), 1, 'nothing sliced by itself');
+});
+
+test('the printer\'s row wins over an expired slice job, and over a slice job that failed', async () => {
+  for (const answer of [progressAnswer(failedReport(errorReport('front.sliced_file_expired'), 42)), progressAnswer(failedReport(errorReport('slice.timeout')))]) {
+    const page = await sliced();
+    const printer = printerBack(ENDED);
+    const back = await comeBack(page, { answer, printer });
+    assert.equal(back.store.get().step, 'send');
+    assert.equal(back.view().kind, 'done');
+  }
+});
+
+test('the printer\'s row with the sliced file\'s details refused: the Send step and the sliced plate kept, nothing failed or expired', async () => {
+  for (const refusal of [steps.report(errorReport('front.sliced_file_expired')), steps.report(errorReport('front.slice_unknown')), steps.report(errorReport('front.bad_request'))]) {
+    const page = await sliced();
+    await page.clock.advance(3 * 3600 * S);
+    page.server.script('GET', `${ASK}/summary`, refusal);
+    const asked = page.server.made('GET', `${ASK}/summary`).length;
+    const printer = printerBack(ENDED);
+    const back = await comeBack(page, { answer: steps.report(errorReport('front.slice_unknown')), printer });
+    await settle(page.clock);
+    assert.equal(page.server.made('GET', `${ASK}/summary`).length, asked + 1, 'the details were asked');
+    assert.equal(back.store.get().step, 'send');
+    assert.equal(back.view().kind, 'done');
+    assert.equal(back.store.get().expired, false);
+  }
+});
+
+test('the page\'s own reload with a print running stays on its step and follows the print quietly', async () => {
+  const page = await sliced({ step: 'layout' });
+  const printer = printerBack(LIVE);
+  const back = await comeBack(page, { step: 'layout', quiet: true, answer: progressAnswer(doneReport()), printer });
+  assert.equal(back.store.get().step, 'layout');
+  assert.deepEqual(printer.calls.at(-1), ['resume', 'live', true]);
+  assert.equal(back.view().kind, 'done');
+});
+
+test('no delivery job of the plate\'s slice job: the rows of phase 2 decide, as before', async () => {
+  const page = await sliced({ step: 'parts' });
+  const printer = printerBack(null);
+  const back = await comeBack(page, { step: 'parts', answer: progressAnswer(doneReport()), printer });
+  assert.equal(back.store.get().step, 'preview');
+  assert.deepEqual(back.notices.map((x) => x.what), [T.BACK_SLICED]);
+  assert.deepEqual(printer.calls, [['find', JOB]]);
+});
+
+test('a delivery job holds the sliced file\'s expiry, and its end moves it: a new count, or expired when the file is no longer kept', async () => {
+  const page = await sliced({ step: 'preview' });
+  const back = await comeBack(page, { step: 'preview', answer: progressAnswer(doneReport(41, { expires_in_s: 60 })) });
+  assert.equal(back.view().kind, 'done');
+  back.slicing.hold(JOB);
+  await page.clock.advance(120 * S);
+  assert.equal(back.view().kind, 'done', 'held while the print goes on');
+  back.slicing.kept('another', { slice: 'another', expires_in_s: 1 });
+  back.slicing.kept(JOB, { slice: JOB, expires_at: '2026-11-28T22:00:00Z', expires_in_s: 30 });
+  await page.clock.advance(30 * S - 1);
+  assert.equal(back.view().kind, 'done');
+  await page.clock.advance(1);
+  assert.equal(back.view().kind, 'expired', 'counted on the page\'s clock from the final report');
+  const again = await comeBack(page, { step: 'preview', answer: progressAnswer(doneReport(41, { expires_in_s: 600 })) });
+  again.slicing.kept(JOB, null);
+  assert.equal(again.view().kind, 'expired', 'no longer kept');
 });
 
 test('the asking is retried quietly like any request, and the page opens once it is answered', async () => {

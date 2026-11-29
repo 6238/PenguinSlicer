@@ -1,12 +1,15 @@
 """A plate taken from the Parts step to Download by keyboard alone, in Chromium
 (wizard/README-details.md, "Accessibility"): the file added through the chooser that the upload
 area opens on Enter, then only Tab, Shift+Tab, Enter and Space, step by step, to Download the sliced
-file; at every element the focus reaches on the way, the focus is visible.
+file; at every element the focus reaches on the way, the focus is visible. From phase 5 the same walk
+goes on against the fake with a printer: Send by Enter, the print card to the print's end.
 
 Time in the page is Playwright's fake clock, so the slicing card's times and the tooltips move only
 when the test moves them; each wait is for an event in the page."""
-from tests_browser.conftest import Wizard
+from tests_browser.conftest import DIST, Wizard
+from tests_browser.fake_front_server import FakeFrontServer
 from tests_browser.test_parts_step import box_stl
+from tests_browser.test_printer_icon import example
 from tests_browser.test_preview_step import until_drawn
 
 # Whether the focused element shows its focus: an outline of its own, one on its ::before (the step
@@ -48,8 +51,8 @@ def press(w, key, step=None):
         w.until("return wizard.store.get().step === arg;", step)
 
 
-def test_a_plate_is_taken_from_parts_to_download_by_keyboard_alone(page, front_server):
-    w = Wizard(page, front_server, width=320)
+def walk_to_send(w, page):
+    """From the Parts step to the Send step by keyboard alone, as a user does."""
     # Parts: the upload area opens the file chooser on Enter
     tab_to(w, "#dropzone")
     with page.expect_file_chooser() as chooser:
@@ -79,6 +82,11 @@ def test_a_plate_is_taken_from_parts_to_download_by_keyboard_alone(page, front_s
     passed = tab_to(w, "#btn-next")
     assert "layer-slider" in passed and "btn-layer-down" in passed and "btn-preview-view" in passed
     press(w, "Enter", "send")
+
+
+def test_a_plate_is_taken_from_parts_to_download_by_keyboard_alone(page, front_server):
+    w = Wizard(page, front_server, width=320)
+    walk_to_send(w, page)
     # Send: Download the sliced file
     tab_to(w, "#btn-do")
     with page.expect_download() as download:
@@ -88,3 +96,31 @@ def test_a_plate_is_taken_from_parts_to_download_by_keyboard_alone(page, front_s
     tab_to(w, "#stepbar li[data-step=parts]", back=True)
     press(w, "Enter", "parts")
     assert w.problems == []
+
+
+def test_a_plate_is_taken_from_parts_through_send_to_a_prints_end_by_keyboard_alone(page):
+    """Phase 5: the same walk against the fake front server with a free printer, Send by Enter, the
+    print card followed to its end, the last-print note, and Send back for the same sliced plate."""
+    with FakeFrontServer(DIST, printer=True) as server:
+        server.set_printer(example("printer-free.json"))
+        w = Wizard(page, server, width=320)
+        walk_to_send(w, page)
+        # Send: the button is Send to the printer's name; Enter sends at once
+        tab_to(w, "#btn-do")
+        assert w.page.locator("#btn-do").inner_text() == "Send to Shop H2S"
+        w.page.keyboard.press("Enter")
+        w.until("return document.querySelector('#send-live .print-card') !== null;")
+        delivery = w.run("return wizard.printing.model().card.id;")
+        # Cancel sending is reached by Tab while the plate is on its way, and is a button
+        tab_to(w, "#send-live .pc-cancel", back=True)
+        printing = example("printer-delivery-printing.json")["progress"]
+        server.feed_delivery(delivery, {**printing, "job": delivery, "sequence": 57})
+        w.until("return document.querySelector('#send-live .pc-pct')?.textContent === '38%';")
+        assert w.page.locator("#btn-do").inner_text() == "Printing…"
+        done = example("printer-delivery-done.json")["progress"]
+        server.feed_delivery(delivery, {**done, "job": delivery, "sequence": 141})
+        w.until("return document.querySelector('#send-live .print-card') === null && !document.getElementById('last-print').hidden;")
+        w.until("return document.getElementById('btn-do').textContent === 'Send to Shop H2S' && !document.getElementById('btn-do').disabled;")
+        # Send is back for the same sliced plate, reached by keyboard
+        tab_to(w, "#btn-do")
+        assert w.problems == []

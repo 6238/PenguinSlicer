@@ -8,9 +8,12 @@ step with advanced mode, the Layout step, the Preview step's slicing with every 
 failure and its result with the layer preview, a sliced plate that expires, the Send step
 with Download as its one button, coming back to running work, the page reloading itself for
 a new version and the wizard's reports about itself: phase 2 is built. Of phase 5, the
-printer-status icon with the printer details, pairing and unpairing, and the Send step with
-a printer are built, against a stand-in for the front server that answers as the contract
-says, with the page's following of a print's progress underneath them; what waits for later phases is listed in
+printer-status icon with the printer details, pairing and unpairing, the Send step with
+a printer, the print card after Send with Cancel sending, a print that has gone quiet with Stop
+following, the last-print note, and coming back to the Send step to a print are built, against a
+stand-in for the front server that answers as the contract says, with the page's following of a
+print's progress underneath them. None of it has yet met the real front server's printer half,
+the real relay or a real printer; what waits for them, and for later phases, is listed in
 [What is to be built, by phase](#what-is-to-be-built-by-phase).
 This guide is its design: what a user sees and does at
 every step, what the code in the browser must do and how well, and what is still undecided.
@@ -2534,8 +2537,8 @@ downloading, has been walked in Chromium against the fake front server, and is a
 of the result and of the Send step beside the mockup's, at four widths, are kept with the build
 records.
 
-Coming back is built as [Coming back to running work](#coming-back-to-running-work) describes it,
-every row but the printer's, which comes with the printer in phase 5. A page that opens on a stored
+Coming back is built as [Coming back to running work](#coming-back-to-running-work) describes it;
+its first row, the printer's, is phase 5's and is described with it below. A page that opens on a stored
 plate whose slice is of the plate as it stands asks the front server once what became of it: still
 slicing, it opens the Preview step with the slicing card and says "Back where you were. Your plate
 was still slicing when you left; see below."; finished, the Preview step with the result and "Back
@@ -2608,19 +2611,75 @@ contract and its examples say, so that the two meet when they are joined. Built 
   and the two end together, even if the sliced plate or the group changes meanwhile, since the
   limit is the user's own;
   a send whose answer was lost and whose second sending met the answer that a print is already on
-  its way follows that print when it is the same sliced plate. Until the print card is built, an
-  accepted send leaves the button off, following the plate's stage. Pictures of the step beside
+  its way follows that print when it is the same sliced plate. Pictures of the step beside
   the mockup's in its five printer states, and of the screens the mockup never drew (the form,
   Unpair, a refused send), at four widths, are kept with
   [the build record](../docs/orchestration/printer/records/wizard-p2-pairing-send.md).
+- **After Send**, as [After Send](#after-send) describes it: once a send is accepted the print card
+  stands at the top of the step, the plate in words ("2 instances, on Shop H2S"), its stage lit on
+  the track of Sending, Starting, Heating, Printing and Done, with printer delivery's own words for
+  the stage under it, and the figures the printer reports; the button is off and follows the stage,
+  and the plate-clear line is gone while the plate is on its way. Cancel sending is offered until
+  printer delivery allows the start; cancelled, the card goes and a notification says nothing will
+  print; a cancel that comes too late shows printer delivery's sentence on the card, which goes on
+  following the print. Waiting for a person is an amber message on the card; a failure is the card
+  in red with printer delivery's sentences, Send back under the plate-clear line for the same sliced
+  plate, and Slice again when printer delivery says the plate must be sliced again; a finished
+  print leaves no card, only the last-print note. Each end moves the moment the sliced file
+  expires, and while a print goes on the page does not count down to it. Only the figures change
+  between reports, so a button is never replaced under the pointer.
+- **A print that has gone quiet**, as [A print that has gone quiet](#a-print-that-has-gone-quiet)
+  describes it: the card keeps its last figures, greyed, under the amber line that says since when
+  nothing has been heard, and clears at the next report; the card stays when the printer turns
+  Offline. Stop following, for the sender only and only once the print had started, is on the card
+  and in the printer details, asks in a confirmation, and ends with "Stopped following your print on
+  Shop H2S. How it ended is not known."; each refusal shows the fresh figures, and a print printer
+  delivery gave up after a day says so in its own sentences. After too many requests, the link is
+  off for the wait printer delivery names, with its sentence beside it, on the card or in the
+  printer details, also for a print sent from another tab, and a press during the wait sends
+  nothing. Neither is ever shown as a failed or a
+  finished print.
+- **The last-print note and coming back**, as [The user's last print](#the-users-last-print) and the
+  first row of [Coming back to running work](#coming-back-to-running-work) describe them: "Your
+  print finished at 11:25 am." at the top of the Send step, and on the step a returning page opens
+  until the user leaves it, gone 12 hours after the print finished or when the user sends again. A
+  returning page whose plate has a print, running or ended with its sliced file still kept, opens on
+  the Send step, whatever the slicer says of the slice: running, the card and "Back where you were.
+  You had sent your plate to Shop H2S before you left; its progress is below."; finished, the note;
+  failed, the failure on the card. The page asks for the user's own prints only once the printer's
+  status has answered, so a front server without a printer is never asked; a returning page
+  therefore opens its step only once the printer's status has first answered, which a slow
+  printer status delays by as long.
+- **The whole, by keyboard**: a plate is taken from the Parts step through Send to a print's end by
+  keyboard alone, against the stand-in, as a test. Pictures of the step after Send beside the
+  mockup's, at each stage, waiting, failed and finished, and of the screens the mockup never drew (a
+  print gone quiet, Stop following, a cancel too late, a returning page's print), at four widths,
+  are kept with
+  [the build record](../docs/orchestration/printer/records/wizard-p3-after-send-quiet-last-print-whole.md).
 - **Following a print**: the page follows a print's progress as it follows a slice's, and takes the
   first report after a restart of the front server as the current one, since the server may then
   number its reports from lower than the page saw. When the front server says the page asks about
   the printer too often, the page waits as long as it is told and asks again, showing nothing.
-- One gap between the mockup and what the contract carries is listed with
-  [the build record](../docs/orchestration/printer/records/wizard-p1-fake-following-icon.md#targets-missed):
+- Three gaps between the mockup and what the contract carries are listed with the build records
+  ([the first](../docs/orchestration/printer/records/wizard-p1-fake-following-icon.md#targets-missed),
+  [the third](../docs/orchestration/printer/records/wizard-p3-after-send-quiet-last-print-whole.md#targets-missed)):
   while a plate is on its way to the printer, the printer's status gives no share sent, so the
-  icon says "Sending" with no percent and the details show no time left, finish or bar.
+  icon says "Sending" with no percent and the details show no time left, finish or bar; the print
+  card shows the share sent only once the file is moving, and no layer, time left or finish until
+  the printer reports them, where the mockup showed figures from the slice's own estimate from the
+  start; and a failed print's card has no folded Details, since printer delivery's error report
+  carries no sentence for them.
+
+What waits for the real front server, the real relay and the real printer. Everything above is
+built and tested against the stand-in, which answers exactly as the contract and its examples say.
+Whether the real front server and relay give the same answers in the same order (above all, that
+the printer's status shows a user's own print from the moment it is sent, and that every end of a
+print carries the sliced file's new keeping) is known only when they are joined, which is the
+remaining work of phase 5 for the wizard: a walk of the real wizard over the real front server, the
+real relay, a daemon and the simulated printer, from pairing to a finished print. What a real
+printer reports while it heats, waits and fails, and so the words under the card's track and the
+sentences of a failure, is known only once it is recorded. The page on how to pair a printer is not
+written; its links lead to printer delivery's guide meanwhile.
 
 | Phase | What of the wizard is built |
 |---|---|
