@@ -2735,6 +2735,7 @@ many bytes as characters in the line; a missing one is written `unknown`.
 | `200` | `{"accepted_through": 17}`: every report up to that `n` of this `boot` is taken (kept, or dropped by the relay's rules) | Forgets those reports; sends the rest at the next request |
 | `401` | `{"error": "repair"}`, a token that does not verify, or one that names another daemon than the body's `daemon` | Sends its reports from then on without that token, as unproven, at once; its sync's own rules apply to the token |
 | `403` | `{"error": "unpaired"}`, a token whose daemon no paired-printer record names | The same |
+| `503` | `{"error": "store unavailable"}`, the store failing while the token is proven | Keeps its reports and tries again with the backoff, as for any answer below |
 | `400` | `{"error": "…"}`, a body that is not this shape (the text names what is wrong), or `{"error": "request too large"}` for one over 32,768 bytes | Drops that request's reports, counting them in a `reports_dropped` (`why` `refused`), so that one bad report never blocks the rest |
 | `429` | `{"error": "rate limited"}`, with `Retry-After` | Waits that long (at least ten seconds, at most 300) and sends again; keeps its reports |
 | anything else, or no answer | | Keeps its reports and tries again with the sync's backoff (5 to 60 s, doubling, shortened by up to a quarter at random, never sooner than ten seconds) |
@@ -2922,7 +2923,9 @@ pairing code in the display form in a `message` is written with it removed; a ve
 40 characters is written cut to 32, and a non-ASCII character in a platform field as `?`; no
 token writes `verified` false with `group` `null` and drops the events not marked "before
 pairing"; a bad token is `401`, a token naming another daemon `401`, an unpaired daemon's
-token `403`, and nothing is written; a body of exactly 32,768 bytes is taken and one of
+token `403`, and nothing is written; a store that fails while a token is proven is `503`
+and the daemon's reports are taken at its next request; plain HTTP outside `dev` is `403`;
+a daemon below the oldest version is not refused its telemetry; a body of exactly 32,768 bytes is taken and one of
 32,769 is `400`, as is one of 51 reports and one that is not JSON; a verified daemon sending
 every ten seconds, with its request at once after a start, is never refused, and the
 thirteenth request in a minute is `429` with `Retry-After`; 61 reports in a minute answer

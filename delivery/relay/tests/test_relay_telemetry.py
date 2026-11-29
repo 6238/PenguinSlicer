@@ -210,6 +210,32 @@ def test_a_bad_token_is_401_and_an_unpaired_daemons_token_403_and_nothing_is_wri
             if line['route'] == 'telemetry'] == [401, 403]
 
 
+def test_a_store_that_fails_to_prove_a_token_is_503_and_the_daemon_keeps_its_reports(bench):
+    restarted = bench.restarted()             # the group's records not yet read
+    restarted.store.failing = True
+    answer = post(restarted, body([report(1)]), token=bench.token)
+    assert answer.status_code == 503
+    assert answer.get_json() == {'error': 'store unavailable'}
+    assert lines(restarted) == []
+    restarted.store.failing = False
+    assert post(restarted, body([report(1)]), token=bench.token).get_json() == \
+        {'accepted_through': 1}
+
+
+def test_plain_http_is_refused_outside_development(bench):
+    secure = Bench(settings=RelaySettings(dev=False))
+    answer = secure.client.post('/printer/daemon/telemetry', json=body([report(1)]),
+                                headers=AGENT, base_url='http://relay.test')
+    assert answer.status_code == 403 and answer.get_json() == {'error': 'HTTPS required'}
+    assert lines(secure) == []
+
+
+def test_an_outdated_daemon_is_not_refused_its_telemetry():
+    bench = Bench(settings=RelaySettings(dev=True, oldest_daemon_version='9.0.0'))
+    answer = post(bench, body([report(1)]))
+    assert answer.status_code == 200 and len(lines(bench)) == 1
+
+
 def test_a_token_naming_another_daemon_is_refused_401(bench):
     answer = post(bench, body([report(1)], daemon='d00000000000000a1'), token=bench.token)
     assert answer.status_code == 401 and lines(bench) == []

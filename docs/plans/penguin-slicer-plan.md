@@ -632,10 +632,11 @@ batches "printer-N".
 - **First, printer delivery's tests on a fake clock.** The first piece of this phase's work
   on printer delivery rewrites its tests that wait on the wall clock to use a fake clock
   and fakes that put network events in an exact order, and the new work of the phase is
-  built on those fakes. Six tests run on the wall clock today: two in the fast suite,
-  whose code waits on the real clock until the test stops it, two that use the simulated
-  printer, and two of the together run on real threads; the slice service's fast suite
-  has none ([the audit](../orchestration/guides/sleep-audit.md)).
+  built on those fakes. Six tests ran on the wall clock before it: two in the fast suite,
+  whose code waited on the real clock until the test stopped it, two that used the
+  simulated printer, and two of the together run on real threads; the slice service's fast
+  suite had none ([the audit](../orchestration/guides/sleep-audit.md)). All six are
+  rewritten on fakes, and a check fails any test that sleeps or reads the wall clock.
 - **The session at the H2S.** One session at the H2S, with the daemon saving every status
   document, gives the simulated printer real sequences and measures what the timed rule
   after a start command depends on. Its checklist is in printer delivery's details,
