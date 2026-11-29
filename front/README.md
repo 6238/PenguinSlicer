@@ -425,6 +425,25 @@ never turns it on. And the front server refuses to start at all with it on when 
 finds itself running on Railway, or finds an Onshape app's credentials among its
 settings; it writes one log line saying why and stops.
 
+On one machine the setting is just as much a way past the sign-in for anyone who can reach
+the front server's address, and from phase 5 that means anyone who can reach it can pair a
+printer and start a print on it, with nobody at the printer. So the rule is that a front
+server with the development identity listens on the machine's own loopback address only,
+which is what it does unless told otherwise, unless the person starting it knows that
+nobody else can reach the address it is told to listen on. A container whose ports only
+its owner's computer reaches is such a case, and so the front server does not refuse it:
+started with the development identity on any other address, it starts, and says at once,
+in its log and to the person who started it, that anyone who can reach that address is
+signed in without a password and can pair a printer and start a print. A front server on
+a network that other people share, a school's or a workshop's, with the daemon on another
+computer reaching it, is the case the warning is for: there it must not run with the
+development identity, and the session at the printer before anything is hosted runs the
+front server and the daemon on the same computer, or on a network nobody else is on. This
+rule is the builder's reading of the security section of the architecture, which allows
+nobody outside a group to reach its printer; the owner may rule instead that the front
+server refuses the development identity on any address but loopback unless a setting says
+in words that the risk is accepted.
+
 ### Requests from other sites
 
 A browser attaches a site's cookie to requests that other sites cause, and inside

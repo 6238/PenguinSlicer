@@ -756,6 +756,23 @@ itself on Railway (*proposed*: any of the variables Railway sets, such as
 (`ONSHAPE_CLIENT_ID` or `ONSHAPE_CLIENT_SECRET`); it writes one log line saying why and
 exits with a failure status.
 
+**On one machine it listens on loopback only, or it says so** (built). With the development
+identity on, anyone who reaches the front server is signed in, and from phase 5 can pair a
+printer and start a print. The rule is the guide's
+([The development identity](README.md#the-development-identity)): the front server with the
+development identity listens on the machine's own loopback address (the default `--host`,
+`127.0.0.1`) unless the person starting it knows nobody else reaches the address given. It
+does not refuse another address, since the owner's own copy runs on `0.0.0.0` inside a
+container whose ports only the owner's computer reaches; instead, when the development identity
+is on and `--host` is not loopback (`server.is_loopback`: an address of `127.0.0.0/8` or
+`::1`, with or without brackets, or `localhost` in any case; `0.0.0.0`, `::`, the empty text,
+every other address and every other name are not), the start writes the line
+`dev_identity_reachable` (`host`, `detail`) just after the `start` line, before anything is
+served, and says the same `detail` on standard error after `penguin_front serve: warning: `.
+The `detail` (`server.dev_identity_reachable`) names the host and says that anyone who can
+reach it is signed in without a password and can pair a printer and start a print on it.
+Without the development identity no line is written, whatever the host.
+
 ### Tests
 
 - With the setting on, `/signin` sets the development identity's cookie and the stand-in
@@ -764,6 +781,11 @@ exits with a failure status.
   writes the one line and exits with a failure status; the same with an Onshape client id
   or secret present (phase 3).
 - The hosted start command, read from the repository, does not set the setting (phase 3).
+- With the setting on and `--host` `0.0.0.0`, `::` or another machine's address, the start
+  writes `dev_identity_reachable` just after `start`, naming the host, and says it on
+  standard error; with `127.0.0.1`, `localhost` or `::1`, or with the setting off on any
+  host, it writes nothing of the kind (built: `tests/test_reachable.py`, the web server
+  itself listening on loopback whatever the host, so that no test listens beyond it).
 
 ## The user key
 
@@ -3028,7 +3050,12 @@ uv run --directory delivery python -m penguin_delivery_daemon run --home $HERE/d
 ```
 
 The daemon reaches the front server on the machine itself, so its `--backend` is
-`http://127.0.0.1:$PORT` whatever `HOST` is; a browser opens `$BASE`. The simulated printer takes
+`http://127.0.0.1:$PORT` whatever `HOST` is; a browser opens `$BASE`. `HOST=0.0.0.0` is for a
+machine, such as a container whose ports only its owner's computer reaches, where nobody else
+can reach the port: with the development identity on, anyone who reaches it can pair the
+printer and start a print, and the front server says so in its `dev_identity_reachable` line
+([The development identity](#the-development-identity)). On a network other people share,
+keep the default `HOST=127.0.0.1`. The simulated printer takes
 an upload as fast as it comes; `--upload-bytes-per-second 40000` makes the share sent visible on
 the icon and the print card. After Unpair this printer in the wizard, `pair` gives a new code only
 once the running daemon has heard it was unpaired (its line "has been unpaired in

@@ -7,6 +7,7 @@ deploy) ends the serving, writes the `stop` line, and writes what the log has ga
 Finishing work in flight when asked to stop is phase 3's (README-details.md, "Stopping").
 """
 
+import ipaddress
 import json
 import signal
 import threading
@@ -115,7 +116,7 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
     status = 0
     with _stop_on_signals() as signals:
         try:
-            _begin(args, settings, app, log, ctx, server, on_listening)
+            _begin(args, settings, app, log, ctx, server, on_listening, stderr)
             _run(server)
         except KeyboardInterrupt:
             # A stop asked before the web server ran (which takes one itself, and closes).
@@ -194,16 +195,48 @@ class StopDeadline:
         return max(0, min(own_s, self._end - self._clock.now()))
 
 
+def is_loopback(host):
+    """Whether `host` (the command's `--host`) is the machine's own loopback address only:
+    an address of 127.0.0.0/8 or ::1 (with or without its brackets), or the name
+    `localhost` in any case. Every other text, `0.0.0.0`, `::` and the empty text among
+    them, reaches beyond the machine or may."""
+    if not isinstance(host, str):
+        return False
+    if host.lower() == "localhost":
+        return True
+    text = host[1:-1] if host.startswith("[") and host.endswith("]") else host
+    try:
+        return ipaddress.ip_address(text).is_loopback
+    except ValueError:
+        return False
+
+
+def dev_identity_reachable(host):
+    """The warning of a front server started with the development identity on an address
+    other than the machine's own loopback address (README-details.md, "The development
+    identity")."""
+    return (f"the development identity is on and the front server listens on {host}, not "
+            "only on this machine's loopback address (127.0.0.1): anyone who can reach "
+            "that address is signed in without a password, and can pair a printer and "
+            "start a print on it")
+
+
 class RelayStartFailed(Exception):
     """The relay's `start()` raised: the front server stops with status 1, after the line
     `relay_start_failed` with its trace."""
 
 
-def _begin(args, settings, app, log, ctx, server, on_listening):
+def _begin(args, settings, app, log, ctx, server, on_listening, stderr):
     """The start line, and everything that runs beside the web server, started."""
     log.write("start", version=app.extensions[EXTENSION]["version"], host=args.host,
               port=int(server.effective_port), threads=settings.threads,
               dev_identity=settings.dev_identity)
+    if settings.dev_identity and not is_loopback(args.host):
+        # Not refused: a person may mean it (a container whose ports only their own computer
+        # reaches), so it is said, in the log and to whoever typed the command.
+        detail = dev_identity_reachable(args.host)
+        log.write("dev_identity_reachable", host=args.host, detail=detail)
+        print(f"penguin_front serve: warning: {detail}", file=stderr, flush=True)
     if settings.cookie_key is None:
         log.write("cookie_key_made", detail="no cookie key given: one was made and is kept "
                   "in memory only, so after a restart the development identity signs in "
