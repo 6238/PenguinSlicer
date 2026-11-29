@@ -265,6 +265,25 @@ class TestStatusInPlainWords(unittest.TestCase):
         self.assertNotIn('not reachable', text)
         self.assertEqual(relay.pings, 0)
 
+    def test_a_daemon_with_no_token_and_no_code_says_how_to_pair(self):
+        text = self.status('', PingingRelay())
+        self.assertIn('PenguinSlicer: not paired: run `python -m penguin_delivery_daemon pair`',
+                      text)
+
+    def test_a_token_penguinslicer_refuses_is_said_in_plain_words(self):
+        from penguin_delivery_daemon.relay_client import TokenRejected, Unpaired
+        relay = PingingRelay(token='signed')
+        relay.ping_error = TokenRejected('the relay rejected the token')
+        self.assertIn('it no longer accepts this program\'s pairing',
+                      self.status('signed', relay))
+        self.out = io.StringIO()
+        relay.ping_error = Unpaired('ping answered 403: this daemon has been unpaired')
+        self.assertIn('the printer has been unpaired there', self.status('signed', relay))
+
+    def test_a_printer_named_by_its_model_only(self):
+        self.assertEqual(main_mod._printer_named(cfg.DaemonConfig(printer_model='H2S')),
+                         'Bambu Lab H2S')
+
     def test_a_paired_daemon_says_in_plain_words_what_penguinslicer_sees(self):
         text = self.status('signed', PingingRelay(token='signed'))
         self.assertIn('PenguinSlicer: answering; it hears this program and shows the printer '
