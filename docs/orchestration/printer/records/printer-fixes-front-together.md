@@ -127,10 +127,12 @@ anything changed.
    reach, which failed first because a restart quicker than the daemon's next request left
    nothing to report (fixed by waiting for the daemon's failed request). The front server's
    tests (the warning, the description, the daemon id, the command) were each seen to fail.
-5. **The joined suite's time grows** by about four minutes: six tests, the previous daemon's
-   pairing waiting its own thirty seconds and the connection test waiting the library's
-   doubling retries (measured on this machine: the five new telemetry cases 151 s together,
-   the previous daemon's test 52 s).
+5. **The joined suite's time grows**: the whole of `make -C together test` took 1,102 s
+   (68 tests) where the last record gave 785 s, on a machine shared with other builders;
+   the new tests account for about 200 s of it (the five telemetry cases 151 s together, the
+   previous daemon's test 52 s, its pairing waiting its own thirty seconds and the
+   connection test the printer library's doubling retries). It stays inside the run's
+   limit of 1,800 s.
 
 ## Not done
 
