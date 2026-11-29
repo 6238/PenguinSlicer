@@ -513,6 +513,38 @@ class TestPrintOutcomes:
         assert report['state'] == 'failed'
         assert report['error']['code'] == 'delivery.print_vanished'
 
+    def test_a_print_the_printer_stops_showing_is_stale_at_once_aged_from_its_last_showing(
+            self, shop):
+        """Old figures are never shown as fresh (the final review's finding 4 on the
+        wizard): while the printer's own reports no longer show a print they showed, the
+        report keeps its last figures marked stale, aged from the last report that showed
+        it, until the print shows again or the two minutes end it."""
+        job_id = shop.through_to_printing()
+        shop.sync(shop.printing(job_id, percent=30, remaining_min=17))
+        shop.clock.advance(5)
+        shop.sync(IDLE)
+        report = shop.report(job_id)
+        assert (report['state'], report['stage'], report['percent']) == ('running',
+                                                                         'printing', 30)
+        assert report['stale'] is True and report['stale_age_s'] == 5
+        shop.clock.advance(30)
+        shop.sync(IDLE)
+        assert shop.report(job_id)['stale_age_s'] == 35
+        assert shop.printer()['current']['stale'] is True
+        shop.sync(shop.printing(job_id, percent=31))           # shown again: fresh
+        assert 'stale' not in shop.report(job_id)
+        assert shop.printer()['current']['stale'] is False
+
+    def test_a_started_print_not_yet_seen_is_not_called_stale_by_the_printers_idle(
+            self, shop):
+        """A print started (the daemon's acknowledgement) that this process has never seen
+        under way has no figures of the printer's to call old: the printer's reports that
+        do not show it yet leave it fresh until the vanish rule decides."""
+        job_id = shop.through_to_printing()
+        shop.sync(IDLE)
+        report = shop.report(job_id)
+        assert (report['state'], 'stale' in report) == ('running', False)
+
     def test_a_flicker_shorter_than_the_grace_keeps_the_print(self, shop):
         job_id = shop.through_to_printing()
         shop.sync(IDLE)

@@ -1369,7 +1369,13 @@ During a print the daemon reports every ten seconds. If nothing has arrived for 
 the print has **gone quiet** (printer delivery's guide calls such a progress report
 stale): the print card keeps its last figures, greyed, and an amber
 line on it says "No news from Shop H2S since 11:02 am. The print may still be running;
-these figures are from then." It clears by itself when the next report arrives. After two
+these figures are from then." It clears by itself when the next report arrives. A print
+also goes quiet at once, with the same line, when the printer cannot be reached, or when
+the printer answers but no longer shows the print it was showing (as when it comes back
+idle after losing its power mid-print): the figures are from the last report that showed
+the print, and the time in the line is that report's. If the printer goes on not showing
+the print for two minutes, printer delivery takes the print as ended and the card turns to
+the failed print card. After two
 minutes without news the printer-status icon turns to Offline. "Gone quiet" is about a
 print, from 40 seconds; "Offline" is about the printer, from two minutes. When both hold,
 which is whenever a followed print's daemon has been silent for more than two minutes,

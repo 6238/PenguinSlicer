@@ -139,6 +139,10 @@ class Delivery:
         self.printer_unreachable = False
         self.printer_unrecognised = False
         self.not_seen_since = None
+        #: When the printer's own report last showed this print under way, in this process;
+        #: None until it has. While the printer's reports stop showing a print they showed,
+        #: the figures kept are from then, and the report is stale, aged from this moment.
+        self.last_shown_at = None
         #: How long the printer's reports may not show the print before it has vanished:
         #: PRINT_VANISH_SECONDS, or RESTORED_VANISH_SECONDS for a print taken up from its
         #: record after a restart until this process has seen it under way.
@@ -355,6 +359,7 @@ class Delivery:
                            f"{snapshot.get('job_name') or snapshot.get('file')!r}"))
             return
         self.not_seen_since = None
+        self.last_shown_at = now
         self.vanish_after_s = PRINT_VANISH_SECONDS          # seen: the usual rule from here
         extras = {
             'printer_stage': snapshot.get('stage'),
@@ -410,10 +415,15 @@ class Delivery:
         The daemon silent for STALE_AFTER_SECONDS; during the print, the printer
         unreachable (at once) or its own report unchanged for PRINTER_QUIET_SECONDS. The
         age is the printer's, measured by the daemon from the last document it received,
-        plus the time since the daemon last spoke."""
+        plus the time since the daemon last spoke. And at once, while the printer's own
+        reports no longer show a print they showed (the vanish rule's two minutes): the
+        figures are from the last report that showed it, and the age counts from then."""
         silent = now - self.last_word_at
         if self.state == RUNNING and silent > STALE_AFTER_SECONDS:
             return silent
+        if (self.stage in FOLLOWING and self.not_seen_since is not None
+                and self.last_shown_at is not None):
+            return now - self.last_shown_at
         if self.stage in STARTING or self.stage in FOLLOWING:
             quiet = self.printer_quiet_s or 0
             if (self.printer_unreachable or self.printer_unrecognised

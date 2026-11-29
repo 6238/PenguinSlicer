@@ -675,7 +675,12 @@ stateDiagram-v2
 once), reports a main state this version does not know (at once; `unrecognised` names the
 value) or has sent no status document for 60 s (`PRINTER_QUIET_SECONDS`),
 carries `stale: true` and `stale_age_s`, the age of the last word, instead of repeating
-old figures as if fresh. The printer's age is measured by the daemon from the last
+old figures as if fresh. So does a followed print whose printer's own reports stop showing
+it after this process has seen them show it (at once, for the two minutes of
+`PRINT_VANISH_SECONDS` that end it unless it shows again; `Delivery.last_shown_at`): its
+figures are those of the last report that showed it, and `stale_age_s` counts from that
+report. A print started that this process has not yet seen under way has no figures of the
+printer's to call old, and stays fresh while the printer's reports do not show it. The printer's age is measured by the daemon from the last
 document the printer actually sent, and survives a reconnect: old figures that come back
 after one keep their old age. Becoming stale and recovering are each a new report (a new
 `sequence`); the age grows on the same report, and a sync from a daemon that still cannot
