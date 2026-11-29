@@ -53,8 +53,8 @@ from penguin_delivery_daemon import pairing
 from penguin_delivery_daemon import printer as printer_module
 from penguin_delivery_daemon import start_record
 from penguin_delivery_daemon.relay_client import (
-    Cancelled, ChallengeDetected, DownloadCorrupt, RateLimited, RelayError, TokenRejected,
-    Unpaired,
+    Cancelled, ChallengeDetected, DownloadCorrupt, Outdated, RateLimited, RelayError,
+    RelayUnreachable, TokenRejected, Unpaired,
 )
 
 EXCHANGE_INTERVAL = 30.0
@@ -595,6 +595,9 @@ class RunLoop:
         except ChallengeDetected as e:
             self._fail('challenge', str(e))
             return
+        except Outdated as e:
+            self._fail('outdated', str(e))
+            return
         except RelayError as e:
             self._fail('network', str(e))
             return
@@ -729,6 +732,9 @@ class RunLoop:
             return
         except ChallengeDetected as e:
             self._fail('challenge', str(e))
+            return
+        except Outdated as e:
+            self._fail('outdated', str(e))
             return
         except RelayError as e:
             self._fail('network', str(e))
@@ -1286,7 +1292,9 @@ class RunLoop:
             self._stage(job_id, 'downloading', bytes_sent=received, bytes_total=total)
 
         wait = BACKOFF_START
-        for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+        attempt = 0
+        unreachable_since = None
+        while attempt < DOWNLOAD_ATTEMPTS:
             try:
                 self.relay.download(job['download_path'], dest, size=size,
                                     sha256=job.get('sha256'), progress=progress,
@@ -1295,7 +1303,28 @@ class RunLoop:
             except Cancelled:
                 self._check_stop()
                 self._end_cancelled(job_id)
+            except RelayUnreachable as e:
+                # No answer from the relay itself (most often a deploy of the front server):
+                # waited for as the start gate is, for up to GATE_WAIT_SECONDS, and counted
+                # as no attempt. Only a fetch the relay answered counts toward the three.
+                now = self.clock()
+                if unreachable_since is None:
+                    unreachable_since = now
+                if now - unreachable_since >= GATE_WAIT_SECONDS:
+                    self._end(job_id, False, self._one_line(e), code='delivery.download_failed',
+                              detail=f'the relay could not be reached for '
+                                     f'{int(GATE_WAIT_SECONDS // 60)} minutes; last: '
+                                     f'{self._one_line(e)}')
+                pause = self._jittered(wait)
+                self.log(f"job {job_id}: waiting for the relay before fetching the sliced "
+                         f"file ({self._one_line(e)}); asking again in {pause:.0f}s")
+                if self._wait(job_id, pause):
+                    self._end_cancelled(job_id)
+                wait = min(wait * 2, BACKOFF_CAP)
+                continue
             except RelayError as e:
+                attempt += 1
+                unreachable_since = None
                 corrupt = isinstance(e, DownloadCorrupt)
                 if attempt == DOWNLOAD_ATTEMPTS:
                     self._end(job_id, False, self._one_line(e),

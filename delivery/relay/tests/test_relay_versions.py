@@ -1,0 +1,87 @@
+"""Phase 5's item 13, daemon versions: the relay reads each daemon's version from its
+`User-Agent`, writes it on the daemon's lines, shows it in the printer object, and refuses a
+daemon below `RelaySettings.oldest_daemon_version`, which is None (refusing nothing) unless
+set."""
+
+import pytest
+
+from penguin_delivery_relay import RelaySettings
+
+from service_fakes import ALEX, CODE, DAEMON, IDLE, Bench
+
+
+def agent(version):
+    return {'User-Agent': f'penguincam-printer/{version}'} if version else {}
+
+
+def ask(bench, route, version, job='j00000000'):
+    headers = dict(agent(version), Authorization=f'Bearer {bench.token}')
+    return {
+        'sync': lambda: bench.client.post('/printer/daemon/sync', json=IDLE, headers=headers),
+        'ack': lambda: bench.client.post(f'/printer/daemon/jobs/{job}/ack', json={'ok': True},
+                                         headers=headers),
+        'start': lambda: bench.client.post(f'/printer/daemon/jobs/{job}/start',
+                                           json={'instance': 'x'}, headers=headers),
+        'ping': lambda: bench.client.get('/printer/daemon/ping', headers=headers),
+        'pair': lambda: bench.client.post('/printer/daemon/pair',
+                                          json={'code': CODE, 'daemon': DAEMON},
+                                          headers=agent(version)),
+    }[route]()
+
+
+def test_every_daemon_line_carries_the_daemons_version():
+    bench = Bench().paired()
+    ask(bench, 'sync', '1.0.0')
+    lines = bench.log.events('daemon_request')
+    assert lines[-1]['daemon_version'] == '1.0.0'
+    assert {line['daemon_version'] for line in lines} == {'1.1.0', '1.0.0'}
+    ask(bench, 'ping', None)
+    assert bench.log.events('daemon_request')[-1]['daemon_version'] == 'unknown'
+
+
+def test_by_default_no_daemon_is_refused_for_its_version():
+    bench = Bench().paired()
+    assert RelaySettings().oldest_daemon_version is None
+    for version in ('0.1.0', '1.0.0', None):
+        assert ask(bench, 'sync', version).status_code == 200
+
+
+@pytest.mark.parametrize('route', ['sync', 'ack', 'start', 'ping', 'pair'])
+def test_a_daemon_below_the_oldest_version_is_refused_on_every_route(route):
+    bench = Bench(settings=RelaySettings(dev=True, oldest_daemon_version='1.1.0')).paired()
+    answer = ask(bench, route, '1.0.9')
+    assert answer.status_code == 403
+    assert answer.get_json() == {'error': 'outdated', 'version': '1.0.9', 'oldest': '1.1.0'}
+    line = bench.log.events('daemon_request')[-1]
+    assert (line['route'], line['status'], line['code'], line['daemon_version']) == (
+        route, 403, 'outdated', '1.0.9')
+
+
+def test_a_refused_daemon_changes_nothing():
+    bench = Bench(settings=RelaySettings(dev=True, oldest_daemon_version='1.1.0')).paired()
+    bench.clock.advance(100)
+    ask(bench, 'sync', '1.0.0')
+    bench.clock.advance(21)
+    # Not heard: the refused sync did not keep the printer online.
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'offline'
+
+
+@pytest.mark.parametrize('version', ['1.1.0', '1.1', '1.1.0.0', '1.2.0', '2.0', None])
+def test_a_daemon_at_or_above_the_oldest_version_or_naming_none_passes(version):
+    bench = Bench(settings=RelaySettings(dev=True, oldest_daemon_version='1.1.0')).paired()
+    assert ask(bench, 'sync', version).status_code == 200
+
+
+def test_an_oldest_version_that_is_not_one_refuses_nothing():
+    bench = Bench(settings=RelaySettings(dev=True, oldest_daemon_version='latest')).paired()
+    assert ask(bench, 'sync', '0.0.1').status_code == 200
+
+
+def test_the_printer_object_names_the_version_and_whether_it_is_outdated():
+    bench = Bench().paired()
+    ask(bench, 'sync', '1.0.0')
+    assert bench.relay.printer(ALEX).body['printer']['daemon'] == {
+        'version': '1.0.0', 'outdated': True}
+    ask(bench, 'sync', '1.1.0')
+    assert bench.relay.printer(ALEX).body['printer']['daemon'] == {
+        'version': '1.1.0', 'outdated': False}

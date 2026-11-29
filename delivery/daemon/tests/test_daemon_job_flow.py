@@ -12,7 +12,7 @@ import unittest
 from penguin_delivery_daemon import printer as pr
 from penguin_delivery_daemon import run_loop as rl
 from penguin_delivery_daemon.config import DaemonConfig
-from penguin_delivery_daemon.relay_client import DownloadCorrupt, RelayError
+from penguin_delivery_daemon.relay_client import DownloadCorrupt, RelayError, RelayUnreachable
 
 from daemon_fakes import (
     H2S, IDLE, JOB, SUFFIXED, FakeBambuPrinter, FakeClock, FakePrinter, FakeRelay,
@@ -213,6 +213,27 @@ class TestDownload(FlowTestCase):
         self.run_job()
         ok, reason, code = self.outcome()
         self.assertEqual((ok, reason, code), (False, 'stalled', 'delivery.download_failed'))
+        self.assertEqual(self.printer.uploads, [])
+
+    def test_a_relay_that_does_not_answer_is_waited_for_and_counts_no_attempt(self):
+        """A deploy of the front server: the fetch meets no answer, or the proxy's 502, for
+        minutes; the daemon waits and asks again, and only fetches that the relay answered
+        count toward the three attempts."""
+        self.relay.download_errors = (
+            [RelayUnreachable('GET /printer/download/<token> failed: connection refused')] * 8
+            + [RelayError('the download failed after 12 bytes')] * 2 + [None])
+        self.run_job()
+        self.assertEqual(self.outcome(), (True, None, None))
+        self.assertEqual(len(self.relay.downloads), 11)
+        self.assertTrue(self.lines('waiting for the relay before fetching the sliced file'))
+
+    def test_a_relay_unreachable_for_the_gates_ten_minutes_fails_the_fetch(self):
+        self.relay.download_errors = [RelayUnreachable('connection refused')] * 100
+        self.run_job()
+        ok, reason, code = self.outcome()
+        self.assertEqual((ok, code), (False, 'delivery.download_failed'))
+        self.assertIn('could not be reached for 10 minutes', self.relay.ack_details[0])
+        self.assertGreaterEqual(self.clock(), 1000.0 + rl.GATE_WAIT_SECONDS)
         self.assertEqual(self.printer.uploads, [])
 
     def test_wrong_content_three_times_fails_as_corrupt(self):

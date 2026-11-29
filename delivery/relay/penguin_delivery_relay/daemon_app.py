@@ -30,6 +30,7 @@ from .contract import SlicedFileGone, StoreUnavailable
 from .errors import MAX_DETAIL_CHARS, error_report, exception_text, reason_text, report_for_code
 from .limits import Limit
 from .relay import bounded_snapshot
+from .service import parse_version, version_from_agent
 
 #: The largest request body the relay reads (as built).
 MAX_REQUEST_BYTES = 64 * 1024
@@ -57,8 +58,28 @@ def make_daemon_app(relay):
     app.config['MAX_CONTENT_LENGTH'] = MAX_REQUEST_BYTES
     settings = relay.settings
 
+    def version():
+        return version_from_agent(request.headers.get('User-Agent'))
+
     def line(route, status, **fields):
-        relay.log('daemon_request', route=route, status=status, **fields)
+        relay.log('daemon_request', route=route, status=status, daemon_version=version(),
+                  **fields)
+
+    def padded(text):
+        parts = parse_version(text)
+        return None if parts is None else parts + (0,) * (4 - len(parts))
+
+    oldest = padded(settings.oldest_daemon_version)
+
+    def outdated_refused(route, **fields):
+        """A daemon below `oldest_daemon_version` is refused on every route; one whose
+        version cannot be read is not (a proxy may rewrite the User-Agent)."""
+        own = padded(version())
+        if oldest is None or own is None or own >= oldest:
+            return None
+        line(route, 403, code='outdated', **fields)
+        return jsonify({'error': 'outdated', 'version': version(),
+                        'oldest': settings.oldest_daemon_version}), 403
 
     def limited(name, key, count):
         retry = relay.limiter.hit(name, key, Limit(count, 60.0))
@@ -101,6 +122,9 @@ def make_daemon_app(relay):
         refusal = https_refused()
         if refusal is not None:
             line(route, 403, daemon=daemon, group=group, code='https_required')
+            return daemon, group, refusal
+        refusal = outdated_refused(route, daemon=daemon, group=group)
+        if refusal is not None:
             return daemon, group, refusal
         if identity is None:
             line(route, 401, code='token_invalid')
@@ -159,6 +183,9 @@ def make_daemon_app(relay):
         refusal = https_refused()
         if refusal is not None:
             line('pair', 403, code='https_required')
+            return refusal
+        refusal = outdated_refused('pair')
+        if refusal is not None:
             return refusal
         try:
             token, daemon, group = relay.offer(json_object(),

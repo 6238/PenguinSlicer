@@ -22,6 +22,12 @@ class RelayError(Exception):
     """Any failure talking to the backend. The run loop logs it and backs off."""
 
 
+class RelayUnreachable(RelayError):
+    """No answer from the relay itself: the connection failed or timed out before an
+    answer, or the relay or a proxy in front of it answered 5xx. Most often the front server
+    being deployed; the daemon waits and asks again."""
+
+
 class DownloadCorrupt(RelayError):
     """The sliced file arrived, but not as the relay described it: the wrong length or the
     wrong checksum. Retrying may help; starting it would not."""
@@ -44,6 +50,20 @@ class Unpaired(RelayError):
     """The relay answered 403 with {"error": "unpaired"}: the token verifies, but the group
     has unpaired this daemon. Final: the daemon blanks its token, says so on its screen and
     sends nothing more until `pair` is run again."""
+
+
+class Outdated(RelayError):
+    """The relay answered 403 with {"error": "outdated"}: it accepts no daemon older than a
+    stated version. Not final: the daemon says so, backs off and tries again, so that it
+    goes on the moment the relay accepts it again; installing the new version is what
+    ends it."""
+
+    def __init__(self, version, oldest):
+        super().__init__(f"the relay accepts this daemon from version {oldest} on, and this "
+                         f"one is {version}: install the new version of the daemon on this "
+                         "computer")
+        self.version = version
+        self.oldest = oldest
 
 
 class RateLimited(RelayError):
@@ -152,10 +172,13 @@ class RelayClient:
         if status >= 500:
             # A failing relay or the proxy in front of it; whatever page it sent, that is
             # what happened, not a challenge.
-            raise RelayError(f"{what} answered {status} (the relay or a proxy in front of "
-                             "it failed)")
+            raise RelayUnreachable(f"{what} answered {status} (the relay or a proxy in "
+                                   "front of it failed)")
         if parse_body:
-            self._payload(response)      # names a challenge page before the generic error
+            payload = self._payload(response)   # names a challenge page before the rest
+            if status == 403 and payload.get('error') == 'outdated':
+                raise Outdated(str(payload.get('version'))[:32],
+                               str(payload.get('oldest'))[:32])
         raise RelayError(f"{what} answered {status}")
 
     def _relays_404(self, response, what, error):
@@ -179,7 +202,7 @@ class RelayClient:
             return fn(self._url(path), headers=self._headers(authorized=authorized),
                       timeout=self.timeout if timeout is None else timeout, **kwargs)
         except requests.RequestException as e:
-            raise RelayError(f"{method} {shown} failed: {_reason(e)}") from e
+            raise RelayUnreachable(f"{method} {shown} failed: {_reason(e)}") from e
 
     # -- protocol ----------------------------------------------------------------------
 
