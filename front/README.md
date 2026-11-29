@@ -1678,11 +1678,23 @@ met the H2S. Joined:
   following by its sender and by nobody else; unpairing, after which the daemon is refused;
   a daemon switched off and on with no pairing again; the daemon's reports about itself
   in the log folder, one daemon's story readable from the log alone, with no secret in any
-  line; the front server restarted while a print waits for its daemon, while it prints and
+  line: connecting to the printer, losing it, failing to reach it and finding it again;
+  every stage of sending a print; losing the front server across a restart; a failed
+  fetch of the sliced file, a failed upload and an exception raised in the daemon on
+  purpose; and being unpaired, which is every kind of report the daemon makes but three
+  that need a computer asleep, overloaded or cut off for an hour and a half; a daemon as
+  it was when the relay was first built, standing for an installed daemon of the previous
+  version, pairing, coming back after a restart of the front server and printing; the front
+  server restarted while a print waits for its daemon, while it prints and
   after it ended, the print going on and the page's stream coming back; the slice service
   restarted while a print runs; a pairing code typed just before a restart and one typed
   just after; and the relay's secret key replaced, the daemon's old token still accepted
   and replaced by a new one.
+
+**Built of phase 5 since:** the command that lists the daemons still to be given a new
+token after the relay's secret key is replaced ([Secrets](#secrets)), and the warning a
+front server with the development identity gives when it listens on more than the machine
+itself ([The development identity](#the-development-identity)).
 
 What the joining found between the front server and the relay is in its record, and each
 mismatch was settled on the side that departed from the written seam. Hosted, the client's

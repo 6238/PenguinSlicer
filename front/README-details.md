@@ -3113,7 +3113,18 @@ refused and tried again, and one too late; a print gone quiet (the printer gone 
 stopped following by its sender and refused `front.delivery_unknown` to the second user;
 unpairing, after which the daemon's sync is `403 unpaired`; the daemon stopped and started
 with no pairing again; the daemon's telemetry in the log folder, one daemon's story read from
-its lines alone and no secret in any line; restarts of the front server while a delivery job
+its lines alone and no secret in any line: every event of the first set the four processes can
+produce, each named in the test with the test that makes it arrive (`ACROSS`: starting,
+pairing, connecting to the printer, every stage of a delivery job with its id, the printer
+lost, failing and found again, the relay out of reach across a restart, `fetch_failed` with the
+sliced file removed before the fetch, `upload_failed` with the scenario `upload_refused`, an
+`error` raised on purpose by a folder at `start.json.tmp` in the daemon's home, so that no
+start is sent and the job ends `delivery.start_not_recorded`, and `daemon_unpaired`), and the
+three it cannot (`computer_slept`, `daemon_late`, `reports_dropped`) named with the reason
+(`NOT_ACROSS`), the two lists held to printer delivery's fixture of the first set; a daemon of
+the previous version, the daemon of the commit that first built the contract's relay (1.0.0,
+`joined.printer.PreviousDaemon`, from `git archive`), pairing, coming back after a restart of
+the front server and printing a plate; restarts of the front server while a delivery job
 waits for its daemon, while a print runs and after it ended, and of the slice service while a
 print runs; a pairing code typed just before a restart and one typed just after; and the
 relay's key replaced, the previous key accepted and the daemon given a new token. What the

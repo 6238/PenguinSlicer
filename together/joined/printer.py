@@ -170,3 +170,74 @@ class Daemon:
     def close(self):
         for running in _each(self.previous, self.running):
             running.close()
+
+
+#: The commit that first built the relay as the contract's `Relay` (delivery: "the relay as
+#: the contract's Relay, its store, its records and the page's calls"). Its daemon is
+#: version 1.0.0, the daemon as it was when the relay's contract was first met: what an
+#: installed daemon of the previous version stands for until a second release exists.
+PREVIOUS_DAEMON_COMMIT = "69616ecd394a2c53bc559dede5cccc03902f0287"
+PREVIOUS_DAEMON_PACKAGE = "delivery/daemon/penguin_delivery_daemon"
+
+
+class PreviousDaemon(Daemon):
+    """The daemon of `PREVIOUS_DAEMON_COMMIT`, its package taken from the repository's history
+    (`git archive`) into a folder of the test's and run with printer delivery's environment
+    ahead of today's package (`PYTHONPATH`), from its own start commands as they were: `pair`
+    answered on its standard input, which writes the pairing code into its settings and shows
+    it as a line `pairing_code: "XXXX-XXXX"`; `run`, which offers it every 30 s (it has no
+    setting to shorten that) until the code is typed."""
+
+    def __init__(self, folder, front_url, printer):
+        super().__init__(Path(folder) / "home", front_url, printer)
+        self.source = Path(folder) / "source"
+        self._extract()
+
+    def _extract(self):
+        import io
+        import tarfile
+
+        done = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar",
+                               PREVIOUS_DAEMON_COMMIT, PREVIOUS_DAEMON_PACKAGE],
+                              capture_output=True, timeout=BACKSTOP_S)
+        assert done.returncode == 0, f"git archive: {done.stderr.decode(errors='replace')}"
+        with tarfile.open(fileobj=io.BytesIO(done.stdout)) as archive:
+            archive.extractall(self.source, filter="data")
+        self.package_root = self.source / "delivery" / "daemon"
+        assert (self.package_root / "penguin_delivery_daemon" / "__init__.py").is_file()
+
+    def _env(self):
+        return _clean_environ({"PYTHONPATH": self.package_root})
+
+    def version(self):
+        """(where the package was imported from, the version it says it is), run as the
+        daemon is run."""
+        done = subprocess.run([str(DELIVERY_PYTHON), "-c",
+                               "import penguin_delivery_daemon as d; print(d.__file__); "
+                               "print(d.VERSION)"],
+                              capture_output=True, text=True, cwd=DELIVERY, env=self._env(),
+                              timeout=BACKSTOP_S)
+        assert done.returncode == 0, done.stderr
+        where, version = done.stdout.split()
+        return Path(where), version
+
+    def pair(self, *, fresh=False):
+        argv = self._command("pair", "--backend", self.front_url, "--dev", "--printer-ports",
+                             f"{self.printer.mqtt_port},{self.printer.ftps_port}")
+        answers = f"{LOOPBACK}\n{self.printer.serial}\n{self.printer.access_code}\n"
+        done = subprocess.run(argv, input=answers, capture_output=True, text=True, cwd=DELIVERY,
+                              env=self._env(), timeout=BACKSTOP_S)
+        (self.home / "pair.log").write_text(done.stdout + done.stderr)
+        assert done.returncode == 0, f"pair exited {done.returncode}: {done.stdout}{done.stderr}"
+        found = re.search(r'pairing_code:\s+"(\S+)"', done.stdout)
+        assert found, f"pair showed no pairing code: {done.stdout}"
+        self.code = found.group(1)
+        return self.code
+
+    def start(self, offer_s=None):
+        """`run` as it was, offering its code every 30 s."""
+        self.starts += 1
+        self.running = Running(f"previous-daemon-{self.starts}", self._command("run"),
+                               cwd=DELIVERY, env=self._env(),
+                               log_path=self.home / "daemon.log")
+        return self
