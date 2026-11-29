@@ -1,9 +1,10 @@
 # How to pair a printer
 
 **This page has not been tried at a real printer.** It describes pairing as PenguinSlicer
-is built today. The parts have been tried only apart: the program beside the printer
-against a simulated printer, and PenguinSlicer's pages against stand-ins for the server's
-side of pairing; the whole chain has not yet been tried together. Some steps can be confirmed only
+is built today. The parts have been tried only apart: the program beside the printer with
+the server's side of pairing, against a simulated printer; and PenguinSlicer's pages
+against stand-ins for that server's side. The whole chain has not yet been tried together.
+Some steps can be confirmed only
 at a real Bambu Lab H2S, in a session planned for that purpose. Until then, these steps
 are unconfirmed:
 
@@ -76,9 +77,15 @@ a sliced plate to that printer from PenguinSlicer. A group has one printer.
    python -m penguin_delivery_daemon run
    ```
 
-   Leave that window open. Until the pairing is finished the program says that it is
-   waiting for the pairing code to be entered. Nothing starts the program again after the
-   computer restarts: whoever uses that computer starts it again the same way.
+   Leave that window open. Until the pairing is finished the program shows the pairing
+   code too, says once a minute that it is waiting for it to be typed into PenguinSlicer,
+   and shows a new code when the old one has run out. Nothing starts the program again
+   after the computer restarts: whoever uses that computer starts it again the same way.
+
+If you had to type the printer's address, the printer has not told the program its name,
+and PenguinSlicer calls it "Bambu Lab printer". If the program found the printer by
+itself, PenguinSlicer uses the name the printer reports, the one its owner gave it at the
+printer.
 
 Which address the program uses to reach PenguinSlicer, and whether it asks for one, is not
 yet settled; this page will say so once it is.
@@ -115,10 +122,24 @@ At the bottom of the printer details is a link, **Unpair this printer**. It asks
 once you unpair, nobody in the group can send to that printer until it is paired again.
 While a print sent from PenguinSlicer is going on, the link is switched off and says why:
 unpair the printer once the print has ended. After an unpairing, the program beside the
-printer says on its screen that it has been unpaired.
+printer says on its screen that it has been unpaired and how to pair it again.
 
-To pair again, after an unpairing or to pair another printer, start again from **Start the
-pairing** at the computer beside the printer, and type the new code in PenguinSlicer.
+To pair again after an unpairing, start again from **Start the pairing** at the computer
+beside the printer, and type the new code in PenguinSlicer.
+
+Starting the pairing on a program that is already paired changes nothing: it says that it
+is already paired and names the printer. To pair it afresh on purpose, first unpair the
+printer in PenguinSlicer, then type at the computer beside the printer:
+
+```
+python -m penguin_delivery_daemon pair --fresh
+```
+
+It shows a new code; type it in PenguinSlicer.
+
+If the program says that it must be paired again and shows a new code by itself (this can
+happen when it was switched off for more than a week while PenguinSlicer's server changed
+its keys), unpair the printer in PenguinSlicer and type the new code.
 
 ## When the program is out of date
 
