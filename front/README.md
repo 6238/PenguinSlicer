@@ -434,7 +434,9 @@ nobody else can reach the address it is told to listen on. A container whose por
 its owner's computer reaches is such a case, and so the front server does not refuse it:
 started with the development identity on any other address, it starts, and says at once,
 in its log and to the person who started it, that anyone who can reach that address is
-signed in without a password and can pair a printer and start a print. A front server on
+signed in without a password and can pair a printer and start a print, and that the
+daemons' requests are then accepted without encryption, so a daemon's token and the sliced
+files it fetches cross the network as plain text. A front server on
 a network that other people share, a school's or a workshop's, with the daemon on another
 computer reaching it, is the case the warning is for: there it must not run with the
 development identity, and the session at the printer before anything is hosted runs the
@@ -1681,8 +1683,11 @@ met the H2S. Joined:
   line: connecting to the printer, losing it, failing to reach it and finding it again;
   every stage of sending a print; losing the front server across a restart; a failed
   fetch of the sliced file, a failed upload and an exception raised in the daemon on
-  purpose; and being unpaired, which is every kind of report the daemon makes but three
-  that need a computer asleep, overloaded or cut off for an hour and a half; a daemon as
+  purpose; running late, the daemon held still for ten seconds by the test as a computer
+  too busy to run it would hold it; and being unpaired, which is every kind of report the
+  daemon makes but two: the computer having slept, which needs its clock to jump, and
+  reports thrown away, which needs the front server out of reach for an hour and a half or
+  a request the daemon never makes; a daemon as
   it was when the relay was first built, standing for an installed daemon of the previous
   version, pairing, coming back after a restart of the front server and printing; the front
   server restarted while a print waits for its daemon, while it prints and

@@ -320,7 +320,7 @@ def test_a_daemon_switched_off_and_on_again_needs_no_pairing_again(page, front_s
 # Daemon telemetry across the real processes (delivery/README-details.md, "Daemon
 # telemetry"): the daemon's story, as the owner asked for it, read from the front server's
 # log folder alone. Each event of the first set that the four processes can produce is
-# named here with the test that makes it arrive; the three that they cannot are named with
+# named here with the test that makes it arrive; the two that they cannot are named with
 # the reason, and `test_every_event_of_the_first_set_is_produced_across_the_processes_or_
 # said_why_not` holds the two lists to printer delivery's own list of the first set.
 
@@ -353,16 +353,23 @@ ACROSS = {
     "upload_failed": "test_a_cancel_while_sending_ends_the_delivery_job_cancelled",
     "error": "test_an_exception_raised_in_the_daemon_on_purpose_is_told_in_the_log_folder",
     "daemon_unpaired": "test_unpairing_refuses_the_daemon_after_it",
+    "daemon_late": "test_a_daemon_held_up_past_its_wait_says_it_ran_late",
 }
 #: The events of the first set the four processes cannot be made to produce, and why: each
-#: is held only in printer delivery's own suite, on its fake clock.
+#: is held only in printer delivery's own suite, on its fake clock and its fake relay.
 NOT_ACROSS = {
     "computer_slept": "needs the computer's wall clock to jump thirty seconds past the "
-                      "daemon's own clock, which no process here can do to another",
-    "daemon_late": "needs a wait of the daemon's to overrun by five seconds, which only a "
-                   "computer under load or asleep makes, never on purpose",
-    "reports_dropped": "needs 500 reports unsent in the daemon's memory, about an hour and a "
-                       "half of a relay that refuses every report while the daemon runs on",
+                      "daemon's own clock, which no process here can do to another; a daemon "
+                      "held up (`SIGSTOP`) does not do it, since the monotonic clock it "
+                      "measures on counts on while it is stopped",
+    "reports_dropped": "has three causes and the four processes make none of them: "
+                       "`memory_full` needs 500 reports unsent in the daemon's memory, about an "
+                       "hour and a half of a relay out of reach while the daemon runs on; "
+                       "`refused` needs the relay to answer a request of reports 400, which it "
+                       "does only to a body not of the request's shape, which the real daemon "
+                       "does not send; `too_large` needs a report still over 2,048 bytes once "
+                       "its trace, detail and message are shortened, which only a fault in the "
+                       "daemon's own code would make",
 }
 STORY = ("job_received", "fetch_done", "upload_done", "gate_answered", "start_sent",
          "first_status_after_start", "job_ended")
@@ -551,6 +558,50 @@ def test_an_exception_raised_in_the_daemon_on_purpose_is_told_in_the_log_folder(
     assert not any("command: project_file" in line.text
                    for line in simulated_printer.running.lines)
     no_secret_in(lines, str(daemon.home), download_of(front_server, delivery["id"]),
+                 *secrets_of(front_server, daemon, simulated_printer, code))
+
+
+#: Seconds between the simulated printer's status documents in the test of a daemon held up:
+#: the daemon is stopped from the print's second running document to its last, four steps,
+#: at least ten seconds, which is twice the five seconds a wait of the daemon's must overrun
+#: by (printer delivery's LATE_S) and long enough for its telemetry to be due again at once.
+HELD_UP_STEP_S = 2.5
+
+
+@pytest.mark.printer_step(HELD_UP_STEP_S)
+def test_a_daemon_held_up_past_its_wait_says_it_ran_late(
+        page, front_server, daemon, simulated_printer):
+    code = paired(page, front_server, daemon)
+    daemon_id = daemon_id_of(daemon)
+    slice_id, _data = sliced(page)
+    sending = front_server.running.mark()
+    delivery = sent(page, slice_id)
+    stream = page.delivery_stream(delivery["id"])
+    # The daemon's part of the delivery job is over once it has acknowledged the start; the
+    # print runs on, the daemon syncing every 10 s and otherwise waiting a second between two
+    # passes of its loop.
+    front_server.running.wait_for_event("daemon_request", route="ack", since=sending)
+    playing = simulated_printer.running.mark()
+    simulated_printer.wait_for(r"'stg_cur': 14", "the print's second running document",
+                               since=playing)
+    # The daemon stopped where it stands, as a computer too busy to run it holds it up,
+    # until the printer has sent the print's last document four steps later.
+    mark = front_server.running.mark()
+    daemon.hold_up()
+    try:
+        simulated_printer.wait_for(r"'gcode_state': 'FINISH'", "the print's last document",
+                                   since=playing)
+    finally:
+        daemon.let_go()
+    late = told(front_server, "daemon_late", since=mark)
+    assert (late["level"], late["asked_s"], late["doing"]) == ("warning", 1.0, "syncing"), late
+    assert late["took_s"] - late["asked_s"] > 5, late
+    assert stream.wait_closed().final["state"] == "done", stream.reports[-3:]
+    # Held up, not asleep: the wall clock moved with the daemon's own.
+    lines = gathered_after_stop(front_server, daemon)
+    events = [line["event"] for line in daemons_lines(lines, daemon_id)]
+    assert "daemon_late" in events and "computer_slept" not in events, events
+    no_secret_in(lines, download_of(front_server, delivery["id"]),
                  *secrets_of(front_server, daemon, simulated_printer, code))
 
 

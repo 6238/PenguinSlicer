@@ -81,9 +81,11 @@ importing their code.
   each try failing and the printer found again; the relay out of reach across a restart; a
   failed fetch (the sliced file removed before the daemon fetches it); a failed upload (the
   scenario `upload_refused`); an exception raised in the daemon on purpose (a folder where its
-  note of a start command is written, so the write raises and no start is sent); and the
-  daemon unpaired. The three it cannot (`computer_slept`, `daemon_late`, `reports_dropped`)
-  are named with the reason (`NOT_ACROSS`), and a test holds the two lists to printer
+  note of a start command is written, so the write raises and no start is sent); the daemon
+  running late (stopped with `SIGSTOP` in the wait between two passes of its loop while the
+  simulated printer sends four status documents 2.5 s apart, `Daemon.hold_up`); and the
+  daemon unpaired. The two it cannot (`computer_slept`, `reports_dropped`) are named with the
+  reason (`NOT_ACROSS`), and a test holds the two lists to printer
   delivery's own list of the first set (`delivery/relay/tests/fixtures/telemetry/events.json`,
   read as data). No secret, and no folder of the daemon's computer, is in any line.
 - **A daemon of the previous version** (`joined/printer.py`'s `PreviousDaemon`): the daemon as

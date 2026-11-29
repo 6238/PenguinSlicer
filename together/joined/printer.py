@@ -18,6 +18,7 @@ Both run from printer delivery's environment (`make -C delivery install`). Nothi
 imports printer delivery's code.
 """
 
+import platform
 import re
 import signal
 import subprocess
@@ -26,7 +27,7 @@ from pathlib import Path
 from .paths import ROOT
 from .processes import Running
 from .servers import _clean_environ, _each
-from .waits import BACKSTOP_S
+from .waits import BACKSTOP_S, Backstop
 
 DELIVERY = ROOT / "delivery"
 DELIVERY_PYTHON = DELIVERY / ".venv" / "bin" / "python"
@@ -40,6 +41,18 @@ STEP_S = 0.5
 #: seconds for the offer after the code is typed, and an idle daemon's offers stay within the
 #: relay's ten a minute from one address. A test that needs the thirty seconds passes them.
 OFFER_S = 6
+
+
+def _futex_with_timeout(number):
+    """A test of `/proc/<pid>/task/<tid>/syscall`'s fields: the thread is in the system call
+    `futex` (numbered `number` on this machine) with a time limit, which is how CPython's
+    wait on an event with a timeout (the daemon's loop between two passes) shows."""
+    return lambda fields: fields[0] == str(number) and len(fields) > 4 and fields[4] != "0x0"
+
+
+#: The futex system call's number by machine: a thread waiting on a timed event is in it.
+_MAIN_THREAD_IN_TIMED_WAIT = {"aarch64": _futex_with_timeout(98),
+                              "x86_64": _futex_with_timeout(202)}
 
 
 class SimulatedPrinter:
@@ -158,6 +171,28 @@ class Daemon:
 
     def restart(self):
         return self.start()
+
+    def hold_up(self):
+        """Stop the daemon where it stands (`SIGSTOP`, as a computer too busy to run it does),
+        once its loop's thread is in its wait between two passes, so that the wait it is in
+        is the one held up; `let_go` lets it run on. The monotonic clock the daemon measures
+        its waits on keeps counting while it is stopped, and the wall clock with it."""
+        in_wait = _MAIN_THREAD_IN_TIMED_WAIT.get(platform.machine())
+        status = Path(f"/proc/{self.running.pid}/task/{self.running.pid}/syscall")
+        stop = Backstop(BACKSTOP_S, "the daemon's loop in its wait between two passes")
+        while in_wait is not None:
+            try:
+                fields = status.read_text().split()
+            except OSError:
+                break                       # not readable here: stopped wherever it stands
+            if fields and in_wait(fields):
+                break
+            if not stop.left():
+                stop.fail("never in its wait", [" ".join(fields)])
+        self.running.signal(signal.SIGSTOP)
+
+    def let_go(self):
+        self.running.signal(signal.SIGCONT)
 
     def wait_for(self, pattern, what, since=0):
         """The first line of its screen from `since` on matching `pattern`."""

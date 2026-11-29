@@ -19,6 +19,18 @@ anything changed.
 | 7 | [minor] Note 2: "stale for 40 seconds" | Fixed: the contract says "more than 40 seconds", in its three places |
 | 8 | [minor] Note 3: `token_key` and `previous_key_daemons()` defined as the key the token was "last issued under"; no link from the architecture to the procedure | Fixed in the contract, with a link to the procedure; the architecture's sentence and link are left (Targets missed 1) |
 
+The reviewer's second look at pull request #77 found two blocking and four minor findings;
+each was checked against the code first.
+
+| # | Finding | Outcome |
+|---|---|---|
+| R1 | [blocking] `daemon_late` can be produced across the real processes: `LoopWatch.after` measures each wait on `time.monotonic`, which counts on while a process is stopped | Fixed: true as found. `daemon_late` moved to `ACROSS` with `test_a_daemon_held_up_past_its_wait_says_it_ran_late`, which stops the daemon (`SIGSTOP`) in the wait between two passes of its loop from the print's second running status document to its last, four steps of 2.5 s, and asserts the line's `asked_s` 1.0, `took_s` more than 5 s past it and `doing` `syncing` in the log folder, no `computer_slept`, and no secret in any line (decision 8). The front server's guide and details, the joined suite's guide and decision 3 corrected. `computer_slept` stays in `NOT_ACROSS`, its reason now saying why a stop does not make it |
+| R2 | [blocking] The record hid a missed target: `CLAUDE.md`'s table, with a wrong pointer to Targets missed 1 to 3 | Fixed: the pointer in decision 7 corrected, and Targets missed 6 added for `CLAUDE.md`'s rows |
+| R3 | [minor] No front test takes a daemon from the previous key to the current one and sees it leave the list | Fixed: `test_a_daemon_given_its_new_token_at_its_sync_leaves_the_list`, through the front server's application with the real relay; seen to fail with the second sync made with the old token |
+| R4 | [minor] `NOT_ACROSS['reports_dropped']` gives only the full memory | Fixed: the reason names `memory_full`, `refused` and `too_large`, each with why the four processes do not make it |
+| R5 | [minor] The warning does not say the relay then accepts daemons over plain HTTP | Fixed: the warning, its test, the guide and the details now say it (seen to fail first) |
+| R6 | [minor] Printer delivery's accepted risks still name only the stand-in caller | Left (Targets missed 3): `delivery/README.md` is outside this batch's files, and the documents batch was editing printer delivery's documents at the same time |
+
 ## Decisions made
 
 1. **The development identity on an address other than loopback.** What had to be decided:
@@ -31,7 +43,9 @@ anything changed.
    relay since printer-join-1. Chosen: the rule is "loopback only, unless the person
    starting it knows nobody else reaches the address", and the front server does not refuse
    another address: it writes `dev_identity_reachable` (`host`, `detail`) just after its
-   `start` line and says the same on standard error. Loopback is an address of
+   `start` line and says the same on standard error (since the review's second look, it
+   also says that the relay then accepts daemons over plain HTTP, so their tokens and the
+   sliced files they fetch cross the network unencrypted). Loopback is an address of
    127.0.0.0/8 or `::1` (with or without brackets) or the name `localhost`; `0.0.0.0`, `::`,
    the empty text and every other address and name warn. The reason: the owner's own copy
    runs on `0.0.0.0` in a container whose ports only the owner's computer reaches, which the
@@ -64,8 +78,9 @@ anything changed.
    restarting the simulated printer on its ports; the relay out of reach by stopping the
    front server until the daemon's screen says its request failed, then starting it again.
    Every event of the first set is either produced and named in the test with the test that
-   asserts it (`ACROSS`), or named with why it cannot be (`NOT_ACROSS`: `computer_slept`,
-   `daemon_late`, `reports_dropped`), and a test holds the union to printer delivery's
+   asserts it (`ACROSS`, with `daemon_late` since the review's second look, decision 8), or
+   named with why it cannot be (`NOT_ACROSS`: `computer_slept`, `reports_dropped`), and a
+   test holds the union to printer delivery's
    fixture `delivery/relay/tests/fixtures/telemetry/events.json`, read as data, so a new
    event fails the suite until it is placed. The reason: each makes the real daemon fail in
    the way a user's would, through nothing but its files, the printer and the front server.
@@ -109,7 +124,29 @@ anything changed.
    `contracts/` and the front server's two documents, but for the three lines of decisions 2
    and 6, each needed so that another component's tests read the corrected contract. It did
    not edit `docs/architecture.md`, printer delivery's guide or details, or `CLAUDE.md`'s
-   table, which other batches were changing at the same time (Targets missed 1 to 3).
+   table, which other batches were changing at the same time (Targets missed 1 to 3 for
+   the architecture and printer delivery's two documents, Targets missed 6 for
+   `CLAUDE.md`).
+8. **How the daemon is made to run late across the processes.** The documents are silent
+   on how; the reviewer pointed out that `LoopWatch.after` measures each wait on the
+   monotonic clock, which keeps counting while a process is stopped. Chosen: the test stops
+   the daemon with `SIGSTOP` (`Daemon.hold_up` in `together/joined/printer.py`) once its
+   delivery job is acknowledged, from the simulated printer's line of the print's second
+   running status document to its line of the last, four steps of 2.5 s
+   (`HELD_UP_STEP_S`, the marker `printer_step`), then `SIGCONT`. Both ends are events, and
+   the stop lasts at least 10 s: twice `LATE_S`, and longer than the 10 s between two
+   telemetry requests, so the report goes at the daemon's next pass. A stop that landed
+   inside a pass of the loop rather than in its wait between passes would hold up no wait,
+   so `hold_up` first reads `/proc/<pid>/task/<pid>/syscall` until the daemon's main thread
+   is in a `futex` call with a time limit (its `Event.wait` between passes; numbered 98 on
+   aarch64, 202 on x86_64), and stops it then. On another machine, or where that file
+   cannot be read, it stops the daemon at once. The reason: the daemon's own code measures
+   the overrun, and the test makes nothing of its own but the stop a busy computer makes.
+   What is left: the thread's wait can end in the microseconds between the read and the
+   signal, or the thread can be waiting for Python's lock inside a pass, which reads the
+   same; either makes the test fail at its backstop, waiting for `daemon_late`. Its rate is
+   not measured (Targets missed 7). To overrule: change `hold_up` and the test in
+   `together/tests/test_printer.py`, or move `daemon_late` back to `NOT_ACROSS`.
 
 ## Targets missed
 
@@ -132,7 +169,20 @@ anything changed.
    the new tests account for about 200 s of it (the five telemetry cases 151 s together, the
    previous daemon's test 52 s, its pairing waiting its own thirty seconds and the
    connection test the printer library's doubling retries). It stays inside the run's
-   limit of 1,800 s.
+   limit of 1,800 s. The review's second look adds the test of a daemon held up, 26 s
+   alone.
+6. **`CLAUDE.md`'s table does not name this batch's work.** Its row for `front/` lists of
+   phase 5 "items 1 to 9 ... and item 10", not item 11 (the command
+   `previous-key-daemons`) or the warning for the development identity beyond loopback; its
+   row for `together/` does not name the daemon's story in the log folder or the daemon of
+   the previous version. `CLAUDE.md` is outside this batch's files, and the documents batch
+   was changing it at the same time; the front server's details (its opening paragraph and
+   "By phase") and the joined suite's guide say what is built.
+7. **The test of a daemon held up is not proven free of a rare failure.** Decision 8's
+   check that the daemon's thread is in its wait before the stop leaves two windows, each
+   of microseconds against a pass of the loop once a second; the test passed each time it
+   ran (four runs in this batch, two of them in the whole suite), and no run of hundreds was
+   made to give a rate, since each run takes 26 s of a machine shared with other builders.
 
 ## Not done
 
@@ -157,3 +207,6 @@ anything changed.
   with the state folder of a front server whose daemon paired under `<old>`.
 - The daemon's story: `make -C together test`, then in a failed or kept test's folder,
   `front/log/`, every line of component `daemon`.
+- The daemon running late, on its own (about 26 s):
+  `together/.venv/bin/python -m pytest -c together/pyproject.toml --rootdir=together together/tests/test_printer.py -k held_up --basetemp=<folder>`,
+  then the line `daemon_late` in `<folder>/*/front/front.log`.

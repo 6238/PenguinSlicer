@@ -218,7 +218,8 @@ def dev_identity_reachable(host):
     return (f"the development identity is on and the front server listens on {host}, not "
             "only on this machine's loopback address (127.0.0.1): anyone who can reach "
             "that address is signed in without a password, and can pair a printer and "
-            "start a print on it")
+            "start a print on it; and the relay accepts daemons over plain HTTP, so their "
+            "tokens and the sliced files they fetch cross the network unencrypted")
 
 
 class RelayStartFailed(Exception):

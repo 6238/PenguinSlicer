@@ -10,8 +10,9 @@ import pytest
 
 import penguin_delivery_relay as real
 import secret_watch
-from front_helpers import Lines, environ
+from front_helpers import DEV_GROUP, Lines, environ, shut, sign_in
 from penguin_front import __main__ as command
+from penguin_front.app import create_app
 from penguin_front.buckets import FolderBucket
 from penguin_front.relaying import make_relay
 from penguin_front.settings import Settings
@@ -91,6 +92,69 @@ def test_with_every_daemon_renewed_it_says_the_previous_key_may_be_removed(tmp_p
     assert said == ("No daemon is still to be given a new token: every paired daemon uses a "
                     "token under the current key, so PENGUIN_RELAY_SECRET_KEY_PREVIOUS can "
                     "be removed.\n")
+
+
+def front_server_with_keys(tmp_path, clock, standin, **keys):
+    """The front server's application with the real relay, started, on the test's folders."""
+    app = create_app(Settings.from_environ(environ(tmp_path, PENGUIN_SLICE_URL=standin.url,
+                                                   **keys)),
+                     clock=clock, log=Lines(), relay_package=real)
+    app.extensions["penguin_front"]["relay"].start()
+    return app
+
+
+def ended(app, standin):
+    app.extensions["penguin_front"]["relay"].stop()
+    shut(app, standin)
+
+
+IDLE = {"state": "idle", "file": "", "percent": None, "remaining_min": None, "layer": 0,
+        "layers": 0, "error": None,
+        "printer": {"model": "H2S", "name": "Shop H2S", "serial": "01P00A"}}
+
+
+def test_a_daemon_given_its_new_token_at_its_sync_leaves_the_list(tmp_path, clock, standin):
+    daemon_id = "d" + "a" * 16
+    headers = {"User-Agent": AGENT}
+    # Paired under the old key, through the front server, as an administrator pairs it.
+    before = front_server_with_keys(tmp_path, clock, standin, PENGUIN_RELAY_SECRET_KEY=OLD_KEY)
+    page, daemon = before.test_client(), before.test_client()
+    sign_in(page)
+    offer = {"code": "B6MQ-DN77", "daemon": daemon_id, "printer_name": "Shop H2S",
+             "printer_model": "H2S"}
+    assert daemon.post("/printer/daemon/pair", json=offer, headers=headers).status_code == 404
+    assert page.post("/api/printer/pairing", json={"code": "b6mq-dn77"},
+                     headers=DEV_GROUP).status_code == 201
+    old_token = daemon.post("/printer/daemon/pair", json=offer, headers=headers).get_json()["token"]
+    secret_watch.current.secret(old_token)
+    ended(before, standin)
+    # The key replaced: the front server restarted with the new key and the old beside it.
+    keys = {"PENGUIN_RELAY_SECRET_KEY": NEW_KEY, "PENGUIN_RELAY_SECRET_KEY_PREVIOUS": OLD_KEY}
+    status, said, _errors = listed(tmp_path, clock, **keys)
+    assert (status, said.splitlines()[0]) == (0, "1 daemon still to be given a new token:")
+    assert daemon_id in said
+    after = front_server_with_keys(tmp_path, clock, standin, **keys)
+    try:
+        daemon = after.test_client()
+        # Its next sync, with the old token, is answered with a new one under the new key;
+        # it is still listed until it has used the new one.
+        answer = daemon.post("/printer/daemon/sync", json=IDLE,
+                             headers=dict(headers, Authorization=f"Bearer {old_token}"))
+        assert answer.status_code == 200, answer.get_json()
+        new_token = answer.get_json()["token"]
+        secret_watch.current.secret(new_token)
+        assert new_token != old_token
+        assert daemon_id in listed(tmp_path, clock, **keys)[1]
+        # The sync after, with the new token: it has saved it, and leaves the list.
+        answer = daemon.post("/printer/daemon/sync", json=IDLE,
+                             headers=dict(headers, Authorization=f"Bearer {new_token}"))
+        assert answer.status_code == 200, answer.get_json()
+        assert "token" not in answer.get_json()
+    finally:
+        ended(after, standin)
+    status, said, _errors = listed(tmp_path, clock, **keys)
+    assert status == 0
+    assert said.startswith("No daemon is still to be given a new token: every paired daemon")
 
 
 def test_with_no_previous_key_there_is_nothing_to_list(tmp_path, clock):

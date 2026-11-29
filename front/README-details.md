@@ -772,7 +772,9 @@ every other address and every other name are not), the start writes the line
 `dev_identity_reachable` (`host`, `detail`) just after the `start` line, before anything is
 served, and says the same `detail` on standard error after `penguin_front serve: warning: `.
 The `detail` (`server.dev_identity_reachable`) names the host and says that anyone who can
-reach it is signed in without a password and can pair a printer and start a print on it.
+reach it is signed in without a password and can pair a printer and start a print on it,
+and that the relay then accepts daemons over plain HTTP (`RelaySettings(dev=True)`), so
+their tokens and the sliced files they fetch cross the network unencrypted.
 Without the development identity no line is written, whatever the host.
 
 ### Tests
@@ -2717,7 +2719,11 @@ and then printer delivery's real one):
   (`detail`) and "penguin_front previous-key-daemons: the state bucket could not be read, so
   the daemons could not be listed: …" on standard error, status 1; a setting refused is
   `start_refused` and its words on standard error, status 2, as for `serve`. No key is in
-  any line (`tests/test_previous_key_command.py`, with the real relay).
+  any line (`tests/test_previous_key_command.py`, with the real relay). A daemon paired
+  through the front server under the previous key is listed; after the replacement its sync
+  with the old token is answered with a new one and it is still listed; its sync with the
+  new token moves its record's `token_key`, and the list then says the previous key may be
+  removed.
 
 **Built meanwhile** (each owned elsewhere, each the guide's recommendation as the contracts
 fix it):
@@ -3119,9 +3125,14 @@ pairing, connecting to the printer, every stage of a delivery job with its id, t
 lost, failing and found again, the relay out of reach across a restart, `fetch_failed` with the
 sliced file removed before the fetch, `upload_failed` with the scenario `upload_refused`, an
 `error` raised on purpose by a folder at `start.json.tmp` in the daemon's home, so that no
-start is sent and the job ends `delivery.start_not_recorded`, and `daemon_unpaired`), and the
-three it cannot (`computer_slept`, `daemon_late`, `reports_dropped`) named with the reason
-(`NOT_ACROSS`), the two lists held to printer delivery's fixture of the first set; a daemon of
+start is sent and the job ends `delivery.start_not_recorded`, `daemon_late` with the daemon
+stopped by `SIGSTOP` in the wait between two passes of its loop from the print's second
+running status document to its last, four of the simulated printer's 2.5 s steps
+(`Daemon.hold_up`, `HELD_UP_STEP_S`: the monotonic clock it measures each wait on counts on
+while it is stopped), and `daemon_unpaired`), and the two it cannot (`computer_slept`,
+which needs the wall clock to jump past the daemon's own, and `reports_dropped`, whose three
+causes `memory_full`, `refused` and `too_large` need an hour and a half of unsent reports, a
+body the daemon never sends or a fault of its own) named with the reason (`NOT_ACROSS`), the two lists held to printer delivery's fixture of the first set; a daemon of
 the previous version, the daemon of the commit that first built the contract's relay (1.0.0,
 `joined.printer.PreviousDaemon`, from `git archive`), pairing, coming back after a restart of
 the front server and printing a plate; restarts of the front server while a delivery job
