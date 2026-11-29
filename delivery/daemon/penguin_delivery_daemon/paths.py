@@ -9,7 +9,9 @@ home, which the person running it chooses with `--home DIR`. Without the option:
 | Windows | `%LOCALAPPDATA%\\PenguinDelivery`, else `~\\PenguinDelivery` |
 | macOS, Linux and anything else | `~/.penguin-delivery` |
 
-Inside it: `config.toml` (the pairing, the printer's address and access code, the token),
+Inside it: `config.toml` (the relay's address, the daemon id, the printer's address,
+access code, name and model, the token), `pairing-code.json` (the pairing code being
+offered, only until the daemon collects its token; pairing.py),
 `downloads/` (a sliced file on its way to the printer, removed once sent),
 `start.json` (the note of a start command whose outcome the printer has not yet shown;
 start_record.py) and `recordings/` (what `record` saves).
@@ -47,6 +49,10 @@ class DaemonHome:
     @property
     def start_record(self):
         return os.path.join(self.root, 'start.json')
+
+    @property
+    def pairing_code(self):
+        return os.path.join(self.root, 'pairing-code.json')
 
     @property
     def recordings(self):

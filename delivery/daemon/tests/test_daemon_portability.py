@@ -129,9 +129,9 @@ class TestNothingUnixOnly(unittest.TestCase):
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
         path = os.path.join(folder, 'config.toml')
-        cfg.save_config(cfg.DaemonConfig(pairing_code='7K3MQ9XW'), path=path)
-        cfg.save_config(cfg.DaemonConfig(pairing_code='ABCD2345'), path=path)
-        self.assertEqual(cfg.load_config(path).pairing_code, 'ABCD2345')
+        cfg.save_config(cfg.DaemonConfig(token='first'), path=path)
+        cfg.save_config(cfg.DaemonConfig(token='second'), path=path)
+        self.assertEqual(cfg.load_config(path).token, 'second')
         self.assertEqual(os.listdir(folder), ['config.toml'])
 
 

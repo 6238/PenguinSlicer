@@ -17,8 +17,9 @@ from unittest import mock
 
 from penguin_delivery_daemon import __main__ as main_mod
 from penguin_delivery_daemon import config as cfg
+from penguin_delivery_daemon import pairing
 from penguin_delivery_daemon import run_loop as rl
-from penguin_delivery_daemon.relay_client import ChallengeDetected, RelayError
+from penguin_delivery_daemon.relay_client import ChallengeDetected, RelayError, Unpaired
 
 from daemon_fakes import FakeClock, FakeRelay
 
@@ -40,7 +41,7 @@ class TestCodeGeneration(unittest.TestCase):
     def test_an_all_digit_draw_is_redrawn(self):
         """An all-digit code would load out of an unquoted YAML value as an int."""
         draws = list('01234567') + list('ABCDEFGH')
-        with mock.patch.object(main_mod.secrets, 'choice',
+        with mock.patch.object(pairing.secrets, 'choice',
                                lambda alphabet: draws.pop(0)):
             self.assertEqual(main_mod.generate_pairing_code(), 'ABCDEFGH')
         self.assertEqual(draws, [])
@@ -62,8 +63,10 @@ class FakePrinterLink:
         self.disconnects = 0
         self.snapshots = [{'state': 'idle', 'file': '', 'percent': None,
                            'remaining_min': None, 'layer': 0, 'layers': 0, 'error': None,
-                           'printer': {'model': 'H2S', 'name': 'Shop H2S',
-                                       'serial': serial}}]
+                           # As the real link: the model and name it was given, which
+                           # come from the printer's announcement on the network.
+                           'printer': {'model': kwargs.get('model'),
+                                       'name': kwargs.get('name'), 'serial': serial}}]
         FakePrinterLink.instances.append(self)
 
     def connect(self):
@@ -108,6 +111,9 @@ class PairTestCase(unittest.TestCase):
 
 
 class TestPair(PairTestCase):
+    def code_path(self):
+        return os.path.join(self.dir, 'pairing-code.json')
+
     def test_a_typed_ip_and_serial_are_written(self):
         code = self.run_pair(['10.0.0.42', '01P00A', '12345678'])
         self.assertEqual(code, 0)
@@ -115,17 +121,22 @@ class TestPair(PairTestCase):
         self.assertEqual(written.printer_ip, '10.0.0.42')
         self.assertEqual(written.printer_serial, '01P00A')
         self.assertEqual(written.access_code, '12345678')
-        self.assertEqual(len(written.pairing_code), 8)
+        self.assertTrue(pairing.is_daemon_id(written.daemon_id))
+        self.assertEqual(written.pairing_code, '')
         self.assertEqual(written.token, '')
         self.assertEqual(written.backend_url, cfg.DEFAULT_BACKEND_URL)
 
-    def test_the_yaml_lines_are_printed_for_pasting(self):
+    def test_the_code_is_shown_and_kept_in_its_own_file_only(self):
         self.run_pair(['10.0.0.42', '01P00A', '12345678'])
         text = self.out.getvalue()
-        self.assertIn('printing:', text)
-        self.assertIn('pairing_code:', text)
-        code = cfg.load_config(self.path).pairing_code
+        code = pairing.load_code(self.code_path())
+        self.assertTrue(pairing.is_pairing_code(code))
         self.assertIn(main_mod.format_pairing_code(code), text)
+        self.assertIn('PenguinSlicer', text)
+        self.assertIn('15 minutes', text)
+        self.assertNotIn(code, open(self.path, encoding='utf-8').read())
+        for word in ('team', 'Team', 'student', 'mentor', 'pairing_code:'):
+            self.assertNotIn(word, text)
 
     def test_a_discovered_printer_needs_only_the_access_code(self):
         found = [{'serial': '01P00A', 'model': 'H2S', 'name': 'Shop H2S',
@@ -134,6 +145,88 @@ class TestPair(PairTestCase):
         written = cfg.load_config(self.path)
         self.assertEqual(written.printer_ip, '10.0.0.42')
         self.assertEqual(written.printer_serial, '01P00A')
+
+    def test_the_printers_name_and_model_are_kept_from_its_report(self):
+        found = [{'serial': '01P00A', 'model': 'H2S', 'name': 'Shop H2S',
+                  'ip': '10.0.0.42'}]
+        self.run_pair(['1', '12345678'], discovered=found)
+        written = cfg.load_config(self.path)
+        self.assertEqual((written.printer_name, written.printer_model), ('Shop H2S', 'H2S'))
+        self.assertNotIn('only the', self.out.getvalue())
+
+    def test_a_printer_found_by_its_typed_address_has_no_name_and_nobody_types_one(self):
+        self.run_pair(['10.0.0.42', '01P00A', '12345678'])
+        written = cfg.load_config(self.path)
+        self.assertEqual((written.printer_name, written.printer_model), ('', ''))
+        self.assertNotIn('printer name', self.out.getvalue().lower())   # never asked
+
+    def test_a_model_other_than_the_h2s_is_said_and_paired_all_the_same(self):
+        found = [{'serial': '01S00C', 'model': 'X1C', 'name': 'Lab X1',
+                  'ip': '10.0.0.43'}]
+        self.assertEqual(self.run_pair(['1', '12345678'], discovered=found), 0)
+        text = self.out.getvalue()
+        self.assertIn('Only the Bambu Lab H2S is supported so far', text)
+        self.assertIn('X1C', text)
+        self.assertEqual(cfg.load_config(self.path).printer_model, 'X1C')
+        self.assertIsNotNone(pairing.load_code(self.code_path()))
+
+    def test_pair_on_a_paired_daemon_says_so_and_changes_nothing(self):
+        self.run_pair(['10.0.0.42', '01P00A', '12345678'])
+        cfg.save_token('signed', self.path)
+        pairing.clear_code(self.code_path())
+        before = open(self.path, 'rb').read()
+        self.out = io.StringIO()
+        FakePrinterLink.instances = []
+        self.assertEqual(self.run_pair([]), 0)           # asks nothing
+        text = self.out.getvalue()
+        self.assertIn('already paired', text)
+        self.assertIn(cfg.DEFAULT_BACKEND_URL, text)
+        self.assertIn('01P00A', text)
+        self.assertIn('--fresh', text)
+        self.assertEqual(open(self.path, 'rb').read(), before)
+        self.assertFalse(os.path.exists(self.code_path()))
+        self.assertEqual(FakePrinterLink.instances, [])
+
+    def test_a_paired_daemon_is_named_by_the_printers_name_when_it_has_one(self):
+        found = [{'serial': '01P00A', 'model': 'H2S', 'name': 'Shop H2S',
+                  'ip': '10.0.0.42'}]
+        self.run_pair(['1', '12345678'], discovered=found)
+        cfg.save_token('signed', self.path)
+        self.out = io.StringIO()
+        self.run_pair([])
+        self.assertIn('Shop H2S', self.out.getvalue())
+
+    def test_fresh_keeps_the_daemon_id_blanks_the_token_and_shows_a_new_code(self):
+        self.run_pair(['10.0.0.42', '01P00A', '12345678'])
+        first = cfg.load_config(self.path)
+        first_code = pairing.load_code(self.code_path())
+        cfg.save_token('signed', self.path)
+        self.out = io.StringIO()
+        self.assertEqual(self.run_pair(['10.0.0.42', '01P00A', '12345678'],
+                                       argv=['--fresh']), 0)
+        written = cfg.load_config(self.path)
+        self.assertEqual(written.daemon_id, first.daemon_id)
+        self.assertEqual(written.token, '')
+        code = pairing.load_code(self.code_path())
+        self.assertTrue(pairing.is_pairing_code(code))
+        self.assertNotEqual(code, first_code)
+        text = self.out.getvalue()
+        self.assertIn(main_mod.format_pairing_code(code), text)
+        self.assertIn('Unpair the printer in PenguinSlicer first', text)
+
+    def test_re_running_on_an_unpaired_daemon_keeps_its_id_and_makes_a_new_code(self):
+        self.run_pair(['10.0.0.42', '01P00A', '12345678'])
+        first = cfg.load_config(self.path).daemon_id
+        first_code = pairing.load_code(self.code_path())
+        self.out = io.StringIO()
+        self.run_pair(['10.0.0.42', '01P00A', '12345678'])
+        self.assertEqual(cfg.load_config(self.path).daemon_id, first)
+        self.assertNotEqual(pairing.load_code(self.code_path()), first_code)
+
+    def test_a_daemon_id_that_is_not_one_is_replaced(self):
+        cfg.save_config(cfg.DaemonConfig(daemon_id='not-an-id'), path=self.path)
+        self.run_pair(['10.0.0.42', '01P00A', '12345678'])
+        self.assertTrue(pairing.is_daemon_id(cfg.load_config(self.path).daemon_id))
 
     def test_the_backend_url_is_printed_so_a_typo_is_visible(self):
         self.run_pair(['10.0.0.42', '01P00A', '12345678'])
@@ -152,20 +245,6 @@ class TestPair(PairTestCase):
         written = cfg.load_config(self.path)
         self.assertTrue(written.dev)
         self.assertEqual(written.backend_url, 'http://192.168.1.5:6238')
-
-    def test_re_running_keeps_the_code(self):
-        self.run_pair(['10.0.0.42', '01P00A', '12345678'])
-        first = cfg.load_config(self.path).pairing_code
-        self.out = io.StringIO()
-        self.run_pair(['10.0.0.42', '01P00A', '12345678'])
-        self.assertEqual(cfg.load_config(self.path).pairing_code, first)
-
-    def test_new_code_replaces_it(self):
-        self.run_pair(['10.0.0.42', '01P00A', '12345678'])
-        first = cfg.load_config(self.path).pairing_code
-        self.out = io.StringIO()
-        self.run_pair(['10.0.0.42', '01P00A', '12345678'], argv=['--new-code'])
-        self.assertNotEqual(cfg.load_config(self.path).pairing_code, first)
 
     def test_a_printer_that_never_answers_refuses_to_continue(self):
         rc = self.run_pair(['10.0.0.42', '01P00A', '12345678'], link=SilentPrinterLink)
@@ -273,7 +352,7 @@ class TestPairPrompting(PairTestCase):
         with open(self.path, 'w') as fh:
             fh.write('pairing_code = "7K3M')          # a pair that died mid-write
         self.assertEqual(self.run_pair(['10.0.0.42', '01P00A', '12345678']), 0)
-        code = cfg.load_config(self.path).pairing_code
+        code = pairing.load_code(os.path.join(self.dir, 'pairing-code.json'))
         self.assertTrue(main_mod.is_pairing_code(code))
 
     def test_a_backend_that_is_not_a_url_is_refused_before_any_question(self):
@@ -296,6 +375,8 @@ class RunTestCase(unittest.TestCase):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'config.toml')
+        self.code_path = os.path.join(self.dir, 'pairing-code.json')
+        self.relay = FakeRelay(token='signed')
         self.downloads = os.path.join(self.dir, 'downloads')
         self.out = io.StringIO()
         self.clock = FakeClock()
@@ -316,11 +397,12 @@ class RunTestCase(unittest.TestCase):
         """Runs the real RunLoop, so the real preflight check runs, with the tick sleep
         replaced by a Ctrl-C: one tick, then out."""
         args = main_mod.build_parser().parse_args(['run', '--config', self.path])
-        self.relay = relay = FakeRelay(token='signed')
+        relay = self.relay
         self.relay_args = []
 
         def make_relay(*a, **kw):
             self.relay_args.append((a, kw))
+            relay.token = kw.get('token')
             return relay
 
         def make_loop(config, client, printer, **kwargs):
@@ -398,10 +480,23 @@ class TestRun(RunTestCase):
         self.assertEqual([s['state'] for s in self.relay.syncs], ['idle'])
         self.assertIn('running against https://example.test', self.out.getvalue())
 
-    def test_a_config_without_a_token_starts_by_exchanging(self):
-        self.write_config(token='')
+    def test_a_config_without_a_token_starts_by_offering_the_waiting_code(self):
+        self.write_config(token='', daemon_id='d3f8a61c09b27e450')
+        pairing.save_code(self.code_path, 'B6MQDN77')
+        self.relay.exchange_result = None
         self.run_run()
         self.assertEqual(self.relay_args[0][1], {'token': None})
+        self.assertEqual(self.relay.exchanges, ['B6MQDN77'])
+        self.assertEqual(self.relay.offers[0]['daemon'], 'd3f8a61c09b27e450')
+        self.assertEqual(self.loops[-1].pairing_code_path, self.code_path)
+
+    def test_a_config_with_no_daemon_id_is_given_one_and_keeps_it(self):
+        self.write_config()
+        self.run_run()
+        made = cfg.load_config(self.path).daemon_id
+        self.assertTrue(pairing.is_daemon_id(made))
+        self.run_run()
+        self.assertEqual(cfg.load_config(self.path).daemon_id, made)
 
     def test_a_value_error_from_the_loop_exits_two(self):
         """The backstop behind the early backend check."""
@@ -455,13 +550,13 @@ class TestRun(RunTestCase):
         self.assertEqual(stat.S_IMODE(os.stat(self.downloads).st_mode), 0o700)
 
     def test_a_config_with_no_pairing_code_is_waited_for_not_exited_on(self):
-        """An unpaired config cannot exchange anything; waiting, it says why."""
-        self.write_config(pairing_code='')
+        """An unpaired config cannot offer anything; waiting, it says why."""
+        self.write_config(token='')
 
         def fix_it_after_two_waits(seconds):
             self.clock.sleep(seconds)
             if len(self.clock.slept) == 2:
-                self.write_config(pairing_code='7K3MQ9XW')
+                pairing.save_code(self.code_path, '7K3MQ9XW')
 
         self.assertEqual(self.run_run(sleep=fix_it_after_two_waits), 0)
         text = self.out.getvalue()
@@ -471,18 +566,82 @@ class TestRun(RunTestCase):
         self.assertEqual(self.clock.slept, [5.0, 5.0])
 
     def test_the_waiting_message_is_logged_once_a_minute_not_every_five_seconds(self):
-        self.write_config(pairing_code='')
+        self.write_config(token='')
 
         def fix_it_after_a_while(seconds):
             self.clock.sleep(seconds)
             if len(self.clock.slept) == 5:
-                self.write_config(pairing_code='7K3MQ9XW')
+                pairing.save_code(self.code_path, '7K3MQ9XW')
 
         self.run_run(sleep=fix_it_after_a_while)
         self.assertEqual(self.out.getvalue().count('no pairing code'), 1)
 
+    def test_the_waiting_message_is_logged_every_ten_minutes_as_the_run_loop_says_it(self):
+        """The same state, the same rhythm: the run loop says a daemon with no code is not
+        paired every ten minutes (IDLE_LOG_EVERY), and so does the wait before it."""
+        self.write_config(token='')
+
+        def fix_it_after_twenty_one_minutes(seconds):
+            self.clock.sleep(seconds)
+            if sum(self.clock.slept) >= 21 * 60:
+                pairing.save_code(self.code_path, '7K3MQ9XW')
+
+        self.run_run(sleep=fix_it_after_twenty_one_minutes)
+        self.assertEqual(self.out.getvalue().count('no pairing code'), 3)
+
+    def write_config_as_built(self, token=''):
+        with open(self.path, 'w', encoding='utf-8') as fh:
+            fh.write('backend_url = "https://example.test"\nprinter_ip = "10.0.0.42"\n'
+                     'printer_serial = "01P00A"\naccess_code = "12345678"\n'
+                     f'pairing_code = "7K3MQ9XW"\ntoken = "{token}"\n')
+
+    def test_a_paired_daemon_as_built_drops_its_lasting_code_and_never_offers_it(self):
+        """Decision 5: `run` moves a lasting code into its file only when the daemon has no
+        token. A daemon as built that is already paired loses the code from its settings
+        and writes no pairing code's file, so an unpairing afterwards offers nothing until
+        `pair` writes a new code."""
+        self.write_config_as_built(token='signed')
+        self.relay.sync_error = Unpaired('unpaired')
+        self.relay.exchange_result = None               # a code offered stays in its file
+        ticks = []
+
+        def two_ticks(seconds):
+            ticks.append(seconds)
+            if len(ticks) == 2:
+                raise KeyboardInterrupt
+            self.clock.sleep(seconds)
+
+        self._stop = two_ticks
+        self.assertEqual(self.run_run(), 0)
+        self.assertFalse(os.path.exists(self.code_path))
+        self.assertNotIn('7K3MQ9XW', open(self.path, encoding='utf-8').read())
+        self.assertEqual(cfg.load_config(self.path).pairing_code, '')
+        self.assertEqual(len(ticks), 2)                 # a tick after the unpairing ran
+        self.assertIn('has been unpaired', self.out.getvalue())
+        self.assertEqual(self.relay.exchanges, [])
+
+    def test_a_lasting_code_of_a_daemon_as_built_is_enough_to_start(self):
+        self.write_config_as_built()
+        self.relay.exchange_result = None
+        self.assertEqual(self.run_run(), 0)
+        self.assertEqual(self.relay.exchanges, ['7K3MQ9XW'])
+
+    def test_the_lasting_code_moves_to_its_own_file_and_a_second_run_offers_it_again(self):
+        """`run` on a settings file as built moves the code to the pairing code's file and
+        writes the settings without it; a restart of `run` before the code is typed offers
+        the same code from that file."""
+        self.write_config_as_built()
+        self.relay.exchange_result = None
+        self.run_run()
+        self.assertEqual(pairing.load_code(self.code_path), '7K3MQ9XW')
+        self.assertNotIn('7K3MQ9XW', open(self.path, encoding='utf-8').read())
+        self.assertEqual(cfg.load_config(self.path).pairing_code, '')
+        self.relay.exchanges.clear()
+        self.assertEqual(self.run_run(), 0)        # run again, from the files alone
+        self.assertEqual(self.relay.exchanges, ['7K3MQ9XW'])
+
     def test_ctrl_c_while_waiting_is_not_a_crash(self):
-        self.write_config(pairing_code='')
+        self.write_config(token='')
         self.assertEqual(self.run_run(sleep=self._stop), 0)
         self.assertIn('stopping', self.out.getvalue())
 
@@ -536,10 +695,15 @@ class TestStatus(unittest.TestCase):
         return relay
 
     def test_it_prints_the_non_secret_fields_and_never_the_secrets(self):
+        config = cfg.load_config(self.path)
+        config.daemon_id = 'd3f8a61c09b27e450'
+        cfg.save_config(config, path=self.path)
+        pairing.save_code(os.path.join(self.dir, 'pairing-code.json'), '7K3MQ9XW')
         self.assertEqual(self.run_status(self.healthy_relay()), 0)
         text = self.out.getvalue()
         self.assertIn('10.0.0.42', text)
-        self.assertIn('7K3M-Q9XW', text)
+        self.assertIn('daemon id: d3f8a61c09b27e450', text)
+        self.assertIn('pairing code: 7K3M-Q9XW', text)
         self.assertIn('https://example.test', text)
         self.assertIn('printer: answering, state idle', text)
         self.assertIn('backend: reachable, waiting=False online=True', text)
@@ -629,10 +793,10 @@ class TestParser(unittest.TestCase):
         for command in ('pair', 'run', 'status'):
             self.assertEqual(parser.parse_args([command]).command, command)
 
-    def test_pair_takes_new_code_backend_and_dev(self):
+    def test_pair_takes_fresh_backend_and_dev(self):
         args = main_mod.build_parser().parse_args(
-            ['pair', '--new-code', '--backend', 'http://x.test', '--dev'])
-        self.assertTrue(args.new_code)
+            ['pair', '--fresh', '--backend', 'http://x.test', '--dev'])
+        self.assertTrue(args.fresh)
         self.assertTrue(args.dev)
         self.assertEqual(args.backend, 'http://x.test')
 

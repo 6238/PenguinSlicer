@@ -114,6 +114,9 @@ class RelaySettings:
     #: An offer of a pairing code counts as made now while it was last repeated within
     #: this many seconds (the daemon repeats it every 30 s).
     offer_fresh_s: float = 90.0
+    #: A pairing code is on offer for at most this long after its first offer, however
+    #: often it is repeated (the daemon makes a new code when it runs out).
+    code_life_s: float = 15 * 60.0
     #: A paired-printer record whose token is not collected within this long of the typing
     #: is removed.
     token_collection_s: float = 15 * 60.0

@@ -2,9 +2,9 @@
 daemon's computer and nothing on the school network has to be reachable from
 outside.
 
-Every method translates an HTTP answer into one of four outcomes the run loop knows how to
-handle: a value, TokenRejected (re-exchange), RateLimited (honour Retry-After), or a plain
-RelayError (log, back off, try again).
+Every method translates an HTTP answer into one of five outcomes the run loop knows how to
+handle: a value, TokenRejected (pair again with a new code), Unpaired (say so and wait for
+`pair`), RateLimited (honour Retry-After), or a plain RelayError (log, back off, try again).
 Every answer is checked for its shape before it is used: a web page instead of JSON (a
 captive portal or a proxy), truncated JSON, or JSON of the wrong shape is a RelayError
 naming what arrived, never an AttributeError deep in the run loop.
@@ -32,11 +32,18 @@ class Cancelled(Exception):
 
 
 class TokenRejected(RelayError):
-    """The backend answered 401 with {"error": "repair"}: blank the token and re-exchange.
+    """The relay answered 401 with {"error": "repair"}: the token verifies under none of
+    its secret keys. The daemon blanks it and shows a new pairing code at once.
 
-    Happens after the relay restarts with a different secret key, or when the code of a daemon's
-    computer was retired.
+    Happens after the relay's secret key was replaced while the daemon was off for more than
+    a week, or on one machine after a restart that made a new key.
     """
+
+
+class Unpaired(RelayError):
+    """The relay answered 403 with {"error": "unpaired"}: the token verifies, but the group
+    has unpaired this daemon. Final: the daemon blanks its token, says so on its screen and
+    sends nothing more until `pair` is run again."""
 
 
 class RateLimited(RelayError):
@@ -176,11 +183,31 @@ class RelayClient:
 
     # -- protocol ----------------------------------------------------------------------
 
-    def exchange(self, pairing_code):
-        """Trade the pairing code for a signed token. None means "not yet" -- no session has
-        presented this code since the relay started, or another daemon's computer holds it."""
+    def _refused(self, response, what):
+        """The two refusals of a route with a token: 401 `repair` (the token does not
+        verify) and 403 `unpaired` (the group unpaired this daemon). Any other 403 (a relay
+        that asks for HTTPS, a proxy's page) is left to `_check`, a plain failure."""
+        if response.status_code == 401:
+            raise TokenRejected("the relay rejected the token")
+        if response.status_code == 403:
+            try:
+                payload = response.json()
+            except ValueError:
+                return
+            if isinstance(payload, dict) and payload.get('error') == 'unpaired':
+                raise Unpaired(f"{what} answered 403: this daemon has been unpaired")
+
+    def exchange(self, pairing_code, *, daemon=None, printer_name=None, printer_model=None):
+        """Offer the pairing code, with the daemon id and the printer's name and model when
+        known, and take the token once a user has typed the code. None means "not yet":
+        nobody has typed this code, or it is no longer on offer."""
+        body = {'code': pairing_code}
+        for key, value in (('daemon', daemon), ('printer_name', printer_name),
+                           ('printer_model', printer_model)):
+            if value:
+                body[key] = value
         response = self._request('POST', '/printer/daemon/pair', authorized=False,
-                                 json={'code': pairing_code})
+                                 json=body)
         self._check(response, 'pair', handled=(404,))
         if self._relays_404(response, 'pair', 'not paired'):
             return None
@@ -197,8 +224,7 @@ class RelayClient:
         if job_progress is not None:
             body['job_progress'] = job_progress
         response = self._request('POST', '/printer/daemon/sync', json=body)
-        if response.status_code == 401:
-            raise TokenRejected("the relay rejected the token; re-pairing")
+        self._refused(response, 'sync')
         self._check(response, 'sync')
         job = self._payload(response).get('job')
         if job is not None and not (isinstance(job, dict) and isinstance(job.get('id'), str)
@@ -213,8 +239,7 @@ class RelayClient:
         if fields:
             body['fields'] = fields
         response = self._request('POST', f'/printer/daemon/jobs/{job_id}/ack', json=body)
-        if response.status_code == 401:
-            raise TokenRejected("the relay rejected the token; re-pairing")
+        self._refused(response, 'ack')
         self._check(response, 'ack', handled=(404,))
         if self._relays_404(response, 'ack', 'unknown job'):
             return False
@@ -227,8 +252,7 @@ class RelayClient:
         'unknown' (the relay no longer holds the job)."""
         response = self._request('POST', f'/printer/daemon/jobs/{job_id}/start',
                                  json={'instance': instance})
-        if response.status_code == 401:
-            raise TokenRejected("the relay rejected the token; re-pairing")
+        self._refused(response, 'start')
         self._check(response, 'start', handled=(404,))
         if self._relays_404(response, 'start', 'unknown job'):
             return 'unknown'
@@ -241,8 +265,7 @@ class RelayClient:
         """Read-only health check for `penguincam-printer status`. Stores nothing on the
         relay, so it cannot disturb the running service."""
         response = self._request('GET', '/printer/daemon/ping')
-        if response.status_code == 401:
-            raise TokenRejected("the backend rejected the token")
+        self._refused(response, 'ping')
         self._check(response, 'ping')
         return self._payload(response)
 
