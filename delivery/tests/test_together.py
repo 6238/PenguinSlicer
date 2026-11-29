@@ -16,7 +16,7 @@ from penguin_delivery_daemon.config import DaemonConfig
 from penguin_delivery_daemon.relay_client import RelayClient
 from penguin_delivery_daemon.run_loop import InlineExecutor, RunLoop
 from penguin_delivery_relay import relay as relay_module
-from penguin_delivery_relay import relay_of
+from penguin_delivery_relay import Team, relay_of
 
 import daemon_fakes
 import relay_fakes
@@ -224,10 +224,13 @@ def test_a_relay_restarted_with_a_new_key_makes_the_daemon_pair_again(bench):
     restarted = relay_fakes.make_app(bench.caller, bench.wall, secret_key='a-new-key')
     bench.session._client = restarted.test_client()
     bench.pages = restarted.test_client()
-    bench.sync()                                 # 401: the token is blanked
+    bench.sync()                                 # 401: the token is blanked, a new code made
     assert bench.loop.relay.token is None
-    bench.loop.tick()                            # the exchange: no caller presented the code
+    new_code = bench.loop.config.pairing_code
+    assert new_code != relay_fakes.CODE and daemon_main.is_pairing_code(new_code)
+    bench.loop.tick()                            # the offer: no caller presented the code
     assert bench.loop.relay.token is None
+    bench.caller.team = Team(pairing_code=new_code, team_number=6238, user='by-hand')
     assert bench.status()['waiting'] is True     # a caller's poll presents it
     bench.advance(30)
     bench.loop.tick()

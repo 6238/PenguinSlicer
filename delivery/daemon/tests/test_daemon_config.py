@@ -22,7 +22,7 @@ class ConfigTempFile(unittest.TestCase):
     def write(self, **overrides):
         values = dict(backend_url='https://penguincam.popcornpenguins.com',
                       printer_ip='10.0.0.42', printer_serial='01P00A',
-                      access_code='12345678', pairing_code='7K3MQ9XW', token='')
+                      access_code='12345678', daemon_id='d3f8a61c09b27e450', token='')
         values.update(overrides)
         config = cfg.DaemonConfig(**values)
         cfg.save_config(config, path=self.path)
@@ -37,7 +37,7 @@ class TestRoundTrip(ConfigTempFile):
         self.assertEqual(read.printer_ip, '10.0.0.42')
         self.assertEqual(read.printer_serial, '01P00A')
         self.assertEqual(read.access_code, '12345678')
-        self.assertEqual(read.pairing_code, '7K3MQ9XW')
+        self.assertEqual(read.daemon_id, 'd3f8a61c09b27e450')
         self.assertEqual(read.token, '')
         self.assertFalse(read.dev)
 
@@ -115,7 +115,7 @@ class TestSaveToken(ConfigTempFile):
         self.assertEqual(read.token, 'a-signed-token')
         self.assertEqual(read.printer_ip, '10.0.0.42')
         self.assertEqual(read.access_code, '12345678')
-        self.assertEqual(read.pairing_code, '7K3MQ9XW')
+        self.assertEqual(read.daemon_id, 'd3f8a61c09b27e450')
         self.assertTrue(read.dev)
 
     def test_the_mode_stays_600_after_a_rewrite(self):
@@ -160,13 +160,14 @@ class TestBackendUrlPolicy(ConfigTempFile):
         self.assertEqual(cfg.load_config(self.path).printer_ip, '10.0.0.42')
 
     def test_the_file_holds_exactly_the_documented_keys(self):
-        """`path` is where the file lives, not part of it."""
+        """`path` is where the file lives, not part of it, and a pairing code is never in
+        it (its own file holds it until the token is collected)."""
         import tomllib
-        self.write()
+        self.write(pairing_code='7K3MQ9XW')
         with open(self.path, 'rb') as fh:
             self.assertEqual(set(tomllib.load(fh)),
-                             {'backend_url', 'printer_ip', 'printer_serial', 'access_code',
-                              'pairing_code', 'token', 'dev'})
+                             {'backend_url', 'daemon_id', 'printer_ip', 'printer_serial',
+                              'access_code', 'printer_name', 'printer_model', 'token', 'dev'})
 
 
 class TestWaitForConfig(ConfigTempFile):
@@ -176,7 +177,7 @@ class TestWaitForConfig(ConfigTempFile):
         got = cfg.wait_for_config(self.path, sleep=slept.append, clock=lambda: 0.0,
                                   log=lambda *a: None)
         self.assertEqual(slept, [])
-        self.assertEqual(got.pairing_code, '7K3MQ9XW')
+        self.assertEqual(got.daemon_id, 'd3f8a61c09b27e450')
 
     def test_waits_and_logs_once_a_minute_instead_of_exiting(self):
         """`run` started before `pair` waits rather than dying."""
@@ -193,7 +194,7 @@ class TestWaitForConfig(ConfigTempFile):
 
         got = cfg.wait_for_config(self.path, sleep=sleep, clock=clock,
                                   log=lambda *a: logged.append(' '.join(str(x) for x in a)))
-        self.assertEqual(got.pairing_code, '7K3MQ9XW')
+        self.assertEqual(got.daemon_id, 'd3f8a61c09b27e450')
         self.assertEqual(ticks['n'], 20)
         self.assertEqual(len(logged), 2)   # once at the start, once a minute later
         self.assertIn('config.toml', logged[0])
@@ -215,7 +216,7 @@ class TestWaitForConfig(ConfigTempFile):
         with mock.patch.object(cfg, 'load_config', flaky):
             got = cfg.wait_for_config(self.path, sleep=lambda _s: None, clock=lambda: 0.0,
                                       log=lambda *a: logged.append(' '.join(str(x) for x in a)))
-        self.assertEqual(got.pairing_code, '7K3MQ9XW')
+        self.assertEqual(got.daemon_id, 'd3f8a61c09b27e450')
         self.assertEqual(calls['n'], 4)
         self.assertEqual(len(logged), 1)    # the same once-a-minute cadence
         self.assertIn('Permission denied', logged[0])
@@ -234,7 +235,7 @@ class TestWaitForConfig(ConfigTempFile):
 
         got = cfg.wait_for_config(self.path, sleep=sleep, clock=lambda: ticks['n'] * 5.0,
                                   log=lambda *a: logged.append(' '.join(str(x) for x in a)))
-        self.assertEqual(got.pairing_code, '7K3MQ9XW')
+        self.assertEqual(got.daemon_id, 'd3f8a61c09b27e450')
         self.assertEqual(len(logged), 1)
         self.assertIn('config.toml', logged[0])
         self.assertIn('cannot read it', logged[0])
@@ -254,7 +255,7 @@ class TestWaitForConfig(ConfigTempFile):
 
         got = cfg.wait_for_config(self.path, sleep=sleep, clock=lambda: ticks['n'] * 5.0,
                                   log=lambda *a: logged.append(' '.join(str(x) for x in a)))
-        self.assertEqual(got.pairing_code, '7K3MQ9XW')
+        self.assertEqual(got.daemon_id, 'd3f8a61c09b27e450')
         self.assertEqual(len(logged), 1)
         self.assertIn('it is not saved as UTF-8 text; save it as UTF-8, or run '
                       '`python -m penguin_delivery_daemon pair` again', logged[0])
@@ -274,24 +275,12 @@ class TestWaitForConfig(ConfigTempFile):
         self.assertNotIn('sudo', logged[0])
 
 
-class TestResolvePairingCode(unittest.TestCase):
-    def test_an_existing_code_is_kept_by_default(self):
-        """Re-running pair after a printer swap must not force a YAML edit."""
-        self.assertEqual(
-            cfg.resolve_pairing_code('7K3MQ9XW', new_code=False, generate=lambda: 'NEWCODE1'),
-            '7K3MQ9XW')
-
-    def test_new_code_mints_one(self):
-        self.assertEqual(
-            cfg.resolve_pairing_code('7K3MQ9XW', new_code=True, generate=lambda: 'NEWCODE1'),
-            'NEWCODE1')
-
-    def test_no_existing_code_mints_one(self):
-        for existing in ('', None):
-            self.assertEqual(
-                cfg.resolve_pairing_code(existing, new_code=False,
-                                         generate=lambda: 'NEWCODE1'),
-                'NEWCODE1')
+class TestValuesOfTheWrongKind(ConfigTempFile):
+    def test_a_hand_edit_that_wrote_a_number_where_text_belongs_is_no_value(self):
+        with open(self.path, 'w') as fh:
+            fh.write('daemon_id = 7\nprinter_name = ["a"]\ntoken = 12\n')
+        read = cfg.load_config(self.path)
+        self.assertEqual((read.daemon_id, read.printer_name, read.token), ('', '', ''))
 
 
 if __name__ == '__main__':

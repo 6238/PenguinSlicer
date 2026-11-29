@@ -288,6 +288,7 @@ class FakeRelay:
     def __init__(self, token=None):
         self.token = token
         self.exchanges = []
+        self.offers = []
         self.syncs = []
         self.progress = []
         self.acks = []
@@ -307,8 +308,11 @@ class FakeRelay:
         self.gate_outcomes = []         # one per ask; an exception is raised; empty: 'start'
         self.content = b'3mf-bytes'
 
-    def exchange(self, code):
+    def exchange(self, code, **offered):
+        """`offered`: what the daemon sent beside its code (daemon, printer_name,
+        printer_model), in `offers`."""
         self.exchanges.append(code)
+        self.offers.append(offered)
         if self.exchange_error:
             error, self.exchange_error = self.exchange_error, None
             raise error

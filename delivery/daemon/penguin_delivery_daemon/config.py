@@ -23,15 +23,23 @@ DEFAULT_BACKEND_URL = "https://penguincam.popcornpenguins.com"
 #: on Windows, macOS and Linux, for a daemon started by hand.
 PAIR_COMMAND = "python -m penguin_delivery_daemon pair"
 
-# Fields written to the file, in this order. `path` is where the file lives, not part of it.
-_FILE_FIELDS = ('backend_url', 'printer_ip', 'printer_serial', 'access_code',
-                'pairing_code', 'token', 'dev')
+# Fields written to the file, in this order. `path` is where the file lives, not part of
+# it, and `pairing_code` is never written (see DaemonConfig).
+_FILE_FIELDS = ('backend_url', 'daemon_id', 'printer_ip', 'printer_serial', 'access_code',
+                'printer_name', 'printer_model', 'token', 'dev')
 
 
 @dataclass
 class DaemonConfig:
     """Everything the daemon needs. The access code and the token are secrets, which is why
-    the file is mode 600."""
+    the file is mode 600.
+
+    `daemon_id` is made by `pair` and kept for good (pairing.py). `printer_name` and
+    `printer_model` are what the printer reported when `pair` found it, offered with the
+    pairing code; empty when it did not say. `pairing_code` is the code being offered now,
+    in memory only: it lives in the pairing code's own file until the token is collected,
+    and is never written to this file. A file written by the daemon as built still holds
+    its lasting code; it is read into `pairing_code`, and the next write drops it."""
 
     backend_url: str = DEFAULT_BACKEND_URL
     printer_ip: str = ""
@@ -41,6 +49,9 @@ class DaemonConfig:
     token: str = ""
     dev: bool = False
     path: str = DEFAULT_CONFIG_PATH
+    daemon_id: str = ""
+    printer_name: str = ""
+    printer_model: str = ""
     #: The printer's MQTT and FTPS ports when they are not the printer's own (8883, 990):
     #: only the simulated printer, run by hand on one machine, needs them. 0 is the
     #: printer's own. Written to the file only when set.
@@ -100,6 +111,11 @@ def load_config(path=DEFAULT_CONFIG_PATH):
         data = tomllib.load(fh)
     known = {f.name for f in fields(DaemonConfig)} - {'path'}
     values = {k: v for k, v in data.items() if k in known}
+    for name in ('daemon_id', 'printer_name', 'printer_model', 'pairing_code', 'token',
+                 'printer_ip', 'printer_serial', 'access_code'):
+        # A hand edit that wrote a number or a list where text belongs is no value.
+        if name in values and not isinstance(values[name], str):
+            del values[name]
     values['backend_url'] = _normalize_url(values.get('backend_url') or DEFAULT_BACKEND_URL)
     # Fail closed: only a real TOML boolean turns dev on. A hand-edited dev = "false" is a
     # string, and a truthy one, so anything that is not a boolean has to mean "not dev".
@@ -176,13 +192,3 @@ def wait_for_config(path=DEFAULT_CONFIG_PATH, *, sleep=time.sleep, clock=time.mo
             last_log = now
         sleep(interval)
 
-
-def resolve_pairing_code(existing, *, new_code, generate):
-    """The code `pair` should write.
-
-    Re-running pair on the same daemon's computer keeps the existing code, so a printer swap or a
-    reinstall needs no YAML edit. --new-code mints a fresh one, for when a former student
-    still knows the old one."""
-    if existing and not new_code:
-        return existing
-    return generate()

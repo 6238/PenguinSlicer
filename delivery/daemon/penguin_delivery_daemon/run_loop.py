@@ -47,10 +47,12 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
 from penguin_delivery_daemon import config as config_module
+from penguin_delivery_daemon import pairing
 from penguin_delivery_daemon import printer as printer_module
 from penguin_delivery_daemon import start_record
 from penguin_delivery_daemon.relay_client import (
     Cancelled, ChallengeDetected, DownloadCorrupt, RateLimited, RelayError, TokenRejected,
+    Unpaired,
 )
 
 EXCHANGE_INTERVAL = 30.0
@@ -273,8 +275,24 @@ class RunLoop:
     def __init__(self, config, relay, printer, *, clock=time.monotonic, sleep=None,
                  log=print, executor=None, download_dir=None,
                  save_token=config_module.save_token, rand=random.random, instance=None,
-                 start_record_path=None, stopping=None):
+                 start_record_path=None, stopping=None, pairing_code_path=None,
+                 new_code=pairing.generate_pairing_code):
         self.config = config
+        #: The pairing code's own file (pairing.py); None keeps the code in memory only,
+        #: which only a test may choose.
+        self.pairing_code_path = pairing_code_path
+        self.new_code = new_code
+        #: When the code being offered was first offered, on the monotonic clock: its
+        #: fifteen minutes count from then. None until it is offered.
+        self.code_first_at = None
+        #: The relay said this daemon has been unpaired; it sends nothing until a new code
+        #: is there, and this turns False only when that code's token is collected. Its
+        #: line on the screen is written once, when this turns True.
+        self.unpaired = False
+        #: The code whose token was collected: dead, never offered again, even when its file
+        #: could not be removed.
+        self.used_code = None
+        self.last_not_paired_log_at = None
         self.relay = relay
         self.printer = printer
         self.clock = clock
@@ -417,16 +435,119 @@ class RunLoop:
 
     # -- the parts of a tick -------------------------------------------------------------
 
-    def _exchange(self):
-        """Trade the pairing code for a token. Runs until there is one, then never again
-        unless a sync answers 401."""
+    def _current_code(self):
+        """The pairing code to offer now, or None. A code in the pairing code's file that is
+        not the one in memory (`pair` was run while this daemon runs) is taken up, with
+        fifteen minutes of its own."""
+        if self.pairing_code_path is not None:
+            in_file = pairing.load_code(self.pairing_code_path)
+            if in_file is not None and in_file == self.used_code:
+                # Its token was collected, and its file could not be removed then.
+                if pairing.clear_code(self.pairing_code_path):
+                    self.log(f"removed {self.pairing_code_path}: the code in it was used")
+                in_file = None
+            if in_file is not None and in_file != self.config.pairing_code:
+                self.config.pairing_code = in_file
+                self.code_first_at = None
+                self.last_exchange_at = None
+                self.next_exchange_at = None
+                # Still unpaired: a `403 unpaired` that arrives now answers a request of
+                # the old pairing. Only the collection of this code's token pairs again.
+        code = self.config.pairing_code
+        return code if pairing.is_pairing_code(code) else None
+
+    def _show_code(self, code, *, first=''):
+        minutes = int(pairing.PAIRING_CODE_SECONDS // 60)
+        self.log(f"{first}pairing code: {pairing.format_pairing_code(code)} -- type it into "
+                 f"PenguinSlicer, in the printer details, within {minutes} minutes")
+
+    def _make_new_code(self):
+        """A new pairing code, written to its file (or kept in memory when the file cannot
+        be written) and offered at once."""
+        code = self.new_code()
+        if self.pairing_code_path is not None:
+            try:
+                pairing.save_code(self.pairing_code_path, code)
+            except OSError as e:
+                self.log(f"could not write {self.pairing_code_path} ({e}); the new code is "
+                         "kept in memory only, and a restart of the daemon loses it")
+        self.config.pairing_code = code
+        self.code_first_at = self.clock()
+        self.last_exchange_at = None
+        self.next_exchange_at = None
+        return code
+
+    def _pairing(self):
+        """Offer the pairing code until a user has typed it. With no code (never paired, or
+        unpaired), offer nothing and say every ten minutes how to pair."""
+        code = self._current_code()
+        if code is None:
+            if self._due(self.last_not_paired_log_at, IDLE_LOG_EVERY):
+                self.last_not_paired_log_at = self.clock()
+                self.log(f"this daemon is not paired and sends nothing to the relay: run "
+                         f"`{config_module.PAIR_COMMAND}` on this computer, then type the "
+                         "code it shows into PenguinSlicer")
+            return
+        now = self.clock()
+        if self.code_first_at is None:
+            self.code_first_at = now
+            self._show_code(code)
+        elif now - self.code_first_at >= pairing.PAIRING_CODE_SECONDS:
+            old = code
+            code = self._make_new_code()
+            minutes = int(pairing.PAIRING_CODE_SECONDS // 60)
+            self._show_code(code, first=f"the pairing code {pairing.format_pairing_code(old)} "
+                                        f"ran out after {minutes} minutes; the new ")
+        self._exchange(code)
+
+    def _offered(self):
+        """What the daemon offers beside its code: only what it knows."""
+        offered = {}
+        if pairing.is_daemon_id(self.config.daemon_id):
+            offered['daemon'] = self.config.daemon_id
+        for key in ('printer_name', 'printer_model'):
+            value = pairing.printer_text(getattr(self.config, key, ''))
+            if value:
+                offered[key] = value
+        return offered
+
+    def _forget_token(self):
+        self.relay.token = None
+        self.config.token = ''
+        self.save_token('', self.config.path)
+
+    def _on_unpaired(self):
+        """The relay answered `403 unpaired`, to the sync, an acknowledgement or the start
+        gate: blank the token, forget any code and every queued acknowledgement, and say so
+        once. From then on the daemon sends nothing until `pair` writes a new code; its
+        line that it is not paired waits its ten minutes after this one."""
+        # Decided under the lock: the job thread's start gate and the main loop's sync can
+        # both be answered at once, and only the first of them blanks and says anything.
+        with self._lock:
+            already = self.unpaired
+            self.unpaired = True
+            self.pending_acks.clear()
+        if already:
+            return
+        self._forget_token()
+        self.config.pairing_code = ''
+        self.code_first_at = None
+        self.last_not_paired_log_at = self.clock()
+        self.log("this daemon has been unpaired in PenguinSlicer and sends nothing more "
+                 "to the relay. To pair it again, run "
+                 f"`{config_module.PAIR_COMMAND}` on this computer and type the code it "
+                 "shows into PenguinSlicer, in the printer details")
+
+    def _exchange(self, code):
+        """Offer the pairing code for a token, every thirty seconds until a user has typed
+        it; then never again unless the relay refuses the token."""
         if self.next_exchange_at is not None and self.clock() < self.next_exchange_at:
             return
         if not self._due(self.last_exchange_at, EXCHANGE_INTERVAL):
             return
         self.last_exchange_at = self.clock()
         try:
-            token = self.relay.exchange(self.config.pairing_code)
+            token = self.relay.exchange(code, **self._offered())
         except RateLimited as e:
             self.next_exchange_at = self.clock() + e.retry_after
             self.log(f"pairing is rate limited; waiting {e.retry_after:.0f}s")
@@ -443,10 +564,25 @@ class RunLoop:
             # running `pair` and the pairing code reaching the caller.
             if self._due(self.last_exchange_log_at, LOG_EVERY):
                 self.last_exchange_log_at = self.clock()
-                self.log("waiting for the pairing code to be entered on the server")
+                self.log(f"waiting for the pairing code {pairing.format_pairing_code(code)} "
+                         "to be typed into PenguinSlicer")
             return
         self.save_token(token, self.config.path)
         self.config.token = token
+        # The code is dead once its token is collected: kept nowhere from now on.
+        self.config.pairing_code = ''
+        self.used_code = code
+        self.code_first_at = None
+        # Paired again: the next `403 unpaired` unpairs this pairing, with all the first
+        # one did (the token blanked, the line written).
+        self.unpaired = False
+        # Acknowledgements queued under an earlier pairing belong to it, not to this one.
+        with self._lock:
+            self.pending_acks.clear()
+        if self.pairing_code_path is not None \
+                and not pairing.clear_code(self.pairing_code_path):
+            self.log(f"could not remove {self.pairing_code_path}; the code in it is used "
+                     "and opens nothing")
         self._succeeded()
         self.log("paired with the relay")
 
@@ -469,12 +605,16 @@ class RunLoop:
             progress = dict(self.job_progress) if self.job_progress else None
         try:
             job = self.relay.sync(snapshot, progress)
+        except Unpaired:
+            self._on_unpaired()
+            return
         except TokenRejected:
-            self.log("the relay rejected our token; pairing again")
-            self.relay.token = None
-            self.config.token = ''
-            self.save_token('', self.config.path)
-            self.last_exchange_at = None
+            self._forget_token()
+            code = self._make_new_code()
+            self.log("the relay no longer accepts this daemon's token (its secret key was "
+                     "replaced while the daemon was off). Unpair the printer in "
+                     "PenguinSlicer, then type the new pairing code there:")
+            self._show_code(code)
             return
         except RateLimited as e:
             self.log(f"the relay is rate limiting us; waiting {e.retry_after:.0f}s")
@@ -516,7 +656,7 @@ class RunLoop:
         if self._blocked():
             return
         if not self.relay.token:
-            self._exchange()
+            self._pairing()
             return
         if self._send_due_ack():
             return
@@ -609,6 +749,10 @@ class RunLoop:
         try:
             held = self.relay.ack(job_id, ok, reason, code=code, detail=detail,
                                   fields=fields)
+        except Unpaired:
+            # Nobody is waiting for this answer any more: it is not queued.
+            self._on_unpaired()
+            return
         except RelayError as e:
             wait = min((wait or BACKOFF_START / 2) * 2, BACKOFF_CAP)
             jittered = self._jittered(wait)
@@ -1075,6 +1219,13 @@ class RunLoop:
             self._stage(job_id, 'starting')
             try:
                 outcome = self.relay.start_gate(job_id, self.instance)
+            except Unpaired:
+                # The group unpaired this daemon: the file is never started from here.
+                self._on_unpaired()
+                self._remove_from_printer(job_id, remote_name)
+                self.log(f"job {job_id}: not started: the relay no longer accepts this "
+                         "daemon for the printer")
+                raise _JobEnded()
             except RelayError as e:
                 if self.clock() - started >= GATE_WAIT_SECONDS:
                     self._remove_from_printer(job_id, remote_name)
@@ -1280,6 +1431,9 @@ class RunLoop:
         taken as yes: only the relay's own word ends the wait."""
         try:
             return self.relay.start_gate(job_id, self.instance) != 'unknown'
+        except Unpaired:
+            self._on_unpaired()
+            return False
         except RelayError:
             return True
 
