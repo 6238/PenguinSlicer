@@ -57,9 +57,14 @@ every stop:
   response`.
 - **Done:** the front server runs waitress's loop itself (`server._run`), stopped without
   closing anything; its stop calls `relay.stop()` first, closes only the listening socket,
-  and runs the loop until no daemon's request is in flight and no answer waits in a
-  connection's buffer, for at most `DAEMON_ANSWERS_S` (5 s, *proposed*), then closes every
-  connection at its end. A held sync now reaches its daemon as `{"job": null, "holds":
+  and runs the loop until no daemon's request is in flight (`InFlight.count_apart`) and no
+  connection marked `daemon` (one that has carried a request under `/printer/`) has a
+  request queued and not yet started or an answer waiting in its buffer
+  (`server.daemon_answers_waiting`; a page's connection is never waited for), for at most
+  `DAEMON_ANSWERS_S` (5 s, *proposed*) or what is left of `PENGUIN_FRONT_STOP_S`, the one
+  deadline of the whole stop counted from its beginning (`server.StopDeadline`), when that
+  is shorter; then it closes every connection at its end (the batch record's decisions 16
+  and 17). A held sync now reaches its daemon as `{"job": null, "holds":
   true, "stopping": true}`, and the daemon waits its short random time before it syncs with
   the next start; fifty held syncs beside forty progress streams are all answered at a stop.
   The stand-in holds a daemon's request until its `stop()` (`hold_daemon_requests`), so it
@@ -140,11 +145,11 @@ every stop:
 | `RelaySettings` | `dev`, `held_wait_s` | Every figure, `dev` and `held_wait_s` among them | Yes: the front server sets only `dev` |
 | `start()` | Notes the time; no thread, no line | Notes the time, writes `relay_started`, starts its thread sleeping on the clock | Yes; the line is written before the log's minute files start and still reaches them |
 | `stop()` | Gives each listener `None` | Answers every held sync, gives each listener `None`, joins its thread within 10 s or raises `RuntimeError`, writes `relay_stopped` | Yes, since mismatch 1; a raise is the front server's `relay_stop_failed` |
-| The page's nine calls | Example files, whole | Bodies of the same shape, with this run's ids, sentences equal to the example files' (checked for six codes in the joined suite) | Yes |
+| The page's nine calls | Example files, whole | Bodies of the same shape, with this run's ids, sentences equal to the example files' (checked word for word for five codes in the joined suite, and for `delivery.printer_paused` but for its print's name) | Yes; the cancel of a job the daemon holds is `202` with `cancel_requested`, then `cancelled`, with the real relay in the fast suite and in the joined one, each seen failing when the relay's `cancel` ends such a job at once |
 | `Answer.headers` | `Retry-After` from the examples' README | `Retry-After` as text, on a `429` only | Yes: the real relay's `429` on the 121st status request in a minute reaches the page with its `Retry-After` (`front/tests/test_real_relay.py`) |
 | `subscribe` | First report, listener fed by the test | May call the listener before returning; closed at once on a final first | Yes, since mismatch 2 |
 | `slice_use` | A dict the test fills | Reads the group's delivery records from the store, once, then memory | Yes; its `StoreUnavailable` is the front server's "not due" |
-| `daemon_app` | Records the request; answers one scripted answer | A Flask application with its own `500`; holds an idle sync up to 55 s | Yes; the front server's backstop `500` is never reached |
+| `daemon_app` | Records the request; answers one scripted answer | A Flask application with its own `500`; holds an idle sync up to 55 s | Yes; the front server's backstop `500` is never reached, and its line names a download by its route alone however the target spells it |
 | The store | — | Calls `get`, `put` (`if_absent`, `if_marker`), `delete`, `list` with names under `printer/` | Yes: `store_tests` pass on `RelayStore` |
 | The sliced files | — | Calls `open(sender's user key, slice)` at the fetch and `expiry(...)` for each final report | Yes: the daemon's fetch through the front server was the sliced file's bytes, and every final report carried `sliced_file_kept` |
 | The log | Writes what the test hands it | `relay` lines with `None` values left out, `daemon` lines for accepted telemetry | Yes; no field named `time`, `component`, `event`, `component_named` or `withheld` came from the relay |

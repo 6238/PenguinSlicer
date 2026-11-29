@@ -45,13 +45,30 @@ finding 10, the commands by hand on their documented ports: the machine's rules 
 8600, 8610 and 8640 for other agents, and the run on other ports is recorded below as it
 was.
 
+### The second review of pull request #73, and what was done
+
+Fixed (decisions 23 to 26): blocking 1, the joined test of a cancel while sending now holds
+exactly `202`, a body of `printer-cancel-marked.json`'s shape saying `cancel_requested`, a
+report on the stream saying it before the final `cancelled`, and no `cancel_requested` on the
+final; seen failing (`assert 200 == 202`) with the reviewer's mutation of `Relay.cancel`
+(`if True:`), passing without it. Blocking 2, the seam's record's mismatch 1 and this
+record's mismatch 1 now state the stop as decisions 16 and 17 built it. Minor 1, the
+backstop's line hides a download however its target is spelt. Minor 3, the joined tests of
+an unrecognised state and of a paused printer compare the message too. Minor 4, a fast test
+with the real relay cancels a job its daemon holds (`202`, then `cancelled`), seen failing
+under the same mutation. Minor 5, a fast test pipelines a page's request and a daemon's in
+one write, which kills the `all()` mutation of the connection's mark. Declined: minor 2
+(decision 26 says why).
+
 ## Mismatches between the two sides
 
 Each is told in full in [the seam's record](../seam-front-relay.md#mismatches).
 
 1. **A stop lost the held syncs' answers.** The front server departed from the contract: it
    closed every connection before `relay.stop()`. Fixed in `front/src/penguin_front/server.py`
-   (its own loop, the relay stopped first, the answers sent for at most 5 s); seen failing
+   (its own loop, the relay stopped first, then the answers on the connections marked
+   `daemon`, their queued requests among them, sent for at most 5 s or what is left of the
+   stop's one deadline of `PENGUIN_FRONT_STOP_S`, decisions 16 and 17); seen failing
    first as `RemoteProtocolError: Server disconnected without sending a response`.
 2. **A listener called inside `subscribe`.** The real relay does it; the stand-in never did,
    so the front server's handling was untested. The stand-in now can; two tests.
@@ -188,6 +205,39 @@ The review's fixes (Sun 2026-11-29) decided these:
     `not_heard_from` with `current` naming the print, and `printing` again after the daemon's
     next sync (`test_after_a_restart_a_running_prints_status_is_not_known_until_the_daemons_next_sync`).
     To overrule: a daemon command that pauses its syncs, for a joined test.
+
+The second review's fixes (Sun 2026-11-29) decided these:
+
+23. **What the joined cancel holds of the marked report.** The contract gives the `202`'s
+    body as `{"progress": <its latest report>}` with `cancel_requested`. Chosen: the body's
+    keys are the example's, the report names the delivery job, reads `running` and says
+    `cancel_requested` true; the stream carries a report saying so before the final, and the
+    final `cancelled` no longer says it. The report's other fields (its stage while the
+    printer refuses each upload) are this run's and are not compared. To overrule: a fixed
+    stage in the scenario `upload_refused`, compared with the example's `uploading`.
+24. **The paused message.** It names the paused print's file, which is this run's. Chosen:
+    the example's sentence with its name taken out is matched whole, and the name is checked
+    to carry no delivery job's suffix (`-j…`), as the relay strips it. The unrecognised
+    state's sentences hold nothing of the run and are compared word for word.
+25. **Which spellings of a download the backstop's line hides.** The routing sends a target
+    to the relay when it begins `/printer/` as sent, and the relay routes on the decoded
+    `PATH_INFO`, so `/printer/%64ownload/…`, `/printer/download%2F…` and
+    `/printer//download/…` could all reach its download route. Chosen: `logged_path` hides
+    the rest of the path when the target as sent, the target decoded or `PATH_INFO`, each
+    with its runs of slashes made one, begins `/printer/download/`; each of the three has a
+    test. To overrule: refuse such targets in the routing instead.
+26. **A client that never reads a `/printer/` answer can hold the stop (the second review's
+    minor 2), declined.** Any client, daemon or not, can send a request under `/printer/` and
+    leave its answer unread, and the stop then waits for that connection's buffer for the
+    full `DAEMON_ANSWERS_S`, 5 s, or what is left of `PENGUIN_FRONT_STOP_S`, and writes
+    `stop_daemon_answers_cut`. Decision 17 names only the `%2F` spelling; the same holds for
+    any such request. Not changed: the wait is bounded inside the stop's one deadline, so the
+    cost is at most 5 s of one stop and never a lost answer; telling a daemon from another
+    client at the connection needs the relay's check of its token, which the web server's
+    connection does not make, and the relay answers an unknown token at once, so the only
+    held buffer is one the client chose not to read. To overrule: mark a connection a
+    daemon's only once the relay has accepted a token on it, which needs a word from the
+    relay's answer (a header) that the contract does not have.
 
 ## Targets missed
 

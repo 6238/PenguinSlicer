@@ -188,9 +188,8 @@ def test_a_send_to_a_printer_whose_state_is_not_recognised_is_refused(
     slice_id, _data = sliced(page)
     status, body, _ = page.send(slice_id)
     assert (status, body["code"]) == (409, "delivery.printer_state_unrecognised"), body
-    example = json.loads((EXAMPLES / "wizard-front" / "printer-send-state-unrecognised.json")
-                         .read_text())
-    assert (body["remedy"], body["retryable"]) == (example["remedy"], example["retryable"])
+    # Its sentences carry nothing of this run, so they are the example's word for word.
+    as_example(body, "printer-send-state-unrecognised.json")
 
 
 # Each status document of the print stays 12 s, so its pause outlasts the daemon's 10 s
@@ -210,6 +209,13 @@ def test_a_send_while_the_printer_is_paused_is_refused(page, front_server, daemo
     example = json.loads((EXAMPLES / "wizard-front" / "printer-send-refused-paused.json")
                          .read_text())
     assert (body["remedy"], body["retryable"]) == (example["remedy"], example["retryable"])
+    # The message is the example's but for the paused print's name, which is this run's
+    # first plate's file without the delivery job's suffix.
+    shape = re.escape(example["message"]).replace(re.escape("Gusset_Plate-20261128-1758"),
+                                                  "(.+)")
+    named = re.fullmatch(shape, body["message"])
+    assert named is not None, (body["message"], example["message"])
+    assert not re.search(r"-j[0-9a-f]{8}", named.group(1)), body["message"]
 
 
 @pytest.mark.scenario("upload_refused")
@@ -221,10 +227,24 @@ def test_a_cancel_while_sending_ends_the_delivery_job_cancelled(
     stream = page.delivery_stream(delivery["id"])
     # The printer refuses each upload, so the daemon holds the job, trying again.
     daemon.wait_for(r"upload", "the daemon's first try at the upload")
+    # The daemon holds the job, so the cancel is only marked (contracts/wizard-front-server.md,
+    # "cancel a send"): 202 with its latest report saying `cancel_requested`, and `cancelled`
+    # comes later on the stream, once the daemon has stopped.
     status, body, _ = page.cancel(delivery["id"])
-    assert status in (200, 202), body
+    assert status == 202, body
+    example = json.loads((EXAMPLES / "wizard-front" / "printer-cancel-marked.json").read_text())
+    assert set(body) == set(example), body
+    marked = body["progress"]
+    assert marked["cancel_requested"] is True, marked
+    assert (marked["job"], marked["state"]) == (delivery["id"], "running"), marked
+    assert set(marked) <= set(example["progress"]) | {"stage_label", "fraction"}, marked
+    stream.wait_for(lambda report: report.get("cancel_requested") is True,
+                    "a report on the stream saying the cancel is marked")
     stream.wait_closed()
     assert stream.final["state"] == "cancelled", stream.reports[-3:]
+    flagged = [i for i, report in enumerate(stream.reports) if report.get("cancel_requested")]
+    assert flagged and flagged[0] < len(stream.reports) - 1, stream.reports[-3:]
+    assert "cancel_requested" not in stream.final, stream.final
     _status, body, _ = page.printer()
     assert body["printer"]["last_print"]["ended"] == "cancelled", body
     # Nothing was ever started at the printer.

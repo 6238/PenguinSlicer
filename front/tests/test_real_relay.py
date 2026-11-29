@@ -12,6 +12,8 @@ file; these hold that the real relay meets the same seam."""
 import hashlib
 import io
 import json
+import re
+import socket
 import threading
 
 import httpx
@@ -32,7 +34,7 @@ from penguin_front.relay_store import RelayStore
 from penguin_front.relaying import SlicedFiles
 from penguin_front.server import serve, stop_server
 from penguin_front.settings import Settings
-from sliced_helpers import ENDED_AT, FILE, GROUP, JOB, SUMMARY, USER, Failing, done
+from sliced_helpers import EXAMPLES, ENDED_AT, FILE, GROUP, JOB, SUMMARY, USER, Failing, done
 
 AGENT = {"User-Agent": "penguincam-printer/1.1.0"}
 #: The idle status a daemon syncs with, as the daemon's printer link reads one.
@@ -219,6 +221,36 @@ def test_a_walk_from_pairing_to_a_finished_print_through_the_front_server(
     relay_lines = [line for line in log.lines if line.get("component") == "relay"]
     assert "delivery_ended" in [line["event"] for line in relay_lines]
     assert [line["event"] for line in log.events("sliced_file_served")] == ["sliced_file_served"]
+
+
+def test_a_cancel_of_a_job_the_real_relays_daemon_holds_is_202_then_cancelled(
+        client, daemon, bucket, relay):
+    # contracts/wizard-front-server.md, "cancel a send": the daemon holds the delivery job, so
+    # the cancel is marked (202, the report saying `cancel_requested`), and the job ends
+    # `cancelled` once the daemon has stopped. The stand-in's tests hold the same mapping;
+    # this holds it with the real relay's 'cancelling'.
+    paired(client, daemon)
+    stored(bucket)
+    delivery = page(client, "POST", "/api/printer/deliveries",
+                    json={"slice": JOB}).get_json()["delivery"]
+    job = daemon.sync().get_json()["job"]
+    assert job["id"] == delivery["id"]
+    answer = page(client, "POST", f"/api/printer/deliveries/{job['id']}/cancel")
+    assert answer.status_code == 202, answer.get_json()
+    example = json.loads((EXAMPLES / "wizard-front" / "printer-cancel-marked.json").read_text())
+    body = answer.get_json()
+    assert set(body) == set(example)
+    assert body["progress"]["cancel_requested"] is True
+    assert body["progress"]["state"] == "running" and body["progress"]["job"] == job["id"]
+    started = daemon.start(job["id"]).get_json()
+    assert (started["start"], started["outcome"]) == (False, "cancelled")
+    assert daemon.ack(job["id"], ok=False).status_code == 200
+    progress = page(client, "GET", f"/api/printer/deliveries/{job['id']}").get_json()["progress"]
+    assert progress["state"] == "cancelled", progress
+    assert "cancel_requested" not in progress
+    assert progress["sliced_file_kept"]["slice"] == JOB
+    again = page(client, "POST", f"/api/printer/deliveries/{job['id']}/cancel")
+    assert again.status_code == 200 and again.get_json()["progress"]["state"] == "cancelled"
 
 
 def test_after_a_restart_a_running_prints_status_is_not_known_until_the_daemons_next_sync(
@@ -563,6 +595,48 @@ def test_a_connection_that_carried_a_daemons_request_is_marked_a_daemons(tmp_pat
     _lines, result = run_with_real_relay(tmp_path, clock, use)
     assert result == [0]
     assert marks == [False, True]
+
+
+def _answers(sock, count):
+    """Reads `count` whole HTTP answers (each with its Content-Length) from `sock`."""
+    data = b""
+    while True:
+        rest, done = data, 0
+        while done < count:
+            head, sep, after = rest.partition(b"\r\n\r\n")
+            if not sep:
+                break
+            length = int(re.search(rb"(?im)^content-length:\s*(\d+)", head).group(1))
+            if len(after) < length:
+                break
+            rest, done = after[length:], done + 1
+        if done == count:
+            return data
+        chunk = sock.recv(65536)
+        assert chunk, data
+        data += chunk
+
+
+def test_a_connection_whose_daemons_request_follows_a_pages_in_one_read_is_marked(
+        tmp_path, clock):
+    # Two requests pipelined in one write reach `received` together, the page's first: the
+    # connection carried a daemon's request, so it is a daemon's.
+    marks = []
+
+    def use(port, _app, server):
+        with socket.create_connection(("127.0.0.1", port), timeout=BACKSTOP_S) as sock:
+            sock.sendall(b"GET /api/me HTTP/1.1\r\nHost: h\r\n\r\n"
+                         b"GET /printer/daemon/ping HTTP/1.1\r\nHost: h\r\n"
+                         b"User-Agent: penguincam-printer/1.1.0\r\n\r\n")
+            answered = _answers(sock, 2)
+            assert answered.count(b"HTTP/1.1 ") == 2, answered
+            marks.extend(getattr(channel, "daemon", None)
+                         for channel in list(server._map.values())
+                         if hasattr(channel, "total_outbufs_len"))
+
+    _lines, result = run_with_real_relay(tmp_path, clock, use)
+    assert result == [0]
+    assert marks == [True]
 
 
 def test_the_stops_waits_share_one_deadline_of_its_own_bound(tmp_path, clock, monkeypatch):

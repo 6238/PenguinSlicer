@@ -2564,7 +2564,9 @@ and then printer delivery's real one):
   daemon's request (the web server's connection marks itself `daemon` when one arrives)
   has a request queued and not yet started or an answer waiting in its buffer
   (`server.daemon_answers_waiting`; a page's connection is never waited for, so a page that
-  reads slowly does not hold the stop), for at most `DAEMON_ANSWERS_S` (5 s, *proposed*, or
+  reads slowly does not hold the stop; any client's request under `/printer/` marks its
+  connection, so a client that never reads such an answer holds the stop to this bound and
+  no further), for at most `DAEMON_ANSWERS_S` (5 s, *proposed*, or
   what is left of the stop's own bound when shorter); past it the line
   `stop_daemon_answers_cut` (`bound_s`, `in_flight`) (`server._send_daemon_answers`). So
   each held sync reaches its daemon with `stopping` true, and a fetch of a sliced file in
@@ -2590,7 +2592,10 @@ and then printer delivery's real one):
   client it does not trust before any application sees them, so a client's claim of its
   address never reaches the relay. An exception escaping `daemon_app` before its answer
   began is `500` `front.unexpected`, with the `error` line, its incident and trace (its path
-  cut to 200 characters, as every `error` line's); one after is raised to the web server. The
+  cut to 200 characters, as every `error` line's, and a daemon's download named by its route
+  alone, `/printer/download/…`, whether the target as sent, the target decoded or the decoded
+  `PATH_INFO` spells it, slashes doubled or not, so the download's secret is in no line); one
+  after is raised to the web server. The
   one limit of the front server's own that a daemon's request meets is the web server's bound
   on any request's body (`MAX_BODY_BYTES`, kept for every path, [Limits](#limits)): a body of
   7,500,085 bytes or more under `/printer/` is refused before it is read and never reaches the

@@ -319,6 +319,20 @@ def test_the_backstops_line_never_holds_a_download_address_secret(client, relay,
     assert "Zq3x9secretpart" not in json.dumps(log.lines)
 
 
+@pytest.mark.parametrize("target", ["/printer/%64ownload/j7d03a9e5/Zq3x9secretpart",
+                                    "/printer/download%2Fj7d03a9e5/Zq3x9secretpart",
+                                    "/printer//download/j7d03a9e5/Zq3x9secretpart"])
+def test_the_backstops_line_hides_a_download_whose_target_is_encoded_or_doubled(
+        client, relay, log, target):
+    # The target as sent begins `/printer/`, so it reaches the relay, which reads the decoded
+    # path: whatever spelling reaches the download's route, the line holds no secret.
+    relay.daemon_answer = RuntimeError("escaped the relay")
+    client.get(target)
+    [line] = log.events("error")
+    assert line["path"] == "/printer/download/…", line
+    assert "Zq3x9secretpart" not in json.dumps(log.lines)
+
+
 def test_the_backstops_line_cuts_a_long_path_to_200_characters(client, relay, log):
     relay.daemon_answer = RuntimeError("escaped the relay")
     client.post("/printer/" + "a" * 500)
