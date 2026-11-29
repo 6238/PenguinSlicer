@@ -181,6 +181,11 @@ settled these:
     Send, the daemon not counting the time the printer is not answering; the icon may read
     "Printing" while the card says Starting.
 
+The suites after the fixes: printer delivery's fast suite, 1758 passed, twice in random order
+on two workers, and once more after merging `origin/main` at 4c39e2a. The second trial
+started its servers on ports 27416, 27456, 27883 and 27990 and stopped each by its process
+id; the real Orca ran once, under the shared lock, for 14 s.
+
 ## Targets missed
 
 - **The walk has never been taken at the H2S.** Of its 31 steps, 8 were tried against the
