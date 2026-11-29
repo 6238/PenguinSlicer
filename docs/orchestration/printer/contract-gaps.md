@@ -25,16 +25,16 @@ The records are the front server's
 [wizard-p1](records/wizard-p1-fake-following-icon.md),
 [wizard-p2](records/wizard-p2-pairing-send.md) and
 [wizard-p3](records/wizard-p3-after-send-quiet-last-print-whole.md). "The relay" below is
-printer delivery's relay as merged on `main` (`delivery/relay/`), which another builder is
-still building; where it is not yet built, the entry says so.
+printer delivery's relay as merged on `main` (`delivery/relay/`), built and joined to the front
+server in batches printer-join-1 and printer-join-2.
 
 ## Short answer
 
-- **One mismatch, not closed here:** the sentences of printer delivery's refusals. The example
+- **One mismatch, closed since:** the sentences of printer delivery's refusals. The example
   files say "the computer beside the printer" and "PenguinSlicer", the wizard's guide's words;
-  the relay's code still writes "the daemon's computer", "the printer service" and "printer
-  delivery" ([entry 10](#10-the-words-of-printer-deliverys-sentences)). The relay is the side that departs
-  from the guides; its builder works in `delivery/`, which this batch may not touch.
+  the relay's code wrote "the daemon's computer", "the printer service" and "printer delivery"
+  when this file was written, and writes the examples' words since printer delivery's item 16
+  ([entry 10](#10-the-words-of-printer-deliverys-sentences)).
 - **Two gaps closed in this batch:** the missing example files
   ([entry 1](#1-answers-with-no-example-file)) and the missing `429` rows of three requests'
   tables ([entry 2](#2-the-429-of-unpairing-cancelling-and-stopping-following)).
@@ -43,8 +43,8 @@ still building; where it is not yet built, the entry says so.
   print's details for a user ([entry 5](#5-a-failed-prints-details-for-a-user)), each a new field
   of both contracts, recorded as a decision the owner may overrule.
 - **Everything else** listed here (entries 3 and 6 to 34) was built alike on both sides, or
-  concerns one side only and is compatible with the other; entries 22 and 33 can be held only
-  once the relay joins.
+  concerns one side only and is compatible with the other; entries 22 and 33, which could be
+  held only once the relay joined, are held by the joined suite (each entry says how).
 
 ## The entries
 
@@ -175,6 +175,10 @@ still building; where it is not yet built, the entry says so.
   `delivery.printer_state_unrecognised`, `delivery.printer_paused`, `delivery.job_in_flight`,
   `delivery.start_being_sent`, `delivery.already_finished`, `delivery.start_not_shown_yet` and
   `delivery.not_started`). Until then a user would read "the daemon's computer" in those refusals.
+  **Closed (delivery-6-telemetry-words-whole):** the relay's table of codes writes "The
+  computer beside the printer" and the examples' sentences; `delivery/tests/test_words.py`
+  holds every `delivery.*` example file's sentences equal to the relay's. The old words survive
+  only in the relay's patterns for the texts older daemons send (`RULES`), which no user reads.
 
 ### 11. The relay made once in a process
 
@@ -343,11 +347,10 @@ still building; where it is not yet built, the entry says so.
   that is not text is its text, fields that are not a mapping are one field
   `fields_unreadable`, an event that is not text is its text. The relay's `Service.log` always
   passes a `dict` of its keyword arguments (text names, `None` values left out), and
-  `Service.log_daemon` passes `dict(fields)` of the daemon's telemetry fields as given; on
-  `main` nothing calls `log_daemon` yet, since accepting the daemon's telemetry is not built.
+  `Service.log_daemon` passes `dict(fields)` of the daemon's telemetry fields as given; the
+  relay's telemetry (`telemetry.py`) calls `log_daemon` for each report it keeps.
 - **Same?** Compatible: the relay never passes another form, and the front server copes if it
-  did. When the relay accepts telemetry, a daemon's field of a name that is not text would be
-  written as its text.
+  did. A daemon's field of a name that is not text would be written as its text.
 
 ### 27. A relay's field named `time`, `component` or `event`
 

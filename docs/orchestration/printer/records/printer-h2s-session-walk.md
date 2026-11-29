@@ -162,12 +162,14 @@ settled these:
     `py -m pip install .\penguinslicer-daemon`, or `penguincam-printer-daemon` from an archive
     made before the renaming change). Both tried on Linux with `python`. To overrule: one route
     only.
-21. **Setup C is the owner's choice, and the documents now say so.** The details' rule that the
-    development front server listens on 127.0.0.1 only now names the walk's Setup C as its one
-    exception, the owner's choice and not a recommendation; the guide's sentence says the same in
-    plain words; the walk says Setup C goes against the rule. Reason: the review found the
-    details and the walk at odds within this pull request. To overrule: removing Setup C, or the
-    rule.
+21. **Setup C is the owner's choice, and the documents now say so.** This pull request had
+    written into the details that the development front server must listen on 127.0.0.1 only,
+    against its own Setup C. Main has since (pull request #75) kept "never a network address"
+    for the stand-in relay alone and called the front server started with `--host` on the
+    printer's network untried. Merged: the details and the guide say the walk runs Setup A or
+    B, and that Setup C, which signs in anyone on that network, is the owner's choice alone and
+    not recommended; the walk says the same. Reason: the review found the details and the walk
+    at odds. To overrule: removing Setup C.
 22. **The printer library's own check's output is brought back** as
     `/var/tmp/h2s-session/hardware-smoke.txt`, and its last raw status document is the one to
     replace `delivery/daemon/tests/fixtures/h2s_status.json`, as the check's own docstring

@@ -137,10 +137,9 @@ where the walk was tried.
 `--host 0.0.0.0` and the daemon is given `http://<the computer's network address>:8600`. It
 works without SSH, but the front server runs with the development identity, which signs in
 whoever opens its address: anyone on that network could pair the printer, send to it or
-unpair it while it runs. It goes against the rule of printer delivery's details that this
-front server listens on 127.0.0.1 only, which the details make an exception to for this
-setup alone, as the owner's choice and not a recommendation. Use it only on a network with
-nobody else on it, never on a school's or a shop's shared network. Not tried.
+unpair it while it runs. Printer delivery's guide and details say the same: this setup is
+the owner's choice alone, not a recommendation. Use it only on a network with nobody else on
+it, never on a school's or a shop's shared network. Not tried.
 
 **No front server at all.** [Part 3](#part-3-the-daemons-computer-meets-the-printer) and
 [Part 4](#part-4-prints-started-at-the-printer-recorded) need none. If neither setup can be
