@@ -49,7 +49,11 @@ socket are outside the check
 Since phase 5's items 2 and 3, the relay is also the contract's `Relay`, with its records
 in a store its caller supplies and a call for each of the page's printer requests
 ([The contract's Relay](#the-contracts-relay)); the front server does not run it yet
-(its own item 10), and `create_app` with its routes for pages stays as built beside it.
+(its own item 10). Try it on one machine, the together run and a whole delivery against
+the simulated printer run it behind the stand-in caller (`together/caller.py`);
+`create_app` with its routes for pages stays as built beside it beneath its own tests and
+the shop of faults (`tests/link_faults.py`) only, until those are moved onto the
+contract's `Relay`.
 Since items 4 to 6, pairing, sending and unpairing are built on both halves: the daemon
 keeps a daemon id for good, offers the printer's name with a pairing code used once and
 renewed every fifteen minutes, kept in its own file until the token is collected, says
@@ -351,7 +355,7 @@ The session at the H2S, or the hosted front server, settles them
 | `relay/` | The relay: the `penguin-delivery-relay` project, package `penguin_delivery_relay`, and its tests |
 | `daemon/` | The daemon: the `penguin-delivery-daemon` project (its `pyproject.toml` is the one pin of its dependencies), package `penguin_delivery_daemon`, its tests and fixtures |
 | `simulator/` | The simulated printer: an H2S played over loopback sockets, its scenarios and its suite |
-| `together/` | The together run: both halves and a stand-in printer in one process, on one clock (sped-up real time by hand, a fake one in its tests); `relay_server.py`, the relay on its own for [Try it on one machine](#try-it-on-one-machine) |
+| `together/` | The together run: the contract's `Relay` behind the stand-in caller, the daemon and a stand-in printer in one process, on one clock (sped-up real time by hand, a fake one in its tests); `caller.py`, the stand-in caller (the front server's part for one machine); `relay_server.py`, the relay on its own behind it for [Try it on one machine](#try-it-on-one-machine) |
 | `tests/` | Tests that need both halves at once, the fault-injecting link among them |
 | `scripts/` | `upgrade_printer_library.py`, behind `make upgrade-printer-library` |
 | `conftest.py` | Bounds every sleep a test injects into the daemon, and fails any test that sleeps on or reads the wall clock, within the limits [No test waits on the wall clock](#no-test-waits-on-the-wall-clock) names |
@@ -403,9 +407,21 @@ start-up, and protection of the stored token and access code by the operating sy
 ## Try it on one machine
 
 The whole chain by hand, on one computer, with no printer and no server: the simulated
-printer, the relay, the daemon, and `curl` as the caller. Four terminals, each started in
+printer, the contract's `Relay` behind the stand-in caller (`together/caller.py`,
+`StandInCaller`), the daemon, and `curl` as the page. Four terminals, each started in
 `delivery/` after `make install` (`uv` must be installed). Everything listens on 127.0.0.1
 only. The home directory below is a scratch folder; any empty one will do.
+
+The stand-in caller is the front server's part cut down to one machine: every request is
+signed in as one user of one group (`USER`), the slice `sample` (`SLICE`) names the sliced
+file, the relay's records are kept in a folder (`FolderStore`), and the relay's lines are
+printed. It answers the page's printer requests under `/api/printer` with the relay's calls,
+as [the page's contract](../contracts/wizard-front-server.md#the-printer-from-phase-5) has
+them, with the front server's own refusals as their error reports (`front.bad_request`,
+`front.slice_unknown`, `front.delivery_unknown`, `front.state_bucket_unreachable`, each with
+a test in `tests/test_stand_in_caller.py`), a progress stream as server-sent events with a
+comment line every 15 s (`HEARTBEAT_S`), and hands every path under `/printer/` to
+`relay.daemon_app` unchanged.
 
 1. **The simulated printer.** It prints the serial and the access code to give `pair`:
 
@@ -417,7 +433,8 @@ only. The home directory below is a scratch folder; any empty one will do.
    and once a start command arrives it plays the scenario's print, one status document
    every 3 s (`--step-seconds`). Any scenario in `simulator/scenarios/` can be named.
 2. **Pair the daemon** against a relay that is not running yet (pairing only writes the
-   configuration). Answer `127.0.0.1`, `SIM00H2S0001` and `12345678`:
+   configuration and the pairing code's own file). Answer `127.0.0.1`, `SIM00H2S0001` and
+   `12345678`:
 
    ```
    uv run python -m penguin_delivery_daemon pair --home /tmp/pd-home --backend http://127.0.0.1:8787 --dev --printer-ports 18883,18990
@@ -425,11 +442,12 @@ only. The home directory below is a scratch folder; any empty one will do.
 
    It connects to the simulated printer and prints a pairing code such as `B6MQ-DN77`.
    `--printer-ports` is for the simulated printer only; a real printer uses its own.
-3. **The relay**, with a stand-in caller that signs every request in with that pairing
-   code (development mode, plain HTTP; never for a real shop):
+3. **The relay**, behind the stand-in caller (development mode, plain HTTP; never for a
+   real shop). Its records go to a scratch folder removed at the stop (`--state DIR` keeps
+   them in a folder of your choosing):
 
    ```
-   uv run python -m together.relay_server --code B6MQ-DN77
+   uv run python -m together.relay_server
    ```
 
 4. **Run the daemon**, back in the second terminal:
@@ -438,34 +456,45 @@ only. The home directory below is a scratch folder; any empty one will do.
    uv run python -m penguin_delivery_daemon run --home /tmp/pd-home
    ```
 
-   It shows the pairing code again, says `paired with the relay` (the stand-in caller
-   presented the code), then that it is idle. The relay's log shows a
-   `request=sync` line every 5 s (`SYNC_INTERVAL`).
-5. **Send the sample sliced file and watch it**, in the fourth terminal. The send answers
-   with the delivery job's id; the stream gives every progress report until the final one:
+   It shows the pairing code and offers it to the relay every 30 s
+   (`EXCHANGE_INTERVAL`); the relay's lines show each offer answered `404` until the code
+   is typed. **Type the code**, in the fourth terminal, as the printer details would:
 
    ```
-   curl -s -X POST -H 'Content-Type: application/json' -d '{"token": "sample"}' http://127.0.0.1:8787/printer/jobs
-   curl -sN http://127.0.0.1:8787/printer/jobs/<job_id>/events
+   curl -s -X POST -H 'Content-Type: application/json' -d '{"code": "B6MQ-DN77"}' http://127.0.0.1:8787/api/printer/pairing
    ```
 
-   The reports go from `waiting_for_daemon` through `starting` and `printing` (with the
-   printer's stage and percent: heating the bed, levelling it, 25 and 75 percent) to
-   `done` within about thirty seconds; the simulated printer shows the upload, the start
-   command and each status document. The stages between are not on the stream: the
-   daemon sends its stage at most once a second (`PROGRESS_SYNC_SECONDS`), and on one
-   machine the download and upload of the sample's 323 bytes end within that second, so
-   the next report the relay records is `starting`, which it sets itself when the daemon
-   asks its start gate. `downloading` and `uploading` show only for a file large or slow
-   enough to take longer than a second, and `waiting_for_printer` only when the daemon has
-   no fresh report from the printer and waits for one (step 7 shows it).
-6. **Cancel one at once.** Send again and cancel at once, in one line, while the job still
-   waits for the daemon; the answer is `"outcome":"cancelled"`, and the job's report says
-   `cancelled`:
+   The answer is `201` with the printer object (`"pairing": "complete"`). Within 30 s the
+   daemon's next offer collects its token: it says `paired with the relay`, then that it
+   is idle, and from then on keeps one held sync out, answered by the relay after 55 s
+   (`held_wait_s`) when nothing happens. `curl -s http://127.0.0.1:8787/api/printer`
+   shows the printer `free`.
+5. **Send the sample sliced file and watch it.** The send answers `202` with the delivery
+   job; its stream gives every progress report until the final one:
 
    ```
-   JOB=$(curl -s -X POST -H 'Content-Type: application/json' -d '{"token": "sample"}' http://127.0.0.1:8787/printer/jobs | python3 -c 'import sys, json; print(json.load(sys.stdin)["job_id"])'); curl -s -X POST http://127.0.0.1:8787/printer/jobs/$JOB/cancel
-   curl -s http://127.0.0.1:8787/printer/jobs/$JOB
+   curl -s -X POST -H 'Content-Type: application/json' -d '{"slice": "sample"}' http://127.0.0.1:8787/api/printer/deliveries
+   curl -sN http://127.0.0.1:8787/api/printer/deliveries/<delivery>/events
+   ```
+
+   The held sync is answered the moment the send arrives, so the daemon takes the
+   delivery job at once. The reports go from `waiting_for_daemon` through `starting` and
+   `printing` (with the printer's stage and percent: heating the bed, levelling it, 25 and
+   75 percent) to `done` within about thirty seconds; the simulated printer shows the
+   upload, the start command and each status document. The stages between are not on the
+   stream: the daemon sends its stage at most once a second (`PROGRESS_SYNC_SECONDS`), and
+   on one machine the download and upload of the sample's 323 bytes end within that
+   second, so the next report the relay records is `starting`, which it sets itself when
+   the daemon asks its start gate. `downloading` and `uploading` show only for a file large
+   or slow enough to take longer than a second, and `waiting_for_printer` only when the
+   daemon has no fresh report from the printer and waits for one (step 7 shows it).
+6. **Cancel one at once.** Stop the daemon (Ctrl-C), so that the delivery job waits for it,
+   send again and cancel: the answer is `200` with the progress report `cancelled`. Start
+   the daemon again (step 4's `run`) before the next step:
+
+   ```
+   DELIVERY=$(curl -s -X POST -H 'Content-Type: application/json' -d '{"slice": "sample"}' http://127.0.0.1:8787/api/printer/deliveries | python3 -c 'import sys, json; print(json.load(sys.stdin)["delivery"]["id"])'); curl -s -X POST http://127.0.0.1:8787/api/printer/deliveries/$DELIVERY/cancel
+   curl -s http://127.0.0.1:8787/api/printer/deliveries/$DELIVERY
    ```
 
 7. **Cancel one the daemon holds.** On one machine the daemon takes a job at its next sync
@@ -479,16 +508,15 @@ only. The home directory below is a scratch folder; any empty one will do.
    ```
 
    The daemon now tries the upload three times, waiting between the tries, for about
-   fifteen seconds. Send, wait five seconds (the daemon has taken the job, or takes it at
-   its next sync), then cancel. The answer is `202` with `"outcome":"cancelling"`; a few
-   seconds later the
-   job's report says `cancelled` (its stage `waiting_for_printer` or `uploading`), and the
-   daemon's log says the file was not on the printer (the printer answered the delete
-   that there is no such file) and that it was never started:
+   fifteen seconds. Send, wait five seconds (the daemon has taken the delivery job), then
+   cancel. The answer is `202` with the progress report still `running`; a few seconds
+   later the delivery job's report says `cancelled` (its stage `waiting_for_printer` or
+   `uploading`), and the daemon's log says the file was not on the printer (the printer
+   answered the delete that there is no such file) and that it was never started:
 
    ```
-   JOB=$(curl -s -X POST -H 'Content-Type: application/json' -d '{"token": "sample"}' http://127.0.0.1:8787/printer/jobs | python3 -c 'import sys, json; print(json.load(sys.stdin)["job_id"])'); sleep 5; curl -s -X POST http://127.0.0.1:8787/printer/jobs/$JOB/cancel
-   curl -s http://127.0.0.1:8787/printer/jobs/$JOB
+   DELIVERY=$(curl -s -X POST -H 'Content-Type: application/json' -d '{"slice": "sample"}' http://127.0.0.1:8787/api/printer/deliveries | python3 -c 'import sys, json; print(json.load(sys.stdin)["delivery"]["id"])'); sleep 5; curl -s -X POST http://127.0.0.1:8787/api/printer/deliveries/$DELIVERY/cancel
+   curl -s http://127.0.0.1:8787/api/printer/deliveries/$DELIVERY
    ```
 
 8. **Too late to cancel.** Stop the simulated printer again and start it with
@@ -499,14 +527,22 @@ only. The home directory below is a scratch folder; any empty one will do.
 
 Ctrl-C stops each program. `make together` runs the same chain in one process, with the
 stand-in printer instead of the simulated one, and checks it end to end, on a clock twenty
-times faster than real time (`--speed`); each line it prints carries that clock's seconds
-since the start.
+times faster than real time (`--speed`): the page types the daemon's code (again every 7 s,
+`RETYPE_SECONDS`, until the daemon's first offer is in, within the ten wrong codes a
+minute), the daemon collects its token at its next offer 30 s on, the page sends the
+sample, follows the delivery job once a second (`POLL_SECONDS`) to `printing`, ends the
+stand-in's print and follows it to `done`. It prints `PASS` when the stand-in printer
+received the very bytes, started them once and the delivery job ended `done`. Each line it
+prints carries that clock's seconds since the start; the relay's lines for the page's own
+asking are left out (`QUIET_EVENTS`). The run gives its daemon no runner for a held sync and
+starts no thread of the relay's: the page does the relay's round (`tick`) at each of its
+polls, and the relay's clock (`RunClock`) never sleeps.
 
 ## How the relay and the daemon pair
 
-This is the pairing of `create_app`, the relay keyed by pairing code, kept for the
-stand-in caller of [Try it on one machine](#try-it-on-one-machine) and the tests of the
-code as built. The contract's `Relay` pairs as
+This is the pairing of `create_app`, the relay keyed by pairing code, kept for the tests
+of the code as built only (Try it on one machine and the together run use the contract's
+`Relay`, behind the stand-in caller). The contract's `Relay` pairs as
 [Pairing, sending and unpairing in phase 5](#pairing-sending-and-unpairing-in-phase-5)
 says; the daemon is the same for both, and offers `create_app` the code it shows.
 
@@ -3156,7 +3192,15 @@ say the H2S reports. Replace them with recordings from `record`: the scenarios' 
 says how.
 
 `make test-sim` runs the daemon (the real `PrinterLink` and the real pinned library)
-against it. The suite found two things the fakes could not: a deadlock in the daemon's
+against it. One test of it, `test_paired_sent_through_every_stage_to_a_finished_print`,
+is the whole delivery through the contract's `Relay`, behind the stand-in caller and
+reached through an in-process session: the daemon offers its pairing code, it is typed
+through the relay's `pair`, the token is collected, the sample is sent with `send`, and a
+subscription follows the delivery job through `waiting_for_daemon`, its collection,
+`starting` and `printing` with each of `whole_print`'s printer stages (levelling the bed,
+cleaning the nozzle, printing at 25, 50 and 75 percent) to `done` with `sliced_file_kept`,
+the printer free again and the delivery job the user's last print. The suite found two
+things the fakes could not: a deadlock in the daemon's
 handling of the library's log, and that the library's upload loses the end of the file
 when the printer speaks TLS 1.3 (the client closes the data connection with the
 printer's session tickets unread, and the reset discards what the printer had not yet
@@ -3398,7 +3442,7 @@ The six rewritten tests:
 | Fast | `TestStoppingWithAJobInFlight`'s two tests (`test_daemon_run_loop.py`) | The job thread runs on a real worker thread with the loop's default sleep on a `ThreadClock` event; the test waits for it to reach its wait, then calls `stop()`, and checks the fake clock never moved |
 | `test-sim` | `test_a_reconnect_with_no_new_document_keeps_the_old_age` | Drop, wait for the client at the gate, five minutes on the fake clock, release one reconnect, then the printer hears the pushall and answers nothing |
 | `test-sim` | `test_the_simulated_printer_runs_on_its_own_and_plays_a_print` | `simulator.__main__.run` takes a `clock`; each round the test waits for the simulator to reach its wait, moves the clock a step (3 s), and waits for that round's document to arrive |
-| `test-together` | The two tests of the together run, marker `threads` | `together.__main__.run` takes one `clock` for the relay, the daemon and the caller: `RealTime(speed)` by hand, a `ThreadClock` in turns in the tests, with the daemon's job thread taking part through `TakingPart` and the daemon's loop sleeping on its own `stopping` event of that clock; the loopback server stops on an event (`Serving`), not on socketserver's half-second poll, and `test_the_loopback_server_stops_at_once_when_woken` pins the wake. A third test reaches the run's deadline on the fake clock. A fourth, `test_a_job_thread_busy_on_the_printer_holds_the_run_still`, holds the job thread in an upload on an event it controls and checks that the caller and the daemon's loop both wait, that three threads take part (`ThreadClock.taking_part()`) and that the clock has not moved; and that none takes part once the run ends. It fails when any of the three parties does not join or the job thread does not leave |
+| `test-together` | The two tests of the together run, marker `threads` | `together.__main__.run` takes one `clock` for the relay (through `RunClock`), the daemon and the page: `RealTime(speed)` by hand, a `ThreadClock` in turns in the tests, with the daemon's job thread taking part through `TakingPart` and the daemon's loop sleeping on its own `stopping` event of that clock; the loopback server stops on an event (`Serving`), not on socketserver's half-second poll, and `test_the_loopback_server_stops_at_once_when_woken` pins the wake. A third test reaches the run's deadline on the fake clock. A fourth, `test_a_job_thread_busy_on_the_printer_holds_the_run_still`, holds the job thread in an upload on an event it controls and checks that the caller and the daemon's loop both wait, that three threads take part (`ThreadClock.taking_part()`) and that the clock has not moved; and that none takes part once the run ends. It fails when any of the three parties does not join or the job thread does not leave |
 
 Each of the six still fails when what it pins is broken by hand: a `stop()` that does not
 set its event (the two fast-suite tests fail at the fake clock's ceiling), a reconnect that
@@ -3482,9 +3526,9 @@ print started by the daemon, and that needs a relay the daemon can reach, the da
 `run` command and a sliced file to send. `pair` with no `--backend` points the daemon at
 `https://penguincam.popcornpenguins.com`, where no relay for it runs. The only relay that
 can be started today is the local one of
-[Try it on one machine](#try-it-on-one-machine) (`uv run python -m together.relay_server`):
-it binds 127.0.0.1 only, over plain HTTP, and signs every request in with the pairing
-code, so it is for tests on one machine only, with the relay and the daemon on the same
+[Try it on one machine](#try-it-on-one-machine) (`uv run python -m together.relay_server`),
+the contract's `Relay` behind the stand-in caller: it binds 127.0.0.1 only, over plain
+HTTP, and signs every request in as one user, so it is for tests on one machine only, with the relay and the daemon on the same
 computer. It must never be given a network address: anyone who reached it could start a
 print. A relay the daemon reaches from another machine needs a real caller with a sign-in,
 which is not built and waits for phase 5's design. Whether `record` and `run` can be

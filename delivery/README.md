@@ -262,7 +262,8 @@ command is run again, and a record whose daemon never collects its token
 
 ### Pairing as built
 
-The older relay, the one the trial on one machine still uses, pairs by an older scheme
+The older relay, now left beneath its own tests and the tests of faults on the links (the
+trial on one machine and the together run use the relay of phase 5), pairs by an older scheme
 that phase 5 replaces, and it is weaker in one way that matters. For it the code is a
 **lasting secret**: the daemon installed before phase 5 kept it in its settings file,
 and the caller keeps it too and presents it with every request on behalf of its users,
@@ -384,8 +385,8 @@ is to run; not yet held through Cloudflare and Railway, since the front server d
 that relay yet. Each sync says whether the daemon wants it held, and only an idle
 daemon's is: a daemon as built, which never asks, is answered at once and keeps its
 5-second rhythm. Each answer says whether the relay holds idle syncs, and the daemon
-follows the rhythms above only with a relay that says so; with the older relay, kept for
-trying printer delivery on one machine, it keeps the rhythm as built
+follows the rhythms above only with a relay that says so; with the older relay, left
+beneath its own tests and the tests of faults on the links, it keeps the rhythm as built
 ([The rhythms as built](#the-rhythms-as-built)). It reads this from every answer, so a
 daemon whose relay is replaced by the older one goes back to the rhythm as built at its
 next sync. A held sync is answered at once when a
@@ -447,7 +448,7 @@ and prints together; the figure and what a page beyond it is told are in
 
 ### The rhythms as built
 
-With the older relay, the one kept for trying printer delivery on one machine, there is no
+With the older relay, the one left beneath its own tests and the tests of faults on the links, there is no
 held wait. The daemon syncs every 5 seconds when nothing changes, at most once a second
 while a delivery job's progress is moving, and at once when the printer changes state;
 the relay answers every sync immediately. A send therefore reaches the daemon within 5
@@ -790,7 +791,7 @@ record, and a page that was following it is told to reconnect and follows it aga
 end. The same deploys are run again with a daemon that reads the relay's answers as the
 daemon made for the previous version does, ignoring everything phase 5 added to them,
 with the same result; that daemon also goes on working through a replacement of the
-relay's secret key for as long as the previous key is kept. The older relay, kept for trying printer delivery on one machine, does nothing when
+relay's secret key for as long as the previous key is kept. The older relay, left beneath its own tests and the tests of faults on the links, does nothing when
 asked to stop.
 
 **Stopping the daemon** on purpose ends its waits at once. A delivery job it was taking
@@ -838,8 +839,8 @@ ending apart, so that the wizard never shows it as a failed print, is undecided
 
 Built, with the stale limit of 40 seconds, and on the relay that the front server is to
 run, the check of the sender: any other user of the group is told, as for a print they
-never sent, that there is no such delivery job. The older relay, kept for trying printer
-delivery on one machine, knows no users, so it accepts Stop following from any page of
+never sent, that there is no such delivery job. The older relay, left beneath its own
+tests and the tests of faults on the links, knows no users, so it accepts Stop following from any page of
 its caller.
 
 ## What the relay keeps, and where
@@ -862,8 +863,13 @@ front server is to run inside its own process, with everything below written to 
 back from the store it is given, and with an answer for each of the page's printer
 requests in the very shape the page's contract gives. It is tested on a store in memory
 and on a folder, never yet inside the front server, which joins it in a later piece of
-phase 5. The relay as built before phase 5, with everything in memory, still runs beside
-it for trying printer delivery by hand on one machine.
+phase 5. Trying printer delivery by hand on one machine, the together run and the suite
+against the simulated printer run it, behind a stand-in for the front server that signs
+every request in as one user and keeps its records in a folder. The relay as built before
+phase 5, with everything in memory, still exists beside it, but only beneath its own tests
+and the tests of faults on the links; moving those onto the relay of phase 5, and then
+removing the older relay, is still to be done
+([What is built and what is not](#what-is-built-and-what-is-not)).
 
 The relay does not choose where its records live. Its caller hands it a store: hosted,
 the state bucket (an object store at Cloudflare R2, which the front server alone can
@@ -1030,7 +1036,7 @@ whole authority for the fetch; whether phase 5 keeps that is undecided, and what
 meanwhile is that recommendation
 ([How the daemon's fetch of the sliced file is authorised in phase 5](#how-the-daemons-fetch-of-the-sliced-file-is-authorised-in-phase-5)).
 
-The older relay, kept for trying printer delivery on one machine, works as before phase 5:
+The older relay, left beneath its own tests and the tests of faults on the links, works as before phase 5:
 its caller hands it either a file on disk, which the caller keeps until the delivery job
 no longer needs it (at most eighteen minutes: the 3 minutes to be collected and the 15 to
 the start gate), or a stream, which the relay copies once into a folder of its own and
@@ -1191,7 +1197,7 @@ says on its screen that it must be paired again: unpair the printer in PenguinSl
 type the new code the daemon shows. The command that prints the list is the front
 server's, built on the relay's answer.
 
-The older relay, kept for trying printer delivery on one machine, has one key. Restarted
+The older relay, left beneath its own tests and the tests of faults on the links, has one key. Restarted
 with a different key it refuses every token, and each daemon then trades its lasting
 pairing code for a new one, which is possible only because the code is lasting.
 
@@ -1257,7 +1263,7 @@ again."); a daemon is told how long to wait. Each limit is tested to be reached 
 user or daemon while another of the same group keeps its own, and to lift when its minute
 has passed.
 
-The older relay, kept for trying printer delivery on one machine, has no user and no
+The older relay, left beneath its own tests and the tests of faults on the links, has no user and no
 daemon id to count for, so requests are counted for each pairing code: 120 status requests and 10 sends, cancels or stop-followings a minute from
 pages; 120 syncs and 60 other requests a minute from the daemon. The trade of a pairing
 code is limited to 60 a minute for the whole relay, and fetches of a sliced file to 30 a
@@ -1595,7 +1601,7 @@ put the network's events in order, and the check that no test waits on the wall 
 carries it; everything in the relay's memory; the relay's own copy of the sliced file;
 the 40-minute limit on a sliced file's age; the sync every 5 seconds; one secret key;
 limits counted for each pairing code; Stop following accepted from any page of the
-caller. The older relay, kept for trying printer delivery on one machine, still works
+caller. The older relay, left beneath its own tests and the tests of faults on the links, still works
 this way, but for staleness, which is now 40 seconds there too, and a daemon talking to
 it keeps the sync every 5 seconds.
 
@@ -1645,6 +1651,12 @@ download as its one button; everything of the printer on it waits for this list.
 - The front server's command that lists the daemons still to be given a new token after a
   replacement of the relay's secret key; the relay's answer it prints is built.
 - The session at the H2S, and recordings in place of invented scenarios.
+- Moving the tests of the older relay, and the tests of faults on the links between the
+  daemon and the relay, onto the relay of phase 5, and then removing the older relay. The
+  trial on one machine, the together run and a whole delivery against the simulated
+  printer (pairing, the send, every stage to a finished print) already run on the relay of
+  phase 5, behind a stand-in for the front server; about three hundred tests still drive
+  the older one.
 
 **Never done.** Run against the real printer by this code. Run on Windows. Reached by a
 daemon on another machine. A report of daemon telemetry sent by a real daemon, or about a
