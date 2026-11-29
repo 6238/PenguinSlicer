@@ -230,12 +230,16 @@ def make_daemon_app(relay):
             return unavailable('sync', error, daemon=daemon, group=group,
                                delivery=(job or {}).get('id'))
         kept = bounded_snapshot(body) or {}
+        # The daemon's stage, cut as a failure code is: whatever a daemon sends, the line
+        # stays short.
+        stage = (progress or {}).get('stage')
         line('sync', 200, daemon=daemon, group=group, state=kept.get('state'),
-             delivery=(job or {}).get('id'), stage=(progress or {}).get('stage'),
+             delivery=(job or {}).get('id'),
+             stage=stage[:MAX_CODE_CHARS] if isinstance(stage, str) else None,
              held_s=held_s)
         # `holds` tells the daemon that this relay holds an idle sync it asks to be held
-        # (the older relay, `create_app`, does not say so); `stopping`, that the relay is
-        # stopping for a deploy, after which the daemon waits a short random time.
+        # (a relay that does not say so is never asked to hold one); `stopping`, that the
+        # relay is stopping for a deploy, after which the daemon waits a short random time.
         # `token`: a new token, signed with the current secret key, for a daemon whose token
         # was signed with the previous one; the daemon saves it and uses it from then on.
         answer = {'job': wire_job(job), 'holds': True, 'stopping': relay.stopping}

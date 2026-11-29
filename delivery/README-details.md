@@ -1216,35 +1216,27 @@ may be restarting)"), and an idle daemon says so every ten minutes (`IDLE_LOG_EV
 
 ## Error reports
 
-Every failure the caller can meet is an [error report](../contracts/error-report.md):
-refused sends as `error_report` in the response body, failed delivery jobs as `error` in
-the progress report and `error_report` in `last_result`. The daemon reports each failure
-by its code with the evidence in `detail`; the relay's own refusals keep their one line of
-text beside the report. Any exception that escapes a route is `delivery.relay_failed`,
-never a bare 500 page. A caller function that raises or returns the wrong type is an
-error report too. A code the relay does not know (from a newer daemon) is reported as
-`delivery.job_failed` with the code kept in `detail`. Each code has a test that produces
-it on purpose.
+Every failure the caller can meet is an [error report](../contracts/error-report.md): a
+refused call of the Relay's as its answer's body, a failed delivery job as `error` in the
+progress report and in the printer object's `last_print`. The daemon reports each failure
+by its code with the evidence in `detail`; the engine's own refusals of a send are one
+line of text (`PrinterRelay._refusal`), which `errors.error_report` reads as its code. A
+code the relay does not know (from a newer daemon) is reported as `delivery.job_failed`
+with the code kept in `detail`. Each code has a test that produces it on purpose
+(`relay/tests/test_relay_errors.py`, `test_relay_service.py`, `test_relay_deliveries.py`).
 
 | Code | Comes from | Retryable |
 |---|---|---|
-| `delivery.no_session` | `identify` answered None | no |
-| `delivery.identity_unreadable` | `identify` raised or returned something that is not a `Group`, on a send | no |
-| `delivery.not_paired` | The request's identity has no pairing code | no |
-| `delivery.sliced_file_missing` | `find_sliced_file` found nothing, the token was not a string, or the `path` is not a file (`action`: `slice_again`) | no |
-| `delivery.sliced_file_unreadable` | `find_sliced_file` raised or returned the wrong type, or the `stream` failed while copied | yes |
-| `delivery.sliced_file_too_old` | Sliced more than forty minutes (`SLICE_MAX_AGE_SECONDS`) before the send (`action`: `slice_again`) | no |
-| `delivery.daemon_never_reported` | No daemon heard since the relay started | yes |
-| `delivery.no_printer_status` | A daemon heard, but no snapshot yet | yes |
+| `delivery.not_paired` | The asker's group has no paired-printer record | no |
+| `delivery.daemon_never_reported` | The daemon has not synced since its token was collected or since the relay started | yes |
+| `delivery.no_printer_status` | The engine's record has no snapshot yet (the Relay refuses with `delivery.daemon_never_reported` first whenever the daemon has not synced) | yes |
 | `delivery.daemon_silent` | The daemon was last heard more than two minutes (`STATUS_ONLINE_SECONDS`) ago (the minutes are stated) | yes |
 | `delivery.printer_busy` | The printer is printing another file (named, with its percent when known) | yes |
 | `delivery.printer_paused` | The printer has a paused print (named) | yes |
 | `delivery.printer_unreachable` | The daemon cannot reach the printer | yes |
 | `delivery.printer_state_unrecognised` | The printer's main state is one this version does not know (the raw value in `detail`) | yes |
 | `delivery.job_in_flight` | A job is already waiting to start | yes |
-| `delivery.rate_limited` | Over a caller route's limit | yes |
-| `delivery.relay_failed` | An exception escaped a route | yes |
-| `delivery.job_unknown` | No such delivery job for this pairing code, perhaps because the relay restarted | no |
+| `delivery.rate_limited` | Over one of the page's limits (`429`, with `Retry-After`) | yes |
 | `delivery.cancel_too_late` | Cancel after the daemon said the start command went to the printer, or after the printer showed the print | no |
 | `delivery.start_being_sent` | Cancel after the start gate passed and before the daemon said the command went: it may already have gone (also for as long as a daemon restarted in between cannot know whether it did). The remedy says to stop the print on the printer's screen if it starts, else to wait for the job's report to end before sending again | no |
 | `delivery.already_finished` | Cancel or stop-following after a final state | no |

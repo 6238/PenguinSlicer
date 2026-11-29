@@ -1,27 +1,34 @@
-"""Delivery jobs through the relay's routes: progress reports from the send to the end of
-the print, the stream, staleness, the start gate, cancellation, the outcomes of a print,
-a relay restart, the sweep of expired records and the spool, the log lines, and caller
-functions that answer with the wrong type.
+"""Delivery jobs through the contract's Relay: progress reports from the send to the end of
+the print, staleness, the start gate, cancellation, stop-following, the outcomes of a
+print, the day without word, the job slot, what the relay keeps of what a daemon sends, and
+the delivery job's lines in the log.
 
-The daemon is played by plain requests to its routes; the clock is a FakeClock."""
-import io
+The page's calls are the Relay's (as `ALEX`); the daemon is played by plain requests to
+`daemon_app` (service_fakes.Bench); the clock is the bench's, moved by the test, and the
+relay's round (`tick`) is run by the test where the relay's thread would run it."""
+
 import json
-import os
 
 import pytest
 
-from penguin_delivery_relay import CallerFile, Group, relay_of
+from penguin_delivery_relay import RelaySettings, UnknownDelivery
 from penguin_delivery_relay import deliveries as dl
 from penguin_delivery_relay import relay as relay_module
-from penguin_delivery_relay import routes
+from penguin_delivery_relay.daemon_app import MAX_REQUEST_BYTES
 
-from daemon_fakes import SimulatedTimeExceeded
-from relay_fakes import CODE, IDLE, Caller, FakeClock, make_app, running
+from relay_fakes import IDLE, running
+from service_fakes import ALEX, ALEX_ELSEWHERE, DAEMON, Bench, sliced_file
 
-HTTPS = {'base_url': 'https://relay.test'}
 #: How long README-details.md says a final delivery job's report is kept (round 3, defect 5).
 A_DAY = 24 * 60 * 60
 JOB_FILE = 'sample_part.gcode.3mf'
+DATA = b'3mf-bytes'
+#: Development mode, and every limit out of the way: these tests make many requests in
+#: the same second of the fake clock. The limits have tests of their own
+#: (test_relay_limits.py, test_relay_service.py).
+SETTINGS = RelaySettings(dev=True, status_per_minute=10 ** 6, progress_per_minute=10 ** 6,
+                         changes_per_minute=10 ** 6, syncs_per_minute=10 ** 6,
+                         daemon_requests_per_minute=10 ** 6)
 
 
 def assert_progress_shape(report):
@@ -36,73 +43,62 @@ def assert_progress_shape(report):
     assert ('error' in report) == (report['state'] == 'failed')
 
 
-def bounded_stream(wait, calls=100):
-    """A progress stream's wait that fails the test after `calls` waits: a stream that never
-    reaches a final state ends the test with a message instead of running for ever."""
-    count = [0]
-
-    def call(code, job_id, after_sequence, timeout):
-        count[0] += 1
-        if count[0] > calls:
-            raise SimulatedTimeExceeded(f'the progress stream waited {calls} times and its '
-                                        'delivery job never reached a final state')
-        return wait(code, job_id, after_sequence, timeout)
-    return call
+def without_keeping(report):
+    """A report without `sliced_file_kept`, whose seconds to go fall as time passes."""
+    return {key: value for key, value in report.items() if key != 'sliced_file_kept'}
 
 
 class Shop:
-    """A relay with a paired daemon and a caller, driven through the routes. A progress
-    stream's wait never waits: it reads the latest report, at most 100 times."""
+    """The contract's Relay with its group paired and its daemon synced idle."""
 
-    def __init__(self, tmp_path, **app_overrides):
-        self.tmp_path = tmp_path
-        self.clock = FakeClock()
-        self.caller = Caller()
-        app_overrides['stream_wait'] = bounded_stream(app_overrides.get('stream_wait') or (
-            lambda code, job_id, after, timeout: self.relay.delivery_report(code, job_id)))
-        self.app = make_app(self.caller, self.clock, spool_dir=str(tmp_path / 'spool'),
-                            **app_overrides)
-        self.relay = relay_of(self.app).relay
-        self.client = self.app.test_client()
-        self.headers = {'Authorization':
-                        f"Bearer {relay_module.issue_token(CODE, 'test-secret-key')}"}
-        self.relay.note_code(CODE)
-        self.sync(IDLE)
+    def __init__(self):
+        self.bench = Bench(settings=SETTINGS).paired()
+        self.clock = self.bench.clock
+        self.relay = self.bench.relay
+        self.engine = self.relay.engine
+        self.sent = 0
 
     # the daemon's side
     def sync(self, snapshot, progress=None):
-        body = dict(snapshot)
-        if progress is not None:
-            body['job_progress'] = progress
-        resp = self.client.post('/printer/daemon/sync', json=body, headers=self.headers,
-                                **HTTPS)
-        assert resp.status_code == 200
+        resp = self.bench.sync(snapshot, progress)
+        assert resp.status_code == 200, resp.get_json()
         return resp.get_json()['job']
 
     def ack(self, job_id, ok, **fields):
-        return self.client.post(f'/printer/daemon/jobs/{job_id}/ack',
-                                json={'ok': ok, **fields}, headers=self.headers, **HTTPS)
+        return self.bench.ack(job_id, ok=ok, **fields)
 
     def start(self, job_id, instance='daemon-1'):
-        return self.client.post(f'/printer/daemon/jobs/{job_id}/start',
-                                json={'instance': instance}, headers=self.headers, **HTTPS)
+        return self.bench.client.post(f'/printer/daemon/jobs/{job_id}/start',
+                                      json={'instance': instance},
+                                      headers=self.bench.headers())
 
-    # the caller's side
-    def send(self, content=b'3mf-bytes'):
-        self.caller.offer(self.tmp_path, content=content)
-        resp = self.client.post('/printer/jobs', json={'token': 'tok'})
-        assert resp.status_code == 202, resp.get_json()
-        return resp.get_json()['job_id']
+    # the page's side
+    def send_answer(self):
+        self.sent += 1
+        sliced = sliced_file(f'{self.sent:08x}', name=JOB_FILE, data=DATA)
+        self.bench.files.add(sliced, DATA)
+        return self.relay.send(ALEX, sliced)
+
+    def send(self):
+        answer = self.send_answer()
+        assert answer.status == 202, answer.body
+        return answer.body['delivery']['id']
 
     def report(self, job_id):
-        resp = self.client.get(f'/printer/jobs/{job_id}')
-        assert resp.status_code == 200, resp.get_json()
-        report = resp.get_json()
+        answer = self.relay.delivery(ALEX, job_id)
+        assert answer.status == 200, answer.body
+        report = answer.body['progress']
         assert_progress_shape(report)
         return report
 
     def cancel(self, job_id):
-        return self.client.post(f'/printer/jobs/{job_id}/cancel')
+        return self.relay.cancel(ALEX, job_id)
+
+    def stop(self, job_id):
+        return self.relay.stop_following(ALEX, job_id)
+
+    def printer(self):
+        return self.relay.printer(ALEX).body['printer']
 
     def printing(self, job_id, **fields):
         """The H2S's snapshot of our job, as the daemon maps it."""
@@ -122,10 +118,15 @@ class Shop:
         assert self.ack(job_id, True).status_code == 200
         return job_id
 
+    def lines(self):
+        """Every line of the relay's, as text, for the checks of their length."""
+        return [json.dumps(fields, default=str) for _component, _event, fields
+                in self.bench.log]
+
 
 @pytest.fixture
-def shop(tmp_path):
-    return Shop(tmp_path)
+def shop():
+    return Shop()
 
 
 # --- progress through a whole delivery job ----------------------------------------------
@@ -177,123 +178,19 @@ class TestProgress:
         shop.sync(shop.printing(job_id))
         assert shop.report(job_id)['sequence'] == first
 
-    def test_the_status_route_carries_the_latest_report(self, shop):
+    def test_the_senders_own_list_carries_the_latest_report(self, shop):
         job_id = shop.send()
-        body = shop.client.get('/printer/status').get_json()
-        assert body['delivery']['job'] == job_id
-        assert body['delivery']['state'] == 'queued'
+        live = shop.relay.mine(ALEX).body['live']
+        assert live['id'] == job_id
+        assert live['progress']['state'] == 'queued'
 
-    def test_a_late_caller_gets_the_latest_report_at_once_from_the_stream(self, shop):
-        job_id = shop.through_to_printing()
-        shop.sync(dict(shop.printing(job_id), state='finished'))
-        resp = shop.client.get(f'/printer/jobs/{job_id}/events')
-        assert resp.mimetype == 'text/event-stream'
-        frames = resp.get_data(as_text=True).split('\n\n')
-        data = json.loads(frames[0].split('data: ', 1)[1])
-        assert data['state'] == 'done'
-        assert frames[0].startswith(f"id: {data['sequence']}\nevent: progress\n")
-        assert frames[1:] == ['']               # a final state ends the stream
-
-    def test_the_stream_sends_each_new_report_and_ends_after_the_final_one(self, tmp_path):
-        """The stream's wait is scripted: each call moves the delivery job on one step, so
-        the stream runs with no waiting at all."""
-        steps = []
-
-        def scripted_wait(code, job_id, after_sequence, timeout):
-            assert timeout == routes.STREAM_HEARTBEAT_SECONDS
-            if steps:
-                steps.pop(0)()
-            return shop.relay.delivery_report(code, job_id)
-
-        shop = Shop(tmp_path, stream_wait=scripted_wait)
+    def test_a_delivery_job_of_another_group_is_unknown(self, shop):
         job_id = shop.send()
-        steps.extend([
-            lambda: shop.sync(IDLE),
-            lambda: None,                               # nothing new: a heartbeat
-            lambda: shop.sync(IDLE, {'id': job_id, 'stage': 'downloading'}),
-            lambda: shop.cancel(job_id),
-            lambda: shop.ack(job_id, False, code='delivery.cancelled', error='cancelled'),
-        ])
-        text = shop.client.get(f'/printer/jobs/{job_id}/events').get_data(as_text=True)
-        frames = [f for f in text.split('\n\n') if f]
-        kinds = [('beat' if f.startswith(':') else json.loads(f.split('data: ', 1)[1])['state'])
-                 for f in frames]
-        # queued, running (hand-out), beat, downloading, cancel requested, cancelled
-        assert kinds == ['queued', 'running', 'beat', 'running', 'running', 'cancelled']
-        assert json.loads(frames[4].split('data: ', 1)[1])['cancel_requested'] is True
-
-    def test_a_stream_whose_delivery_job_is_dropped_ends_with_an_error_report(self, tmp_path):
-        def dropped(code, job_id, after_sequence, timeout):
-            return None
-
-        shop = Shop(tmp_path, stream_wait=dropped)
-        job_id = shop.send()
-        frames = [f for f in shop.client.get(f'/printer/jobs/{job_id}/events')
-                  .get_data(as_text=True).split('\n\n') if f]
-        assert frames[-1].startswith('event: error\n')
-        assert json.loads(frames[-1].split('data: ', 1)[1])['code'] == 'delivery.job_unknown'
-
-    def test_the_relays_own_wait_wakes_on_a_change(self, shop):
-        """The default wait is the relay's condition: real threads, no sleeping."""
-        import threading
-        job_id = shop.send()
-        seq = shop.report(job_id)['sequence']
-        got = {}
-        ready = threading.Event()
-
-        def waiter():
-            ready.set()
-            # Far longer than the join below: only a wake ends this wait in time, so a
-            # change that wakes nothing fails the test instead of timing out into a pass.
-            got['report'] = shop.relay.wait_for_report(CODE, job_id, seq, timeout=3600)
-
-        thread = threading.Thread(target=waiter, daemon=True)
-        thread.start()
-        assert ready.wait(10), 'the waiting thread never started'
-        # The waiter may not be waiting yet; any change after it starts wakes it, and a
-        # change before it waits is seen by its first check.
-        shop.sync(IDLE)
-        thread.join(timeout=5)
-        assert not thread.is_alive(), 'the change did not wake the waiting stream'
-        assert got['report']['sequence'] > seq
-        # A final job never waits.
-        shop.cancel(job_id)
-        shop.ack(job_id, False, code='delivery.cancelled')
-        assert shop.relay.wait_for_report(CODE, job_id, 0, timeout=30)['state'] == 'cancelled'
-
-    def test_the_relays_own_wait_times_out_with_the_unchanged_report(self, shop):
-        """Nothing changes: the wait ends at its timeout (zero here, so no real waiting)
-        and answers the same report."""
-        job_id = shop.send()
-        before = shop.report(job_id)
-        after = shop.relay.wait_for_report(CODE, job_id, before['sequence'], timeout=0)
-        assert after['sequence'] == before['sequence']
-
-    def test_a_delivery_job_of_another_group_is_unknown(self, shop, tmp_path):
-        job_id = shop.send()
-        shop.caller.group = Group(pairing_code='ABCD2345', group_number=1)
-        resp = shop.client.get(f'/printer/jobs/{job_id}')
-        assert resp.status_code == 404
-        assert resp.get_json()['error_report']['code'] == 'delivery.job_unknown'
-        assert shop.client.post(f'/printer/jobs/{job_id}/cancel').status_code == 404
-        assert shop.client.get(f'/printer/jobs/{job_id}/events').status_code == 404
-
-    def test_the_delivery_routes_need_an_identity(self, shop):
-        job_id = shop.send()
-        shop.caller.group = None
-        for resp in (shop.client.get(f'/printer/jobs/{job_id}'),
-                     shop.client.get(f'/printer/jobs/{job_id}/events'),
-                     shop.client.post(f'/printer/jobs/{job_id}/cancel')):
-            assert resp.status_code == 401
-            assert resp.get_json()['error_report']['code'] == 'delivery.no_session'
-
-    def test_the_delivery_routes_are_rate_limited_with_an_error_report(self, shop):
-        job_id = shop.send()
-        for _ in range(routes.STATUS_LIMIT.count):
-            shop.client.get(f'/printer/jobs/{job_id}')
-        resp = shop.client.get(f'/printer/jobs/{job_id}')
-        assert resp.status_code == 429
-        assert resp.get_json()['error_report']['code'] == 'delivery.rate_limited'
+        for call in (shop.relay.delivery, shop.relay.cancel, shop.relay.stop_following):
+            with pytest.raises(UnknownDelivery):
+                call(ALEX_ELSEWHERE, job_id)
+        with pytest.raises(UnknownDelivery):
+            shop.relay.subscribe(ALEX_ELSEWHERE, job_id, lambda report: None)
 
     def test_a_daemon_progress_report_for_an_unknown_stage_or_job_is_ignored(self, shop):
         job_id = shop.send()
@@ -352,7 +249,7 @@ class TestStaleness:
         shop.sync(shop.printing(job_id, percent=30))
         for _ in range(23):
             shop.clock.advance(3600)
-            shop.relay.note_code(CODE)                # the caller still presents the code
+            shop.relay.tick()
             report = shop.report(job_id)
             assert (report['state'], report['stale']) == ('running', True)
         assert report['stale_age_s'] == 23 * 3600
@@ -361,13 +258,12 @@ class TestStaleness:
 
     def test_a_day_with_no_fresh_word_past_the_gate_ends_with_the_outcome_unknown(
             self, shop):
-        """Defect 3: a caller that keeps polling never let the record go; now a day of
-        continuous staleness past the start gate ends the job, saying the outcome is not
-        known, never that the print failed. The job slot is free afterwards."""
+        """Defect 3: a day of continuous staleness past the start gate ends the job, saying
+        the outcome is not known, never that the print failed. The job slot is free
+        afterwards."""
         job_id = shop.through_to_printing()
         shop.sync(shop.printing(job_id, percent=30))
         shop.clock.advance(dl.OUTCOME_UNKNOWN_AFTER_SECONDS - 1)
-        shop.relay.note_code(CODE)
         assert shop.report(job_id)['state'] == 'running'
         shop.clock.advance(1)
         report = shop.report(job_id)
@@ -383,17 +279,18 @@ class TestStaleness:
         assert 'the relay stopped following it after 24 h' in error['detail']
         # The finished print reported later changes nothing: no report after a final one.
         shop.sync(dict(shop.printing(job_id, percent=100), state='finished'))
-        assert shop.report(job_id) == report
+        assert without_keeping(shop.report(job_id)) == without_keeping(report)
+        assert shop.printer()['current'] is None
 
     @pytest.mark.parametrize('every', [1, 5, 7, 15, 30, 60, 600, 3600])
     @pytest.mark.parametrize('silent_from', ['after_the_gate', 'mid_print'])
-    def test_polling_only_the_job_route_across_the_day_sees_the_outcome_unknown(
-            self, tmp_path, every, silent_from):
-        """Round 3, defect 5: nobody presents the pairing code, so the printer's record
-        expires around the same moment as the 24-hour rule; whichever comes first, a
-        caller polling only GET /printer/jobs/<id>, at any interval, sees the delivery job
+    def test_polling_only_the_delivery_job_across_the_day_sees_the_outcome_unknown(
+            self, every, silent_from):
+        """Round 3, defect 5: nothing touches the printer's record, so it expires around the
+        same moment as the 24-hour rule; whichever comes first, a page asking only for the
+        delivery job, at any interval, with the relay's round every five seconds, sees it
         end with `delivery.outcome_unknown`, and goes on seeing it for a day."""
-        shop = Shop(tmp_path)
+        shop = Shop()
         if silent_from == 'after_the_gate':
             job_id = shop.send()
             shop.sync(IDLE)
@@ -401,44 +298,46 @@ class TestStaleness:
         else:
             job_id = shop.through_to_printing()
             shop.sync(shop.printing(job_id, percent=30))
-        # Polls long before the mark change nothing (the record is not touched, the job is
-        # stale and not yet a day old): jump to a window before it, then poll at `every`.
         window = max(600, 2 * every)
         shop.clock.advance(dl.OUTCOME_UNKNOWN_AFTER_SECONDS - window)
-        assert shop.client.get(f'/printer/jobs/{job_id}').get_json()['state'] == 'running'
+        shop.relay.tick()
+        assert shop.report(job_id)['state'] == 'running'
         seen = []
         for _ in range(int((window + 3 * relay_module.SWEEP_EVERY_SECONDS) // every) + 2):
-            shop.clock.advance(every)
-            resp = shop.client.get(f'/printer/jobs/{job_id}')
-            assert resp.status_code == 200, (shop.clock.now, resp.get_json())
-            seen.append(resp.get_json()['state'])
+            left = every                               # the relay's round every 5 s
+            while left > 0:
+                step = min(left, SETTINGS.tick_s)
+                shop.clock.advance(step)
+                shop.relay.tick()
+                left -= step
+            seen.append(shop.report(job_id)['state'])
             if seen[-1] != 'running':
                 break
         report = shop.report(job_id)
         assert (report['state'], report['error']['code']) == ('failed',
                                                               'delivery.outcome_unknown')
         # The stated time, a day, not whatever the constant says.
-        shop.clock.advance(A_DAY - relay_module.SWEEP_EVERY_SECONDS)
-        shop.relay.sweep()
-        assert shop.report(job_id) == report                  # kept for a day ...
-        shop.clock.advance(2 * relay_module.SWEEP_EVERY_SECONDS)
-        shop.relay.sweep()
-        assert shop.client.get(f'/printer/jobs/{job_id}').status_code == 404   # ... then gone
+        shop.clock.advance(A_DAY - 60)
+        shop.relay.tick()
+        assert without_keeping(shop.report(job_id)) == without_keeping(report)  # a day ...
+        shop.clock.advance(120)
+        shop.relay.tick()
+        with pytest.raises(UnknownDelivery):                                   # ... then gone
+            shop.relay.delivery(ALEX, job_id)
 
     def test_every_final_state_is_kept_a_day_for_a_slow_poller(self, shop):
         """Round 3, defect 5, for every other final state."""
         done = shop.through_to_printing()
         shop.sync(dict(shop.printing(done, percent=100), state='finished'))
         cancelled = shop.send()
-        assert shop.cancel(cancelled).status_code == 200
+        assert shop.cancel(cancelled).status == 200
         failed = shop.send()
         shop.clock.advance(relay_module.JOB_PENDING_TIMEOUT_SECONDS + 1)
-        shop.relay.note_code(CODE)
+        shop.relay.tick()
         expected = {done: 'done', cancelled: 'cancelled', failed: 'failed'}
         assert {job: shop.report(job)['state'] for job in expected} == expected
-        shop.clock.advance(A_DAY - relay_module.JOB_PENDING_TIMEOUT_SECONDS
-                           - 2 * relay_module.SWEEP_EVERY_SECONDS)
-        shop.relay.sweep()
+        shop.clock.advance(A_DAY - relay_module.JOB_PENDING_TIMEOUT_SECONDS - 120)
+        shop.relay.tick()
         assert {job: shop.report(job)['state'] for job in expected} == expected
 
     def test_a_followed_print_under_an_unrecognised_state_is_stale_and_can_be_given_up(
@@ -457,9 +356,9 @@ class TestStaleness:
                                                                        True)
         assert report['percent'] == 30                        # the last figures, kept
         assert report['unrecognised'] == "gcode_state 'SLICING'"
-        resp = shop.client.post(f'/printer/jobs/{job_id}/stop-following')
-        assert resp.status_code == 200
-        assert resp.get_json()['progress']['error']['code'] == 'delivery.outcome_unknown'
+        answer = shop.stop(job_id)
+        assert answer.status == 200
+        assert answer.body['progress']['error']['code'] == 'delivery.outcome_unknown'
 
     def test_a_followed_print_whose_printer_goes_idle_with_an_odd_stage_vanishes(self, shop):
         """Round 3, defect 1: IDLE with stage -1 and our file still named is no print, so
@@ -482,19 +381,17 @@ class TestStaleness:
         shop.sync(shop.printing(job_id, percent=31))           # word again
         shop.report(job_id)
         shop.clock.advance(dl.OUTCOME_UNKNOWN_AFTER_SECONDS - 60)
-        shop.relay.note_code(CODE)
         report = shop.report(job_id)
         assert (report['state'], report['stale']) == ('running', True)
 
     def test_a_day_of_staleness_ends_the_job_even_when_nobody_asks(self, shop):
-        """The sweep applies the day to a job nobody reads: the next request of any kind
-        (here another group's status poll, which sweeps) ends it before its record goes,
-        and a late caller still gets the report for an hour."""
+        """The relay's round applies the day to a job nobody reads, before its printer's
+        record goes, and a late caller still gets the report."""
         job_id = shop.through_to_printing()
         shop.sync(shop.printing(job_id, percent=30))
         shop.clock.advance(dl.OUTCOME_UNKNOWN_AFTER_SECONDS + 3600)
-        shop.relay.sweep()
-        assert shop.relay.counts()['records'] == 0          # the record went too
+        shop.relay.tick()
+        assert shop.engine.counts()['records'] == 0          # the record went too
         report = shop.report(job_id)
         assert (report['state'], report['error']['code']) == ('failed',
                                                               'delivery.outcome_unknown')
@@ -628,7 +525,7 @@ class TestPrintOutcomes:
         done = shop.report(job_id)
         shop.sync(shop.printing(job_id, state='error', error='PRINT_ERROR_07008011'))
         shop.clock.advance(6 * 3600)
-        assert shop.report(job_id) == done
+        assert without_keeping(shop.report(job_id)) == without_keeping(done)
 
     def test_a_printer_idle_but_still_naming_the_file_ends_the_job_as_vanished(self, shop):
         """The printer went back to idle without a finish or an error: after the grace,
@@ -647,8 +544,8 @@ class TestPrintOutcomes:
         assert "'idle'" in report['error']['detail']
 
     def test_a_huge_detail_from_the_daemon_is_cut_everywhere_it_travels(self, shop):
-        """Nothing proportional to a sliced file's size reaches a report, a status answer
-        or a log line, whatever the daemon sends."""
+        """Nothing proportional to a sliced file's size reaches a report, the printer
+        object or a log line, whatever the daemon sends."""
         job_id = shop.send()
         shop.sync(IDLE)
         huge = 'x' * 15_000              # three of them stay under the body limit
@@ -658,12 +555,9 @@ class TestPrintOutcomes:
         report = shop.report(job_id)
         assert len(report['error']['detail']) <= 2000
         assert report['error']['detail'].endswith('more characters cut]')
-        status = shop.client.get('/printer/status').get_json()
-        assert len(json.dumps(status)) < 10_000
+        assert len(json.dumps(shop.printer())) < 10_000
         assert len(json.dumps(report)) < 10_000
-        assert max(len(line) for line in shop.caller.logged) < 10_000
-        assert max(len(json.dumps(fields, default=str))
-                   for _kind, fields in shop.caller.events) < 10_000
+        assert max(len(line) for line in shop.lines()) < 10_000
 
     def test_a_daemon_failure_code_becomes_the_error_report(self, shop):
         job_id = shop.send()
@@ -674,8 +568,8 @@ class TestPrintOutcomes:
         assert report['state'] == 'failed'
         assert report['error']['code'] == 'delivery.upload_failed'
         assert report['error']['detail'] == '426 Failure reading'
-        last = shop.client.get('/printer/status').get_json()['last_result']
-        assert last['error_report'] == report['error']
+        last = shop.printer()['last_print']
+        assert (last['ended'], last['error']) == ('failed', report['error'])
 
 
 # --- the start gate and cancellation -------------------------------------------------------
@@ -701,8 +595,8 @@ class TestStartGateAndCancel:
         job_id = shop.send()
         shop.sync(IDLE)
         for _ in range(2):
-            resp = shop.client.post(f'/printer/daemon/jobs/{job_id}/start', json=body,
-                                    headers=shop.headers, **HTTPS)
+            resp = shop.bench.client.post(f'/printer/daemon/jobs/{job_id}/start', json=body,
+                                          headers=shop.bench.headers())
             assert resp.status_code == 400
             report = resp.get_json()['error_report']
             assert report['code'] == 'delivery.start_without_instance'
@@ -719,9 +613,9 @@ class TestStartGateAndCancel:
         job_id = shop.send()
         shop.sync(IDLE)
         assert shop.start(job_id).get_json()['outcome'] == 'start'
-        del shop.relay._records[CODE]                       # the record went, by any route
+        del shop.engine._records[DAEMON]                     # the record went, by any route
         shop.clock.advance(relay_module.SWEEP_EVERY_SECONDS + 1)
-        shop.relay.sweep()
+        shop.relay.tick()
         report = shop.report(job_id)
         assert (report['state'], report['error']['code']) == ('failed',
                                                               'delivery.outcome_unknown')
@@ -731,7 +625,7 @@ class TestStartGateAndCancel:
             self, shop):
         job_id = shop.send()
         shop.sync(IDLE)
-        assert shop.relay.grant_start(CODE, job_id, '') == 'no_instance'
+        assert shop.engine.grant_start(DAEMON, job_id, '') == 'no_instance'
         shop.clock.advance(relay_module.JOB_HANDED_OUT_TIMEOUT_SECONDS + 1)
         report = shop.report(job_id)
         assert report['error']['code'] == 'delivery.job_not_confirmed'
@@ -739,21 +633,19 @@ class TestStartGateAndCancel:
 
     def test_a_queued_job_is_cancelled_at_once_and_never_handed_out(self, shop):
         job_id = shop.send()
-        resp = shop.cancel(job_id)
-        assert resp.status_code == 200
-        assert resp.get_json()['outcome'] == 'cancelled'
-        assert resp.get_json()['progress']['state'] == 'cancelled'
+        answer = shop.cancel(job_id)
+        assert answer.status == 200
+        assert answer.body['progress']['state'] == 'cancelled'
         assert shop.sync(IDLE) is None
-        assert len(relay_of(shop.app).files) == 0
-        assert shop.client.get('/printer/status').get_json()['last_result']['cancelled']
+        assert shop.printer()['last_print']['ended'] == 'cancelled'
 
     def test_a_handed_out_job_is_cancelled_on_the_daemons_next_sync(self, shop):
         job_id = shop.send()
         shop.sync(IDLE, None)
         shop.sync(IDLE, {'id': job_id, 'stage': 'uploading', 'bytes_sent': 1,
                          'bytes_total': 9})
-        resp = shop.cancel(job_id)
-        assert resp.status_code == 202 and resp.get_json()['outcome'] == 'cancelling'
+        answer = shop.cancel(job_id)
+        assert answer.status == 202                         # cancelling
         report = shop.report(job_id)
         assert report['state'] == 'running' and report['cancel_requested'] is True
         assert shop.sync(IDLE)['cancel'] is True
@@ -768,19 +660,18 @@ class TestStartGateAndCancel:
         job_id = shop.send()
         shop.sync(IDLE)
         shop.start(job_id)
-        resp = shop.cancel(job_id)
-        assert resp.status_code == 409
-        report = resp.get_json()['error_report']
+        answer = shop.cancel(job_id)
+        assert answer.status == 409
+        report = answer.body
         assert report['code'] == 'delivery.start_being_sent'
         assert 'started' not in report['message']
         assert 'printer' in report['remedy']
         shop.sync(IDLE, {'id': job_id, 'stage': 'starting', 'start_sent': True})
-        report = shop.cancel(job_id).get_json()['error_report']
+        report = shop.cancel(job_id).body
         assert report['code'] == 'delivery.cancel_too_late'
         assert 'start command' in report['message'] and 'sent' in report['message']
         shop.ack(job_id, True)
-        assert shop.cancel(job_id).get_json()['error_report']['code'] == \
-            'delivery.cancel_too_late'
+        assert shop.cancel(job_id).body['code'] == 'delivery.cancel_too_late'
 
     def test_a_daemon_that_cannot_know_whether_the_command_went_is_never_taken_to_say_so(
             self, shop):
@@ -794,7 +685,7 @@ class TestStartGateAndCancel:
         shop.sync(IDLE, {'id': job_id, 'stage': 'start_not_shown', 'waited_s': 90,
                          'start_sent': False})
         shop.sync(IDLE, {'id': job_id, 'stage': 'start_not_shown', 'waited_s': 91})
-        report = shop.cancel(job_id).get_json()['error_report']
+        report = shop.cancel(job_id).body
         assert report['code'] == 'delivery.start_being_sent'
         assert 'may already have sent' in report['message']
         assert 'if this print starts' in report['remedy']
@@ -819,8 +710,7 @@ class TestStartGateAndCancel:
         job = shop.sync(IDLE)
         assert job['id'] == second and not job['start_granted']
         assert 'start_granted_age_s' not in job
-        assert job['previous_start'] == {'id': first, 'filename': 'sample_part.gcode.3mf',
-                                         'age_s': 42}
+        assert job['previous_start'] == {'id': first, 'filename': JOB_FILE, 'age_s': 42}
 
     def test_an_end_reported_with_our_name_before_the_print_shows_is_left_to_the_daemon(
             self, shop):
@@ -846,18 +736,17 @@ class TestStartGateAndCancel:
         assert (report['stage'], report['waited_s']) == ('start_not_shown', 75)
         assert report['stage_label'] == \
             'The printer has the file and has not shown the print yet'
-        resp = shop.client.post(f'/printer/jobs/{job_id}/stop-following')
-        assert resp.status_code == 409
-        report = resp.get_json()['error_report']
-        assert report['code'] == 'delivery.start_not_shown_yet'
-        assert 'running' not in report['message']
+        answer = shop.stop(job_id)
+        assert answer.status == 409
+        assert answer.body['code'] == 'delivery.start_not_shown_yet'
+        assert 'running' not in answer.body['message']
 
     def test_cancel_of_a_finished_job_says_so(self, shop):
         job_id = shop.through_to_printing()
         shop.sync(dict(shop.printing(job_id), state='finished'))
-        resp = shop.cancel(job_id)
-        assert resp.status_code == 409
-        assert resp.get_json()['error_report']['code'] == 'delivery.already_finished'
+        answer = shop.cancel(job_id)
+        assert answer.status == 409
+        assert answer.body['code'] == 'delivery.already_finished'
 
     def test_a_cancel_the_daemon_never_answers_ends_cancelled_at_the_deadline(self, shop):
         """The daemon is unreachable: it can never pass the gate, so the file was never
@@ -916,28 +805,30 @@ class TestStartGateAndCancel:
         job_id = shop.through_to_printing()
         shop.clock.advance(relay_module.RECORD_TTL_SECONDS + relay_module.SWEEP_EVERY_SECONDS
                            + 1)
-        shop.relay.sweep()
+        shop.relay.tick()
         report = shop.report(job_id)
         assert report['error']['code'] == 'delivery.outcome_unknown'
 
-    def test_a_job_whose_printer_record_went_ends_and_keeps_its_final_report(self, shop):
-        """Round 3, defect 5: nobody read anything for a day, so the job slot's deadlines
-        never ran; the record goes, and the delivery job ends with a report a slow poller
-        can still read, instead of vanishing."""
-        cases = (('handed out', lambda: shop.sync(IDLE), 'delivery.job_not_confirmed'),
-                 ('never collected', lambda: None, 'delivery.job_not_picked_up'))
-        for _name, step, code in cases:
-            job_id = shop.send()
-            step()
-            shop.clock.advance(relay_module.RECORD_TTL_SECONDS
-                               + relay_module.SWEEP_EVERY_SECONDS + 1)
-            shop.relay.sweep()
-            shop.clock.advance(A_DAY - 60)
-            report = shop.report(job_id)
-            assert (report['state'], report['error']['code']) == ('failed', code)
-            assert report['error']['retryable'] is True
-            shop.relay.note_code(CODE)
+    @pytest.mark.parametrize('step, code', [
+        ('handed out', 'delivery.job_not_confirmed'),
+        ('never collected', 'delivery.job_not_picked_up')])
+    def test_a_job_whose_printer_record_went_ends_and_keeps_its_final_report(self, step,
+                                                                            code):
+        """Round 3, defect 5: nothing read the job slot for a day, so its deadlines never
+        ran; the record goes at the relay's round, and the delivery job ends with a report
+        a slow poller can still read, instead of vanishing."""
+        shop = Shop()
+        job_id = shop.send()
+        if step == 'handed out':
             shop.sync(IDLE)
+        # One round after the whole day: the record goes before its slot's deadlines run.
+        shop.clock.advance(relay_module.RECORD_TTL_SECONDS
+                           + relay_module.SWEEP_EVERY_SECONDS + 1)
+        shop.relay.tick()
+        shop.clock.advance(A_DAY - 60 - relay_module.SWEEP_EVERY_SECONDS)
+        report = shop.report(job_id)
+        assert (report['state'], report['error']['code']) == ('failed', code)
+        assert report['error']['retryable'] is True
 
     def test_a_job_never_picked_up_fails_at_the_deadline(self, shop):
         job_id = shop.send()
@@ -945,165 +836,92 @@ class TestStartGateAndCancel:
         assert shop.report(job_id)['error']['code'] == 'delivery.job_not_picked_up'
 
 
-# --- restarts, sweeps and the spool ---------------------------------------------------------
+# --- after a restart --------------------------------------------------------------------------
 
-class TestRestartsAndCleanup:
-    def test_after_a_relay_restart_the_caller_gets_an_error_report_not_silence(self, shop,
-                                                                             tmp_path):
+class TestAfterARestart:
+    def taken_up(self, shop, job_id):
+        """The front server restarted: a new Relay on the same store takes the delivery
+        job up from its record."""
+        shop.relay.stop()
+        shop.bench = shop.bench.restarted(SETTINGS)
+        shop.relay = shop.bench.relay
+        shop.engine = shop.relay.engine
+        assert shop.report(job_id)['state'] == 'running'
+
+    def said_sent(self, shop):
         job_id = shop.send()
         shop.sync(IDLE)
-        restarted = make_app(shop.caller, shop.clock, spool_dir=str(tmp_path / 'spool'))
-        client = restarted.test_client()
-        resp = client.get(f'/printer/jobs/{job_id}')
-        assert resp.status_code == 404
-        assert resp.get_json()['error_report']['code'] == 'delivery.job_unknown'
-        # The daemon learns too: the gate and the ack both say the job is unknown.
-        assert client.post(f'/printer/daemon/jobs/{job_id}/start', json={},
-                           headers=shop.headers, **HTTPS).status_code == 404
-        assert client.post(f'/printer/daemon/jobs/{job_id}/ack', json={'ok': True},
-                           headers=shop.headers, **HTTPS).status_code == 404
+        assert shop.start(job_id).get_json()['outcome'] == 'start'
+        shop.sync(IDLE, {'id': job_id, 'stage': 'start_not_shown', 'start_sent': True,
+                         'waited_s': 5})
+        return job_id
 
-    def test_a_restarted_relay_sweeps_the_orphans_of_the_last_process(self, tmp_path):
-        spool = tmp_path / 'spool'
-        spool.mkdir()
-        orphans = ['j8f3a2c1-abc_123.gcode.3mf', 'j0000001-x.gcode.3mf']
-        keep = ['notes.txt', 'jzzzz-x.gcode.3mf', 'caller-file.gcode.3mf']
-        for name in orphans + keep:
-            (spool / name).write_bytes(b'x')
-        caller = Caller()
-        make_app(caller, FakeClock(), spool_dir=str(spool))
-        assert sorted(os.listdir(spool)) == sorted(keep)
-        assert 'printer-delivery event=spool_swept removed=2' in caller.logged
+    def test_a_print_said_sent_and_not_yet_shown_is_given_the_printers_five_minutes(
+            self, shop):
+        """The relay restarts just after the daemon said the start command went, before
+        the printer showed the print: taken up as `printing`, the job does not vanish while
+        the printer, slow to show it, reports idle for longer than the usual two minutes;
+        it follows the print once shown, and ends done."""
+        job_id = self.said_sent(shop)
+        self.taken_up(shop, job_id)
+        for _ in range(int(dl.PRINT_VANISH_SECONDS // 5) * 2):      # four minutes idle
+            shop.clock.advance(5)
+            shop.sync(IDLE)
+        assert shop.report(job_id)['state'] == 'running'
+        shop.sync(shop.printing(job_id, percent=1))
+        shop.sync(dict(shop.printing(job_id, percent=100), state='finished'))
+        assert shop.report(job_id)['state'] == 'done'
 
-    def test_a_stream_copy_held_by_this_process_is_never_swept(self, tmp_path):
-        shop = Shop(tmp_path)
-        shop.caller.files['tok'] = CallerFile(filename=JOB_FILE, stream=io.BytesIO(b'abc'))
-        assert shop.client.post('/printer/jobs', json={'token': 'tok'}).status_code == 202
-        files = relay_of(shop.app).files
-        assert files.sweep() == []
-        assert len(os.listdir(tmp_path / 'spool')) == 1
-
-    def test_expired_records_nobody_reads_again_are_swept(self, shop):
-        shop.relay.note_code('ABCD2345')
-        assert shop.relay.counts()['records'] == 2
-        shop.clock.advance(relay_module.RECORD_TTL_SECONDS + 1)
-        shop.relay.note_code(CODE)                  # only our own record is read again
-        shop.client.get('/printer/status')
-        assert shop.relay.counts()['records'] == 1
-
-    def test_final_delivery_jobs_are_dropped_after_their_keeping_time(self, shop):
-        job_id = shop.send()
-        shop.cancel(job_id)
-        shop.clock.advance(dl.FINAL_TTL_SECONDS + relay_module.SWEEP_EVERY_SECONDS + 1)
-        shop.client.get('/printer/status')
-        assert shop.relay.counts()['deliveries'] == 0
-        assert shop.client.get(f'/printer/jobs/{job_id}').status_code == 404
-
-    def test_the_sweep_runs_at_most_once_a_minute(self, shop):
-        assert shop.relay.sweep() == 0
+    def test_a_print_said_sent_that_never_shows_vanishes_after_the_five_minutes(self, shop):
+        job_id = self.said_sent(shop)
+        self.taken_up(shop, job_id)
+        shop.sync(IDLE)
+        shop.clock.advance(dl.RESTORED_VANISH_SECONDS - 1)
+        shop.sync(IDLE)
+        assert shop.report(job_id)['state'] == 'running'
         shop.clock.advance(1)
-        shop.relay.note_code('ABCD2345')
-        shop.clock.advance(relay_module.RECORD_TTL_SECONDS)
-        assert shop.relay.sweep() == 1
+        shop.sync(IDLE)
+        assert shop.report(job_id)['error']['code'] == 'delivery.print_vanished'
+
+    def test_once_seen_after_the_restart_the_usual_two_minutes_apply(self, shop):
+        job_id = self.said_sent(shop)
+        self.taken_up(shop, job_id)
+        shop.sync(shop.printing(job_id, percent=1))
+        shop.sync(IDLE)
+        shop.clock.advance(dl.PRINT_VANISH_SECONDS)
+        shop.sync(IDLE)
+        assert shop.report(job_id)['error']['code'] == 'delivery.print_vanished'
 
 
-# --- supportable from the server --------------------------------------------------------------
+# --- the delivery job's lines in the log ------------------------------------------------------
 
 class TestLogLines:
-    def test_every_transition_and_every_exchange_writes_one_structured_line(self, shop):
+    def test_every_change_of_state_or_stage_writes_one_line(self, shop):
         job_id = shop.through_to_printing()
         shop.sync(dict(shop.printing(job_id), state='finished'))
-        logged = shop.caller.logged
-        tag = relay_module.printer_tag(CODE)
-        transitions = [line for line in logged if 'event=transition' in line]
-        assert [line.split(' state=')[1].split(' code=')[0] for line in transitions] == [
-            'queued stage=waiting_for_daemon', 'running stage=waiting_for_daemon',
-            'running stage=downloading', 'running stage=uploading', 'running stage=starting',
-            'running stage=printing', 'done stage=printing']
-        assert all(f'job={job_id}' in line and f'printer={tag}' in line
-                   for line in transitions)
-        for name in ('send', 'sync', 'start', 'ack'):
-            assert any(line.startswith(f'printer-delivery request={name} ') for line in logged)
+        steps = [(f['state'], f['stage']) for f in shop.bench.log.events('delivery_stage')
+                 if f['delivery'] == job_id]
+        assert steps == [
+            ('queued', 'waiting_for_daemon'), ('running', 'waiting_for_daemon'),
+            ('running', 'downloading'), ('running', 'uploading'), ('running', 'starting'),
+            ('running', 'printing'), ('done', 'printing')]
+        assert all(f['daemon'] == DAEMON for f in shop.bench.log.events('delivery_stage'))
 
-    def test_a_status_poll_is_logged_so_support_can_see_it_was_asked(self, shop):
-        shop.client.get('/printer/status')
-        assert any(line.startswith('printer-delivery request=status ')
-                   and 'status=200' in line for line in shop.caller.logged)
-
-    def test_no_log_line_holds_a_pairing_code_token_or_download_token(self, shop):
+    def test_no_line_holds_a_pairing_code_a_token_or_a_download_path(self, shop):
         job_id = shop.through_to_printing()
-        download_path = None
-        for line in shop.caller.logged:
-            assert CODE not in line and '7K3M-Q9XW' not in line
-            assert shop.headers['Authorization'].split()[1] not in line
+        token = shop.bench.token
+        for line in shop.lines():
+            assert 'B6MQDN77' not in line and 'B6MQ-DN77' not in line
+            assert token not in line
             assert '/printer/download/' not in line
         assert job_id
 
-    def test_a_failure_transition_names_its_code(self, shop):
+    def test_a_failure_names_its_code(self, shop):
         job_id = shop.send()
         shop.sync(IDLE)
         shop.ack(job_id, False, code='delivery.download_failed', error='reset')
-        assert any('state=failed' in line and 'code=delivery.download_failed' in line
-                   for line in shop.caller.logged)
-
-
-# --- caller functions that answer with the wrong type ------------------------------------------
-
-class TestWrongTypes:
-    @pytest.mark.parametrize('answer', ['7K3MQ9XW', {'pairing_code': CODE}, 6238, ['x']])
-    def test_an_identify_that_returns_the_wrong_type_is_an_error_report(self, shop, answer):
-        shop.caller.group = answer
-        status = shop.client.get('/printer/status')
-        assert status.status_code == 200 and status.get_json()['paired'] is False
-        send = shop.client.post('/printer/jobs', json={'token': 'tok'})
-        assert send.status_code == 401
-        report = send.get_json()['error_report']
-        assert report['code'] == 'delivery.identity_unreadable'
-        assert 'not a Group' in report['detail']
-
-    @pytest.mark.parametrize('answer, named', [
-        ('/tmp/x.gcode.3mf', 'returned str'), ({'filename': 'x'}, 'returned dict'),
-        (7, 'returned int'),
-        (CallerFile(filename='x.gcode.3mf', stream=io.BytesIO(b'x'), sliced_at='today'),
-         'sliced_at is str'),
-        (CallerFile(filename='', stream=io.BytesIO(b'x')), 'no filename'),
-        (CallerFile(filename='x.gcode.3mf', stream=io.BytesIO(b'x'), sliced_at=True),
-         'sliced_at is bool'),
-        (CallerFile(filename='x.gcode.3mf', path=42), 'path is int'),
-    ])
-    def test_a_find_sliced_file_that_returns_the_wrong_type_is_an_error_report(
-            self, shop, answer, named):
-        shop.caller.files['tok'] = answer
-        resp = shop.client.post('/printer/jobs', json={'token': 'tok'})
-        assert resp.status_code == 500
-        assert resp.mimetype == 'application/json'
-        report = resp.get_json()['error_report']
-        assert report['code'] == 'delivery.sliced_file_unreadable'
-        assert named in report['detail']
-        assert len(relay_of(shop.app).files) == 0
-
-    def test_a_stream_that_yields_text_is_an_error_report(self, shop):
-        shop.caller.files['tok'] = CallerFile(filename=JOB_FILE, stream=io.StringIO('text'))
-        resp = shop.client.post('/printer/jobs', json={'token': 'tok'})
-        assert resp.status_code == 500
-        assert resp.get_json()['error_report']['code'] == 'delivery.sliced_file_unreadable'
-        assert os.listdir(shop.tmp_path / 'spool') == []
-
-    def test_anything_that_escapes_a_route_is_an_error_report_not_a_bare_500(self, shop,
-                                                                           monkeypatch):
-        def broken(code):
-            raise RuntimeError('relay state broke /printer/download/s3cret')
-
-        monkeypatch.setattr(shop.relay, 'status_for', broken)
-        resp = shop.client.get('/printer/status')
-        assert resp.status_code == 500 and resp.mimetype == 'application/json'
-        report = resp.get_json()['error_report']
-        assert report['code'] == 'delivery.relay_failed'
-        assert 's3cret' not in json.dumps(resp.get_json())
-        assert any('event=unexpected' in line for line in shop.caller.logged)
-
-    def test_an_unknown_route_is_still_a_plain_404(self, shop):
-        assert shop.client.get('/printer/nothing-here').status_code == 404
+        assert any(f['state'] == 'failed' and f.get('code') == 'delivery.download_failed'
+                   for f in shop.bench.log.events('delivery_stage'))
 
 
 # --- the printer waiting for a person (defect 1, round 2) -----------------------------------
@@ -1174,19 +992,16 @@ class TestWaitingForAPerson:
     def test_a_wait_counts_as_the_printer_reporting_for_stop_following(self, shop):
         job_id = shop.through_to_printing()
         shop.sync(waiting(shop, job_id))
-        resp = shop.client.post(f'/printer/jobs/{job_id}/stop-following')
-        assert resp.status_code == 409
-        assert resp.get_json()['error_report']['code'] == 'delivery.still_reporting'
+        answer = shop.stop(job_id)
+        assert answer.status == 409
+        assert answer.body['code'] == 'delivery.still_reporting'
 
 
 # --- stop following (defect 3, round 2) -------------------------------------------------------
 
 class TestStopFollowing:
-    def stop(self, shop, job_id):
-        return shop.client.post(f'/printer/jobs/{job_id}/stop-following')
-
     def test_a_stale_job_past_the_gate_can_be_given_up_and_the_queue_is_freed(self, shop):
-        """The printer was switched off mid-print: the caller stops following, the job
+        """The printer was switched off mid-print: the user stops following, the job
         ends saying the outcome is unknown, the slot is free, and the next send is guarded
         only by the printer's own report."""
         job_id = shop.send()
@@ -1196,87 +1011,72 @@ class TestStopFollowing:
         shop.sync(dict(IDLE, state='unreachable', report_age_s=0))
         shop.clock.advance(30)
         shop.sync(dict(IDLE, state='unreachable', report_age_s=30))
-        resp = self.stop(shop, job_id)
-        assert resp.status_code == 200, resp.get_json()
-        body = resp.get_json()
-        assert body['outcome'] == 'stopped'
-        progress = body['progress']
+        answer = shop.stop(job_id)
+        assert answer.status == 200, answer.body
+        progress = answer.body['progress']
         assert (progress['state'], progress['error']['code']) == ('failed',
                                                                   'delivery.outcome_unknown')
         assert 'the caller stopped following it' in progress['error']['detail']
-        status = shop.client.get('/printer/status').get_json()
-        assert status['job'] is None                  # the job slot is free
-        assert status['last_result']['error_report']['code'] == 'delivery.outcome_unknown'
+        printer = shop.printer()
+        assert printer['current'] is None             # the job slot is free
+        assert printer['last_print']['ended'] == 'stopped_following'
         assert shop.start(job_id).status_code == 404  # the gate stays shut
         assert shop.ack(job_id, True).status_code == 404      # a late ack is final
         # A send while the printer cannot be heard is refused by the printer's report ...
-        shop.caller.offer(shop.tmp_path, content=b'next')
-        refused = shop.client.post('/printer/jobs', json={'token': 'tok'})
-        assert refused.status_code == 409
-        assert refused.get_json()['error_report']['code'] == 'delivery.printer_unreachable'
+        refused = shop.send_answer()
+        assert refused.status == 409
+        assert refused.body['code'] == 'delivery.printer_unreachable'
         # ... and goes ahead once the printer reports idle again.
         shop.sync(IDLE)
-        assert shop.client.post('/printer/jobs', json={'token': 'tok'}).status_code == 202
+        assert shop.send_answer().status == 202
 
     def test_a_job_whose_daemon_went_silent_can_be_given_up(self, shop):
         job_id = shop.through_to_printing()
         shop.sync(shop.printing(job_id, percent=20))
         shop.clock.advance(dl.STALE_AFTER_SECONDS + 1)
-        assert self.stop(shop, job_id).get_json()['outcome'] == 'stopped'
+        assert shop.stop(job_id).status == 200
 
     def test_a_starting_job_that_went_stale_can_be_given_up(self, shop):
         job_id = shop.send()
         shop.sync(IDLE)
         shop.start(job_id)
         shop.clock.advance(dl.STALE_AFTER_SECONDS + 1)
-        assert self.stop(shop, job_id).get_json()['outcome'] == 'stopped'
-        assert shop.client.get('/printer/status').get_json()['job'] is None
+        assert shop.stop(job_id).status == 200
+        assert shop.printer()['current'] is None
 
     def test_a_fresh_print_is_refused_because_it_is_running(self, shop):
         job_id = shop.through_to_printing()
         shop.sync(shop.printing(job_id, percent=20))
-        resp = self.stop(shop, job_id)
-        assert resp.status_code == 409
-        report = resp.get_json()['error_report']
-        assert report['code'] == 'delivery.still_reporting'
-        assert report['message'] == ('The printer is still reporting this print, so it is '
-                                     'running and can only be stopped at the printer.')
+        answer = shop.stop(job_id)
+        assert answer.status == 409
+        assert answer.body['code'] == 'delivery.still_reporting'
+        assert answer.body['message'] == ('The printer is still reporting this print, so it '
+                                          'is running and can only be stopped at the '
+                                          'printer.')
         assert shop.report(job_id)['state'] == 'running'
 
     def test_before_the_gate_it_says_to_cancel_instead(self, shop):
         job_id = shop.send()
         shop.sync(IDLE)
         shop.clock.advance(dl.STALE_AFTER_SECONDS + 1)
-        resp = self.stop(shop, job_id)
-        assert resp.status_code == 409
-        report = resp.get_json()['error_report']
-        assert (report['code'], report['action']) == ('delivery.not_started', 'cancel')
+        answer = shop.stop(job_id)
+        assert answer.status == 409
+        assert (answer.body['code'], answer.body['action']) == ('delivery.not_started',
+                                                                'cancel')
 
     def test_a_finished_or_unknown_job(self, shop):
         job_id = shop.through_to_printing()
         shop.sync(dict(shop.printing(job_id, percent=100), state='finished'))
-        resp = self.stop(shop, job_id)
-        assert (resp.status_code, resp.get_json()['error_report']['code']) == \
-            (409, 'delivery.already_finished')
-        resp = self.stop(shop, 'jdeadbeef')
-        assert (resp.status_code, resp.get_json()['error_report']['code']) == \
-            (404, 'delivery.job_unknown')
-
-    def test_without_a_session_it_is_refused_before_anything_changes(self, shop):
-        job_id = shop.through_to_printing()
-        shop.clock.advance(dl.STALE_AFTER_SECONDS + 1)
-        shop.caller.group = None
-        resp = self.stop(shop, job_id)
-        assert resp.status_code == 401
-        assert resp.get_json()['need_verification'] is True
-        assert shop.relay.delivery_report(CODE, job_id)['state'] == 'running'
+        answer = shop.stop(job_id)
+        assert (answer.status, answer.body['code']) == (409, 'delivery.already_finished')
+        with pytest.raises(UnknownDelivery):
+            shop.stop('jdeadbeef')
 
     def test_it_is_logged(self, shop):
         job_id = shop.through_to_printing()
         shop.clock.advance(dl.STALE_AFTER_SECONDS + 1)
-        self.stop(shop, job_id)
-        assert any('request=stop_following' in line and 'status=stopped' in line
-                   for line in shop.caller.logged)
+        shop.stop(job_id)
+        assert [f['status'] for f in shop.bench.log.events('stop_following')] == [200]
 
 
 # --- the job slot is freed by any end (defect 2, round 2) -----------------------------------
@@ -1292,12 +1092,12 @@ class TestTheSlotIsFreedByAnyEnd:
         shop.sync(shop.printing(job_id, percent=50))
         shop.sync(dict(shop.printing(job_id, percent=100), state='finished'))
         assert shop.report(job_id)['state'] == 'done'
-        status = shop.client.get('/printer/status').get_json()
-        assert status['job'] is None
-        assert status['last_result']['ok'] is True
+        printer = shop.printer()
+        assert printer['current'] is None
+        assert printer['last_print']['ended'] == 'done'
         assert shop.ack(job_id, True).status_code == 404      # final for the daemon
         shop.sync(IDLE)
-        assert shop.client.post('/printer/jobs', json={'token': 'tok'}).status_code == 202
+        assert shop.send_answer().status == 202
 
     def test_a_print_that_fails_before_the_ack_frees_the_slot_with_its_report(self, shop):
         job_id = shop.send()
@@ -1305,9 +1105,9 @@ class TestTheSlotIsFreedByAnyEnd:
         shop.start(job_id)
         shop.sync(shop.printing(job_id))
         shop.sync(shop.printing(job_id, state='error', error='PRINT_ERROR_07008011'))
-        last = shop.client.get('/printer/status').get_json()['last_result']
-        assert last['ok'] is False
-        assert last['error_report']['code'] == 'delivery.print_failed'
+        last = shop.printer()['last_print']
+        assert last['ended'] == 'failed'
+        assert last['error']['code'] == 'delivery.print_failed'
 
     @pytest.mark.parametrize('state', ['finished', 'error'])
     def test_an_end_naming_the_file_before_it_was_seen_going_is_not_taken(self, shop,
@@ -1332,43 +1132,37 @@ class TestSizeLimits:
     BIG = 'x' * 30_000
 
     def test_a_body_over_the_limit_is_refused_before_it_is_read(self, shop):
-        body = {'state': 'idle', 'junk': 'x' * (routes.MAX_REQUEST_BYTES + 1)}
-        resp = shop.client.post('/printer/daemon/sync', json=body, headers=shop.headers,
-                                **HTTPS)
+        body = {'state': 'running', 'junk': 'x' * (MAX_REQUEST_BYTES + 1)}
+        resp = shop.bench.client.post('/printer/daemon/sync', json=body,
+                                      headers=shop.bench.headers())
         assert resp.status_code == 413
         assert resp.get_json()['error_report']['code'] == 'delivery.request_too_large'
-        assert shop.relay.status_for(CODE)['status']['state'] == 'idle'   # the old one
-        assert any('request=too_large' in line for line in shop.caller.logged)
-
-    def test_a_send_over_the_limit_is_refused_too(self, shop):
-        resp = shop.client.post('/printer/jobs',
-                                json={'token': 'x' * (routes.MAX_REQUEST_BYTES + 1)})
-        assert resp.status_code == 413
-        assert resp.get_json()['error_report']['code'] == 'delivery.request_too_large'
+        snapshot, _at = shop.engine.printer_status(DAEMON)
+        assert snapshot['state'] == 'idle'                       # the old one
 
     def test_the_snapshot_is_cut_where_it_is_stored_served_and_logged(self, shop):
         """The reviewer's probe I: one sync with oversized strings, numbers and unknown
-        fields. The status answer and every log line stay small."""
+        fields. What the relay keeps, the printer object and every log line stay small."""
         job_id = shop.send()
         big = self.BIG[:5_000]                      # nine of them stay under the limit
         snapshot = dict(shop.printing(job_id), file=big, job_name=big, stage_label=big,
                         error=big, junk=big, percent=10 ** 400, layer=float('inf'),
                         printer={'model': big, 'name': None, 'serial': 7, 'extra': big})
-        resp = shop.client.post('/printer/daemon/sync', headers=shop.headers, **HTTPS,
-                                data=json.dumps(dict(snapshot, job_progress={
-                                    'id': job_id, 'stage': big, 'junk': big})),
-                                content_type='application/json')
+        resp = shop.bench.client.post(
+            '/printer/daemon/sync', headers=shop.bench.headers(),
+            data=json.dumps(dict(snapshot, job_progress={'id': job_id, 'stage': big,
+                                                         'junk': big})),
+            content_type='application/json')
         assert resp.status_code == 200
-        status = shop.client.get('/printer/status').get_json()
-        assert len(json.dumps(status)) < 3_000
-        kept = status['status']
+        kept, _at = shop.engine.printer_status(DAEMON)
         assert 'junk' not in kept
         assert len(kept['file']) == relay_module.MAX_SNAPSHOT_TEXT
         assert kept['percent'] is None and kept['layer'] is None
         assert kept['printer'] == {'model': 'x' * relay_module.MAX_SNAPSHOT_TEXT,
                                    'name': None, 'serial': None}
+        assert len(json.dumps(shop.printer())) < 3_000
         assert len(json.dumps(shop.report(job_id))) < 3_000
-        assert max(len(line) for line in shop.caller.logged) < 2_000
+        assert max(len(line) for line in shop.lines()) < 2_000
 
     def test_the_start_gate_keeps_a_short_instance_and_logs_a_short_job_id(self, shop):
         job_id = shop.send()
@@ -1376,11 +1170,11 @@ class TestSizeLimits:
         assert shop.start(job_id, instance=self.BIG).get_json()['outcome'] == 'start'
         assert shop.start(job_id, instance=self.BIG[:relay_module.MAX_INSTANCE_CHARS]
                           ).get_json()['outcome'] == 'start'
-        held = shop.relay._records[CODE].job['start_granted_to']
+        held = shop.engine._records[DAEMON].job['start_granted_to']
         assert len(held) == relay_module.MAX_INSTANCE_CHARS
-        shop.client.post(f"/printer/daemon/jobs/j{'f' * 5000}/ack", json={'ok': True},
-                         headers=shop.headers, **HTTPS)
-        assert max(len(line) for line in shop.caller.logged) < 2_000
+        shop.bench.client.post(f"/printer/daemon/jobs/j{'f' * 5000}/ack", json={'ok': True},
+                               headers=shop.bench.headers())
+        assert max(len(line) for line in shop.lines()) < 2_000
 
     def test_an_acknowledgements_code_is_cut(self, shop):
         job_id = shop.send()
@@ -1388,6 +1182,4 @@ class TestSizeLimits:
         shop.ack(job_id, False, code='delivery.' + self.BIG, error='x')
         report = shop.report(job_id)
         assert len(json.dumps(report)) < 3_000
-        assert max(len(line) for line in shop.caller.logged) < 2_000
-        assert max(len(json.dumps(fields, default=str))
-                   for _kind, fields in shop.caller.events) < 2_000
+        assert max(len(line) for line in shop.lines()) < 2_000

@@ -1,17 +1,18 @@
-"""The error-report adapter: one test per failure kind, each producing the failure on purpose
-through the real routes and relay, then checking the report the caller receives.
+"""The error reports: one test per failure kind, each producing the failure on purpose
+through the contract's Relay (its calls and its daemon routes, on the fakes of
+service_fakes) or, for the engine's own refusal texts, through the engine, then checking
+the report a caller receives.
 
 The shape is checked against contracts/error-report.md: the required fields and their types,
 complete sentences, and no download token in any field."""
-import io
 
 import pytest
 
-from penguin_delivery_relay import CallerFile, Group
 from penguin_delivery_relay import errors
-from penguin_delivery_relay import routes
+from penguin_delivery_relay.relay import PrinterRelay
 
-from relay_fakes import CODE, IDLE, running
+from relay_fakes import FakeClock
+from service_fakes import ALEX, IDLE, Bench, running, sliced_file
 
 REQUIRED = {'code': str, 'message': str, 'remedy': str, 'retryable': bool, 'detail': str}
 OPTIONAL = {'where': dict, 'action': str}
@@ -31,122 +32,85 @@ def assert_contract_shape(report):
     assert set(report.get('where', {})) <= {'part', 'instance', 'height_mm', 'stage'}
 
 
-def online(relay, snapshot=IDLE):
-    relay.note_code(CODE)
-    relay.note_daemon(CODE)
-    relay.store_status(CODE, snapshot)
+def online(snapshot=IDLE):
+    """A relay whose group is paired and whose daemon has just synced `snapshot`."""
+    bench = Bench().paired()
+    assert bench.sync(snapshot).status_code == 200
+    return bench
 
 
-def refused_send(client, caller, tmp_path):
-    caller.offer(tmp_path)
-    resp = client.post('/printer/jobs', json={'token': 'tok'})
-    assert resp.status_code in (401, 404, 409, 429), resp.status_code
-    return resp.get_json()['error_report']
+def refused_send(bench):
+    """A send of a slice no other send of the test used, so it is never a repeat."""
+    sliced = sliced_file('6f3c9d20')
+    bench.files.add(sliced)
+    answer = bench.relay.send(ALEX, sliced)
+    assert answer.status == 409, answer
+    return answer.body
 
 
-def last_result_report(client):
-    last = client.get('/printer/status').get_json()['last_result']
-    assert last['ok'] is False
-    return last['error_report']
+def ended_report(bench, job):
+    report = bench.relay.delivery(ALEX, job).body['progress']
+    assert report['state'] == 'failed', report
+    return report['error']
 
 
-def failed_job(relay, reason):
-    """A job handed out and then acknowledged as failed with the daemon's `reason`."""
-    online(relay)
-    relay.claim_job(CODE, job_id='j8f3a2c1', download_path='/printer/download/t',
-                    filename='f', group_number=None)
-    relay.store_status(CODE, IDLE)
-    relay.finish_job(CODE, 'j8f3a2c1', ok=False, reason=reason)
+def failed_by_text(reason):
+    """A delivery job collected, then acknowledged as failed with the text `reason` and no
+    code, as a daemon older than this version does."""
+    bench = online()
+    job = bench.collected()
+    assert bench.ack(job, ok=False, error=reason).status_code == 200
+    return ended_report(bench, job)
 
 
 # --- refused sends ------------------------------------------------------------------------
 
-def test_no_session(client, caller, tmp_path):
-    caller.group = None
-    report = refused_send(client, caller, tmp_path)
-    assert report['code'] == 'delivery.no_session'
-    assert report['retryable'] is False
-    assert_contract_shape(report)
-
-
-def test_identity_unreadable(client, caller, tmp_path):
-    caller.identify_error = RuntimeError('the cookie is from another key')
-    report = refused_send(client, caller, tmp_path)
-    assert report['code'] == 'delivery.identity_unreadable'
-    assert report['message'] == 'PenguinSlicer could not read who sent this print.'
-    assert report['detail'] == ('Could not read who is asking: '
-                                'RuntimeError: the cookie is from another key')
-    assert report['retryable'] is False
-    assert_contract_shape(report)
-
-
-def test_sliced_file_unreadable(client, caller, relay):
-    online(relay)
-    caller.find_error = OSError('the store is offline')
-    resp = client.post('/printer/jobs', json={'token': 'tok'})
-    assert resp.status_code == 500
-    report = resp.get_json()['error_report']
-    assert report['code'] == 'delivery.sliced_file_unreadable'
-    assert report['detail'] == 'Could not read the sliced file: OSError: the store is offline'
-    assert report['retryable'] is True
-    assert_contract_shape(report)
-
-
-def test_not_paired(client, caller, tmp_path):
-    caller.group = Group(pairing_code=None)
-    report = refused_send(client, caller, tmp_path)
+def test_not_paired():
+    bench = Bench()
+    report = refused_send(bench)
     assert report['code'] == 'delivery.not_paired'
-    assert report['detail'] == 'No printer paired'
+    assert report['retryable'] is False
     assert_contract_shape(report)
 
 
-def test_sliced_file_missing(client, relay):
-    online(relay)
-    report = client.post('/printer/jobs', json={'token': 'gone'}).get_json()['error_report']
-    assert report['code'] == 'delivery.sliced_file_missing'
-    assert report['action'] == 'slice_again'
-    assert_contract_shape(report)
-
-
-def test_sliced_file_too_old(client, caller, relay, clock, tmp_path):
-    online(relay)
-    caller.offer(tmp_path, sliced_at=clock.now - routes.SLICE_MAX_AGE_SECONDS - 60)
-    report = client.post('/printer/jobs', json={'token': 'tok'}).get_json()['error_report']
-    assert report['code'] == 'delivery.sliced_file_too_old'
-    assert report['action'] == 'slice_again'
-    assert_contract_shape(report)
-
-
-def test_daemon_never_reported(client, caller, tmp_path):
-    report = refused_send(client, caller, tmp_path)
+def test_daemon_never_reported():
+    bench = Bench()
+    assert bench.offer().status_code == 404
+    assert bench.relay.pair(ALEX, 'B6MQDN77').status == 201      # no token collected yet
+    report = refused_send(bench)
     assert report['code'] == 'delivery.daemon_never_reported'
     assert report['retryable'] is True
     assert_contract_shape(report)
 
 
-def test_no_printer_status(client, caller, relay, tmp_path):
-    relay.note_code(CODE)
-    relay.note_daemon(CODE)
-    report = refused_send(client, caller, tmp_path)
+def test_no_printer_status_from_the_engines_refusal():
+    """A record with no snapshot: the engine's text, read as its code. The Relay itself
+    refuses sooner (`delivery.daemon_never_reported`) whenever the daemon has not synced."""
+    engine = PrinterRelay(clock=FakeClock())
+    engine.note_daemon('7K3MQ9XW')
+    ok, reason, _job = engine.claim_job('7K3MQ9XW', job_id='j8f3a2c1',
+                                        download_path='/printer/download/t', filename='f',
+                                        group_number=None)
+    assert not ok
+    report = errors.error_report(reason)
     assert report['code'] == 'delivery.no_printer_status'
     assert_contract_shape(report)
 
 
-def test_daemon_silent_names_the_minutes(client, caller, relay, clock, tmp_path):
+def test_daemon_silent_names_the_minutes():
     """The relay hears the daemon, not the printer: the message says which went quiet."""
-    online(relay)
-    clock.advance(7 * 60)
-    report = refused_send(client, caller, tmp_path)
+    bench = online()
+    bench.clock.advance(7 * 60)
+    report = refused_send(bench)
     assert report['code'] == 'delivery.daemon_silent'
     assert report['message'] == ('The computer beside the printer was last heard from 7 '
                                  'minutes ago.')
-    assert report['detail'] == 'Printer offline, last seen 7 min ago'
     assert_contract_shape(report)
 
 
-def test_printer_busy(client, caller, relay, tmp_path):
-    online(relay, running('other-jdeadbeef.gcode.3mf'))
-    report = refused_send(client, caller, tmp_path)
+def test_printer_busy():
+    bench = online(running('other-jdeadbeef.gcode.3mf', 42))
+    report = refused_send(bench)
     assert report['code'] == 'delivery.printer_busy'
     assert report['message'] == ('The printer is busy printing other.gcode.3mf, 42 percent '
                                  'done.')
@@ -154,34 +118,33 @@ def test_printer_busy(client, caller, relay, tmp_path):
     assert_contract_shape(report)
 
 
-def test_printer_paused(client, caller, relay, tmp_path):
-    online(relay, dict(IDLE, state='paused', file='other.gcode.3mf'))
-    report = refused_send(client, caller, tmp_path)
+def test_printer_paused():
+    bench = online(dict(IDLE, state='paused', file='other.gcode.3mf'))
+    report = refused_send(bench)
     assert report['code'] == 'delivery.printer_paused'
     assert_contract_shape(report)
 
 
-def test_printer_unreachable(client, caller, relay, tmp_path):
-    online(relay, dict(IDLE, state='unreachable'))
-    report = refused_send(client, caller, tmp_path)
+def test_printer_unreachable():
+    bench = online(dict(IDLE, state='unreachable'))
+    report = refused_send(bench)
     assert report['code'] == 'delivery.printer_unreachable'
     assert_contract_shape(report)
 
 
-def test_busy_without_a_percent_never_says_none(client, caller, relay, tmp_path):
-    online(relay, dict(running('other-jdeadbeef.gcode.3mf'), percent=None))
-    report = refused_send(client, caller, tmp_path)
+def test_busy_without_a_percent_never_says_none():
+    bench = online(dict(running('other-jdeadbeef.gcode.3mf'), percent=None))
+    report = refused_send(bench)
     assert report['code'] == 'delivery.printer_busy'
     assert report['message'] == 'The printer is busy printing other.gcode.3mf.'
     assert_contract_shape(report)
 
 
-def test_printer_state_unrecognised_keeps_the_raw_value_in_the_detail(client, caller, relay,
-                                                                     tmp_path):
+def test_printer_state_unrecognised_keeps_the_raw_value_in_the_detail():
     """Round 3, defect 1: a main state the daemon does not know refuses the send with its
     own report, true whatever the printer is doing, retryable."""
-    online(relay, dict(IDLE, state='unrecognised', unrecognised="gcode_state 'SLICING'"))
-    report = refused_send(client, caller, tmp_path)
+    bench = online(dict(IDLE, state='unrecognised', unrecognised="gcode_state 'SLICING'"))
+    report = refused_send(bench)
     assert report['code'] == 'delivery.printer_state_unrecognised'
     assert report['message'] == ('The printer reported something this version of '
                                  'PenguinSlicer does not know, so it cannot tell whether the '
@@ -192,11 +155,10 @@ def test_printer_state_unrecognised_keeps_the_raw_value_in_the_detail(client, ca
     assert_contract_shape(report)
 
 
-def test_a_printer_in_its_failed_state_takes_a_send(client, caller, relay, tmp_path):
+def test_a_printer_in_its_failed_state_takes_a_send():
     """Round 3, defect 4: the printer's last print ended badly; it is free."""
-    online(relay, dict(IDLE, state='error', error='PRINT_ERROR_0300400C'))
-    caller.offer(tmp_path)
-    assert client.post('/printer/jobs', json={'token': 'tok'}).status_code == 202
+    bench = online(dict(IDLE, state='error', error='PRINT_ERROR_0300400C'))
+    assert bench.send()
 
 
 def test_no_message_ever_shows_a_missing_figure():
@@ -211,72 +173,57 @@ def test_no_message_ever_shows_a_missing_figure():
         'The printer is busy printing x, 3 percent done.'
 
 
-def test_job_in_flight(client, caller, relay, tmp_path):
-    online(relay)
-    caller.offer(tmp_path)
-    assert client.post('/printer/jobs', json={'token': 'tok'}).status_code == 202
-    report = refused_send(client, caller, tmp_path)
+def test_job_in_flight():
+    bench = online()
+    bench.send()
+    report = refused_send(bench)
     assert report['code'] == 'delivery.job_in_flight'
     assert_contract_shape(report)
 
 
-def test_rate_limited(client):
-    for _ in range(routes.STATUS_LIMIT.count):
-        client.get('/printer/status')
-    report = client.get('/printer/status').get_json()['error_report']
-    assert report['code'] == 'delivery.rate_limited'
-    assert report['retryable'] is True
-    assert_contract_shape(report)
+# --- delivery jobs that ended without a print ----------------------------------------------
 
-
-# --- jobs that ended without a print ------------------------------------------------------
-
-def test_job_not_picked_up(client, caller, relay, clock, tmp_path):
-    online(relay)
-    caller.offer(tmp_path)
-    client.post('/printer/jobs', json={'token': 'tok'})
-    clock.advance(3 * 60 + 1)
-    report = last_result_report(client)
+def test_job_not_picked_up():
+    bench = online()
+    job = bench.send()
+    bench.clock.advance(3 * 60 + 1)
+    bench.relay.tick()
+    report = ended_report(bench, job)
     assert report['code'] == 'delivery.job_not_picked_up'
     assert report['where'] == {'stage': 'waiting_for_daemon'}
     assert_contract_shape(report)
 
 
-def test_job_not_confirmed_is_retryable_because_the_gate_was_never_passed(
-        client, caller, relay, clock, tmp_path):
+def test_job_not_confirmed_is_retryable_because_the_gate_was_never_passed():
     """Only a job whose start was never granted ends on the deadline, and its gate is shut
     from then on, so the part cannot be printing: sending again is safe."""
-    online(relay)
-    caller.offer(tmp_path)
-    client.post('/printer/jobs', json={'token': 'tok'})
-    relay.store_status(CODE, IDLE)
-    clock.advance(15 * 60 + 1)
-    report = last_result_report(client)
+    bench = online()
+    job = bench.collected()
+    bench.clock.advance(15 * 60 + 1)
+    bench.relay.tick()
+    report = ended_report(bench, job)
     assert report['code'] == 'delivery.job_not_confirmed'
     assert report['retryable'] is True
     assert 'unknown' not in report['message']
     assert_contract_shape(report)
 
 
-def test_start_refused(client, relay):
-    failed_job(relay, 'the printer refused the print start command')
-    report = last_result_report(client)
+def test_start_refused():
+    report = failed_by_text('the printer refused the print start command')
     assert report['code'] == 'delivery.start_refused'
     assert_contract_shape(report)
 
 
-def test_start_timeout(client, relay):
-    failed_job(relay, 'the printer did not start the file within 60s')
-    report = last_result_report(client)
+def test_start_timeout():
+    report = failed_by_text('the printer did not start the file within 60s')
     assert report['code'] == 'delivery.start_timeout'
     assert report['message'] == 'The printer did not show the print as started within 60 seconds.'
     assert report['retryable'] is False
     assert_contract_shape(report)
 
 
-def test_printer_error_at_start(client, relay):
-    failed_job(relay, 'printer error: HMS_0300_0100_0001_0004')
-    report = last_result_report(client)
+def test_printer_error_at_start():
+    report = failed_by_text('printer error: HMS_0300_0100_0001_0004')
     assert report['code'] == 'delivery.printer_error_at_start'
     assert_contract_shape(report)
 
@@ -287,9 +234,8 @@ def test_printer_error_at_start(client, relay):
     "OSError('connection refused')",
     None,
 ])
-def test_job_failed_for_any_other_reason(client, relay, reason):
-    failed_job(relay, reason)
-    report = last_result_report(client)
+def test_job_failed_for_any_other_reason(reason):
+    report = failed_by_text(reason)
     assert report['code'] == 'delivery.job_failed'
     assert report['detail'] == (reason or '')
     assert_contract_shape(report)
@@ -306,12 +252,7 @@ def test_a_download_token_never_reaches_any_field():
 def test_every_rule_is_reachable_and_produces_the_contract_shape():
     """Each rule's own example text must land on that rule, not on an earlier one."""
     examples = {
-        'delivery.no_session': 'Session verification required.',
-        'delivery.identity_unreadable': 'Could not read who is asking: ValueError: x',
-        'delivery.sliced_file_unreadable': 'Could not read the sliced file: OSError: x',
         'delivery.not_paired': 'No printer paired',
-        'delivery.sliced_file_missing': 'File not found or expired',
-        'delivery.sliced_file_too_old': 'slice again',
         'delivery.daemon_never_reported': ("The daemon's computer has not "
                                            'reported since the service started; check '
                                            'the setup guide.'),
@@ -322,8 +263,6 @@ def test_every_rule_is_reachable_and_produces_the_contract_shape():
         'delivery.printer_unreachable': "Printer unreachable from the daemon's computer",
         'delivery.printer_state_unrecognised': "Printer state not recognised: state 'x'",
         'delivery.job_in_flight': 'A job is already on its way to the printer',
-        'delivery.rate_limited': 'Too Many Requests: 10 per 1 minute',
-        'delivery.relay_failed': 'The printer service failed: KeyError',
         'delivery.job_not_picked_up': 'printer did not pick up the job',
         'delivery.job_not_confirmed': 'printer did not confirm the job',
         'delivery.start_refused': 'the printer refused the print start command',
@@ -391,14 +330,6 @@ def test_the_guide_lists_exactly_the_codes_printer_delivery_can_report():
     assert listed == set(errors.CODES)
 
 
-def test_a_stream_send_refused_for_a_busy_printer_reports_busy(client, caller, relay):
-    """The report does not depend on where the sliced file came from."""
-    online(relay, running('x.gcode.3mf'))
-    caller.files['tok'] = CallerFile(filename='s.gcode.3mf', stream=io.BytesIO(b'3mf'))
-    report = client.post('/printer/jobs', json={'token': 'tok'}).get_json()['error_report']
-    assert report['code'] == 'delivery.printer_busy'
-
-
 # The daemon's failure codes, built from the `fields` its acknowledgement carries (defect 3):
 # each sentence in full, with no "unknown" where a figure belongs.
 DAEMON_SENTENCES = [
@@ -425,18 +356,11 @@ def test_a_daemon_failure_reads_with_its_figures(code, fields, sentence):
 
 
 @pytest.mark.parametrize('code, fields, sentence', DAEMON_SENTENCES)
-def test_the_figures_reach_the_report_through_the_ack_route(client, caller, relay, auth,
-                                                            https, tmp_path, code, fields,
-                                                            sentence):
-    online(relay)
-    caller.offer(tmp_path)
-    job_id = client.post('/printer/jobs', json={'token': 'tok'}).get_json()['job_id']
-    relay.store_status(CODE, IDLE)
-    resp = client.post(f'/printer/daemon/jobs/{job_id}/ack', headers=auth(),
-                       json={'ok': False, 'error': 'x', 'code': code, 'fields': fields},
-                       **https)
-    assert resp.status_code == 200
-    assert last_result_report(client)['message'] == sentence
+def test_the_figures_reach_the_report_through_the_ack_route(code, fields, sentence):
+    bench = online()
+    job = bench.collected()
+    assert bench.ack(job, ok=False, error='x', code=code, fields=fields).status_code == 200
+    assert ended_report(bench, job)['message'] == sentence
 
 
 def test_only_known_short_plain_fields_are_kept():
