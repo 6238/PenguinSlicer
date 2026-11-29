@@ -278,7 +278,10 @@ printer-join-2-wizard-browser), against the simulated printer only.
     [The words](#the-words).
 17. **Not built:** the session at the H2S, and recordings in place of invented scenarios;
     it is in [To be built](#to-be-built). Everything before it is built and tested against
-    the simulated printer only.
+    the simulated printer only. Its preparation is built: the written walk the owner follows
+    at the printer, [The session at the H2S: a walk](../docs/guides/session-at-the-h2s.md),
+    tried against the simulated printer, with a test that every daemon command it names is
+    one the daemon accepts (`daemon/tests/test_session_walk_commands.py`).
 
 ### The relay inside the front server
 
@@ -366,7 +369,9 @@ Everything in this section is not code yet.
   ([the guide](README.md#what-only-the-session-at-the-h2s-can-settle)); its checklist is
   [Before trusting it at the H2S](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm).
   Not buildable by an agent: it needs the owner, the H2S and the daemon's computer
-  together, and a relay the daemon reaches from the daemon's computer.
+  together, and a relay the daemon reaches from the daemon's computer. The owner follows
+  [the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md), built and
+  tried against the simulated printer.
 - **A command that prints the daemons still to be given a new token** after a replacement
   of the relay's secret key. The relay's half, `previous_key_daemons()`, is built and is the
   call [the contract](../contracts/relay-caller.md) names for it; the command is the front
@@ -3619,11 +3624,24 @@ machine, its development identity, which signs in a made-up user)
 the joined suite runs it with the daemon on the same machine. A daemon reaching it from
 another computer, with the front server started with `--host` on the printer's network
 and the daemon paired with `--backend` and `--dev`, has not been tried; hosted, it is
-phase 3's. Whether `record` and `run` can be
-connected to the printer at the same time is not known. So the session has two parts:
-recording prints started at the printer, and a print started by the daemon with
-recording, which is prepared as a written walk and tried against the simulated printer
-first.
+phase 3's. For the session,
+[the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md) runs the front
+server on the daemon's computer, listening on 127.0.0.1 (its Setup A), or on a Mac the
+daemon's Windows computer reaches through an SSH tunnel to that Mac's 127.0.0.1 (Setup B).
+The front server started with `--host` on the printer's network (Setup C) needs no tunnel,
+but with the development identity it signs in whoever opens its address, so anyone on that
+network could pair, send and unpair while it runs: the walk leaves it to the owner, for a
+network with nobody else on it, and does not recommend it. Whether `record` and `run` can be
+connected to the printer at the same time is not known (the simulated printer takes both).
+So the session has two parts: recording prints started at the printer, and a print started
+by the daemon with recording, written as the walk and tried against the simulated printer
+(batch printer-h2s-session-walk,
+[its record](../docs/orchestration/printer/records/printer-h2s-session-walk.md)). Two
+things the walk found: the record command saves the printer's status as the printer library
+merges it, sampled twice a second and only when it changed, so it cannot show whether the
+H2S sends whole documents or changed fields, nor how often it repeats an unchanged one; and a
+recording becomes a working scenario only once its print's name is replaced by `{subtask}`
+([the scenarios' README](simulator/scenarios/README.md)).
 
 **On the daemon's computer.** Nothing here has run on Windows, the likely daemon's
 computer for the session at the H2S; on Windows the commands take `py` in place of `python`.
