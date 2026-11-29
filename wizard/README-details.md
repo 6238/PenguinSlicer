@@ -2580,7 +2580,16 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   which follows any live print of this page's plate), and after a change of the current group
   when the new group's answer arrives. While it has not answered (before the opening has run,
   after a refusal, or just after a change of group), the print stays `mine`, since it may be
-  this page's own. The busy card's titles are in the user's own words: "Shop H2S is busy:
+  this page's own. Once the opening has run, each status that names a print of the user's that
+  the page cannot place (not followed here, with `opened` false or a `202` awaiting) asks
+  `GET /api/printer/mine` again, one ask in flight at a time (`settle`, `unplaced`): so a change
+  of group, a change and back before the answer, and a refusal (at the opening, after a change,
+  or after a `202`) are settled by the next answer, at most one status (10 s) later, and a print
+  with nothing to place asks nothing. An answer asked before a change of group (counted by
+  `epoch`, so a change and back is still a change) settles nothing and names nothing in
+  `liveSlices`, and the answer asked for an earlier `202` never ends a later one's wait. The
+  opening's answer, when the group changed while it was asked, is the other group's: neither its
+  last print nor its live delivery job is taken, and the new group's is asked. The busy card's titles are in the user's own words: "Shop H2S is busy:
   printing your other plate.", "receiving your other plate." for `sending` and `starting`,
   "waiting for a person, printing your other plate." for `waiting_for_person`; the description,
   the figures, the amber line and "Send comes back when the printer is free; nothing queues." as

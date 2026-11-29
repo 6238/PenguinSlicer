@@ -247,12 +247,14 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   let mineAsked = null;
   let aside = null;        // Stop following refused for a delivery job not followed: {id, what, todo, limited, timer}
   let group = store.get().group;
-  let opened = false;      // GET /api/printer/mine has answered in the current group, after the
-                           // opening's coming back decided what this page follows
+  let epoch = 0;           // counts the changes of the current group: an answer asked before one settles nothing
+  let started = false;     // the opening's coming back has decided what this page follows
+  let opened = false;      // GET /api/printer/mine has answered in the current group, since `started`
+  let settling = null;     // the GET /api/printer/mine in flight that settles `opened` and `awaiting`
   const followedHere = new Set(); // the delivery jobs this page has followed, in the current group
   const liveSlices = new Map();   // delivery job -> its slice job, as `live` of GET /api/printer/mine named them
-  let awaiting = null;     // a 202 of this page's whose delivery job it could not read, until
-                           // GET /api/printer/mine answers it
+  let awaiting = null;     // a 202 of this page's whose delivery job it could not read, {slice},
+                           // until GET /api/printer/mine answers it
 
   const tell = () => { for (const listener of [...listeners]) listener(); };
   const printer = () => {
@@ -558,10 +560,12 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   }
   function mine() {
     if (!mineAsked) {
+      const asked = epoch;
       mineAsked = statusKnown().then((status) => (status.offered === false ? null : api.get(MINE)))
         .then((answer) => {
           const body = answer && answer.ok && isObject(answer.body) ? answer.body : null;
-          if (body && isDeliveryOf(body.live) && typeof body.live.slice === 'string') liveSlices.set(body.live.id, body.live.slice);
+          // (another group's answer names none of the current group's delivery jobs)
+          if (body && asked === epoch && isDeliveryOf(body.live) && typeof body.live.slice === 'string') liveSlices.set(body.live.id, body.live.slice);
           return body;
         });
     }
@@ -599,7 +603,16 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
 
   async function start() {
     if (slicing.cameBack) await slicing.cameBack();
+    const asked = epoch;
     const body = await mine();
+    if (asked !== epoch) {
+      // the group changed meanwhile: its answer was another group's, and the new group's is asked
+      started = true;
+      noteOn = store.get().step;
+      settle();
+      tell();
+      return;
+    }
     if (body) {
       if (isObject(body.live)) openingLive = true;
       const last = body.last_print;
@@ -608,21 +621,49 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       }
     }
     noteOn = store.get().step;
-    // a refusal leaves unknown whether a print of this page's plate goes on unfollowed
+    // a refusal leaves unknown whether a print of this page's plate goes on unfollowed, until the
+    // status next names a print of the user's that the page cannot place (`unplaced`)
     opened = body !== null;
+    started = true;
     tell();
   }
 
-  // After a change of the current group: the new group's GET /api/printer/mine names its live
-  // delivery job's slice job, and only its answer lets a print this page does not follow be said
-  // to be another plate's.
-  function reopen() {
-    const asked = group;
-    mine().then((body) => {
-      if (group !== asked || !body) return;
-      opened = true;
+  // Asks GET /api/printer/mine for the current group, unless an ask of it is in flight (or
+  // `again`, for a 202 asked after that ask): its answer names the live delivery job's slice job,
+  // and only an answer lets a print this page does not follow be said to be another plate's
+  // (`opened`), and a 202's delivery job be found (`awaiting`). Asked after every change of group
+  // once the opening has run, after a 202 the page could not read, and after a refusal at the
+  // next status that names a print of the user's the page cannot place; an answer asked before a
+  // change of group, or for an earlier 202, settles nothing.
+  function settle({ again = false } = {}) {
+    if (settling && !again) return;
+    const asked = epoch;
+    const wait = awaiting;
+    mineAsked = null;
+    const p = mine();
+    settling = p;
+    p.then((body) => {
+      if (settling === p) settling = null;
+      if (asked !== epoch || !body) return;
+      if (started) opened = true;
+      if (wait && awaiting === wait) {
+        awaiting = null;
+        const live = body.live;
+        if (isObject(live) && live.slice === wait.slice) followDelivery(live, { slice: wait.slice });
+      }
       tell();
     });
+  }
+
+  // A print of the user's, named by the status, that the page cannot yet place: not followed here,
+  // while a 202 awaits, or after the opening while `opened` is false.
+  function unplaced() {
+    const p = printer();
+    const c = p && p.current;
+    if (!c || !c.sender || c.sender.you !== true || typeof c.delivery !== 'string' || !c.delivery) return false;
+    if (followedHere.has(c.delivery)) return false;
+    if (awaiting) return true;
+    return started && !opened;
   }
 
   // elsewhere(delivery): whether the user's own delivery job `delivery` (the status's
@@ -631,6 +672,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   // /api/printer/mine named is another plate's when its slice job is not the plate's; any other is
   // another plate's once GET /api/printer/mine has answered in the current group (the opening
   // then followed any print of this page's plate), since it was sent from another tab or browser.
+  // Until it has, the status asks it again (`unplaced`, `settle`).
   function elsewhere(delivery) {
     if (typeof delivery !== 'string' || delivery === '' || followedHere.has(delivery) || awaiting) return false;
     if (liveSlices.has(delivery)) return liveSlices.get(delivery) !== doneSlice();
@@ -641,6 +683,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   store.subscribe((state, before) => {
     if (state.group !== group) {
       group = state.group;
+      epoch += 1;
       drop();
       followedHere.clear();
       liveSlices.clear();
@@ -650,7 +693,10 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       noteEnd();
       openingLive = false;
       mineAsked = null;
-      if (opened) { opened = false; reopen(); }
+      settling = null;
+      // the new group's GET /api/printer/mine is asked when its status, asked at once, names a
+      // print of the user's (`unplaced`)
+      opened = false;
       tell();
       return;
     }
@@ -662,6 +708,8 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       if (p && p.state === 'no_printer' && latest) { latest = null; noteEnd(); }
       const last = p ? p.last_print : null;
       if (last && last.sender && last.sender.you === true) ended(last.delivery, timeOf(last.ended_at), last.ended === 'done');
+      // a refused GET /api/printer/mine is asked again while a print of the user's waits to be placed
+      if (unplaced()) settle();
       tell();
     }
   });
@@ -689,16 +737,8 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       if (followDelivery(delivery, { slice })) { awaiting = null; return; }
       // a 202 whose delivery job the page cannot read: the live one of this slice job, if any;
       // until GET /api/printer/mine answers, no print of the user's is said to be another plate's
-      const token = {};
-      awaiting = token;
-      mineAsked = null;
-      mine().then((body) => {
-        if (awaiting !== token || !body) return;
-        awaiting = null;
-        const live = body.live;
-        if (isObject(live) && live.slice === slice) followDelivery(live, { slice });
-        tell();
-      });
+      awaiting = { slice };
+      settle({ again: true });
     },
     live() {
       return job && !FINAL.has(job.report.state) ? { label: buttonLabel(job.report, job.printerAt), slice: job.slice } : null;
