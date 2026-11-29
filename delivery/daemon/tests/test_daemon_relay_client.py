@@ -106,7 +106,7 @@ class TestExchange(unittest.TestCase):
         self.assertEqual(caught.exception.retry_after, 17.0)
 
     def test_an_html_body_on_a_json_route_is_a_challenge(self):
-        """Pairing is the one call a mentor runs interactively, so a challenge page met here
+        """Pairing is the one call an administrator runs interactively, so a challenge page met here
         must be named rather than reported as a bare status code."""
         session = FakeSession(FakeResponse(403, payload=None,
                                            text='<!DOCTYPE html><html>...',
@@ -170,7 +170,7 @@ class TestSync(unittest.TestCase):
 
     def test_an_html_body_on_a_json_route_is_a_challenge(self):
         """A Cloudflare challenge is an ordinary HTTP response carrying an HTML page. It
-        must be named, not parsed as JSON, so `status` can tell the mentor what happened."""
+        must be named, not parsed as JSON, so `status` can tell the administrator what happened."""
         session = FakeSession(FakeResponse(403, payload=None,
                                            text='<!DOCTYPE html><html>...',
                                            headers={'Content-Type': 'text/html'}))

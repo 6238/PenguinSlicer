@@ -1306,7 +1306,7 @@ class Relay:
         download = secrets.token_hex(16)
         ok, reason, _job = self.engine.claim_job(
             daemon, job_id=delivery_id, download_path=self.download_path(delivery_id, download),
-            filename=sliced_file.file, team_number=None, size=sliced_file.size_bytes,
+            filename=sliced_file.file, group_number=None, size=sliced_file.size_bytes,
             sha256=sliced_file.sha256, published=False)
         if not ok:
             report = _without_send_stage(errors.error_report(reason))

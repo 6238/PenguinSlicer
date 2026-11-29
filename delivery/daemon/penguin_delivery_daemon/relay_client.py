@@ -75,7 +75,7 @@ class RateLimited(RelayError):
 class ChallengeDetected(RelayError):
     """An HTML body arrived on a JSON route -- almost always a Cloudflare challenge page.
 
-    Named rather than parsed, so `penguincam-printer status` can tell a mentor what is
+    Named rather than parsed, so `penguincam-printer status` can tell an administrator what is
     actually happening instead of reporting a JSON parse error."""
 
 

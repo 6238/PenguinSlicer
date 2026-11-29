@@ -7,7 +7,7 @@ import io
 
 import pytest
 
-from penguin_delivery_relay import CallerFile, Team
+from penguin_delivery_relay import CallerFile, Group
 from penguin_delivery_relay import errors
 from penguin_delivery_relay import routes
 
@@ -54,7 +54,7 @@ def failed_job(relay, reason):
     """A job handed out and then acknowledged as failed with the daemon's `reason`."""
     online(relay)
     relay.claim_job(CODE, job_id='j8f3a2c1', download_path='/printer/download/t',
-                    filename='f', team_number=None)
+                    filename='f', group_number=None)
     relay.store_status(CODE, IDLE)
     relay.finish_job(CODE, 'j8f3a2c1', ok=False, reason=reason)
 
@@ -62,7 +62,7 @@ def failed_job(relay, reason):
 # --- refused sends ------------------------------------------------------------------------
 
 def test_no_session(client, caller, tmp_path):
-    caller.team = None
+    caller.group = None
     report = refused_send(client, caller, tmp_path)
     assert report['code'] == 'delivery.no_session'
     assert report['retryable'] is False
@@ -73,7 +73,7 @@ def test_identity_unreadable(client, caller, tmp_path):
     caller.identify_error = RuntimeError('the cookie is from another key')
     report = refused_send(client, caller, tmp_path)
     assert report['code'] == 'delivery.identity_unreadable'
-    assert report['message'] == 'The printer service could not read who sent this print.'
+    assert report['message'] == 'PenguinSlicer could not read who sent this print.'
     assert report['detail'] == ('Could not read who is asking: '
                                 'RuntimeError: the cookie is from another key')
     assert report['retryable'] is False
@@ -93,7 +93,7 @@ def test_sliced_file_unreadable(client, caller, relay):
 
 
 def test_not_paired(client, caller, tmp_path):
-    caller.team = Team(pairing_code=None)
+    caller.group = Group(pairing_code=None)
     report = refused_send(client, caller, tmp_path)
     assert report['code'] == 'delivery.not_paired'
     assert report['detail'] == 'No printer paired'
@@ -138,7 +138,7 @@ def test_daemon_silent_names_the_minutes(client, caller, relay, clock, tmp_path)
     clock.advance(7 * 60)
     report = refused_send(client, caller, tmp_path)
     assert report['code'] == 'delivery.daemon_silent'
-    assert report['message'] == ("The daemon's computer was last heard from 7 "
+    assert report['message'] == ('The computer beside the printer was last heard from 7 '
                                  'minutes ago.')
     assert report['detail'] == 'Printer offline, last seen 7 min ago'
     assert_contract_shape(report)
@@ -183,8 +183,8 @@ def test_printer_state_unrecognised_keeps_the_raw_value_in_the_detail(client, ca
     online(relay, dict(IDLE, state='unrecognised', unrecognised="gcode_state 'SLICING'"))
     report = refused_send(client, caller, tmp_path)
     assert report['code'] == 'delivery.printer_state_unrecognised'
-    assert report['message'] == ('The printer reported something this version of printer '
-                                 'delivery does not know, so it cannot tell whether the '
+    assert report['message'] == ('The printer reported something this version of '
+                                 'PenguinSlicer does not know, so it cannot tell whether the '
                                  'printer is free.')
     assert report['remedy'] == 'Check the printer, then try again in a moment.'
     assert report['retryable'] is True
@@ -405,7 +405,7 @@ DAEMON_SENTENCES = [
     ('delivery.start_timeout', {'seconds': 60},
      'The printer did not show the print as started within 60 seconds.'),
     ('delivery.printer_unreachable_at_start', {'minutes': 10},
-     "The daemon's computer could not reach the printer for 10 minutes."),
+     'The computer beside the printer could not reach the printer for 10 minutes.'),
     ('delivery.printer_busy_at_start', {'name': 'bracket.gcode.3mf', 'percent': 42},
      'The printer was busy with another print, bracket.gcode.3mf, 42 percent done, when '
      'this one arrived.'),

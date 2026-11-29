@@ -169,7 +169,7 @@ STAGE_VALUES = {value: row for (field, value), row in PRINTER_VALUES.items()
                 if field == 'stg_cur'}
 STG_IDLE = 255
 STG_PAUSED = frozenset(code for code, row in STAGE_VALUES.items() if row[0] == WAITING)
-#: The printer's stage (`stg_cur`) as a stable name and words a student understands. A code
+#: The printer's stage (`stg_cur`) as a stable name and words a user understands. A code
 #: not listed becomes `stage_<n>`, "Busy (stage n)".
 PRINTER_STAGES = {code: (row[1], row[2]) for code, row in STAGE_VALUES.items()}
 #: The HMS severities that mean the printer waits for a person (1 fatal, 2 serious).
@@ -929,7 +929,7 @@ class PrinterLink:
     def start(self, remote_name):
         """Start the uploaded file. Plate 1 is what the slicer writes.
 
-        use_ams is False: the slice is single-material, and an AMS mapping the team has not
+        use_ams is False: the slice is single-material, and an AMS mapping the group has not
         asked for would be a surprising default. Revisit if the shop prints from an
         AMS.
 

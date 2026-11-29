@@ -37,7 +37,7 @@ from werkzeug.serving import WSGIRequestHandler, make_server
 from penguin_delivery_daemon.config import DaemonConfig
 from penguin_delivery_daemon.relay_client import RelayClient
 from penguin_delivery_daemon.run_loop import RunLoop
-from penguin_delivery_relay import CallerFile, Team, create_app, error_report
+from penguin_delivery_relay import CallerFile, Group, create_app, error_report
 
 from together.stand_in import StandInPrinter
 from together.transport import InProcessSession
@@ -214,14 +214,14 @@ class WatchedRelayClient(RelayClient):
 
 
 def build_relay(sliced_path, say, clock):
-    team = Team(pairing_code=PAIRING_CODE, team_number=None, user='together')
+    group = Group(pairing_code=PAIRING_CODE, group_number=None, user='together')
     sliced = CallerFile(filename=os.path.basename(sliced_path), path=sliced_path)
 
     return create_app(
         secret_key=secrets.token_hex(16),
         clock=clock,
-        identify=lambda request: team,
-        find_sliced_file=lambda token, team: sliced if token == SEND_TOKEN else None,
+        identify=lambda request: group,
+        find_sliced_file=lambda token, group: sliced if token == SEND_TOKEN else None,
         log=lambda *parts: say('relay', *parts),
         dev=True,                      # plain HTTP on loopback
         trusted_proxy_hops=0)

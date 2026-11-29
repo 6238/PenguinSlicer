@@ -91,6 +91,16 @@ def test_a_token_access_code_or_key_on_the_daemons_screen_is_found(
     assert daemon_said(no_secret_in_a_line, f'refused {text}')
 
 
+@pytest.mark.parametrize('text', ['ask your team', 'a Mentor', 'STUDENTS'])
+def test_an_old_word_on_the_daemons_screen_is_found(no_secret_in_a_line, text):
+    shown = []
+    loop = RunLoop(DaemonConfig(backend_url='https://relay.test'), FakeRelay(), FakePrinter(),
+                   log=shown.append)
+    loop.log(f'{text} to pair it')
+    assert no_secret_in_a_line.old_words() == [f'{text} to pair it']
+    no_secret_in_a_line.reset()
+
+
 def test_the_pairing_code_on_the_daemons_screen_is_not_a_finding(no_secret_in_a_line):
     """The screen shows the code on purpose, for the administrator to type it."""
     assert daemon_said(no_secret_in_a_line, 'Pairing code: B6MQ-DN77') == []

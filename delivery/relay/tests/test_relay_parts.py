@@ -152,27 +152,27 @@ class TestSlicedFile:
 class TestCreateApp:
     def test_defaults_need_only_the_three_required_arguments(self):
         app = create_app(secret_key='k', identify=lambda request: None,
-                         find_sliced_file=lambda token, team: None)
+                         find_sliced_file=lambda token, group: None)
         ctx = relay_of(app)
         assert ctx.dev is False
         assert ctx.log is None and ctx.on_event is None
         # The same defaults, on a fake clock: a refusal with nothing to log does not crash.
         app = create_app(secret_key='k', identify=lambda request: None,
-                         find_sliced_file=lambda token, team: None, clock=FakeClock())
+                         find_sliced_file=lambda token, group: None, clock=FakeClock())
         client = app.test_client()
         assert client.get('/printer/status').status_code == 401
 
     def test_two_apps_share_no_state(self):
         def make():
             return create_app(secret_key='k', identify=lambda request: None,
-                              find_sliced_file=lambda token, team: None, clock=FakeClock())
+                              find_sliced_file=lambda token, group: None, clock=FakeClock())
         first, second = make(), make()
         relay_of(first).relay.note_code('7K3MQ9XW')
         assert relay_of(second).relay.status_for('7K3MQ9XW')['paired'] is False
 
     def test_the_caller_can_present_a_code_before_any_poll(self):
         app = create_app(secret_key='k', identify=lambda request: None,
-                         find_sliced_file=lambda token, team: None, clock=FakeClock())
+                         find_sliced_file=lambda token, group: None, clock=FakeClock())
         relay_of(app).relay.note_code('7k3m-q9xw')
         client = app.test_client()
         resp = client.post('/printer/daemon/pair', json={'code': '7K3MQ9XW'},

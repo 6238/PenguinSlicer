@@ -107,6 +107,15 @@ class SecretGuard:
                     hits.append((secret, (component, event, fields)))
         return hits
 
+    def old_words(self):
+        """Every line the daemon wrote to its screen that says "student", "mentor" or
+        "team", in any case (README-details.md, "The words")."""
+        import re
+        words = re.compile(r'student|mentor|team', re.IGNORECASE)
+        with self._lock:
+            return [text for component, _event, text in self.lines
+                    if component == DAEMON_SCREEN and words.search(text)]
+
     def reset(self):
         with self._lock:
             self.lines.clear()

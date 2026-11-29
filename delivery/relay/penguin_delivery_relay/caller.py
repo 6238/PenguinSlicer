@@ -1,26 +1,26 @@
 """What the caller hands the relay.
 
 The caller is the application that runs the relay and asks it to deliver sliced files: it
-signs its users in, knows their team's pairing code, and has the sliced file. The relay
+signs its users in, knows their group's pairing code, and has the sliced file. The relay
 knows nothing of how any of that works. The caller answers two questions through the
 functions it gives create_app:
 
-- `identify(request)` -- who is asking? It returns a Team, or None when the request carries
+- `identify(request)` -- who is asking? It returns a Group, or None when the request carries
   no identity the caller vouches for (the relay answers 401). The relay calls it on both
   caller routes, `GET /printer/status` and `POST /printer/jobs`, so a caller that caches
   identity can refresh it there. If it raises, the relay logs the exception; a status poll
-  reads as a team with no pairing code (an unpaired status: a stale cookie must not turn a
+  reads as a group with no pairing code (an unpaired status: a stale cookie must not turn a
   poll into a 500), and a send is refused with `delivery.identity_unreadable`.
-- `find_sliced_file(token, team)` -- which sliced file does this send mean? `token` is the
+- `find_sliced_file(token, group)` -- which sliced file does this send mean? `token` is the
   non-empty string posted as `{"token": ...}` (anything else is refused as not found
   without asking). It returns a CallerFile, or None when the token names nothing (the
   relay answers 404). If it raises, the send is refused with
   `delivery.sliced_file_unreadable`.
 
-  **The caller must return None for a token that belongs to another team.** The relay
-  cannot know who owns a token: it hands over the `team` that `identify` answered for this
-  request and trusts the answer, so this check is the only thing that keeps one team from
-  printing another team's sliced file.
+  **The caller must return None for a token that belongs to another group.** The relay
+  cannot know who owns a token: it hands over the `group` that `identify` answered for this
+  request and trusts the answer, so this check is the only thing that keeps one group from
+  printing another group's sliced file.
 
 Both run on the request's thread, outside the relay's lock.
 """
@@ -30,15 +30,15 @@ from typing import BinaryIO, Optional
 
 
 @dataclass(frozen=True)
-class Team:
-    """The team a request speaks for.
+class Group:
+    """The group a request speaks for.
 
     `pairing_code` is the only field the relay trusts; it may be in display form
-    (`7k3m-q9xw`) or anything normalize_code accepts, or None when the team has no printer.
-    `team_number` and `user` are passed through to events only."""
+    (`7k3m-q9xw`) or anything normalize_code accepts, or None when the group has no printer.
+    `group_number` and `user` are passed through to events only."""
 
     pairing_code: Optional[str]
-    team_number: Optional[int] = None
+    group_number: Optional[int] = None
     user: Optional[str] = None
 
 

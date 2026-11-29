@@ -274,7 +274,7 @@ def make_daemon_app(relay):
         code = body.get('code')[:MAX_CODE_CHARS] if isinstance(body.get('code'), str) \
             else None
         detail = reason_text(body.get('detail'), MAX_DETAIL_CHARS)
-        found, _team = relay.engine.finish_job(daemon, job_id, ok=ok, reason=reason,
+        found, _number = relay.engine.finish_job(daemon, job_id, ok=ok, reason=reason,
                                                error_code=code, detail=detail,
                                                fields=body.get('fields'))
         # A repeat of an acknowledgement answered 503: the engine took it the first time and

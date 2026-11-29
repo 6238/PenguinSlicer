@@ -159,7 +159,7 @@ class TestWholePrint(SimTestCase):
         relay.note_daemon('7K3MQ9XW')
         relay.store_status('7K3MQ9XW', self.link.snapshot())
         relay.claim_job('7K3MQ9XW', job_id='j8f3a2c1', download_path='/d',
-                        filename=JOB['filename'], team_number=None)
+                        filename=JOB['filename'], group_number=None)
         relay.store_status('7K3MQ9XW', self.link.snapshot())
         self.run_job()
         relay.finish_job('7K3MQ9XW', 'j8f3a2c1', ok=True, reason=None)
@@ -564,7 +564,7 @@ class FollowedByTheRelay(SimTestCase):
         relay.note_daemon(code)
         relay.store_status(code, self.link.snapshot())
         relay.claim_job(code, job_id='j8f3a2c1', download_path='/d',
-                        filename=JOB['filename'], team_number=None)
+                        filename=JOB['filename'], group_number=None)
         relay.store_status(code, self.link.snapshot())
         (ok, _reason), _code = self.run_job()
         self.assertTrue(ok)

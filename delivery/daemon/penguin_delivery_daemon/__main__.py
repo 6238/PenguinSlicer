@@ -87,7 +87,7 @@ def _ask_until_answered(prompt, text):
 
 
 def _choose_printer(prompt, say):
-    """Ask the mentor which printer to pair with. Returns (ip, serial, model, name)."""
+    """Ask the administrator which printer to pair with. Returns (ip, serial, model, name)."""
     try:
         found = discover(timeout=DISCOVERY_SECONDS)
     except OSError as e:
@@ -198,7 +198,7 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
                              printer_ftps_port=ftps_port).printer_ports()
 
     # Anything the link raises -- a mistyped address, a refused connection, bambulabs_api
-    # missing from the venv -- is the same answer to the mentor as silence, and it gets the
+    # missing from the venv -- is the same answer to the administrator as silence, and it gets the
     # same advice rather than a traceback.
     link = None
     try:
@@ -392,7 +392,7 @@ def _run(args, *, out, download_dir, clock, sleep, wall, boot):
         config = wait_for_paired_config(args.config, code_path=args.pairing_code, log=log,
                                         clock=clock, sleep=sleep)
     except KeyboardInterrupt:
-        # Ctrl-C while waiting, from a mentor running this by hand: not a crash.
+        # Ctrl-C while waiting, from an administrator running this by hand: not a crash.
         log("stopping")
         return 0
     # Refuse a backend URL the daemon must not talk to before anything is opened. This is
@@ -460,7 +460,7 @@ def _run(args, *, out, download_dir, clock, sleep, wall, boot):
 
 
 def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
-    """What a mentor runs when the wizard says offline. Posts no snapshot, so it cannot
+    """What an administrator runs when the wizard says offline. Posts no snapshot, so it cannot
     disturb the running service."""
     def say(*parts):
         print(*parts, file=out)

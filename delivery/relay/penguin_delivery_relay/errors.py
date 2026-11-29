@@ -42,13 +42,13 @@ class Code:
 CODES = {
     # -- refused before any delivery job exists ------------------------------------------
     'delivery.no_session': Code(
-        'The printer service could not tell who sent this request.',
+        'PenguinSlicer could not tell who sent this request.',
         'Sign in again, then send the print once more.', False, 'send'),
     'delivery.identity_unreadable': Code(
-        'The printer service could not read who sent this print.',
+        'PenguinSlicer could not read who sent this print.',
         'Sign in again, then send the print once more.', False, 'send'),
     'delivery.sliced_file_unreadable': Code(
-        'The printer service could not read the sliced file for this print.',
+        'PenguinSlicer could not read the sliced file for this print.',
         'Send the print again in a moment, and slice the plate again if it fails twice.',
         True, 'send'),
     'delivery.not_paired': Code(
@@ -61,16 +61,18 @@ CODES = {
         'This sliced file is too old to send to the printer.',
         'Slice the plate again and send the new file.', False, 'send', 'slice_again'),
     'delivery.daemon_never_reported': Code(
-        'The daemon\'s computer has not checked in since the printer service started.',
-        'Ask an administrator to check that the daemon\'s computer is switched on and online.',
-        True, 'send'),
+        'The computer beside the printer has not checked in since it was paired or since '
+        'the server started.',
+        'Ask an administrator to check that the computer beside the printer is switched on '
+        'and online.', True, 'send'),
     'delivery.no_printer_status': Code(
         'The printer has not reported its status yet.',
         'Wait a moment, then send the print again.', True, 'send'),
     'delivery.daemon_silent': Code(
-        'The daemon\'s computer was last heard from[ {minutes} minutes ago| a while ago].',
-        'Check that the daemon\'s computer is switched on and online, then send the print '
-        'again.', True, 'send'),
+        'The computer beside the printer was last heard from[ {minutes} minutes ago| a '
+        'while ago].',
+        'Check that the computer beside the printer is switched on and online, then send '
+        'the print again.', True, 'send'),
     'delivery.printer_busy': Code(
         'The printer is busy printing[ {name}| a file][, {percent} percent done].',
         'Wait for that print to finish, then send this one.', True, 'send'),
@@ -79,24 +81,24 @@ CODES = {
         'Ask someone at the printer to resume or cancel the paused print, then send this '
         'one.', True, 'send'),
     'delivery.printer_unreachable': Code(
-        'The daemon\'s computer cannot reach the printer.',
+        'The computer beside the printer cannot reach the printer.',
         'Check that the printer is switched on and on the shop network, then send the '
         'print again.', True, 'send'),
     'delivery.printer_state_unrecognised': Code(
-        'The printer reported something this version of printer delivery does not know, '
+        'The printer reported something this version of PenguinSlicer does not know, '
         'so it cannot tell whether the printer is free.',
         'Check the printer, then try again in a moment.', True, 'send'),
     'delivery.job_in_flight': Code(
         'Another print is already on its way to the printer.',
         'Wait until that print has started, then send this one.', True, 'send'),
     'delivery.rate_limited': Code(
-        'Too many requests reached the printer service in a short time.',
+        'Too many requests reached PenguinSlicer in a short time.',
         'Wait a minute, then try again.', True),
     'delivery.relay_failed': Code(
-        'The printer service failed while handling this request.',
+        'PenguinSlicer failed while handling this request.',
         'Try again in a moment, and tell an administrator if it keeps happening.', True),
     'delivery.job_unknown': Code(
-        'The printer service has no record of this print, perhaps because it restarted.',
+        'PenguinSlicer has no record of this print, perhaps because it restarted.',
         'Look at the printer to see whether the part is printing before sending it again.',
         False),
     'delivery.cancel_too_late': Code(
@@ -105,14 +107,14 @@ CODES = {
         'Stop the print on the printer\'s own screen if it should not go on.', False,
         'starting'),
     'delivery.start_being_sent': Code(
-        'The daemon\'s computer has been told to start this print and may already '
+        'The computer beside the printer has been told to start this print and may already '
         'have sent the start command, so it can no longer be cancelled from here.',
         'Look at the printer: if this print starts, stop it on the printer\'s own screen; if '
         'it does not, wait for this print\'s report to end before sending it again.', False,
         'starting'),
     'delivery.start_not_shown_yet': Code(
         'The printer is still answering and has not yet shown whether this print started, '
-        'so the printer service is still following it.',
+        'so PenguinSlicer is still following it.',
         'Wait for the printer to show the print, or look at the printer\'s screen.', False,
         'starting'),
     'delivery.already_finished': Code(
@@ -128,10 +130,10 @@ CODES = {
         'following.',
         'Cancel the print instead if it should not go ahead.', False, None, 'cancel'),
     'delivery.start_without_instance': Code(
-        'The daemon\'s computer asked to start a print without naming itself, so '
-        'the printer service did not let it start.',
-        'Ask an administrator to update the daemon\'s computer\'s software to the current version.',
-        False, 'starting'),
+        'The computer beside the printer asked to start a print without naming itself, so '
+        'PenguinSlicer did not let it start.',
+        'Ask an administrator to update the daemon on the computer beside the printer to '
+        'the current version.', False, 'starting'),
     # -- the page's printer requests through the contract's Relay (service.py) ---------
     'delivery.pairing_code_unknown': Code(
         'No computer beside a printer is showing that code right now.',
@@ -144,24 +146,25 @@ CODES = {
         'cannot be unpaired now.',
         'Unpair it when the print has ended.', True),
     'delivery.request_too_large': Code(
-        'The request was too large for the printer service.',
-        'Tell an administrator: the daemon\'s computer or the page sent far more than it '
-        'should.', False),
+        'The request was too large for PenguinSlicer.',
+        'Tell an administrator: the computer beside the printer or the page sent far more '
+        'than it should.', False),
     # -- a delivery job that ended before the print started -----------------------------
     'delivery.job_not_picked_up': Code(
-        'The daemon\'s computer did not collect the print in time.',
-        'Check that the daemon\'s computer is switched on and online, then send the print '
-        'again.', True, 'waiting_for_daemon'),
+        'The computer beside the printer did not collect the print in time.',
+        'Check that the computer beside the printer is switched on and online, then send '
+        'the print again.', True, 'waiting_for_daemon'),
     'delivery.job_not_confirmed': Code(
-        'The daemon\'s computer collected the print and was then not heard from '
+        'The computer beside the printer collected the print and was then not heard from '
         '[for {minutes} minutes|for too long], so the print was given up before it started.',
-        'Check that the daemon\'s computer is switched on and online, then send the print '
-        'again.', True),
+        'Check that the computer beside the printer is switched on and online, then send '
+        'the print again.', True),
     'delivery.cancelled': Code(
         'The print was cancelled before it started.',
         'Send the print again when you are ready.', True),
     'delivery.printer_unreachable_at_start': Code(
-        'The daemon\'s computer could not reach the printer[ for {minutes} minutes].',
+        'The computer beside the printer could not reach the printer[ for {minutes} '
+        'minutes].',
         'Check that the printer is switched on and on the shop network, then send the '
         'print again.', True, 'waiting_for_printer'),
     'delivery.printer_busy_at_start': Code(
@@ -169,7 +172,7 @@ CODES = {
         'this one arrived.',
         'Wait for that print to finish, then send this one.', True, 'waiting_for_printer'),
     'delivery.printer_state_unrecognised_at_start': Code(
-        'The printer reported something this version of printer delivery does not know '
+        'The printer reported something this version of PenguinSlicer does not know '
         'when the print arrived, so it was not started.',
         'Check the printer, then send the print again in a moment.', True,
         'waiting_for_printer'),
@@ -180,23 +183,23 @@ CODES = {
         'Look at the printer, then send this print again.', True,
         'waiting_for_earlier_print'),
     'delivery.start_not_recorded': Code(
-        'The daemon\'s computer could not save its note of the start on its own '
+        'The computer beside the printer could not save its note of the start on its own '
         'disk, so it did not start the print.',
-        'Ask an administrator to check that the daemon\'s computer\'s disk has space and its '
-        'printer delivery folder can be written, then send the print again.', True,
+        'Ask an administrator to check that the disk of the computer beside the printer has '
+        'space and the daemon\'s folder can be written, then send the print again.', True,
         'starting'),
     'delivery.printer_error_at_start': Code(
         'The printer showed an error when the print was sent{meaning}.',
         'Ask someone at the printer to clear the error on its screen, then send the print '
         'again.', True, 'starting'),
     'delivery.download_failed': Code(
-        'The daemon\'s computer could not fetch the sliced file.',
-        'Send the print again, and ask an administrator to check the daemon\'s computer\'s network '
-        'if it fails twice.', True, 'downloading'),
+        'The computer beside the printer could not fetch the sliced file.',
+        'Send the print again, and ask an administrator to check the network of the computer '
+        'beside the printer if it fails twice.', True, 'downloading'),
     'delivery.download_corrupt': Code(
-        'The sliced file arrived damaged at the daemon\'s computer.',
-        'Send the print again, and ask an administrator to check the daemon\'s computer\'s network '
-        'if it fails twice.', True, 'downloading'),
+        'The sliced file arrived damaged at the computer beside the printer.',
+        'Send the print again, and ask an administrator to check the network of the computer '
+        'beside the printer if it fails twice.', True, 'downloading'),
     'delivery.upload_failed': Code(
         'The file could not be sent to the printer.',
         'Check that the printer is switched on and on the shop network, then send the '
@@ -215,9 +218,9 @@ CODES = {
         'Look at the printer: stop the other print if nobody meant to start it, then send '
         'this one again.', False, 'starting'),
     'delivery.job_failed': Code(
-        'The daemon\'s computer could not pass the print on to the printer.',
-        'Send the print again, and ask an administrator to check the daemon\'s computer if it fails '
-        'twice.', True),
+        'The computer beside the printer could not pass the print on to the printer.',
+        'Send the print again, and ask an administrator to check the computer beside the '
+        'printer if it fails twice.', True),
     # -- a print that started -----------------------------------------------------------
     'delivery.print_failed': Code(
         'The print failed partway through{meaning}.',
@@ -231,7 +234,7 @@ CODES = {
         'Look at the printer to see whether the part is complete.', False, 'printing'),
     'delivery.outcome_unknown': Code(
         'Contact with the printer was lost after this print was handed over to be started, '
-        'so the printer service cannot tell whether it is printing, has finished or never '
+        'so PenguinSlicer cannot tell whether it is printing, has finished or never '
         'started.',
         'Check the printer to see whether the part printed, and send it again only if it '
         'did not.', False, 'printing'),

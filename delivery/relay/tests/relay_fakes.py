@@ -1,7 +1,7 @@
 """Shared stand-ins for the relay's tests. Nothing here touches a socket, a file outside
 pytest's tmp_path, or the real clock."""
 
-from penguin_delivery_relay import CallerFile, Team, create_app
+from penguin_delivery_relay import CallerFile, Group, create_app
 
 CODE = '7K3MQ9XW'
 SECRET = 'test-secret-key'
@@ -47,12 +47,12 @@ class ClockRanAway(BaseException):
 class Caller:
     """The caller's side of the interface, as plain data the tests change.
 
-    `team` is what identify() answers (None: no identity); `files` maps a posted token to
+    `group` is what identify() answers (None: no identity); `files` maps a posted token to
     the CallerFile it names; `events` and `logged` collect what the relay reports."""
 
-    def __init__(self, team=Team(pairing_code=CODE, team_number=6238,
-                                 user='student@example.com')):
-        self.team = team
+    def __init__(self, group=Group(pairing_code=CODE, group_number=6238,
+                                 user='alex@example.com')):
+        self.group = group
         self.files = {}
         self.events = []
         self.logged = []
@@ -65,13 +65,13 @@ class Caller:
         self.identified.append(request.path)
         if self.identify_error is not None:
             raise self.identify_error
-        return self.team
+        return self.group
 
-    def find_sliced_file(self, token, team):
-        """Records every (token, team) it is asked with, so a test can check the relay
-        passes the team identify answered for -- the caller's duty to refuse another
-        team's token depends on it."""
-        self.asked.append((token, team))
+    def find_sliced_file(self, token, group):
+        """Records every (token, group) it is asked with, so a test can check the relay
+        passes the group identify answered for -- the caller's duty to refuse another
+        group's token depends on it."""
+        self.asked.append((token, group))
         if self.find_error is not None:
             raise self.find_error
         return self.files.get(token)

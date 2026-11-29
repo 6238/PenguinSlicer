@@ -12,7 +12,7 @@ import threading
 
 import pytest
 
-from penguin_delivery_relay import CallerFile, Team, relay_of
+from penguin_delivery_relay import CallerFile, Group, relay_of
 from penguin_delivery_relay import relay as relay_module
 from penguin_delivery_relay import routes
 
@@ -33,7 +33,7 @@ def send(client, token='tok'):
 
 class TestStatusRoute:
     def test_no_identity_is_401_with_an_error_report(self, client, caller):
-        caller.team = None
+        caller.group = None
         resp = client.get('/printer/status')
         assert resp.status_code == 401
         body = resp.get_json()
@@ -41,14 +41,14 @@ class TestStatusRoute:
         assert body['error'] == 'Session verification required.'
         assert body['error_report']['code'] == 'delivery.no_session'
 
-    def test_unpaired_when_the_team_has_no_code(self, client, caller):
-        caller.team = Team(pairing_code=None, team_number=6238)
+    def test_unpaired_when_the_group_has_no_code(self, client, caller):
+        caller.group = Group(pairing_code=None, group_number=6238)
         resp = client.get('/printer/status')
         assert resp.status_code == 200
         assert resp.get_json() == relay_module.PrinterRelay.UNPAIRED
 
     def test_a_malformed_code_reads_as_unpaired(self, client, caller):
-        caller.team = Team(pairing_code='nope')     # ('not a code' normalises to N0TAC0DE)
+        caller.group = Group(pairing_code='nope')     # ('not a code' normalises to N0TAC0DE)
         assert client.get('/printer/status').get_json()['paired'] is False
 
     def test_the_first_poll_presents_the_code_and_shows_waiting(self, client, relay):
@@ -59,7 +59,7 @@ class TestStatusRoute:
         assert relay.begin_exchange(CODE)          # the poll is what made pairing possible
 
     def test_the_display_form_of_a_code_works(self, client, caller):
-        caller.team = Team(pairing_code='7k3m-q9xw')
+        caller.group = Group(pairing_code='7k3m-q9xw')
         assert client.get('/printer/status').get_json()['code'] == '7K3M-Q9XW'
 
     def test_an_online_running_snapshot_is_served_with_its_display_name(self, client, relay):
@@ -94,7 +94,7 @@ class TestStatusRoute:
     def test_a_failed_last_result_carries_an_error_report(self, client, relay):
         go_online(relay)
         relay.claim_job(CODE, job_id='j8f3a2c1', download_path='/d', filename='f',
-                        team_number=None)
+                        group_number=None)
         relay.finish_job(CODE, 'j8f3a2c1', ok=False,
                          reason='the printer refused the print start command')
         last = client.get('/printer/status').get_json()['last_result']
@@ -105,7 +105,7 @@ class TestStatusRoute:
     def test_a_successful_last_result_carries_none(self, client, relay):
         go_online(relay)
         relay.claim_job(CODE, job_id='j8f3a2c1', download_path='/d', filename='f',
-                        team_number=None)
+                        group_number=None)
         relay.finish_job(CODE, 'j8f3a2c1', ok=True, reason=None)
         last = client.get('/printer/status').get_json()['last_result']
         assert last['ok'] is True
@@ -120,11 +120,11 @@ class TestJobsRoute:
         go_online(relay)
 
     def test_no_identity_is_401(self, client, caller):
-        caller.team = None
+        caller.group = None
         assert send(client).status_code == 401
 
-    def test_a_team_without_a_code_is_refused(self, client, caller):
-        caller.team = Team(pairing_code=None)
+    def test_a_group_without_a_code_is_refused(self, client, caller):
+        caller.group = Group(pairing_code=None)
         resp = send(client)
         assert resp.status_code == 409
         assert resp.get_json()['error'] == 'No printer paired'
@@ -132,7 +132,7 @@ class TestJobsRoute:
 
     def test_an_identify_that_raises_is_refused_as_unreadable_not_as_unpaired(
             self, client, caller):
-        """The team may well be paired: what failed is reading who is asking."""
+        """The group may well be paired: what failed is reading who is asking."""
         caller.identify_error = ValueError('a list where a mapping belongs')
         resp = send(client)
         assert resp.status_code == 401
@@ -141,7 +141,7 @@ class TestJobsRoute:
                                  'ValueError: a list where a mapping belongs')
         report = body['error_report']
         assert report['code'] == 'delivery.identity_unreadable'
-        assert report['message'] == 'The printer service could not read who sent this print.'
+        assert report['message'] == 'PenguinSlicer could not read who sent this print.'
         assert report['remedy'] == 'Sign in again, then send the print once more.'
         assert report['detail'] == body['error']
         assert 'need_verification' not in body
@@ -176,11 +176,11 @@ class TestJobsRoute:
         assert resp.get_json()['error_report']['code'] == 'delivery.sliced_file_missing'
         assert caller.asked == []
 
-    def test_find_sliced_file_is_asked_with_the_token_and_the_identified_team(
+    def test_find_sliced_file_is_asked_with_the_token_and_the_identified_group(
             self, client, caller, tmp_path):
         caller.offer(tmp_path)
         send(client)
-        assert caller.asked == [('tok', caller.team)]
+        assert caller.asked == [('tok', caller.group)]
 
     def test_a_find_sliced_file_that_raises_is_an_error_report_not_a_500_page(
             self, client, caller, app):
@@ -292,7 +292,7 @@ class TestJobsRoute:
         caller.offer(tmp_path)
         job_id = send(client).get_json()['job_id']
         assert caller.events == [('printer_send', {
-            'team_number': 6238, 'user': 'student@example.com',
+            'group_number': 6238, 'user': 'alex@example.com',
             'metadata': {'job_id': job_id, 'filename': 'sample_part.gcode.3mf'}})]
         assert any(job_id in line and 'queued' in line for line in caller.logged)
 
@@ -476,7 +476,7 @@ class TestDaemonRoutes:
     def test_sync_stores_the_snapshot_and_hands_out_a_job(self, client, relay, auth, https):
         go_online(relay)
         relay.claim_job(CODE, job_id='j8f3a2c1', download_path='/printer/download/t',
-                        filename='sample_part.gcode.3mf', team_number=6238)
+                        filename='sample_part.gcode.3mf', group_number=6238)
         body = client.post('/printer/daemon/sync', json=running('x'), headers=auth(),
                            **https).get_json()
         assert body['job']['id'] == 'j8f3a2c1'
@@ -485,11 +485,11 @@ class TestDaemonRoutes:
 
     def test_the_job_on_the_wire_carries_only_the_documented_fields(
             self, client, relay, auth, https, clock):
-        """The relay's state -- team_number, the job state, the hand-out time, which
+        """The relay's state -- group_number, the job state, the hand-out time, which
         daemon holds the start -- is the relay's bookkeeping and is never sent to the daemon."""
         go_online(relay)
         relay.claim_job(CODE, job_id='j8f3a2c1', download_path='/printer/download/t',
-                        filename='sample_part.gcode.3mf', team_number=6238, size=9,
+                        filename='sample_part.gcode.3mf', group_number=6238, size=9,
                         sha256='ab' * 32)
         job = client.post('/printer/daemon/sync', json=IDLE, headers=auth(),
                           **https).get_json()['job']
@@ -521,20 +521,20 @@ class TestDaemonRoutes:
                                                           https):
         go_online(relay)
         relay.claim_job(CODE, job_id='j8f3a2c1', download_path='/d',
-                        filename='sample_part.gcode.3mf', team_number=6238)
+                        filename='sample_part.gcode.3mf', group_number=6238)
         relay.store_status(CODE, IDLE)
         resp = client.post('/printer/daemon/jobs/j8f3a2c1/ack', json={'ok': True},
                            headers=auth(), **https)
         assert resp.status_code == 200
         assert resp.get_json() == {'ok': True}
-        assert caller.events == [('printer_ack', {'team_number': 6238, 'metadata': {
+        assert caller.events == [('printer_ack', {'group_number': 6238, 'metadata': {
             'job_id': 'j8f3a2c1', 'ok': True, 'error': None, 'code': None}})]
         assert relay.status_for(CODE)['last_result']['ok'] is True
 
     def test_a_failed_ack_keeps_the_daemons_reason(self, client, relay, auth, https):
         go_online(relay)
         relay.claim_job(CODE, job_id='j8f3a2c1', download_path='/d', filename='f',
-                        team_number=None)
+                        group_number=None)
         client.post('/printer/daemon/jobs/j8f3a2c1/ack',
                     json={'ok': False, 'error': 'download answered 404'},
                     headers=auth(), **https)
@@ -554,7 +554,7 @@ class TestDaemonRoutes:
         every status poll into a 500 for the ten minutes the result is shown."""
         go_online(relay)
         relay.claim_job(CODE, job_id='j8f3a2c1', download_path='/d', filename='f',
-                        team_number=None)
+                        group_number=None)
         ack = client.post('/printer/daemon/jobs/j8f3a2c1/ack',
                           json={'ok': False, 'error': error}, headers=auth(), **https)
         assert ack.status_code == 200
@@ -594,7 +594,7 @@ class TestDaemonRoutes:
         assert relay.status_for(CODE)['online'] is True
         go_online(relay)
         relay.claim_job(CODE, job_id='j8f3a2c1', download_path='/d', filename='f',
-                        team_number=None)
+                        group_number=None)
         ack = client.post('/printer/daemon/jobs/j8f3a2c1/ack', json=body, headers=auth(),
                           **https)
         assert ack.status_code == 200
@@ -617,12 +617,12 @@ class TestDaemonRoutes:
         the route reports the expiry AFTER that read, not before."""
         go_online(relay)
         relay.claim_job(CODE, job_id='j8f3a2c1', download_path='/d', filename='f',
-                        team_number=6238)
+                        group_number=6238)
         clock.advance(4 * 60)
         body = client.post('/printer/daemon/sync', json=IDLE, headers=auth(),
                            **https).get_json()
         assert body['job'] is None
-        assert caller.events == [('printer_ack', {'team_number': 6238, 'metadata': {
+        assert caller.events == [('printer_ack', {'group_number': 6238, 'metadata': {
             'job_id': 'j8f3a2c1', 'ok': False, 'error': 'printer did not pick up the job',
             'expired': True}})]
         assert any('expired: printer did not pick up the job' in l for l in caller.logged)
@@ -723,13 +723,13 @@ class TestRateLimits:
                             headers={'X-Forwarded-For': '198.51.100.4'}, **https)
         assert other.status_code == 429
 
-    def test_the_status_limit_is_per_team_and_carries_an_error_report(self, client, caller):
+    def test_the_status_limit_is_per_group_and_carries_an_error_report(self, client, caller):
         for _ in range(120):
             assert client.get('/printer/status').status_code == 200
         refused = client.get('/printer/status')
         assert refused.status_code == 429
         assert refused.get_json()['error_report']['code'] == 'delivery.rate_limited'
-        caller.team = Team(pairing_code='ABCDEFGH')
+        caller.group = Group(pairing_code='ABCDEFGH')
         assert client.get('/printer/status').status_code == 200
 
     def test_ten_sends_a_minute(self, client, relay):
@@ -783,7 +783,7 @@ def test_a_signed_out_request_on_a_job_route_is_logged(client, caller, method, p
     """The reviewer's sequence: nobody signed in, each delivery job route answered 401 with
     an error report and logged nothing. Now each logs the route, the refusal and the
     job, with no secret in it."""
-    caller.team = None
+    caller.group = None
     resp = client.open(path, method=method)
     assert resp.status_code == 401
     assert resp.get_json()['error_report']
@@ -804,7 +804,7 @@ def test_an_unreadable_identity_on_a_job_route_is_logged(client, caller, method,
 
 
 @pytest.mark.parametrize('method,path,name', JOB_ROUTES)
-def test_a_rate_limited_request_on_a_job_route_is_logged_with_its_team(
+def test_a_rate_limited_request_on_a_job_route_is_logged_with_its_group(
         client, caller, method, path, name):
     limit = routes.STATUS_LIMIT if method == 'GET' else routes.JOBS_LIMIT
     for _ in range(limit.count + 1):
@@ -812,14 +812,14 @@ def test_a_rate_limited_request_on_a_job_route_is_logged_with_its_team(
     assert resp.status_code == 429
     lines = [line for line in refusal_lines(caller, name) if 'status=429' in line]
     assert len(lines) == 1, caller.logged
-    assert 'error=rate_limited' in lines[0] and 'team=6238' in lines[0]
+    assert 'error=rate_limited' in lines[0] and 'group=6238' in lines[0]
     assert relay_module.printer_tag(CODE) in lines[0] and CODE not in lines[0]
 
 
 def test_every_other_refusal_names_itself_in_its_line(client, caller, https, auth):
     """The caller routes and the daemon routes: each refused request's line says which
     refusal it was."""
-    caller.team = None
+    caller.group = None
     client.get('/printer/status')
     client.post('/printer/jobs', json={'token': 'tok'})
     client.post('/printer/daemon/sync', json=IDLE)                      # no token, HTTP
