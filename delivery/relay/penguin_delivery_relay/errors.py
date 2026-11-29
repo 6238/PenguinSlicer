@@ -8,10 +8,10 @@ reported from where it happens, by its code:
   say) and the underlying evidence in `detail`;
 - the relay builds its own refusals, expiries and print outcomes by code.
 
-The relay's refusals still travel beside the error report as the one line of text they
-always were (the `error` of a refused send, the `reason` of a failed job), and a daemon
-that sends no code (one older than this version) is still understood: `error_report(text)`
-matches the texts in RULES to a code, falling through to `delivery.job_failed`.
+The engine's refusals of a send are one line of text (`PrinterRelay._refusal`), and a
+daemon that sends no code (one older than this version) gives its reason as text:
+`error_report(text)` matches the texts in RULES to a code, falling through to
+`delivery.job_failed`.
 
 `detail` is the underlying evidence, with any download token cut out, since a download
 path is a bearer credential. No pairing code, access code or token ever reaches a report.
@@ -41,25 +41,9 @@ class Code:
 #: that produces it on purpose.
 CODES = {
     # -- refused before any delivery job exists ------------------------------------------
-    'delivery.no_session': Code(
-        'PenguinSlicer could not tell who sent this request.',
-        'Sign in again, then send the print once more.', False, 'send'),
-    'delivery.identity_unreadable': Code(
-        'PenguinSlicer could not read who sent this print.',
-        'Sign in again, then send the print once more.', False, 'send'),
-    'delivery.sliced_file_unreadable': Code(
-        'PenguinSlicer could not read the sliced file for this print.',
-        'Send the print again in a moment, and slice the plate again if it fails twice.',
-        True, 'send'),
     'delivery.not_paired': Code(
         'No printer is paired with this group yet.',
         'Pair a printer in the printer details, then send the print again.', False, 'send'),
-    'delivery.sliced_file_missing': Code(
-        'The sliced file for this print is no longer available.',
-        'Slice the plate again and send the new file.', False, 'send', 'slice_again'),
-    'delivery.sliced_file_too_old': Code(
-        'This sliced file is too old to send to the printer.',
-        'Slice the plate again and send the new file.', False, 'send', 'slice_again'),
     'delivery.daemon_never_reported': Code(
         'The computer beside the printer has not checked in since it was paired or since '
         'the server started.',
@@ -94,13 +78,6 @@ CODES = {
     'delivery.rate_limited': Code(
         'Too many requests reached PenguinSlicer in a short time.',
         'Wait a minute, then try again.', True),
-    'delivery.relay_failed': Code(
-        'PenguinSlicer failed while handling this request.',
-        'Try again in a moment, and tell an administrator if it keeps happening.', True),
-    'delivery.job_unknown': Code(
-        'PenguinSlicer has no record of this print, perhaps because it restarted.',
-        'Look at the printer to see whether the part is printing before sending it again.',
-        False),
     'delivery.cancel_too_late': Code(
         'The start command for this print has already been sent to the printer, so it can '
         'no longer be cancelled from here.',
@@ -244,12 +221,7 @@ CODES = {
 #: The texts the relay and older daemons produce, matched in order to a code. The named
 #: groups fill the code's message.
 RULES = (
-    ('delivery.no_session', r'Session verification required\.'),
-    ('delivery.identity_unreadable', r'Could not read who is asking: (?P<error>.*)'),
-    ('delivery.sliced_file_unreadable', r'Could not read the sliced file: (?P<error>.*)'),
     ('delivery.not_paired', r'No printer paired'),
-    ('delivery.sliced_file_missing', r'File not found or expired'),
-    ('delivery.sliced_file_too_old', r'slice again'),
     ('delivery.daemon_never_reported',
      r"The daemon's computer has not reported since the service started; "
      r'check the setup guide\.'),
@@ -261,8 +233,6 @@ RULES = (
     ('delivery.printer_unreachable', r"Printer unreachable from the daemon's computer"),
     ('delivery.printer_state_unrecognised', r'Printer state not recognised: (?P<value>.*)'),
     ('delivery.job_in_flight', r'A job is already on its way to the printer'),
-    ('delivery.rate_limited', r'Too Many Requests: .*'),
-    ('delivery.relay_failed', r'The printer service failed: (?P<error>.*)'),
     ('delivery.job_not_picked_up', r'printer did not pick up the job'),
     ('delivery.job_not_confirmed', r'printer did not confirm the job'),
     ('delivery.start_refused', r'the printer refused the print start command'),

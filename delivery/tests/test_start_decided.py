@@ -15,7 +15,7 @@ from penguin_delivery_daemon import run_loop as rl
 from penguin_delivery_relay import deliveries as dl
 
 from link_faults import BASE, PROPERTY_SETTINGS, DaemonDied, Shop, check_start_path
-from test_link_faults import assert_no_tight_loop, assert_truthful
+from test_link_faults import assert_no_tight_loop, assert_truthful, assert_truthful_reports
 
 PREVIOUS = 'previous_part-j00000001'
 
@@ -101,21 +101,26 @@ class PrinterModel:
         return accepted
 
 
+def _refusal(answer):
+    """The error report of a refused answer, else an empty one."""
+    return answer.body if answer.status >= 400 else {}
+
+
 def resend(shop):
-    resp = shop.pages.post('/printer/jobs', json={'token': 'tok'}, base_url=BASE)
-    body = resp.get_json()
-    return resp.status_code, body.get('job_id'), (body.get('error_report') or {}).get('code')
+    answer = shop.send_answer()
+    job_id = (answer.body.get('delivery') or {}).get('id') if answer.status == 202 else None
+    return answer.status, job_id, _refusal(answer).get('code')
 
 
 def stop_following(shop, job_id):
-    resp = shop.pages.post(f'/printer/jobs/{job_id}/stop-following', base_url=BASE)
-    return resp.status_code, (resp.get_json().get('error_report') or {}).get('code')
+    answer = shop.stop_following(job_id)
+    return answer.status, _refusal(answer).get('code')
 
 
 def cancel(shop, job_id):
-    resp = shop.pages.post(f'/printer/jobs/{job_id}/cancel', base_url=BASE)
-    report = resp.get_json().get('error_report') or {}
-    return resp.status_code, report.get('code'), report.get('message')
+    answer = shop.cancel(job_id)
+    report = _refusal(answer)
+    return answer.status, report.get('code'), report.get('message')
 
 
 # --- defect 1: a picture with no main state is never free --------------------------------
@@ -363,6 +368,10 @@ CANCEL_AFTER_DAEMON_RESTART = {
     'gate': 'delivery.start_being_sent', 'noted': 'delivery.start_being_sent',
     'sent': 'delivery.start_being_sent', 'marked': 'delivery.cancel_too_late',
     'held': 'delivery.cancel_too_late', 'settled': 'delivery.already_finished'}
+#: What it must answer after a restart of the relay alone: the daemon goes on, sends the
+#: command and says so, and the new relay knows it.
+CANCEL_AFTER_RELAY_RESTART = dict.fromkeys(POINTS[:-1], 'delivery.cancel_too_late')
+CANCEL_AFTER_RELAY_RESTART['settled'] = 'delivery.already_finished'
 
 
 def drive_with_deaths(shop, seconds, until):
@@ -442,18 +451,22 @@ def test_a_restart_between_the_gate_and_the_settling_never_sends_a_second_start(
     assert len(shop.printer.started) == len(set(shop.printer.started))
     assert model.overlaps == [], model.overlaps
     sent_first = seen['commands_at_event'] == 1 or point not in ('gate', 'noted')
-    if half == 'daemon':
-        assert seen['cancel'][1] == CANCEL_AFTER_DAEMON_RESTART[point], seen['cancel']
-        first = shop.report(jobs[0])
-        if sent_first:
-            assert first['state'] == 'done', first
-        else:
-            assert first['error']['code'] == 'delivery.start_timeout', first
-            assert shop.printer.started == [] or len(jobs) > 1
+    # The relay's records survive its restart, so the first delivery job is live at the
+    # resend, which is refused (`delivery.job_in_flight`), and the cancel is answered from
+    # what the relay knows of the start: as for the daemon's restart when the daemon
+    # restarted too, and as with no restart when it did not.
+    expected = (CANCEL_AFTER_RELAY_RESTART if half == 'relay'
+                else CANCEL_AFTER_DAEMON_RESTART)[point]
+    assert seen['cancel'][1] == expected, seen['cancel']
+    if point != 'settled':                      # settled: the first had ended by then
+        assert seen['resend'] == 409 and len(jobs) == 1, (seen, jobs)
+    first = shop.report(jobs[0])
+    if sent_first or half == 'relay':
+        assert first['state'] == 'done', (first.get('error'), ' | '.join(shop.logged[-30:]))
     else:
-        assert seen['cancel'][1] == 'delivery.job_unknown', seen['cancel']
-    # The printer is not blocked: once its own print is over, a send prints. (A relay
-    # that restarted no longer knows the first job, so its print may still be going.)
+        assert first['error']['code'] == 'delivery.start_timeout', first
+        assert shop.printer.started == [] or len(jobs) > 1
+    # The printer is not blocked: once its own print is over, a send prints.
     assert drive_with_deaths(shop, 1800, lambda: not model.pending and
                              shop.printer._snapshot['state'] not in ('running', 'paused'))
     shop.drive(10)
@@ -466,14 +479,16 @@ def test_a_restart_between_the_gate_and_the_settling_never_sends_a_second_start(
 
 
 def test_both_halves_restarted_inside_the_hold_keep_the_printer_held(tmp_path):
-    """The reviewer's sequence (review 5, defect 3): start command at once, the printer
-    shows the print 200 s later; the daemon and the relay both restart at 40 s; the
-    resend at 70 s is accepted by the new relay, waits behind the note's hold, and is
-    refused once the first print shows. One start command."""
+    """The reviewer's sequence (review 5, defect 3), on the contract's relay: start command
+    at once, the printer shows the print 200 s later; the daemon and the relay both restart
+    at 40 s. The new relay takes the first delivery job up from its record, so the resend
+    at 70 s is refused while it is live, and so is a stop-following while the printer
+    reports; the printer, slow to show it, does not make the
+    restored print vanish, and the first job ends done. One start command."""
     shop = Shop(tmp_path)
     model = PrinterModel(shop, show_after=200, print_seconds=600)
     shop.online()
-    shop.send()
+    first = shop.send()
     seen = {}
 
     def both():
@@ -483,15 +498,16 @@ def test_both_halves_restarted_inside_the_hold_keep_the_printer_held(tmp_path):
 
     def again():
         seen['resend'] = resend(shop)
+        seen['stop'] = stop_following(shop, first)
 
     shop.at(40, both)
     shop.at(70, again)
-    shop.at(150, lambda: seen.update(stage=shop.report(seen['resend'][1])['stage']))
-    assert drive_with_deaths(shop, 1200, lambda: 'stage' in seen
-                             and shop.final(seen['resend'][1]))
-    assert seen['resend'][0] == 202
-    assert seen['stage'] == 'waiting_for_earlier_print'
-    assert shop.report(seen['resend'][1])['error']['code'] == 'delivery.printer_busy_at_start'
+    assert drive_with_deaths(shop, 1200, lambda: 'stop' in seen and shop.final(first))
+    assert seen['resend'] == (409, None, 'delivery.job_in_flight')
+    # Taken up as `printing` from its record, with fresh word: refused as still reporting
+    # (the record cannot say whether the printer had shown the print).
+    assert seen['stop'] == (409, 'delivery.still_reporting')
+    assert shop.report(first)['state'] == 'done'
     assert len(shop.printer.started) == 1 and model.overlaps == []
 
 
@@ -662,11 +678,15 @@ def test_time_nobody_watched_the_hold_is_not_counted(tmp_path):
     the network from 5 s to 400 s after the command; a resend arrives at 402 s and the
     printer shows the first print at 420 s. The gap between the first job's last look and
     the second job's first is time without a whole, fresh picture: it is not counted, so
-    the hold is still unsettled at 402 s and the second job is refused as busy."""
+    the hold is still unsettled at 402 s and the second job is refused as busy.
+
+    On the contract's relay the restart keeps the first delivery job, which the printer's
+    silence makes stale: the user stops following it at 395 s, which ends the daemon's
+    wait for it as the restart that forgot it once did, and sends again at 402 s."""
     shop = Shop(tmp_path)
     model = PrinterModel(shop, show_after=420, print_seconds=600)
     shop.online()
-    shop.send()
+    first = shop.send()
     seen = {}
 
     def relay_restart():
@@ -676,11 +696,13 @@ def test_time_nobody_watched_the_hold_is_not_counted(tmp_path):
     def after_command():
         shop.printer.outage(shop, 5, 395)
         shop.at(20, relay_restart)
+        shop.at(395, lambda: seen.update(stop=stop_following(shop, first)))
         shop.at(402, lambda: seen.update(resend=resend(shop)))
 
     shop.printer.after_start = after_command
     assert drive_with_deaths(shop, 1200, lambda: 'resend' in seen
                              and shop.final(seen['resend'][1]))
+    assert seen['stop'] == (200, None), seen
     assert seen['resend'][0] == 202
     assert model.overlaps == [], model.overlaps
     assert len(shop.printer.commanded) == 1, shop.printer.commanded
@@ -949,7 +971,8 @@ def random_starts(tmp_path, patch, show_after, previous_end, linger, partial, qu
 
         patch.setattr(rl.start_record, 'save', save)
     def over(job_id):
-        # A relay that restarted no longer knows a job it held: over for the caller.
+        # A job the relay does not know is over for the caller (the relay's records
+        # survive its restarts, so every job here is known).
         return shop.final(job_id) or shop.report(job_id) is None
 
     for _step in range(3600):
@@ -1000,14 +1023,4 @@ def random_starts(tmp_path, patch, show_after, previous_end, linger, partial, qu
 def assert_truthful_job(shop, job_id):
     """assert_truthful's report rules for one job of several (it also bounds the starts
     of the whole printer to one, which two jobs may rightly exceed)."""
-    final_seen = None
-    last_sequence = 0
-    for report in shop.reports:
-        if report['job'] != job_id:
-            continue
-        assert report['sequence'] >= last_sequence
-        last_sequence = report['sequence']
-        if final_seen is not None:
-            assert report == final_seen, 'a report after the final one'
-        if report['state'] in ('done', 'failed', 'cancelled'):
-            final_seen = report
+    assert_truthful_reports(shop, job_id)

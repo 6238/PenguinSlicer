@@ -23,22 +23,34 @@ from link_faults import PROPERTY_SETTINGS, check_start_path
 MAX_REQUESTS_PER_SECOND = 1.5
 
 
+def without_keeping(report):
+    """A report without `sliced_file_kept`, whose seconds to go fall as time passes."""
+    return {key: value for key, value in report.items() if key != 'sliced_file_kept'}
+
+
 def assert_truthful(shop, job_id):
-    """The caller's reports: sequence never goes back, nothing after a final state, and
-    the printer started the file at most once."""
+    """The caller's reports: sequence never goes back while one relay answers (a restarted
+    relay goes on from its record's, which the contract allows to be lower), nothing after
+    a final state, and the printer started the file at most once."""
     assert not shop.errors
     assert len(shop.printer.started) <= 1, shop.printer.started
+    assert_truthful_reports(shop, job_id)
+
+
+def assert_truthful_reports(shop, job_id):
     final_seen = None
     last_sequence = 0
-    for report in shop.reports:
+    last_relay = 0
+    for report, relay in zip(shop.reports, shop.report_relays):
         if report['job'] != job_id:
             continue
-        assert report['sequence'] >= last_sequence
-        last_sequence = report['sequence']
+        if relay == last_relay:
+            assert report['sequence'] >= last_sequence
+        last_sequence, last_relay = report['sequence'], relay
         if final_seen is not None:
-            assert report == final_seen, 'a report after the final one'
+            assert without_keeping(report) == final_seen, 'a report after the final one'
         if report['state'] in ('done', 'failed', 'cancelled'):
-            final_seen = report
+            final_seen = without_keeping(report)
 
 
 def assert_no_tight_loop(shop, seconds):
@@ -285,8 +297,11 @@ def test_a_daemon_clock_wrong_by_hours_changes_nothing(tmp_path):
 
 @pytest.mark.parametrize('point', ['after_send', 'before_download', 'before_start_gate',
                                    'before_ack', 'after_start'])
-def test_the_relay_restarting_mid_job_ends_in_a_defined_state_with_an_error_report(
-        tmp_path, point):
+def test_the_relay_restarting_mid_job_carries_the_delivery_job_to_its_end(tmp_path, point):
+    """A deploy of the front server at each point of a delivery job, with the link's
+    faults around it: the new relay takes the delivery job up from its record, the print
+    starts once and the job ends done. (tests/test_deploys_together.py deploys before
+    every request of a delivery job.)"""
     shop = Shop(tmp_path)
     shop.online()
     job_id = shop.send()
@@ -298,18 +313,13 @@ def test_the_relay_restarting_mid_job_ends_in_a_defined_state_with_an_error_repo
         shop.link.before[hooks[point]] = shop.restart_relay
     else:
         shop.printer.after_start = shop.restart_relay
-    shop.drive(900)
-    shop.status()                                   # the caller presents the code again
-    shop.drive(300)
-    resp = shop.pages.get(f'/printer/jobs/{job_id}', base_url='https://relay.test')
-    assert resp.status_code == 404
-    assert resp.get_json()['error_report']['code'] == 'delivery.job_unknown'
-    if point in ('before_ack', 'after_start'):
-        assert len(shop.printer.started) == 1      # it was printing already: once
-    else:
-        assert shop.printer.started == []          # unknown at the gate: never started
-    assert not shop.errors
-    assert shop.status()['online'] is True           # the daemon carries on
+    assert shop.drive(1200, lambda: shop.final(job_id)), shop.report(job_id)
+    assert shop.relay_restarts
+    assert shop.report(job_id)['state'] == 'done'
+    assert len(shop.printer.started) == 1
+    assert_truthful(shop, job_id)
+    shop.drive(30)
+    assert shop.status()['state'] == 'free'          # the daemon carries on
     assert shop.loops[0].running_job_id is None
 
 
@@ -353,13 +363,12 @@ def test_cancel_while_the_daemon_is_unreachable_takes_effect_when_it_returns(tmp
 
     def cut_off_and_cancel():
         shop.link.down_until = shop() + 120
-        answers.append(shop.pages.post(f'/printer/jobs/{job_id}/cancel',
-                                       base_url='https://relay.test'))
+        answers.append(shop.cancel(job_id))
 
     shop.at(8, cut_off_and_cancel)
     assert shop.drive(900, lambda: shop.final(job_id))
-    assert answers[0].status_code == 202, answers[0].get_json()
-    assert answers[0].get_json()['outcome'] == 'cancelling'
+    assert answers[0].status == 202, answers[0].body          # cancelling: the daemon holds it
+    assert answers[0].body['progress']['state'] == 'running'
     assert shop.report(job_id)['state'] == 'cancelled'
     assert shop.printer.started == []
     assert shop.printer.received == {}             # nothing left on the printer
@@ -385,9 +394,9 @@ def test_cancel_after_the_start_is_refused_and_the_print_goes_on(tmp_path):
     shop.online()
     job_id = shop.send()
     shop.drive(300, lambda: shop.printer.started)
-    resp = shop.pages.post(f'/printer/jobs/{job_id}/cancel', base_url='https://relay.test')
-    assert resp.status_code == 409
-    assert resp.get_json()['error_report']['code'] == 'delivery.cancel_too_late'
+    answer = shop.cancel(job_id)
+    assert answer.status == 409
+    assert answer.body['code'] == 'delivery.cancel_too_late'
     assert shop.drive(900, lambda: shop.final(job_id))
     assert shop.report(job_id)['state'] == 'done'
 
@@ -543,8 +552,8 @@ def random_faults(shop, die, outages, down, restart_daemon_at, after_start, quie
         shop.at(restart_daemon_at, die)
     if cancel_at is not None:
         def cancel_it():
-            resp = shop.pages.post(f'/printer/jobs/{job_id}/cancel', base_url=BASE)
-            code = (resp.get_json().get('error_report') or {}).get('code')
+            answer = shop.cancel(job_id)
+            code = answer.body.get('code') if answer.status >= 400 else None
             cancels.append((job_id, code, shop(), list(shop.printer.commanded)))
         shop.at(cancel_at, cancel_it)
     for _second in range(3600):
@@ -684,7 +693,7 @@ def test_a_404_page_on_the_ok_acknowledgement_never_blocks_the_queue(tmp_path):
     assert used and shop.report(job_id)['state'] == 'done'
     assert any('could not acknowledge' in line for line in shop.logged)
     shop.drive(120)
-    assert shop.status()['job'] is None
+    assert shop.status()['current'] is None
     assert shop.loops[0].pending_acks == {}
     shop.printer._snapshot = shop.printer._idle()
     shop.drive(10)
@@ -721,7 +730,7 @@ def test_a_printer_off_for_a_day_shows_its_true_age_then_ends_with_the_outcome_u
     shop.drive(3600 + 120, step=60)
     report = shop.report(job_id)
     assert (report['state'], report['error']['code']) == ('failed', 'delivery.outcome_unknown')
-    assert shop.status()['job'] is None
+    assert shop.status()['current'] is None
     shop.printer._snapshot = shop.printer._idle()
     shop.printer.off = False
     shop.drive(10)
@@ -741,23 +750,23 @@ def test_the_caller_stops_following_a_job_whose_daemon_is_gone(tmp_path):
     shop.drive(60)
     # The daemon's word that the command went never reached the relay: the refusal says
     # the start may have been sent, never that the print started (review 4, defect 3).
-    refused_too_late = shop.pages.post(f'/printer/jobs/{job_id}/cancel', base_url=BASE)
-    report = refused_too_late.get_json()['error_report']
+    refused_too_late = shop.cancel(job_id)
+    report = refused_too_late.body
     assert report['code'] == 'delivery.start_being_sent'
     assert 'started' not in report['message']
-    resp = shop.pages.post(f'/printer/jobs/{job_id}/stop-following', base_url=BASE)
-    assert resp.status_code == 200
-    assert resp.get_json()['progress']['error']['code'] == 'delivery.outcome_unknown'
-    assert shop.status()['job'] is None
+    answer = shop.stop_following(job_id)
+    assert answer.status == 200
+    assert answer.body['progress']['error']['code'] == 'delivery.outcome_unknown'
+    assert shop.status()['current'] is None
     assert len(shop.printer.started) == 1
 
 
 def test_stop_following_a_print_the_printer_still_reports_is_refused(tmp_path):
     shop = Shop(tmp_path)
     job_id = to_printing(shop)
-    resp = shop.pages.post(f'/printer/jobs/{job_id}/stop-following', base_url=BASE)
-    assert resp.status_code == 409
-    assert resp.get_json()['error_report']['code'] == 'delivery.still_reporting'
+    answer = shop.stop_following(job_id)
+    assert answer.status == 409
+    assert answer.body['code'] == 'delivery.still_reporting'
     assert dl.FOLLOWING >= {shop.report(job_id)['stage']}
 
 
@@ -784,11 +793,10 @@ def quiet_after_the_first_upload(shop, quiet_seconds):
     seen = {}
 
     def give_up_and_send_again():
-        seen['stop'] = shop.pages.post(f'/printer/jobs/{first}/stop-following',
-                                       base_url=BASE).status_code
-        resp = shop.pages.post('/printer/jobs', json={'token': 'tok'}, base_url=BASE)
-        seen['send'] = resp.status_code
-        seen['second'] = resp.get_json().get('job_id')
+        seen['stop'] = shop.stop_following(first).status
+        answer = shop.send_answer()
+        seen['send'] = answer.status
+        seen['second'] = (answer.body.get('delivery') or {}).get('id')
 
     shop.at(120, give_up_and_send_again)
     return first, seen
@@ -818,8 +826,7 @@ def test_a_second_file_waiting_for_fresh_word_can_be_cancelled(tmp_path):
     def cancel_while_waiting():
         # The daemon's job runs inside a tick here, so the caller acts on the shop's timers.
         seen['stage'] = shop.report(seen['second'])['stage']
-        seen['cancel'] = shop.pages.post(f"/printer/jobs/{seen['second']}/cancel",
-                                         base_url=BASE).status_code
+        seen['cancel'] = shop.cancel(seen['second']).status
 
     shop.at(240, cancel_while_waiting)
     assert shop.drive(15 * 60, lambda: 'second' in seen and shop.final(seen['second']))

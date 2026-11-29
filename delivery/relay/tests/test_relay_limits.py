@@ -8,7 +8,9 @@ are `RelaySettings`' fields; a test that needs a small one sets it."""
 import pytest
 
 from penguin_delivery_relay import Asker, RelaySettings
+from penguin_delivery_relay.limits import PRUNE_ABOVE, Limit, RateLimiter
 
+from relay_fakes import FakeClock
 from service_fakes import (AGENT, ALEX, CODE, DAEMON, GROUP, IDLE, OTHER_GROUP,
                            SAM, Bench, sliced_file)
 
@@ -233,3 +235,53 @@ def test_the_group_of_the_second_daemon_is_its_own():
     assert bench.paired_record(OTHER_GROUP)['daemon'] == SECOND_DAEMON
     assert bench.paired_record(GROUP)['daemon'] == DAEMON
     assert bench.sync(token=second).status_code == 200
+
+
+# -- the rate limiter on its own (limits.py) ------------------------------------------------
+
+class TestRateLimiter:
+    def test_a_window_allows_its_count_then_answers_the_wait(self):
+        clock = FakeClock(100.0)
+        limiter = RateLimiter(clock)
+        limit = Limit(3, 60.0)
+        assert [limiter.hit('r', 'k', limit) for _ in range(3)] == [None, None, None]
+        clock.advance(15)
+        assert limiter.hit('r', 'k', limit) == 45.0
+
+    def test_the_window_opens_at_the_first_request_and_closes_after_its_period(self):
+        clock = FakeClock(100.0)
+        limiter = RateLimiter(clock)
+        limit = Limit(1, 60.0)
+        assert limiter.hit('r', 'k', limit) is None
+        clock.advance(59.9)
+        assert limiter.hit('r', 'k', limit) == pytest.approx(0.1)
+        clock.advance(0.1)
+        assert limiter.hit('r', 'k', limit) is None
+
+    def test_routes_and_keys_count_separately(self):
+        limiter = RateLimiter(FakeClock())
+        limit = Limit(1, 60.0)
+        assert limiter.hit('a', 'k', limit) is None
+        assert limiter.hit('b', 'k', limit) is None
+        assert limiter.hit('a', 'other', limit) is None
+        assert limiter.hit('a', 'k', limit) is not None
+
+    def test_expired_windows_are_pruned_once_the_table_is_large(self):
+        clock = FakeClock()
+        limiter = RateLimiter(clock)
+        for n in range(PRUNE_ABOVE + 1):
+            limiter.hit('r', n, Limit(1, 60.0))
+        clock.advance(61)
+        limiter.hit('r', 'fresh', Limit(1, 60.0))
+        assert len(limiter) == 1
+
+    def test_reset_forgets_every_count(self):
+        limiter = RateLimiter(FakeClock())
+        limiter.hit('r', 'k', Limit(1, 60.0))
+        limiter.reset()
+        assert len(limiter) == 0
+        assert limiter.hit('r', 'k', Limit(1, 60.0)) is None
+
+    def test_a_limit_names_itself_in_words(self):
+        assert str(Limit(60, 60.0)) == '60 per 1 minute'
+        assert str(Limit(5, 10.0)) == '5 per 10 seconds'

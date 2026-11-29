@@ -1,37 +1,30 @@
-"""In-memory relay state for the printer daemon.
+"""The relay's working memory: the engine of the contract's `Relay` (service.py).
 
-Keyed by the group's eight-character pairing code, which is the ONLY identity the relay
-trusts: a caller can claim any group number it likes, but the pairing code is
-forty random bits that live only with the group and on the daemon's computer.
-Nothing here is
-written to disk -- a restart empties the relay, and the daemon recovers by syncing again.
+One record per printer, keyed by the daemon id (the `key` the Relay gives the engine),
+holding the daemon's last snapshot and the printer's one job slot, and every delivery job's
+progress (deliveries.py), all behind one lock and against an injected clock. Nothing here
+is written anywhere: the Relay writes what must outlast a restart to its records and
+rebuilds the engine from them (`restore`).
 
-Deliberately free of Flask imports, so it unit-tests without an app and a caller can drive it
-directly. Everything Flask-shaped lives in routes.py.
+Free of Flask imports, so it unit-tests without an app.
 """
 
 import copy
-import hashlib
 import re
 import secrets
 import threading
 import time
 from collections import namedtuple, deque
 
-from itsdangerous import URLSafeSerializer
-
 from . import deliveries as dl
 from . import errors
 
-# Crockford base32 without I, L, O and U, so no two symbols look alike when an administrator reads
-# the code off the daemon's console and types it into a YAML file.
+# Crockford base32 without I, L, O and U, so no two symbols look alike when a user reads
+# the code off the daemon's console and types it in.
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CODE_LENGTH = 8
 
-TOKEN_SALT = "penguincam-printer"
-
-# A daemon counts as heard, and a snapshot as fresh, for two minutes.
-DAEMON_ONLINE_SECONDS = 120
+# A snapshot is fresh for two minutes.
 STATUS_ONLINE_SECONDS = 120
 # Records and snapshots are dropped a day after anything last touched them.
 RECORD_TTL_SECONDS = 24 * 60 * 60
@@ -39,8 +32,6 @@ STATUS_TTL_SECONDS = 24 * 60 * 60
 # Job deadlines: pick-up and confirmation.
 JOB_PENDING_TIMEOUT_SECONDS = 3 * 60
 JOB_HANDED_OUT_TIMEOUT_SECONDS = 15 * 60
-# How long a finished job's outcome is shown on the status line.
-LAST_RESULT_TTL_SECONDS = 10 * 60
 # Every record and delivery job is swept at most this often, so a record nobody reads
 # again still goes when its day is up.
 SWEEP_EVERY_SECONDS = 60
@@ -93,37 +84,15 @@ def bounded_snapshot(snapshot):
     return kept
 
 
-# Emitted by the relay when a job dies on a deadline; the routes drain these and log a
-# printer_ack metrics event, so the metrics show every job's end, not just the acked ones.
-ExpiryEvent = namedtuple('ExpiryEvent', 'code job_id group_number reason')
 # Emitted on every change of a delivery job's state or stage, for the log.
 Transition = namedtuple('Transition', 'code job_id group_number state stage error_code')
-
-
-def printer_tag(code):
-    """A short stable name for a pairing code in logs: never the code itself, which is a
-    credential. Eight hex digits of its SHA-256."""
-    if not code:
-        return '-'
-    return hashlib.sha256(f'penguin-delivery:{code}'.encode()).hexdigest()[:8]
-
-
-def generate_code():
-    """A fresh pairing code: eight symbols, forty bits, never all digits.
-
-    An all-digit code would be read out of an unquoted YAML value as an int, so it is
-    redrawn -- that way the administrator can quote it or not and the file still works."""
-    while True:
-        code = ''.join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
-        if not code.isdigit():
-            return code
 
 
 def normalize_code(value):
     """The canonical form of a pairing code, or None when it is not one.
 
-    Accepts what an administrator might actually type or what YAML might hand us: lower case, a
-    dash or spaces, an int from an unquoted all-digit value. O becomes 0; I and L become 1.
+    Accepts what a user might type: lower case, a dash or spaces, an int of an all-digit
+    code. O becomes 0; I and L become 1.
     """
     if value is None or isinstance(value, bool):
         return None
@@ -138,11 +107,6 @@ def normalize_code(value):
     if any(ch not in ALPHABET for ch in cleaned):
         return None
     return cleaned
-
-
-def format_code(code):
-    """Display form: two groups of four separated by a dash."""
-    return f"{code[:4]}-{code[4:]}"
 
 
 # The job id the daemon bakes into the uploaded file name, e.g. the '-j8f3a2c1' in
@@ -171,58 +135,19 @@ def new_job_id():
     return 'j' + secrets.token_hex(4)
 
 
-def _serializer(secret_key):
-    return URLSafeSerializer(secret_key, salt=TOKEN_SALT)
-
-
-def issue_token(code, secret_key, *, issued_at=None):
-    """Sign a daemon credential carrying the code and the issue time.
-
-    No expiry: retiring a daemon's computer means the caller no longer presents its code, after which no
-    fresh send names it. The issue time is for logging only and is never compared with
-    any clock."""
-    payload = {'code': code, 'iat': float(issued_at if issued_at is not None else time.time())}
-    return _serializer(secret_key).dumps(payload)
-
-
-def read_token(token, secret_key):
-    """(code, issued_at) for a correctly signed token, else None. Never raises."""
-    if not token or not isinstance(token, str):
-        return None
-    try:
-        payload = _serializer(secret_key).loads(token)
-    except Exception:  # a bad signature, a bad payload -- any decode failure is just "no"
-        return None
-    if not isinstance(payload, dict):
-        return None
-    code = normalize_code(payload.get('code'))
-    if code is None:
-        return None
-    try:
-        issued_at = float(payload.get('iat', 0.0))
-    except (TypeError, ValueError):
-        issued_at = 0.0
-    return code, issued_at
-
-
 class _Record:
-    """One printer, keyed by its normalised pairing code. Plain attributes; every access
-    happens under PrinterRelay's single lock."""
+    """One printer, keyed by its daemon id. Plain attributes; every access happens under
+    PrinterRelay's single lock."""
 
-    __slots__ = ('session_seen_at', 'daemon_seen_at', 'status', 'status_received_at',
-                 'job', 'last_result', 'last_result_at', 'touched_at', 'latest_delivery',
-                 'last_grant')
+    __slots__ = ('daemon_seen_at', 'status', 'status_received_at', 'job', 'touched_at',
+                 'latest_delivery', 'last_grant')
 
     def __init__(self, now):
-        self.session_seen_at = None
         self.daemon_seen_at = None
         self.status = None
         self.status_received_at = None
         self.job = None                 # {'id','download_path','filename','created_at',
                                         #  'state','group_number','handed_out_at'}
-        self.last_result = None         # {'ok': bool, 'reason': str | None,
-                                        #  'job_id': str, 'group_number': int | None}
-        self.last_result_at = None
         self.touched_at = now
         self.latest_delivery = None     # the id of this printer's most recent delivery job
         self.last_grant = None          # {'id', 'filename', 'at'}: the last start granted
@@ -238,18 +163,13 @@ class PrinterRelay:
 
     def __init__(self, clock=time.time, key=normalize_code):
         """`key` turns what a caller names a printer by into the key of its record, or
-        None: the normalised pairing code as built (`create_app`), the daemon id for the
-        contract's `Relay` (service.py)."""
+        None: the contract's `Relay` (service.py) gives the daemon id's check."""
         self._clock = clock
         self._key = key
         self._lock = threading.RLock()
         #: The ids of the delivery jobs that changed since the last `drain_touched`.
         self._touched = set()
-        # Signalled on every change of any delivery job, under the same lock, so a progress
-        # stream waits on an event rather than polling.
-        self._changed = threading.Condition(self._lock)
         self._records = {}
-        self._expiry_events = deque()
         self._deliveries = {}           # job id -> Delivery
         self._transitions = deque()
         self._last_sweep = None
@@ -262,8 +182,8 @@ class PrinterRelay:
     def _is_fresh(self, record, now):
         """Is this record's snapshot inside the two-minute window? Caller holds the lock.
 
-        The single definition of "online": status_for, ping and _refusal all read it, so the
-        status line and a send refusal can never disagree about the same instant. The
+        The single definition of "online": ping and _refusal both read it, so the daemon's
+        status command and a send refusal can never disagree about the same instant. The
         comparison is on the raw float -- truncating the age to whole seconds first would
         call a 120.5 second old snapshot fresh in one place and stale in another."""
         if record.status_received_at is None:
@@ -284,7 +204,7 @@ class PrinterRelay:
         if job is not None:
             if job['state'] == 'pending' and now - job['created_at'] > JOB_PENDING_TIMEOUT_SECONDS:
                 self._finish(code, record, job, ok=False,
-                             reason='printer did not pick up the job', record_event=True,
+                             reason='printer did not pick up the job',
                              error_code='delivery.job_not_picked_up')
             elif (job['state'] == 'handed_out' and not job.get('start_granted_to')
                   and now - job['handed_out_at'] > JOB_HANDED_OUT_TIMEOUT_SECONDS):
@@ -295,26 +215,17 @@ class PrinterRelay:
                 # down, so it stays in progress (marked stale) until the daemon or the
                 # printer's own report says how it went.
                 self._finish(code, record, job, ok=False,
-                             reason='printer did not confirm the job', record_event=True,
+                             reason='printer did not confirm the job',
                              error_code=('delivery.cancelled' if job.get('cancel_requested')
                                          else 'delivery.job_not_confirmed'),
                              detail=f'no start asked for within '
                                     f'{JOB_HANDED_OUT_TIMEOUT_SECONDS} s of the hand-out',
                              fields={'minutes': JOB_HANDED_OUT_TIMEOUT_SECONDS // 60})
-        if (record.last_result_at is not None
-                and now - record.last_result_at > LAST_RESULT_TTL_SECONDS):
-            record.last_result = None
-            record.last_result_at = None
         return True
 
-    def _finish(self, code, record, job, *, ok, reason, record_event=False, error_code=None,
-                detail=None, fields=None):
+    def _finish(self, code, record, job, *, ok, reason, error_code=None, detail=None,
+                fields=None):
         """Record a job's outcome and clear the job slot. Caller holds the lock.
-
-        `record_event` is set only by the lazy deadlines: a job that dies on a deadline is
-        never acknowledged, so the relay raises the metrics event itself. A real
-        acknowledgement is logged by the ack route instead, so setting it here too would
-        double-count.
 
         The delivery job lives on: an ok start moves it to `printing`, a cancel to
         `cancelled`, anything else to `failed` with its error report."""
@@ -324,14 +235,6 @@ class PrinterRelay:
                                                      fields=fields)
         if error_code == 'delivery.cancelled':
             report = None
-        record.last_result = {'ok': ok, 'reason': reason, 'job_id': job['id'],
-                              'group_number': job.get('group_number'),
-                              'error_report': report,
-                              'cancelled': error_code == 'delivery.cancelled'}
-        record.last_result_at = now
-        if record_event:
-            self._expiry_events.append(
-                ExpiryEvent(code, job['id'], job.get('group_number'), reason))
         delivery = self._deliveries.get(job['id'])
         if delivery is not None:
             if ok:
@@ -348,8 +251,8 @@ class PrinterRelay:
             self._note(delivery)
 
     def _note(self, delivery):
-        """Queue the delivery job's new transitions for the log and wake every stream.
-        Caller holds the lock.
+        """Queue the delivery job's new transitions for the log and mark it touched, for the
+        Relay's next settle. Caller holds the lock.
 
         A delivery job that has ended, by whatever route (the printer's report, the
         caller's stop-following, the day without word), frees its job slot here, so the
@@ -358,15 +261,7 @@ class PrinterRelay:
             record = self._records.get(delivery.code)
             if (record is not None and record.job is not None
                     and record.job['id'] == delivery.job_id):
-                job = record.job
                 record.job = None
-                record.last_result = {
-                    'ok': delivery.state == dl.DONE,
-                    'reason': None if delivery.error is None else delivery.error['message'],
-                    'job_id': job['id'], 'group_number': job.get('group_number'),
-                    'error_report': copy.deepcopy(delivery.error),
-                    'cancelled': delivery.state == dl.CANCELLED}
-                record.last_result_at = self._clock()
         for state, stage in delivery.transitions:
             error_code = (delivery.error or {}).get('code') if state == dl.FAILED else None
             self._transitions.append(Transition(delivery.code, delivery.job_id,
@@ -374,7 +269,6 @@ class PrinterRelay:
                                                 error_code))
         delivery.transitions.clear()
         self._touched.add(delivery.job_id)
-        self._changed.notify_all()
 
     def drain_touched(self):
         """Take and clear the ids of the delivery jobs that changed since the last call."""
@@ -403,42 +297,14 @@ class PrinterRelay:
             self._records[code] = record
         return record
 
-    def drain_expiry_events(self):
-        """Take and clear the expiry events recorded since the last call. The routes log a
-        printer_ack metrics event for each, so a job that died on a deadline still shows up
-        in the metrics."""
-        with self._lock:
-            events = list(self._expiry_events)
-            self._expiry_events.clear()
-        return events
-
-    # -- how a code becomes known ------------------------------------------------------
-
-    def note_code(self, code):
-        """The caller has presented this pairing code for a group it vouches for. The only way
-        a code becomes known to the relay (besides seed_code in development). Returns the
-        normalised code, or None if it was not one."""
-        code = self._key(code)
-        if code is None:
-            return None
-        with self._lock:
-            record = self._get(code, create=True)
-            record.session_seen_at = self._clock()
-            self._touch(record)
-        return code
-
-    def seed_code(self, code):
-        """Development only: pretend the caller presented this code, so a daemon can pair
-        against a relay no group has used yet. Wired to create_app's dev_pairing_code, which
-        the routes honour ONLY in development mode."""
-        return self.note_code(code)
+    # -- the daemon heard ----------------------------------------------------------------
 
     def note_daemon(self, code):
-        """A request carrying a valid token for this code arrived. Creates the record if
-        the relay restarted since the session last presented the code.
+        """A request carrying a valid token for this daemon arrived. Creates its record
+        when there is none (after a restart, say).
 
-        Returns the normalised code, or None if it was not one -- a malformed code makes no
-        record and raises nothing."""
+        Returns the key, or None if it was not one -- a malformed key makes no record and
+        raises nothing."""
         code = self._key(code)
         if code is None:
             return None
@@ -447,85 +313,6 @@ class PrinterRelay:
             record.daemon_seen_at = self._clock()
             self._touch(record)
         return code
-
-    def begin_exchange(self, code):
-        """The pairing exchange, atomically: True (and the caller mints a token) only when
-        a session has presented this code and no daemon has been heard for two minutes.
-
-        Marking daemon_seen_at here is what refuses a SECOND computer carrying a copied config
-        file while the first one is alive."""
-        code = self._key(code)
-        if code is None:
-            return False
-        with self._lock:
-            record = self._get(code)
-            if record is None or record.session_seen_at is None:
-                return False
-            now = self._clock()
-            if (record.daemon_seen_at is not None
-                    and now - record.daemon_seen_at <= DAEMON_ONLINE_SECONDS):
-                return False
-            record.daemon_seen_at = now
-            self._touch(record)
-            return True
-
-    # -- reads -------------------------------------------------------------------------
-
-    UNPAIRED = {'paired': False, 'waiting': False, 'online': False, 'age_seconds': None,
-                'status': None, 'job': None, 'last_result': None, 'delivery': None,
-                'code': None}
-
-    def status_for(self, code):
-        """Everything a caller's status line needs, computed from the relay's own clock.
-
-        The snapshot carries no timestamp: `age_seconds` is measured from when the sync
-        arrived here, so a daemon's computer with a wrong clock changes nothing."""
-        code = self._key(code)
-        if code is None:
-            return dict(self.UNPAIRED)
-        with self._lock:
-            record = self._get(code)
-            if record is None:
-                return dict(self.UNPAIRED)
-            now = self._clock()
-            age = None if record.status_received_at is None else int(now - record.status_received_at)
-            last_result = None
-            if record.last_result is not None:
-                last_result = {'ok': record.last_result['ok'],
-                               'reason': record.last_result['reason'],
-                               'age_seconds': int(now - record.last_result_at)}
-                if record.last_result.get('error_report') is not None:
-                    last_result['error_report'] = copy.deepcopy(
-                        record.last_result['error_report'])
-                if record.last_result.get('cancelled'):
-                    last_result['cancelled'] = True
-            job = None
-            if record.job is not None:
-                job = {'id': record.job['id'], 'state': record.job['state'],
-                       'filename': record.job['filename'],
-                       'display_name': strip_job_suffix(record.job['filename'])}
-            # The raw name stays, so a caller can still match the job id in it; display_name
-            # is what a caller shows.
-            status = copy.deepcopy(record.status) if record.status else None
-            if status is not None:
-                status['display_name'] = strip_job_suffix(status.get('file') or '')
-            delivery = self._deliveries.get(record.latest_delivery or '')
-            report = None
-            if delivery is not None:
-                if delivery.refresh(now):
-                    self._note(delivery)
-                report = copy.deepcopy(delivery.report)
-            return {
-                'paired': True,
-                'waiting': record.daemon_seen_at is None,
-                'online': self._is_fresh(record, now),
-                'age_seconds': age,
-                'status': status,
-                'job': job,
-                'last_result': last_result,
-                'delivery': report,
-                'code': format_code(code),
-            }
 
     # -- writes ------------------------------------------------------------------------
 
@@ -618,16 +405,6 @@ class PrinterRelay:
             record.status_received_at = now
             self._touch(record)
             status = record.status or {}
-            # A FAILED result whose job the printer is now reporting: the printer has the
-            # job whatever the acknowledgement said. A success is left for the caller to
-            # see; it expires on its own.
-            names = f"{status.get('job_name') or ''} {status.get('file') or ''}"
-            if (record.last_result is not None
-                    and not record.last_result['ok']
-                    and record.last_result.get('job_id')
-                    and record.last_result['job_id'] in names):
-                record.last_result = None
-                record.last_result_at = None
             self._follow_prints(code, status, progress, now)
             return self._offer_job(record, now)
 
@@ -832,17 +609,6 @@ class PrinterRelay:
                 self._note(delivery)
             return copy.deepcopy(delivery.report)
 
-    def wait_for_report(self, code, job_id, after_sequence, timeout):
-        """Block until the delivery job has a report newer than `after_sequence`, or for
-        `timeout` seconds, then return its latest report (None when unknown). The wait is
-        on the relay's condition, so it ends the moment anything changes."""
-        with self._lock:
-            delivery = self._deliveries.get(job_id)
-            if (delivery is not None and delivery.sequence <= after_sequence
-                    and not delivery.final):
-                self._changed.wait(timeout)
-        return self.delivery_report(code, job_id)
-
     def sweep(self):
         """Drop every expired record and every final delivery job past its keeping time,
         at most once a minute on the relay's clock. Returns how many went."""
@@ -899,8 +665,8 @@ class PrinterRelay:
     def ping(self, code):
         """Read-only health answer for `penguincam-printer status`.
 
-        Stores nothing -- deliberately NOT recording daemon_seen_at, so an administrator running
-        status while the service is down cannot block the service's next exchange."""
+        Stores nothing: it is no word of the daemon's run, so the record's `daemon_seen_at`
+        is left as it was."""
         code = self._key(code)
         with self._lock:
             record = self._get(code)
@@ -909,17 +675,6 @@ class PrinterRelay:
             return {'ok': True,
                     'waiting': record.daemon_seen_at is None,
                     'online': self._is_fresh(record, self._clock())}
-
-    def held_job_id(self, code):
-        """The id of the job the relay holds for this code, or None. Applies the lazy
-        deadlines like every other read. The routes use it to drop a sliced file once its
-        job is no longer held."""
-        code = self._key(code)
-        with self._lock:
-            record = self._get(code)
-            if record is None or record.job is None:
-                return None
-            return record.job['id']
 
     # -- for the contract's Relay (service.py) --------------------------------------------
 
@@ -944,15 +699,6 @@ class PrinterRelay:
             kept = [step for step in self._transitions if step.job_id != job_id]
             self._transitions.clear()
             self._transitions.extend(kept)
-
-    def know(self, code):
-        """Make sure a record exists for this key, so that a claim can be refused for what
-        the record says rather than for having none."""
-        code = self._key(code)
-        if code is None:
-            return
-        with self._lock:
-            self._get(code, create=True)
 
     def peek_start(self, code, job_id, instance):
         """What `grant_start` would answer now, changing nothing: 'start' (and whether it
@@ -1048,6 +794,8 @@ class PrinterRelay:
             if start_sent:
                 delivery.start_sent = True
                 delivery.stage = 'printing'
+                # The printer may not have shown it yet: it has its five minutes.
+                delivery.vanish_after_s = dl.RESTORED_VANISH_SECONDS
             delivery.sequence = int(sequence)
             delivery.transitions.clear()
             delivery._emit(now)

@@ -36,7 +36,7 @@ class SimTestCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        self.sim = SimulatedPrinter(self.scenario).start()
+        self.sim = SimulatedPrinter(self.scenario, access_code=self.access_code).start()
         self.addCleanup(self.sim.stop)
         self.clock = FakeClock()
         self.logged = []
@@ -155,7 +155,6 @@ class TestWholePrint(SimTestCase):
 
     def test_the_relay_follows_the_print_to_done_from_the_daemons_snapshots(self):
         relay = PrinterRelay(clock=FakeClock())
-        relay.note_code('7K3MQ9XW')
         relay.note_daemon('7K3MQ9XW')
         relay.store_status('7K3MQ9XW', self.link.snapshot())
         relay.claim_job('7K3MQ9XW', job_id='j8f3a2c1', download_path='/d',
@@ -181,6 +180,153 @@ class TestWholePrint(SimTestCase):
         of README-details.md): the library connects with verification off on both protocols. Pinned
         here so a change upstream is noticed."""
         self.assertEqual(self.link.snapshot()['state'], pr.IDLE)
+
+
+class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
+    """The whole delivery, end to end, with nothing faked but the clocks and the front
+    server: the daemon's real RunLoop, RelayClient and PrinterLink, the real printer
+    library over loopback sockets to the simulated printer, and the contract's Relay behind
+    the stand-in caller (together/caller.py), reached through an in-process session. The
+    daemon offers its pairing code, the page types it, the daemon collects its token, the
+    page sends the sliced file, and the delivery job goes through each stage of a delivery
+    to a free printer (waiting for the daemon, downloading, uploading, starting, printing,
+    with each of the scenario's printer stages) to a finished print, which the page reads
+    as `done`. (`waiting_for_printer`, `waiting_for_earlier_print`, `start_not_shown` and
+    `waiting_for_person` are stages of a busy, slow or waiting printer, held by the shop
+    of faults in tests/test_link_faults.py and tests/test_start_decided.py.)"""
+    # Not part of the examples' group id, which tests/secret_guard.py finds in every line.
+    access_code = '40917253'
+
+    def test_paired_sent_through_every_stage_to_a_finished_print(self):
+        from service_fakes import Clock, Log
+        from together.caller import SLICE, USER, StandInCaller
+        from together.transport import InProcessSession
+        from penguin_delivery_daemon.relay_client import RelayClient
+
+        sliced = os.path.join(self.tmp, 'sample_part.gcode.3mf')
+        with open(sliced, 'wb') as handle:
+            handle.write(CONTENT)
+        front = Clock()
+        caller = StandInCaller(store_root=os.path.join(self.tmp, 'state'), sliced_path=sliced,
+                               clock=front, log=Log())
+        caller.relay._started_at = front.now()
+        relay = caller.relay
+        session = InProcessSession(caller.app)
+        base = 'https://relay.test'
+        starts = []
+        original_start = self.link.start
+
+        def start(name):
+            starts.append(name)
+            return original_start(name)
+
+        self.link.start = start
+
+        def sleep(seconds):
+            """Both clocks move; after the start command, the printer's answer is let in
+            before the daemon looks again."""
+            front.advance(seconds)
+            self.clock.sleep(seconds)
+            if starts:
+                self.assertTrue(self.sim.wait_for(lambda: len(self.sim.commands) >= len(starts)))
+                if self.sim.published:
+                    last = self.sim.published[-1]
+                    self.wait_until(lambda: self.has(last), 'the answer to the start')
+
+        config = DaemonConfig(backend_url=base, pairing_code='B6MQDN77',
+                              daemon_id='d3f8a61c09b27e450', printer_name='Shop H2S',
+                              printer_model='H2S', path=os.path.join(self.tmp, 'c.toml'))
+        client = RelayClient(base, session=session)
+        loop = rl.RunLoop(config, client, self.link, clock=self.clock, sleep=sleep,
+                          log=self.logged.append, executor=rl.InlineExecutor(),
+                          download_dir=self.tmp, rand=lambda: 0.0, instance='sim',
+                          save_token=lambda *a: None)
+
+        def tick(seconds):
+            sleep(seconds)
+            relay.tick()
+            loop.tick()
+
+        # The job runs inside the loop's tick (InlineExecutor). On a computer beside a
+        # printer the fetch and the upload take time, while the loop's own thread syncs the
+        # job's stage; here each takes one second of both clocks, during which the loop
+        # ticks once, as that thread would.
+        during = {'depth': 0}
+
+        def one_second_of_the_loop():
+            if during['depth']:
+                return
+            during['depth'] += 1
+            try:
+                tick(1)
+            finally:
+                during['depth'] -= 1
+
+        fetch = session.get
+
+        def slow_fetch(url, **kwargs):
+            if '/printer/download/' in url:
+                one_second_of_the_loop()
+            return fetch(url, **kwargs)
+
+        session.get = slow_fetch
+        upload = self.link.upload
+
+        def slow_upload(*args, **kwargs):
+            one_second_of_the_loop()
+            return upload(*args, **kwargs)
+
+        self.link.upload = slow_upload
+
+        # Pairing: offered, typed on the page, collected, the first sync.
+        loop.tick()
+        self.assertEqual(relay.pair(USER, 'b6mq-dn77').status, 201)
+        tick(30)
+        self.assertTrue(client.token)
+        tick(1)
+        printer = relay.printer(USER).body['printer']
+        self.assertEqual((printer['state'], printer['name']), ('free', 'Shop H2S'))
+
+        # The send, followed as a page's stream follows it.
+        answer = relay.send(USER, caller.sliced.sliced_file())
+        self.assertEqual(answer.status, 202)
+        delivery = answer.body['delivery']['id']
+        reports = []
+        subscription = relay.subscribe(USER, delivery, reports.append)
+        reports.insert(0, subscription.first)
+        tick(5)                                  # collected, fetched, uploaded, started
+        remote = f'sample_part-{delivery}.gcode.3mf'
+        self.assertIn(remote, self.sim.files, self.logged)
+        self.assertEqual(self.sim.files[remote], CONTENT)
+        self.assertEqual(self.sim.started, [remote])
+        self.assertEqual(len(self.sim.commands), 1)
+        while self.step():
+            tick(10)                             # a printing daemon syncs every 10 s
+        stages = [(r['state'], r['stage']) for r in reports if r is not None]
+        self.assertEqual(stages[:5], [('queued', 'waiting_for_daemon'),
+                                      ('running', 'waiting_for_daemon'),
+                                      ('running', 'downloading'),
+                                      ('running', 'uploading'),
+                                      ('running', 'starting')])
+        self.assertEqual(stages[-1][0], 'done')
+        # Each of the scenario's printer stages and figures reached the page in order.
+        printing = [(r['printer_stage'], r['percent']) for r in reports
+                    if r is not None and r['state'] == 'running' and r['stage'] == 'printing'
+                    and r.get('printer_stage')]
+        # (The first document, heating the bed, is the answer to the start command, read
+        # while the delivery job is `starting`.)
+        self.assertEqual([stage for stage, _ in printing][:3],
+                         ['leveling_bed', 'cleaning_nozzle', 'printing'])
+        self.assertEqual([percent for stage, percent in printing if stage == 'printing'],
+                         [25, 50, 75])
+        final = relay.delivery(USER, delivery).body['progress']
+        self.assertEqual((final['state'], final['percent']), ('done', 100))
+        self.assertEqual(final['sliced_file_kept']['slice'], SLICE)
+        self.assertEqual([r['sequence'] for r in reports if r is not None],
+                         sorted(r['sequence'] for r in reports if r is not None))
+        mine = relay.mine(USER).body
+        self.assertEqual((mine['live'], mine['last_print']['id']), (None, delivery))
+        self.assertEqual(relay.printer(USER).body['printer']['state'], 'free')
 
 
 class TestUploadFaults(SimTestCase):
@@ -324,6 +470,8 @@ class TestTls12(SimTestCase):
         self.assertEqual((ok, code), (True, None))
         self.assertEqual(self.sim.files[SUFFIXED], content)
         self.assertEqual(self.sim.started, [SUFFIXED])
+        # The version of the upload's own data connection, kept for telemetry.
+        self.assertEqual(self.link.upload_tls_version, 'TLSv1.2')
 
 
 class TestTls13(SimTestCase):
@@ -340,6 +488,7 @@ class TestTls13(SimTestCase):
             self.assertEqual((ok, code), (True, None))
             self.assertEqual(self.sim.files[SUFFIXED], content)
             self.assertEqual(self.sim.started, [SUFFIXED])
+            self.assertEqual(self.link.upload_tls_version, 'TLSv1.3')
             # Whole the first time: no upload was retried after a short listing.
             self.assertEqual([line for line in self.logged if 'did not work' in line], [])
             self.sim.status = dict(self.sim.scenario['idle'])
@@ -560,7 +709,6 @@ class FollowedByTheRelay(SimTestCase):
     def follow(self):
         relay = PrinterRelay(clock=FakeClock())
         code = '7K3MQ9XW'
-        relay.note_code(code)
         relay.note_daemon(code)
         relay.store_status(code, self.link.snapshot())
         relay.claim_job(code, job_id='j8f3a2c1', download_path='/d',

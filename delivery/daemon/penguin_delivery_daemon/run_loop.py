@@ -706,13 +706,15 @@ class RunLoop:
     def _sync(self):
         """Post the snapshot and the job's progress at the rhythm the printer's state and
         the relay call for; hand any returned job on."""
+        snapshot = self.printer.snapshot()
+        state_changed = snapshot.get('state') != self.last_state
         if self.quiet_until is not None:
-            if self.clock() < self.quiet_until:
+            # The random wait after a deploy holds back every sync but one: a change of the
+            # printer's state is synced at once, whatever else is going on, and ends it.
+            if self.clock() < self.quiet_until and not state_changed:
                 return
             self.quiet_until = None
             self.last_sync_at = None            # the wait is over: a sync is due now
-        snapshot = self.printer.snapshot()
-        state_changed = snapshot.get('state') != self.last_state
         due = self._sync_due(snapshot.get('state'), state_changed)
         if not due:
             return

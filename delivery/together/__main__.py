@@ -1,14 +1,16 @@
-"""Send a sample sliced file through the relay and the daemon to the stand-in printer.
+"""Pair a daemon, send a sample sliced file through the relay and the daemon to the
+stand-in printer, and follow it to the end of its print.
 
     make -C delivery together              # over loopback HTTP, on an ephemeral port
     make -C delivery together ARGS=--in-process
 
-Everything runs in this one process: the relay app (served by werkzeug on 127.0.0.1 and a
-port the system picks, or called in-process), the daemon's real run loop on its own thread,
-the stand-in printer, and a caller that does what a real caller's page does: poll the
-status, send the job, and watch it finish. Every state change is printed. The exit status
-is 0 when the stand-in printer received the very bytes of the sliced file and the relay
-recorded the job as acknowledged, 1 otherwise.
+Everything runs in this one process: the contract's Relay behind the stand-in caller
+(together/caller.py, served by werkzeug on 127.0.0.1 and a port the system picks, or called
+in-process), the daemon's real run loop on its own thread, the stand-in printer, and a page
+that does what the wizard does: type the daemon's pairing code, ask for the printer's
+status, send the sliced file and follow the delivery job to its end. Every change it sees
+is printed. The exit status is 0 when the stand-in printer received the very bytes of the
+sliced file, started it once and the delivery job ended `done`, 1 otherwise.
 
 The relay, the daemon and the caller share one clock. By hand it is RealTime, which runs
 `--speed` times faster than real time, so the daemon's five-second syncs take a quarter
@@ -22,7 +24,6 @@ end.
 
 import argparse
 import os
-import secrets
 import shutil
 import socket
 import sys
@@ -32,29 +33,21 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
-from werkzeug.serving import WSGIRequestHandler, make_server
+from werkzeug.serving import make_server
 
 from penguin_delivery_daemon.config import DaemonConfig
 from penguin_delivery_daemon.relay_client import RelayClient
 from penguin_delivery_daemon.run_loop import RunLoop
-from penguin_delivery_relay import CallerFile, Group, create_app, error_report
 
+from together.caller import SLICE, StandInCaller
+from together.relay_server import SAMPLE, QuietRequestHandler
 from together.stand_in import StandInPrinter
 from together.transport import InProcessSession
 
-#: An obviously fake pairing code, valid in the relay's alphabet.
+#: An obviously fake pairing code, valid in the relay's alphabet, as `pair` would write it.
 PAIRING_CODE = 'DEM0C0DE'
-SAMPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sample_part.gcode.3mf')
-SEND_TOKEN = 'sample'
-
-
-class QuietRequestHandler(WSGIRequestHandler):
-    """No access log: a download path carries the job's download token, a bearer
-    credential, and werkzeug would print it on every download."""
-
-    def log_request(self, *args, **kwargs):
-        pass
-
+#: The run's daemon id, as `pair` would make it: `d` and sixteen hexadecimal digits.
+DAEMON_ID = 'd70ae7e2000000001'
 
 #: How long, in real seconds, a thread of the run has to end once it is asked to stop. A
 #: ceiling: each ends in a fraction of a second, and one still running past it fails the
@@ -99,9 +92,12 @@ class Serving:
         joined(self._thread, 'the relay server', self._ceiling)
 
 
-#: How often the caller asks for the status, in the run's seconds: 0.02 s of real time at
-#: the default speed, as often as a page might, under the relay's limit on status requests.
-POLL_SECONDS = 0.4
+#: How often the page asks, in the run's seconds: 0.05 s of real time at the default speed,
+#: once a second as the wizard's Send step does, within the relay's 120 a minute.
+POLL_SECONDS = 1.0
+#: How long the page waits before it types the code again after the relay did not know it
+#: (the daemon's offer not yet in): within the relay's ten wrong codes a minute.
+RETYPE_SECONDS = 7.0
 #: The wall-clock time the run's clock starts from, for the relay's clock: any fixed
 #: moment would do.
 EPOCH = 1_789_300_000.0
@@ -196,55 +192,83 @@ class Printer:
 
 
 class WatchedRelayClient(RelayClient):
-    """The daemon's real client, printing the moment a sync hands a job out: the relay
-    moves the job from pending to handed_out inside that sync, between two of the
-    caller's polls, and logs nothing for it."""
+    """The daemon's real client, printing the moment a sync hands a delivery job out: the
+    relay hands it out inside that sync, between two of the page's polls."""
 
     def __init__(self, *args, say, **kwargs):
         super().__init__(*args, **kwargs)
         self._say = say
         self._seen = set()
 
-    def sync(self, snapshot, job_progress=None):
-        job = super().sync(snapshot, job_progress)
+    def sync_answer(self, snapshot, job_progress=None, *, hold=False):
+        answer = super().sync_answer(snapshot, job_progress, hold=hold)
+        job = answer.get('job')
         if job and job['id'] not in self._seen:
             self._seen.add(job['id'])
-            self._say('daemon', f"sync handed out job {job['id']} (pending -> handed_out)")
-        return job
+            self._say('daemon', f"sync handed out delivery job {job['id']}")
+        return answer
 
 
-def build_relay(sliced_path, say, clock):
-    group = Group(pairing_code=PAIRING_CODE, group_number=None, user='together')
-    sliced = CallerFile(filename=os.path.basename(sliced_path), path=sliced_path)
+class RunClock:
+    """The front server's clock (now, sleep, wake) on the run's clock: its seconds from a
+    fixed moment. The run starts no thread of the relay's and its daemon asks for no held
+    sync (it is given no runner for one), so the relay never sleeps; the page does the
+    relay's round (`tick`) at each of its polls instead."""
 
-    return create_app(
-        secret_key=secrets.token_hex(16),
-        clock=clock,
-        identify=lambda request: group,
-        find_sliced_file=lambda token, group: sliced if token == SEND_TOKEN else None,
-        log=lambda *parts: say('relay', *parts),
-        dev=True,                      # plain HTTP on loopback
-        trusted_proxy_hops=0)
+    def __init__(self, clock):
+        self._clock = clock
+
+    def now(self):
+        return EPOCH + self._clock()
+
+    def sleep(self, seconds, stop):
+        raise RuntimeError('the together run holds no sync and starts no thread of the '
+                           "relay's, so nothing of the relay's sleeps")
+
+    def wake(self):
+        pass
 
 
-def describe(status):
-    """The parts of a status answer that make a state change worth printing."""
-    if 'error' in status:
-        return f"status refused: {status['error']}"
-    job = status.get('job')
-    printer = status.get('status')
-    last = status.get('last_result')
-    parts = ['online' if status.get('online') else
-             ('waiting for the daemon' if status.get('waiting') else 'offline')]
-    if printer:
-        parts.append(f"printer {printer['state']}"
-                     + (f" {printer['display_name']}" if printer.get('display_name') else ''))
-    parts.append(f"job {job['id']} {job['state']}" if job else 'no job')
-    if last:
-        parts.append('last result ok' if last['ok'] else
-                     f"last result failed: {last['reason']} "
-                     f"[{error_report(last['reason'])['code']}]")
-    return ', '.join(parts)
+#: The relay's lines for the page's own asking, which the run does once a second and which
+#: say nothing the page's own lines do not: left out of what the run prints.
+QUIET_EVENTS = ('printer', 'delivery')
+
+
+def relay_log(say):
+    def log(component, event, fields):
+        if event in QUIET_EVENTS and fields.get('status') == 200:
+            return
+        text = ' '.join(f'{name}={value}' for name, value in fields.items()
+                        if value is not None)
+        say('relay' if component == 'relay' else component, f'{event} {text}'.rstrip())
+    return log
+
+
+def describe_printer(answer):
+    """The parts of the printer object worth printing when they change."""
+    printer = answer.get('printer')
+    if printer is None:
+        return f"printer refused: {answer.get('code')}"
+    parts = [printer['state']]
+    if printer.get('name'):
+        parts.append(printer['name'])
+    current = printer.get('current')
+    if current:
+        parts.append(f"delivery {current.get('delivery')} at {current.get('percent')}%")
+    return 'printer ' + ', '.join(parts)
+
+
+def describe(progress):
+    """A delivery job's progress report, as a line worth printing when it changes."""
+    if 'progress' not in progress:
+        return f"delivery refused: {progress.get('code')}"
+    report = progress['progress']
+    text = f"delivery {report['job']} {report['state']}, {report['stage']}"
+    if report.get('percent') is not None:
+        text += f" {report['percent']}%"
+    if report.get('error'):
+        text += f" [{report['error']['code']}]"
+    return text
 
 
 def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=sys.stdout,
@@ -255,27 +279,30 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
     passes one of its own."""
     clock = clock or RealTime(speed)
     say = Printer(out, clock)
-    # Both halves and the caller run on the one clock, so the relay's deadlines and
-    # rate-limit windows keep step with the daemon's intervals and the caller's polls.
-    app = build_relay(sliced_path, say, clock=lambda: EPOCH + clock())
+    scratch = tempfile.mkdtemp(prefix='penguin-delivery-together-')
+    # The relay, the daemon and the page run on the one clock, so the relay's deadlines and
+    # rate-limit windows keep step with the daemon's rhythms and the page's polls.
+    stand_in = StandInCaller(store_root=os.path.join(scratch, 'state'),
+                             sliced_path=sliced_path, clock=RunClock(clock),
+                             log=relay_log(say))
+    stand_in.relay._started_at = stand_in.clock.now()   # its start, without its thread
     server = None
     if in_process:
         base_url = 'http://relay.test'
-        caller = daemon_session = InProcessSession(app)
+        page = daemon_session = InProcessSession(stand_in.app)
     else:
-        server = make_server('127.0.0.1', 0, app, threaded=True,
+        server = make_server('127.0.0.1', 0, stand_in.app, threaded=True,
                              request_handler=QuietRequestHandler)
         serving = Serving(server)
         base_url = f'http://127.0.0.1:{server.server_port}'
-        caller, daemon_session = requests.Session(), requests.Session()
+        page, daemon_session = requests.Session(), requests.Session()
     say('relay', f'listening at {base_url}' if server else 'called in-process')
-
-    scratch = tempfile.mkdtemp(prefix='penguin-delivery-together-')
 
     if printer is None:
         printer = StandInPrinter(on_change=lambda text: say('printer', text))
     config = DaemonConfig(backend_url=base_url, pairing_code=PAIRING_CODE, dev=True,
-                          path=os.path.join(scratch, 'config.toml'))
+                          daemon_id=DAEMON_ID, printer_name='Stand-in printer',
+                          printer_model='Stand-in', path=os.path.join(scratch, 'config.toml'))
     # The loop's own sleep, a wait on its `stopping` event of the run's clock: `loop.stop()`
     # ends every wait of the loop and of its job thread at once.
     loop = RunLoop(config, WatchedRelayClient(base_url, session=daemon_session, say=say),
@@ -290,69 +317,82 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
         finally:
             clock.leave()
 
-    def status():
-        return caller.get(f'{base_url}/printer/status').json()
-
     deadline = clock() + timeout * speed
-    seen = [None]
+    seen = {}
 
-    def watch(until):
-        """Poll the status as a page would, print each change, until `until(status)`."""
+    def ask(method, path, **kwargs):
+        stand_in.relay.tick()                     # the relay's round, on the run's clock
+        return getattr(page, method)(f'{base_url}{path}', **kwargs).json()
+
+    def watch(what, path, until, text):
+        """Ask as a page would, print each change, until `until(answer)`."""
         while clock() < deadline:
-            current = status()
-            text = describe(current)
-            if text != seen[0]:
-                say('caller', text)
-                seen[0] = text
-            if until(current):
-                return current
+            answer = ask('get', path)
+            line = text(answer)
+            if line != seen.get(what):
+                say('page', line)
+                seen[what] = line
+            if until(answer):
+                return answer
             clock.sleep(POLL_SECONDS)
         return None
 
+    def typed():
+        """Type the daemon's code until the relay knows it (its first offer is in)."""
+        while clock() < deadline:
+            answer = ask('post', '/api/printer/pairing', json={'code': PAIRING_CODE})
+            say('page', f"pairing answered {answer.get('printer', {}).get('pairing') or answer.get('code')}")
+            if 'printer' in answer:
+                return True
+            clock.sleep(RETYPE_SECONDS)
+        return False
+
     daemon_thread = threading.Thread(target=run_daemon, daemon=True)
-    clock.join()                                  # this thread, the caller, takes part
+    clock.join()                                  # this thread, the page, takes part
     try:
-        watch(lambda s: True)                     # the first poll presents the code
         clock.join()                              # and the daemon's loop, from its start
         daemon_thread.start()
-        if watch(lambda s: s.get('online') and s['status']['state'] == 'idle') is None:
-            say('caller', 'the daemon never came online')
+        clock.sleep(POLL_SECONDS)                 # the daemon offers its code
+        if not typed():
+            say('page', 'the pairing code was never taken')
             return 1
-        sent = caller.post(f'{base_url}/printer/jobs', json={'token': SEND_TOKEN})
-        say('caller', f'send answered {sent.status_code}: {sent.json()}')
-        if sent.status_code != 202:
+        if watch('printer', '/api/printer', lambda a: a.get('printer', {}).get('state')
+                 == 'free', describe_printer) is None:
+            say('page', 'the printer never came free')
             return 1
-        job_id = sent.json()['job_id']
+        sent = ask('post', '/api/printer/deliveries', json={'slice': SLICE})
+        if 'delivery' not in sent:
+            say('page', f"send refused: {sent.get('code')}")
+            return 1
+        delivery = sent['delivery']['id']
+        say('page', f'send accepted: delivery job {delivery}')
+        path = f'/api/printer/deliveries/{delivery}'
 
-        result = {}
+        def printing(answer):
+            report = answer.get('progress') or {}
+            return (report.get('state') in ('done', 'failed', 'cancelled')
+                    or report.get('stage') == 'printing')
 
-        def finished(s):
-            """The job's result is in, and for a success the printer's next report shows
-            our file printing. The relay drops a successful result as soon as a sync names
-            the job, so the result is remembered from the poll that first showed it."""
-            if 'last_result' not in s:
-                return False                      # a refused poll, e.g. rate limited
-            if s['last_result'] is not None:
-                result.setdefault('ok', s['last_result']['ok'])
-            if 'ok' not in result:
-                return False
-            return (not result['ok']) or (s['status']['state'] == 'running'
-                                          and job_id in s['status']['file'])
-
-        if watch(finished) is None:
-            say('caller', f'no result within {timeout:.0f}s')
+        answer = watch('delivery', path, printing, describe)
+        if answer is not None and answer['progress']['state'] == 'running':
+            printer.finish()                      # the print ends at the printer
+            answer = watch('delivery', path, lambda a: (a.get('progress') or {}).get(
+                'state') in ('done', 'failed', 'cancelled'), describe)
+        if answer is None:
+            say('page', f'no end within {timeout:.0f}s')
             return 1
         with open(sliced_path, 'rb') as fh:
             expected = fh.read()
-        printed = [name for name in printer.started if job_id in name]
-        ok = (result['ok'] and len(printed) == 1
+        printed = [name for name in printer.started if delivery in name]
+        ok = (answer['progress']['state'] == 'done' and len(printed) == 1
               and printer.received.get(printed[0]) == expected)
-        say('caller', ('PASS: ' if ok else 'FAIL: ') +
-            f'job {job_id} reached the stand-in printer as {printed} '
-            f'({len(expected)} bytes, {"identical" if ok else "not as sent"})')
+        say('page', ('PASS: ' if ok else 'FAIL: ') +
+            f'delivery job {delivery} reached the stand-in printer as {printed} '
+            f'({len(expected)} bytes, {"identical" if ok else "not as sent"}) and ended '
+            f"{answer['progress']['state']}")
         return 0 if ok else 1
     finally:
-        clock.leave()                             # the caller is done
+        clock.leave()                             # the page is done
         loop.stop()
         try:
             if daemon_thread.is_alive():

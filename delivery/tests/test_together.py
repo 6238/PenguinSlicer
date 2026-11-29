@@ -1,7 +1,8 @@
 """The relay and the daemon together: the daemon's real RelayClient and RunLoop talking to
-the real relay app through an in-process session, the printer played by the stand-in, and
-both clocks fake. No socket, no thread, no real waiting -- each step of a job is driven by
-hand, so every state the caller can see is checked as it happens.
+the contract's Relay behind the stand-in caller (together/caller.py) through an in-process
+session, the page's requests made to the same application, the printer played by the
+stand-in, and both clocks fake. No socket, no thread, no real waiting -- each step of a
+delivery job is driven by hand, so every state the page can see is checked as it happens.
 
 The tests marked threads run the together run itself on real threads, on a fake clock that
 moves in turns; `make test` leaves them out and `make test-together` runs them."""
@@ -9,6 +10,8 @@ import io
 import os
 
 import pytest
+from werkzeug.test import Client
+from werkzeug.wrappers import Response
 
 from penguin_delivery_daemon import __main__ as daemon_main
 from penguin_delivery_daemon import printer as daemon_printer
@@ -16,38 +19,53 @@ from penguin_delivery_daemon.config import DaemonConfig
 from penguin_delivery_daemon.relay_client import RelayClient
 from penguin_delivery_daemon.run_loop import InlineExecutor, RunLoop
 from penguin_delivery_relay import relay as relay_module
-from penguin_delivery_relay import Group, relay_of
 
 import daemon_fakes
 import relay_fakes
+from service_fakes import Clock, Log
 from together import __main__ as together_main
+from together.caller import SLICE, StandInCaller
 from together.stand_in import StandInPrinter
 from together.transport import InProcessResponse, InProcessSession
 
 BASE = 'https://relay.test'
 CONTENT = b'sliced bytes for the stand-in printer'
+CODE = 'B6MQDN77'
+DAEMON = 'd0123456789abcdef'
 
 
 class DaemonDied(BaseException):
     """Stands in for the daemon process being killed: no `except Exception` catches it."""
 
 
+class JsonResponse(Response):
+    def get_json(self):
+        import json
+        return json.loads(self.get_data(as_text=True))
+
+
 class Bench:
-    """One relay app, one daemon, one stand-in printer, and the two fake clocks moved
-    together: the relay's wall clock and the daemon's monotonic one."""
+    """The stand-in caller with its relay, one daemon, one stand-in printer, and the two
+    fake clocks moved together: the front server's and the daemon's monotonic one."""
 
     def __init__(self, tmp_path, printer=None, executor=None, mono=None):
         self.tmp_path = tmp_path
-        self.wall = relay_fakes.FakeClock()
+        self.wall = Clock()
         self.mono = mono or daemon_fakes.FakeClock()
-        self.caller = relay_fakes.Caller()
-        self.sliced_path = self.caller.offer(tmp_path, content=CONTENT)
-        self.app = relay_fakes.make_app(self.caller, self.wall)
-        self.session = InProcessSession(self.app)
-        self.pages = self.app.test_client()
+        self.sliced_path = str(tmp_path / 'sample_part.gcode.3mf')
+        with open(self.sliced_path, 'wb') as handle:
+            handle.write(CONTENT)
+        self.log = Log()
+        self.caller = StandInCaller(store_root=str(tmp_path / 'state'),
+                                    sliced_path=self.sliced_path, clock=self.wall,
+                                    log=self.log)
+        self.caller.relay._started_at = self.wall.now()   # its start, without its thread
+        self.session = InProcessSession(self.caller.app)
+        self.pages = Client(self.caller.app, JsonResponse)
         self.printer = printer or StandInPrinter()
         self.logged = []
-        self.config = DaemonConfig(backend_url=BASE, pairing_code=relay_fakes.CODE,
+        self.config = DaemonConfig(backend_url=BASE, pairing_code=CODE, daemon_id=DAEMON,
+                                   printer_name='Stand-in printer', printer_model='Stand-in',
                                    path=str(tmp_path / 'config.toml'))
         self.loop = self.new_daemon(executor)
 
@@ -56,7 +74,7 @@ class Bench:
         self.mono.advance(seconds)
 
     def new_daemon(self, executor=None):
-        """A daemon process starting from the config file: only the token survives."""
+        """A daemon process starting from its settings: its token and its daemon id."""
         client = RelayClient(BASE, token=self.config.token or None, session=self.session)
         return RunLoop(self.config, client, self.printer, clock=self.mono,
                        sleep=self.advance, log=lambda *a: self.logged.append(
@@ -65,21 +83,30 @@ class Bench:
                        download_dir=str(self.tmp_path / 'downloads'),
                        save_token=lambda token, path: None)
 
-    def status(self):
-        return self.pages.get('/printer/status', base_url=BASE).get_json()
+    def printer_object(self):
+        return self.pages.get('/api/printer').get_json()['printer']
 
     def send(self):
-        return self.pages.post('/printer/jobs', json={'token': 'tok'}, base_url=BASE)
+        return self.pages.post('/api/printer/deliveries', json={'slice': SLICE})
+
+    def progress(self, delivery):
+        return self.pages.get(f'/api/printer/deliveries/{delivery}').get_json()['progress']
 
     def online(self):
-        """Present the code, pair, and post the first snapshot."""
-        assert self.status()['waiting'] is True
-        self.loop.tick()                         # the exchange
+        """The code offered, typed on the page, the token collected, the first sync."""
+        assert self.printer_object()['state'] == 'no_printer'
+        self.loop.tick()                         # the offer: not typed yet
+        assert self.pages.post('/api/printer/pairing',
+                               json={'code': 'b6mq-dn77'}).status_code == 201
+        self.advance(30)
+        self.loop.tick()                         # the offer again: the token
+        assert self.loop.relay.token
         self.loop.tick()                         # the first sync
-        assert self.status()['online'] is True
+        assert self.printer_object()['state'] == 'free'
 
     def sync(self):
         self.advance(5)
+        self.caller.relay.tick()
         self.loop.tick()
 
 
@@ -88,41 +115,35 @@ def bench(tmp_path):
     return Bench(tmp_path)
 
 
-def test_a_job_goes_through_every_state_the_caller_can_see(tmp_path):
+def test_a_delivery_job_goes_through_every_state_the_page_can_see(tmp_path):
     executor = daemon_fakes.StepExecutor()
     b = Bench(tmp_path, executor=executor)
     b.online()
     sent = b.send()
     assert sent.status_code == 202
-    job_id = sent.get_json()['job_id']
-    assert b.status()['job'] == {'id': job_id, 'state': 'pending',
-                                 'filename': 'sample_part.gcode.3mf',
-                                 'display_name': 'sample_part.gcode.3mf'}
+    delivery = sent.get_json()['delivery']['id']
+    report = b.progress(delivery)
+    assert (report['state'], report['stage']) == ('queued', 'waiting_for_daemon')
 
-    b.sync()                                     # the sync hands the job out
-    assert b.status()['job']['state'] == 'handed_out'
+    b.sync()                                     # the sync hands the delivery job out
+    assert b.progress(delivery)['state'] == 'running'
     assert b.printer.received == {}
 
     executor.release()                           # download, upload, start, acknowledge
-    status = b.status()
-    assert status['job'] is None
-    assert status['last_result'] == {'ok': True, 'reason': None, 'age_seconds': 0}
-    remote = f'sample_part-{job_id}.gcode.3mf'
+    remote = f'sample_part-{delivery}.gcode.3mf'
     assert b.printer.received == {remote: CONTENT}
     assert b.printer.started == [remote]
 
     b.sync()                                     # the printer's report reaches the relay
-    status = b.status()
-    assert status['status']['state'] == 'running'
-    assert status['status']['display_name'] == 'sample_part'
-    # A success stays for a caller that polls slowly; only a failure the printer
-    # contradicts is cleared.
-    assert status['last_result']['ok'] is True
-    assert (status['delivery']['state'], status['delivery']['stage']) == ('running',
-                                                                          'printing')
+    report = b.progress(delivery)
+    assert (report['state'], report['stage']) == ('running', 'printing')
+    current = b.printer_object()['current']
+    assert current['delivery'] == delivery and current['sender']['you'] is True
     b.printer.finish()
     b.sync()
-    assert b.status()['delivery']['state'] == 'done'
+    report = b.progress(delivery)
+    assert report['state'] == 'done'
+    assert report['sliced_file_kept']['slice'] == SLICE
 
 
 def test_the_downloaded_copy_is_gone_from_the_daemon_after_the_job(bench):
@@ -132,51 +153,51 @@ def test_the_downloaded_copy_is_gone_from_the_daemon_after_the_job(bench):
     assert os.listdir(bench.tmp_path / 'downloads') == []
 
 
-def test_a_sliced_file_that_vanished_before_the_download_reaches_the_caller(bench):
+def test_a_sliced_file_that_vanished_before_the_fetch_reaches_the_page(bench):
     bench.online()
-    bench.send()
-    os.unlink(bench.sliced_path)                 # the caller deleted it too early
+    delivery = bench.send().get_json()['delivery']['id']
+    os.unlink(bench.sliced_path)                 # the front server removed it too early
     bench.sync()
-    last = bench.status()['last_result']
-    assert (last['ok'], last['reason']) == (False, 'download answered 404')
-    assert last['error_report']['code'] == 'delivery.download_failed'
-    assert last['error_report']['detail'] == '3 attempts; last: download answered 404'
+    report = bench.progress(delivery)
+    assert report['state'] == 'failed'
+    assert report['error']['code'] == 'delivery.download_failed'
     assert bench.printer.received == {}
 
 
-def test_a_printer_that_refuses_the_start_reaches_the_caller(tmp_path):
+def test_a_printer_that_refuses_the_start_reaches_the_page(tmp_path):
     class Refusing(StandInPrinter):
         def start(self, remote_name):
             return False
 
     b = Bench(tmp_path, printer=Refusing())
     b.online()
-    b.send()
+    delivery = b.send().get_json()['delivery']['id']
     b.sync()
-    report = b.status()['last_result']['error_report']
-    assert report['code'] == 'delivery.start_refused'
+    assert b.progress(delivery)['error']['code'] == 'delivery.start_refused'
 
 
-def test_a_job_no_daemon_collects_expires_and_reaches_the_caller(bench):
+def test_a_job_no_daemon_collects_expires_and_reaches_the_page(bench):
     bench.online()
-    bench.send()
+    delivery = bench.send().get_json()['delivery']['id']
     bench.advance(3 * 60 + 1)                    # the daemon is silent all this time
-    report = bench.status()['last_result']['error_report']
-    assert report['code'] == 'delivery.job_not_picked_up'
-    assert bench.caller.events[-1][1]['metadata']['expired'] is True
+    bench.caller.relay.tick()
+    report = bench.progress(delivery)
+    assert report['error']['code'] == 'delivery.job_not_picked_up'
 
 
 def test_a_daemon_that_died_before_the_upload_is_replaced_and_finishes_the_job(tmp_path):
     executor = daemon_fakes.StepExecutor()
     b = Bench(tmp_path, executor=executor)
     b.online()
-    job_id = b.send().get_json()['job_id']
+    delivery = b.send().get_json()['delivery']['id']
     b.sync()                                     # handed out to the first process ...
     executor.pending.clear()                     # ... which dies before doing anything
+    b.config.token = b.loop.relay.token          # what it saved
     b.loop = b.new_daemon()
     b.sync()                                     # the relay offers the job again
-    assert b.printer.started == [f'sample_part-{job_id}.gcode.3mf']
-    assert b.status()['last_result']['ok'] is True
+    assert b.printer.started == [f'sample_part-{delivery}.gcode.3mf']
+    b.sync()
+    assert b.progress(delivery)['stage'] == 'printing'
 
 
 def test_a_daemon_that_died_after_the_start_does_not_print_twice(tmp_path):
@@ -192,63 +213,30 @@ def test_a_daemon_that_died_after_the_start_does_not_print_twice(tmp_path):
 
     b = Bench(tmp_path, printer=DiesAfterStart())
     b.online()
-    b.send()
+    delivery = b.send().get_json()['delivery']['id']
     with pytest.raises(DaemonDied):
         b.sync()
-    assert b.status()['job']['state'] == 'handed_out'     # no acknowledgement yet
+    assert b.progress(delivery)['state'] == 'running'     # no acknowledgement yet
+    b.config.token = b.loop.relay.token
     b.loop = b.new_daemon()
     b.sync()
+    b.sync()
     assert len(b.printer.started) == 1
-    assert b.status()['last_result']['ok'] is True
+    assert b.progress(delivery)['stage'] == 'printing'
     assert any('already has' in line for line in b.logged)
 
 
-def test_a_relay_restart_mid_job_loses_the_job_and_the_caller_learns_nothing(tmp_path):
-    executor = daemon_fakes.StepExecutor()
-    b = Bench(tmp_path, executor=executor)
-    b.online()
-    b.send()
-    b.sync()
-    restarted = relay_fakes.make_app(b.caller, b.wall)          # same key, empty memory
-    b.session._client = restarted.test_client()
-    b.pages = restarted.test_client()
-    executor.release()                           # the download now answers 404 ...
-    assert any('no longer holds job' in line for line in b.logged)   # ... and so does ack
-    status = b.status()
-    assert (status['job'], status['last_result']) == (None, None)
-    assert b.printer.received == {}
-
-
-def test_a_relay_restarted_with_a_new_key_makes_the_daemon_pair_again(bench):
-    bench.online()
-    restarted = relay_fakes.make_app(bench.caller, bench.wall, secret_key='a-new-key')
-    bench.session._client = restarted.test_client()
-    bench.pages = restarted.test_client()
-    bench.sync()                                 # 401: the token is blanked, a new code made
-    assert bench.loop.relay.token is None
-    new_code = bench.loop.config.pairing_code
-    assert new_code != relay_fakes.CODE and daemon_main.is_pairing_code(new_code)
-    bench.loop.tick()                            # the offer: no caller presented the code
-    assert bench.loop.relay.token is None
-    bench.caller.group = Group(pairing_code=new_code, group_number=6238, user='by-hand')
-    assert bench.status()['waiting'] is True     # a caller's poll presents it
-    bench.advance(30)
-    bench.loop.tick()
-    assert bench.loop.relay.token is not None
-    bench.loop.tick()
-    assert bench.status()['online'] is True
-
-
-def test_a_second_daemon_with_a_copied_config_is_refused_while_the_first_is_alive(bench):
+def test_a_second_daemon_offering_the_used_code_gets_no_token(bench):
     bench.online()
     second = RelayClient(BASE, session=bench.session)
-    assert second.exchange(relay_fakes.CODE) is None
+    assert second.exchange(CODE, daemon='d00000000000000a1') is None
+    assert second.exchange(CODE, daemon=DAEMON) is None
 
 
 def test_a_real_h2s_report_is_recognised_as_our_running_print(tmp_path):
     """Known fault 1, fixed: the whole path with the real PrinterLink and the report the
     H2S really sends (`subtask_name` without the extension, `gcode_file` the path inside
-    the archive). The part prints and the caller is told so."""
+    the archive). The part prints and the page is told so."""
     holder = {}
 
     def factory(ip, access_code, serial):
@@ -268,15 +256,14 @@ def test_a_real_h2s_report_is_recognised_as_our_running_print(tmp_path):
     link.connect()
     b = Bench(tmp_path, printer=link, mono=mono)
     b.online()
-    b.send()
+    delivery = b.send().get_json()['delivery']['id']
     b.sync()
     b.sync()
-    status = b.status()
-    assert status['status']['state'] == 'running'
-    assert status['last_result']['ok'] is True
-    assert status['delivery']['stage'] == 'printing'
-    assert status['delivery']['printer_stage'] == 'cleaning_nozzle'     # stg_cur 14
-    assert status['delivery']['total_layers'] == 50
+    report = b.progress(delivery)
+    assert (report['state'], report['stage']) == ('running', 'printing')
+    assert report['printer_stage'] == 'cleaning_nozzle'     # stg_cur 14
+    assert report['total_layers'] == 50
+    assert b.printer_object()['state'] == 'printing'
     assert holder['bambu'].started['filename'] == holder['bambu'].uploaded[0]
 
 
@@ -304,11 +291,10 @@ def test_a_job_id_the_relay_mints_is_one_the_daemon_strips_again():
 
 def test_the_daemons_snapshot_is_what_the_relay_reads():
     snapshot = daemon_printer.map_status(daemon_fakes.H2S['paused'])
-    relay = relay_module.PrinterRelay(clock=relay_fakes.FakeClock())
-    relay.note_code(relay_fakes.CODE)
-    relay.note_daemon(relay_fakes.CODE)
-    relay.store_status(relay_fakes.CODE, snapshot)
-    ok, reason, _ = relay.claim_job(relay_fakes.CODE, job_id='j1', download_path='/d',
+    relay = relay_module.PrinterRelay(clock=relay_fakes.FakeClock(), key=str)
+    relay.note_daemon(DAEMON)
+    relay.store_status(DAEMON, snapshot)
+    ok, reason, _ = relay.claim_job(DAEMON, job_id='j1', download_path='/d',
                                     filename='f', group_number=None)
     # The H2S reports the subtask name, without the extension.
     assert (ok, reason) == (False, 'Paused, sample_part')
@@ -317,9 +303,9 @@ def test_the_daemons_snapshot_is_what_the_relay_reads():
 # --- the pieces of the together run ------------------------------------------------------
 
 def test_the_in_process_response_reads_like_a_requests_response(tmp_path, bench):
-    response = bench.session.get(f'{BASE}/printer/status?x=1', headers={})
-    assert bench.session.calls[-1] == ('GET', '/printer/status?x=1')
-    assert response.json()['paired'] is True
+    response = bench.session.get(f'{BASE}/printer/no-such-route?x=1', headers={})
+    assert bench.session.calls[-1] == ('GET', '/printer/no-such-route?x=1')
+    assert response.json() == {'error': 'not found'}
     with response as same:
         assert same is response
     assert response.closed is True
@@ -357,17 +343,40 @@ def test_the_stand_in_answers_a_delete_with_the_daemons_outcomes():
     assert printer.deleted == ['missing.gcode.3mf', 'p.gcode.3mf']
 
 
-def test_describe_names_each_part_of_a_status():
+def test_describe_names_each_part_of_an_answer():
     describe = together_main.describe
-    assert describe({'error': 'Too Many Requests: 120 per 1 minute'}) == \
-        'status refused: Too Many Requests: 120 per 1 minute'
-    assert describe({'waiting': True}) == 'waiting for the daemon, no job'
-    assert describe({'online': True, 'status': {'state': 'running',
-                                                'display_name': 'p.gcode.3mf'},
-                     'job': {'id': 'j1', 'state': 'pending'},
-                     'last_result': {'ok': False, 'reason': 'download answered 404'}}) == (
-        'online, printer running p.gcode.3mf, job j1 pending, '
-        'last result failed: download answered 404 [delivery.job_failed]')
+    assert describe({'code': 'delivery.rate_limited'}) == \
+        'delivery refused: delivery.rate_limited'
+    assert describe({'progress': {'job': 'j1', 'state': 'failed', 'stage': 'uploading',
+                                  'error': {'code': 'delivery.upload_failed'}}}) == \
+        'delivery j1 failed, uploading [delivery.upload_failed]'
+    assert describe({'progress': {'job': 'j1', 'state': 'running', 'stage': 'printing',
+                                  'percent': 38}}) == 'delivery j1 running, printing 38%'
+    printer = together_main.describe_printer
+    assert printer({'code': 'delivery.rate_limited'}) == \
+        'printer refused: delivery.rate_limited'
+    assert printer({'printer': {'state': 'no_printer', 'name': None, 'current': None}}) == \
+        'printer no_printer'
+    assert printer({'printer': {'state': 'printing', 'name': 'Shop H2S',
+                                'current': {'delivery': 'j1', 'percent': 38}}}) == \
+        'printer printing, Shop H2S, delivery j1 at 38%'
+
+
+def test_the_runs_clock_is_the_front_servers_and_never_sleeps():
+    clock = together_main.RunClock(lambda: 12.5)
+    assert clock.now() == together_main.EPOCH + 12.5
+    clock.wake()
+    with pytest.raises(RuntimeError, match='nothing of the relay'):
+        clock.sleep(1, None)
+
+
+def test_the_runs_log_leaves_out_the_pages_own_asking():
+    said = []
+    log = together_main.relay_log(lambda who, text: said.append((who, text)))
+    log('relay', 'printer', {'status': 200, 'state': 'free'})
+    log('relay', 'printer', {'status': 429, 'state': None})
+    log('daemon', 'computer_slept', {'slept_s': 40})
+    assert said == [('relay', 'printer status=429'), ('daemon', 'computer_slept slept_s=40')]
 
 
 def in_turns():
@@ -381,8 +390,8 @@ def test_the_together_run_in_process():
     out = io.StringIO()
     clock = in_turns()
     assert together_main.run(in_process=True, out=out, clock=clock) == 0, out.getvalue()
-    assert 'PASS' in out.getvalue()
-    assert clock() > 5                           # the daemon's syncs took fake time ...
+    assert 'PASS' in out.getvalue() and 'ended done' in out.getvalue()
+    assert clock() > 30                          # the second offer, 30 s on, took fake time
     assert clock.waiting() == 0                  # ... and every thread has left it
 
 
@@ -392,13 +401,13 @@ def test_the_together_run_over_loopback_on_an_ephemeral_port():
     assert together_main.run(in_process=False, out=out, clock=in_turns()) == 0, out.getvalue()
     text = out.getvalue()
     assert 'listening at http://127.0.0.1:' in text
-    assert '/printer/download/' not in text      # no download token in the output
+    assert '/printer/download/' not in text      # no download secret in the output
 
 
 @pytest.mark.threads
-def test_the_together_run_says_so_when_no_result_comes_in_time():
+def test_the_together_run_says_so_when_no_end_comes_in_time():
     """A printer that takes the start and never shows the print: the daemon holds the
-    printer for its settle time, so no result comes; the run gives up at its deadline, on
+    printer for its settle time, so no end comes; the run gives up at its deadline, on
     the fake clock, and exits 1."""
     class NeverShows(StandInPrinter):
         def start(self, remote_name):
@@ -410,15 +419,15 @@ def test_the_together_run_says_so_when_no_result_comes_in_time():
     status = together_main.run(in_process=True, out=out, clock=clock, timeout=3,
                                printer=NeverShows())
     assert status == 1, out.getvalue()
-    assert 'no result within 3s' in out.getvalue()
+    assert 'no end within 3s' in out.getvalue()
     assert clock() >= 3 * 20                     # the deadline: 3 s at twenty times speed
 
 
 @pytest.mark.threads
 def test_a_job_thread_busy_on_the_printer_holds_the_run_still():
-    """In turns, the caller, the daemon's loop and its job thread each take part in the
+    """In turns, the page, the daemon's loop and its job thread each take part in the
     clock. While the job thread is busy in an upload (here: held on an event the test
-    controls), the caller and the daemon's loop both wait on the clock and it must not move;
+    controls), the page and the daemon's loop both wait on the clock and it must not move;
     a party that did not take part would let it jump to the run's deadline. When the run
     ends, every party has left."""
     import threading
@@ -444,10 +453,10 @@ def test_a_job_thread_busy_on_the_printer_holds_the_run_still():
     try:
         assert entered.wait(daemon_fakes.THREAD_CLOCK_CEILING), out.getvalue()   # ceiling
         held_at = clock()
-        clock.wait_for_waiters(2)                # the caller and the daemon's loop wait ...
+        clock.wait_for_waiters(2)                # the page and the daemon's loop wait ...
         assert clock.taking_part() == 3, out.getvalue()
         assert clock() == held_at, out.getvalue()     # ... and time stands still
-        assert 'no result within' not in out.getvalue()
+        assert 'no end within' not in out.getvalue()
     finally:
         release.set()
         runner.join(daemon_fakes.THREAD_CLOCK_CEILING)                           # ceiling
