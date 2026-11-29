@@ -30,7 +30,7 @@ NO_ADDRESS = ("pairing needs PenguinSlicer's address: the address your group ope
 # Fields written to the file, in this order. `path` is where the file lives, not part of
 # it, and `pairing_code` is never written (see DaemonConfig).
 _FILE_FIELDS = ('backend_url', 'daemon_id', 'printer_ip', 'printer_serial', 'access_code',
-                'printer_name', 'printer_model', 'token', 'former_token', 'dev')
+                'printer_name', 'printer_model', 'token', 'dev')
 
 
 @dataclass
@@ -70,6 +70,9 @@ class DaemonConfig:
 
     def to_dict(self):
         values = {name: getattr(self, name) for name in _FILE_FIELDS}
+        # Written only while there is one: from `pair --fresh` until the new token is saved.
+        if self.former_token:
+            values['former_token'] = self.former_token
         for name in _PORT_FIELDS:
             if getattr(self, name):
                 values[name] = getattr(self, name)

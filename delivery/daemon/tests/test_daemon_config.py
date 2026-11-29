@@ -167,8 +167,7 @@ class TestBackendUrlPolicy(ConfigTempFile):
         with open(self.path, 'rb') as fh:
             self.assertEqual(set(tomllib.load(fh)),
                              {'backend_url', 'daemon_id', 'printer_ip', 'printer_serial',
-                              'access_code', 'printer_name', 'printer_model', 'token',
-                              'former_token', 'dev'})
+                              'access_code', 'printer_name', 'printer_model', 'token', 'dev'})
 
 
 class TestWaitForConfig(ConfigTempFile):
