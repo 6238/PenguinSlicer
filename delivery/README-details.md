@@ -233,7 +233,7 @@ printer-join-2-wizard-browser), against the simulated printer only.
    says what of each is left.
 4. **Built:** pairing with a code used once, the daemon id, the printer's name and the
    paired-printer record, on both halves; its text is in the body, under
-   [Pairing](#pairing) ([the guide](README.md#pairing-in-phase-5);
+   [Pairing](#pairing) ([the guide](README.md#how-a-group-and-a-daemon-are-paired);
    [`POST /api/printer/pairing`](../contracts/wizard-front-server.md#post-apiprinterpairing--pair)).
 5. **Built:** sending, unpairing and the daemon refused after an unpairing, with the
    daemon's own words; its text is in the body, under
@@ -247,7 +247,7 @@ printer-join-2-wizard-browser), against the simulated printer only.
 7. **Built:** the held wait and the rhythms; the printer not yet heard from; the random
    wait after a restart, on both halves; its text is in the body, under
    [How often a daemon talks to the relay](#how-often-a-daemon-talks-to-the-relay)
-   ([the guide](README.md#the-rhythms-in-phase-5)).
+   ([the guide](README.md#the-rhythms)).
 8. **Built:** the sliced file read from the store; its text is in the body, under
    [The sliced file](#the-sliced-file) ([the guide](README.md#the-sliced-file)).
 9. **Built:** Stop following from the sender only, and what the printer's status and the
@@ -1633,7 +1633,7 @@ daemon's side with it.
 
 ### Pairing
 
-Implements [Pairing in phase 5](README.md#pairing-in-phase-5) and
+Implements [How a group and a daemon are paired](README.md#how-a-group-and-a-daemon-are-paired) and
 [`POST /api/printer/pairing`](../contracts/wizard-front-server.md#post-apiprinterpairing--pair).
 Pairing links a group to the daemon beside its printer, and the pairing code is used
 once. Pairing needs the code on the daemon's screen.
@@ -1750,7 +1750,7 @@ is unconfirmed until the session at the H2S.
 the advice `pair` gives (LAN-only mode with Developer Mode on), unconfirmed until the
 session at the H2S.
 **Built meanwhile:** ten wrong pairing codes a minute for each user
-([The rate limits of phase 5](README.md#the-rate-limits-of-phase-5)).
+([The rate limits](README.md#the-rate-limits)).
 
 *Tests* (`daemon/tests/test_daemon_pairing.py`, `daemon/tests/test_daemon_cli.py`,
 `relay/tests/test_relay_service.py`, `tests/test_pairing_together.py`, and against the
@@ -1789,7 +1789,7 @@ from the daemon's settings, and a printer found by its typed address is named by
 ### Sending and unpairing
 
 Implements [When a send is accepted](README.md#when-a-send-is-accepted), unpairing under
-[Pairing in phase 5](README.md#pairing-in-phase-5),
+[How a group and a daemon are paired](README.md#how-a-group-and-a-daemon-are-paired),
 [`POST /api/printer/deliveries`](../contracts/wizard-front-server.md#post-apiprinterdeliveries--send)
 and [`DELETE /api/printer/pairing`](../contracts/wizard-front-server.md#delete-apiprinterpairing--unpair).
 
@@ -1996,7 +1996,7 @@ with the tests that hold each.
 
 ### How often a daemon talks to the relay
 
-Implements [The rhythms in phase 5](README.md#the-rhythms-in-phase-5). The daemon opens no
+Implements [The rhythms](README.md#the-rhythms). The daemon opens no
 port; everything passes through the sync, which carries the printer's latest status and
 the progress of the delivery job the daemon holds, and whose answer carries a delivery
 job to fetch, a cancel, or nothing. How often the daemon syncs depends on what the printer
@@ -2172,7 +2172,7 @@ attempts (`DOWNLOAD_ATTEMPTS`, `_download` in `run_loop.py`), leaving no partial
 id added; the sliced file's contract guarantees that its name never already ends in such a
 suffix ([Name](../contracts/sliced-file.md#name)).
 
-**Built meanwhile:** [How the daemon's fetch of the sliced file is authorised in phase 5](README.md#how-the-daemons-fetch-of-the-sliced-file-is-authorised-in-phase-5):
+**Built meanwhile:** [How the daemon's fetch of the sliced file is authorised](README.md#how-the-daemons-fetch-of-the-sliced-file-is-authorised):
 the guide's recommendation, the unguessable address and the count for each network address.
 The address's unguessable part is the delivery job's record's `download`, so that it
 survives a restart (`GET /printer/download/<delivery>/<download>`, 30 a minute for an
@@ -2491,7 +2491,7 @@ other addresses' offers; only six addresses at their ten each fill the relay. Da
 telemetry's limits are its own ([Daemon telemetry](#daemon-telemetry)).
 
 **Built meanwhile:** those figures, the guide's recommendations
-([The rate limits of phase 5](README.md#the-rate-limits-of-phase-5)); and the progress
+([The rate limits](README.md#the-rate-limits)); and the progress
 requests counted apart from the status requests, the guide's recommendation under
 [Progress streams through Cloudflare and Railway](README.md#progress-streams-through-cloudflare-and-railway).
 

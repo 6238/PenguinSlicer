@@ -14,7 +14,7 @@ Batch delivery-2-relay-and-calls, built on Sat 2026-11-28, branch
 
 What was built is described in the details file under
 [The contract's Relay](../../../../delivery/README-details.md#the-contracts-relay), and in
-plain words in [the guide](../../../../delivery/README.md#in-phase-5-records-in-a-store-the-front-server-supplies).
+plain words in [the guide](../../../../delivery/README.md#records-in-a-store-the-front-server-supplies).
 The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_app.py`,
 `records.py`, `contract.py`, `store.py`, `testing.py`) and its tests in
 `delivery/relay/tests/test_relay_service.py` on the fakes of
@@ -396,7 +396,7 @@ The code is in `delivery/relay/penguin_delivery_relay/` (`service.py`, `daemon_a
 - The whole change: `git -C /repos/popcornpenguins/penguin-slicer/.worktrees/delivery diff origin/main --stat`.
 - The new section of the details file,
   [The contract's Relay](../../../../delivery/README-details.md#the-contracts-relay), and
-  the guide's [In phase 5: records in a store the front server supplies](../../../../delivery/README.md#in-phase-5-records-in-a-store-the-front-server-supplies)
+  the guide's [In phase 5: records in a store the front server supplies](../../../../delivery/README.md#records-in-a-store-the-front-server-supplies)
   and [What is built and what is not](../../../../delivery/README.md#what-is-built-and-what-is-not).
 - The words changed in the codes' sentences (decision 23):
   `git -C /repos/popcornpenguins/penguin-slicer/.worktrees/delivery diff origin/main -- delivery/relay/penguin_delivery_relay/errors.py`.

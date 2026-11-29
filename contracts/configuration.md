@@ -10,7 +10,7 @@ which uploaded files are read, and the printer whose plate the Layout step draws
 
 The document holds no secret: no token, key or pairing code. Which daemon is the group's
 is the paired-printer record's business, written only by pairing
-([Pairing in phase 5](../delivery/README.md#pairing-in-phase-5)); the configuration names
+([How a group and a daemon are paired](../delivery/README.md#how-a-group-and-a-daemon-are-paired)); the configuration names
 only the Orca profile to slice for. The settings a user can change in advanced mode, and
 the names of the profiles the slice service knows, come from the slice service in the
 [table of settings](settings-table.md), not from the configuration.

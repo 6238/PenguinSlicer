@@ -1406,7 +1406,7 @@ next report.
 
 The printer's name ("Shop H2S") is the one the printer itself reports, the name its owner
 gave it at the printer. The daemon sends it when the printer is paired, and nobody types
-it ([printer delivery's guide](../delivery/README.md#pairing-in-phase-5)).
+it ([printer delivery's guide](../delivery/README.md#how-a-group-and-a-daemon-are-paired)).
 
 **The printer details** are a joined box that opens from the icon, as a tab that grows
 down from it. They open after the pointer has rested on the icon for a moment, so a
@@ -2925,7 +2925,7 @@ and the slice service's
 Wrong codes are limited for each user, and the figure is not set. It is printer
 delivery's to settle in phase 5, and its guide proposes ten a minute for each user, with
 the reasoning
-([The rate limits of phase 5](../delivery/README.md#the-rate-limits-of-phase-5)). The
+([The rate limits](../delivery/README.md#the-rate-limits)). The
 sentence is printer delivery's to write and must name the wait that the figure gives:
 with that proposal the wait is under a minute, as in the example quoted under
 [Pairing a printer](#pairing-a-printer). Nothing here is the wizard's to decide beyond

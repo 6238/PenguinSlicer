@@ -679,7 +679,7 @@ the same sign-in as anyone else.
   server accepts a current group only if the cookie lists it.
 - **Nothing read from the state bucket can start a print.** Nothing it holds, the
   configuration included, does once read: a paired-printer record holds a hash of the code only until
-  its daemon has its token (see [Pairing in phase 5](../delivery/README.md#pairing-in-phase-5)). The two keys in the list of secrets
+  its daemon has its token (see [How a group and a daemon are paired](../delivery/README.md#how-a-group-and-a-daemon-are-paired)). The two keys in the list of secrets
   below could forge a sign-in or a daemon's token, which is why they are secrets. Someone who
   could write to the state bucket could plant a record of a delivery job, which is why
   only the front server's credential and the owner can write to it.

@@ -853,7 +853,7 @@ Two rules of the relay's rest on being told who is asking. A request to stop fol
 print is accepted from the sender of that print only; the relay makes that check
 ([printer delivery's guide](../delivery/README.md#stop-following)). And the printer's
 name that pages show is the one the printer itself reports, which the daemon sends when
-it is paired ([printer delivery's guide](../delivery/README.md#pairing-in-phase-5));
+it is paired ([printer delivery's guide](../delivery/README.md#how-a-group-and-a-daemon-are-paired));
 nobody types it, and the front server passes it on unchanged.
 
 **It gives the relay a place to keep its records.** The relay's records are the
@@ -1197,7 +1197,7 @@ open belongs in front of the service, at the host, and is phase 3's to set.
 **The limits** on how fast one user may upload or submit count each signed-in user. The limits
 on how fast one user or one daemon may send the relay requests, from phase 5, are
 printer delivery's
-([its guide](../delivery/README.md#the-rate-limits-of-phase-5)).
+([its guide](../delivery/README.md#the-rate-limits)).
 
 ### How many users at once, and what happens when the threads run out
 

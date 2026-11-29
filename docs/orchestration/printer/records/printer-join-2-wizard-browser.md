@@ -40,7 +40,7 @@ What was built:
 5. **The look and the commands:** the five processes run by hand on ports above 20000 with the
    real Orca, the walk in Chromium at 320 and 680 px
    ([look/final/index.html](../look/final/index.html)), the documented commands extended for a
-   host, a port and folders of one's own; the root CLAUDE.md, the plan, `together/README.md`, the
+   host, a port and folders of one's own; the root [CLAUDE.md](../../../../CLAUDE.md), the plan, [together/README.md](../../../../together/README.md), the
    wizard's and printer delivery's guides and details brought into line.
 
 ## Mismatches between the two sides
@@ -216,7 +216,7 @@ Decided while fixing the second review's findings (Sun 2026-11-29).
     and asserts its kinds in order, "none, sending, starting, heating, printing, none"; it failed
     first with "… printing, starting, none" and passes with the fix. To overrule: keep the
     printer's last word on the delivery job's record so that `Relay.restore` can give it back
-    (`contracts/relay-caller.md`, the record's fields, the relay and the front server's store),
+    ([contracts/relay-caller.md](../../../../contracts/relay-caller.md), the record's fields, the relay and the front server's store),
     which would also cover a page opened in that moment (Targets missed).
 23. **The share sent's cap at 100 is held by a relay test** (blocking finding 2): a daemon
     reporting more bytes sent than the file holds gives 100, seen failing without the cap. The

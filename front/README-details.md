@@ -2679,10 +2679,10 @@ fix it):
   answered by the relay with the same delivery job;
 - [the one-line description of a plate](README.md#the-one-line-description-of-a-plate):
   written by the front server, as above; the send carries no `description`;
-- [how the daemon's fetch of the sliced file is authorised](../delivery/README.md#how-the-daemons-fetch-of-the-sliced-file-is-authorised-in-phase-5):
+- [how the daemon's fetch of the sliced file is authorised](../delivery/README.md#how-the-daemons-fetch-of-the-sliced-file-is-authorised):
   the relay's own, an unguessable address; the front server only routes it;
 - [clearing the recorded time of silence](../delivery/README.md#clearing-the-recorded-time-of-silence),
-  [the rate limits of phase 5](../delivery/README.md#the-rate-limits-of-phase-5),
+  [the rate limits](../delivery/README.md#the-rate-limits),
   [unpairing while a delivery job has not ended](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended)
   and [pairing again](../delivery/README.md#pairing-again-three-cases): the relay's, nothing
   of the front server's;
