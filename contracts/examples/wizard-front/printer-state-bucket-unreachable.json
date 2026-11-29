@@ -1,0 +1,7 @@
+{
+  "code": "front.state_bucket_unreachable",
+  "message": "The server could not reach the store where it keeps configurations and sliced files.",
+  "remedy": "Your work is kept; try again in a moment.",
+  "retryable": true,
+  "detail": "the relay's printer: StoreUnavailable: reading printer/paired/61a9c0d2e4b7f80012345678.json failed"
+}

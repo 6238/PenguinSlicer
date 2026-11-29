@@ -183,3 +183,25 @@ def test_the_front_server_applies_no_limit_of_its_own_to_these_requests(client, 
 def test_the_examples_detail_of_delivery_unknown_has_the_form_the_front_server_writes():
     detail = example("printer-delivery-unknown.json")["detail"]
     assert re.fullmatch(r"no delivery job j[0-9a-f]{8} sent by this user in group \S+", detail)
+
+
+def but_detail(report):
+    return {k: v for k, v in report.items() if k != "detail"}
+
+
+@pytest.mark.parametrize("call", sorted(REQUESTS))
+def test_store_unavailable_is_the_examples_answer_its_detail_naming_the_call(client, relay,
+                                                                              call):
+    relay.fail(call, relay_fake.StoreUnavailable("the store, by the test"))
+    got = ask(client, call).get_json()
+    expected = example("printer-state-bucket-unreachable.json")
+    assert but_detail(got) == but_detail(expected)
+    assert got["detail"] == f"the relay's {call}: StoreUnavailable: the store, by the test"
+    assert re.fullmatch(r"the relay's printer: StoreUnavailable: .+", expected["detail"])
+
+
+def test_a_pairing_without_a_code_is_the_examples_bad_request(client, relay):
+    answer = ask(client, "pair", data=json.dumps({"kode": "b6mq dn77"}))
+    assert (answer.status_code, answer.get_json()) == \
+        (400, example("printer-pairing-bad-request.json"))
+    assert relay.calls == []

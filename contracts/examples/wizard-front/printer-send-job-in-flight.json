@@ -1,0 +1,7 @@
+{
+  "code": "delivery.job_in_flight",
+  "message": "Another print is already on its way to the printer.",
+  "remedy": "Wait until that print has started, then send this one.",
+  "retryable": true,
+  "detail": "delivery job j7d03a9e5 of group 61a9c0d2e4b7f80012345678 has not ended (stage uploading)"
+}

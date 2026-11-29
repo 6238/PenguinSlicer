@@ -1,0 +1,7 @@
+{
+  "code": "delivery.printer_paused",
+  "message": "The printer has a paused print, Gusset_Plate-20261128-1758, waiting for someone.",
+  "remedy": "Ask someone at the printer to resume or cancel the paused print, then send this one.",
+  "retryable": true,
+  "detail": "printer state pause; file Gusset_Plate-20261128-1758-j2e6b9d41.gcode.3mf; 54 percent"
+}

@@ -2899,7 +2899,10 @@ stream and gives each delivery job's report the lower `sequence` the test names,
 figures left out. `wizard/tests/fakes/printer-cases.json` lists the cases, request by request, that
 both `wizard/tests/printer-fakes.test.js` and `wizard/tests/python/test_fake_front_server_printer.py`
 play against their fake, so that the two answer alike; the Node test also reads the contract's two
-tables of codes and checks the shared table's statuses and `retryable` against them.
+tables of codes and checks the shared table's statuses and `retryable` against them, and reads the
+examples' README so that every error report it gives as an answer of a printer request is the
+fakes' answer to that request, with its `Retry-After`. Every refusal of a send the fakes' model
+gives, and its refusals of a cancel and a stop-following, are each answered with the example file.
 
 **As built, the printer's status.** `createPrinterStatus` in `wizard/src/printer.js` asks
 `GET /api/printer` once the page has opened (`main.js`), `PRINTER_POLL_S` after each answer, and at
