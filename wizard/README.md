@@ -13,6 +13,8 @@ a printer, the print card after Send with Cancel sending, a print that has gone 
 following, the last-print note, and coming back to the Send step to a print are built, with the
 page's following of a print's progress underneath them, and joined with the real front server,
 relay and daemon against a simulated printer on one machine; none of it has met a real printer.
+One item of phase 5 is not built: the Layout step's line of figures still names the printer
+profile, not the paired printer.
 What waits for the real printer, and for later phases, is listed in
 [What is to be built, by phase](#what-is-to-be-built-by-phase).
 This guide is its design: what a user sees and does at
@@ -887,7 +889,10 @@ From top to bottom:
   tall, 12 mm apart". It is kept because nothing else on the panel gives the plate's size,
   the height limit or the spacing. The size and height come from the printer's Orca
   profile named in the configuration, which the table of settings gives, the same profile
-  the slice service slices for.
+  the slice service slices for. With a printer paired, the line names it by the name the
+  printer reports. That naming is not built: as built, the line always starts with the
+  printer profile's name, "Bambu Lab H2S 0.6 nozzle: plate 340 × 320 mm, …", paired printer
+  or not.
 - **The messages:** anything the wizard moved, and under "Fix these 2 before Next:" one red
   message for each problem, each with the button that fixes it. A message about a move
   the wizard made, and Arrange's "Arranged 16 instances.", goes when the user leaves the
@@ -2324,7 +2329,7 @@ What tests of that kind cannot prove, and what proves it instead:
 | That the layer preview and the Layout view look right (no combs, no show-through at any angle) | A person looking at the test renders one by one, when the view is first built and whenever its drawing code changes |
 | That the preview and the Layout view are fast enough | Timing in Chrome: without a graphics card in the agents' container, and with one on the owner's Mac. After that, the wizard's own reports from real use |
 | Sign-in, storage and the mouse inside Onshape's panel | Real Onshape, in phase 4 |
-| What the printer reports while waiting, failing and after a stop | The real printer, in phase 5 |
+| What the printer reports while waiting, failing and after a stop | The session at the H2S |
 | That progress passes through the hosts unheld | The hosted service, in phase 3 |
 
 ## Designed here and not in the mockup
@@ -2355,7 +2360,7 @@ row, which belongs to an item that is still open.
 | A confirmation, the box in which the panel asks once more | [How the panel tells the user something](#how-the-panel-tells-the-user-something) |
 | A part the slice service accepts and the page cannot draw | [A part that cannot be used](#a-part-that-cannot-be-used) |
 | A part the browser refuses to store | [What the browser keeps](#what-the-browser-keeps-and-why-it-is-the-record) |
-| Still open: the printer-status icon and the printer details after a print is no longer followed | [After a print is no longer followed](#after-a-print-is-no-longer-followed) |
+| Still open to the owner, with its recommendation built: the printer-status icon and the printer details after a print is no longer followed | [After a print is no longer followed](#after-a-print-is-no-longer-followed) |
 
 The screens designed here follow the decisions recorded in the body.
 
@@ -2587,8 +2592,8 @@ step, with the machine's figures and never a part's name. A use in which the vie
 no frame rate to report, and sends no summary. The layout code failing on a part is told apart from
 the page asking the layout code for something wrong, which is reported as the page's own failure.
 
-Of phase 5, every item is built and joined with the real front server, relay and daemon against
-the simulated printer, and unproven at the H2S. The wizard's fast tests and browser tests run it
+Of phase 5, every item but one is built and joined with the real front server, relay and daemon
+against the simulated printer, and unproven at the H2S; the one not built is the last below. The wizard's fast tests and browser tests run it
 against a stand-in that answers every printer request as the contract and its examples say; the
 joined suite runs it over the real chain (the last item below). Built:
 
@@ -2696,8 +2701,12 @@ joined suite runs it over the real chain (the last item below). Built:
   the program beside the printer switched off during a print, unpairing), and once with the real
   Orca. Where the two sides read the contract differently is recorded beside the build records
   ([the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md)).
+- **Not built: the paired printer's name on the Layout step.** The line of printer and plate
+  figures ([What is on the step](#what-is-on-the-step)) is to name the paired printer by the
+  name the printer reports. As built it names the printer profile of the configuration
+  ("Bambu Lab H2S 0.6 nozzle: plate 340 × 320 mm, …") whether a printer is paired or not.
 
-What waits for the real printer. Everything above is built and joined against the simulated
+What waits for the real printer. Everything else above is built and joined against the simulated
 printer, and unproven at the H2S. What a real printer reports while it heats, waits and fails, and
 so the words under the card's track, the sentences of a failure and the error codes its Details
 name, is known only once it is recorded. The page on how to pair a printer is
@@ -2709,7 +2718,7 @@ and has not been tried at a real printer; its links lead to it on GitHub.
 | 2, one machine | The page opened directly in a browser, signed in by the front server's development identity through the page's own sign-in trip. The stored work tied to its user, every stored plate cleared for a different user. The panel, the header naming the configuration in use, and all five steps: parts from binary STL files, with the switch that says how they are read, and New plate; the Settings step and advanced mode; the Layout step with laying on a face, auto-orient, Arrange and the placement check; the Preview step with slicing, every slice failure and the layer preview; the Send step with Download as its one button. The workers. The browser's storage with a plate for each tab, sending each part once, coming back, progress streams, retrying, and reloading for a new version. The wizard's reports about itself. The mark on every request that changes something (checked by the front server from phase 3) |
 | 3, hosted | Signing in with Onshape by the page's own trip, Sign out, choosing a group for a user in several, and the message in place of the step for a page that comes back from a trip still not signed in. A trip that fails at Onshape ends on the front server's plain page, not the wizard's |
 | 4, inside Onshape | The page in Onshape's panel, with parts picked in Onshape and their units, its storage kept apart from a tab's, the Connect button with its small window and the sign-in that follows Onshape's, and the group that follows the document |
-| 5, the real printer | The printer-status icon and the printer details; pairing and unpairing; Send, the print card, the busy card, Cancel sending, Stop following; the last-print note; coming back to the Send step |
+| 5, the real printer | The printer-status icon and the printer details; pairing and unpairing; Send, the print card, the busy card, Cancel sending, Stop following; the last-print note; coming back to the Send step. Not built: the paired printer's name on the Layout step's line of figures |
 
 ## What is undecided or unmeasured
 

@@ -357,10 +357,11 @@ As of Sun 2026-11-29:
   around it; a sliced plate that expires; the Send step with Download as its one button,
   so that the phase's whole path can be walked against a fake front server; coming back to
   running work; reloading for a new version; and its reports about itself. Of phase 5 every
-  item is built (the printer-status icon and its details, pairing, Send, the print card with
-  the share sent and a failed print's Details, Stop following, the last-print note, coming back
-  to the Send step) and joined with the real front server, relay and daemon against the
-  simulated printer, unproven at the H2S. Its state is in [its guide](../../wizard/README.md).
+  item but one is built (the printer-status icon and its details, pairing, Send, the print
+  card with the share sent and a failed print's Details, Stop following, the last-print note,
+  coming back to the Send step) and joined with the real front server, relay and daemon
+  against the simulated printer, unproven at the H2S; not built is the paired printer's name
+  on the Layout step's line of figures, which still names the printer profile. Its state is in [its guide](../../wizard/README.md).
 - **The front server** is built for phase 2 but for the tests of a previous release (its
   guide says so). Of phase 5, its half of the printer work is built against a stand-in for
   the relay only, all but the last step: the relay's records, keys, start and stop, the
@@ -663,7 +664,7 @@ machine, and the session at the H2S.
   daemon's computer, built; the simulated printer's invented sequences replaced by
   recordings, not yet), the wizard (sending to the printer, the print card, the
   printer-status icon and pairing in the printer details, built beside phase 2's
-  Download), and the front server (the relay's caller, and the store for the relay's
+  Download; the paired printer's name on the Layout step, not built), and the front server (the relay's caller, and the store for the relay's
   records, built).
 - **Printer delivery's tests on a fake clock.** Every test of printer delivery runs on a
   fake clock and fakes that put network events in an exact order, and the phase's work is

@@ -153,6 +153,33 @@ workers: the front server's 1,827 passed, printer delivery's 1,754, the wizard's
 tests and 320 tool tests. `origin/main` had not moved from bfac62a, so the merge before the
 push changed nothing.
 
+## The third review's findings, each with what was done
+
+One blocking finding and two minor. Each was checked against the code on `main` before
+anything changed; the changes are to documents only, so there was no failing test to write
+first, and each was checked by the search the finding named, run again after the fix.
+
+1. **[blocking] The Layout step's line of figures is to name the paired printer in phase 5;
+   it is not built, and no document says so.** Real: `wizard/src/layout.js` gives the plate's
+   `name` as `state.configuration?.printer ?? p.name`, and nothing in `wizard/src` hands the
+   printer's status to the Layout step. Fixed by listing it as the one phase 5 item of the
+   wizard not built (decision 15): in the wizard's guide, the Layout step's figures line, the
+   lead, "What is to be built, by phase" (a last bullet, "every item but one", and the phase 5
+   row of its table); in the details, the figures line's paragraph (no longer *proposed*), the
+   Layout step's built text, the opening paragraph and a new item 10 of "Phase 5, the real
+   printer" with its test; CLAUDE.md's wizard row; the plan's state of the wizard and its
+   phase 5 components; and the Layout row of the phase 2 review guide's departures from the
+   mockup. Found by the same search: the details' advanced mode said "PenguinSlicer" stood
+   alone in its name line "until phase 5 brings the printer-status icon"; it now says the icon
+   is at its right, as `panel/printer-icon.js` places it. `grep -rn 'until phase 5'` over the
+   wizard's two documents now finds nothing.
+2. **[minor] The wizard's table of what tests cannot prove says "The real printer, in phase
+   5".** Fixed: "The session at the H2S".
+3. **[minor] The row "Still open:" of the screens after a print is no longer followed does
+   not say that its recommendation is built.** Fixed: "Still open to the owner, with its
+   recommendation built:", which is what its item says ("What is built is the first, on both
+   sides").
+
 ## The mechanical check of links
 
 A throwaway script outside the repository (in the session's scratchpad, not committed)
@@ -254,6 +281,16 @@ since 0df33aa and found no broken link or anchor.
     followed by "that is printer delivery's recommendation, and what is built" and the link,
     so the item stays visibly open to the owner. To overrule: drop the items from the
     pointing guides' lists of what is open.
+15. **The paired printer's name on the Layout step: documented as not built, not built
+    here.** The reviewer offered either saying it is unbuilt everywhere or listing it as a
+    remaining item; the documents give the design (the name the printer reports) and are silent
+    on the case with no printer paired, which the details had *proposed* as the profile's name.
+    Chosen: the design kept, the case with no printer settled as the profile's name (as built
+    today), and the naming of the paired printer listed as item 10 of the details' phase 5 list,
+    not built, with its test. Not built in this batch because this batch changes documents only
+    and another agent is changing the wizard's code at this moment; building it there would
+    collide. To overrule: build item 10 (the Layout step reads the printer's status for the
+    paired printer's `name`), then mark it built in the same places.
 
 ## Targets missed
 
@@ -273,7 +310,14 @@ since 0df33aa and found no broken link or anchor.
   "is open", "so far" and "phase 5" beside a future verb, and every hit about the printer
   read against the code. What remains under those words is either an item still open to the
   owner whose text says what is built, or not about the printer. A sentence that calls built
-  work unbuilt in other words would not have been found.
+  work unbuilt in other words would not have been found. The searches missed the reverse case
+  too, a design sentence "from phase 5" whose behaviour is unbuilt while the documents called
+  phase 5 built; the third review found one (the Layout step's figures line), and after it
+  every "until phase 5" and "from phase 5" in the wizard's two documents was read against the
+  code. Those in the other components' documents were not.
+- The wizard's design asks that the Layout step's line of figures name the paired printer;
+  as built it names the printer profile ("Bambu Lab H2S 0.6 nozzle: plate 340 × 320 mm, …")
+  with a printer paired or not (decision 15).
 
 ## Not done
 
@@ -282,6 +326,9 @@ since 0df33aa and found no broken link or anchor.
 - **The pairing guide's command and the daemon's default address** (finding 2, its first
   half): another batch changes the default and owns its description.
 - **The owner's review guide for the printer work**: a later batch writes it, by the task.
+- **The paired printer's name on the Layout step** (the third review's finding 1): a change
+  to the wizard's code, which another agent is changing at this moment; documented as the
+  wizard's item 10 of phase 5, not built (decision 15).
 
 ## For the owner to look at
 
