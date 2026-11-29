@@ -1,0 +1,203 @@
+# Record: delivery-4-rhythms-file-wizard-needs
+
+Batch delivery-4-rhythms-file-wizard-needs, built on Sat 2026-11-28, branch
+`printer/delivery-4-rhythms-file-wizard-needs`. It builds items 7 to 10 of the phase 5 list
+in [printer delivery's details](../../../../delivery/README-details.md#by-phase):
+
+7. the held wait and the rhythms, the printer not yet heard from, the random wait after a
+   restart, on both halves;
+8. the sliced file read from the store;
+9. Stop following from the sender only, and what the printer's status and the user's own
+   work carry;
+10. how long a printer has been silent, written once to the paired-printer record and
+    cleared at the daemon's next sync.
+
+The relay's half of items 8, 9 and of reading `silent_since` (item 10) was built by
+[delivery-2-relay-and-calls](delivery-2-relay-and-calls.md) with the contract's `Relay`;
+for those this batch adds the tests their lists asked for that no test held, and moves
+their text into the body. What was built is described in the details file under
+[The rhythms, the sliced file and the printer's status in phase 5](../../../../delivery/README-details.md#the-rhythms-the-sliced-file-and-the-printers-status-in-phase-5),
+and in plain words in the guide's
+[The rhythms in phase 5](../../../../delivery/README.md#the-rhythms-in-phase-5),
+[Stop following](../../../../delivery/README.md#stop-following),
+[How long a printer has been silent](../../../../delivery/README.md#how-long-a-printer-has-been-silent) and
+[The sliced file](../../../../delivery/README.md#the-sliced-file).
+
+The code is in `delivery/relay/penguin_delivery_relay/` (`daemon_app.py`, `service.py`,
+`relay.py`, `deliveries.py`, `contract.py`) and `delivery/daemon/penguin_delivery_daemon/`
+(`run_loop.py`, `relay_client.py`, `__main__.py`). The new tests are
+`delivery/relay/tests/test_relay_rhythms.py`, `delivery/relay/tests/test_relay_wizard_needs.py`,
+`delivery/daemon/tests/test_daemon_rhythms.py`, `delivery/tests/test_rhythms_together.py`
+and `delivery/tests/test_sliced_file_together.py`, with one test added to
+`test_daemon_cli.py` and the tests of the old 20-second limit moved to 40. The fast suite
+went from 1,485 tests to 1,543.
+
+## Decisions made
+
+1. **A daemon asks for its sync to be held, with `"hold": true` in the sync's body; the
+   relay never holds a sync that does not ask.** The documents say the relay holds an idle
+   daemon's sync and that an installed daemon, which may be much older than the relay, must
+   keep working; they are silent on how the relay tells the two apart. A daemon as built
+   gives every request a 20 s time limit, so a sync held 55 s would fail for it every time.
+   Chosen: only `true` asks; anything else, or nothing, is answered at once as before, and
+   the field is never kept as part of the printer's status. To overrule: hold every idle
+   sync, after every installed daemon's time limit has been raised.
+2. **Every answer of the contract's `Relay` to a sync carries `holds: true` and
+   `stopping`.** The documents are silent on how a daemon knows it talks to a relay that
+   holds, and on how it knows that a held sync was closed by a restart. Without the first,
+   a daemon talking to the older relay (`create_app`, kept for trying on one machine) would
+   sync again at once after every answer, about once a second; without the second, it
+   could not take the random wait the documents ask for "after a restart". Chosen: `holds`
+   tells the daemon to follow the rhythms of phase 5; `stopping` is true for every sync
+   the relay answers once `stop()` is called. The client reads each as true only when it is
+   `true`. To overrule: `make_daemon_app`'s answer and `RelayClient.sync_answer`.
+3. **The rhythms of phase 5 (each second while taking a delivery job, every 10 s while
+   printing, the held sync when idle) apply only with a relay that says it holds; with the
+   older relay the daemon keeps the rhythm as built** (every 5 s, at most once a second
+   while progress moves). The documents describe the two rhythms as "phase 5" and "as
+   built" and are silent on a daemon of phase 5 talking to the older relay. Reason: the
+   older relay answers at once, so the held rhythm has no meaning there, and its suites
+   (the together run, the simulated printer) stay as built. To overrule: `RunLoop._sync_due`.
+4. **The held sync's runner is given to the run loop; without one an idle daemon keeps a
+   sync every 5 s.** The documents say the daemon keeps the held sync on a thread of its
+   own. Chosen: `RunLoop(held_executor=...)`, with `HeldThread` (a daemon thread for each
+   held sync) given by `run`, and `None` by default, which the fast suite's several hundred
+   run loop tests keep, so they stay on one thread. A test of `run` checks that it gives
+   `HeldThread`. To overrule: make `HeldThread` the default and give the tests a stand-in.
+5. **A held sync waits 75 s for its answer** (`RelayClient.HELD_SYNC_TIMEOUT`: the relay's
+   55 s and 20 s more, the client's usual limit); every other request keeps 20 s. The
+   documents are silent. To overrule: the constant.
+6. **Three things end a held wait at once: a send to that daemon, an unpairing of its
+   group, and `stop()`.** The documents name the send and the stop. The unpairing is added
+   so that the daemon is told `unpaired` at its next sync rather than up to 55 s later. To
+   overrule: the `_wake_holds` call in `Relay.unpair`.
+7. **What counts as idle for the held wait.** The documents say "while the printer is idle
+   and the daemon has no delivery job" and "nothing is held during a print". Chosen: the
+   relay holds a sync that asks when it has no job to hand the daemon, the sync carries no
+   `job_progress`, the daemon has no delivery job whose record has not ended, and the
+   snapshot's `state` is neither `running` nor `paused`; so an unreachable printer, a
+   finished or failed last print and a state the daemon cannot read are held too (none of
+   them can take a send, and a change of state is posted at once anyway). The daemon asks
+   on the same rule (no job of its own, a state other than `running` and `paused`). To
+   overrule: `Relay.may_hold` and `RunLoop._sync_due`.
+8. **A held sync's answer hands out the job without storing its snapshot again**
+   (`PrinterRelay.hand_out`). The daemon may have posted a newer snapshot during the wait
+   (a change of state); storing the held one's again at its end would put the older status
+   back. The relay's `heard` time of a held sync is its arrival. To overrule: nothing; the
+   alternative is a bug.
+9. **The random wait after a restart is up to 10 s, `RESTART_JITTER_SECONDS` times the
+   injected `rand()`, taken on the answer `stopping: true`, and during it the daemon sends
+   no sync at all, a change of the printer's state included.** The details proposed the
+   figure and the random source and were silent on a change of state meanwhile. Reason: the
+   old process is going and the new one may not be up; a sync then only meets a failure. A
+   sync that fails because the old process has gone keeps the wait as built (5 s doubling,
+   shortened by up to a quarter). Acknowledgements are not held back by the wait. To
+   overrule: let a change of state through in `RunLoop._sync`.
+10. **A report is stale when the daemon has been silent for more than 40 s**, so fresh at
+    40 s and stale at 41 s, as the details' tests say; the comparison changed from `>=` to
+    `>`. `STALE_AFTER_SECONDS` stays one constant, so the older relay goes stale at 40 s
+    too. To overrule: a field of `RelaySettings` for the contract's `Relay` alone.
+11. **The time of silence is written by the relay's round, so up to 5 s after the two
+    minutes, and a write the store refuses is tried again at each round until it is
+    written.** The documents say "one write at that moment", that a failing store leaves the
+    printer offline with the failure in the log, and are silent on trying again; the
+    general rule of the records is that a refused moment is written again at each round.
+    A write is skipped when the record already holds that very time, so a recorded time
+    that survives a restart is never written again, and a later outage writes its own time.
+    To overrule: `Relay._note_silences`.
+12. **The clearing of `silent_since` is made at the daemon's sync, before the sync is
+    answered, and its failure never fails the sync**; it is tried again at each following
+    sync while the record in memory still holds a time. The documents say the next sync
+    clears it and a failed clearing is tried again at each following sync. To overrule:
+    `Relay.clear_silence`.
+13. **The new log lines and fields** (*proposed*, no contract names them): `daemon_offline`
+    with `group`, `daemon` and `silent_since` when the time is written; `record_write_failed`
+    with `what` `silent_since` when the store refuses it or its clearing; `held_s`, the
+    whole seconds held, on the sync's `daemon_request` line. To overrule: the names in
+    `service.py` and `daemon_app.py`.
+14. **The older relay (`create_app`) keeps its spool directory, its sweep and its 40-minute
+    rule.** The details' item 8 said "the spool directory and its sweep go" and the age limit
+    "gives way to the front server's rule". The contract's `Relay` never had any of them;
+    `create_app` stays as built beside it for the stand-in caller (the decisions of the two
+    batches before), so removing them would break the stand-in, the together run and the
+    simulated printer's suite. The details and the guide now say the older relay keeps them.
+    To overrule: remove them when `create_app` is rebuilt on the contract's `Relay`.
+15. **The tests of items 8 and 9 that the details list "through the front server" are
+    written against the contract's `Relay` with the daemon's real client through an
+    in-process session.** The front server does not run the relay yet (its own item 10).
+    To overrule: nothing; the front server's builder runs them when it joins the relay.
+
+## For the other builders
+
+- **A sync may now be held up to 55 s on the request's thread.** The front server's
+  `/printer/` route must not put a shorter time limit on it, and must call `relay.stop()`
+  before it stops taking requests so that every held sync is answered at once (the
+  contract already says so). Only a daemon that asks (`"hold": true`) is held; an installed
+  daemon as built never is.
+- **Every sync answer is now `{"job", "holds", "stopping"}`**, where it was `{"job"}`. These
+  are printer delivery's own routes; nothing of the front server reads them.
+- **A print goes stale past 40 s, no longer 20.** The wizard's "gone quiet" starts there.
+- **`silent_since` is now written and cleared**, so after a restart of the front server a
+  printer that went offline before it reads `silent_at_least` false with the time counted
+  from its last sync.
+- **New log events reach the caller's `log`:** `daemon_offline`, and `record_write_failed`
+  with a `what` field; the sync's `daemon_request` line may carry `held_s`.
+- `RelaySettings` gains no field; the front server still passes its defaults with `dev`.
+
+## Targets missed
+
+1. **Not every test was seen to fail on an assertion before its code existed.** The relay's
+   tests of the held wait and of the time of silence (`test_relay_rhythms.py`) were written
+   first and each failed for its reason (the held syncs met the fake clock's ceiling, the
+   answers lacked `holds` and `stopping`, nothing was written). The daemon's
+   (`test_daemon_rhythms.py`) were written first and failed, all eighteen, at the
+   construction of the run loop (no `held_executor`) and of the client's `sync_answer`,
+   not one by one on an assertion. The joined tests (`test_rhythms_together.py`, four;
+   `test_sliced_file_together.py`, two), the tests of items 8 and 9
+   (`test_relay_wizard_needs.py`, nine) and the test of `run`'s runner were written after
+   the code and passed at their first run; items 8 and 9 were already built. Mutations made
+   by hand afterwards, each caught: the wake of a held sync at a send removed (three tests
+   fail, one of them joined), staleness at `>=` 40 (one fails), the clearing of
+   `silent_since` removed (two fail), the random wait after `stopping` removed (four fail,
+   one joined), the 10 s rhythm while printing made 5 s (two fail).
+2. **"An idle daemon makes about one request a minute over an hour" is measured on the
+   daemon with a stand-in relay** (60 to 70 requests over an hour of fake time), not
+   through the contract's `Relay` for an hour; the joined tests play one held round, a
+   send during one and a deploy.
+3. **"Again at once" is at the loop's next tick**, within a second (`TICK_SECONDS`), not the
+   instant the held sync is answered.
+4. **A change of the printer's state during the random wait after a deploy waits up to
+   10 s** (decision 9), where the table says a change is synced "at once, whatever else is
+   going on".
+5. **The spool directory, its sweep and the 40-minute rule are not removed** from the older
+   relay (decision 14), where the details' item 8 said they go.
+6. **Nothing of this batch has been held through Cloudflare and Railway, measured on the
+   hosted front server, run against the real printer or run on Windows.** The figure of about
+   fifty idle daemons for 100 threads stays unmeasured.
+7. **The tests the details list "through the front server" run against the contract's
+   `Relay`** (decision 15); the front server's own checks of a send (the two hours, `410`,
+   storing the file afresh) are not tested here.
+
+## Not done
+
+1. **The measurements of capacity**: the front server's memory with fifty held syncs, and
+   whether a held sync passes Cloudflare and Railway unheld. Both need the hosted front
+   server running the relay, which is the front server's item 10 and phase 3's hosting.
+2. **Removing the spool directory and the 40-minute rule from the older relay**
+   (decision 14): left until `create_app` is rebuilt on the contract's `Relay`.
+3. **A held wait in the older relay**: not built, by design (decision 3); a daemon talking
+   to it keeps the rhythm as built.
+
+## For the owner to look at
+
+- The moved section of the details file,
+  [The rhythms, the sliced file and the printer's status in phase 5](../../../../delivery/README-details.md#the-rhythms-the-sliced-file-and-the-printers-status-in-phase-5),
+  and the guide's [The rhythms in phase 5](../../../../delivery/README.md#the-rhythms-in-phase-5)
+  with its new "Built" paragraph.
+- The daemon's line after a deploy, "the relay is stopping (a new version of PenguinSlicer
+  is starting); syncing again in N s": `_post_sync` in
+  `delivery/daemon/penguin_delivery_daemon/run_loop.py`.
+- The new tests on their own:
+  `timeout -s KILL 120 delivery/.venv/bin/python -m pytest -q delivery/relay/tests/test_relay_rhythms.py delivery/relay/tests/test_relay_wizard_needs.py delivery/daemon/tests/test_daemon_rhythms.py delivery/tests/test_rhythms_together.py delivery/tests/test_sliced_file_together.py`
+  from the repository's root.
+- The whole change: `git -C /repos/popcornpenguins/penguin-slicer/.worktrees/delivery diff origin/main --stat`.
