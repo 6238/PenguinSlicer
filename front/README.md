@@ -1035,7 +1035,7 @@ writes both buckets. None is in the repository, a bucket, a log line or a page.
 
 Every one can be replaced, and a planned replacement interrupts nobody who uses
 PenguinSlicer within a week of it; how each is replaced, and what an emergency
-replacement costs, is in [the architecture](../docs/architecture.md#security). Two
+replacement costs, is in [the architecture](../docs/architecture.md#security). Three
 points are the front server's own.
 
 - **The cookie key.** The front server holds two: the current one, and the previous one
@@ -1047,6 +1047,14 @@ points are the front server's own.
   out. Whether sign-ins fail in the moments between Onshape issuing the new secret and
   the front server having it is not confirmed (see
   [Replacing the Onshape app's secret](#replacing-the-onshape-apps-secret)).
+- **The relay's secret key.** The front server holds two here too, and the relay hands
+  each daemon a token under the new key at its next sync. The front server has a command
+  of its own, run with the same settings, that lists the printers whose daemons have not
+  yet used a new token, by group, daemon and printer name, or says that none is left and
+  the previous key can be removed. So the previous key goes as soon as every daemon has
+  its new token, not only at the end of the week; a daemon still listed when the key goes
+  (a computer switched off all week) must be paired again. The steps are in
+  [printer delivery's details](../delivery/README-details.md#replacing-the-relays-secret-key).
 
 ## The log
 

@@ -1,0 +1,143 @@
+"""The command that lists the daemons still to be given a new token after the relay's secret
+key is replaced (README-details.md, "Running the relay, from phase 5"; the architecture's
+"Replacing a secret"; contracts/relay-caller.md, `previous_key_daemons`), with printer
+delivery's real relay on the folder form of the state bucket and the fake clock."""
+
+import io
+import json
+
+import pytest
+
+import penguin_delivery_relay as real
+import secret_watch
+from front_helpers import Lines, environ
+from penguin_front import __main__ as command
+from penguin_front.buckets import FolderBucket
+from penguin_front.relaying import make_relay
+from penguin_front.settings import Settings
+
+OLD_KEY = "1f" * 32
+NEW_KEY = "2e" * 32
+AGENT = "penguincam-printer/1.1.0"
+
+
+def paired(tmp_path, clock, key, *pairs):
+    """Each (group, daemon, printer's name) paired, its token collected, through a relay made
+    as the front server makes it, with `key` its current key."""
+    settings = Settings.from_environ(environ(tmp_path, PENGUIN_RELAY_SECRET_KEY=key))
+    relay, _made = make_relay(real, settings=settings,
+                              bucket=FolderBucket(tmp_path / "state", clock), clock=clock,
+                              log=Lines())
+    for number, (group, daemon, name) in enumerate(pairs):
+        code = f"B6MQDN7{number}"
+        offer = {"code": code, "daemon": daemon, "printer_name": name, "printer_model": "H2S"}
+        relay.offer(offer, AGENT)
+        asker = real.Asker(user_key=f"user-{number}", user_name=f"User {number}", group=group)
+        assert relay.pair(asker, code).status == 201
+        token, _daemon, _group = relay.offer(offer, AGENT)
+        assert token
+        secret_watch.current.secret(token)
+
+
+def listed(tmp_path, clock, **settings):
+    stdout, stderr = io.StringIO(), io.StringIO()
+    status = command.main(["previous-key-daemons"], environ=environ(tmp_path, **settings),
+                          stdout=stdout, stderr=stderr, clock=clock)
+    return status, stdout.getvalue(), stderr.getvalue()
+
+
+def log_lines(tmp_path):
+    return [json.loads(text) for path in sorted((tmp_path / "log").rglob("*.jsonl"))
+            for text in path.read_text().splitlines()]
+
+
+def test_after_a_replacement_it_lists_each_daemon_whose_token_is_under_the_previous_key(
+        tmp_path, clock):
+    paired(tmp_path, clock, OLD_KEY, ("group-a", "d" + "a" * 16, "Shop H2S"),
+           ("group-b", "d" + "b" * 16, "Lab X1"))
+    # A daemon paired after the replacement holds a token under the new key.
+    paired(tmp_path, clock, NEW_KEY, ("group-c", "d" + "c" * 16, "Annex P1S"))
+    status, said, errors = listed(tmp_path, clock, PENGUIN_RELAY_SECRET_KEY=NEW_KEY,
+                                  PENGUIN_RELAY_SECRET_KEY_PREVIOUS=OLD_KEY)
+    assert status == 0, errors
+    lines = said.splitlines()
+    assert lines[0] == "2 daemons still to be given a new token:"
+    assert sorted(lines[1:3]) == [
+        f"  group group-a  daemon d{'a' * 16}  printer Shop H2S",
+        f"  group group-b  daemon d{'b' * 16}  printer Lab X1"]
+    assert "next sync" in lines[3] and "paired again" in lines[3]
+    assert "Annex P1S" not in said
+    # The keys are in no line, on the screen or in the log.
+    everything = said + errors + json.dumps(log_lines(tmp_path))
+    assert OLD_KEY not in everything and NEW_KEY not in everything
+    [line] = [line for line in log_lines(tmp_path)
+              if line["event"] == "previous_key_daemons_listed"]
+    assert (line["component"], line["count"], line["previous_key"]) == ("front", 2, True)
+
+
+def test_one_daemon_is_one_daemon(tmp_path, clock):
+    paired(tmp_path, clock, OLD_KEY, ("group-a", "d" + "a" * 16, "Shop H2S"))
+    status, said, _errors = listed(tmp_path, clock, PENGUIN_RELAY_SECRET_KEY=NEW_KEY,
+                                   PENGUIN_RELAY_SECRET_KEY_PREVIOUS=OLD_KEY)
+    assert status == 0
+    assert said.splitlines()[0] == "1 daemon still to be given a new token:"
+
+
+def test_with_every_daemon_renewed_it_says_the_previous_key_may_be_removed(tmp_path, clock):
+    paired(tmp_path, clock, NEW_KEY, ("group-a", "d" + "a" * 16, "Shop H2S"))
+    status, said, _errors = listed(tmp_path, clock, PENGUIN_RELAY_SECRET_KEY=NEW_KEY,
+                                   PENGUIN_RELAY_SECRET_KEY_PREVIOUS=OLD_KEY)
+    assert status == 0
+    assert said == ("No daemon is still to be given a new token: every paired daemon uses a "
+                    "token under the current key, so PENGUIN_RELAY_SECRET_KEY_PREVIOUS can "
+                    "be removed.\n")
+
+
+def test_with_no_previous_key_there_is_nothing_to_list(tmp_path, clock):
+    paired(tmp_path, clock, OLD_KEY, ("group-a", "d" + "a" * 16, "Shop H2S"))
+    status, said, _errors = listed(tmp_path, clock, PENGUIN_RELAY_SECRET_KEY=OLD_KEY)
+    assert status == 0
+    assert said == ("No previous relay secret key is set (PENGUIN_RELAY_SECRET_KEY_PREVIOUS): "
+                    "no replacement is under way, so no daemon waits for a new token.\n")
+    [line] = [line for line in log_lines(tmp_path)
+              if line["event"] == "previous_key_daemons_listed"]
+    assert (line["count"], line["previous_key"]) == (0, False)
+
+
+def test_a_state_bucket_that_cannot_be_read_is_said_with_status_1(tmp_path, clock,
+                                                                   monkeypatch):
+    def unreadable(self, prefix=""):
+        raise real.StoreUnavailable("the state bucket did not answer")
+
+    monkeypatch.setattr("penguin_front.relay_store.RelayStore.list", unreadable)
+    status, said, errors = listed(tmp_path, clock, PENGUIN_RELAY_SECRET_KEY=NEW_KEY,
+                                  PENGUIN_RELAY_SECRET_KEY_PREVIOUS=OLD_KEY)
+    assert (status, said) == (1, "")
+    assert errors.splitlines()[-1] == (
+        "penguin_front previous-key-daemons: the state bucket could not be read, so the "
+        "daemons could not be listed: the state bucket did not answer")
+    [line] = [line for line in log_lines(tmp_path)
+              if line["event"] == "previous_key_daemons_unlisted"]
+    assert line["detail"] == "the state bucket did not answer"
+
+
+def test_a_refused_setting_stops_it_with_status_2_naming_the_setting(tmp_path, clock):
+    status, said, errors = listed(tmp_path, clock, PENGUIN_RELAY_SECRET_KEY="short")
+    assert (status, said) == (2, "")
+    refused, said_why = errors.splitlines()
+    assert json.loads(refused)["event"] == "start_refused"
+    assert json.loads(refused)["setting"] == "PENGUIN_RELAY_SECRET_KEY"
+    assert said_why.startswith("penguin_front previous-key-daemons: PENGUIN_RELAY_SECRET_KEY: ")
+    assert "short" not in errors
+
+
+def test_without_the_development_identity_the_key_is_required(tmp_path, clock):
+    status, _said, errors = listed(tmp_path, clock, PENGUIN_DEV_IDENTITY=None)
+    assert status == 2
+    assert "PENGUIN_RELAY_SECRET_KEY" in errors
+
+
+@pytest.mark.parametrize("argv", [["previous-key-daemons", "--host", "x"], ["nothing"]])
+def test_the_command_takes_no_other_arguments(argv):
+    with pytest.raises(SystemExit):
+        command.parse_args(argv)

@@ -38,7 +38,9 @@ tokens in the search for secrets (the "As built" of
 delivery's real relay in place of the stand-in, its own store tests run against the front
 server's store, the stop answering held syncs before it closes, and the joined suite with
 the real daemon and the simulated printer
-([The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
+([The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer));
+and item 11, the command that lists the daemons still to be given a new token after the
+relay's secret key is replaced ([Running the relay](#running-the-relay-from-phase-5)).
 What needs the real printer is the hardware session's: phase 5 is built against the simulated
 printer only.
 What this file says of those is true of the code in `front/` and `together/`;
@@ -2489,8 +2491,13 @@ The front server:
   (`daemon`) alike, never as another component's and never with a secret in it.
 - **Starts and stops the relay**: `relay.start()` before it serves, and `relay.stop()` when
   it is asked to stop, before it stops taking requests ([Stopping](#stopping)).
+- **Lists the daemons still to be given a new token**, for step 3 of the procedure that
+  replaces the relay's secret key
+  ([printer delivery's details](../delivery/README-details.md#replacing-the-relays-secret-key)):
+  a command of its own that prints `relay.previous_key_daemons()`, so that the previous key
+  can be removed as soon as no daemon needs it rather than after the full week.
 
-**As built** (items 1 to 10 of [Phase 5](#phase-5-the-printer), against the stand-in relay
+**As built** (items 1 to 11 of [Phase 5](#phase-5-the-printer), against the stand-in relay
 and then printer delivery's real one):
 
 - **The relay package.** The front server's code imports nothing of printer delivery's but
@@ -2693,6 +2700,24 @@ and then printer delivery's real one):
   fifteen seconds of quiet, closed after a final report; the listener's `None` closes it
   with `why` `relay_ended`. `stream_opened` and `stream_closed` carry `delivery` in place of
   `slice`. A `HEAD` subscribes, closes at once and answers the stream's headers.
+
+- **The command that lists the daemons still to be given a new token** (item 11,
+  `penguin_front.renewing`): `python -m penguin_front previous-key-daemons`, with the same
+  settings as `serve` (hosted, run where the front server's settings are, from phase 3). It
+  makes the relay as `serve` makes it, on the state folder, without starting it, and calls
+  `previous_key_daemons()`. Standard output holds the list alone: with no
+  `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`, "No previous relay secret key is set …"; with one
+  and no daemon listed, "No daemon is still to be given a new token: … so
+  PENGUIN_RELAY_SECRET_KEY_PREVIOUS can be removed."; otherwise "`<n>` daemon(s) still to be
+  given a new token:", one line `  group <group>  daemon <daemon>  printer <name>` for each,
+  and a line saying each is given one at its next sync and one still listed when the key is
+  removed must be paired again; status 0. Its one log line, `previous_key_daemons_listed`
+  (`count`, `previous_key`), goes to standard error and into the log folder. A state bucket
+  that cannot be read (`StoreUnavailable`) is the line `previous_key_daemons_unlisted`
+  (`detail`) and "penguin_front previous-key-daemons: the state bucket could not be read, so
+  the daemons could not be listed: …" on standard error, status 1; a setting refused is
+  `start_refused` and its words on standard error, status 2, as for `serve`. No key is in
+  any line (`tests/test_previous_key_command.py`, with the real relay).
 
 **Built meanwhile** (each owned elsewhere, each the guide's recommendation as the contracts
 fix it):
@@ -3555,7 +3580,7 @@ The front server's builder builds against a stand-in relay first, made from the 
 the page's example files, since printer delivery's builder builds the relay at the same
 time; the last item joins the two. Build in this order, each item with its tests:
 
-Items 1 to 10 are built (the "As built" of [Running the relay](#running-the-relay-from-phase-5)
+Items 1 to 11 are built (the "As built" of [Running the relay](#running-the-relay-from-phase-5)
 and [The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)),
 against the simulated printer; nothing has met the H2S. The build records are
 [front-p1-relay-standin-store-routing](../docs/orchestration/printer/records/front-p1-relay-standin-store-routing.md)
@@ -3608,6 +3633,14 @@ against the simulated printer; nothing has met the H2S. The build records are
     streams), the stand-in corrected where it answered unlike the real relay, and the walks
     against the simulated printer and a daemon on the same machine in `together/`
     ([The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
+11. **The command that lists the daemons still to be given a new token** (built, batch
+    [printer-fixes-front-together](../docs/orchestration/printer/records/printer-fixes-front-together.md)):
+    `python -m penguin_front previous-key-daemons`, printing the relay's
+    `previous_key_daemons()` for step 3 of printer delivery's procedure
+    ([Replacing the relay's secret key](../delivery/README-details.md#replacing-the-relays-secret-key));
+    the "As built" of [Running the relay](#running-the-relay-from-phase-5). Beside it, the
+    development identity's warning on an address other than loopback
+    ([The development identity](#the-development-identity)).
 
 ### In no phase
 
