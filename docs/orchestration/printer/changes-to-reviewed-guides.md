@@ -68,7 +68,9 @@ not listed; they follow from the build.
    a link to [the page of that name](../../guides/how-to-pair-a-printer.md), which nothing
    serves; it opens on GitHub, in a new tab. Decided by
    [printer-second-look-and-gaps](records/printer-second-look-and-gaps.md#decisions-made),
-   decisions 11 and 12.
+   decision 11 (where the page lives), and
+   [wizard-p1](records/wizard-p1-fake-following-icon.md#decisions-made), decision 11 (the
+   link to GitHub).
 10. **A group that already has a printer, and unpairing refused.** Said: neither answer. Says: a
     code typed for a group that has a printer is answered in red under the field ("This group
     already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then
@@ -107,14 +109,15 @@ not listed; they follow from the build.
    moment the stop begins, shared by every wait of the stop; two parts are outside it (the
    relay's own stop, up to ten seconds, and the web server's end, up to five), so the bound
    is set at least fifteen seconds below Railway's. Decided by
-   [printer-join-1](records/printer-join-1-real-relay.md#decisions-made), decisions 16
-   and 17.
+   [printer-join-1](records/printer-join-1-real-relay.md#decisions-made), decision 16, with
+   the two parts outside the bound in its
+   [Targets missed](records/printer-join-1-real-relay.md#targets-missed).
 5. **The log's guard against secrets is narrow.** Said: the front server gathers the relay's
    lines. Says: keeping secrets out of the relay's lines is the relay's duty; the front server
    withholds a field only a secret could fill and the relay's own secret key, and a secret in
    any other form, such as a daemon's token in a field of another name, is written as given.
    Decided by [front-p3](records/front-p3-log-telemetry-whole.md#decisions-made), decisions
-   4 and 5.
+   4 and 11.
 6. **The test of users at once runs on 107 threads, not 100.** Said: the sum of 100 stands.
    Says: with the relay joined, the test adds fifty idle daemons' held syncs to the forty
    streams on 107 threads, the same seven spare, because its forty pages are ten users each
