@@ -421,8 +421,9 @@ printer. If two minutes pass with no sync, the daemon is offline.
 **After a restart of the front server** every held sync closes at the same moment: the
 relay asked to stop answers each one at once, saying that it is stopping. Each daemon then
 waits a random time of up to 10 seconds before it syncs again, so that they do not all
-arrive together; during that wait it sends no sync at all, even for a change of the
-printer's state.
+arrive together. During that wait it sends no sync but one: a change of the printer's
+state is synced at once, as at any other time, and ends the wait, since a print that has
+just started or ended is worth one early request.
 
 **What it costs.** The front server spends one thread on every idle daemon, and never
 more than one: a daemon has one held sync at a time, and a new one ends the earlier at

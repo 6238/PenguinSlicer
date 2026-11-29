@@ -332,19 +332,23 @@ def test_a_relay_stopping_makes_the_daemon_wait_a_random_time_before_its_next_sy
     assert len(runner.pending) == 1
 
 
-def test_a_state_change_waits_out_the_random_wait_too(tmp_path, relay, runner):
+def test_a_state_change_during_the_random_wait_is_synced_at_once(tmp_path, relay, runner):
+    """The table's rule: a change of the printer's state is synced at once, whatever else
+    is going on, the random wait after a deploy included. The wait then ends."""
     printer = FakePrinter()
     loop, clock = make_loop(tmp_path, relay, printer, runner=runner, rand=lambda: 0.9)
     loop.tick()
     relay.answers.append({'stopping': True})
     loop.tick()
     runner.answer()
-    printer.set(running('a.gcode.3mf'))
     count = len(relay.syncs)
-    ticks(loop, clock, 8)
-    assert len(relay.syncs) == count
-    ticks(loop, clock, 1)
+    ticks(loop, clock, 2)
+    assert len(relay.syncs) == count            # nothing changed: the wait holds
+    printer.set(running('a.gcode.3mf'))
+    loop.tick()                                 # 2 s into a wait of 9 s
+    assert len(relay.syncs) == count + 1
     assert relay.syncs[-1]['state'] == printer_module.RUNNING
+    assert loop.quiet_until is None
 
 
 def test_the_end_of_the_random_wait_posts_a_sync_at_once_whatever_the_rhythm(

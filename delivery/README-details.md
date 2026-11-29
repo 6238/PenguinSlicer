@@ -2061,8 +2061,10 @@ hear from the printer. Two minutes with no sync make it `offline`.
 **After a restart of the front server** every held sync closes at the same moment: the
 relay asked to stop answers each at once with `stopping: true`, and every sync after the
 stop the same, held or not. The daemon then sends no sync for a random time of up to 10 s
-(`RESTART_JITTER_SECONDS` times the injected `rand()`), a change of the printer's state
-included, and logs the wait; so daemons whose held syncs closed together reach the new
+(`RESTART_JITTER_SECONDS` times the injected `rand()`, `quiet_until`), and logs the wait,
+but for a change of the printer's state, which the table syncs at once whatever else is
+going on: it is posted at the loop's next tick and ends the wait (`RunLoop._sync`). So
+daemons whose held syncs closed together reach the new
 front server spread over ten seconds. A sync that fails because the old process has gone
 is a failure like any other, with its wait from 5 s shortened by up to a quarter
 (`JITTER`).
@@ -2092,8 +2094,8 @@ during a held sync posts a further unheld sync, whether to a print or from idle 
 does not say it holds, a sync every 5 s; a relay that said it holds and then answers without
 `holds`, a sync every 5 s again with no `hold`; while taking a delivery job a sync each
 second, and a cancel within one, also while someone else's print runs; while printing, or paused, every 10 s and not at 9; after `stopping`,
-no sync for `rand()` of 10 s, a change of state included, and a sync at once when the wait
-ends, a printing daemon's included, not 10 s after the last; twenty daemons whose held syncs
+no sync for `rand()` of 10 s, but a change of state synced at once, 2 s into a wait of 9,
+ending the wait; a sync at once when the wait ends, a printing daemon's included, not 10 s after the last; twenty daemons whose held syncs
 close together, with a fixed random source, sync again spread over at least 5 s at 15 or
 more different moments; an idle daemon makes 60 to 70 requests over an hour; a held sync
 that fails backs off; `HeldThread` runs each on a daemon thread; the client asks with
