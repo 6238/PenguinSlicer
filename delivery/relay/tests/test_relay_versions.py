@@ -47,7 +47,8 @@ def test_by_default_no_daemon_is_refused_for_its_version():
 
 
 @pytest.mark.parametrize('route', ['sync', 'ack', 'start', 'ping', 'pair'])
-def test_a_daemon_below_the_oldest_version_is_refused_on_every_route(route):
+def test_a_daemon_below_the_oldest_version_is_refused_on_every_route_with_a_token_and_the_offer(
+        route):
     bench = Bench(settings=RelaySettings(dev=True, oldest_daemon_version='1.1.0')).paired()
     answer = ask(bench, route, '1.0.9')
     assert answer.status_code == 403

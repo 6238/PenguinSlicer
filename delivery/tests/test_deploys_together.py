@@ -90,10 +90,10 @@ class Page:
 
 
 class DeployShop:
-    def __init__(self, tmp_path, client=RelayClient):
+    def __init__(self, tmp_path, client=RelayClient, settings=None):
         self.tmp_path = tmp_path
         self.client_class = client
-        self.bench = Bench()
+        self.bench = Bench(settings=settings)
         self.bench.paired()
         self.mono = daemon_fakes.FakeClock()
         self.timers = []

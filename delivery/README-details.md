@@ -2766,8 +2766,12 @@ gained `holds`, `stopping` and `token`, each read by a daemon of phase 5 only wh
 and ignored by a daemon as built. The deploy tests run every deploy again with
 `tests/previous_daemon.PreviousVersionClient`, a client that reads the sync's answer as the
 daemon made for the previous version (1.0.0) does, its `job` only, and names itself
-`penguincam-printer/1.0.0`; the run loop driving it is this version's, since what the rule
-asks of the relay is that it never removes or changes what an installed daemon reads.
+`penguincam-printer/1.0.0`, and that reads a `403 {"error": "outdated"}` as a plain
+failure, as that version knew no such answer; the run loop driving it is this version's,
+since what the rule asks of the relay is that it never removes or changes what an
+installed daemon reads. The daemon built in phase 5 is version 1.1.0
+(`penguin_delivery_daemon.VERSION` and `daemon/pyproject.toml`), the version the relay names
+as current, so that the relay tells the two apart.
 
 **Daemon versions,** built on the guide's recommendation
 ([Daemon versions](README.md#daemon-versions)): the relay reads the daemon's version from
@@ -2791,7 +2795,8 @@ daemon on this computer", backs off and tries again, keeping its token; a daemon
 reads it as a plain failure and tries again. Self-updating is left to the design of the
 single executable.
 
-*Tests* (`tests/test_deploys_together.py`, `relay/tests/test_relay_versions.py`,
+*Tests* (`tests/test_deploys_together.py`, `tests/test_versions_together.py`,
+`relay/tests/test_relay_versions.py`,
 `daemon/tests/test_daemon_versions.py`, `daemon/tests/test_daemon_job_flow.py`, and those
 of the held wait in `relay/tests/test_relay_rhythms.py` and `tests/test_rhythms_together.py`):
 with the daemon's real client and run loop, the stand-in printer and the contract's
@@ -2817,7 +2822,11 @@ of a sliced file is answered; one at or above
 it, or naming none, passes; an oldest version that is not one refuses nothing; the printer
 object names the version and `outdated`; the daemon's client names the refusal on each
 route, another `403` stays a plain failure, and the run loop says to install the new
-version and tries again.
+version and tries again. Together: this daemon's `User-Agent` names the current version
+and is not shown outdated, while `penguincam-printer/1.0.0` is; with the oldest version set
+to the current one, the previous daemon is refused and this one passes; and the client of
+the previous version, refused for ten minutes, reads a plain `403`, backs off to the cap
+(15 syncs, not 120), keeps its token, and goes on after a deploy that lowers the setting.
 
 ### The log
 

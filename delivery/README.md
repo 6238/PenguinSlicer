@@ -1800,8 +1800,10 @@ set to a version, it refuses every request of a daemon below it but the fetch of
 already sent to it (that address is its own authority, and a daemon refused at its next
 request is sent nothing more), and a daemon of phase 5
 says on its screen to install the new version and keeps trying, so that it goes on the
-moment the setting is lowered or the new version is installed. A daemon whose version
-cannot be read is never refused.
+moment the setting is lowered or the new version is installed; the daemon made before
+phase 5 (1.0.0) reads the refusal as a plain failure and keeps trying the same way. The
+daemon built in phase 5 is itself version 1.1.0, the current one, so the relay tells it
+apart from the one before. A daemon whose version cannot be read is never refused.
 
 #### Which printers are supported
 

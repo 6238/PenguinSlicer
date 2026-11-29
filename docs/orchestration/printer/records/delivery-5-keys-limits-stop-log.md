@@ -153,8 +153,8 @@ counts them in a full run) after the fixes of the review.
     accepts this daemon from version Y on, and this one is X: install the new version of
     the daemon on this computer" and backs off, keeping its token; a daemon as built reads
     a plain `403` and backs off (its client's `_check` raises a plain `RelayError` for a
-    `403` it does not know; not run end to end with the previous version's client, whose
-    run loop is not reproduced: decision 22). To overrule: `outdated_refused` in
+    `403` it does not know; run with the previous version's client on this version's run
+    loop: decisions 22 and 27). To overrule: `outdated_refused` in
     `daemon_app.py`.
 
 14. **Every `daemon_request` line carries `daemon_version`.** The details said the version
@@ -249,6 +249,37 @@ Decisions made while fixing the review of pull request #70:
     43 requests (43 subtests each way). The test now asserts `== 43` before `check_whole`,
     so the documents' figure is held by a test. Every other finding of the review was
     fixed.
+
+Decisions made while fixing the second review of pull request #70:
+
+26. **The daemon built in phase 5 is version 1.1.0.** The second review found the daemon of
+    this branch still named itself 1.0.0, the version the documents give the daemon made for
+    the previous version, so the relay showed it outdated, no `oldest_daemon_version` could
+    refuse the previous daemon without refusing this one, and the test of the previous
+    daemon's version could not fail. The documents give 1.1.0 as the current version
+    (`RelaySettings.current_daemon_version`, the contract's examples with `outdated` false)
+    and 1.0.0 as the previous one, and are silent on the daemon's own number. Chosen: 1.1.0
+    in `penguin_delivery_daemon/__init__.py`, `daemon/pyproject.toml` and `uv.lock`, so that
+    the daemon built here is the one the relay calls current. `tests/test_versions_together.py`
+    holds it: `VERSION` equals the relay's current version and differs from the previous
+    one; this `USER_AGENT` is not shown outdated while `penguincam-printer/1.0.0` is; with
+    `oldest_daemon_version` set to the current version the previous daemon is refused and
+    this one passes. With the versions apart, `test_deploys_together.py`'s check that every
+    request names 1.0.0 now fails when `PreviousVersionClient`'s `User-Agent` override is
+    removed (tried by hand: both of its cases and the back-off test of decision 27 fail). To overrule: move `current_daemon_version` and the daemon's `VERSION` together
+    (the first test fails when they part).
+27. **The previous daemon's reading of `outdated` is run (review, minor 1).** Decision 13
+    said a daemon as built reads a plain `403` and backs off, which nothing ran.
+    `PreviousVersionClient` now turns `Outdated` into the plain `RelayError` ("sync answered
+    403") the previous client raised for a `403` it did not know, and
+    `test_a_previous_daemon_refused_as_outdated_backs_off_and_goes_on_when_accepted` refuses
+    it for ten minutes: it logs `network: ... retrying in`, never `outdated:`, syncs 15 times
+    (its backoff doubling to 60 s) instead of 120, keeps its token, and goes on after a
+    deploy that lowers the setting. `DeployShop` takes the relay's `settings` for it. This
+    still drives this version's run loop (decision 22).
+28. **The test of the refusal names its routes (review, minor 2):**
+    `test_a_daemon_below_the_oldest_version_is_refused_on_every_route_with_a_token_and_the_offer`,
+    since the fetch is left out (decision 23). No finding of the second review was declined.
 
 ## For the other builders
 
