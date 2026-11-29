@@ -1071,7 +1071,10 @@ server restarted). It is `null` otherwise.
 | `stale_age_s` | integer or null | With `stale` true: the seconds since the last fresh word, as of this answer; `null` otherwise |
 
 **`last_print`**, the group's latest delivery job that has ended, kept until a day after it
-ended, or `null`. A later send of the group replaces it only when that delivery job ends.
+ended, or `null`. A later send of the group replaces it only when that delivery job ends. A
+last print belongs to the pairing it was sent under: only a delivery job sent under the
+pairing that holds now is named, so after an unpairing and a new pairing the earlier
+pairing's last print is `null` here, for every page, whether or not it saw the unpairing.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -1471,7 +1474,9 @@ job object> or null}`:
   `null`; there is at most one, since the group has at most one;
 - `last_print` is the signed-in user's latest delivery job in the current group that has
   ended, however it ended, kept until a day after it ended, or `null`; its `progress` is final
-  and carries `sliced_file_kept`.
+  and carries `sliced_file_kept`. As in the printer object, only a delivery job sent under
+  the pairing that holds now is named: `null` while the group has no printer, and after a new
+  pairing for every delivery job sent under an earlier one.
 
 Each is found by the sender's user key in the delivery job's record, never by name. See
 [printer-mine.json](examples/wizard-front/printer-mine.json) (one printing, one done) and

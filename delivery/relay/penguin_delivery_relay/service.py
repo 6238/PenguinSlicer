@@ -1281,8 +1281,21 @@ class Relay:
                  and now - rec.seconds_of(d.record['ended_at']) <= self.settings.record_keep_s]
         return max(ended, key=lambda d: d.record['ended_at']) if ended else None
 
+    def _under_pairing(self, group, deliveries):
+        """The delivery jobs sent under the group's pairing that holds now (sent at or after
+        its `paired_at`); none while the group has no printer. A last print belongs to the
+        pairing it was sent under: a page opened after a new pairing never shows the
+        earlier pairing's (contracts/wizard-front-server.md, `last_print`)."""
+        with self._lock:
+            paired = copy.deepcopy(group.paired)
+        if paired is None:
+            return []
+        since = rec.seconds_of(paired['paired_at'])
+        return [d for d in deliveries if rec.seconds_of(d.record['sent_at']) >= since]
+
     def _last_print(self, asker, group, now):
-        delivery = self._ended_within_keep(self._of_group(asker.group), now)
+        delivery = self._ended_within_keep(
+            self._under_pairing(group, self._of_group(asker.group)), now)
         if delivery is None:
             return None
         record = delivery.record
@@ -1752,7 +1765,8 @@ class Relay:
         live = self._live(asker.group)
         if live is not None and live.sender_key != asker.user_key:
             live = None
-        last = self._ended_within_keep(own, self.clock.now())
+        last = self._ended_within_keep(self._under_pairing(self._group(asker.group), own),
+                                       self.clock.now())
         body = {'live': self._delivery_object(live) if live is not None else None,
                 'last_print': self._delivery_object(last) if last is not None else None}
         self.log('mine', status=200, group=asker.group, user_key=asker.user_key,

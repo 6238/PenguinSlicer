@@ -1611,8 +1611,8 @@ printer details' "Last print finished…" line, when the user sends another plat
 hours after the print finished, whichever comes first. It also goes when the page sees the
 printer unpaired: a print belongs to the pairing it was made under, so after a new pairing
 neither the note nor the printer details describe a print of the earlier one. The page that
-saw the unpairing knows this; one opened only after a new pairing does not, and may show the
-earlier print's line until it goes by its own rules. A print that failed is not a line:
+saw the unpairing drops them at once; for a page opened only after a new pairing, printer
+delivery leaves the earlier pairing's print out of what it reports. A print that failed is not a line:
 it is the failure on the print card, on the Send step, where the returning page opens.
 
 ## What the browser keeps, and why it is the record
