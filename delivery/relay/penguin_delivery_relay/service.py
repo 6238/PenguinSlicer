@@ -1567,9 +1567,15 @@ class Relay:
 
     def read_token(self, token):
         """(daemon, group) for a token signed with either secret key, else None."""
+        found = self.read_token_and_key(token)
+        return found[:2] if found is not None else None
+
+    def read_token_and_key(self, token):
+        """(daemon, group, which) for a token signed with either secret key, `which` being
+        'current' or 'previous', else None."""
         if not isinstance(token, str) or not token:
             return None
-        for key in (self._keys.current, self._keys.previous):
+        for which, key in (('current', self._keys.current), ('previous', self._keys.previous)):
             if key is None:
                 continue
             try:
@@ -1578,7 +1584,48 @@ class Relay:
                 continue
             if (isinstance(payload, dict) and daemon_key(payload.get('daemon'))
                     and isinstance(payload.get('group'), str) and payload['group']):
-                return payload['daemon'], payload['group']
+                return payload['daemon'], payload['group'], which
+        return None
+
+    def key_used(self, daemon, group_id, which, route):
+        """After a token has passed the gate. A token under the previous key writes a
+        `previous_key_used` line and returns the new token, signed with the current key,
+        that the sync's answer hands the daemon. A token under the current key moves its
+        group's paired-printer record's `token_key` to the current key when it still shows
+        another: the daemon has saved its new token. A store that refuses that write is a
+        `record_write_failed` line, and the next request tries again."""
+        if which == 'previous':
+            self.log('previous_key_used', daemon=daemon, group=group_id, route=route)
+            return self.issue_token(daemon, group_id)
+        current = rec.key_fingerprint(bytes(self._keys.current))
+        group = self._group(group_id)
+        with self._lock:
+            paired = group.paired
+            if paired is None or paired.get('token_key') == current:
+                return None
+            was = paired.get('token_key')
+
+        moved = []          # empty when another process moved it first
+
+        def change(record):
+            moved.clear()
+            if record.get('daemon') != daemon or record.get('token_key') == current:
+                return None
+            record['token_key'] = current
+            moved.append(record)
+            return record
+
+        try:
+            self._update_paired(group_id, change)
+        except _Abort:
+            return None
+        except StoreUnavailable as error:
+            self.log('record_write_failed', group=group_id, daemon=daemon, what='token_key',
+                     error=str(error))
+            return None
+        if moved:
+            self.log('token_key_moved', daemon=daemon, group=group_id, was=was,
+                     token_key=current)
         return None
 
     def heard(self, daemon, agent, *, sync=False):

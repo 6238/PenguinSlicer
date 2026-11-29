@@ -1,0 +1,103 @@
+"""Phase 5's item 11 with both halves together: the relay's secret key replaced under a
+daemon started from its files, the daemon's real RelayClient and RunLoop talking to the
+contract's Relay through an in-process session. The shop is the one of
+`test_pairing_together.py`."""
+
+import hashlib
+
+import pytest
+
+from penguin_delivery_daemon import config as cfg
+from penguin_delivery_relay import SecretKeys
+
+from service_fakes import ALEX, SAM, Bench
+from test_pairing_together import Shop
+from together.transport import InProcessSession
+
+NEW_KEY = b'n' * 32
+NEWER_KEY = b'w' * 32
+
+
+def deployed(shop, keys):
+    """The front server restarted with these keys, on the same store and clock."""
+    old = shop.relay_bench
+    shop.relay.stop()
+    bench = Bench(store=old.store, clock=old.clock, files=old.files, keys=keys)
+    shop.relay_bench, shop.relay = bench, bench.relay
+    shop.session = InProcessSession(bench.relay.daemon_app)
+    shop.loop.relay._session = shop.session
+    shop.loop.quiet_until = None        # the deploy's random wait is item 7's, tested there
+
+
+@pytest.fixture
+def shop(tmp_path):
+    return Shop(tmp_path).paired()
+
+
+def test_a_planned_replacement_renews_the_daemons_token_and_interrupts_nothing(shop):
+    old_key = shop.relay_bench.keys.current
+    old_token = shop.loop.relay.token
+    deployed(shop, SecretKeys(current=NEW_KEY, previous=old_key))
+    shop.tick(5)                                  # a sync with the old token, answered
+    new_token = cfg.load_config(shop.config_path).token
+    assert new_token and new_token != old_token
+    assert shop.loop.relay.token == new_token
+    assert shop.relay_bench.log.events('previous_key_used')
+    shop.tick(5)                                  # the first sync with the new one
+    record = shop.relay_bench.paired_record()
+    assert record['token_key'] == hashlib.sha256(NEW_KEY).hexdigest()[:16]
+    assert shop.relay.previous_key_daemons() == []
+    # The previous key removed, as the procedure says once no record shows it.
+    deployed(shop, SecretKeys(current=NEW_KEY))
+    shop.tick(5)
+    assert shop.relay_bench.log.events('daemon_request')[-1]['status'] == 200
+    assert shop.send().status == 202
+    shop.tick(5)
+    assert len(shop.printer.started) == 1
+    assert shop.lines('pairing code:')[1:] == []  # never asked to pair again
+
+
+def test_a_daemon_restarted_after_the_renewal_starts_with_the_new_token(shop):
+    deployed(shop, SecretKeys(current=NEW_KEY, previous=shop.relay_bench.keys.current))
+    shop.tick(5)
+    renewed = shop.loop.relay.token
+    shop.loop.stop()
+    shop.loop = shop.start_daemon()
+    shop.loop.relay._session = shop.session
+    assert shop.loop.relay.token == renewed
+    deployed(shop, SecretKeys(current=NEW_KEY))
+    shop.tick(5)
+    assert shop.relay_bench.log.events('daemon_request')[-1]['status'] == 200
+
+
+def test_two_replacements_in_a_row_leave_a_daemon_that_synced_between_them_paired(shop):
+    first = shop.relay_bench.keys.current
+    deployed(shop, SecretKeys(current=NEW_KEY, previous=first))
+    shop.tick(5)
+    shop.tick(5)
+    deployed(shop, SecretKeys(current=NEWER_KEY, previous=NEW_KEY))
+    shop.tick(5)
+    shop.tick(5)
+    deployed(shop, SecretKeys(current=NEWER_KEY))
+    shop.tick(5)
+    assert shop.relay_bench.log.events('daemon_request')[-1]['status'] == 200
+
+
+def test_after_an_emergency_replacement_the_daemon_says_it_must_be_paired_again(shop):
+    deployed(shop, SecretKeys(current=NEW_KEY))   # the leaked key is not kept
+    shop.tick(5)
+    assert shop.relay_bench.log.events('daemon_request')[-1]['status'] == 401
+    said = shop.lines('no longer accepts')
+    assert len(said) == 1 and 'Unpair the printer in PenguinSlicer' in said[0]
+    new_code = shop.lines('pairing code:')[-1]
+    assert 'NEWC-0DE1' in new_code
+    assert cfg.load_config(shop.config_path).token == ''
+    # What the daemon's screen says to do: unpair, then type the new code.
+    assert shop.relay.unpair(SAM).status == 200
+    shop.tick(30)
+    assert shop.relay.pair(ALEX, 'NEWC-0DE1').status == 201
+    shop.tick(30)
+    shop.tick()
+    assert shop.printer_object()['state'] == 'free'
+    assert shop.relay_bench.paired_record()['token_key'] == \
+        hashlib.sha256(NEW_KEY).hexdigest()[:16]

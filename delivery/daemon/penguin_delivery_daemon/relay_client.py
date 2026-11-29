@@ -227,8 +227,9 @@ class RelayClient:
     HELD_SYNC_TIMEOUT = 75.0
 
     def sync_answer(self, snapshot, job_progress=None, *, hold=False):
-        """The sync's whole answer: {"job", "holds", "stopping"}. With `hold`, the sync asks
-        to be held (`"hold": true`) and waits up to HELD_SYNC_TIMEOUT for its answer.
+        """The sync's whole answer: {"job", "holds", "stopping", "token"}. With `hold`, the
+        sync asks to be held (`"hold": true`) and waits up to HELD_SYNC_TIMEOUT for its
+        answer. `token` is a new token when the relay hands one, else None.
         `holds` is true when the relay says it holds an idle sync (the older relay says
         nothing, which is false), `stopping` when it is stopping for a deploy; anything but
         `true` is false."""
@@ -247,8 +248,13 @@ class RelayClient:
         if job is not None and not (isinstance(job, dict) and isinstance(job.get('id'), str)
                                     and job.get('id')):
             raise RelayError(f"sync answered a job of the wrong shape ({job!r:.120})")
+        # `token`: a new token the relay hands a daemon whose token was signed with its
+        # previous secret key. The client does not switch to it: the run loop does, once it
+        # has saved it.
+        token = payload.get('token')
         return {'job': job, 'holds': payload.get('holds') is True,
-                'stopping': payload.get('stopping') is True}
+                'stopping': payload.get('stopping') is True,
+                'token': token if isinstance(token, str) and token else None}
 
     def ack(self, job_id, ok, error=None, *, code=None, detail=None, fields=None):
         """Report a job's outcome, with the failure's code, evidence and the figures that

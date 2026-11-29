@@ -1,0 +1,107 @@
+"""Phase 5's item 11 on the daemon's side: a sync answered with a new token (the relay's
+secret key was replaced, and this daemon's token was signed with the previous key) has the
+token saved to the settings file and used from then on. A token that cannot be saved is not
+used, so that the daemon never runs on a token its next start would not have; the relay
+hands it again at the next sync."""
+
+import pytest
+
+from penguin_delivery_daemon.config import DaemonConfig
+from penguin_delivery_daemon.relay_client import RelayClient
+from penguin_delivery_daemon.run_loop import InlineExecutor, RunLoop
+
+from daemon_fakes import FakeClock, FakePrinter
+from test_daemon_relay_client import FakeResponse, FakeSession
+from test_daemon_rhythms import HoldingRelay
+
+
+class RenewingRelay(HoldingRelay):
+    """A relay whose sync answers carry `token` while the daemon still sends the old one."""
+
+    def __init__(self):
+        super().__init__(token='old-token')
+        self.sent_tokens = []
+
+    def sync_answer(self, snapshot, job_progress=None, *, hold=False):
+        self.sent_tokens.append(self.token)
+        answer = super().sync_answer(snapshot, job_progress, hold=hold)
+        if self.token == 'old-token':
+            answer['token'] = 'new-token'
+        return answer
+
+
+def make_loop(tmp_path, relay, save_token):
+    clock = FakeClock()
+    config = DaemonConfig(backend_url='https://relay.test', token='old-token',
+                          path=str(tmp_path / 'config.toml'))
+    logged = []
+    loop = RunLoop(config, relay, FakePrinter(), clock=clock, sleep=clock.sleep,
+                   log=lambda *a: logged.append(' '.join(str(x) for x in a)),
+                   executor=InlineExecutor(), download_dir=str(tmp_path),
+                   rand=lambda: 0.0, save_token=save_token)
+    return loop, clock, logged
+
+
+def test_a_new_token_in_a_syncs_answer_is_saved_and_used_from_then_on(tmp_path):
+    relay = RenewingRelay()
+    saved = []
+    loop, clock, logged = make_loop(tmp_path, relay, lambda token, path: saved.append(token))
+    loop.tick()
+    assert saved == ['new-token']
+    assert loop.config.token == 'new-token' and relay.token == 'new-token'
+    clock.advance(5)
+    loop.tick()
+    assert relay.sent_tokens == ['old-token', 'new-token']
+    assert saved == ['new-token']                  # saved once
+    assert [line for line in logged if 'new token' in line] == [
+        "the relay's secret key was replaced: saved the new token it gave this daemon"]
+    assert not any('new-token' in line or 'old-token' in line for line in logged)
+
+
+def test_a_new_token_that_cannot_be_saved_is_not_used_and_is_taken_at_the_next_sync(tmp_path):
+    relay = RenewingRelay()
+    attempts = []
+
+    def save_token(token, path):
+        attempts.append(token)
+        if len(attempts) == 1:
+            raise OSError('No space left on device')
+
+    loop, clock, logged = make_loop(tmp_path, relay, save_token)
+    loop.tick()
+    assert loop.config.token == 'old-token' and relay.token == 'old-token'
+    assert any('could not save the new token' in line for line in logged)
+    clock.advance(5)
+    loop.tick()                                    # the relay hands it again
+    assert attempts == ['new-token', 'new-token']
+    assert relay.token == 'new-token'
+
+
+def test_a_token_that_is_not_a_string_is_ignored(tmp_path):
+    relay = HoldingRelay(token='old-token')
+    relay.answers = [{'token': 17}, {'token': ''}]
+    saved = []
+    loop, clock, _logged = make_loop(tmp_path, relay, lambda token, path: saved.append(token))
+    loop.tick()
+    clock.advance(5)
+    loop.tick()
+    assert saved == [] and relay.token == 'old-token'
+
+
+def test_the_client_hands_the_answers_token_on():
+    session = FakeSession(FakeResponse(200, {'job': None, 'holds': True, 'stopping': False,
+                                             'token': 'new-token'}))
+    client = RelayClient('https://relay.test', token='old-token', session=session)
+    assert client.sync_answer({'state': 'idle'})['token'] == 'new-token'
+    # The client itself does not switch: the run loop does, once the token is saved.
+    assert client.token == 'old-token'
+
+
+@pytest.mark.parametrize('value', [None, 17, '', ['x']])
+def test_the_client_reads_no_token_from_an_answer_without_a_string(value):
+    body = {'job': None, 'holds': True, 'stopping': False}
+    if value is not None:
+        body['token'] = value
+    session = FakeSession(FakeResponse(200, body))
+    client = RelayClient('https://relay.test', token='old-token', session=session)
+    assert client.sync_answer({'state': 'idle'})['token'] is None

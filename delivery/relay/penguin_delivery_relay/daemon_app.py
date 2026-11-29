@@ -23,7 +23,7 @@ daemon tries again after its wait.
 
 import math
 
-from flask import Flask, Response, jsonify, request
+from flask import Flask, Response, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from .contract import SlicedFileGone, StoreUnavailable
@@ -91,8 +91,8 @@ def make_daemon_app(relay):
 
     def gate(route, name, count):
         """(daemon, group, refusal) for a route with a token."""
-        identity = relay.read_token(bearer())
-        daemon, group = identity if identity else (None, None)
+        identity = relay.read_token_and_key(bearer())
+        daemon, group, which = identity if identity else (None, None, None)
         refusal = limited(name, f'daemon:{daemon}' if daemon else f'address:{address()}',
                           count)
         if refusal is not None:
@@ -113,6 +113,8 @@ def make_daemon_app(relay):
             line(route, 403, daemon=daemon, group=group, code='unpaired')
             return daemon, group, (jsonify({'error': 'unpaired'}), 403)
         relay.heard(daemon, request.headers.get('User-Agent'), sync=route == 'sync')
+        # A token under the previous key: the sync's answer hands the daemon a new one.
+        g.new_token = relay.key_used(daemon, group, which, route)
         return daemon, group, None
 
     @app.before_request
@@ -202,7 +204,12 @@ def make_daemon_app(relay):
         # `holds` tells the daemon that this relay holds an idle sync it asks to be held
         # (the older relay, `create_app`, does not say so); `stopping`, that the relay is
         # stopping for a deploy, after which the daemon waits a short random time.
-        return jsonify({'job': wire_job(job), 'holds': True, 'stopping': relay.stopping})
+        # `token`: a new token, signed with the current secret key, for a daemon whose token
+        # was signed with the previous one; the daemon saves it and uses it from then on.
+        answer = {'job': wire_job(job), 'holds': True, 'stopping': relay.stopping}
+        if g.get('new_token'):
+            answer['token'] = g.new_token
+        return jsonify(answer)
 
     def held_wait(daemon):
         """The held wait: up to `held_wait_s` on the clock, ended at once by a delivery job

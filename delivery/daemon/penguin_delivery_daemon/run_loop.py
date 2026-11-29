@@ -736,6 +736,7 @@ class RunLoop:
         if not hold:
             self._sent_progress = progress
         self._succeeded()
+        self._take_new_token(answer.get('token'), sent_token)
         self.relay_holds = answer.get('holds') is True
         if answer.get('stopping') is True:
             wait = RESTART_JITTER_SECONDS * max(0.0, min(1.0, self.rand()))
@@ -750,6 +751,30 @@ class RunLoop:
             self.last_idle_log_at = self.clock()
             self.log(f"idle: the printer is {snapshot.get('state')}, the relay is "
                      "answering; waiting for a print")
+
+    def _take_new_token(self, token, sent_token):
+        """The relay's secret key was replaced and this daemon's token was signed with the
+        previous one: the sync's answer carries a new token. It is saved to the settings
+        file first and used only once saved, so that the daemon never runs on a token its
+        next start would not read; one that cannot be saved is left, and the relay hands it
+        again at the next sync. Decided under the lock: the loop's sync and the held sync
+        may both carry it, and a token the user replaced meanwhile (paired again) is kept."""
+        if not isinstance(token, str) or not token:
+            return
+        with self._lock:
+            if self.relay.token != sent_token or token == sent_token:
+                return
+            try:
+                self.save_token(token, self.config.path)
+            except OSError as e:
+                self.log(f"could not save the new token the relay gave this daemon ({e}); "
+                         "using the old one, which the relay still accepts, and trying "
+                         "again at the next sync")
+                return
+            self.relay.token = token
+            self.config.token = token
+        self.log("the relay's secret key was replaced: saved the new token it gave this "
+                 "daemon")
 
     def _send_due_ack(self):
         """Send one queued acknowledgement whose wait is over. True when one was tried."""
