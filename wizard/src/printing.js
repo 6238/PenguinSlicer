@@ -50,10 +50,17 @@ const timeOf = (iso) => {
 // amber while waiting for a person, 'bad' red where a failed one stopped, 'done' when it finished).
 // The three waits, the fetch and the upload stand under Sending, and so does a stage the page does
 // not know; starting and "start not shown yet" under Starting; printing under Heating while the
-// printer heats its bed or nozzle, else under Printing, with waiting for a person.
-export function trackOf(r) {
+// printer heats its bed or nozzle, else under Printing, with waiting for a person. A running
+// `printing` that carries none of the printer's own word (no printer_stage, no percent) stays
+// where the printer's word last put the card, `printerAt` (Heating or Printing): that is the first
+// report after a restart of the front server, whose relay holds no figures until the daemon's next
+// sync. With no such word yet (`printerAt` null: the daemon has acknowledged the start, the printer
+// has not reported it), it stays under Starting.
+const printerSaid = (r) => r.printer_stage != null || isNumber(r.percent);
+export function trackOf(r, printerAt = null) {
   let at = 0;
   if (r.stage === 'starting' || r.stage === 'start_not_shown') at = 1;
+  else if (r.stage === 'printing' && r.state === 'running' && !printerSaid(r)) at = printerAt ?? 1;
   else if (r.stage === 'printing') at = HEATING.has(r.printer_stage) ? 2 : 3;
   else if (r.stage === 'waiting_for_person') at = 3;
   if (r.state === 'done') return { at: 4, mark: 'done' };
@@ -61,16 +68,27 @@ export function trackOf(r) {
   return { at, mark: r.stage === 'waiting_for_person' ? 'wait' : 'now' };
 }
 
-function kindOf(r) {
+function kindOf(r, printerAt = null) {
   if (r.state === 'failed') return 'failed';
   if (r.stage === 'waiting_for_person') return 'waiting';
-  return ['sending', 'starting', 'heating', 'printing'][trackOf(r).at] ?? 'printing';
+  return ['sending', 'starting', 'heating', 'printing'][trackOf(r, printerAt).at] ?? 'printing';
 }
 
-// The share the card's big figure and bar show: of the file moved while it is fetched or
-// uploaded, else the printer's own percent; null when neither is known.
+// Where the printer's own word puts a report on the track (Heating 2, Printing 3), else the place
+// it last gave, `before`: what a delivery job keeps as `printerAt`.
+function printerPlace(r, before) {
+  if ((r.stage === 'printing' || r.stage === 'waiting_for_person') && printerSaid(r)) {
+    return r.stage === 'printing' && HEATING.has(r.printer_stage) ? 2 : 3;
+  }
+  return before ?? null;
+}
+
+// The share the card's big figure and bar show: of the file uploaded to the printer while it
+// uploads (the share sent, as `current.sent_percent` of the printer object reckons it; nothing has
+// reached the printer while the file is fetched), else the printer's own percent; null when
+// neither is known.
 function shareOf(r, kind) {
-  if ((r.stage === 'downloading' || r.stage === 'uploading') && isNumber(r.bytes_sent) && isNumber(r.bytes_total) && r.bytes_total > 0) {
+  if (r.stage === 'uploading' && isNumber(r.bytes_sent) && isNumber(r.bytes_total) && r.bytes_total > 0) {
     return Math.min(1, Math.max(0, r.bytes_sent / r.bytes_total));
   }
   if ((kind === 'printing' || kind === 'waiting' || kind === 'failed') && isNumber(r.percent)) return Math.min(1, Math.max(0, r.percent / 100));
@@ -82,8 +100,9 @@ export function printCard(job, { name, offsetMin } = {}) {
   const r = job.report;
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   const printer = name || T.THE_PRINTER;
-  const kind = kindOf(r);
-  const { at, mark } = trackOf(r);
+  const printerAt = job.printerAt ?? null;
+  const kind = kindOf(r, printerAt);
+  const { at, mark } = trackOf(r, printerAt);
   const head = {
     sending: T.CARD_HEAD.sending(printer), starting: T.CARD_HEAD.starting, heating: T.CARD_HEAD.heating,
     printing: T.CARD_HEAD.printing, waiting: T.CARD_HEAD.waiting(typeof r.waiting_label === 'string' ? r.waiting_label : null), failed: T.CARD_HEAD.failed,
@@ -108,6 +127,8 @@ export function printCard(job, { name, offsetMin } = {}) {
   if (stage && typeof r.printer_stage_label === 'string' && r.printer_stage_label && r.printer_stage_label !== stage) stage = `${stage}: ${r.printer_stage_label}`;
   // (a failure's stage is the one it stopped in, which its red step on the track already shows)
   if (stage && (kind === 'failed' || stage.toLowerCase() === head.toLowerCase())) stage = null;
+  // (nor printer delivery's "Printing" while the card waits under Starting for the printer's word)
+  if (kind === 'starting' && r.stage === 'printing') stage = null;
   const live = !FINAL.has(r.state);
   const beforeStart = r.state === 'queued' || (r.state === 'running' && BEFORE_START.has(r.stage));
   const cancelling = r.cancel_requested === true;
@@ -127,9 +148,12 @@ export function printCard(job, { name, offsetMin } = {}) {
   }
   let failure = null;
   if (kind === 'failed') {
+    // under the folded Details, what the printer reported of the fault, in printer delivery's
+    // words (`failure_details`), when the report carries it
+    const details = typeof r.failure_details === 'string' && r.failure_details ? r.failure_details : null;
     failure = isErrorReport(r.error)
-      ? { what: r.error.message, todo: typeof r.error.remedy === 'string' ? r.error.remedy : null, sliceAgain: r.error.action === 'slice_again' }
-      : { what: `${T.CARD_HEAD.failed}.`, todo: null, sliceAgain: false };
+      ? { what: r.error.message, todo: typeof r.error.remedy === 'string' ? r.error.remedy : null, sliceAgain: r.error.action === 'slice_again', details }
+      : { what: `${T.CARD_HEAD.failed}.`, todo: null, sliceAgain: false, details };
   }
   return {
     id: job.id,
@@ -257,6 +281,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       sentAt: timeOf(delivery.sent_at),
       endedAt: timeOf(delivery.ended_at),
       report: delivery.progress,
+      printerAt: isDeliveryReport(delivery.progress) ? printerPlace(delivery.progress, null) : null,
       arrivedAt: clock.now(),
       instances: instancesNow(),
       cancelGone: false,
@@ -294,6 +319,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   function take(j, r) {
     if (j !== job || !isReportOf(r, j.id)) return;
     j.report = r;
+    j.printerAt = printerPlace(r, j.printerAt);
     j.arrivedAt = clock.now();
     if (FINAL.has(r.state)) finish(j, { told: true });
     else tell();
@@ -557,7 +583,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
         card: shown ? printCard(job, { name: printerName(), offsetMin }) : null,
         note: text,
         noteShown: Boolean(text) && (step === 'send' || step === noteOn),
-        button: live ? buttonLabel(job.report) : null,
+        button: live ? buttonLabel(job.report, job.printerAt) : null,
       };
     },
     follow: followDelivery,
@@ -575,7 +601,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       });
     },
     live() {
-      return job && !FINAL.has(job.report.state) ? { label: buttonLabel(job.report), slice: job.slice } : null;
+      return job && !FINAL.has(job.report.state) ? { label: buttonLabel(job.report, job.printerAt), slice: job.slice } : null;
     },
     cancel,
     stopFollowing,
@@ -593,8 +619,8 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
 }
 
 // The words of Send while the user's own plate is on its way or printing (decision 37).
-function buttonLabel(r) {
-  const kind = kindOf(r);
+function buttonLabel(r, printerAt = null) {
+  const kind = kindOf(r, printerAt);
   if (kind === 'sending' || kind === 'starting') return T.MINE_BUTTON.sending;
   if (kind === 'heating') return T.MINE_BUTTON.heating;
   if (kind === 'waiting') return T.MINE_BUTTON.waiting;

@@ -536,14 +536,23 @@ the panel are [the wizard's guide](../wizard/README.md)'s to say. The fraction f
 delivery job gives the stages before the print its first tenth and the print the rest,
 which is a convention and not a measurement; it is left out whenever it cannot be known,
 and a figure the printer reports going backwards is passed on as reported, never
-smoothed.
+smoothed. While the file is uploaded, every user of the group also sees the share of it
+that has reached the printer, as the daemon counts the bytes it has sent, so that the icon
+reads "Sending 40%"; before the upload begins and once it has ended there is no such figure,
+and nothing guesses how long the rest of the upload, or the print, will take before the
+printer itself says.
 
 A delivery job ends in one of three ways. **Done**: the printer reported the print
 finished. **Failed**: it ended without a finished print, with an error report that says
 which of many things happened (never collected, never started, the printer refused the
 start, the print ended badly with the printer's code and its meaning where known, the
-print was stopped at the printer, or the outcome is unknown). **Cancelled**: the user
-cancelled it and it was never started.
+print was stopped at the printer, or the outcome is unknown). When the printer itself
+reported the print failed, the report also carries a few words for the user to read
+under the print card's folded Details: the printer's own error code, written as a person
+reads it, and that the printer's screen shows the fault with its own help for it. Printer
+delivery says nothing there that it does not know: it has no list of what to check for
+each fault, so it never guesses one. **Cancelled**: the user cancelled it and it was never
+started.
 
 ### Cancelling
 
@@ -1408,7 +1417,12 @@ scenario files, each a sequence of status documents: a whole print; uploads that
 off, come up short or are refused; a start command that is ignored; another file started
 instead; an error that ends a print; a pause, a resume and a stop at the printer; an
 error that appears and clears; filament running out; the cover opened; a printer that
-shows the print 90 seconds late; the previous print's end under the new file's name.
+shows the print 90 seconds late; the previous print's end under the new file's name. It
+can also take an upload slowly, at a pace it is given, so that a person or a test on one
+machine sees the share of a plate sent rise as it would over a real network; and the daemon
+can be told to offer its pairing code more often than every thirty seconds, which the tests
+on one machine use so as not to wait half a minute at each pairing. Neither changes what a
+real printer or a daemon in use does.
 
 **What it can prove.** That the real daemon, with the real printer library, works over
 real connections, which fakes inside the process cannot show. Only this suite can show a

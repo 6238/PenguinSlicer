@@ -46,6 +46,7 @@ function busyCard(printer, { answeredAt, time }) {
   }
   const asOf = c.stale && known(c.stale_age_s) ? answeredAt - c.stale_age_s * 1000 : answeredAt;
   const cells = [];
+  if (state === 'sending' && known(c.sent_percent)) cells.push([`${Math.floor(c.sent_percent)}%`, T.CELL.sent]);
   if (known(c.percent)) cells.push([`${Math.floor(c.percent)}%`, T.CELL.done]);
   if (known(c.layer) && known(c.total_layers)) cells.push([T.LAYER_OF(c.layer, c.total_layers), T.CELL.layer]);
   if (known(c.remaining_min)) {

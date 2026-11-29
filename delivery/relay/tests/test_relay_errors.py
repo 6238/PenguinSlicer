@@ -241,6 +241,31 @@ def test_job_failed_for_any_other_reason(reason):
     assert_contract_shape(report)
 
 
+@pytest.mark.parametrize('code', ['X' * 1000, 'HMS_' + '0' * 5000, 'PRINT_ERROR_' + 'F' * 400])
+def test_a_failed_prints_details_stay_within_300_characters_whatever_the_printer_sent(code):
+    # The contract's limit on `failure_details` holds by the adapter's own cut, not only by the
+    # relay's cut of a snapshot's text.
+    details = errors.failure_details(code)
+    assert len(details) <= 300, len(details)
+    assert details.endswith(errors.LOOK_AT_THE_SCREEN)
+
+
+def test_a_failed_prints_details_name_the_printers_code_as_a_person_reads_it():
+    assert errors.failure_details('PRINT_ERROR_07008011') == (
+        "The printer reported error 0700 8011. " + errors.LOOK_AT_THE_SCREEN)
+    assert errors.failure_details('') == (
+        "The printer reported the fault without an error code. " + errors.LOOK_AT_THE_SCREEN)
+
+
+@pytest.mark.parametrize('code', ['GET /printer/download/s3cr3t-t0ken', 'Bearer s3cr3t-t0ken'])
+def test_a_failed_prints_details_never_carry_a_token_in_the_printers_code(code):
+    # The printer's code is passed as given when it is not one of the two known forms, so a
+    # download token or bearer credential in it is cut out before a user reads it.
+    details = errors.failure_details(code)
+    assert 's3cr3t' not in details, details
+    assert '<token>' in details, details
+
+
 # --- the adapter itself -------------------------------------------------------------------
 
 def test_a_download_token_never_reaches_any_field():

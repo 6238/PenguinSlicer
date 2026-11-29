@@ -1062,6 +1062,7 @@ server restarted). It is `null` otherwise.
 | `delivery` | string or null | The delivery job's id, to its sender only; `null` for every other user and for a print started at the printer |
 | `sent_at` | string or null | When the send was accepted; `null` for a print started at the printer |
 | `percent` | number or null | The printer's own percent done, 0 to 100; `null` before the print reports it, during `sending`, and after a restart of the front server until the daemon's next sync |
+| `sent_percent` | integer or null | With `sending` only, the share of the plate on its way: of the sliced file's bytes, the share the daemon has uploaded to the printer so far, in whole percent rounded down, 0 to 100, from the bytes its delivery job's report names (`bytes_sent`, `bytes_total`) while it uploads. `null` while the delivery job waits or the daemon fetches the file (nothing has reached the printer yet), from the start on, for a print started at the printer, and whenever the daemon has not reported both figures. The same for every user of the group. No time is given for the rest of the upload, since nothing measures it |
 | `layer`, `total_layers` | integer or null | The layer printing now and the layers in all, as the printer reports them; `null` when not reported |
 | `remaining_min` | integer or null | The printer's own minutes left; `null` when not reported |
 | `waiting_label` | string or null | With `waiting_for_person`: what the printer waits for, in words a user understands ("Paused: the filament ran out"); `null` otherwise |
@@ -1098,6 +1099,8 @@ answer a page must draw:
 [printer-no-printer.json](examples/wizard-front/printer-no-printer.json) (no printer paired),
 [printer-free.json](examples/wizard-front/printer-free.json) (free, after another user's
 print that finished),
+[printer-sending.json](examples/wizard-front/printer-sending.json) (another user's plate on its
+way, 40 percent of it uploaded),
 [printer-printing-yours.json](examples/wizard-front/printer-printing-yours.json) (the user's
 own print),
 [printer-busy-at-the-printer.json](examples/wizard-front/printer-busy-at-the-printer.json) (a
@@ -1325,6 +1328,7 @@ contract's. A field the report does not carry is left out, never `null`.
 | `unrecognised` | when the printer reported a value printer delivery does not know | The value, for the log; the page never shows it |
 | `stale`, `stale_age_s` | while nothing fresh has been heard for 40 seconds | `true`, and the seconds since the last fresh word, as of this report or answer |
 | `error` | with `failed` | The [error report](error-report.md); `delivery.outcome_unknown` when the sender stopped following it or the relay gave it up |
+| `failure_details` | with `failed`, when the printer itself reported the print failed (`error` `delivery.print_failed`) | A string of at most 300 characters, for a user to read under the failed print card's folded Details: what the printer reported of the fault, its own error code as a person reads it ("The printer reported error 0300 4002.", or that it gave none), and where to look for more ("The printer's screen shows the fault and its own help for it."). Printer delivery's own words from the printer's report alone: never a cause or a check printer delivery does not know. Left out on every other report, and on a failure the printer did not report (a fetch, an upload or a start that failed, a print stopped at the printer, a print that vanished, `delivery.outcome_unknown`). Kept on the final report, so a stream reopened, `GET /api/printer/deliveries/<delivery>` and `GET /api/printer/mine` carry it after a restart |
 | `sliced_file_kept` | on a final report only, always present there | Named apart from a slice job's `sliced_file`, which is the sliced file's details and a different shape. Put in by printer delivery, from the front server's reckoning of the sliced file's keeping (the relay asks it through `sliced_files.expiry` of [the relay and its caller](relay-caller.md#the-sliced-files)), so the front server passes it on unchanged. `{"slice", "expires_at", "expires_in_s"}`: the slice job's id, the sliced file's new moment of expiry (two hours after this delivery job ended, or two hours after the slice ended if that is later) and the seconds from this answer to it, which the page counts on its own clock; `null` when the sliced file is no longer kept |
 
 The nine stages, in the order a delivery job meets them; a delivery job may skip a stage, and
@@ -1349,7 +1353,9 @@ stage a page does not know is shown by its `stage_label` alone, under Sending.
 Examples: [printer-delivery-printing.json](examples/wizard-front/printer-delivery-printing.json)
 (printing, at layer 76 of 200),
 [printer-delivery-done.json](examples/wizard-front/printer-delivery-done.json) (done, with
-`sliced_file_kept`), and the reports in
+`sliced_file_kept`),
+[printer-delivery-failed.json](examples/wizard-front/printer-delivery-failed.json) (failed at
+layer 51 on the printer's fault, with `failure_details`), and the reports in
 [printer-delivery-events.txt](examples/wizard-front/printer-delivery-events.txt).
 
 #### `GET /api/printer/deliveries/<delivery>`
@@ -1501,7 +1507,7 @@ delivery's and the page shows them as they are; a code not listed is shown and n
 | `delivery.still_reporting`, `delivery.start_not_shown_yet` | `409` | stop-following | false | Stopping is refused; asks the delivery job's report and shows its figures |
 | `delivery.not_started` | `409` | stop-following | false | Its `action` `cancel`: offers Cancel sending |
 | `delivery.outcome_unknown` | (in a report) | a final `failed` report | false | The card goes; "Stopped following your print on Shop H2S. How it ended is not known." after the user's own Stop following, else the report's sentences; never shown as a failed print |
-| Any other `delivery.*` | (in a report) | a final `failed` report | as given | The failure on the print card in its sentences; with `action` `slice_again`, Slice again; Send comes back for the same sliced plate while `sliced_file_kept` is not `null` |
+| Any other `delivery.*` | (in a report) | a final `failed` report | as given | The failure on the print card in its sentences, with the report's `failure_details` under the folded Details when it carries one; with `action` `slice_again`, Slice again; Send comes back for the same sliced plate while `sliced_file_kept` is not `null` |
 
 ### What a restart of the front server does
 
@@ -1540,6 +1546,8 @@ after which the relay gives a print up starts again at a restart.
 | How a print that is no longer followed ended | `GET /api/printer`: `last_print.ended` `stopped_following` or `given_up` |
 | A daemon too old | `GET /api/printer`: `daemon.outdated` |
 | When the sliced file expires after a print | The final report's `sliced_file_kept` |
+| The share of a plate sent, while it is on its way | `GET /api/printer`: `current.sent_percent`; the sender's own print card also from its report's `bytes_sent` and `bytes_total` |
+| A failed print's details, under the print card's folded Details | The final `failed` report's `failure_details` |
 
 ## The front server's error reports
 

@@ -33,7 +33,7 @@ def newly_received(files, seen):
 
 
 def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=None,
-        ready=None, clock=time.monotonic, keep_files=None):
+        ready=None, clock=time.monotonic, keep_files=None, upload_bytes_per_second=None):
     """Serve until `stop` is set (or Ctrl-C). `ready(printer)` is called once listening.
     With `keep_files`, a folder, each file the printer receives is also written there
     whole under its own name, once received, so that whoever runs it can compare it with
@@ -46,7 +46,7 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
     def say(text):
         print(f"{time.strftime('%H:%M:%S')}  {text}", file=out, flush=True)
 
-    printer = SimulatedPrinter(scenario)
+    printer = SimulatedPrinter(scenario, upload_bytes_per_second=upload_bytes_per_second)
     printer.start(mqtt_port=mqtt_port, ftps_port=ftps_port)
     say(f"simulated printer, scenario {scenario}, on 127.0.0.1: MQTT {printer.mqtt_port}, "
         f"FTPS {printer.ftps_port}")
@@ -108,9 +108,23 @@ def main(argv=None):
                         help='seconds between the status documents of the print (default 3)')
     parser.add_argument('--keep-files', default=None, metavar='DIR',
                         help='also write each file the printer receives into DIR')
+    parser.add_argument('--upload-bytes-per-second', type=_rate, default=None, metavar='BYTES',
+                        help='receive an upload no faster than this, so that its share sent '
+                             'can be seen (default: as fast as it comes)')
     args = parser.parse_args(argv)
     return run(args.scenario, mqtt_port=args.mqtt_port, ftps_port=args.ftps_port,
-               step_seconds=args.step_seconds, keep_files=args.keep_files)
+               step_seconds=args.step_seconds, keep_files=args.keep_files,
+               upload_bytes_per_second=args.upload_bytes_per_second)
+
+
+def _rate(text):
+    try:
+        rate = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'not a whole number of bytes: {text!r}') from None
+    if rate < 1:
+        raise argparse.ArgumentTypeError('at least one byte a second')
+    return rate
 
 
 if __name__ == '__main__':

@@ -12,6 +12,7 @@
       "delivery": null,
       "sent_at": null,
       "percent": 12,
+      "sent_percent": null,
       "layer": 9,
       "total_layers": 160,
       "remaining_min": 95,

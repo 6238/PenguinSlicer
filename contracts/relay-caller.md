@@ -237,6 +237,25 @@ listener, already carries `sliced_file_kept`, from `sliced_files.expiry`, which 
 calls with `print_live` and `last_print_ended_at` it reckons from its own records; the front
 server adds nothing to it.
 
+Two fields the relay makes from what the daemon reports, which the front server passes as it
+is given them, are defined field by field by the page's contract:
+
+- **`current.sent_percent`** of the printer object (`printer`, `pair` and `unpair`), an integer
+  or `null`: while the group's delivery job uploads, the share of the sliced file's bytes the
+  daemon has uploaded to the printer, rounded down, reckoned from the `bytes_sent` and
+  `bytes_total` the daemon's sync names for its stage `uploading`; `null` otherwise, and
+  always on a print started at the printer
+  ([the printer object](wizard-front-server.md#the-printer-object),
+  [printer-sending.json](examples/wizard-front/printer-sending.json)). The daemon reports the
+  bytes of the upload at least once a second while it uploads.
+- **`failure_details`** of a final `failed` progress report, a string of at most 300
+  characters, present only when the printer itself reported the print failed
+  (`delivery.print_failed`): the printer's error code from the daemon's snapshot, as a person
+  reads it, and where to look for more, in printer delivery's words. It is kept in the
+  delivery job's record with the rest of `final_report`
+  ([a delivery job's progress report](wizard-front-server.md#a-delivery-jobs-progress-report),
+  [printer-delivery-failed.json](examples/wizard-front/printer-delivery-failed.json)).
+
 The front server finds the sliced file among those the asker submitted under `asker.group`
 and refuses one of another group with `404` `front.slice_unknown` before it calls `send`, so a
 delivery job is always filed under the group its sliced file was submitted under, and

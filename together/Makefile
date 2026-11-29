@@ -8,8 +8,9 @@ ORCA_LOCK ?= /var/tmp/penguin-locks/real-orca.lock
 # which a timeout would kill while leaving pytest running: a wall-clock limit for the whole run
 # and a limit on its address space. The two servers each test starts are processes of their
 # own, outside this limit; each test stops them, and pytest's own end stops any left.
-# The whole suite took 820 s on one machine once the printer's tests joined it (about twelve
-# minutes of them, the daemon's thirty seconds between offers of its pairing code).
+# The whole suite took 960 s on one machine with the printer's HTTP tests (Sat 2026-11-28), and
+# 785 s with the printer's browser tests too once the daemon offered its pairing code every 6 s
+# (Sun 2026-11-29, batch printer-join-2-wizard-browser).
 RUN_LIMIT_S ?= 1800
 RUN_MEMORY ?= 4G
 PYTHON = $(CURDIR)/.venv/bin/python
@@ -51,7 +52,8 @@ wizard-build:
 test: wizard-build
 	$(PYTEST) $(CURDIR)/tests
 
-# The walks with the real Orca, under the real-Orca lock: one over HTTP, one in the browser.
+# The walks with the real Orca, under the real-Orca lock: one over HTTP, one in the browser to a
+# download, one in the browser from pairing to a finished print on the simulated printer.
 # Not part of `test`; it installs the pinned Orca first.
 test-orca: wizard-build
 	$(MAKE) -C $(CURDIR)/../slice install-orca

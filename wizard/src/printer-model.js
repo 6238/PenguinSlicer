@@ -43,7 +43,9 @@ function isCurrent(c) {
   return isObject(c)
     && optional(c.sender, isSender)
     && optional(c.description, isString)
-    && ['percent', 'layer', 'total_layers', 'remaining_min', 'stale_age_s'].every((f) => optional(c[f], isNumber))
+    && ['percent', 'sent_percent', 'layer', 'total_layers', 'remaining_min', 'stale_age_s'].every((f) => optional(c[f], isNumber))
+    // the share sent is 0 to 100 (contracts/wizard-front-server.md): never "Sending 150%"
+    && optional(c.sent_percent, (v) => v >= 0 && v <= 100)
     && optional(c.waiting_label, isString)
     && optional(c.at_the_printer, isString);
 }
@@ -88,9 +90,11 @@ export function iconOf(printer) {
   if (!isPrinter(printer)) return { key: 'pending', text: T.ICON.pending, sentence: T.HEARD.unknown() };
   const { state, name, current } = printer;
   const percent = current && known(current.percent) ? Math.floor(current.percent) : null;
+  const sent = current && known(current.sent_percent) ? Math.floor(current.sent_percent) : null;
   switch (state) {
     case 'free': return { key: 'idle', text: T.ICON.idle, sentence: T.HEARD.free(name) };
-    case 'sending': return { key: 'sending', text: T.ICON.sending, sentence: T.HEARD.sending(name) };
+    case 'sending':
+      return { key: 'sending', text: sent === null ? T.ICON.sending : `${T.ICON.sending} ${sent}%`, sentence: T.HEARD.sending(name) };
     case 'heating': return { key: 'printing', text: T.ICON.heating, sentence: T.HEARD.heating(name) };
     case 'starting':
     case 'printing':
@@ -110,7 +114,7 @@ export function iconOf(printer) {
 // detailsOf(printer, {now, answeredAt, offsetMin}): {title, rows}, the printer details under the
 // printer's name. Each row is one of {note, link?} (a grey line, with a link after it), {late}
 // (the amber line of what to do at the printer) , {grid: [[label, value], …]} (the figures) and
-// {bar} (the share sent, 0 to 1).
+// {bar} (the share sent, `current.sent_percent`, 0 to 1).
 export function detailsOf(printer, { now, answeredAt = now, offsetMin } = {}) {
   if (!isPrinter(printer)) return { title: null, rows: [{ note: T.STATUS_NOT_KNOWN }] };
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
@@ -161,12 +165,14 @@ function printRows(printer, { time, answeredAt }) {
   if (!c.from_penguinslicer) rows.push({ note: T.STARTED_AT_PRINTER });
   const grid = [];
   if (state === 'sending') {
+    // the share of the file uploaded (`sent_percent`), never the printer's own percent
+    const sent = known(c.sent_percent) ? Math.floor(c.sent_percent) : null;
     if (c.description) grid.push([T.LABEL.sending, c.description]);
     if (who) grid.push([T.LABEL.sentBy, who]);
-    if (percent !== null) grid.push([T.LABEL.done, T.DONE_SENDING(percent)]);
+    if (sent !== null) grid.push([T.LABEL.done, T.DONE_SENDING(sent)]);
     grid.push(...left);
     rows.push({ grid });
-    if (percent !== null) rows.push({ bar: percent / 100 });
+    if (sent !== null) rows.push({ bar: sent / 100 });
     return rows;
   }
   if (who) grid.push([T.LABEL.sentBy, who]);

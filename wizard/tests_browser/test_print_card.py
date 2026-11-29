@@ -132,11 +132,19 @@ def test_waiting_for_a_person_and_a_failure_with_send_back_under_the_plate_clear
     failed = {**report(70), "state": "failed", "layer": 51, "total_layers": 134, "sliced_file_kept": KEPT,
               "error": {"code": "delivery.print_failed", "retryable": True, "detail": "printer error",
                         "message": "The print stopped at layer 51 of 134 (38%): the printer reported a filament tangle or a clogged nozzle.",
-                        "remedy": "Clear the plate and check the filament path at the printer, then send the plate again from here. The sliced file is still here."}}
+                        "remedy": "Clear the plate and check the filament path at the printer, then send the plate again from here. The sliced file is still here."},
+              "failure_details": "The printer reported error 0300 4002. The printer's screen shows the fault and its own help for it."}
     printer_server.feed_delivery(ID, failed)
     w.until("return document.querySelector('#send-live .print-card.failed') !== null;")
     assert card(w).locator(".pc-state").inner_text() == "Print stopped"
     assert card(w).locator(".msg.error .what").inner_text() == failed["error"]["message"]
+    # the printer's own report under a folded Details, opened by a click
+    folded = card(w).locator("details")
+    assert folded.count() == 1 and folded.get_attribute("open") is None
+    assert folded.locator("summary").inner_text() == "Details"
+    folded.locator("summary").click()
+    assert folded.get_attribute("open") is not None
+    assert failed["failure_details"] in folded.inner_text()
     assert track(w)[3] == ("Printing", "bad")
     w.until("return document.getElementById('btn-do').textContent === 'Send to Shop H2S';")
     assert not w.page.locator("#btn-do").is_disabled()

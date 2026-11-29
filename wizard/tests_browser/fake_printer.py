@@ -21,6 +21,10 @@ PRINTER_CODES = json.loads((Path(__file__).resolve().parents[1] / "tests" / "fak
 FINAL = {"done", "failed", "cancelled"}
 NOT_STARTED = {"waiting_for_daemon", "waiting_for_printer", "waiting_for_earlier_print", "downloading", "uploading"}
 PRINT_FIGURES = ("percent", "layer", "total_layers", "remaining_min", "expected_s", "fraction")
+# The printer's word on a print under way, which the relay's report rebuilt from its record after
+# a restart carries none of (delivery/relay, Relay.restore).
+PRINTER_WORD = ("printer_stage", "printer_stage_label", "waiting_for", "waiting_label",
+                "at_the_printer", "printer_error", "printer_error_meaning", "unrecognised")
 OFFERED_CODE = "B6MQDN77"
 BY_STATE = {
     "no_printer": "delivery.not_paired",
@@ -194,6 +198,12 @@ class FakePrinter:
             # front server's start (daemon null), else the printer's status not yet known
             never = printer["pairing"] == "awaiting_daemon" or printer.get("daemon") is None
             return refuse("delivery.daemon_never_reported" if never else "delivery.no_printer_status")
+        current = printer.get("current")
+        if state == "printing" and current and current.get("from_penguinslicer") \
+                and all(current.get(f) is None for f in ("percent", "layer", "total_layers", "remaining_min")):
+            # busy only once the printer's own report shows the print, as the relay reads it: a
+            # delivery job of the group printing on the daemon's word alone is still in flight
+            return refuse("delivery.job_in_flight")
         if state in BY_STATE:
             return refuse(BY_STATE[state])
         if live:
@@ -256,6 +266,13 @@ class FakePrinter:
         for d in self.deliveries.values():
             report = {k: v for k, v in d["report"].items() if k not in PRINT_FIGURES}
             report["sequence"] = sequence
+            # A print under way comes back as the real relay rebuilds it from its record:
+            # `printing`, with none of the printer's word until the daemon's next sync.
+            if (report.get("state") not in ("done", "failed", "cancelled")
+                    and report.get("stage") in ("printing", "waiting_for_person")):
+                report = {k: v for k, v in report.items() if k not in PRINTER_WORD}
+                report["stage"] = "printing"
+                report["stage_label"] = "Printing"
             d["report"] = report
 
     def snapshot(self, delivery_id):

@@ -1295,14 +1295,22 @@ person…"). Under the track the card gives the stage in the words of printer de
 progress report, whose nine stages are in
 [printer delivery's guide](../delivery/README.md#the-stages-what-a-user-sees-and-what-can-be-cancelled).
 The three waits (for the daemon, for the printer, for an earlier print), the fetch and
-the upload stand under Sending, and starting and "start not shown yet" under Starting.
+the upload stand under Sending, and starting and "start not shown yet" under Starting. Printer
+delivery calls a print printing as soon as the computer beside the printer says the start went
+through; until the printer's own first report arrives, the card still stands under Starting, so
+that it never shows Heating as done before the printer has heated. After a restart of the front
+server, its first news of a print under way carries none of the printer's own word either, until
+the computer beside the printer next reports, some ten to twenty seconds later; a card that has
+already shown Heating or Printing stays where it was, with no figure in that moment, and never
+goes back to Starting. A page opened in those seconds has shown nothing yet, so its card stands
+under Starting until that next report.
 
 | State | What the user sees and can do |
 |---|---|
 | On its way, until printer delivery allows the print to start | **Cancel sending** is offered. Cancelling leaves a notification: "Sending cancelled. Nothing reached Shop H2S and nothing will print. Your sliced plate is still here." It goes when the plate is sent again. From the moment the relay has allowed the start, a cancel is refused and Cancel sending is no longer offered. A cancel that arrives just after that moment is answered with printer delivery's sentence, shown on the card: that the start command may already have been sent, or has been sent, so the plate can no longer be cancelled from here. Neither says that the print started; the card goes on following the plate |
 | Printing | The figures. Pausing or stopping a print is done at the printer's screen; the panel offers neither, because a stop from a browser that the printer never received would be worse than no button |
 | Waiting for a person | An amber message says what to do at the printer, in printer delivery's sentences, of this kind: "Filament ran out. Load new filament, then resume the print on the printer's screen." It is a stage, never an end |
-| Failed | The card says so, in printer delivery's sentences, of this kind: "The print stopped at layer 51 of 134 (38%): the printer reported a filament tangle or a clogged nozzle. Clear the plate and check the filament path at the printer, then send the plate again from here. The sliced file is still here." Details: where the printer's screen shows the fault and what to check |
+| Failed | The card says so, in printer delivery's sentences, of this kind: "The print stopped at layer 51 of 134 (38%): the printer reported a filament tangle or a clogged nozzle. Clear the plate and check the filament path at the printer, then send the plate again from here. The sliced file is still here." Details, when the printer itself reported the failure: the printer's own error code and that its screen shows the fault with its own help for it. What to check is left to that help, since printer delivery does not know it |
 | Finished | No card. One line takes its place at the top of the step: "Your print finished at 11:25 am." ([The user's last print](#the-users-last-print)) |
 
 What a printer really reports while it waits and when it fails is unknown until it has
@@ -1413,7 +1421,7 @@ They hold basic information only, under the printer's name:
 | State | The details say |
 |---|---|
 | Free | "Nothing is printing.", and after a print that finished, "Last print finished 11:25 am (Alex Chen)", with "(you)" for the user's own |
-| Sending | The plate's description, who sent it, the percent sent, the time left, the expected finish and a bar |
+| Sending | The plate's description, who sent it, the percent sent and a bar. The time left and the expected finish come once the printer reports them: nothing knows them while the file is on its way |
 | Printing or heating | Who sent it (with "(you)" for the user), percent done, time left and expected finish. For a print started at the printer: "Started at the printer, not from PenguinSlicer.", then the same figures |
 | Waiting for a person | Who sent it, percent done, and what to do at the printer, in amber |
 | Failed | Who sent it, and when it stopped and at which layer |
@@ -2666,25 +2674,29 @@ contract and its examples say, so that the two meet when they are joined. Built 
   first report after a restart of the front server as the current one, since the server may then
   number its reports from lower than the page saw. When the front server says the page asks about
   the printer too often, the page waits as long as it is told and asks again, showing nothing.
-- Three gaps between the mockup and what the contract carries are listed with the build records
-  ([the first](../docs/orchestration/printer/records/wizard-p1-fake-following-icon.md#targets-missed),
-  [the third](../docs/orchestration/printer/records/wizard-p3-after-send-quiet-last-print-whole.md#targets-missed)):
-  while a plate is on its way to the printer, the printer's status gives no share sent, so the
-  icon says "Sending" with no percent and the details show no time left, finish or bar; the print
-  card shows the share sent only once the file is moving, and no layer, time left or finish until
-  the printer reports them, where the mockup showed figures from the slice's own estimate from the
-  start; and a failed print's card has no folded Details, since printer delivery's error report
-  carries no sentence for them.
+- Two gaps between the mockup and what can be known remain
+  ([the record of the batch that closed the rest](../docs/orchestration/printer/records/printer-join-2-wizard-browser.md#decisions-made)):
+  while a plate is on its way to the printer, the icon, the details, the busy card and the print
+  card all show the share of the file the printer has received, with its bar, but no time left or
+  expected finish, and no layer, until the printer itself reports them, where the mockup showed
+  figures from the slice's own estimate from the start; and a failed print's folded Details say
+  what the printer reported (its own error code, and that its screen shows the fault with its own
+  help), not what to check, which only the printer's own help knows.
 
-What waits for the real front server, the real relay and the real printer. Everything above is
-built and tested against the stand-in, which answers exactly as the contract and its examples say.
-Whether the real front server and relay give the same answers in the same order (above all, that
-the printer's status shows a user's own print from the moment it is sent, and that every end of a
-print carries the sliced file's new keeping) is known only when they are joined, which is the
-remaining work of phase 5 for the wizard: a walk of the real wizard over the real front server, the
-real relay, a daemon and the simulated printer, from pairing to a finished print. What a real
-printer reports while it heats, waits and fails, and so the words under the card's track and the
-sentences of a failure, is known only once it is recorded. The page on how to pair a printer is
+- **Joined with the real front server and relay**: the real wizard has been walked in a browser
+  over the real front server, the real relay, the real daemon and the simulated printer, on one
+  machine: from a page with no printer paired, through pairing in the printer details, slicing
+  and Send, to a finished print and the last-print note, the print card and the icon following
+  every stage; and the common cases around it (a send refused because another user's plate got
+  there first, Cancel sending in time and too late, a refresh, a restart of the front server and
+  the program beside the printer switched off during a print, unpairing), and once with the real
+  Orca. Where the two sides read the contract differently is recorded beside the build records
+  ([the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md)).
+
+What waits for the real printer. Everything above is built and joined against the simulated
+printer, and unproven at the H2S. What a real printer reports while it heats, waits and fails, and
+so the words under the card's track, the sentences of a failure and the error codes its Details
+name, is known only once it is recorded. The page on how to pair a printer is
 written ([How to pair a printer](../docs/guides/how-to-pair-a-printer.md)) from the guides as built,
 and has not been tried at a real printer; its links lead to it on GitHub.
 

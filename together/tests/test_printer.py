@@ -7,9 +7,11 @@ server over HTTP as the wizard would (`joined/page.py`) and the daemon by its co
 
 Every wait is on an event (a line a process writes, a report on a progress stream) behind
 the backstop. Three of the daemon's and the relay's timers are real and cannot be faked
-across processes; their figures are in the batch's record: the daemon offers its pairing
-code every 30 s (so a pairing takes up to 30 s after the code is typed), it syncs every 10 s
-while a print runs, and it sends its telemetry every 10 s and at its stop."""
+across processes; their figures are in the batch's records: the daemon offers its pairing
+code every 30 s by default, which the suite shortens to 6 s with the daemon's own setting
+(`run --pairing-offer-seconds`, `joined.printer.OFFER_S`) but for the test of a code typed
+across a restart, which needs the thirty; it syncs every 10 s while a print runs, and it
+sends its telemetry every 10 s and at its stop."""
 
 import json
 import re
@@ -407,7 +409,7 @@ def test_a_pairing_code_typed_just_before_a_restart_pairs_and_one_typed_just_aft
         page, front_server, daemon):
     code = daemon.pair()
     mark = front_server.running.mark()
-    daemon.start()
+    daemon.start(offer_s=30)               # the daemon's own rhythm, which this test is about
     front_server.running.wait_for_event("daemon_request", route="pair", status=404, since=mark)
     # The daemon has offered; its next offer is thirty seconds away. Restart now and type
     # the code at once: the new relay has no offer in its memory.

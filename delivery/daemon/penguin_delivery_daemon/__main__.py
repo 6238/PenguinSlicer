@@ -33,7 +33,8 @@ from penguin_delivery_daemon.pairing import (  # noqa: F401  (named here as befo
 )
 from penguin_delivery_daemon.printer import PrinterLink, discover
 from penguin_delivery_daemon.relay_client import ChallengeDetected, RelayClient, RelayError
-from penguin_delivery_daemon.run_loop import IDLE_LOG_EVERY, HeldThread, RunLoop
+from penguin_delivery_daemon.run_loop import (EXCHANGE_INTERVAL, IDLE_LOG_EVERY, HeldThread,
+                                              RunLoop)
 
 #: The one model printer delivery supports so far (README.md, "Which printers are
 #: supported"). A printer reporting another is paired all the same, with a warning.
@@ -418,7 +419,8 @@ def _run(args, *, out, download_dir, clock, sleep, wall, boot):
                    download_dir=download_dir,
                    start_record_path=args.start_record,
                    pairing_code_path=args.pairing_code,
-                   held_executor=HeldThread(), telemetry=telemetry)
+                   held_executor=HeldThread(), telemetry=telemetry,
+                   exchange_interval=args.pairing_offer_seconds)
     log(f"penguincam-printer {VERSION} running against {config.backend_url}; "
         f"printer at {config.printer_ip}; files in {os.path.dirname(args.config)}")
     began = clock()
@@ -567,6 +569,17 @@ def cmd_record(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep,
     return 0
 
 
+def _offer_seconds(text):
+    """`run --pairing-offer-seconds`: a number of seconds, at least one."""
+    try:
+        seconds = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'not a number of seconds: {text!r}') from None
+    if not seconds >= 1:
+        raise argparse.ArgumentTypeError('the pairing code is offered at most once a second')
+    return seconds
+
+
 def _common(parser):
     parser.add_argument('--home', default=None,
                         help='the directory for the configuration, state and downloads '
@@ -598,6 +611,10 @@ def build_parser():
 
     run = sub.add_parser('run', help='run the daemon until stopped')
     _common(run)
+    run.add_argument('--pairing-offer-seconds', type=_offer_seconds,
+                     default=EXCHANGE_INTERVAL, metavar='SECONDS',
+                     help='how often to offer the pairing code until it is typed (default '
+                          f'{EXCHANGE_INTERVAL:.0f}; shorter only for tests on one machine)')
 
     status = sub.add_parser('status', help='report on the config, printer and relay')
     _common(status)

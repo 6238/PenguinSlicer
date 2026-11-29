@@ -215,6 +215,8 @@ def test_a_final_report_by_request_is_sent_on_the_open_stream_which_then_ends(se
 
 
 def test_a_restart_cuts_every_stream_and_lowers_the_sequence_leaving_the_figures_out(server):
+    # The figures and the printer's word are left out, as the real relay rebuilds a print under
+    # way from its record (Relay.restore): `printing`, none of the printer's word until a sync.
     printing = example("printer-delivery-printing.json")["progress"]
     server.set_delivery("j5b20e7c4", printing)
     stream = Events(server, "/api/printer/deliveries/j5b20e7c4/events")
@@ -225,7 +227,8 @@ def test_a_restart_cuts_every_stream_and_lowers_the_sequence_leaving_the_figures
         assert stream.event() == ""
     finally:
         stream.close()
-    kept = {k: v for k, v in printing.items() if k not in ("percent", "layer", "total_layers", "remaining_min", "expected_s", "fraction")}
+    kept = {k: v for k, v in printing.items() if k not in ("percent", "layer", "total_layers", "remaining_min", "expected_s", "fraction",
+                                                       "printer_stage", "printer_stage_label")}
     assert ask(server, *OF_KIND["delivery"])[2] == {"progress": {**kept, "sequence": 40}}
     again = Events(server, "/api/printer/deliveries/j5b20e7c4/events")
     try:

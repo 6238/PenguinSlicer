@@ -590,6 +590,25 @@ before the print take the first tenth (download 0 to 0.02, upload 0.02 to 0.08, 
 rest. It is left out when it cannot be known. A figure the printer reports going
 backwards or jumping is passed on as it was reported, never smoothed.
 
+Two more figures, defined by [the page's contract](../contracts/wizard-front-server.md#the-printer-from-phase-5),
+come from these reports. **`current.sent_percent`** of the printer object (`Relay._sent_percent`
+in `service.py`) is the share sent while the group's delivery job uploads: `bytes_sent * 100 //
+bytes_total` of its report of the stage `uploading`, `null` in every other stage (also once the
+upload has ended and the daemon waits for the printer or the start gate), on a final report, when
+either figure is missing or `bytes_total` is 0, and for a print started at the printer; the same
+for every user of the group. The daemon reports the upload's bytes at its progress syncs, once a
+second (`PROGRESS_SYNC_SECONDS`); nothing estimates the time the rest of it will take.
+**`failure_details`** of a final `failed` report (`errors.failure_details`, set in
+`Delivery.print_report`) is present only on `delivery.print_failed`: "The printer reported error
+0300 4002." (the code as a person reads it, `printer_code_shown`: `PRINT_ERROR_03004002` as
+`0300 4002`, `HMS_0300_0100_0001_0007` as `0300-0100-0001-0007`, any other as given, cut to 120
+characters; PROVISIONAL until the session at the H2S shows how its screen writes them), or "The
+printer reported the fault without an error code.", then "The printer's screen shows the fault
+and its own help for it." It names no cause or check: the printer's own help is the only source
+of what to check. It is kept on the record's `final_report` (`relay/tests/test_relay_service.py`:
+`test_a_print_failed_at_the_printer_carries_its_details_for_the_user`,
+`test_a_failure_the_printer_did_not_report_carries_no_details`).
+
 ```mermaid
 stateDiagram-v2
     [*] --> queued: Relay.send
@@ -980,7 +999,7 @@ asks for the measurements that set them. Every other time limit of printer deliv
 | `RESTART_JITTER_SECONDS` | `run_loop.py` | 10 s | The longest random wait before the next sync after a relay answered that it is stopping |
 | `RelayClient.HELD_SYNC_TIMEOUT` | `relay_client.py` | 75 s | How long a held sync waits for its answer |
 | `RelaySettings.held_wait_s` | `contract.py` | 55 s | How long the relay holds an idle daemon's sync that asks to be held |
-| `EXCHANGE_INTERVAL` | `run_loop.py` | 30 s | How often the daemon asks to trade its pairing code for a token |
+| `EXCHANGE_INTERVAL` | `run_loop.py` | 30 s | How often the daemon asks to trade its pairing code for a token; `run --pairing-offer-seconds SECONDS` (at least 1) replaces it for one run, a setting for tests on one machine (the joined suite gives 6 s), the default unchanged |
 | `BACKOFF_START`, `BACKOFF_CAP` | `run_loop.py` | 5 s, 60 s | The first and the longest wait after a failure |
 | `LOG_EVERY`, `IDLE_LOG_EVERY` | `run_loop.py` | 1 min, 10 min | How often the daemon repeats a waiting line, and its idle line |
 | `STALE_AFTER_SECONDS` | `deliveries.py` | 40 s | A daemon not heard for longer than this makes the report stale |
@@ -3083,6 +3102,12 @@ whole, into `DIR`, and writes it again when the same name is received again (a r
 short upload), so the kept file is the last received (`newly_received`); the joined suite
 compares it with the sliced file sent
 ([The printer on one machine](../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
+With `--upload-bytes-per-second BYTES` it reads an upload no faster than that (`_paced`, on the
+`clock` and `wait` the `SimulatedPrinter` is given, by default the monotonic clock and a wait on
+its own stop; none by default), so that an upload over loopback lasts long enough for its share
+sent (`current.sent_percent`) to be seen; the upload's file must be larger than the kernel's
+buffers on loopback hold for the share to rise rather than jump to 100
+(`simulator/tests/test_upload_pace.py`; the joined suite pads its sliced file to 8 MiB).
 
 **Every sequence is invented**, from the one real status document recorded (its fields
 in the hardware test notes; the fixture `running_as_reported_by_h2s`) and what the notes

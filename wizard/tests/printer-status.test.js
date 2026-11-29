@@ -350,11 +350,35 @@ test('heating: "heating" for the percent done', () => {
   assert.deepEqual(text(d), ['Sent by: Alex Chen (you) | Done: heating | Time left: 1 h 0 min | Expected finish: 8:00 pm']);
 });
 
-test('sending: the plate\'s description and who sent it, with the figures known and the bar when a percent is', () => {
-  const sending = printerIn('sending', { percent: null, layer: null, total_layers: null, remaining_min: null });
+test('sending: the plate\'s description and who sent it, with the share sent and its bar once the upload has begun', () => {
+  const sending = printerIn('sending', { percent: null, sent_percent: null, layer: null, total_layers: null, remaining_min: null });
   assert.deepEqual(text(details(sending)), ['Sending: 8 instances of Gusset Plate | Sent by: Alex Chen (you)']);
-  assert.deepEqual(text(details(printerIn('sending', { percent: 40, remaining_min: 61 }))),
-    ['Sending: 8 instances of Gusset Plate | Sent by: Alex Chen (you) | Done: sending 40% | Time left: 1 h 1 min | Expected finish: 8:01 pm', 'bar 0.4']);
+  assert.deepEqual(text(details(printerOf('printer-sending.json'))),
+    ['Sending: 4 instances of L Bracket | Sent by: Sam Rivera | Done: sending 40%', 'bar 0.4']);
+  // the share is the upload's, never the printer's percent, which is null while sending
+  assert.deepEqual(text(details(printerIn('sending', { percent: 70, sent_percent: 0, remaining_min: null }))),
+    ['Sending: 8 instances of Gusset Plate | Sent by: Alex Chen (you) | Done: sending 0%', 'bar 0']);
+});
+
+test('the icon says the share sent while a plate is on its way, Sending alone before the upload begins', () => {
+  assert.equal(iconOf(printerOf('printer-sending.json')).text, 'Sending 40%');
+  assert.equal(iconOf(printerIn('sending', { sent_percent: 0 })).text, 'Sending 0%');
+  assert.equal(iconOf(printerIn('sending', { sent_percent: 100 })).text, 'Sending 100%');
+  assert.equal(iconOf(printerIn('sending', { sent_percent: null })).text, 'Sending');
+  assert.equal(iconOf(printerIn('starting', { sent_percent: 40, percent: null })).text, 'Printing');
+});
+
+test('a share sent that is not a number is an answer the page cannot show', () => {
+  assert.equal(isPrinter(printerIn('sending', { sent_percent: '40' })), false);
+  assert.equal(isPrinter(printerIn('sending', { sent_percent: null })), true);
+});
+
+test('a share sent outside 0 to 100 is an answer the page cannot show, never "Sending 150%"', () => {
+  assert.equal(isPrinter(printerIn('sending', { sent_percent: 150 })), false);
+  assert.equal(isPrinter(printerIn('sending', { sent_percent: -1 })), false);
+  assert.equal(iconOf(printerIn('sending', { sent_percent: 150 })).text, '…');
+  assert.equal(isPrinter(printerIn('sending', { sent_percent: 0 })), true);
+  assert.equal(isPrinter(printerIn('sending', { sent_percent: 100 })), true);
 });
 
 test('waiting for a person: who sent it, percent done, and what to do at the printer, in amber', () => {

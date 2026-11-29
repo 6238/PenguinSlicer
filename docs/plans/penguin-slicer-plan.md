@@ -300,7 +300,7 @@ and tries hostile inputs.
 
 ## Where things stand
 
-As of Sat 2026-11-28:
+As of Sun 2026-11-29:
 
 - **Phase 2 is built and awaits the owner's review.** Its "Done when" is the owner's to
   declare, from [the guide for the owner](../phase-2-review-guide.md) that ends the phase.
@@ -312,8 +312,9 @@ As of Sat 2026-11-28:
 - **Printer delivery** is built for phase 5 but for the session at the H2S (its item 17),
   daemon telemetry and its words included, and tested against the simulated printer and
   fakes only; from Sat 2026-11-28 the front server runs its relay, joined to the real daemon
-  and the simulated printer on one machine. Phase 5 is built against the simulated printer
-  and unproven at the H2S. Its state is in [its guide](../../delivery/README.md).
+  and the simulated printer on one machine, and the wizard in Chromium over them. Phase 5 is
+  built and joined against the simulated printer and unproven at the H2S. Its state is in
+  [its guide](../../delivery/README.md).
 - **The mockup** is at version 8, which the owner accepted as the last version on Thu
   2026-11-26, every step reviewed. It is kept as the reference for the look, with its
   [DECISIONS.md](../mockups/print-wizard/DECISIONS.md); the wizard's guide says where
@@ -341,8 +342,11 @@ As of Sat 2026-11-28:
   with progress streams; the layer preview, on the first trial's method, with the result
   around it; a sliced plate that expires; the Send step with Download as its one button,
   so that the phase's whole path can be walked against a fake front server; coming back to
-  running work; reloading for a new version; and its reports about itself. Its state is in
-  [its guide](../../wizard/README.md).
+  running work; reloading for a new version; and its reports about itself. Of phase 5 every
+  item is built (the printer-status icon and its details, pairing, Send, the print card with
+  the share sent and a failed print's Details, Stop following, the last-print note, coming back
+  to the Send step) and joined with the real front server, relay and daemon against the
+  simulated printer, unproven at the H2S. Its state is in [its guide](../../wizard/README.md).
 - **The front server** is built for phase 2 but for the tests of a previous release (its
   guide says so). Of phase 5, its half of the printer work is built against a stand-in for
   the relay only, all but the last step: the relay's records, keys, start and stop, the
@@ -355,10 +359,12 @@ As of Sat 2026-11-28:
 - **The joined suite** runs the front server and the slice service together and drives
   the wizard in Chromium over them, through the phase's "Done when", every row of the
   table of what a restart of the slice container does, and a walk of each with the real
-  Orca ([its README](../../together/README.md)); and, without the browser, the front server
-  running the real relay beside the real daemon and the simulated printer, from pairing to a
-  finished print, the refusals, cancels, unpairing, restarts and a replaced relay key. The
-  wizard against the real relay in Chromium is the next batch's.
+  Orca ([its README](../../together/README.md)); and the front server running the real relay
+  beside the real daemon and the simulated printer, over HTTP from pairing to a finished
+  print, the refusals, cancels, unpairing, restarts and a replaced relay key, and with the real
+  wizard in Chromium from pairing in the printer details to a finished print and the common
+  cases around it, once with the real Orca
+  ([the seam of the wizard and the front server for the printer](../orchestration/printer/seam-wizard-front-printer.md)).
 - **The Onshape integration** has no code.
 
 **What is undecided.** The last part of each of the four guides, "What is undecided or
@@ -623,6 +629,17 @@ separate design spec, from the contracts for the printer
 ([the page's printer requests](../../contracts/wizard-front-server.md#the-printer-from-phase-5),
 [the relay and its caller](../../contracts/relay-caller.md)); its build records name its
 batches "printer-N".
+
+As of Sun 2026-11-29 the three components' halves of this phase are built and joined on one
+machine against the simulated printer: the front server running printer delivery's relay, the
+real daemon, and the real wizard in Chromium from pairing in the printer details to a finished
+print, with the real Orca once
+([the seam of the wizard and the front server for the printer](../orchestration/printer/seam-wizard-front-printer.md),
+[the seam of the front server and the relay](../orchestration/printer/seam-front-relay.md)).
+Two fields the contracts had missed were added then, both shown in the mockup and the wizard's
+guide: the share of a plate sent while it is on its way, and a failed print's details for the
+user. The phase is not done: its "Done when" needs the H2S, a relay a daemon reaches from another
+machine, and the session at the H2S.
 
 - **Done when** a user sends a sliced file from the wizard's Send step and it prints on the
   H2S through the relay and the daemon, the printer-status icon follows it to the end,

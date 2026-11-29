@@ -71,7 +71,7 @@ export function createPrintCard(root, { printing, store, confirm }) {
     if (c.waiting) box.append(message({ kind: 'warn', what: c.waiting.what, todo: c.waiting.todo }));
     if (c.failure) {
       box.append(message({
-        kind: 'error', what: c.failure.what, todo: c.failure.todo,
+        kind: 'error', what: c.failure.what, todo: c.failure.todo, details: c.failure.details,
         actions: c.failure.sliceAgain ? [{ label: SLICE_AGAIN, primary: true, onClick: () => printing.sliceAgain() }] : [],
       }));
     }

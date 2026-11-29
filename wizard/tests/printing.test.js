@@ -15,7 +15,7 @@ import { LAST_PRINT_NOTE_H } from '../src/page-constants.js';
 import { createPrinterStatus } from '../src/printer.js';
 import { detailsOf, iconOf, stopFollowingOf } from '../src/printer-model.js';
 import * as T from '../src/printer-sentences.js';
-import { createPrinting, trackOf } from '../src/printing.js';
+import { createPrinting, printCard, trackOf } from '../src/printing.js';
 import { createSending } from '../src/sending.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
@@ -120,13 +120,67 @@ test('each of printer delivery\'s nine stages stands under its word of the track
   assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: 'heating_bed' }), { at: 2, mark: 'now' });
   assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: 'heating_nozzle' }), { at: 2, mark: 'now' });
   assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: 'printing' }), { at: 3, mark: 'now' });
-  assert.deepEqual(trackOf({ state: 'running', stage: 'printing' }), { at: 3, mark: 'now' });
+  // `printing` from the daemon's acknowledgment of the start, before the printer's own report
+  // (no printer_stage and no percent): still under Starting, never Heating lit as done before
+  // the printer has heated; the printer's first word takes it on
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing' }), { at: 1, mark: 'now' });
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: null, percent: null }), { at: 1, mark: 'now' });
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing', percent: 0 }), { at: 3, mark: 'now' });
   assert.deepEqual(trackOf({ state: 'running', stage: 'waiting_for_person' }), { at: 3, mark: 'wait' });
   assert.deepEqual(trackOf({ state: 'done', stage: 'printing' }), { at: 4, mark: 'done' });
   assert.deepEqual(trackOf({ state: 'failed', stage: 'printing' }), { at: 3, mark: 'bad' });
   assert.deepEqual(trackOf({ state: 'failed', stage: 'uploading' }), { at: 0, mark: 'bad' });
   // a stage the page does not know stands under Sending, shown by its stage_label alone
   assert.deepEqual(trackOf({ state: 'running', stage: 'a_new_stage' }), { at: 0, mark: 'now' });
+});
+
+test('the start acknowledged before the printer reports it: Starting the print, Sending…, no "Printing" under the track', () => {
+  const r = stage(40, 'printing', { stage_label: 'Printing' });
+  const c = printCard({ id: ID, report: r, arrivedAt: 0, sentAt: null, endedAt: null, busy: null, limited: false, cancelGone: false, refusal: null, instances: 2 }, { name: 'Shop H2S', offsetMin: UTC });
+  assert.equal(c.kind, 'starting');
+  assert.equal(c.head, T.CARD_HEAD.starting);
+  assert.equal(c.stage, null);
+  assert.deepEqual(c.track.map((s) => s.state), ['done', 'now', '', '', '']);
+});
+
+test('a `printing` with none of the printer\'s word after the card has shown the printer\'s word (the first report after a restart of the front server) stays where the printer last put it', () => {
+  // the place the printer's word last gave is passed as `printerAt`
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing' }, 3), { at: 3, mark: 'now' });
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing' }, 2), { at: 2, mark: 'now' });
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing' }, null), { at: 1, mark: 'now' });
+  // the printer's own word always leads, even back to Heating (a printer that heats again)
+  assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: 'heating_nozzle' }, 3), { at: 2, mark: 'now' });
+});
+
+test('the front server restarted during a print: its first report, with none of the printer\'s figures, keeps the card on Printing and the button on Printing…, never back to Starting', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, report(11, { printer_stage: 'heating_bed', printer_stage_label: 'Heating the bed', percent: 0, layer: 0 }));
+  await feed(t, report(57));
+  assert.equal(card(t).kind, 'printing');
+  // the relay's report rebuilt from its record: `printing`, no printer_stage, no percent
+  t.server.restart({ sequence: 50 });
+  await t.clock.advance(0);
+  assert.equal(t.server.made('GET', EVENTS).length, 2, 'the stream reopened');
+  assert.equal(t.server.printer.deliveries.get(ID).report.printer_stage, undefined);
+  const c = card(t);
+  assert.equal(c.kind, 'printing');
+  assert.equal(c.head, 'Printing');
+  assert.equal(c.track[3].state, 'now');
+  assert.equal(c.pct, '', 'no figure the report does not carry');
+  assert.equal(t.sending.model().button.label, 'Printing…');
+  // the daemon's next sync brings the figures back
+  await feed(t, report(51));
+  assert.equal(card(t).pct, '38%');
+});
+
+test('a card that has shown only Heating stays on Heating at the restart\'s first report', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, report(11, { printer_stage: 'heating_bed', printer_stage_label: 'Heating the bed', percent: 0, layer: 0 }));
+  await feed(t, stage(12, 'printing', { stage_label: 'Printing' }));
+  assert.equal(card(t).kind, 'heating');
+  assert.equal(t.sending.model().button.label, 'Heating…');
 });
 
 // ---- after Send: the print card
@@ -267,6 +321,34 @@ test('failed: the card says so in printer delivery\'s sentences, the track red w
   assert.deepEqual(s.button, { label: 'Send to Shop H2S', disabled: false, caret: true });
   assert.equal(s.sent, null);
   assert.equal(s.following, false);
+});
+
+test('a failure the printer reported carries its details for the folded Details, as printer delivery wrote them; one without has none', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, report(57));
+  const failed = file('printer-delivery-failed.json').progress;
+  await feed(t, failedReport(70, { failure_details: failed.failure_details }));
+  assert.equal(card(t).failure.details, "The printer reported error 0300 4002. The printer's screen shows the fault and its own help for it.");
+  const u = await setUp();
+  await sent(u);
+  u.server.feedDelivery(ID, failedReport(70));
+  await u.clock.advance(0);
+  assert.equal(card(u).failure.details, null);
+  const v = await setUp();
+  await sent(v);
+  v.server.feedDelivery(ID, failedReport(70, { failure_details: 42 }));
+  await v.clock.advance(0);
+  assert.equal(card(v).failure.details, null, 'details that are not text are not shown');
+});
+
+test('the card\'s big figure and bar are the share uploaded while the file goes to the printer; nothing while it is fetched', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, stage(10, 'downloading', { bytes_sent: 500, bytes_total: 1000 }));
+  assert.deepEqual([card(t).pct, card(t).bar], ['', 0]);
+  await feed(t, stage(11, 'uploading', { bytes_sent: 400, bytes_total: 1000 }));
+  assert.deepEqual([card(t).pct, card(t).bar], ['40%', 0.4]);
 });
 
 test('a failure whose action is slice_again offers Slice again, which goes to the Preview step and slices', async () => {
