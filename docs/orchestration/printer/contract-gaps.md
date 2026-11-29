@@ -38,10 +38,10 @@ still building; where it is not yet built, the entry says so.
 - **Two gaps closed in this batch:** the missing example files
   ([entry 1](#1-answers-with-no-example-file)) and the missing `429` rows of three requests'
   tables ([entry 2](#2-the-429-of-unpairing-cancelling-and-stopping-following)).
-- **Two gaps left open, built alike on both sides (neither has the field):** the share of a
-  plate sent while it is on its way ([entry 4](#4-the-share-of-a-plate-sent-while-it-is-on-its-way))
-  and a failed print's details for a user ([entry 5](#5-a-failed-prints-details-for-a-user)).
-  Each is a new field of a shape between components, which is the owner's to add.
+- **Two gaps closed by batch printer-join-2-wizard-browser:** the share of a plate sent while it
+  is on its way ([entry 4](#4-the-share-of-a-plate-sent-while-it-is-on-its-way)) and a failed
+  print's details for a user ([entry 5](#5-a-failed-prints-details-for-a-user)), each a new field
+  of both contracts, recorded as a decision the owner may overrule.
 - **Everything else** listed here (entries 3 and 6 to 34) was built alike on both sides, or
   concerns one side only and is compatible with the other; entries 22 and 33 can be held only
   once the relay joins.
@@ -97,7 +97,10 @@ still building; where it is not yet built, the entry says so.
   says "Sending" with no figure; the sender's own print card shows the share from its delivery
   job's report (`bytes_sent`, `bytes_total`) while the file moves.
 - **Same?** Yes: neither side has a field. Open: a field such as `current.sent_fraction` would
-  be a new shape between components, the owner's to add.
+  be a new shape between components, the owner's to add. **Closed (printer-join-2-wizard-browser):**
+  `current.sent_percent`, the share of the file uploaded, in both contracts; the relay makes it,
+  the wizard's icon, details, busy card and print card show it
+  ([the seam, mismatch 2](seam-wizard-front-printer.md#2-the-share-of-a-plate-sent)).
 
 ### 5. A failed print's details for a user
 
@@ -108,7 +111,10 @@ still building; where it is not yet built, the entry says so.
 - **Built:** the front server passes the relay's final report. The wizard's failed card has
   no folded Details.
 - **Same?** Yes: neither side has a field. Open: a user-readable field on a final `failed`
-  report would be a new shape, the owner's to add.
+  report would be a new shape, the owner's to add. **Closed (printer-join-2-wizard-browser):**
+  `failure_details` on a final `failed` report of `delivery.print_failed`, in both contracts;
+  the wizard folds it under Details
+  ([the seam, mismatch 3](seam-wizard-front-printer.md#3-a-failed-prints-details)).
 
 ### 6. The headers of the relay's answer
 
@@ -434,6 +440,9 @@ still building; where it is not yet built, the entry says so.
   send is `delivery.job_in_flight` while the fakes say `delivery.printer_busy`. The contract
   now says the relay's reading; the fakes are the wizard's joining batch's
   ([the seam, mismatch 3](seam-front-relay.md#3-deliveryprinter_busy-or-deliveryjob_in_flight-while-a-print-is-starting)).
+  **Fixed (printer-join-2-wizard-browser):** both fakes answer `delivery.job_in_flight` for a
+  print of the group whose figures are all `null`
+  ([the seam of the wizard, mismatch 1](seam-wizard-front-printer.md#1-deliveryprinter_busy-or-deliveryjob_in_flight-while-a-print-is-starting)).
 
 ### 34. A success the page cannot read
 

@@ -9,13 +9,16 @@ architecture's [Keeping it true](../docs/architecture.md#keeping-it-true).
 ```
 make -C together install     # once: this suite's environment, the two servers', the wizard's tools and Chromium
 make -C together test        # the joined suite, with the slice service's stand-in Orca (builds the wizard first)
-make -C together test-orca   # the two walks with the real Orca, under the real-Orca lock
+make -C together test-orca   # the three walks with the real Orca, under the real-Orca lock
 ```
 
-From phase 5 it also runs printer delivery's two processes beside them, without a browser
-(`tests/test_printer.py`): the front server running printer delivery's real relay, the
-real daemon and the simulated printer, built against the simulated printer and unproven at
-the H2S ([The printer on one machine](../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
+From phase 5 it also runs printer delivery's two processes beside them: the front server
+running printer delivery's real relay, the real daemon and the simulated printer, over HTTP
+(`tests/test_printer.py`) and with the real wizard in Chromium (`tests/test_browser_printer.py`,
+from pairing in the printer details to a finished print and the common cases around it), and one
+walk with the real Orca (`tests_orca/test_real_orca_printer.py`). It is built against the
+simulated printer and unproven at the H2S
+([The printer on one machine](../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
 
 ## How it runs
 
@@ -63,9 +66,18 @@ importing their code.
   given its cookie key, so a restart keeps the daemon's token. A second user of the
   development group is a cookie the front server's own code seals with the suite's cookie
   key (`joined/seal_cookie.py`, run with the front server's Python). Three timers of the
-  daemon's are real and are waited for as events: its offer of the pairing code every 30 s
-  (so each test that pairs takes 30 to 90 s, the printer file about fifteen minutes), its
-  sync every 10 s while a print runs, and its telemetry every 10 s and at its stop.
+  daemon's are real and are waited for as events: its offer of the pairing code, every 30 s
+  by default and every 6 s here by the daemon's own setting (`run --pairing-offer-seconds`,
+  `joined/printer.py`'s `OFFER_S`), but for the test of a code typed across a restart, which
+  needs the thirty; its sync every 10 s while a print runs; and its telemetry every 10 s and at
+  its stop. A test marked `upload_rate` has the simulated printer read an upload at that many
+  bytes a second (`--upload-bytes-per-second`), with the sliced file padded to 8 MiB, so that the
+  share of a plate sent is seen rising. One timer of the relay's is waited through: a print goes
+  quiet 40 s after the daemon's last word.
+- **The printer in the browser** (`joined/wizard_printer.py`): the icon's word and the print
+  card's model are kept by the page itself as they change (`watch`, `seen`), so that a test can
+  say they followed a delivery job through every stage without having looked at each moment;
+  pairing is done in the printer details as a user does it.
 
 Every wait is on an event: a line a server writes when it listens or when something
 happens, a report on a progress stream, a process ending, the page reaching a state it is
@@ -84,4 +96,5 @@ slice service sets Orca's own.
 |---|---|
 | `joined/` | The fixtures: the two servers, the page, the wizard in the browser, the plates |
 | `tests/` | The joined suite, `make -C together test`: the HTTP tests, and the browser tests (`test_browser_*.py`) |
-| `tests_orca/` | The two walks with the real Orca, `make -C together test-orca`; the browser walk is marked `keep_sliced`, its wrapper running the pinned Orca as its child and keeping a copy of the sliced file to compare with the download |
+| `tests_orca/` | The three walks with the real Orca, `make -C together test-orca`: over HTTP, in the browser to a download, and in the browser from pairing to a finished print on the simulated printer; the browser walks are marked `keep_sliced`, the wrapper running the pinned Orca as its child and keeping a copy of the sliced file to compare with the download and with the file the printer received |
+| `look_printer_walk.py` | The walk from pairing to a finished print with a picture of each step, against the five processes run by hand ([its pictures](../docs/orchestration/printer/look/final/index.html)) |

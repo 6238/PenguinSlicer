@@ -246,6 +246,30 @@ def test_the_daemon_switched_off_during_a_print_goes_quiet_and_its_sender_stops_
     assert w.problems == []
 
 
+@pytest.mark.scenario("error_mid_print")
+@pytest.mark.printer_step(3.0)
+def test_a_print_the_printer_reports_failed_shows_its_details_folded_and_send_comes_back(
+        wizard, wizard_front, wizard_daemon):
+    # The simulated printer's print fails partway on an error code of its own (the scenario
+    # error_mid_print, 0x07008011): the card says so in printer delivery's sentences, and its
+    # folded Details hold what the printer reported (`failure_details`).
+    w = wizard()
+    pair_in_the_details(w, wizard_front, wizard_daemon)
+    sliced_to_send(w, [CLAMP_PLATE])
+    press_send(w)
+    wait_card(w, "c && c.kind === 'failed'", "the failed print card")
+    failure = card(w)["failure"]
+    assert failure["what"] == "The print failed partway through: the filament ran out.", failure
+    assert failure["details"] == ("The printer reported error 0700 8011. The printer's screen "
+                                  "shows the fault and its own help for it."), failure
+    folded = w.page.locator("#send-live .print-card details")
+    assert folded.locator("summary").inner_text() == "Details"
+    folded.locator("summary").click()
+    assert failure["details"] in folded.inner_text()
+    w.until("return !document.querySelector('#btn-do').disabled;", what="Send back for the same plate")
+    assert w.problems == []
+
+
 def test_unpairing_in_the_details_leaves_no_printer_and_the_daemon_says_so(
         wizard, wizard_front, wizard_daemon):
     w = wizard()

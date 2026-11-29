@@ -31,9 +31,10 @@ with [When Send is not offered](#when-send-is-not-offered), as "As built, phase 
 step says; [After Send](#after-send) and [A print that has gone quiet](#a-print-that-has-gone-quiet),
 each as its "As built" paragraph says; and the printer's row of
 [When a user comes back](#when-a-user-comes-back) with [The user's last print](#the-users-last-print),
-as "As built, phase 5" there says. Item 9, the joined walk over the real front server and the real
-relay, is not built; what waits for it, and for the real printer, is in "What waits for the real
-front server, relay and printer" under [Phase 5, the real printer](#phase-5-the-real-printer).
+as "As built, phase 5" there says; and item 9, the joined walk over the real front server and the
+real relay with the daemon and the simulated printer, built against the simulated printer and
+unproven at the H2S; what waits for the real printer is in "What waits for the real printer" under
+[Phase 5, the real printer](#phase-5-the-real-printer).
 Everything else here is the design to build in later phases: every screen, state and message of the guide, in
 the builder's terms, with the names the guide leaves out (requests, fields, error codes,
 constants, stored records, tests), the figures, the tests each part needs, and an order in
@@ -2669,7 +2670,7 @@ printer delivery's nine stages stands under which word of the track
 | On its way, until printer delivery allows the print to start | **Cancel sending**, which sends `POST /api/printer/deliveries/<delivery>/cancel`. Cancelled (`200`, or `202` and then the stream's `cancelled`): a notification, "Sending cancelled. Nothing reached Shop H2S and nothing will print. Your sliced plate is still here.", which goes when the plate is sent again. From the moment the relay has allowed the start, Cancel sending is no longer offered; a cancel that arrives just after is answered `409` `delivery.start_being_sent` or `delivery.cancel_too_late`, whose sentence the card shows while it goes on following the plate | [decision 37](../docs/mockups/print-wizard/DECISIONS.md#send-step), M22 |
 | Printing | The figures. No pause or stop: that is done at the printer's screen | [decision 38](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
 | Waiting for a person | An amber message in printer delivery's sentences, of the kind "Filament ran out. Load new filament, then resume the print on the printer's screen." A stage, never an end | [decision 39](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
-| Failed | The card says so in printer delivery's sentences, of the kind "The print stopped at layer 51 of 134 (38%): the printer reported a filament tangle or a clogged nozzle. Clear the plate and check the filament path at the printer, then send the plate again from here. The sliced file is still here.", with folded Details: where the printer's screen shows the fault and what to check | [decision 40](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 32](../docs/mockups/print-wizard/DECISIONS.md#preview-step) |
+| Failed | The card says so in printer delivery's sentences, of the kind "The print stopped at layer 51 of 134 (38%): the printer reported a filament tangle or a clogged nozzle. Clear the plate and check the filament path at the printer, then send the plate again from here. The sliced file is still here.", with folded Details holding the final report's `failure_details` when it carries them (the printer's own error code, and that its screen shows the fault with its own help) | [decision 40](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 32](../docs/mockups/print-wizard/DECISIONS.md#preview-step) |
 | Finished | No card; the last-print note at the top of the step: "Your print finished at 11:25 am." | [decision 40](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7) |
 
 After a print that finished or failed, Send is enabled again for the same sliced plate, under the
@@ -2959,7 +2960,7 @@ screen reader hears one sentence ("Shop H2S is free").
 | State | The details say, under the printer's name |
 |---|---|
 | Free | "Nothing is printing.", and after a print that finished (`last_print`, `ended` `done`), "Last print finished 11:25 am (Alex Chen)", "(you)" for the user's own; the line goes when the user sends another plate or 12 hours after the print finished |
-| Sending | The plate's description, who sent it, percent sent, time left, expected finish and a bar |
+| Sending | The plate's description, who sent it, percent sent (`current.sent_percent`) and a bar; time left and expected finish once the printer reports `remaining_min` |
 | Printing or heating | Who sent it ("(you)" for the user), percent done, time left and expected finish. A print started at the printer: "Started at the printer, not from PenguinSlicer.", then the same figures |
 | Waiting for a person | Who sent it, percent done, and what to do at the printer, in amber |
 | Failed | Who sent it, and when it stopped and at which layer |
@@ -4215,19 +4216,22 @@ its tests and, where it draws something, its pictures beside the mockup's at eac
    keyboard-only walk goes on from Parts through Send to a print's end against the fake
    (`tests_browser/test_keyboard.py`).
 9. **The joined walk** in `together/`: the real wizard over the real front server and the real
-   relay, a daemon and the simulated printer on one machine, from pairing to a finished print. Not
-   built: a later batch builds it once the front server's half and the relay are joined.
+   relay, a daemon and the simulated printer on one machine, from pairing to a finished print.
+   Built (batch printer-join-2-wizard-browser), against the simulated printer only:
+   `together/tests/test_browser_printer.py` drives the wizard in Chromium from a page with no
+   printer paired (the icon says No printer), pairing in the printer details with the code the
+   daemon offers, parts added, laid out and sliced, Send, the print card and the icon following
+   the delivery job through every stage (the share sent on both while the file uploads) to the
+   last-print note; a send refused because another user's plate got there first, with the busy
+   card after it; Cancel sending in time and too late; a refresh, a restart of the front server
+   and the daemon switched off during a print (the print gone quiet, Stop following); and
+   unpairing. `together/tests_orca/test_real_orca_printer.py` makes the walk with the real Orca.
+   What the joining found is [the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md).
 
-**What waits for the real front server, relay and printer.** Everything of items 1 to 8 is built
-and tested against the two fake front servers, which answer as the contract and its example files
-say; none of it has met the real front server's printer requests or the real relay. Joining them is
-item 9. Until then these are known only from the contract: that the relay's reports reach the page in
-the order and the shapes the fakes give them, that `GET /api/printer` shows the user's own print
-(`current.sender.you`, `current.delivery`) as soon as the delivery job is accepted, that a
-`sliced_file_kept` arrives on every final report, and that a stream refused as unknown and
-`GET /api/printer/mine` agree. What the real printer reports while it heats, waits for a person and
-fails, and so the words under the card's track and the sentences of a failure, waits for the real
-printer: the example files' sentences are examples. The page "How to pair a printer"
+**What waits for the real printer.** Items 1 to 9 are built and joined against the simulated
+printer. What the real printer reports while it heats, waits for a person and fails, and so the
+words under the card's track, the sentences of a failure and the error codes its Details name,
+waits for the session at the H2S: the example files' sentences are examples. The page "How to pair a printer"
 ([docs/guides/how-to-pair-a-printer.md](../docs/guides/how-to-pair-a-printer.md)) is written from the
 guides as built and untried at a real printer; what the printer's required mode costs a group waits
 for the session at the H2S.

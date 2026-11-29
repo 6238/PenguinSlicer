@@ -3007,6 +3007,33 @@ curl -s -b /tmp/jar -H 'X-PenguinSlicer-Group: dev-group' http://127.0.0.1:8600/
 curl -s -b /tmp/jar -H 'X-PenguinSlicer-Group: dev-group' -H 'X-PenguinSlicer-Wizard: 1' -H 'Content-Type: application/json' -d '{"code": "9JCT-55VC"}' http://127.0.0.1:8600/api/printer/pairing
 ```
 
+**With a host, a port and folders of one's own** (run as written, with the real Orca, by batch
+printer-join-2-wizard-browser on Sun 2026-11-29): the front server takes `--host` and `--port`,
+and its own address in `PENGUIN_BASE_URL`; the slice service `--port`, which the front server is
+told in `PENGUIN_SLICE_URL`; the daemon's `pair` the front server's address in `--backend`; the
+simulated printer its two ports, which `pair` is told in `--printer-ports`. A second copy on a
+machine where one already runs needs folders of its own, since the defaults
+(`/var/tmp/penguin-slice`, `/var/tmp/penguin-front/state` and `/log`) are the first copy's. From
+the repository's root, with `HOST`, `PORT` and the others set first (for example `HOST=0.0.0.0
+PORT=6238 BASE=http://localhost:6238 SLICE_PORT=8640 MQTT=18883 FTPS=18990
+HERE=/var/tmp/penguin-copy`):
+
+```
+uv run --project slice python -m penguin_slice serve --work $HERE/slice --port $SLICE_PORT
+make -C wizard build
+PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) PENGUIN_SLICE_URL=http://127.0.0.1:$SLICE_PORT PENGUIN_BASE_URL=$BASE PENGUIN_STATE_DIR=$HERE/state PENGUIN_LOG_DIR=$HERE/log uv run --project front python -m penguin_front serve --host $HOST --port $PORT
+uv run --directory delivery python -m simulator --scenario whole_print --mqtt-port $MQTT --ftps-port $FTPS
+uv run --directory delivery python -m penguin_delivery_daemon pair --home $HERE/daemon --backend http://127.0.0.1:$PORT --dev --printer-ports $MQTT,$FTPS
+uv run --directory delivery python -m penguin_delivery_daemon run --home $HERE/daemon
+```
+
+The daemon reaches the front server on the machine itself, so its `--backend` is
+`http://127.0.0.1:$PORT` whatever `HOST` is; a browser opens `$BASE`. The simulated printer takes
+an upload as fast as it comes; `--upload-bytes-per-second 40000` makes the share sent visible on
+the icon and the print card. After Unpair this printer in the wizard, `pair` gives a new code only
+once the running daemon has heard it was unpaired (its line "has been unpaired in
+PenguinSlicer"); run before, it says the daemon is paired and changes nothing.
+
 **The joined suite's printer tests** (`together/tests/test_printer.py`, `joined/printer.py`):
 the four processes, each from its own command with a port the system chooses (the simulated
 printer `--mqtt-port 0 --ftps-port 0`, found by the line naming its ports; the daemon's
@@ -3039,6 +3066,24 @@ waits for its daemon, while a print runs and after it ended, and of the slice se
 print runs; a pairing code typed just before a restart and one typed just after; and the
 relay's key replaced, the previous key accepted and the daemon given a new token. What the
 joining found is in [the seam of the front server and the relay](../docs/orchestration/printer/seam-front-relay.md).
+The daemon offers its pairing code every 6 s in the suite (`run --pairing-offer-seconds`,
+`joined.printer.OFFER_S`; 30 s by default), but for the test of a code typed across a restart,
+which needs the thirty.
+
+**The printer in the browser** (`together/tests/test_browser_printer.py`,
+`joined/wizard_printer.py`): the real wizard in Chromium over the same five processes, the
+fixtures `wizard_front` and `wizard_daemon`. Covered: the walk from a page with no printer paired
+through pairing in the printer details, a plate sliced and sent from the Send step, the print
+card and the icon following the delivery job through every stage (the share sent on both, the
+simulated printer reading the upload at a pace, `--upload-bytes-per-second`, of a sliced file
+padded to 8 MiB) to the last-print note and the printer received the plate's bytes; a send
+refused because a second user's plate got there first, the refusal's sentence in place of Send
+and the busy card after it; Cancel sending in time, and too late (the page's stream held, as on
+a slow network, while the print starts); a refresh during a print, back to its print card; the
+front server restarted during a print, the stream back and the print on to its end; the daemon
+switched off during a print, gone quiet after the relay's 40 s, Stop following; and unpairing.
+With the real Orca, `tests_orca/test_real_orca_printer.py` in `make -C together test-orca`. What
+the joining found is in [the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md).
 
 ### Tests
 

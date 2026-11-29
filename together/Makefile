@@ -51,7 +51,8 @@ wizard-build:
 test: wizard-build
 	$(PYTEST) $(CURDIR)/tests
 
-# The walks with the real Orca, under the real-Orca lock: one over HTTP, one in the browser.
+# The walks with the real Orca, under the real-Orca lock: one over HTTP, one in the browser to a
+# download, one in the browser from pairing to a finished print on the simulated printer.
 # Not part of `test`; it installs the pinned Orca first.
 test-orca: wizard-build
 	$(MAKE) -C $(CURDIR)/../slice install-orca
