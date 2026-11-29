@@ -310,6 +310,12 @@ test first; all six minor ones were found true and fixed.
     its sentence that the address was not yet settled (minor 6; outside the batch, but on a page
     the walk links and cheap). To overrule: nothing.
 
+The suites after the third review's fixes: printer delivery's fast suite, 1861 passed, twice in
+random order on two workers, and once more after merging `origin/main`, which held nothing new.
+Hand mutations of the guard test: an empty `--backend` read as given (`is None`) fails the new
+self-test; counting the pair that names no folder among the homes fails the walk's one-home
+test.
+
 The suites after the second review's fixes: printer delivery's fast suite, 1765 passed, twice
 in random order on two workers; then `origin/main` merged at 4e2ad04, which holds the renaming
 change (pull request #79), and 1856 passed, twice in random order on two workers. The walk's
