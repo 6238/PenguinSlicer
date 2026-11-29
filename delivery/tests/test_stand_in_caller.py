@@ -231,6 +231,18 @@ def test_a_quiet_stream_sends_a_comment_line(shop, monkeypatch):
     response.close()
 
 
+def test_a_stream_the_page_closes_leaves_no_subscription_on_the_relay(shop):
+    shop.paired()
+    delivery = shop.send()
+    response = shop.client.get(f'/api/printer/deliveries/{delivery}/events',
+                               buffered=False)
+    events = _events(response)
+    next(events), next(events)
+    assert shop.caller.relay._subscriptions.get(delivery)       # following it now
+    response.close()                                             # the page goes away
+    assert not shop.caller.relay._subscriptions.get(delivery)
+
+
 def test_a_stream_ends_without_a_final_report_when_the_relay_stops(shop):
     shop.paired()
     delivery = shop.send()

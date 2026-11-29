@@ -258,7 +258,11 @@ class StandInCaller:
         def stream(subscription, reports):
             """The contract's events: `version`, the first report at once, each new one,
             a comment line when fifteen seconds pass with nothing, and the end after a
-            final report or when the relay says it has stopped (`None`)."""
+            final report or when the relay says it has stopped (`None`); a stream the page
+            closes closes its subscription. A stand-in for one machine, it leaves out two
+            things of the front server's stream: the limit of four streams for one user,
+            and the refusal of a report whose sequence does not rise (the relay's own
+            subscription gives only rising ones)."""
             try:
                 yield 'event: version\ndata: {"version": "stand-in"}\n\n'
                 report = subscription.first

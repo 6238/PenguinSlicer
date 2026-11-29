@@ -830,6 +830,43 @@ def test_a_report_dropped_while_its_request_is_in_flight_is_said_with_a_new_n(da
     assert daemon.telemetry.pending()[-1] == dropped
 
 
+def test_a_drop_of_the_very_n_the_relay_took_through_is_said_with_a_new_n(daemon):
+    """The boundary: the relay took through n 1, and n 1 is the report the memory dropped
+    while that request was in flight. The relay skips a later report numbered 1, so the
+    drop is said with a new `n`."""
+    daemon.telemetry.note('computer_slept', slept_s=0)
+
+    def in_flight(body):
+        for n in range(500):                      # the 501st report drops n 1
+            daemon.telemetry.note('computer_slept', slept_s=n + 1)
+        return 'accepted', 1
+
+    daemon.relay.telemetry_answers = [in_flight]
+    daemon.telemetry.send_due()
+    daemon.clock.advance(10)
+    daemon.telemetry.send_due()
+    [dropped] = daemon.reports('reports_dropped')
+    sent = [r for body, _ in daemon.relay.telemetry_bodies[1:] for r in body['reports']]
+    held = daemon.telemetry.pending()
+    [report] = [r for r in sent + held if r['event'] == 'reports_dropped']
+    assert report['n'] == 502 and dropped['count'] == 1
+
+
+def test_a_429_frees_the_numbers_it_sent_so_a_drop_begins_the_next_request(daemon):
+    """A 429 took nothing: the numbers of its request are free again, so a report the
+    memory then drops is said in its own `n`, at the head of the next request."""
+    for n in range(500):
+        daemon.telemetry.note('computer_slept', slept_s=n)
+    daemon.relay.telemetry_answers = [('rate_limited', 10.0)]
+    daemon.telemetry.send_due()
+    daemon.telemetry.note('computer_slept', slept_s=500)      # drops n 1
+    daemon.clock.advance(10)
+    daemon.relay.telemetry_answers = [('accepted', 0)]
+    daemon.telemetry.send_due()
+    body, _ = daemon.relay.telemetry_bodies[1]
+    assert (body['reports'][0]['n'], body['reports'][0]['event']) == (1, 'reports_dropped')
+
+
 def test_a_429_waits_its_retry_after_and_keeps_its_reports(daemon):
     daemon.telemetry.note('computer_slept', slept_s=40)
     daemon.relay.telemetry_answers = [('rate_limited', 41.0)]

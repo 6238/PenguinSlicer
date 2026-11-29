@@ -456,6 +456,25 @@ class TestPrinterLink(TempDirTestCase):
         link.upload(self.sliced_file(), 'sample_part-j8f3a2c1.gcode.3mf')
         self.assertIsNone(link.upload_tls_version)
 
+    def test_a_version_that_is_not_text_is_kept_as_none(self):
+        link = self.link()
+        printer = link.connect()
+        printer.ftp_client.ftps.data_tls_version = b'TLSv1.2'
+        link.upload(self.sliced_file(), 'sample_part-j8f3a2c1.gcode.3mf')
+        self.assertIsNone(link.upload_tls_version)
+
+    def test_an_ntransfercmd_of_the_objects_own_is_left_as_it_was(self):
+        """An FTPS object that already carries an `ntransfercmd` of its own (wrapped by
+        someone else) is neither wrapped again nor stripped of it after the upload."""
+        link = self.link()
+        printer = link.connect()
+        ftps = printer.ftp_client.ftps
+        own = ftps.ntransfercmd                        # bound, now an attribute of its own
+        ftps.ntransfercmd = own
+        link.upload(self.sliced_file(), 'sample_part-j8f3a2c1.gcode.3mf')
+        self.assertIs(vars(ftps).get('ntransfercmd'), own)
+        self.assertIsNone(link.upload_tls_version)
+
     def test_an_upload_refused_before_its_data_connection_names_no_tls_version(self):
         link = self.link()
         printer = link.connect()
