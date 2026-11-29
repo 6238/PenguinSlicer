@@ -373,6 +373,11 @@ The daemon keeps the held sync on a thread of its own and goes on watching the p
 When the printer's state changes while a sync is held, the daemon posts a further sync
 with the change, without waiting for the held one.
 
+Taking a delivery job comes before printing. A delivery job can wait for a free printer
+while someone else's print runs, and waits for proof that its print began after it is
+started; in both the printer reads as printing, and the daemon still syncs each second, so
+a cancel still reaches it within a second.
+
 **Built,** on both halves, and tested on fake clocks with the relay that the front server
 is to run; not yet held through Cloudflare and Railway, since the front server does not run
 that relay yet. Each sync says whether the daemon wants it held, and only an idle
@@ -380,7 +385,9 @@ daemon's is: a daemon as built, which never asks, is answered at once and keeps 
 5-second rhythm. Each answer says whether the relay holds idle syncs, and the daemon
 follows the rhythms above only with a relay that says so; with the older relay, kept for
 trying printer delivery on one machine, it keeps the rhythm as built
-([The rhythms as built](#the-rhythms-as-built)). A held sync is answered at once when a
+([The rhythms as built](#the-rhythms-as-built)). It reads this from every answer, so a
+daemon whose relay is replaced by the older one goes back to the rhythm as built at its
+next sync. A held sync is answered at once when a
 print is sent to that printer, when its group unpairs it, and when the relay is asked to
 stop. The daemon gives a held sync 75 seconds to be answered, the relay's 55 and twenty
 more, before it counts it as failed.

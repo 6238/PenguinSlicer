@@ -639,6 +639,9 @@ class RunLoop:
             return (state_changed or self._due(self.last_sync_at, SYNC_INTERVAL)
                     or self._progress_due())
         if self.running_job_id is not None:
+            # Taking a delivery job outranks printing: while the job waits for a free
+            # printer, or for evidence after its start, the printer reads `running`, and a
+            # cancel must still reach the daemon within a second.
             return state_changed or self._due(self.last_sync_at, SYNC_TAKING_SECONDS)
         if state in _GOING:
             return state_changed or self._due(self.last_sync_at, SYNC_PRINTING_SECONDS)
@@ -704,8 +707,15 @@ class RunLoop:
             self._on_unpaired()
             return
         except TokenRejected:
-            self._forget_token()
-            code = self._make_new_code()
+            # Decided under the lock: the loop's sync and the held sync, both sent with the
+            # old token, can both be refused, and only the first makes a new code. The code
+            # is made before the token is blanked, so the loop never finds no token and no
+            # code in between.
+            with self._lock:
+                if not self.relay.token:
+                    return
+                code = self._make_new_code()
+                self._forget_token()
             self.log("the relay no longer accepts this daemon's token (its secret key was "
                      "replaced while the daemon was off). Unpair the printer in "
                      "PenguinSlicer, then type the new pairing code there:")

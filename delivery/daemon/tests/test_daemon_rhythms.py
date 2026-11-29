@@ -19,7 +19,7 @@ import pytest
 from penguin_delivery_daemon import printer as printer_module
 from penguin_delivery_daemon import run_loop as rl
 from penguin_delivery_daemon.config import DaemonConfig
-from penguin_delivery_daemon.relay_client import RelayClient, RelayError
+from penguin_delivery_daemon.relay_client import RelayClient, RelayError, TokenRejected
 from penguin_delivery_daemon.run_loop import InlineExecutor, RunLoop
 
 from daemon_fakes import FakeClock, FakePrinter, FakeRelay, StepExecutor, running
@@ -35,11 +35,14 @@ class HoldingRelay(FakeRelay):
         self.holds = []                 # one per sync: whether it asked to be held
         self.answers = []
         self.cancel_job = None
+        self.says_holds = True          # False: answers like the older relay, with no `holds`
 
     def sync_answer(self, snapshot, job_progress=None, *, hold=False):
         self.holds.append(hold)
         job = self.sync(snapshot, job_progress)
-        answer = {'job': job, 'holds': True, 'stopping': False}
+        answer = {'job': job, 'stopping': False}
+        if self.says_holds:
+            answer['holds'] = True
         if self.answers:
             answer.update(self.answers.pop(0))
         if self.cancel_job is not None and answer['job'] is None:
@@ -154,6 +157,27 @@ def test_a_change_that_is_not_a_print_during_a_held_sync_is_posted_at_once(
     assert relay.holds == [False, False]
 
 
+def test_a_token_rejected_on_both_threads_makes_one_new_code(tmp_path, relay, runner):
+    """The loop's own sync and the held sync, both posted with the old token, are both
+    refused: only the first makes a new pairing code, and the code it showed stays."""
+    printer = FakePrinter()
+    loop, clock = make_loop(tmp_path, relay, printer, runner=runner)
+    codes = iter(['NEWC0DE1', 'NEWC0DE2'])
+    loop.new_code = lambda: next(codes)
+    loop.save_token = lambda token, path: None    # no config file in this test
+    loop.tick()
+    loop.tick()
+    assert len(runner.pending) == 1               # the held sync, sent with the old token
+    relay.sync_error = TokenRejected('repair')
+    printer.set(dict(printer.snapshot(), state=printer_module.UNREACHABLE))
+    clock.advance(1)
+    loop.tick()                                   # the loop's own sync is refused
+    assert loop.config.pairing_code == 'NEWC0DE1' and not relay.token
+    relay.sync_error = TokenRejected('repair')
+    runner.answer()                               # and then the held one
+    assert loop.config.pairing_code == 'NEWC0DE1'
+
+
 def test_without_a_runner_an_idle_daemon_syncs_every_five_seconds(tmp_path, relay):
     loop, clock = make_loop(tmp_path, relay)
     loop.tick()
@@ -170,6 +194,24 @@ def test_a_relay_that_does_not_say_it_holds_gets_the_rhythm_as_built(tmp_path, r
     ticks(loop, clock, 20)
     assert runner.pending == []
     assert len(relay.syncs) == 5                  # every 5 s, printing or not
+
+
+def test_a_relay_that_stops_saying_it_holds_gets_the_rhythm_as_built_again(tmp_path, relay,
+                                                                          runner):
+    """A relay that held is replaced by one that does not (a deploy rolled back): from its
+    first answer without `holds`, the daemon syncs every 5 s and never asks to be held."""
+    loop, clock = make_loop(tmp_path, relay, runner=runner)
+    loop.tick()                                   # the relay says it holds
+    loop.tick()
+    assert len(runner.pending) == 1               # so the next sync is held
+    relay.says_holds = False                      # the older relay answers it
+    runner.answer()
+    assert relay.holds == [False, True]
+    before = len(relay.syncs)
+    ticks(loop, clock, 20)
+    assert runner.pending == []                   # no held sync any more
+    assert relay.holds[2:] == [False] * 4         # every 5 s, none asking to be held
+    assert len(relay.syncs) - before == 4
 
 
 # -- taking a delivery job and printing ---------------------------------------------------
@@ -193,6 +235,26 @@ def test_a_cancel_reaches_a_job_being_taken_within_a_second(tmp_path, relay, run
     relay.sync_job = dict(JOB)
     loop.tick()
     relay.cancel_job = JOB                        # the user cancels: every answer says so
+    ticks(loop, clock, 1)
+    assert JOB['id'] in loop.cancel_requested
+
+
+def test_taking_a_delivery_job_outranks_printing_while_another_print_runs(tmp_path, relay,
+                                                                          runner):
+    """A delivery job waiting for a free printer while someone else's print runs (or held
+    after its start, waiting for evidence) sees a printer that reads `running`: the
+    daemon still syncs each second, not every ten, so a cancel reaches it within one."""
+    jobs = StepExecutor()                         # the job thread waits for a free printer
+    loop, clock = make_loop(tmp_path, relay, FakePrinter(running('Other.gcode.3mf')),
+                            runner=runner, executor=jobs)
+    relay.sync_job = dict(JOB)
+    loop.tick()
+    assert loop.running_job_id == JOB['id']
+    before = len(relay.syncs)
+    ticks(loop, clock, 10)
+    assert len(relay.syncs) - before == 10        # each second, though the printer prints
+    assert runner.pending == []
+    relay.cancel_job = JOB                        # the user cancels
     ticks(loop, clock, 1)
     assert JOB['id'] in loop.cancel_requested
 
@@ -261,6 +323,18 @@ def test_the_end_of_the_random_wait_posts_a_sync_at_once_whatever_the_rhythm(
     assert len(relay.syncs) == 1
     ticks(loop, clock, 1)
     assert len(relay.syncs) == 2
+
+
+@pytest.mark.parametrize('value, quiet', [(7.5, 10), (-3.0, 0)])
+def test_the_random_wait_is_kept_within_ten_seconds_whatever_the_source_gives(
+        tmp_path, relay, runner, value, quiet):
+    """The random source is injected: a value outside [0, 1) is clamped, so the wait is
+    never longer than 10 s and never negative."""
+    loop, clock = make_loop(tmp_path, relay, FakePrinter(running('a.gcode.3mf')),
+                            runner=runner, rand=lambda: value)
+    relay.answers.append({'stopping': True})
+    loop.tick()
+    assert loop.quiet_until == clock() + quiet
 
 
 def test_many_daemons_whose_held_syncs_close_together_do_not_all_sync_at_once(tmp_path):

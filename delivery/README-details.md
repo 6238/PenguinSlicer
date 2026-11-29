@@ -2232,7 +2232,11 @@ daemon send, is item 15's and not built.
 (`TokenRejected`): the daemon blanks its token, makes a new code at once, writes it to
 the pairing code's file and shows it, saying that the relay no longer accepts its token
 and to unpair the printer in PenguinSlicer and type the new code there. The relay's record
-still names the daemon, so the group must unpair before the new code can be typed.
+still names the daemon, so the group must unpair before the new code can be typed. The
+loop's sync and a held sync sent with the same token can both be refused: the first
+refusal, under the run loop's lock, makes the code before it blanks the token, and a
+refusal that finds the token already blank does nothing, so one new code is made
+(`test_a_token_rejected_on_both_threads_makes_one_new_code`).
 
 *Error report:* the refusals of the table above and `delivery.unpair_while_printing`, each
 produced on purpose by a test. The unpaired daemon's answer is not an error report to a
@@ -2380,7 +2384,12 @@ loop's next tick (one second, `TICK_SECONDS`) once it is answered. While a held 
 out the loop goes on watching the printer, and a change of the snapshot's `state` posts a
 further sync at once, unheld, without waiting for the held one. While the daemon takes a
 delivery job it syncs each second, progress or not, so that a cancel reaches it within a
-second; while the printer prints or holds a paused print, every 10 s. A held sync waits up
+second; while the printer prints or holds a paused print, every 10 s. Taking a delivery job
+outranks printing: while the job waits for a free printer during someone else's print, or
+waits for evidence after its start, the printer reads `running` and the daemon still syncs
+each second (`RunLoop._sync_due` asks about the job before the printer's state). The
+rhythm follows the last answer: once an answer comes without `holds` (a relay rolled back
+to the older one), the daemon is back on the rhythm as built from its next sync. A held sync waits up
 to 75 s for its answer (`RelayClient.HELD_SYNC_TIMEOUT`, the relay's 55 s and 20 s more);
 every other request keeps the client's 20 s. A held sync that fails is a failure like any
 sync's: the wait that doubles from 5 s, shortened by up to a quarter. A job a held sync's
@@ -2429,7 +2438,8 @@ screen during a held sync, posted by an unheld sync, still reads `printing` when
 sync ends at 55 s; a new held sync of a daemon ends its earlier one at once, `held_s` 0;
 a send to another group's printer
 leaves it held its whole 55 s; a job already waiting is handed out with no hold; no sync is
-held while the printer prints or is paused, while the daemon holds a delivery job, or
+held while the printer prints or is paused, while the daemon holds a delivery job, while
+the sync carries `job_progress` though no delivery job of the daemon is live, or
 without `"hold": true` (and `hold` is never kept in the status); `stop()` answers the held
 syncs of two daemons at once with `stopping` and holds none after; an unpairing answers a held sync and
 the next sync is `403`; the wait is the setting; a held sync whose collection the store
@@ -2441,8 +2451,9 @@ stand-in the test answers): one held sync at a time, none posted while it is out
 the next at once when it is answered; a held answer's job started; a change of state
 during a held sync posts a further unheld sync, whether to a print or from idle to
 `unreachable`, `error` or `finished`, and only once; without a runner, and with a relay that
-does not say it holds, a sync every 5 s; while taking a delivery job a sync each second, and
-a cancel within one; while printing, or paused, every 10 s and not at 9; after `stopping`,
+does not say it holds, a sync every 5 s; a relay that said it holds and then answers without
+`holds`, a sync every 5 s again with no `hold`; while taking a delivery job a sync each
+second, and a cancel within one, also while someone else's print runs; while printing, or paused, every 10 s and not at 9; after `stopping`,
 no sync for `rand()` of 10 s, a change of state included, and a sync at once when the wait
 ends, a printing daemon's included, not 10 s after the last; twenty daemons whose held syncs
 close together, with a fixed random source, sync again spread over at least 5 s at 15 or
@@ -2642,7 +2653,10 @@ heard sync goes offline (no sync within 2 minutes), the relay's round (`tick`,
 `_note_silences`) writes the time of the daemon's last sync to the group's paired-printer
 record as `silent_since`, one write at that moment and not one a minute, with a
 `daemon_offline` line (`group`, `daemon`, `silent_since`); a record that already holds that
-time is left alone, however long the daemon stays off. `GET /api/printer` answers
+time is left alone, however long the daemon stays off. The line is written only by the
+process whose write stored the time: during a deploy, a process that finds the time
+already written by the other one, on its conditional write's retry, writes neither the
+record nor the line. `GET /api/printer` answers
 `silent_for_s`, the seconds since that sync as the front server reckons it at the answer,
 so the wizard can say how long a printer has been silent even after a restart of the front
 server, whose memory alone would lose it. A daemon that goes silent just before a restart of
@@ -2671,7 +2685,8 @@ with `silent_at_least` true and nothing written; a store that fails the write le
 printer `offline` and the failure in the log, and the next round writes it; the daemon's
 next sync puts the printer back online and clears the recorded time, once; a clearing
 write that fails in a fake store is tried again at the next sync; a second outage writes its
-own time; the relay's own thread (`start()`) writes it with no call made.
+own time; a time another process wrote first is left alone, with no `daemon_offline` line;
+the relay's own thread (`start()`) writes it with no call made.
 
 ## The interface the relay offers its caller
 

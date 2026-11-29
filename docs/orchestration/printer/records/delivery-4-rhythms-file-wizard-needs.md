@@ -185,6 +185,73 @@ the second's).
     job id and differs from the last progress sent either way. The condition says that
     only an unheld sync reports progress, which is the rule a reader looks for there. To
     overrule: delete it; nothing changes.
+24. **From the third review: the rhythm follows the last answer of the relay, not the
+    first.** The details file said the daemon follows the table "only while the last answer
+    said `holds`", and the code did (`relay_holds` set from every answer), but no test held
+    it: making the flag sticky survived. A daemon whose relay is replaced by the older one
+    (a deploy rolled back) would then send `hold: true` to a relay that answers at once,
+    and re-post at every tick, about once a second. A test now has the relay answer
+    `holds: true` and then without it: the daemon is back on a sync every 5 s with no
+    `hold`, and the sticky mutant fails it. The code is unchanged. To overrule: nothing to
+    overrule; the documents already say so, and the guide now says it in plain words.
+25. **From the third review: taking a delivery job outranks printing.** The table has a
+    row "taking a delivery job: each second" and a row "printing, whoever started the
+    print: every 10 s", and the documents did not say which applies when both hold. They
+    both hold while a delivery job waits for a free printer during someone else's print
+    (step 3 of `handle_job`) and while it is held after its start waiting for evidence
+    (step 7): `running_job_id` is set and the snapshot reads `running`. The code asked
+    about the job first; I kept that and wrote it down (README-details.md, "The daemon's
+    side"; the guide's "The rhythms in phase 5"). Reason: the job's row promises that a
+    cancel reaches the daemon within a second, and the user who sent the job is waiting in
+    the Send step; at 10 s a cancel would wait up to ten. The cost is six syncs a minute
+    more for the length of that wait, for one daemon. A test now holds a job while
+    someone else's print runs and expects a sync each second and a cancel within one; the
+    reviewer's mutant (the printing branch first) fails it. To overrule: move the
+    `state in _GOING` branch of `RunLoop._sync_due` above the job's, and accept cancels up
+    to 10 s late while a job waits.
+26. **From the third review (minor 1): a sync carrying `job_progress` is never held, and a
+    test now says so.** Removing `progress is not None` from `Relay.may_hold` survived
+    because the daemon as built never asks to be held while it holds a job. The new relay
+    test posts a held sync with the progress of a job the relay does not know as live;
+    under the mutant it is held and the test fails. The code is unchanged.
+27. **From the third review (minor 2): the `daemon_offline` line is written only by the
+    process whose write stored the time.** The reviewer's mutant (the condition replaced
+    by `True`) pointed at a real gap beyond it: during a deploy two front server processes
+    may both have heard the daemon, and the one whose conditional write fails, on its
+    retry, found the time already written by the other and still wrote a `daemon_offline`
+    line, since the record it got back was not the one it started from. The documents say
+    one line with the one write. `_note_silences` now notes the change made on the last
+    attempt and writes the line only when the record returned is that change; a test
+    writes the time behind the relay's back and expects no write and no line (it failed on
+    the old condition). To overrule: go back to `written is not paired`, and accept two
+    lines for one outage during a deploy.
+28. **From the third review (minor 3): the clamp of the random wait has a test.** The
+    random source is injected, so a source giving 7.5 or -3 is possible in principle; a
+    parametrized test expects waits of 10 s and 0 s. The code is unchanged.
+29. **From the third review (minor 4), declined: the early return of
+    `Relay.clear_silence` stays.** Equivalent, as the reviewer says: `change()` checks the
+    same thing and `_update_paired` then writes nothing. It stays as the cheap answer, under
+    the lock and with no deep copy of the record, at every sync of a daemon that was never
+    silent, which is nearly every sync. To overrule: delete it; nothing changes.
+30. **From the third review (minor 5): a token refused on both threads makes one new
+    code.** The loop's sync and a held sync, both sent with the old token, can both be
+    answered `repair`; each ran `_forget_token` and `_make_new_code`, so the second made a
+    second code and the first one shown was dead. This needs no unlucky interleaving: the
+    held sync is simply answered after the loop's sync. The answer to `TokenRejected` now
+    runs under the run loop's lock, does nothing when the token is already blank, and makes
+    the code before blanking the token, so the loop never sees no token and no code
+    between the two. A test refuses both in that order and expects one code (it failed
+    with `NEWC0DE2`). To overrule: nothing in the documents asks for two codes.
+31. **From the third review (minor 6), declined: two daemon processes sharing one token
+    are left as they are.** Each one's held sync ends the other's (decision 16), so each
+    syncs about once a second, about 120 a minute together, at the per-daemon limit;
+    beyond it the relay answers `429` and both back off. The documents are silent. It
+    needs a misconfiguration (one config file copied to a second computer, or `run`
+    started twice), the relay's thread count stays at one per daemon, and nothing a user
+    sees breaks but the printer's status being posted twice. Detecting it would need the
+    daemon to carry an identity of its process, a change to the contract's sync. To
+    overrule: add such an identity to the sync in the contract and have the relay refuse
+    the second process.
 
 ## For the other builders
 

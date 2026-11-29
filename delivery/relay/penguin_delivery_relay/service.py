@@ -448,10 +448,16 @@ class Relay:
             if paired.get('silent_since') == stamp:
                 continue
 
-            def change(record, daemon=daemon, stamp=stamp):
+            # The change made on the last attempt: None when the record needed none (re-paired
+            # with another daemon, or the time already written by another process).
+            made = []
+
+            def change(record, daemon=daemon, stamp=stamp, made=made):
+                made.clear()
                 if record.get('daemon') != daemon or record.get('silent_since') == stamp:
                     return None
                 record['silent_since'] = stamp
+                made.append(record)
                 return record
 
             try:
@@ -462,7 +468,7 @@ class Relay:
                 self.log('record_write_failed', group=group_id, daemon=daemon,
                          what='silent_since', error=str(error))
                 continue
-            if written.get('silent_since') == stamp and written is not paired:
+            if made and written is made[0]:       # this process wrote the time
                 self.log('daemon_offline', group=group_id, daemon=daemon,
                          silent_since=stamp)
 

@@ -180,6 +180,16 @@ def test_no_sync_is_held_while_the_daemon_holds_a_delivery_job(bench):
     assert bench.clock.calls == 0
 
 
+def test_no_sync_is_held_that_carries_a_delivery_jobs_progress(bench):
+    """A sync carrying `job_progress` is answered at once though the relay knows of no
+    live delivery job of that daemon (a job the daemon still reports after it ended)."""
+    bench.paired()
+    answer = held_sync(bench, job_progress={'id': 'j99999999', 'stage': 'downloading'})
+    assert answer.status_code == 200
+    assert bench.clock.calls == 0
+    assert 'held_s' not in sync_lines(bench)[-1]
+
+
 def test_a_sync_that_does_not_ask_to_be_held_is_answered_at_once(bench):
     bench.paired()
     answer = bench.sync()
@@ -458,6 +468,24 @@ def test_a_daemon_paired_again_and_awaiting_its_token_is_never_written_offline(b
     bench.clock.advance(125)                      # past two minutes, within the 15 for the token
     bench.relay.tick()
     assert bench.paired_record()['silent_since'] is None
+    assert bench.log.events('daemon_offline') == []
+
+
+def test_a_time_another_process_wrote_first_is_left_alone_and_not_written_in_the_log(bench):
+    """During a deploy two front server processes may both have heard the daemon. When the
+    other one writes the time first, this one finds it on its conditional write's retry,
+    writes nothing and writes no `daemon_offline` line: one line per outage."""
+    bench.paired()
+    last_sync = bench.clock.now()
+    name = f'printer/paired/{GROUP}.json'
+    record = bench.paired_record()
+    record['silent_since'] = rec.stamp(last_sync)
+    bench.store.put(name, rec.encode(record))     # the other process, behind this one's back
+    writes = paired_writes(bench)
+    bench.clock.advance(125)
+    bench.relay.tick()
+    assert paired_writes(bench) == writes
+    assert bench.paired_record()['silent_since'] == rec.stamp(last_sync)
     assert bench.log.events('daemon_offline') == []
 
 
