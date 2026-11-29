@@ -189,7 +189,10 @@ Pairing needs someone at the daemon's computer and a signed-in user; they may be
 person or two people on the telephone.
 
 1. **The daemon makes the code.** Someone runs the daemon's pair command on the daemon's
-   computer. The daemon finds the printer, asks for its access code, and makes two
+   computer, giving it PenguinSlicer's address, the one the group opens PenguinSlicer at.
+   The daemon has no address of its own: run without one the first time, the command says
+   in plain words that it needs it, with an example, and changes nothing; run again later,
+   it uses the address it was paired with. The daemon finds the printer, asks for its access code, and makes two
    things: a **pairing code**, eight letters and digits shown as two groups of four
    (forty random bits, with the letters that are easily misread left out), and a **daemon
    id**, a random id it keeps for good. It also reads **the printer's name**: the name
@@ -250,10 +253,14 @@ to be run again; once that is run and the new code typed, the same daemon is pai
 again under its same daemon id. It sends nothing more until then but its reports about
 itself, which are kept marked as unproven ([Daemon telemetry](#daemon-telemetry)).
 
-**Pair run again on a paired daemon** says that it is already paired, names the relay
-and the printer, asks nothing and changes nothing. To pair it again on purpose, someone
-unpairs it in PenguinSlicer and runs the pair command with its option to start afresh,
-which keeps the daemon id and shows a new code.
+**Pair run again on a paired daemon** says that it is already paired, names
+PenguinSlicer's address and the printer, asks nothing and changes nothing. To pair it
+again on purpose, someone unpairs it in PenguinSlicer and runs the pair command with its
+option to start afresh, which keeps the daemon id, keeps its former token as the proof
+that the id is its own (see [Security](#security)), and shows a new code. If nobody
+unpaired it first and the new code is typed into another group, the first group's
+pairing ends then; typed into the same group, the user is told the group already has a
+printer.
 
 **Pairing again** after unpairing is pairing: the pair command is run on the daemon's
 computer and a user types the new code. Three cases of pairing again are undecided: a
@@ -306,7 +313,7 @@ it:
 
 | What | Why it is there | How long |
 |---|---|---|
-| A settings file: the relay's address, the daemon id, the daemon's token, and the printer's address, serial number, access code, name and model. Never a pairing code | Everything needed to reconnect after any time off | Until paired again |
+| A settings file: PenguinSlicer's address, the daemon id, the daemon's token, and the printer's address, serial number, access code, name and model; after starting afresh, the former token too, until the new one arrives. Never a pairing code | Everything needed to reconnect after any time off | Until paired again |
 | The pairing code being offered | So that the run command offers the code the pair command showed, and shows a new one when it runs out | From the pair command until the daemon collects its token; each code lasts fifteen minutes |
 | The start note: which print the daemon was about to start, or has started, and has not yet seen settle | So that a restart can never lead to a second start | The minutes between a start command and the printer showing what became of it |
 | The sliced file being delivered | It is fetched from the relay, then uploaded to the printer | The length of one delivery; anything left by a daemon that stopped is removed when it next starts |
@@ -887,7 +894,10 @@ and the new one may both answer for a moment; each writes a record only over the
 it last read, so only one of them can give the start gate's yes, and neither gives it
 once a cancel asked through the other one has been written.
 
-After a restart the relay reads a group's records the first time it needs them. A
+After a restart the relay reads a group's records the first time it needs them, and its
+own first round, within seconds of the start, reads every group's, so that a record past
+its day and a pairing whose daemon never collected its token are removed even in a group
+nobody opens again; a round that cannot read the store tries again at the next. A
 delivery job that had not ended goes on: one still waiting is handed to the daemon at its
 next sync, one printing is followed again from the daemon's next report, and its progress
 reports go on counting from the last one written. A record written by a newer version, or
@@ -1103,9 +1113,28 @@ The stand-in caller on one machine has one sliced file of one user, so it has no
 refuse.
 
 **The daemon's token.** It is what makes a program the daemon of a group. It names the
-daemon id and the group and is signed with the relay's secret key; the relay accepts it
-when the signature verifies and the group's paired-printer record names that daemon. It
-has no end date and is revoked by unpairing.
+daemon id, the group and the pairing it was issued for (the moment the code was typed),
+and is signed with the relay's secret key; the relay accepts it when the signature
+verifies and the group's paired-printer record names that daemon and that pairing. It has
+no end date and is revoked by unpairing: pairing the same daemon into the same group again
+gives it a new token, and the old one never works again. A token issued before tokens
+named their pairing is accepted for the pairing the record holds and replaced at the
+daemon's next sync.
+
+**A daemon belongs to one group at a time.** Everything the relay holds for a printer (the
+print it is about to hand out, the printer's status, the daemon's waiting request, its
+last sync, its limits) is kept for the group and the daemon together, so that nothing of
+one group's printer is ever reached from another group. A daemon id is chosen by the
+daemon and is not a secret: it is in the log, and the status command shows it. So an
+offer of a pairing code under the id of a daemon that a group has paired counts only when
+it comes from that daemon itself, proven by its token of that pairing; a stranger who
+offers a code of her own under that id and types it into her own group pairs nothing.
+When a paired daemon is paired into a second group (its pair command run again with its
+option to start afresh, and the new code typed in the other group), the first group's
+pairing ends at that moment and its users see no printer paired, unless a print of the
+first group has not ended: then the code is refused as a wrong one would be, and the
+print goes on. Starting afresh keeps the daemon's former token beside its settings for
+this proof, until the new token arrives.
 
 **The relay's secret key** signs every daemon's token. It is one of the front server's
 secrets, an environment setting that is in no file, bucket or log line. Whoever holds it
@@ -1120,7 +1149,9 @@ it could plant a delivery job's record, which is why only the front server's cre
 and the owner can.
 
 **What the relay treats as hostile.** Everything a daemon sends: the relay keeps only the
-fields it uses, cut to fixed lengths, and accepts numbers only when plain and finite. An
+fields it uses, cut to fixed lengths, with every control, format and direction character
+taken out of the texts a user reads (a line break or a right-to-left mark could rearrange
+the sentence around them), and accepts numbers only when plain and finite. An
 error code it does not know, from a newer daemon, is reported as a general failure with
 the code kept for the log. Everything the printer sends reaches the user only through the
 daemon's table of known values.
@@ -1184,6 +1215,12 @@ Other risks accepted:
   code.
 - **A copy of the daemon's settings file is the daemon**, as far as the relay can tell.
   The start gate still lets only one of the two start a given file.
+- **A daemon id known before its daemon is paired can be taken first.** A signed-in user
+  who knows the id of a daemon that no group has paired (a former user of its group, after
+  an unpairing) can offer a code of her own under it, type it into her own group, and so
+  keep the real daemon from pairing until her group unpairs. She gains nothing of the
+  other group's: no print, no sliced file. The remedy is the daemon's to make a new id,
+  which it does not do by itself today.
 - **The stand-in caller signs everyone in.** The stand-in caller used to try the chain
   on one machine listens only on that machine, over plain HTTP, and treats every request
   as signed in. It must never be given a network address: anyone who reached it could
@@ -1209,7 +1246,11 @@ stop-followings and unpairings, and 10 wrong pairing codes; for each daemon, 120
 60 other requests a minute; for the offers of a pairing code, 10 a minute from one address
 and 60 for the whole relay. An offer is counted for its address first, and only one its
 address allows counts toward the sixty, so a stranger offering without pause from one
-address is stopped after ten and takes nothing from anyone else. A user over a limit reads
+address is stopped after ten and takes nothing from anyone else. Six addresses offering
+without pause, or thirty unpaired daemons offering at their own pace, do use up the sixty:
+pairing then waits for the minute to pass, for everybody; that is accepted for now. A
+wrong code is counted before the answer, so that typings sent together cannot pass the
+user's ten. Of two daemons offering the same code, neither is paired. A user over a limit reads
 what was limited and how long to wait ("Too many wrong codes. Wait a minute, then try
 again."); a daemon is told how long to wait. Each limit is tested to be reached for one
 user or daemon while another of the same group keeps its own, and to lift when its minute
@@ -1221,10 +1262,14 @@ The owner runs this service alone and cannot look at a user's screen or at the d
 computer, so a failed print must be diagnosable from the server.
 
 **Built.** The relay writes one line for every request from a page or a daemon, for every
-refusal with its reason, and for every change of a delivery job's state or stage. The
+refusal with its reason, for every change of a delivery job's state or stage, and for a
+print going quiet (the moment the page starts saying it has had no news from the printer)
+and for its word coming back, so that the change is readable from the log alone, even
+when the daemon's computer went to sleep and said nothing. The
 daemon writes its own log on its own
-computer, in plain words: what it is doing, what it is waiting for, and nothing that
-looks like an error unless something failed. The printer library's own alarming lines are
+computer, in plain words and in PenguinSlicer's name: what it is doing, what it is
+waiting for, once when the printer stops answering and once when it answers again, and
+nothing that looks like an error unless something failed. The printer library's own alarming lines are
 taken over and turned into one calm line each.
 
 The relay does not keep a log of its own. It hands its lines to the
@@ -1245,7 +1290,9 @@ writes as one line each, with the time. Every error a user is shown is written w
 code, the user key and the user's name, the group and the delivery job; every unexpected fault
 inside the relay with where in the code it happened; every daemon's request with the
 daemon, its group and the daemon's version; every line about a send with the user and the
-group. No line holds a pairing code, a token, the address a daemon fetches a file from, a
+group. No line holds a pairing code, a token, the address a daemon fetches a file from
+(not even the line of a request refused for its size or failed inside, which names the
+route with that address cut out), a
 secret key or a printer's access code: every test of the suite fails if a line the relay
 writes during it holds any of those that passed through the test. The daemon's lines on
 its own screen are held to the same rule but for the pairing code, which the screen shows
@@ -1705,6 +1752,26 @@ anyone meaning to.
    wizard say until then that the daemon has not finished pairing, in the wizard's own
    words for the daemon ("the PenguinSlicer program on the computer beside the
    printer").
+
+#### A daemon paired into a second group
+
+To be decided: what becomes of a group's pairing when its daemon is paired into another
+group. Someone runs the pair command with its option to start afresh on a daemon one group
+has paired, without unpairing it first, and a user of another group types the new code.
+It matters because it can take a working printer away from its group. A daemon belongs
+to one group at a time ([Security](#security)), so one of the two pairings must go.
+
+- **The first pairing ends at that moment.** Its record is removed and its users see "No
+  printer"; the daemon then works for the second group. The cost: a group can lose its
+  printer to whoever stands at the daemon's computer, who could as well unplug it.
+- **The typing is refused until the first group unpairs.** The cost: a group handing its
+  printer to another group needs a user of the first group, and the user typing is told
+  only that no computer is showing that code, since the relay may not say which group
+  has the printer.
+
+Either way a print of the first group that has not ended keeps the daemon where it is.
+Recommendation, and what is built: the first pairing ends, except while a print of the
+first group has not ended, when the code is refused as a wrong one would be.
 
 #### Printed files left on the printer
 
