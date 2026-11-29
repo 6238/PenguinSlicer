@@ -55,6 +55,80 @@ cases in `tests_browser/test_print_card.py`, six in `tests_browser/test_send_pri
    **declined**: it shows the whole name, cuts nothing, and the heading is the mockup's words; see
    decision 6.
 
+## The second review's findings, each with what became of it
+
+A reviewer who did not write the batch looked at pull request #78 (four blocking findings, five
+minor). Each was checked against the code before anything changed; each test below was seen to
+fail on the code as it was before its fix.
+
+1. **[blocking] The test for the expected finish passes when the expected finish is wrong.**
+   Checked: true (the clock moved 15 s inside one minute). **Fixed**: the Node test now moves the
+   clock 40 s, takes the figures at 8:00:40 pm, restarts at 8:01:10 pm and asserts "8:33 pm",
+   never 8:34 pm; the browser test (`test_a_restart_of_the_front_server_keeps_the_cards_last_figures…`)
+   moves the page's clock 30 s and 40 s across a minute before the restart, so its comparison of
+   the cells can fail. Each move is shorter than the stream's 45 s of silence, so the stream stays
+   open. The mutation `asOf = lastNews` now fails both.
+2. **[blocking] Nothing tests that a send just accepted on this page is never "your other
+   plate".** Checked: true, and worse than the finding says: `!sent` in `sending.js` held only
+   until the status's refresh after the `202` answered, so a `202` the page could not follow at
+   once, with `GET /api/printer/mine` slow to answer, already read "Shop H2S is busy: printing
+   your other plate." about the plate just sent. **Fixed**: `printing.js` holds the rule
+   (`awaiting`, set from such a `202` until `GET /api/printer/mine` answers); the `!sent` guard in
+   `sending.js` is gone, so one place holds the rule. Test: a `202` with no delivery job, `GET
+   /api/printer/mine` held, the status naming the delivery job: the view stays `mine`.
+3. **[blocking] Two more rules of the new code have no test.** Checked: true. **Fixed**: (a) a
+   test whose figures come from a report gone quiet for 5 minutes: after a restart the expected
+   finish is 8:28 pm, from the last news, never 8:33 pm; (b) a test of an upload, a fetch made
+   again, then a wait: no figure, an empty bar, printer delivery's words alone. The mutations `at:
+   now` and the removal of the `downloading` line each fail one test.
+4. **[blocking] The browser suite fails without an added heavy process.** Checked: true, and the
+   cause is found and fixed; the first record's account (only beside a heavy process, the
+   container's throttling) was wrong. The stalled `page.check` in `open_preview` waited for the
+   radio button to be "stable", which needs two animation frames; frames came 2 to 4 s late, the
+   page's main thread answering in 5 ms meanwhile. They came late after a test that had moved the
+   page's clock many seconds on the Send step: behind that step the layer preview asked for a
+   frame on every frame (312 asks in 5 s of the clock), each doing a little drawing work, so a move
+   of 70 s queued some 4,200 frames of work on the graphics side, which the next page then waited
+   behind. The order of the suite put a test opening after such a test, the same tests each run
+   with the same seed; this batch's longer clock moves in the restart test made it worse. **Fixed
+   at its cause** in `panel/layer-preview.js`: out of sight (no `offsetParent`) the view draws
+   nothing and asks for no frame, as the Layout view already does, and its `ResizeObserver` asks
+   for a frame again when it is shown. Test:
+   `test_the_layer_preview_out_of_sight_asks_for_no_frames_while_the_send_step_shows` (312 asks
+   before, 0 after), which also shows the view drawing again on the Preview step. The batch's
+   `ResizeObserver` on `#final-action` was ruled out: the same stalls came with `main`'s code at
+   `bfac62a`, before this batch, and the page's layout did not move during a stall. A probe of
+   the whole suite afterwards found no `page.check` waiting past 0.7 s.
+5. **[minor] `elsewhere` assumes every print of this page's plate is followed once
+   `printing.start()` has run.** Checked: true, for a refusal at the opening and for a change of
+   group and back. **Fixed**: `opened` is true only once `GET /api/printer/mine` has answered in
+   the current group (a refusal leaves it false); a change of group asks the new group's `GET
+   /api/printer/mine` and sets it then; a delivery job that `live` named is another plate's only
+   when its `slice` is not the sliced plate's (`liveSlices`). Tests for both cases; the details'
+   sentence is rewritten.
+6. **[minor] The `<=` against `unpairedAt` in `detailsOf` has no test of its boundary.**
+   **Fixed**: a print that ended at the very moment the page saw the unpairing is left out; the
+   mutation `<` fails it.
+7. **[minor] The quiet line's `time(lastNews)` can be changed to `time(asOf)` and no test
+   fails.** Checked: true; the two differ only over kept figures, and there `asOf` is the true
+   one, since the line ends "these figures are from then". **Fixed** the other way round: the line
+   now names `asOf`, with a test (kept 8:00 pm figures under a restart's report gone quiet at
+   8:01 pm: "since 8:00 pm"); decision 9.
+8. **[minor] `aria-label` is set even when the whole label fits.** Checked: true. **Fixed**:
+   set only while the button is shortened; the browser tests assert none at 680 px and for "Send
+   to Shop H2S" at 320 px.
+   One more flaky test turned up in the reruns and is fixed at its cause:
+   `test_page.py::test_the_page_runs_its_code_with_no_error_under_the_content_security_policy`
+   failed once (seed 2359620520, not again with that seed) with the browser's own line "Failed to
+   load resource: … 404" for `GET /api/printer`, which a front server of phase 2 answers with
+   `front.no_such_request`. The test ended at `data-started`, before or after that answer as the
+   load had it. It now waits for the whole opening and the icon hidden (so it saw the 404 every
+   time, failing), and leaves that one line out as `conftest.py`'s `Wizard` does.
+9. **[minor] A page clock off by hours would hide the note of a new pairing's print.**
+   **Declined**: true as stated, and decision 7 already names it. The fix would need the front
+   server to name the pairing a last print belongs to (or drop `last_print` at an unpairing),
+   asked of it below; the page has nothing else to compare with. Under "Targets missed".
+
 ## Decisions made
 
 1. **What the card keeps through a restart.** The architecture and the guide say "keeps its last
@@ -103,6 +177,23 @@ cases in `tests_browser/test_print_card.py`, six in `tests_browser/test_send_pri
    minutes of the unpairing, which the refusal of an unpairing during a print makes unlikely. To
    overrule: `ended` in `printing.js`, `detailsOf`, and the guide's sentence under "The user's last
    print".
+8. **When the page may call the user's print "your other plate"** (second review, findings 2
+   and 5). The documents are silent past decision 4. Chosen: never for a delivery job this page
+   followed in the current group, never while a `202` of its own awaits `GET
+   /api/printer/mine`, by its slice job when `GET /api/printer/mine` named it, and otherwise only
+   once `GET /api/printer/mine` has answered in the current group. Where the page cannot know, it
+   says the print is its own plate's (the greyed button following the stage), the smaller error:
+   the other way it tells a user that the plate they just sent is another. After a refusal at the
+   opening the page does not ask again by itself. To overrule: `elsewhere`, `opened`,
+   `liveSlices` and `awaiting` in `printing.js`.
+9. **The time the quiet line names over kept figures** (second review, finding 7). The details
+   said "the report's arrival less its `stale_age_s`", written before figures were kept. Chosen:
+   the moment the figures shown are as of, which is that same time when nothing is kept, so that
+   "these figures are from then" is true. To overrule: the `stale` line of `printCard`.
+10. **The layer preview out of sight** (second review, finding 4). The details were silent.
+    Chosen: as the Layout view, nothing drawn and no frame asked for without an `offsetParent`;
+    work left waits for the view to be shown. To overrule: the first lines of `loop` in
+    `panel/layer-preview.js`.
 
 ## For the other builders
 
@@ -125,19 +216,12 @@ cases in `tests_browser/test_print_card.py`, six in `tests_browser/test_send_pri
 - **A page opened only after a new pairing (finding 5)** still shows "Last print finished … (you)"
   for the earlier pairing's print, for up to 12 hours after it ended, and the last-print note when
   the user comes back. Needs the front server (above).
-- **The browser suite beside a heavy process.** Three runs of `make -C wizard test-browser` beside
-  four processes each spinning a processor (and the other builders' work: load average 8 to 10 on
-  the container's 8 processors) failed 1, 1 and 2 of 303. Every failure was the same first action
-  of the shared helper `open_preview` (`tests_browser/test_preview_step.py`, line 31,
-  `page.check("#upload-units input[value=mm]")`), which waited past the page's 10-second bound for
-  the radio button to be visible and stable, right after the page opened and before any code this
-  batch changed runs; the failing tests were two of this batch's and one older one
-  (`test_offline_since_before_a_restart_says_at_least`). The container's processor quota was
-  throttling it: `/sys/fs/cgroup/cpu.stat` showed 81,120 throttled periods and 19,415 s throttled in
-  all. The earlier record of wizard-p3 ran the same suite beside three spinning processes (load
-  8.5) with no failure. Not fixed: raising the 10-second bound would hide a page that cannot be
-  touched for 10 s after opening, and whether it is the page's opening work or the throttling alone
-  was not settled.
+- **A page clock off by hours (second review, minor finding 5)** could hide the note of a new
+  pairing's print, or show an earlier pairing's: the page compares its own clock with the front
+  server's `ended_at`. Needs the front server (above).
+- **A refusal of `GET /api/printer/mine` at the opening** leaves the page unable to say "your other
+  plate" for the rest of its life in that group: the user's other plate then shows as the greyed
+  button following its stage, as before this batch (decision 8).
 
 ## Not done
 
@@ -155,6 +239,20 @@ cases in `tests_browser/test_print_card.py`, six in `tests_browser/test_send_pri
   141.0 and 255.9 s (seeds 2067697598, 1849858983, 1520126055). Beside four spinning processes:
   302, 302 and 301 of 303, 252.1, 292.3 and 286.1 s (seeds 3823140361, 992601567, 3145436344), the
   failures as under "Targets missed".
+- After the second review's fixes and the merge of `origin/main` (Sun 11-29):
+  `make -C wizard test` three times: 1,264 of 1,264 Node tests and 320 of 320 pytest tests each
+  time (Node seeds 3840563411, 3784443018, 14868991; pytest seeds 3036698505, 2448987788,
+  2405844229). `make -C wizard test-browser` six times in random order. Alone (load average 2 to
+  4 from the other builders): 304 of 304 at seed 1917447002, 303 of 304 at seed 2359620520 (the
+  content-security-policy test, fixed as above and the suite rerun), then after that fix 304 of
+  304 at seeds 2788799656, 1615560299 and 3165639441 (141.6, 141.0 and 197.9 s). Beside four
+  processes each spinning a processor (load average 8 to 9.6): 304 of 304 at seeds 324935538,
+  3691018741 and 3594519394 (761.7, 231.7 and 203.2 s; the container's throttled periods rose
+  from 81,154 to 81,578 over them).
+- Hand mutations of the second review: `asOf = lastNews`, `at: now` in `keptFigures`, the
+  `downloading` line of `uploadedOf` removed, `awaiting` dropped from `elsewhere` and `<` for
+  `<=` in `detailsOf` each fail at least one Node test; the layer preview's out-of-sight line
+  removed fails its browser test (312 frames asked for).
 - Hand mutations: `wantsKept` made always false fails the restart tests in Node (4) and in Chromium;
   `elsewhere` made always false fails the other-plate tests in both.
 
@@ -165,5 +263,12 @@ cases in `tests_browser/test_print_card.py`, six in `tests_browser/test_send_pri
   after Unpair, and a new pairing with "Bambu Lab printer" (Send alone at 320 px) with its details,
   each beside the mockup's nearest screen at 320 and 680 px. Made by
   `make -C wizard look-final-fixes`.
+- The second review's fixes changed no screen's look: a print the page cannot yet place shows the
+  greyed button already drawn, the quiet line's time is one word, the accessible name is not seen,
+  and the layer preview draws as before when shown. So no new pictures were made; the ones above
+  stand.
+- To see the cause of the stalled openings: `test_the_layer_preview_out_of_sight_asks_for_no_frames_while_the_send_step_shows`
+  in `wizard/tests_browser/test_send_printer.py` counts the frames the page asks for on the Send
+  step (312 in 5 s of the page's clock before the fix, 0 after).
 - The review's own pictures, for comparison: `/var/tmp/penguin-printer-review/walk/pictures/`
   (`320-12-end.png`, `320-22-tabA-send-while-in-flight.png`, `680-60-unpaired-send-step.png`).
