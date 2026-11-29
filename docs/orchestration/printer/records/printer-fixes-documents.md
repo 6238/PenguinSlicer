@@ -180,6 +180,11 @@ first, and each was checked by the search the finding named, run again after the
    recommendation built:", which is what its item says ("What is built is the first, on both
    sides").
 
+After the third review's fixes the wizard's fast suite (the only one whose tests read these
+documents) passed twice in random order, its 320 tool tests and its page tests each time; the
+link check below, run again, found no broken link or anchor in the 46 Markdown files changed
+since 0df33aa; `origin/main` had not moved, so the merge changed nothing.
+
 ## The mechanical check of links
 
 A throwaway script outside the repository (in the session's scratchpad, not committed)
