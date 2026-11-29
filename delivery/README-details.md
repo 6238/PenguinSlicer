@@ -372,12 +372,6 @@ Everything in this section is not code yet.
   together, and a relay the daemon reaches from the daemon's computer. The owner follows
   [the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md), built and
   tried against the simulated printer.
-- **A command that prints the daemons still to be given a new token** after a replacement
-  of the relay's secret key. The relay's half, `previous_key_daemons()`, is built and is the
-  call [the contract](../contracts/relay-caller.md) names for it; the command is the front
-  server's, and no phase's list holds it. Until it exists, step 3 of
-  [the procedure](#replacing-the-relays-secret-key) cannot be run, and the previous key is
-  removed a week after the replacement.
 - **What waits for the hosted front server** (phase 3): a daemon reaching the relay from
   another machine; the held wait and progress streams through Cloudflare and Railway;
   [Whether Cloudflare challenges a daemon](README.md#whether-cloudflare-challenges-a-daemon);
@@ -2485,11 +2479,9 @@ architecture. The relay accepts a token signed with either of its two secret key
 names the key that verified it). Each paired-printer record notes, in `token_key`, the
 first sixteen hexadecimal digits of the SHA-256 (`records.key_fingerprint`) of the key
 that signed the token its daemon is known to use: the key of the token collected at
-pairing, moved to the current key when the daemon first uses a token under it (below).
-The contract defines the field as the key the token was "last issued under"; the two
-differ only between the issue of a new token and its first use, and the difference is
-handed to the contract's owner in
-[the batch's record](../docs/orchestration/printer/records/delivery-5-keys-limits-stop-log.md#for-the-other-builders).
+pairing, moved to the current key when the daemon first uses a token under it (below), as
+[the contract](../contracts/relay-caller.md) defines the field: the key of the token the
+daemon is known to use.
 
 - **A token under the previous key** passes the gate of every route with a token, as one
   under the current key does, and each use writes one line `previous_key_used`
@@ -2519,7 +2511,8 @@ handed to the contract's owner in
 - **The daemons still to be given a new token** are `previous_key_daemons()`: each record
   whose `token_key` is the previous key's, `{"group", "daemon", "printer_name"}`, read from
   every paired-printer record at each call. It is the call the contract names for the
-  front server's command that lists them; the command itself is the front server's.
+  front server's command that lists them, `python -m penguin_front previous-key-daemons`
+  ([the front server's details](../front/README-details.md#running-the-relay-from-phase-5)).
 - **A token under a removed key** is `401 {"error": "repair"}`, on which a daemon of phase
   5, whose pairing code was used once, blanks its token, makes a new code and says on its
   screen: "PenguinSlicer no longer accepts this daemon's token (its secret key was replaced
@@ -2535,11 +2528,11 @@ week:
    `PENGUIN_RELAY_SECRET_KEY`, then `PENGUIN_RELAY_SECRET_KEY` to the new key. The front
    server restarts, as at any deploy.
 3. Each daemon's next sync is handed its new token; its next request moves its record. The
-   daemons still to be given a new token are those `previous_key_daemons()` lists; no
-   command prints that list yet ([To be built](#to-be-built)), so the `previous_key_used`
-   lines of the log are the only sign of which daemons still use the previous key.
-4. A week after step 2 (or, once a command prints the list, when it lists none, if that
-   is sooner), remove `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`. A daemon still on the previous
+   daemons still to be given a new token are those `previous_key_daemons()` lists, which
+   `python -m penguin_front previous-key-daemons`, run with the front server's settings,
+   prints; the `previous_key_used` lines of the log say the same from the other side.
+4. A week after step 2, or as soon as the command lists none if that is sooner, remove
+   `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`. A daemon still on the previous
    key then (switched off for the whole week) must be paired again.
 
 An emergency replacement, when a key has leaked: make a new key, set it as
@@ -2850,7 +2843,7 @@ the whole body within that, and the rest wait for the next request:
 
 ```json
 {
-  "daemon": "d3f8a61c09b27e45",
+  "daemon": "d3f8a61c09b27e450",
   "boot": "b71c0e2a",
   "version": "1.1.0",
   "platform": {"os": "Windows", "os_version": "10.0.19045", "machine": "AMD64", "runtime": "CPython 3.12.7"},

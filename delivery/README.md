@@ -1212,11 +1212,12 @@ empty. Every use of the previous key writes a line in the log. After an emergenc
 replacement each daemon says on its screen that it must be paired again: unpair the
 printer in PenguinSlicer, then type the new code the daemon shows.
 
-**Not built:** a command that prints that list. The relay gives the list to its caller,
-but nothing of the front server's prints it, so until such a command exists the owner
-cannot see the list, and the previous key is removed a week after the replacement, with
-the log's lines for each use of the previous key as the only sign of which daemons still
-use it. Whether the command is wanted, and in which phase, is the owner's to say.
+The relay gives the list to its caller, and a command of the front server prints it
+([the front server's guide](../front/README.md#secrets)): run where the front server's settings
+are, it names each daemon still to be given a new token, with its group and printer, or
+says that none is left and the previous key can be removed. It was built beside the front
+server's other work for this phase; whether the owner wants it otherwise is the owner's to
+say.
 
 ### Who may send, and the accepted risk
 
@@ -1259,6 +1260,17 @@ Other risks accepted:
   delivery is tried alone on one machine, listens only on that machine, over plain HTTP,
   and treats every request as signed in. It must never be given a network address: anyone who reached it could
   start a print.
+- **A front server run with the development identity on an open address signs everyone
+  in too.** The development identity is a made-up user in a made-up group that the front
+  server signs every browser in as, for work on one machine. Started that way on an
+  address other than the machine's own, the front server still starts (a container whose
+  ports only its owner's computer reaches is such a case), and says at once on its screen
+  and in its log that anyone who can reach that address is signed in without a password and
+  can pair a printer and start a print, and that the daemons' requests then cross the
+  network unencrypted, a daemon's token and the sliced files with them. Anyone on a shared
+  network could then start a print. It is never to be done on a network other people use,
+  and a hosted front server refuses the development identity outright
+  ([the development identity](../front/README.md#the-development-identity)).
 
 ### Limits on the rate of requests
 
@@ -1702,9 +1714,6 @@ last-print note are built and walked over that chain ([the wizard's guide](../wi
 
 **Not built.**
 
-- A command that prints the daemons still to be given a new token after a replacement of
-  the relay's secret key; the relay's list it would print is built
-  ([Replacing the relay's secret key](#replacing-the-relays-secret-key)).
 - The session at the H2S, and recordings in place of invented scenarios.
 
 **Never done.** Run against the real printer by this code. Run on Windows. Reached by a

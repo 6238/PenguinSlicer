@@ -719,9 +719,11 @@ at any deploy.
 
 The previous key of either pair is removed after one week, or sooner for the relay's
 secret key once every paired-printer record shows the current key. The front server
-writes a log line each time a previous key is used, and the relay can list the daemons
-still to be given a new token; a command that prints that list is not built, so until it
-is the relay's previous key is removed after the week. So a daemon switched off for the whole week after the
+writes a log line each time a previous key is used, and a command of the front server
+prints the daemons still to be given a new token
+([the command](../front/README-details.md#running-the-relay-from-phase-5), step 3 of
+[the procedure](../delivery/README-details.md#replacing-the-relays-secret-key)): once it
+lists none, the relay's previous key can be removed before the week is out. So a daemon switched off for the whole week after the
 relay's secret key is replaced must be paired again. Likewise a user who does not open
 PenguinSlicer in the week after the cookie key is replaced signs in again. With no
 replacement under way neither limit applies.
