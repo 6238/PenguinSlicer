@@ -46,13 +46,18 @@ the front server's `daemon_routes.py`, `settings.py`, `description.py` and `pypr
 9. **[blocking] The root README, the plan's short answer and the architecture's lead were not
    updated** (and "depend only on contracts/", the joined suite's servers, three walks with
    the real Orca, the architecture's clearing of the recorded time and its command that
-   lists daemons). Fixed, each.
+   lists daemons). Fixed, each; the architecture's clearing of the recorded time was fixed
+   at first only in its section on restarts and its section on secrets, leaving the terms
+   table and the table of state saying undecided, and its row of a print after a restart
+   saying a print card keeps its last figures. The second review found them (its blocking
+   finding 1), and they are fixed now.
 10. **[blocking] contract-gaps.md states an open mismatch that main has closed, and calls
     telemetry unbuilt.** Fixed: the short answer, the lead, and entries 10 and 26; entries 22
     and 33 already said joined, and the short answer now says so.
 11. **[minor] What this work changed in the two reviewed guides.** Fixed:
-    [changes-to-reviewed-guides.md](../changes-to-reviewed-guides.md), twelve entries for the
-    wizard and nine for the front server, checked against `git diff 0df33aa` of each guide.
+    [changes-to-reviewed-guides.md](../changes-to-reviewed-guides.md), fourteen entries for
+    the wizard and ten for the front server (three added after the second review), checked
+    against `git diff 0df33aa` of each guide.
 12. **[minor] Where a first reader cannot follow printer delivery's guide.** Fixed: the four
     headings without "in phase 5" (decision 1); "phase 5 keeps it" gone; the history in the
     flow rewritten as present facts about versions 1.0.0 and 1.1.0 (decision 11); "the
@@ -77,13 +82,76 @@ the front server's `daemon_routes.py`, `settings.py`, `description.py` and `pypr
     references the reviewer named but two (decision 12).
 17. **[blocking, completeness] Living documents still say built printer work is not built.**
     Fixed: the same places as findings 1 and 3 to 10, and delivery's "What is built and what
-    is not" rewritten.
+    is not" rewritten. Not whole at first: the wizard's guide still called the limit on wrong
+    codes unset and four of printer delivery's built items undecided, and the front server's
+    guide left two built items as only open; the second review found them (its blocking
+    finding 2), and they are fixed now.
 18. **[blocking, completeness] The written walk for the session at the H2S does not exist.**
     Left: another agent is writing that walk at this moment, in its own worktree, by the
     orchestration's division of the work; this batch only corrected what the plan and the
     details file say about the relay the walk needs (decision 5).
 19. **[minor, completeness] CLAUDE.md's wizard row omits three make targets, and a dead link
     is still in the decision map.** Fixed, both.
+
+## The second review's findings, each with what was done
+
+Pull request #75 was reviewed by someone who did not write it; three blocking findings and
+four minor. Each was checked against the code on `main` (bfac62a) before anything changed.
+The changes are to documents only, so there was no failing test to write first; each was
+checked by the search the finding named, run again after the fix.
+
+1. **[blocking] The architecture contradicts itself about the recorded time of silence and
+   the key note.** Fixed. The terms table now says the record notes which key signed the
+   token the daemon is known to use, moved to the current key once the daemon has used a
+   token signed with it (the relay's `key_used`), and that the time is cleared at the next
+   sync, built so as the recommendation of an item still open; the table of state says the
+   same, with the retry at each following sync. The restart row of a running print now says
+   that a card that has shown Heating or Printing stays at that stage with no figure until the
+   printer's own word comes back, never going back to Starting (printer-join-2 decision 22,
+   the wizard's guide under "After Send", which it now links). `grep -n 'undecided\|last
+   issued' docs/architecture.md` finds only the slice service's lines at a deploy, which is
+   undecided.
+2. **[blocking] The wizard's guide calls built behaviours undecided or unset.** Fixed: the
+   limit on wrong codes is built at ten a minute (`wrong_codes_per_minute = 10` in the relay's
+   `contract.py`) in the table of pairing answers and in its open item, which quotes the
+   relay's sentence; the four open items of printer delivery's guide (the repeated send,
+   unpairing while a print is followed, pairing again, an old daemon) each say what is built,
+   checked in the relay's `errors.py` and `service.py` and the wizard's `printer-model.js`;
+   the sentence after Stop following now says the line the printer details carry
+   (`STOPPED_FOLLOWING`, `GAVE_UP`) and that it is the built recommendation; the requirement
+   that every request can be sent twice says what a repeated send is answered with. In the
+   front server's guide, the repeated send and the one-line description of a plate (written
+   at submission, `description.describe_bytes` in `slices.py`) now say what is built. Two
+   more of the same kind were found and fixed: the wizard's "recorded in phase 5" of what a
+   printer reports (now the session at the H2S), and its fifth progress stream, which the
+   front server refuses as built.
+3. **[blocking] The record misstates what it fixed.** Fixed: findings 9 and 17 above now say
+   what was left at first and that the second review's fixes completed them, and
+   "Targets missed" names how far the search reached.
+4. **[minor] changes-to-reviewed-guides.md leaves out three changes.** Fixed: wizard entries
+   13 (the "has not finished pairing" line, which came with the printer-0 batch's contract in
+   commit 1d7bafa and whose wording no record decides) and 14 (the full stop after "Pair a
+   printer", wizard-p2 decision 29), and front server entry 10 (a relay that fails to start
+   stops the front server's start, front-p3 decision 9), each checked in `git diff 0df33aa`
+   of its guide.
+5. **[minor] "A version 1.0.0 daemon never asks" is not exact.** Fixed: the guide now says
+   "a daemon that never asks, as the first daemons built did (none is installed)", in the
+   three places it named version 1.0.0 for the held wait or the fields added since. The
+   refusal of an old daemon keeps "version 1.0.0", since the refusal and version 1.1.0 came
+   together in delivery-5.
+6. **[minor] Two stale phrases in the details files.** Fixed: printer delivery's details now
+   say what is built until each measurement is made; the front server's details say which
+   tests run against the stand-in and which against the real relay.
+7. **[minor] The guide never says when an address is typed.** Fixed, from the daemon's
+   `__main__.py`: the pair command learns the model only from the printer's announcement,
+   and an address is typed when no printer was heard, when the printer is not on the list,
+   and always with the simulated printer. The finding's "only with printer ports given" is
+   narrower than the code, which also asks for a typed address when nothing is heard.
+
+The fast suites after the second review's fixes, each run twice in random order on two
+workers: the front server's 1,827 passed, printer delivery's 1,754, the wizard's 1,248 page
+tests and 320 tool tests. `origin/main` had not moved from bfac62a, so the merge before the
+push changed nothing.
 
 ## The mechanical check of links
 
@@ -101,6 +169,9 @@ cleared. After the fixes it finds one: `[name](new_empty_store)` inside a code s
 [delivery-2](delivery-2-relay-and-calls.md), which is code, not a link. A run over every
 Markdown file of the repository found 83 broken links in files not changed since 0df33aa
 (old briefs and reviews under `docs/orchestration/`), none to an anchor this batch renamed.
+After the second review's fixes a second script, written afresh in the same way (code spans
+removed before links are read, links joined across lines), read the 46 Markdown files changed
+since 0df33aa and found no broken link or anchor.
 
 ## Decisions made
 
@@ -171,6 +242,18 @@ Markdown file of the repository found 83 broken links in files not changed since
     about it, and the plan's and CLAUDE.md's `README.md`, which name a kind of file, not one
     file. The decision map's 579 code spans naming documents in its table are its own style
     from before this work and were not among the findings. To overrule: make each a link.
+13. **"The first daemons built" for a daemon without the held wait.** The second review found
+    "version 1.0.0" inexact for the held wait, which came in delivery-4 while the version
+    moved to 1.1.0 only in delivery-5; the documents give no name for the daemons built
+    before delivery-4. Chosen: "the first daemons built", with "none is installed" at the
+    first use, since no version number names them. To overrule: give such a daemon a version
+    of its own in the daemon's history.
+14. **A built open item of another guide, in the wizard's and front server's guides.** The
+    documents say what the owning guide decides; they are silent on how a guide that only
+    points to it says what is built. Chosen: the built behaviour stated in the present,
+    followed by "that is printer delivery's recommendation, and what is built" and the link,
+    so the item stays visibly open to the owner. To overrule: drop the items from the
+    pointing guides' lists of what is open.
 
 ## Targets missed
 
@@ -182,6 +265,15 @@ Markdown file of the repository found 83 broken links in files not changed since
 - The front server's details file, the wizard's details file and the two seams were searched
   for stale built and unbuilt statements by phrase, not read whole (each over 1,500 lines but
   the seams); their openings were read and agree with the guides.
+- The architecture (about 860 lines) and the wizard's, front server's and printer delivery's
+  guides (each over 1,500 lines) were not read whole either: the first pass fixed the places
+  the first review named and missed others of the same kind in the architecture and the
+  wizard's guide (the second review's blocking findings 1 and 2). After the second review
+  they were searched for "undecided", "not decided", "to be decided", "proposed", "not set",
+  "is open", "so far" and "phase 5" beside a future verb, and every hit about the printer
+  read against the code. What remains under those words is either an item still open to the
+  owner whose text says what is built, or not about the printer. A sentence that calls built
+  work unbuilt in other words would not have been found.
 
 ## Not done
 
