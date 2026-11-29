@@ -93,6 +93,41 @@ def test_a_send_during_a_held_sync_answers_it_at_once_with_the_job(bench):
     assert bench.relay.delivery(ALEX, job).body['progress']['state'] == 'running'
 
 
+def test_a_held_syncs_answer_keeps_a_newer_snapshot(bench):
+    """A print started at the printer's screen while an idle sync is held: the daemon's
+    unheld sync says running, and the held sync's end at 55 s does not put idle back."""
+    bench.paired()
+    held = Held(bench)
+    bench.clock.wait_for_sleepers(1)
+    assert bench.sync(running('Bracket.gcode.3mf')).status_code == 200
+    bench.clock.advance(55)
+    assert held.answer().get_json()['job'] is None
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'printing'
+    snapshot, _at = bench.relay.engine.printer_status(DAEMON)
+    assert snapshot['state'] == 'running'
+
+
+def test_a_send_between_the_syncs_look_and_the_hold_is_handed_out_at_once(bench):
+    """The exact order: the sync stores its status and finds no job, a send is published,
+    and only then is the hold's event registered. The look made after the registration
+    finds the job, and the sync is answered without the clock moving."""
+    bench.paired()
+    bench.files.add(sliced_file())
+    original = bench.relay.hold_begin
+    sent = []
+
+    def hold_begin(daemon):
+        if not sent:
+            sent.append(bench.send())
+        return original(daemon)
+
+    bench.relay.hold_begin = hold_begin
+    answer = held_sync(bench)
+    assert answer.get_json()['job']['id'] == sent[0]
+    assert bench.clock.calls == 0
+    assert sync_lines(bench)[-1]['held_s'] == 0
+
+
 def test_a_send_to_another_groups_printer_does_not_end_a_held_sync(bench):
     bench.paired()
     mine = bench.token
@@ -160,9 +195,30 @@ def test_a_sync_that_does_not_ask_to_be_held_is_answered_at_once(bench):
     assert 'hold' not in snapshot
 
 
+def test_a_new_held_sync_of_a_daemon_ends_its_earlier_one(bench):
+    """One held sync per daemon: a daemon re-posting after a proxy cut its connection, or
+    a token used twice, holds one request thread, not one per sync."""
+    bench.paired()
+    first = Held(bench)
+    bench.clock.wait_for_sleepers(1)
+    second = Held(bench)
+    assert first.answer().get_json() == {'job': None, 'holds': True, 'stopping': False}
+    assert sync_lines(bench)[-1]['held_s'] == 0
+    bench.clock.wait_for_sleepers(1)
+    bench.clock.advance(55)
+    assert second.answer().get_json()['job'] is None
+    assert sync_lines(bench)[-1]['held_s'] == 55
+    assert bench.relay._holds == {}
+
+
 def test_a_stop_answers_every_held_sync_at_once_and_none_is_held_after(bench):
     bench.paired()
-    first, second = Held(bench), Held(bench)
+    elsewhere = Asker(SAM.user_key, SAM.user_name, OTHER_GROUP)
+    mine = bench.token
+    assert bench.offer(code='C0DE2222', daemon=OTHER_DAEMON).status_code == 404
+    assert bench.relay.pair(elsewhere, 'C0DE2222').status == 201
+    assert bench.offer(code='C0DE2222', daemon=OTHER_DAEMON).status_code == 200
+    first, second = Held(bench, token=mine), Held(bench, token=bench.token)
     bench.clock.wait_for_sleepers(2)
     bench.relay.stop()
     for held in (first, second):

@@ -133,6 +133,27 @@ def test_a_state_change_during_a_held_sync_posts_a_further_sync_at_once(tmp_path
     assert len(runner.pending) == 1               # the held one is still out
 
 
+@pytest.mark.parametrize('state', [printer_module.UNREACHABLE, printer_module.ERROR,
+                                   printer_module.FINISHED])
+def test_a_change_that_is_not_a_print_during_a_held_sync_is_posted_at_once(
+        tmp_path, relay, runner, state):
+    """Idle to unreachable, error or finished is reported at once, whatever else is going
+    on, though a held sync is out and the new state is not a print."""
+    printer = FakePrinter()
+    loop, clock = make_loop(tmp_path, relay, printer, runner=runner)
+    loop.tick()
+    loop.tick()
+    assert len(runner.pending) == 1
+    printer.set(dict(printer.snapshot(), state=state))
+    clock.advance(1)
+    loop.tick()
+    assert relay.holds == [False, False]          # a further sync, not held
+    assert relay.syncs[-1]['state'] == state
+    assert len(runner.pending) == 1
+    ticks(loop, clock, 30)                        # and only once: the state holds still
+    assert relay.holds == [False, False]
+
+
 def test_without_a_runner_an_idle_daemon_syncs_every_five_seconds(tmp_path, relay):
     loop, clock = make_loop(tmp_path, relay)
     loop.tick()
@@ -226,6 +247,20 @@ def test_a_state_change_waits_out_the_random_wait_too(tmp_path, relay, runner):
     assert len(relay.syncs) == count
     ticks(loop, clock, 1)
     assert relay.syncs[-1]['state'] == printer_module.RUNNING
+
+
+def test_the_end_of_the_random_wait_posts_a_sync_at_once_whatever_the_rhythm(
+        tmp_path, relay, runner):
+    """A printing daemon told the relay is stopping syncs when its random wait ends (2 s
+    here), not 10 s after the sync that was answered `stopping`."""
+    loop, clock = make_loop(tmp_path, relay, FakePrinter(running('a.gcode.3mf')),
+                            runner=runner, rand=lambda: 0.2)
+    relay.answers.append({'stopping': True})
+    loop.tick()
+    ticks(loop, clock, 1)
+    assert len(relay.syncs) == 1
+    ticks(loop, clock, 1)
+    assert len(relay.syncs) == 2
 
 
 def test_many_daemons_whose_held_syncs_close_together_do_not_all_sync_at_once(tmp_path):

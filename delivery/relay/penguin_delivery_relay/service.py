@@ -495,13 +495,20 @@ class Relay:
 
     def hold_begin(self, daemon):
         """An event for one held sync of this daemon, or None when the relay has stopped
-        (from then on no sync is held)."""
+        (from then on no sync is held). A daemon has one held sync at a time: a new one
+        ends the earlier, so that a daemon re-posting after a proxy cut its connection, or
+        a token used twice, holds one request thread and not one per sync."""
         with self._lock:
             if self._stopped:
                 return None
+            earlier = list(self._holds.get(daemon, ()))
             event = threading.Event()
-            self._holds.setdefault(daemon, set()).add(event)
-            return event
+            self._holds[daemon] = {event}
+        for old in earlier:
+            old.set()
+        if earlier:
+            self.clock.wake()
+        return event
 
     def hold_end(self, daemon, event):
         with self._lock:

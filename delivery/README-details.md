@@ -2367,7 +2367,11 @@ which stores no snapshot, so a newer one the daemon posted during the wait stand
 the collection before it answers as any sync does (`503 {"error": "store unavailable"}` on
 a failing store, the repeat handed the same job), and writes `held_s`, the whole seconds
 it held, on the sync's `daemon_request` line. The relay's `heard` time of a held sync is
-its arrival: a healthy idle daemon is never silent for much more than 55 s.
+its arrival: a healthy idle daemon is never silent for much more than 55 s. A daemon has
+one held sync at a time on the relay: a new held sync of the same daemon ends the earlier
+one at once (answered with the job then waiting, or none), so a daemon re-posting after a
+proxy cut its connection, or one token used twice, holds one request thread and never one
+per sync.
 
 **The daemon's side.** `run` gives the run loop a runner for the held sync (`HeldThread`,
 each held sync on a daemon thread of its own; `RunLoop(held_executor=...)`). Idle, the
@@ -2418,11 +2422,16 @@ is a failure like any other, with its wait from 5 s shortened by up to a quarter
 
 *Tests (all on fake clocks):* on the relay (`relay/tests/test_relay_rhythms.py`): an idle
 daemon's held sync is answered at 55 s with no job and `held_s` 55; a send at 54 s answers
-it at once with the job, its collection written first; a send to another group's printer
+it at once with the job, its collection written first; a send published after the sync's
+first look and before the hold's event is registered (the test wraps `hold_begin`) is
+handed out at once, `held_s` 0, the clock never moved; a print started at the printer's
+screen during a held sync, posted by an unheld sync, still reads `printing` when the held
+sync ends at 55 s; a new held sync of a daemon ends its earlier one at once, `held_s` 0;
+a send to another group's printer
 leaves it held its whole 55 s; a job already waiting is handed out with no hold; no sync is
 held while the printer prints or is paused, while the daemon holds a delivery job, or
-without `"hold": true` (and `hold` is never kept in the status); `stop()` answers two held
-syncs at once with `stopping` and holds none after; an unpairing answers a held sync and
+without `"hold": true` (and `hold` is never kept in the status); `stop()` answers the held
+syncs of two daemons at once with `stopping` and holds none after; an unpairing answers a held sync and
 the next sync is `403`; the wait is the setting; a held sync whose collection the store
 refuses is `503` and its repeat has the job; a print silent 40 s is fresh and 41 s stale;
 a daemon silent 120 s is online and 121 s offline; a daemon paired and not yet heard from
@@ -2430,10 +2439,12 @@ refuses a send with `delivery.daemon_never_reported` and reads `offline` after t
 minutes. On the daemon (`daemon/tests/test_daemon_rhythms.py`, the held sync's runner a
 stand-in the test answers): one held sync at a time, none posted while it is out over 54 s,
 the next at once when it is answered; a held answer's job started; a change of state
-during a held sync posts a further unheld sync; without a runner, and with a relay that
+during a held sync posts a further unheld sync, whether to a print or from idle to
+`unreachable`, `error` or `finished`, and only once; without a runner, and with a relay that
 does not say it holds, a sync every 5 s; while taking a delivery job a sync each second, and
 a cancel within one; while printing, or paused, every 10 s and not at 9; after `stopping`,
-no sync for `rand()` of 10 s, a change of state included; twenty daemons whose held syncs
+no sync for `rand()` of 10 s, a change of state included, and a sync at once when the wait
+ends, a printing daemon's included, not 10 s after the last; twenty daemons whose held syncs
 close together, with a fixed random source, sync again spread over at least 5 s at 15 or
 more different moments; an idle daemon makes 60 to 70 requests over an hour; a held sync
 that fails backs off; `HeldThread` runs each on a daemon thread; the client asks with

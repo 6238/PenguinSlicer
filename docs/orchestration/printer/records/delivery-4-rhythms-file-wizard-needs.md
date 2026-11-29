@@ -126,8 +126,45 @@ went from 1,485 tests to 1,543.
     written against the contract's `Relay` with the daemon's real client through an
     in-process session.** The front server does not run the relay yet (its own item 10).
     To overrule: nothing; the front server's builder runs them when it joins the relay.
+16. **A daemon has one held sync at a time on the relay: a new held sync of the same
+    daemon ends the earlier one at once** (`Relay.hold_begin`), answered with the job then
+    waiting or none, `held_s` 0. Found by the review: `_holds` kept any number per daemon,
+    and 120 syncs a minute are allowed, while the contract and the guide count one thread
+    per idle daemon. The documents are silent on a second held sync. Reason: a daemon
+    re-posting after a proxy cut its connection, or one token used twice, would otherwise
+    hold one request thread per sync for 55 s each. A job handed to the ended (probably
+    dead) connection is no loss: a repeated sync is handed the same job. The test of
+    `stop()` now holds the syncs of two daemons. To overrule: put the set back in
+    `hold_begin`.
+17. **From the review, declined: the `or self._stopped` of `Relay.may_hold` stays.** The
+    reviewer found that removing it survives every test; the mutant is equivalent, since
+    `hold_begin` checks the same flag under the lock and a stopped relay then answers with
+    no job, which `may_hold` already required. No test can tell the two apart; the guard
+    keeps the rule "no sync is held after a stop" readable in the one place that lists the
+    rules. To overrule: delete it; nothing changes.
+18. **From the review, declined: no lock around the daemon's backoff state** (`_fail`,
+    `_succeeded`, `relay_holds`, `quiet_until`), now written by the loop's thread and the
+    held sync's. Each is a single assignment, atomic under the interpreter's lock, so no
+    value is torn. What remains is order: a held sync that succeeds after a loop sync failed
+    resets the backoff, and that is right, since the relay has just answered. The harm the
+    reviewer names is a retry sooner than the backoff, bounded by one sync. To overrule:
+    take `_lock` in `_fail`, `_succeeded` and `_post_sync`'s writes.
+19. **The fixes of the review's blocking findings changed no code**: each was a missing
+    test, now written and seen to fail under the reviewer's mutation (the second
+    `hand_out` replaced by storing the held snapshot again: the printer reads `free`, not
+    `printing`; the first `hand_out` replaced by `None`: the sync sleeps to the fake clock's
+    ceiling; the held branch of `_sync_due` returning `False`: no further sync). A fourth
+    test covers the review's first minor finding (the `last_sync_at = None` at the end of
+    the random wait: removed, a printing daemon syncs 10 s after the last sync, not at the
+    wait's end of 2 s).
 
 ## For the other builders
+
+- **The contract's wording on staleness** (from the review): [the wizard and the front
+  server](../../../../contracts/wizard-front-server.md) says stale "for 40 seconds" and
+  "from 40 seconds after the restart"; the code, the guide and the details' test make a
+  report stale only past 40 s (fresh at 40, stale at 41). Whoever owns that contract
+  should say "more than 40 seconds"; this batch keeps to `delivery/`.
 
 - **A sync may now be held up to 55 s on the request's thread.** The front server's
   `/printer/` route must not put a shorter time limit on it, and must call `relay.stop()`

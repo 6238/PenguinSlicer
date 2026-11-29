@@ -416,7 +416,10 @@ waits a random time of up to 10 seconds before it syncs again, so that they do n
 arrive together; during that wait it sends no sync at all, even for a change of the
 printer's state.
 
-**What it costs.** The front server spends one thread on every idle daemon. Set to 100
+**What it costs.** The front server spends one thread on every idle daemon, and never
+more than one: a daemon has one held sync at a time, and a new one ends the earlier at
+once, so a daemon that posts again after a proxy cut its connection still holds one
+thread. Set to 100
 threads, it has room for about fifty idle daemons beside the pages that follow a slice
 job or a print and users' short requests; the target for those pages is
 [the front server's guide](../front/README.md)'s to state.
