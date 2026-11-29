@@ -9,8 +9,10 @@ hours wrong, behaves exactly like any other: the relay never sees the daemon's w
 
 One delivery job runs at a time, on a one-worker executor, so syncs keep going during an
 upload and the printer never looks offline while a file is on its way. The job thread
-reports its stage through `job_progress`, which the next sync carries to the relay (at
-most once a second while it moves).
+reports its stage through `job_progress`, which the next sync carries to the relay (each
+second while a job is taken, with a relay that holds; at most once a second while it
+moves, with the older relay). An idle daemon's held sync runs on a thread of its own
+(`HeldThread`), so the loop goes on watching the printer while the relay holds it.
 
 A delivery job, on the daemon:
 
