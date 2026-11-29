@@ -1588,9 +1588,18 @@ every error code, and every timing.
 
 The session at the H2S settles it, by recording what the printer really sends. Part of
 it, a print started by the daemon, needs a relay that the daemon's computer can reach:
-the hosted front server (the plan's phase 3), or a front server started by hand on
-another computer of the same network. No daemon has yet reached a relay on another
-computer. Each thing to be learned is listed with what depends on it:
+the hosted front server (the plan's phase 3), or a front server started by hand. No daemon
+has yet reached a relay on another computer. Until the hosted front server exists, the
+session runs the front server on the daemon's computer itself, reached by the daemon on that
+computer's own address, so that nobody else on the printer's network can reach it, or on
+another computer reached through a tunnel to its own address. A front server listening on
+the printer's network needs no tunnel, but on one machine it signs in whoever opens its
+address, so anyone on that network could pair, send and unpair while it runs: that choice is
+the owner's alone, for a network with nobody else on it, and is not recommended. How the
+session runs, step by step, is
+[the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md), tried against
+the simulated printer and never yet at the H2S. Each thing to be learned is listed with what
+depends on it:
 
 - **The first status documents after a start command**, one by one: how long the H2S
   takes to show a print, for a small file and a large one, and whether the previous
