@@ -1569,7 +1569,10 @@ with what depends on it:
 - **What an idle H2S reports**, and any main state the table does not list, which as built
   refuses every send until the value is added.
 - **Whether the upload and the removal of a file behave as the daemon assumes**, since
-  an upload is judged by what the printer lists afterwards.
+  an upload is judged by what the printer lists afterwards: the format of the printer's
+  file listing, and the version of the secure connection the upload goes over, either of
+  which can stop delivery outright. The daemon now reports that version for every upload,
+  so the session's log holds it, and every printer's log after it.
 - **What the printer and the daemon do when the network is cut** between the upload and
   the start, and when the printer is switched off during a print and on again: whether
   the rules of [How a start is decided](#how-a-start-is-decided-so-that-a-print-is-never-started-twice)
