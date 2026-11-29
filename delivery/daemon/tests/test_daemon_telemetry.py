@@ -335,6 +335,22 @@ def test_a_wait_that_runs_late_is_said_at_most_once_in_ten_minutes(daemon):
                                               'doing': 'syncing'}]
 
 
+def test_a_wait_40_s_late_on_both_clocks_is_late_and_not_the_computer_having_slept(daemon):
+    """Both clocks move 41 s over a wait asked to take one: the daemon was late, and the
+    wall clock moved no further than its own, so the computer did not sleep."""
+    loop = daemon.loop()
+
+    def sleep(seconds):
+        daemon.clock.sleep(seconds + 40)    # the wall clock follows the daemon's own
+        loop.stop()
+
+    loop.sleep = sleep
+    loop.run_forever()
+    assert daemon.reports('daemon_late') == [{'asked_s': 1.0, 'took_s': 41.0,
+                                              'doing': 'syncing'}]
+    assert daemon.reports('computer_slept') == []
+
+
 def test_a_delivery_job_notes_each_stage_to_the_first_status_after_the_start(daemon):
     printer = FakePrinter(starts_running=True)
     loop = daemon.loop(printer)
@@ -397,6 +413,37 @@ def test_only_the_first_fresh_status_after_the_start_is_noted(daemon):
     assert daemon.reports('job_ended')[0]['ok'] is True
 
 
+class LateSpeaker(FakePrinter):
+    """A printer whose first fresh status document after the start command was sent three
+    seconds before it (as a real printer's latest document usually is), and whose next,
+    half a second old, shows the print."""
+
+    def start(self, remote_name):
+        self.remote_name = remote_name
+        self.after_start = [dict(IDLE, report_age_s=3.0),
+                            dict(running(remote_name), report_age_s=0.5)]
+        return super().start(remote_name)
+
+    def snapshot(self):
+        after = getattr(self, 'after_start', None)
+        if after:
+            self.set(after.pop(0))
+        return super().snapshot()
+
+
+def test_a_status_document_from_before_the_start_command_is_not_the_first_after_it(daemon):
+    printer = LateSpeaker()
+    loop = daemon.loop(printer)
+    daemon.relay.sync_job = dict(JOB, id='j8f3a2c10')
+    loop.tick()
+    [first] = daemon.reports('first_status_after_start')
+    # The start command went at the clock's reading t; the poll two seconds later saw a
+    # document half a second old: it was sent 1.5 s after the command.
+    assert first == {'delivery': 'j8f3a2c10',
+                     'after_ms': int((rl.START_POLL_SECONDS - 0.5) * 1000),
+                     'printer_state': pr.RUNNING, 'shows_print': True}
+
+
 def test_an_acknowledgement_sent_again_is_not_a_second_job_ended(daemon):
     loop = daemon.loop()
     daemon.relay.ack_error = RelayError('ack answered 503')
@@ -415,8 +462,13 @@ def test_a_recent_jobs_end_is_reported_once_past_the_memory_of_200(daemon):
     ids = [f'j{n:08x}' for n in range(rl.ACK_MEMORY + 1)]
     for job_id in ids:
         loop._ack(job_id, True)
-    loop._ack(ids[-2], True)                       # a recent one, acknowledged again
-    assert [f['delivery'] for f in daemon.reports('job_ended')].count(ids[-2]) == 1
+    # ids[1] is the oldest of the latest 200: acknowledged again, it is no second job_ended.
+    loop._ack(ids[1], True)
+    ended = [f['delivery'] for f in daemon.reports('job_ended')]
+    assert ended.count(ids[1]) == 1
+    # ids[0] is past the memory, forgotten: its end is said again.
+    loop._ack(ids[0], True)
+    assert [f['delivery'] for f in daemon.reports('job_ended')].count(ids[0]) == 2
 
 
 def test_every_gate_answer_is_noted(daemon):
@@ -528,6 +580,20 @@ def test_an_older_relay_answering_404_is_not_the_relay_out_of_reach(daemon):
     assert 'relay_unreachable' not in daemon.events()
 
 
+def test_a_page_in_front_of_the_relay_answering_telemetry_is_the_relay_out_of_reach(daemon):
+    """A ChallengeDetected is a RelayError, yet the page that raised it is not the relay:
+    the relay is out of reach, and said so once it answers."""
+    daemon.telemetry.watch = tm.RelayWatch(daemon.telemetry, daemon.clock)
+    daemon.telemetry.note('computer_slept', slept_s=40)
+    daemon.relay.telemetry_answers = [ChallengeDetected('expected JSON from the relay')]
+    daemon.telemetry.send_due()
+    daemon.clock.advance(30)
+    daemon.telemetry.watch.answered()
+    [fields] = daemon.reports('relay_unreachable')
+    assert fields['failures'] == 1 and fields['last_reason'] == 'challenge'
+    assert fields['for_s'] == 30
+
+
 # -- sending ---------------------------------------------------------------------------------
 
 def test_the_first_report_after_a_start_goes_at_once_then_one_request_in_ten_seconds(daemon):
@@ -556,6 +622,28 @@ def test_at_most_50_reports_a_request_and_the_rest_at_the_next(daemon):
     daemon.telemetry.send_due()
     assert len(daemon.relay.telemetry_bodies[0][0]['reports']) == 50
     assert len(daemon.telemetry.pending()) == 20
+
+
+def test_a_body_stays_within_32768_bytes_and_the_rest_go_in_the_next_request(daemon):
+    """Twenty errors of about two kilobytes each are about 40 KB: the first request takes
+    as many as fit within the relay's 32,768 bytes, as the relay client sends the body, and
+    the next request the rest."""
+    frames = [f'penguin_delivery_daemon.run_loop:f{i}:{i}' for i in range(60)]
+    for _ in range(20):
+        daemon.telemetry.note('error', doing='uploading', kind='OSError', message='m' * 300,
+                              where=frames[-1], trace=' > '.join(frames))
+    queued = daemon.telemetry.pending()
+    assert sum(len(json.dumps(r).encode()) for r in queued) > 32_768
+    daemon.telemetry.send_due()
+    first, _token = daemon.relay.telemetry_bodies[0]
+    assert len(json.dumps(first).encode()) <= 32_768
+    sent = len(first['reports'])
+    assert 0 < sent < 20
+    daemon.clock.advance(10)
+    daemon.telemetry.send_due()
+    second, _token = daemon.relay.telemetry_bodies[1]
+    assert [r['n'] for r in second['reports']] == list(range(sent + 1, 21))
+    assert daemon.telemetry.pending() == []
 
 
 def test_accepted_through_forgets_only_what_it_names(daemon):

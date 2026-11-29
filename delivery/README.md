@@ -1385,11 +1385,13 @@ is what bounds what strangers can add to the log. An honest daemon is far inside
 delivery job makes about a dozen reports, and a printer that keeps refusing a connection
 makes at most one a few seconds.
 
-What the limits let into the log, at the most: a line is at most about two and a half
-kilobytes, so a broken paired daemon can add about 12.5 megabytes a day; one address
-without a token about 2.5 megabytes a day; and every report without a token together,
-from however many addresses, about 25 megabytes a day, which is the most a stranger can add,
-on top of every paired daemon's own share.
+What the limits let into the log, at the most: the relay itself holds each report to two
+kilobytes as the log writes it, shortening its texts the way the daemon does, since a
+report without a token can come from anyone and the daemon's own care cannot be trusted. A
+line is then at most about two and three-quarter kilobytes, so a broken paired daemon can
+add about 14 megabytes a day; one address without a token about 2.75 megabytes a day; and
+every report without a token together, from however many addresses, about 27.5 megabytes a
+day, which is the most a stranger can add, on top of every paired daemon's own share.
 
 **While the relay cannot be reached,** the daemon keeps its reports in its memory, at most
 500, and sends them once the relay answers, oldest first. Past 500 it drops the oldest and

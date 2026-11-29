@@ -231,6 +231,66 @@ decisions the fixes made:
     Minor finding 1 (the give-back untested) and 2 (`relay_reason`'s `challenge` never run)
     have a test each.
 
+The second review of pull request #71 found five blocking and five minor points. Each
+blocking one was real. For finding 1 the new relay test failed on the code as it was (no
+fit, no `MAX_REPORT_BYTES`); for findings 2 to 5 the code was right but untested, so each new
+test was seen to fail with the reviewer's mutation in place (`MAX_BODY_BYTES * 20` in
+`_body`; `if False:` for `spoke_at < hold.sent_at`; `moved > SLEPT_S`; `>= 2` for
+`ACK_MEMORY`), together with minor finding 1's (`ChallengeDetected` taken out of
+`_answered`), five tests failing and no other, then all passing with the code put back. The
+decisions the fixes made:
+
+39. **The relay fits each report's own fields to 2,048 bytes as the log writes them,
+    shortening texts, rather than refusing or dropping a report over it** (blocking finding
+    1). The details stated a bound on lines that only the daemon kept; the reviewer offered
+    refusing or dropping, or correcting the documents. Dropping would lose an honest
+    daemon's error whose text is outside ASCII (an operating system's message in another
+    language is longer escaped than in UTF-8), and correcting the documents would leave a
+    stranger's share of the log at about 122 MB a day. The relay shortens in the daemon's
+    order (`fit_fields`: the trace's outermost frames, its newest kept, then `detail`, then
+    `message`, then each other text the longest first, then the newest frame), each cut
+    marked `…`. It measures the fields with the escaping the front server's log writes
+    (`json.dumps` with its defaults), the larger of the two forms, so the bound holds
+    whichever form a writer uses. Measured on Sun 2026-11-29: the largest line the relay
+    writes for any event, every text in four-byte characters and every field at its longest,
+    is 2,748 bytes. The details' figures are corrected to match: about 2,750 bytes a line,
+    about 14 MB a day for a paired daemon, 2.75 MB for an address, 27.5 MB for every
+    unverified report together (they said 2,550, 12.5, 2.5 and 25, leaving out the front
+    server's `time`, `component` and `event`). To overrule: refuse the request (`400`) in
+    `Intake.take` when a report is over the bound, and say in the details that a daemon's
+    error in another language may be lost.
+40. **The relay keeps a trace from its newest end when it cuts it to 2,000 characters**, as
+    the details say and the daemon does (decision 14); it kept the oldest end. Found while
+    fixing finding 1. To overrule: `clean_text`'s `newest_end`.
+41. **The body test uses twenty errors of about two kilobytes, and measures the body as the
+    relay client sends it** (`json.dumps` with its defaults, as `requests` does), against
+    the relay's 32,768 bytes (blocking finding 2). The daemon's 1,024 bytes of room are for
+    the body's head and the spaces the client's JSON adds.
+42. **The test of a document from before the start command uses a printer whose first fresh
+    document after the command is three seconds old and whose next, two seconds later, is
+    half a second old**, and asserts `after_ms` 1500 and `shows_print` true (blocking
+    finding 3).
+43. **The test of the memory of 200 acknowledges `ids[1]` again, the oldest of the latest
+    200, and then `ids[0]`, which is forgotten and said again** (blocking finding 5), as the
+    reviewer proposed.
+44. **`_start_sent_at` is removed** (minor finding 3): `_rebuilt_hold` hands back the
+    latest hold, whose `sent_at` is the command's moment, or a hold not sent here, so the
+    comparison could never be false where the other checks passed. To overrule: put it back
+    with a test of a hold sent here that is not the latest, which the code cannot make
+    today.
+45. **The words test reads the module docstring of a file that names `__doc__`** (minor
+    finding 4), the three commands whose `--help` prints it; the other docstrings are still
+    left to review. A planted command's docstring is found.
+46. **`telemetry_unknown` keeps counting an unknown field under its event's name, without
+    the field's name** (minor finding 5, declined). The details name the line's fields
+    (`daemon`, `event`, `count`). Naming each field would let one report write a line for
+    each unknown field it carries: a report of 32 kilobytes holds over a thousand, so the 30
+    unverified reports an address may have kept in a minute could write tens of thousands
+    of lines a minute, past the bound of decision 39. The event's name says where to look.
+    To overrule: a `field` in the line, with a cap on the distinct names counted for each
+    key in a minute.
+47. **The record's figures are from the runs after the second review** (minor finding 2).
+
 ## Targets missed
 
 1. **The daemon's tests were written after its code, not before.** The relay's tests were
@@ -248,15 +308,22 @@ decisions the fixes made:
    check against the installed library, but no attempt to a real printer has been reported.
 6. **`upload_done` has no `tls_version`** (decision 17), so the upload's TLS version, one of
    the plan's risks, is not gathered by telemetry.
-7. **Coverage of the daemon's telemetry module is 95 %** (401 statements, 13 missed, 11
-   branches partly run), below the 98 % of the run loop. The record said before the review
-   that the missed lines were defensive branches; that was false for the relay's, which
-   were six `400` refusals any client can reach, the drop of a number past 10¹² and a
-   missing version written `unknown` (blocking finding 3, now each tested). The relay's
-   module is now at 99 % (246 statements, 2 missed: a word of a fixed set sent as a
-   non-string, `fields` sent as `null`). The daemon's missed lines include a marker that
+7. **Coverage of the daemon's telemetry module is 96 %** (401 statements, 12 missed, 10
+   branches partly run), below the 98 % of the run loop. The record said before the first
+   review that the missed lines were defensive branches; that was false for the relay's,
+   which were six `400` refusals any client can reach, the drop of a number past 10¹² and a
+   missing version written `unknown` (now each tested), and the second review found the
+   daemon's limit on a request's body untested though covered by no line count (now tested,
+   decision 41). Coverage of a line is not a test of it: the second review's five
+   mutations each left the suite passing on lines that were run. The relay's module is at
+   99 % (281 statements, 2 missed: a word of a fixed set sent as a non-string, `fields` sent
+   as `null`; 4 branches partly run, two of them `fit_fields` meeting a report whose trace
+   alone fits it or that has no trace). The daemon's missed lines include a marker that
    cannot be read, a platform that names no version on Windows and macOS's empty version,
    and branches of `PrinterWatch` and `LoopWatch` that catch their own faults.
+8. **The relay may shorten an honest daemon's report whose texts are outside ASCII**
+   (decision 39): such a report fitted by the daemon to 2,048 bytes in UTF-8 can be longer
+   escaped. The texts are cut, marked `…`; nothing is lost but their ends.
 
 The figures of the whole, on an aarch64 Linux machine with two workers' share of eight
 processors, each run in random order (pytest-randomly):

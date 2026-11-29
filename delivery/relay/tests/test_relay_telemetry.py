@@ -143,15 +143,58 @@ def test_unknown_lines_are_written_at_most_once_a_minute_for_each_daemon(bench):
 def test_texts_over_their_length_are_cut(bench):
     # (No run of k or o: the bench's secret keys are b'k' * 32 and b'o' * 32.)
     fields = {'doing': 'uploading', 'kind': 'Q' * 400, 'message': 'm' * 400,
-              'where': 'w' * 400, 'trace': 't' * 2500, 'delivery': 'j8f3a2c10'}
+              'where': 'w' * 400, 'trace': 't', 'delivery': 'j8f3a2c10'}
     post(bench, body([report(1, 'error', fields)]), token=bench.token)
     [(_, line)] = lines(bench)
     assert len(line['kind']) == 300 and len(line['message']) == 300
-    assert len(line['trace']) == 2000
+    assert len(line['where']) == 300
     post(bench, body([report(2, 'fetch_failed', {'delivery': 'j8f3a2c10', 'attempt': 1,
                                                  'reason': 'r', 'detail': 'd' * 1200})]),
          token=bench.token)
     assert len(lines(bench)[-1][1]['detail']) == 1000
+    # A trace is cut to 2,000 kept from its newest end (with the other fields of an error,
+    # 2,000 characters are over the line's 2,048 bytes: the fit below shortens it again).
+    assert tm.field_value(tm.TRACE, 'a' * 600 + 'z' * 2000) == (True, 'z' * 2000)
+
+
+def own_fields(line):
+    """The fields of a line that its report gave: those after the relay's head."""
+    return {name: value for name, value in line.items() if name not in HEAD}
+
+
+def test_a_report_over_2048_bytes_as_the_log_writes_it_is_fitted_newest_frames_kept(bench):
+    """Every text at its length in four-byte characters, sent without a token: about
+    12 KB as UTF-8 and 35 KB as the log's JSON writes it, with each character escaped.
+    The line keeps the report's own fields to 2,048 bytes as the log writes them, the
+    trace's outermost frames going first, then the detail, then the message, then the
+    longest other text, each cut marked by `…`; the whole line is then about 2.5 KB."""
+    wide = '\U0001F600'
+    frames = ' > '.join(f'penguin_delivery_daemon.m{i}:f:{i}' for i in range(200))
+    fields = {'doing': 'uploading', 'kind': wide * 300, 'message': wide * 300,
+              'where': wide * 300, 'trace': wide * 1000 + frames[-1000:],
+              'delivery': 'j8f3a2c10'}
+    answer = post(bench, body([report(1, 'error', fields)],
+                              version='v' * 40,
+                              platform={name: 'p' * 80 for name in PLATFORM}))
+    assert answer.status_code == 200
+    [(_, line)] = lines(bench)
+    own = own_fields(line)
+    assert len(json.dumps(own).encode()) <= tm.MAX_REPORT_BYTES
+    assert len(json.dumps(line, ensure_ascii=False).encode()) <= 2_600
+    assert len(json.dumps(line).encode()) <= 2_600
+    # The trace was cut first, from its oldest end, down to its newest frames.
+    assert own['trace'].startswith('…') and own['trace'].endswith(
+        ' > penguin_delivery_daemon.m199:f:199')
+    assert own['doing'] == 'uploading' and own['delivery'] == 'j8f3a2c10'
+
+
+def test_a_report_within_2048_bytes_is_written_whole(bench):
+    fields = {'doing': 'uploading', 'kind': 'OSError', 'message': 'm' * 300,
+              'where': 'penguin_delivery_daemon.printer:upload:412',
+              'trace': 't' * 1500, 'delivery': 'j8f3a2c10'}
+    post(bench, body([report(1, 'error', fields)]), token=bench.token)
+    [(_, line)] = lines(bench)
+    assert own_fields(line) == fields
 
 
 def test_a_value_of_the_wrong_kind_is_dropped_and_a_word_out_of_its_set_is_other(bench):

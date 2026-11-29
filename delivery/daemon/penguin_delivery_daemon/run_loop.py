@@ -315,12 +315,12 @@ class RunLoop:
             telemetry.watch = self.relay_watch
             self.loop_watch = telemetry_module.LoopWatch(telemetry, clock, telemetry.wall)
         #: Delivery jobs whose end was reported, and the moments of the job in flight that
-        #: its reports measure from (the start gate's yes, the start command). The ids are
-        #: kept ACK_MEMORY at most, the oldest forgotten first.
+        #: its reports measure from (the start gate's yes; the start command's moment is
+        #: its hold's `sent_at`). The ids are kept ACK_MEMORY at most, the oldest forgotten
+        #: first.
         self._ended_reported = set()
         self._ended_order = deque()
         self._gate_yes_at = None
-        self._start_sent_at = None
         self._first_status_seen = False
         #: Runs a held sync (`submit(fn)`): `HeldThread` in `run`. None, which the tests
         #: choose unless they test the held sync, keeps an idle daemon on the rhythm as
@@ -1611,7 +1611,6 @@ class RunLoop:
                          before_state=before_state,
                          recorded=self.start_record_path is not None)
         self.hold = hold
-        self._start_sent_at = hold.sent_at
         self._first_status_seen = False
         self._note('start_sent', delivery=job_id,
                    after_gate_ms=None if self._gate_yes_at is None
@@ -1693,9 +1692,10 @@ class RunLoop:
         """`first_status_after_start`: the first whole, fresh status document the printer
         sent after this process's start command, with how long it took to come and whether
         it showed the print: the timing the session at the H2S is to measure, from every
-        printer."""
-        if (self._first_status_seen or not hold.sent_here or not fresh
-                or self._start_sent_at != hold.sent_at):
+        printer. Only a hold whose command this process sent counts: `_rebuilt_hold` hands
+        back the latest hold, whose `sent_at` is that command's moment, or one marked not
+        sent here."""
+        if self._first_status_seen or not hold.sent_here or not fresh:
             return
         age = snapshot.get('report_age_s')
         spoke_at = now - age if isinstance(age, (int, float)) else now

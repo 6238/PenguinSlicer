@@ -5,7 +5,8 @@ plan name them the user and the administrator, and the users who share a printer
 Held three ways: every error code's sentence and remedy and every stage's label; every
 string written in printer delivery's code (each line the daemon prints, its screen and its
 `pair` text, every error report and every log line is built from them; a docstring is not
-a sentence anyone is shown, and is left to review); and every line a daemon's run loop
+a sentence anyone is shown, and is left to review, but for a module's docstring that its
+`--help` prints); and every line a daemon's run loop
 writes to its screen in any test of the suite (tests/secret_guard.py, at each test's end).
 The sentences of the codes the page's example files carry are the example files'."""
 
@@ -29,11 +30,18 @@ CODE_FOLDERS = ('relay/penguin_delivery_relay', 'daemon/penguin_delivery_daemon'
 
 
 def strings_in(path):
-    """Every string constant written in a Python file but its docstrings, with its line."""
+    """Every string constant written in a Python file but its docstrings, with its line. A
+    file that names `__doc__` (a command whose `--help` prints it, `description=__doc__`)
+    shows its module's docstring to a person: that one is read too."""
     with open(path, encoding='utf-8') as handle:
-        tree = ast.parse(handle.read(), filename=path)
+        source = handle.read()
+    tree = ast.parse(source, filename=path)
+    shows_its_docstring = any(isinstance(node, ast.Name) and node.id == '__doc__'
+                              for node in ast.walk(tree))
     docstrings = set()
     for node in ast.walk(tree):
+        if isinstance(node, ast.Module) and shows_its_docstring:
+            continue
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
                              ast.AsyncFunctionDef)):
             body = getattr(node, 'body', [])
@@ -74,6 +82,19 @@ def test_the_scan_finds_a_planted_word(tmp_path):
                        '    return say("a mentor", "x")\n', encoding='utf-8')
     found = sorted(text for _line, text in strings_in(str(planted)) if OLD_WORDS.search(text))
     assert found == ['a mentor', 'ask your Team: ']
+
+
+def test_the_scan_reads_a_module_docstring_that_help_shows(tmp_path):
+    """A command whose `--help` prints its module's docstring (`description=__doc__`) shows
+    that docstring to a person: the scan reads it."""
+    planted = tmp_path / 'command.py'
+    planted.write_text('"""Run the printer for your team."""\n'
+                       'import argparse\n'
+                       'def main():\n'
+                       '    """Not shown."""\n'
+                       '    argparse.ArgumentParser(description=__doc__)\n', encoding='utf-8')
+    found = [text for _line, text in strings_in(str(planted)) if OLD_WORDS.search(text)]
+    assert found == ['Run the printer for your team.']
 
 
 def test_no_code_sentence_remedy_or_stage_label_says_the_old_words():

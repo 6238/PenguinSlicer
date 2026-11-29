@@ -2794,7 +2794,16 @@ in size, a whole number where the field is one; one report at most 2,048 bytes a
 (UTF-8). The daemon fits a report to that before it queues it (`fit`): it drops the
 outermost frames of `trace`, then shortens `detail`, then `message`, each ending in `…`, so
 that an error is never lost for its size; a report that still does not fit, which the first
-set of events cannot make, is dropped and counted (`why` `too_large`). A field of a fixed
+set of events cannot make, is dropped and counted (`why` `too_large`). The relay does not
+trust that fit, since a report without a token can come from anyone: after cutting each
+text to its length it fits the report's own fields to 2,048 bytes as the log writes them
+(`MAX_REPORT_BYTES`, `fit_fields`; JSON with every character outside ASCII escaped, so
+never fewer bytes than the same JSON in UTF-8), in the daemon's order: the outermost frames
+of `trace` first, its newest frame kept, then `detail`, then `message`, then each other text
+the longest first, and last the newest frame itself, each cut marked by `…`. A report the
+daemon fitted is never cut again by the relay, its wrapping (`n`, `at`, `event`, `level`)
+being larger than the spaces the log's JSON adds; a text outside ASCII may be, since its
+escaped form is longer than its UTF-8. A field of a fixed
 set of words with a word outside it is written `other` when the set has it, and dropped
 otherwise; a field of the wrong kind is dropped.
 
@@ -2886,14 +2895,17 @@ relay's next round or next telemetry request) the relay writes one line
 is written in a line). The minute's counts are the rate limiter's fixed windows, as every
 other limit of the relay.
 
-**What the limits allow into the log.** A line is at most about 2,550 bytes: the report's
-2,048 and at most about 500 of the fields the relay puts before it (the ids, the version of
-at most 32 characters, the four platform fields of at most 64, the two times, with their
-names), less the report's own wrapping, which the line does not repeat; about 2.5 KB. So one
-paired daemon writes at most about 12.5 MB a day (5,000 lines); one address without a token
-at most about 2.5 MB a day (1,000 lines); and all unverified reports together, from however
-many addresses, at most about 25 MB a day (10,000 lines), which is the most a stranger can
-add. The log bucket keeps ninety days.
+**What the limits allow into the log.** A line is at most about 2,750 bytes, in either of
+its JSON forms: the report's own fields, which the relay holds to 2,048 bytes as the log
+writes them, and at most about 700 of the fields the relay and the front server put before
+them (the ids, the version of at most 32 characters, the four platform fields of at most 64,
+the two times, the component and the event, with their names). The largest line the relay
+writes for any event of the first set, with every text of four-byte characters and every
+field at its longest, is 2,748 bytes as the front server's log writes it (measured on Sun
+2026-11-29). So one paired daemon writes at most about 14 MB a day (5,000 lines); one
+address without a token at most about 2.75 MB a day (1,000 lines); and all unverified
+reports together, from however many addresses, at most about 27.5 MB a day (10,000 lines),
+which is the most a stranger can add. The log bucket keeps ninety days.
 
 **The line each report becomes.** The relay calls `log("daemon", <event>, fields)` with, in
 this order: `daemon`, `group`, `verified`, `daemon_version`, `os`, `os_version`, `machine`,
@@ -2925,7 +2937,10 @@ its log): each event of the table, sent with exactly its fields, becomes one lin
 fields in their order, and the contract's example line is written as it stands; the
 fixture files' exchanges answer as written; a field not in its row and an event not in the
 list are dropped and counted, at most one `telemetry_unknown` a minute; a text over its
-length is cut; a value of the wrong kind is dropped and a word out of its set is `other`; a
+length is cut, a trace kept from its newest end; an error sent without a token with every
+text at its length in four-byte characters (about 35 KB as the log writes it) is written
+with its own fields at most 2,048 bytes and the newest frame of its trace kept, and a
+report within 2,048 bytes is written whole; a value of the wrong kind is dropped and a word out of its set is `other`; a
 pairing code in the display form in a `message` is written with it removed; a version of
 40 characters is written cut to 32, and a non-ASCII character in a platform field as `?`; no
 token writes `verified` false with `group` `null` and drops the events not marked "before
@@ -2959,15 +2974,20 @@ downloads folder; texts are cut, an error's report is fitted to 2,048 bytes oute
 first, an exception names its kind, message, `where` and trace with no path; each situation
 of the table notes its report (refused, timed-out, TLS, name, no-route connections and the
 access code refused, a connection lost and the reconnection, a cut-off previous run, a clock
-that jumps, a wait that runs late, a fetch and an upload failing then passing, each answer of
+that jumps, a wait that runs late, a wait 40 s late on both clocks noting `daemon_late` and
+no `computer_slept`, a fetch and an upload failing then passing, each answer of
 the gate, an exception in each stage of a job, while pairing and while saving the settings,
 an unpairing, the relay out of reach and back); a printer that shows the print only after
-several fresh status documents notes one `first_status_after_start`; an acknowledgement
-sent again after a failure, and one of a recent job past 200 others, notes no second
-`job_ended`; a secret and a home folder are found in any case; a report too large is dropped
+several fresh status documents notes one `first_status_after_start`, and a fresh document
+sent before the start command is not it (the next, sent 1.5 s after the command, is, with
+`after_ms` 1500); an acknowledgement sent again after a failure, and one of the oldest job
+within the latest 200, notes no second `job_ended`, while the job just past the 200 is
+forgotten and its end said again; a secret and a home folder are found in any case; a report too large is dropped
 and said as `too_large`, and `since` is the time of the first drop; the older relay's `404`
-is not the relay out of reach; the first report goes at once and then one
-request in ten seconds, 50 reports at most; `accepted_through` forgets only what it names;
+is not the relay out of reach, and a page in front of the relay answering telemetry is; the
+first report goes at once and then one request in ten seconds, 50 reports at most, and a
+body of twenty errors of about two kilobytes each stays within 32,768 bytes, the rest going
+in the next request; `accepted_through` forgets only what it names;
 the 501st report drops the oldest and a `reports_dropped` is sent; a `429` waits its
 `Retry-After`; a `400` drops its reports and counts them; a relay out of reach keeps the
 reports and waits the backoff; a refused token sends the reports again without it; no
@@ -3000,7 +3020,9 @@ kept as built, since an installed caller of it may match them.
 
 *Tests* (`tests/test_words.py`, and the guard): no string written in printer delivery's code
 (the two halves, the together run, the simulated printer and the scripts), docstrings
-apart, says any of the three words in any case, and the scan finds one planted on purpose;
+apart but for a module's docstring that its `--help` prints (a file naming `__doc__`), says
+any of the three words in any case, and the scan finds one planted on purpose, in a string
+and in such a docstring;
 no code's sentence or remedy, stage label, printer stage's words or printer error's meaning
 says them; each code's sentence and remedy that an example file carries matches the code's
 own, its figures and optional parts aside (a rate limit's, which the contract's `Relay`

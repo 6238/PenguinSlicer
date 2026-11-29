@@ -23,7 +23,9 @@ What the relay does with a request:
 5. A report taken is checked against EVENTS: an event not listed, or a field not in its
    row, is dropped and counted in one `telemetry_unknown` line at most once a minute for
    each daemon; every text is cut to its length, and anything that looks like a pairing code
-   in its display form is removed.
+   in its display form is removed; and the report's own fields are fitted to
+   MAX_REPORT_BYTES as the log writes them (`fit_fields`), whatever the daemon claims to
+   have fitted, so that no line is longer than README-details.md says.
 
 The memory of what each key took is bounded: one key for each verified daemon (its latest
 `boot`), and at most `RelaySettings.telemetry_unverified_keys` unverified keys, the one used
@@ -31,6 +33,7 @@ longest ago forgotten first, each forgotten `telemetry_unverified_key_s` after i
 request.
 """
 
+import json
 import math
 import re
 import threading
@@ -51,6 +54,13 @@ MAX_PLATFORM_CHARS = 64
 MAX_TEXT_CHARS = 300
 MAX_DETAIL_CHARS = 1000
 MAX_TRACE_CHARS = 2000
+#: The most bytes of a report's own fields in its line, as the log writes them (JSON with
+#: every character outside ASCII escaped, the larger of its two forms): a report over it is
+#: fitted (`fit_fields`).
+MAX_REPORT_BYTES = 2048
+#: The mark of a text the relay shortened to fit, and the separator of a trace's frames.
+CUT = '…'
+FRAME_SEPARATOR = ' > '
 #: The most characters of a report's `at` and of an unknown event's name in its line.
 MAX_STAMP_CHARS = 32
 MAX_EVENT_CHARS = 64
@@ -147,14 +157,63 @@ def ascii_text(value, limit):
     return ''.join(ch if ' ' <= ch <= '~' else '?' for ch in value[:limit])
 
 
-def clean_text(value, limit):
-    """A report's text as its line carries it: cut, with anything that looks like a pairing
-    code in its display form, a download address's secret part or a bearer token removed;
-    None for anything that is not a string."""
+def clean_text(value, limit, newest_end=False):
+    """A report's text as its line carries it: cut (kept from its end when `newest_end`, as
+    a trace is), with anything that looks like a pairing code in its display form, a
+    download address's secret part or a bearer token removed; None for anything that is not
+    a string."""
     if not isinstance(value, str):
         return None
+    if newest_end:
+        text = PAIRING_CODE_RE.sub(REMOVED_CODE, value[-limit * 2:])
+        return redact(text)[-limit:]
     text = PAIRING_CODE_RE.sub(REMOVED_CODE, value[:limit * 2])
     return redact(text)[:limit]
+
+
+def written_size(fields):
+    """The bytes of `fields` as the log writes them: JSON with each character outside ASCII
+    escaped, never fewer bytes than the same JSON in UTF-8."""
+    return len(json.dumps(fields, allow_nan=False))
+
+
+def _shorten(fields, name, limit, *, from_start):
+    """Cut the text `fields[name]` until `fields` fits `limit` or nothing of the text is
+    left, marked by CUT: its start goes when `from_start` (a trace's outermost end), else
+    its end."""
+    value = fields[name]
+    while value and written_size(fields) > limit:
+        over = written_size(fields) - limit
+        # An escaped character is at most 12 bytes: cut what that many would be, at least.
+        keep = max(0, len(value) - max(1, over // 12))
+        value = value[len(value) - keep:] if from_start else value[:keep]
+        fields[name] = CUT + value if from_start else value + CUT
+
+
+def fit_fields(fields, kinds):
+    """A report's own fields fitted to MAX_REPORT_BYTES as the log writes them, as the daemon
+    fits its report: the outermost frames of `trace` first (its newest frame kept), then
+    `detail`, then `message`, then each other text, the longest first, and last the newest
+    frame of `trace` itself. Words, numbers and ids are never cut; the first set of events
+    has no row whose fields other than texts come near the limit."""
+    if written_size(fields) <= MAX_REPORT_BYTES:
+        return fields
+    trace = fields.get('trace')
+    if isinstance(trace, str) and FRAME_SEPARATOR in trace:
+        frames = trace.split(FRAME_SEPARATOR)
+        while len(frames) > 1 and written_size(fields) > MAX_REPORT_BYTES:
+            frames = frames[1:]
+            fields['trace'] = CUT + FRAME_SEPARATOR + FRAME_SEPARATOR.join(frames)
+    texts = [name for name, kind in kinds.items()
+             if kind in _LENGTHS and isinstance(fields.get(name), str)]
+    order = [name for name in ('detail', 'message') if name in texts]
+    order += sorted((name for name in texts if name not in order and name != 'trace'),
+                    key=lambda name: -written_size(fields[name]))
+    for name in order:
+        _shorten(fields, name, MAX_REPORT_BYTES, from_start=False)
+    if 'trace' in texts:
+        _shorten(fields, 'trace', MAX_REPORT_BYTES, from_start=True)
+    return fields
 
 
 def _plain_number(value, whole):
@@ -172,7 +231,7 @@ def _plain_number(value, whole):
 def field_value(kind, value):
     """(kept, value): whether the field is written, and as what."""
     if kind in _LENGTHS:
-        text = clean_text(value, _LENGTHS[kind])
+        text = clean_text(value, _LENGTHS[kind], newest_end=(kind == TRACE))
         return text is not None, text
     if kind in (NUMBER, INT):
         number = _plain_number(value, kind == INT)
@@ -432,10 +491,12 @@ class Intake:
         unknown = [name for name in sent if name not in row['fields']]
         for _name in unknown:
             self._count_unknown(key, event)
+        own = {}
         for name, kind in row['fields'].items():
             if name not in sent:
                 continue
             kept, value = field_value(kind, sent[name])
             if kept:
-                fields[name] = value
+                own[name] = value
+        fields.update(fit_fields(own, row['fields']))
         return event, fields
