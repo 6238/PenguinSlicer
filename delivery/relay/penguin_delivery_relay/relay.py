@@ -14,6 +14,7 @@ import re
 import secrets
 import threading
 import time
+import unicodedata
 from collections import namedtuple, deque
 
 from . import deliveries as dl
@@ -62,6 +63,17 @@ def _bounded_number(value):
     return value
 
 
+def snapshot_text(value):
+    """A text of a daemon's snapshot as the relay keeps it: control, format and direction
+    characters (a line break, a right-to-left override, a zero-width space) removed, as
+    from the printer's name at the offer, then cut to MAX_SNAPSHOT_TEXT. These texts reach
+    every user of the group, inside sentences, so nothing in them may move or hide the
+    text around them."""
+    kept = ''.join(ch for ch in value[:MAX_SNAPSHOT_TEXT * 4]
+                   if not unicodedata.category(ch).startswith('C'))
+    return kept[:MAX_SNAPSHOT_TEXT]
+
+
 def bounded_snapshot(snapshot):
     """The part of a daemon's snapshot the relay keeps (see SNAPSHOT_TEXT), or None."""
     if not isinstance(snapshot, dict):
@@ -70,7 +82,7 @@ def bounded_snapshot(snapshot):
     for key in SNAPSHOT_TEXT:
         value = snapshot.get(key)
         if isinstance(value, str):
-            kept[key] = value[:MAX_SNAPSHOT_TEXT]
+            kept[key] = snapshot_text(value)
         elif value is None and key in snapshot:
             kept[key] = None
     for key in SNAPSHOT_NUMBERS:
@@ -78,7 +90,7 @@ def bounded_snapshot(snapshot):
             kept[key] = _bounded_number(snapshot.get(key))
     printer = snapshot.get('printer')
     if isinstance(printer, dict):
-        kept['printer'] = {key: printer[key][:MAX_SNAPSHOT_TEXT]
+        kept['printer'] = {key: snapshot_text(printer[key])
                            if isinstance(printer.get(key), str) else None
                            for key in SNAPSHOT_PRINTER}
     return kept
@@ -443,6 +455,11 @@ class PrinterRelay:
         if last is not None and last['id'] != job['id']:
             offered['previous_start'] = {'id': last['id'], 'filename': last['filename'],
                                          'age_s': int(now - last['at'])}
+            # The relay followed that print to the printer's own report of its end: a
+            # restarted daemon need not hold the printer for it.
+            earlier = self._deliveries.get(last['id'])
+            if earlier is not None and earlier.state == dl.DONE:
+                offered['previous_start']['ended'] = True
         return offered
 
     def _follow_prints(self, code, status, progress, now):
@@ -663,7 +680,7 @@ class PrinterRelay:
             return {'records': len(self._records), 'deliveries': len(self._deliveries)}
 
     def ping(self, code):
-        """Read-only health answer for `penguincam-printer status`.
+        """Read-only health answer for the daemon's status command.
 
         Stores nothing: it is no word of the daemon's run, so the record's `daemon_seen_at`
         is left as it was."""

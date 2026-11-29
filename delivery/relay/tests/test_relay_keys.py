@@ -80,7 +80,8 @@ def test_a_record_that_names_another_daemon_by_the_write_is_not_moved(bench):
     The move is the record's daemon's alone."""
     bench.paired()
     after = replaced(bench)
-    assert after.relay.key_used(SECOND_DAEMON, GROUP, 'current', 'sync') is None
+    paired_at = after.paired_record()['paired_at']
+    assert after.relay.key_used(SECOND_DAEMON, GROUP, 'current', 'sync', paired_at) is None
     assert after.paired_record()['token_key'] == fingerprint(KEY)
     assert after.log.events('token_key_moved') == []
 
@@ -135,7 +136,8 @@ def test_an_emergency_replacement_refuses_every_token(bench):
     bench.offer(code=OTHER_CODE, daemon=SECOND_DAEMON)
     second = bench.token
     after = replaced(bench, keep_previous=False)
-    for token in (second, bench.relay.issue_token(DAEMON, GROUP)):
+    for token in (second, bench.relay.issue_token(DAEMON, GROUP,
+                                                  bench.paired_record()['paired_at'])):
         answer = after.sync(token=token)
         assert (answer.status_code, answer.get_json()) == (401, {'error': 'repair'})
     assert after.relay.previous_key_daemons() == []

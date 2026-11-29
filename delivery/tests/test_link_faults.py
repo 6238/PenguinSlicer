@@ -273,7 +273,8 @@ def test_a_clean_delivery_leaves_nothing_in_the_daemons_log_that_looks_like_an_e
     assert alarming == []
     # It says plainly what it is doing, stage by stage.
     for words in ('paired with the relay', 'downloading the sliced file',
-                  'uploading to the printer', 'starting the print', 'acknowledged: ok'):
+                  'uploading to the printer', 'starting the print',
+                  'PenguinSlicer has been told it started'):
         assert any(words in line for line in shop.logged), words
 
 
@@ -284,7 +285,7 @@ def test_a_relay_that_restarts_reads_in_the_daemons_log_as_routine(tmp_path):
     shop.drive(30)
     lines = [line for line in shop.logged if 'network:' in line]
     assert lines and 'it may be restarting' in lines[0]
-    assert any('the relay is answering again' in line for line in shop.logged)
+    assert any('PenguinSlicer is answering again' in line for line in shop.logged)
 
 
 def test_a_daemon_clock_wrong_by_hours_changes_nothing(tmp_path):

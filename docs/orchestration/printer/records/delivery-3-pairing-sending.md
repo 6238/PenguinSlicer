@@ -17,7 +17,7 @@ counted by the relay, the daemon's own words when it is unpaired, and the tests 
 halves together. What was built is described in the details file under
 [Pairing, sending and unpairing in phase 5](../../../../delivery/README-details.md#pairing-sending-and-unpairing-in-phase-5),
 and in plain words in the guide's
-[Pairing in phase 5](../../../../delivery/README.md#pairing-in-phase-5) and
+[Pairing in phase 5](../../../../delivery/README.md#how-a-group-and-a-daemon-are-paired) and
 [A daemon that was switched off](../../../../delivery/README.md#a-daemon-that-was-switched-off).
 
 The code is in `delivery/daemon/penguin_delivery_daemon/` (`pairing.py`, new; `config.py`,

@@ -100,7 +100,7 @@ What the batch builds:
     own** (for a send's `429`, the limit of sends, not a repeat's), and their check accepts
     either file the README gives. The fakes model a repeat as `202`. To overrule: let a test
     choose the file in `refuse`.
-11. **The page lives at `docs/guides/how-to-pair-a-printer.md`, served by nothing, and the
+11. **The page lives at [docs/guides/how-to-pair-a-printer.md](../../../guides/how-to-pair-a-printer.md), served by nothing, and the
     links open it on GitHub's `main`;** "How to update it" opens its section "When the program
     is out of date" (`UPDATE_GUIDE`). No guide says where the page belongs. To overrule: serve
     it from the front server and change `PAIRING_GUIDE`.

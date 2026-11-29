@@ -22,7 +22,7 @@ def sync_as(bench, agent):
 
 def test_the_daemon_built_here_is_the_version_the_relay_calls_current():
     assert VERSION == CURRENT
-    assert USER_AGENT == f'penguincam-printer/{CURRENT}'
+    assert USER_AGENT == f'penguinslicer-daemon/{CURRENT}'
     assert PREVIOUS_VERSION != VERSION
 
 

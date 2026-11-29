@@ -30,7 +30,8 @@ from werkzeug.exceptions import HTTPException
 
 from . import telemetry as tm
 from .contract import SlicedFileGone, StoreUnavailable
-from .errors import MAX_DETAIL_CHARS, error_report, exception_text, reason_text, report_for_code
+from .errors import (MAX_DETAIL_CHARS, error_report, exception_text, reason_text, redact,
+                     report_for_code)
 from .limits import Limit
 from .relay import bounded_snapshot
 from .service import parse_version, trace_text, version_from_agent
@@ -116,11 +117,12 @@ def make_daemon_app(relay):
         return jsonify({'error': 'store unavailable'}), 503
 
     def gate(route, name, count):
-        """(daemon, group, refusal) for a route with a token."""
+        """(daemon, group, refusal) for a route with a token. A daemon's allowance is
+        counted for its group and its daemon id, as everything else of a printer is."""
         identity = relay.read_token_and_key(bearer())
-        daemon, group, which = identity if identity else (None, None, None)
-        refusal = limited(name, f'daemon:{daemon}' if daemon else f'address:{address()}',
-                          count)
+        daemon, group, which, paired_at = identity if identity else (None, None, None, None)
+        refusal = limited(name, f'daemon:{group}/{daemon}' if daemon
+                          else f'address:{address()}', count)
         if refusal is not None:
             line(route, 429, daemon=daemon, group=group, code='rate_limited')
             return daemon, group, refusal
@@ -135,16 +137,23 @@ def make_daemon_app(relay):
             line(route, 401, code='token_invalid')
             return None, None, (jsonify({'error': 'repair'}), 401)
         try:
-            paired = relay.paired_daemon(daemon, group)
+            paired = relay.paired_daemon(daemon, group, paired_at)
         except StoreUnavailable as error:
             return daemon, group, unavailable(route, error, daemon=daemon, group=group)
         if not paired:
             line(route, 403, daemon=daemon, group=group, code='unpaired')
             return daemon, group, (jsonify({'error': 'unpaired'}), 403)
-        relay.heard(daemon, request.headers.get('User-Agent'), sync=route == 'sync')
-        # A token under the previous key: the sync's answer hands the daemon a new one.
-        g.new_token = relay.key_used(daemon, group, which, route)
+        relay.heard((group, daemon), request.headers.get('User-Agent'),
+                    sync=route == 'sync')
+        # A token under the previous key, or one that names no pairing: the sync's answer
+        # hands the daemon a new one.
+        g.new_token = relay.key_used(daemon, group, which, route, paired_at)
         return daemon, group, None
+
+    def routed_path():
+        """The request's path as a line may hold it: a download address cut out
+        (contracts/relay-caller.md, "The log": no line holds a download address)."""
+        return redact(request.path)[:MAX_DETAIL_CHARS]
 
     @app.before_request
     def refuse_a_large_body():
@@ -155,7 +164,7 @@ def make_daemon_app(relay):
 
     @app.errorhandler(413)
     def too_large(_error):
-        line('too_large', 413, path=request.path, bytes=request.content_length)
+        line('too_large', 413, path=routed_path(), bytes=request.content_length)
         report = report_for_code('delivery.request_too_large',
                                  detail=f'{request.content_length} bytes; at most '
                                         f'{MAX_REQUEST_BYTES} are read')
@@ -166,7 +175,7 @@ def make_daemon_app(relay):
         if isinstance(error, HTTPException):
             return jsonify({'error': error.name.lower()}), error.code
         text = f'The printer service failed: {exception_text(error)}'
-        relay.log('daemon_request_failed', path=request.path,
+        relay.log('daemon_request_failed', path=routed_path(),
                   error=exception_text(error), trace=trace_text())
         return jsonify({'error': text, 'error_report': error_report(text)}), 500
 
@@ -193,13 +202,17 @@ def make_daemon_app(relay):
         if refusal is not None:
             return refusal
         try:
-            token, daemon, group = relay.offer(json_object(),
-                                               request.headers.get('User-Agent'))
+            # The daemon's former token, when it has one (`pair --fresh` keeps it until
+            # the new token is collected): its proof that the daemon id it offers is its
+            # own while a group's paired-printer record names it.
+            token, daemon, group, why = relay.offer(json_object(),
+                                                    request.headers.get('User-Agent'),
+                                                    bearer(), address())
         except StoreUnavailable as error:
             return unavailable('pair', error)
         if token is None:
             # The same body whatever was wrong, so that a guesser learns nothing.
-            line('pair', 404, daemon=daemon, code='not_paired')
+            line('pair', 404, daemon=daemon, code=why)
             return jsonify({'error': 'not paired'}), 404
         line('pair', 200, daemon=daemon, group=group)
         relay.log('token_collected', daemon=daemon, group=group)
@@ -216,16 +229,17 @@ def make_daemon_app(relay):
         # The daemon's request to be held: only `true` asks, so a daemon as built, which
         # sends no such field, is answered at once as it expects.
         hold = body.pop('hold', None) is True
-        relay.engine.note_daemon(daemon)
-        job = relay.engine.store_status(daemon, body, progress)
+        printer = (group, daemon)
+        relay.engine.note_daemon(printer)
+        job = relay.engine.store_status(printer, body, progress)
         relay.clear_silence(daemon, group)
         held_s = None
-        if hold and relay.may_hold(daemon, body, progress, job):
-            job, held_s = held_wait(daemon)
+        if hold and relay.may_hold(printer, body, progress, job):
+            job, held_s = held_wait(printer)
         try:
             # Each moment the sync brought (a collection, an end) is written before it is
             # answered; the daemon repeats a 503, and a repeated sync hands out the same job.
-            relay._settle(relay.live_of_daemon(daemon), strict=True)
+            relay._settle(relay.live_of_daemon(printer), strict=True)
         except StoreUnavailable as error:
             return unavailable('sync', error, daemon=daemon, group=group,
                                delivery=(job or {}).get('id'))
@@ -247,23 +261,23 @@ def make_daemon_app(relay):
             answer['token'] = g.new_token
         return jsonify(answer)
 
-    def held_wait(daemon):
+    def held_wait(printer):
         """The held wait: up to `held_wait_s` on the clock, ended at once by a delivery job
-        published for this daemon, an unpairing of its group or the relay's stop. Returns
-        the job to answer with (or None) and the whole seconds held. A job published
-        between the sync's look and the wait's start is found by the look made after the
-        wait's event is registered, so no send is missed."""
-        event = relay.hold_begin(daemon)
+        published for this printer (`(group, daemon)`), an unpairing of its group or the
+        relay's stop. Returns the job to answer with (or None) and the whole seconds held. A
+        job published between the sync's look and the wait's start is found by the look
+        made after the wait's event is registered, so no send is missed."""
+        event = relay.hold_begin(printer)
         if event is None:
             return None, None
         began = relay.clock.now()
         try:
-            job = relay.engine.hand_out(daemon)
+            job = relay.engine.hand_out(printer)
             if job is None:
                 relay.clock.sleep(settings.held_wait_s, event)
-                job = relay.engine.hand_out(daemon)
+                job = relay.engine.hand_out(printer)
         finally:
-            relay.hold_end(daemon, event)
+            relay.hold_end(printer, event)
         return job, int(relay.clock.now() - began)
 
     @app.route('/printer/daemon/jobs/<job_id>/ack', methods=['POST'])
@@ -271,19 +285,20 @@ def make_daemon_app(relay):
         daemon, group, refusal = gate('ack', 'daemon', settings.daemon_requests_per_minute)
         if refusal is not None:
             return refusal
-        relay.engine.note_daemon(daemon)
+        printer = (group, daemon)
+        relay.engine.note_daemon(printer)
         body = json_object()
         ok = bool(body.get('ok'))
         reason = reason_text(body.get('error'))
         code = body.get('code')[:MAX_CODE_CHARS] if isinstance(body.get('code'), str) \
             else None
         detail = reason_text(body.get('detail'), MAX_DETAIL_CHARS)
-        found, _number = relay.engine.finish_job(daemon, job_id, ok=ok, reason=reason,
+        found, _number = relay.engine.finish_job(printer, job_id, ok=ok, reason=reason,
                                                error_code=code, detail=detail,
                                                fields=body.get('fields'))
         # A repeat of an acknowledgement answered 503: the engine took it the first time and
         # holds the job no more; its moment is written now.
-        repeat = not found and relay.ack_unwritten(daemon, job_id)
+        repeat = not found and relay.ack_unwritten(printer, job_id)
         try:
             relay._settle([job_id] if found or repeat else (), strict=found or repeat)
         except StoreUnavailable as error:
@@ -306,11 +321,11 @@ def make_daemon_app(relay):
         daemon, group, refusal = gate('start', 'daemon', settings.daemon_requests_per_minute)
         if refusal is not None:
             return refusal
-        relay.engine.note_daemon(daemon)
+        relay.engine.note_daemon((group, daemon))
         instance = json_object().get('instance')
         instance = instance if isinstance(instance, str) else ''
         try:
-            outcome = relay.start_gate(daemon, job_id, instance)
+            outcome = relay.start_gate((group, daemon), job_id, instance)
         except StoreUnavailable as error:
             return unavailable('start', error, daemon=daemon, group=group, delivery=job_id)
         status = {'unknown': 404, 'no_instance': 400}.get(outcome, 200)
@@ -348,7 +363,7 @@ def make_daemon_app(relay):
         identity = relay.read_token_and_key(token) if token else None
         named = identity is not None and identity[0] == daemon
         group = identity[1] if named else None
-        retry = relay.telemetry.limited(named, daemon, address())
+        retry = relay.telemetry.limited(named, daemon, address(), group=group)
         if retry is not None:
             line('telemetry', 429, daemon=daemon if named else None, group=group,
                  code='rate_limited')
@@ -365,13 +380,13 @@ def make_daemon_app(relay):
             return jsonify({'error': 'repair'}), 401
         if named:
             try:
-                paired = relay.paired_daemon(daemon, group)
+                paired = relay.paired_daemon(daemon, group, identity[3])
             except StoreUnavailable as error:
                 return unavailable('telemetry', error, daemon=daemon, group=group)
             if not paired:
                 line('telemetry', 403, daemon=daemon, group=group, code='unpaired')
                 return jsonify({'error': 'unpaired'}), 403
-            relay.heard(daemon, request.headers.get('User-Agent'))
+            relay.heard((group, daemon), request.headers.get('User-Agent'))
         through = relay.telemetry.take(daemon=daemon, boot=boot, head=head, reports=reports,
                                        group=group, address=address())
         line('telemetry', 200, daemon=daemon, group=group, verified=named,
@@ -384,7 +399,7 @@ def make_daemon_app(relay):
         if refusal is not None:
             return refusal
         line('ping', 200, daemon=daemon, group=group)
-        return jsonify(relay.engine.ping(daemon))
+        return jsonify(relay.engine.ping((group, daemon)))
 
     @app.route('/printer/download/<delivery_id>/<download>')
     def fetch(delivery_id, download):

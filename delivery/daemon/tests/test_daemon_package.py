@@ -112,7 +112,7 @@ class TestPackageMetadata(unittest.TestCase):
 
     def test_the_user_agent_names_the_version(self):
         self.assertEqual(penguin_delivery_daemon.USER_AGENT,
-                         f'penguincam-printer/{penguin_delivery_daemon.VERSION}')
+                         f'penguinslicer-daemon/{penguin_delivery_daemon.VERSION}')
 
     def test_the_daemon_imports_only_itself_the_standard_library_and_its_pins(self):
         """It runs on the daemon's computer, where nothing else is installed: never the relay,

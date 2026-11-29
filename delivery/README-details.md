@@ -27,8 +27,10 @@ The **caller** is the application that runs the relay and asks it to deliver sli
 [the plan](../docs/plans/penguin-slicer-plan.md)): it signs its users in, names the asking
 user and their current group on each call, supplies the store and the sliced files, and
 writes the relay's log lines ([the relay and its caller](../contracts/relay-caller.md)).
-Printer delivery knows nothing of slicing or of how the caller signs anyone in. Until the
-front server runs it, the caller is the stand-in caller (`together/caller.py`).
+Printer delivery knows nothing of slicing or of how the caller signs anyone in. The front
+server runs the relay in its own process; printer delivery's own tests, the together run
+and [Try it on one machine](#try-it-on-one-machine) run it behind the stand-in caller
+(`together/caller.py`).
 
 The two faults the first hardware test found are fixed (see
 [The two faults of the first hardware test](#the-two-faults-of-the-first-hardware-test)).
@@ -51,13 +53,12 @@ socket are outside the check
 ([No test waits on the wall clock](#no-test-waits-on-the-wall-clock)).
 Since phase 5's items 2 and 3, the relay is also the contract's `Relay`, with its records
 in a store its caller supplies and a call for each of the page's printer requests
-([The contract's Relay](#the-contracts-relay)); the front server does not run it yet
-(its own item 10). Try it on one machine, the together run and a whole delivery against
-the simulated printer run it behind the stand-in caller (`together/caller.py`), and the
-shop of faults (`tests/link_faults.py`) drives it through `service_fakes.Bench`. It is the
-only relay: the relay as its own Flask application (`create_app`, with its routes for
-pages, its spool of sliced files and its 40-minute rule) is removed, its tests moved onto
-the contract's `Relay` or removed with what only it did.
+([The contract's Relay](#the-contracts-relay)), which the front server's command runs
+(the front server's item 10, joined in batches printer-join-1 and printer-join-2, against
+the simulated printer only). Try it on one machine, the together run and a whole delivery
+against the simulated printer in printer delivery's own suites run it behind the stand-in
+caller (`together/caller.py`), and the shop of faults (`tests/link_faults.py`) drives it
+through `service_fakes.Bench`. It is the only relay.
 Since items 4 to 6, pairing, sending and unpairing are built on both halves: the daemon
 keeps a daemon id for good, offers the printer's name with a pairing code used once and
 renewed every fifteen minutes, kept in its own file until the token is collected, says
@@ -97,29 +98,35 @@ and no sentence, name or line of printer delivery says "student", "mentor" or "t
   [Before trusting it at the H2S](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm)
   is unconfirmed.
 - **Never run on Windows.** Tests fake each platform-dependent choice.
-- **Daemon telemetry has never been sent by a real daemon** to a relay on another machine,
-  nor heard a real printer's connection: its tests play the printer library's callbacks on
-  a fake, and its relay runs in the tests only, as the front server does not run it yet.
+- **Daemon telemetry has never been sent from another machine** nor heard a real
+  printer's connection: its tests play the printer library's callbacks on a fake, and the
+  joined suite's real daemon sends its reports through the real front server on the same
+  machine, about the simulated printer
+  (`together/tests/test_printer.py::test_the_daemons_telemetry_reaches_the_log_folder_and_tells_its_story_with_no_secret`).
+- **Never reached from another machine.** Nothing is hosted yet, so no held wait has
+  passed through Cloudflare and Railway.
 - Not handled, by design: stopping a print that is already running (it is stopped at the
   printer) and checking the printer's certificate (the daemon accepts any).
 
 **What the phases still need from it.** Phases 1 to 4 need nothing from it. Phase 5 (the
-real printer) needs the session at the H2S and a relay the daemon can reach from another
-machine (the stand-in caller binds 127.0.0.1 only, see
-[What the session needs beyond `record`](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm)),
-that is, the front server running the relay. What the wizard's Send step and
+real printer) needs the session at the H2S and a relay the daemon can reach from the
+daemon's computer: the front server hosted (phase 3), or started by hand with `--host` on
+another computer of the printer's network, which has not been tried (the stand-in caller
+binds 127.0.0.1 only, see
+[What the session needs beyond `record`](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm)).
+What the wizard's Send step and
 printer-status icon need (who sent the print going on, the end time of the last print, and
 a way for a page that has lost its state to find its user's delivery job, listed in the
 mockup's [DECISIONS.md](../docs/mockups/print-wizard/DECISIONS.md)) the contract's `Relay`
 gives.
 
-## To be built
+## The items of phase 5
 
-Everything in this section is design, not code. Each item says what it does, its
-figures, the guide's section and the contract's request or shape it implements, what it
-replaces in the code as built, the error report it produces where there is one, and the
-tests it needs. When an item is built, its text moves into the body of this file and
-[README.md](README.md) is updated to match.
+Phase 5 was built item by item, in the order of [By phase](#by-phase); every item but
+the session at the H2S is built, and its text is in the body of this file, true of the
+code as built. What is left is in [To be built](#to-be-built). This section gives the
+rules for the names of the phase, how its open items are built, the terms this file uses,
+and where each item's text now is.
 
 **Names.** A name fixed by a contract is written here without a mark and is not the
 builder's to change. Two contracts fix printer delivery's names from phase 5:
@@ -145,8 +152,8 @@ line below that names one says **Built meanwhile:** and what is built. The items
 for a measurement are built on today's figures, each a setting, so that the measurement
 changes a value and not the code.
 
-**Tests.** The tests listed under each "*Tests:*" are this file's proposal, derived from
-the guide; the guide itself requires a test that reaches every refusal, limit and deadline
+**Tests.** The tests listed under each "*Tests:*" are derived from the guide; the guide
+itself requires a test that reaches every refusal, limit and deadline
 and one that produces every error report on purpose
 ([How it is tested](README.md#how-it-is-tested)). Every test follows the standing rule: it
 never sleeps and never waits a number of seconds; time passes through a fake clock the
@@ -155,7 +162,7 @@ are put in an exact order by fakes. Every failure a caller can see is an
 [error report](../contracts/error-report.md) with a test that produces it on purpose.
 
 A line beginning **Built meanwhile:** names a question the guide leaves undecided or
-unmeasured, with a link to the item in the guide, and says what phase 5 builds until it is
+unmeasured, with a link to the item in the guide, and says what is built until it is
 settled there.
 
 **Terms used here.** A **group** is the users who share one configuration and one
@@ -199,11 +206,12 @@ bears on it: whether progress streams pass through Cloudflare and Railway unheld
 (**Built meanwhile:** streams, with asking every two seconds counted apart from the status
 requests; [Progress streams through Cloudflare and Railway](README.md#progress-streams-through-cloudflare-and-railway)).
 
-**Phase 5** (the real printer) builds everything below, in this order. Each later item is
-built on the fakes of the first. Printer delivery's builder builds the relay against
+**Phase 5** (the real printer) is built in this order. Each later item is built on the
+fakes of the first. Printer delivery's relay is built against
 [the relay and its caller](../contracts/relay-caller.md) with a stand-in caller of its own,
-while the front server's builder builds against the same contract with a stand-in relay;
-the two meet when both are done.
+and the front server against the same contract with a stand-in relay; the two are joined
+in the front server's item 10 (records printer-join-1-real-relay and
+printer-join-2-wizard-browser), against the simulated printer only.
 
 1. **Built:** the six tests that waited on the real clock, rewritten on fakes, with the
    check that fails any test that sleeps on or reads the wall clock (with the limits that
@@ -225,7 +233,7 @@ the two meet when both are done.
    says what of each is left.
 4. **Built:** pairing with a code used once, the daemon id, the printer's name and the
    paired-printer record, on both halves; its text is in the body, under
-   [Pairing](#pairing) ([the guide](README.md#pairing-in-phase-5);
+   [Pairing](#pairing) ([the guide](README.md#how-a-group-and-a-daemon-are-paired);
    [`POST /api/printer/pairing`](../contracts/wizard-front-server.md#post-apiprinterpairing--pair)).
 5. **Built:** sending, unpairing and the daemon refused after an unpairing, with the
    daemon's own words; its text is in the body, under
@@ -239,7 +247,7 @@ the two meet when both are done.
 7. **Built:** the held wait and the rhythms; the printer not yet heard from; the random
    wait after a restart, on both halves; its text is in the body, under
    [How often a daemon talks to the relay](#how-often-a-daemon-talks-to-the-relay)
-   ([the guide](README.md#the-rhythms-in-phase-5)).
+   ([the guide](README.md#the-rhythms)).
 8. **Built:** the sliced file read from the store; its text is in the body, under
    [The sliced file](#the-sliced-file) ([the guide](README.md#the-sliced-file)).
 9. **Built:** Stop following from the sender only, and what the printer's status and the
@@ -268,16 +276,13 @@ the two meet when both are done.
 16. **Built:** the words of printer delivery's sentences, the daemon's screen and its names,
     without "student", "mentor" or "team"; its text is in the body, under
     [The words](#the-words).
-17. The session at the H2S, and recordings in place of invented scenarios:
-    [To confirm](#to-confirm)
-    ([the guide](README.md#what-only-the-session-at-the-h2s-can-settle)). Not buildable by
-    an agent: it needs the owner, the H2S and the daemon's computer together, and a relay
-    the daemon reaches from another machine, the hosted front server of phase 5. Everything
-    before it is built and tested against the simulated printer only.
+17. **Not built:** the session at the H2S, and recordings in place of invented scenarios;
+    it is in [To be built](#to-be-built). Everything before it is built and tested against
+    the simulated printer only.
 
-### Phase 5: the relay inside the front server
+### The relay inside the front server
 
-Phase 5 brings the relay into the front server, with pairing, the syncs and the held
+The front server runs the relay in its own process, with pairing, the syncs and the held
 wait, the records of delivery jobs in the state bucket, replacing the relay's secret key,
 and daemon telemetry ([the plan](../docs/plans/penguin-slicer-plan.md)). The front server
 spends one thread on every idle daemon; set to 100 threads, it has room for about fifty
@@ -323,13 +328,14 @@ requests is not checked (the daemon already names a challenge when it meets one,
 when the connection drops mid-way, up to three attempts (see
 [The sliced file](#the-sliced-file)).
 
-Each of these waits for a measurement, in the guide; phase 5 builds today's figures and
-rules meanwhile, each figure a setting, and the measurement changes the value:
+Each of these waits for a measurement, in the guide. What is built until it is made is
+today's figures and rules, each figure a setting, and the measurement changes the value
+("Built meanwhile" below):
 
 - **Built meanwhile:** [Whether Cloudflare challenges a daemon](README.md#whether-cloudflare-challenges-a-daemon):
   no exception at Cloudflare; the daemon names a challenge (`ChallengeDetected`) and reports
   it as `relay_unreachable` with `last_reason` `challenge`. Checked with a daemon on another
-  machine once the hosted front server runs the relay.
+  machine once the front server is hosted.
 - **Built meanwhile:** [The two timed limits on a start](README.md#the-two-timed-limits-on-a-start)
   and [Every timing that concerns the printer](README.md#every-timing-that-concerns-the-printer):
   the timed rule and [the settings](#the-settings) of the start as built. Telemetry's
@@ -351,6 +357,29 @@ Not an item of the guide, and a matter for the session's preparation only: wheth
 
 The session at the H2S, or the hosted front server, settles them
 ([What only the session at the H2S can settle](README.md#what-only-the-session-at-the-h2s-can-settle)).
+
+## To be built
+
+Everything in this section is not code yet.
+
+- **Item 17, the session at the H2S**, and recordings in place of invented scenarios
+  ([the guide](README.md#what-only-the-session-at-the-h2s-can-settle)); its checklist is
+  [Before trusting it at the H2S](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm).
+  Not buildable by an agent: it needs the owner, the H2S and the daemon's computer
+  together, and a relay the daemon reaches from the daemon's computer.
+- **A command that prints the daemons still to be given a new token** after a replacement
+  of the relay's secret key. The relay's half, `previous_key_daemons()`, is built and is the
+  call [the contract](../contracts/relay-caller.md) names for it; the command is the front
+  server's, and no phase's list holds it. Until it exists, step 3 of
+  [the procedure](#replacing-the-relays-secret-key) cannot be run, and the previous key is
+  removed a week after the replacement.
+- **What waits for the hosted front server** (phase 3): a daemon reaching the relay from
+  another machine; the held wait and progress streams through Cloudflare and Railway;
+  [Whether Cloudflare challenges a daemon](README.md#whether-cloudflare-challenges-a-daemon);
+  the client's address as Cloudflare reports it, for which offers and telemetry without a
+  token are counted (on one machine the connection's own); and the front server's memory
+  with fifty held syncs ([Capacity](README.md#capacity)). Each is a measurement or the
+  front server's work; nothing of printer delivery's code is known to need changing for it.
 
 ## Layout
 
@@ -380,16 +409,28 @@ On the daemon's computer (Windows, macOS or Linux, on the printer's network):
 1. Install Python 3.11 or newer from python.org (on Windows, tick "Add python.exe to
    PATH").
 2. Get the code: download the repository, or `make -C delivery daemon-tarball` and copy
-   `dist/penguincam-printer-daemon.tar.gz` across and unpack it. Then
-   `python -m pip install ./penguincam-printer-daemon` (or `./delivery/daemon`).
-3. Pair, then run, with the same commands everywhere:
+   `dist/penguinslicer-daemon.tar.gz` across and unpack it. Then
+   `python -m pip install ./penguinslicer-daemon` (or `./delivery/daemon`), which also
+   installs the command `penguinslicer-daemon`.
+3. Pair, then run, with the same commands everywhere. `pair` needs PenguinSlicer's
+   address the first time, the one the group opens PenguinSlicer at; there is no default:
 
    ```
-   python -m penguin_delivery_daemon pair      # finds the printer, shows the pairing code
+   python -m penguin_delivery_daemon pair --backend https://penguinslicer.popcornpenguins.com
+                                               # finds the printer, shows the pairing code
    python -m penguin_delivery_daemon run       # the daemon; leave it running
    python -m penguin_delivery_daemon status    # what it sees, without disturbing it
    python -m penguin_delivery_daemon pair --fresh   # pair a paired daemon again
    ```
+
+The daemon names itself after PenguinSlicer on its screen, in its `User-Agent`
+(`penguinslicer-daemon/<version>`; the relay still reads a daemon of the first attempt's
+`penguincam-printer/<version>`) and in its archive. Its screen says once when the printer
+stops answering, or does not answer at the start, and once when it answers again
+(`telemetry.PrinterWatch(say=)`). `status` says `not paired yet` with the waiting code
+when there is no token, and otherwise what PenguinSlicer sees in plain words (whether it
+hears this program, the printer online or offline, a pairing it no longer accepts, an
+unpairing).
 
 Everything the daemon keeps is in one directory, its **home**: `--home DIR` on any
 command, else `%LOCALAPPDATA%\PenguinDelivery` on Windows and `~/.penguin-delivery`
@@ -718,8 +759,12 @@ replacement starts, are kept apart by the store's markers
 daemon's one line of reason to 300, where the reports are built on the daemon and on the
 relay. The relay reads no request body over 65,536 bytes (`MAX_REQUEST_BYTES`, `64 * 1024`;
 `delivery.request_too_large`, before it
-is read); of a daemon's snapshot it keeps only the fields it uses, each string cut to 200
-characters and each number kept only when plain and finite; the daemon's failure code is
+is read); of a daemon's snapshot it keeps only the fields it uses, each string with its
+control, format and direction characters removed (`snapshot_text`: these texts reach every
+user of the group inside sentences) and cut to 200 characters, and each number kept only
+when plain and finite and at most 10⁹; so is each figure of a sync's `job_progress`
+(`deliveries._number`: JSON as Flask reads it takes `Infinity`, `NaN` and `1e400`, which
+are dropped, never a `500`); the daemon's failure code is
 cut to 80 characters and its process name at the start gate to 64; every value in a log
 line is cut to 200. Nothing in a report, a status answer, a stream event or a log line
 grows with what a daemon or a caller sends.
@@ -906,10 +951,18 @@ outlives the daemon and the relay, alone or together:
   it (seen going, a proven end, or the settle time counted from its gate) and removes the
   note. A whole note naming the relay's last start is that start, and keeps the printer
   held as above. With both restarted, the relay names nothing and the note alone decides.
+  When the relay followed that last start's print to the printer's own report of its end
+  (its delivery job `done`), `previous_start` carries `ended: true`, and the daemon holds
+  nothing for it, dropping a hold its note rebuilt, so that a daemon restarted during a
+  print that then finished does not hold the next send for minutes.
 
 While a job waits for an earlier start, its stage is `waiting_for_earlier_print`, "Waiting
 for the printer to show that no earlier print is about to start": true of a start known to
-have gone, of one that may have gone, and of the start an unreadable note stood for.
+have gone, of one that may have gone, and of the start an unreadable note stood for. It
+stays in that stage while the printer's last whole, fresh picture is at most
+`HELD_WORD_SECONDS` (*proposed*: 60 s) old, so that a printer reporting every twenty
+seconds does not flip it to `waiting_for_printer` and back; quieter than that, the stage is
+`waiting_for_printer`.
 
 A daemon that died between the gate and the command cannot know whether the command went:
 the note says `sending`, or there is none (it died before writing it) and only the relay's
@@ -1244,10 +1297,10 @@ Built in phase 5, items 2 and 3 of [By phase](#by-phase). `penguin_delivery_rela
 is the relay of [the relay and its caller](../contracts/relay-caller.md), made with the
 store, the sliced files, the clock, the log and the secret keys its caller supplies, with
 `start`, `stop`, `tick`, `daemon_app`, `slice_use`, `previous_key_daemons`, `started_at`
-and a call for each of the page's printer requests. The front server does not run it yet
-(its own item 10 joins it); until then the stand-in caller (`together/caller.py`) runs it
-on one machine ([Try it on one machine](#try-it-on-one-machine)). It is printer
-delivery's only relay.
+and a call for each of the page's printer requests. The front server's command runs it
+([the front server's details](../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer));
+printer delivery's own suites and [Try it on one machine](#try-it-on-one-machine) run it
+behind the stand-in caller (`together/caller.py`). It is printer delivery's only relay.
 
 | Module (`relay/penguin_delivery_relay/`) | What it holds |
 |---|---|
@@ -1260,7 +1313,12 @@ delivery's only relay.
 
 **Its working memory is the engine** (`relay.py`, `deliveries.py`). `PrinterRelay` and
 `Delivery` hold each printer's last snapshot, each job slot and each delivery job's
-reports, keyed by daemon id (`PrinterRelay(key=daemon_key)`). The `Relay` uses the
+reports, keyed by the group and the daemon id together (`PrinterRelay(key=printer_key)`,
+the key `(group, daemon)`): a daemon id is chosen by the daemon, the group by the relay's
+own signature on the token, so a record planted or left over never shares a job slot with
+another group's. The relay's other memory of a printer is keyed the same way: the last
+syncs (`_heard`), the held syncs (`_holds`), the daemon's limits (`daemon:<group>/<daemon>`)
+and verified telemetry. The `Relay` uses the
 engine's `claim_job(published=False)` with `publish_job` and `forget_job` (a send holds
 the printer's slot while its record is written, and is handed to no daemon before),
 `store_status`, `hand_out`, `note_daemon`, `grant_start`, `peek_start`, `finish_job`,
@@ -1337,15 +1395,19 @@ The relay itself makes what the page's contract requires around a delivery job:
   `RateLimiter` (a fixed window of a minute): `printer`, `mine` and a repeated send
   together (`status`, 120); `delivery` (`progress`, 120); a send that is not a repeat,
   `cancel`, `stop_following` and `unpair` together (`changes`, 10); and wrong pairing
-  codes (`wrong_code`, 10, counted only on a wrong answer and looked at, without
-  counting, before each `pair` by `RateLimiter.blocked`). Each refusal is `429`
+  codes (`wrong_code`, 10, counted before each `pair` and given back when the answer was
+  not a wrong code, so that typings in flight together cannot pass it). Each refusal is `429`
   `delivery.rate_limited` with `Retry-After` in whole seconds from 1 to 60, its `remedy`
   "Wait N seconds, then try again." up to 30 and "Wait a minute, then try again." from 31,
   and its message naming what was limited: "Too many requests about the printer.", "Too
   many requests about your print.", "Too many wrong codes." or "Too many sends and other
-  changes to the printer.". `subscribe` counts toward no limit.
+  changes to the printer.". `subscribe` counts toward no limit, as the contract says
+  ([Following a delivery job](../contracts/relay-caller.md#following-a-delivery-job)); the
+  `delivery_unknown` line of a refused id cuts it to 64 characters (`MAX_ID_CHARS`), as
+  the front server cuts its own.
 
-A delivery job's id stays `j` and eight hexadecimal digits (`new_job_id`), and its
+A delivery job's id stays `j` and eight hexadecimal digits (`new_job_id`, drawn again
+when it names a delivery job the relay already holds), and its
 download address `download_path` is `/printer/download/<delivery>/<download>`, with
 `<download>` the record's 32 hexadecimal digits.
 
@@ -1438,7 +1500,13 @@ printer's record expiring).
 
 **Read back.** The relay reads a group's records the first time a call or a daemon's
 request needs them (`_group`) and keeps them in memory; the store stays the record of
-truth. A delivery job that has not ended is rebuilt in the engine (`restore`): its slot
+truth. Its first round after a start reads every group's records too
+(`_read_every_group`: the names under `printer/paired/` and `printer/deliveries/`, one
+record of each group's folder for its id), so that its sweeps (a delivery job's record a
+day after it ended, a pairing whose token was not collected in fifteen minutes) reach the
+groups nobody asks about after a restart; a store that fails is a `records_unread` line,
+and the next round tries again. Once every group is read, the relay's memory stays whole,
+since it is the store's only writer. A delivery job that has not ended is rebuilt in the engine (`restore`): its slot
 held again while the start command is not said sent, pending until `collected_at` and
 counted from `sent_at` (3 minutes), handed out from `collected_at` (15 minutes), the yes
 of the gate kept for the process it named, its stage `waiting_for_daemon`, `starting` or
@@ -1605,7 +1673,7 @@ daemon's side with it.
 
 ### Pairing
 
-Implements [Pairing in phase 5](README.md#pairing-in-phase-5) and
+Implements [How a group and a daemon are paired](README.md#how-a-group-and-a-daemon-are-paired) and
 [`POST /api/printer/pairing`](../contracts/wizard-front-server.md#post-apiprinterpairing--pair).
 Pairing links a group to the daemon beside its printer, and the pairing code is used
 once. Pairing needs the code on the daemon's screen.
@@ -1617,9 +1685,13 @@ once. Pairing needs the code on the daemon's screen.
    unless the settings file already holds one, a daemon id (`d` and sixteen lowercase
    hexadecimal digits, `secrets.token_hex(8)`), kept for good. The printer's name and
    model are the ones the printer announced on the network (`discover`); a printer found
-   by its typed address has neither, and nobody types them. `pair` writes the settings
-   file (`config.toml`: the relay's address, the daemon id, the printer's address, serial,
-   access code, name and model, an empty token) and the pairing code's own file
+   by its typed address has neither, and nobody types them. `pair` needs PenguinSlicer's
+   address (`--backend`): the daemon has no address of its own, `pair` without one on a
+   daemon never paired says so in plain words (`config.NO_ADDRESS`) and writes nothing,
+   and on a daemon paired before it takes the address of its settings file. `run` with a
+   settings file that holds no address says so and stops (exit 2). `pair` writes the
+   settings file (`config.toml`: the relay's address, the daemon id, the printer's address,
+   serial, access code, name and model, an empty token) and the pairing code's own file
    (`pairing-code.json` in the daemon's home, `{"format": 1, "code"}`, mode 600), and
    shows the code with the words to type it into PenguinSlicer within fifteen minutes.
    The code is never written to the settings file.
@@ -1636,9 +1708,21 @@ once. Pairing needs the code on the daemon's screen.
    token was collected is never offered again, even when its file could not be removed
    then: the run loop remembers it (`RunLoop.used_code`) and removes the file when it
    finds it again.
-3. **The relay remembers the offers in its memory only**, keyed by daemon id (`_Offer`):
-   which daemon offers which code's hash, with the printer's name and model, the time of
-   the last offer and of the first offer of that code by that daemon (`_first_offers`,
+3. **The relay remembers the offers in its memory only**, keyed by daemon id and code
+   hash (`_Offer`), so that a stranger offering a code of her own under a daemon's id
+   never displaces the daemon's offer; a new code from the same daemon id and the same
+   address replaces its earlier ones, as the daemon shows only its newest. Each offer
+   keeps its proof (`_Offer.proof`): the group and `paired_at` of the paired-printer
+   record naming its daemon id that it was proven against by `_may_offer` (its token of
+   that pairing, or the code whose hash the record holds), or none when no record named
+   the daemon id. A code typed into a group ends another group's pairing
+   (`_end_pairing_elsewhere`) only when its offer's proof is that group's current
+   record; any other is answered `404 delivery.pairing_code_unknown` and counted as a
+   wrong code, so a stranger's offer stored before a group paired the daemon, or one
+   proven against an earlier pairing, never takes the daemon. It keeps
+   which daemon offers which code's hash, with the printer's name and model, the address,
+   the time of the last offer and of the first offer of that code by that daemon
+   (`_first_offers`,
    kept for each daemon and code apart, so that other codes offered under the same daemon
    id in between never restart a code's count). An offer is on offer while its last
    repeat is at most 90 s old (`offer_fresh_s`) and its first offer at most fifteen
@@ -1646,7 +1730,17 @@ once. Pairing needs the code on the daemon's screen.
    code, once it has not been repeated for fifteen minutes, so that a code repeated past
    its fifteen minutes stays refused (at sixty offers a minute for the relay, at most some
    nine hundred of each in memory).
-   Nothing about an offer is written to the store.
+   Nothing about an offer is written to the store. **A daemon id belongs to one group at
+   any moment.** An offer under a daemon id that a group's paired-printer record names is
+   on offer only when it is that daemon's own: it carries, as its bearer, the token of that
+   pairing (the daemon's former token, which `pair --fresh` keeps in `former_token` until
+   the new token is saved), or, before that record's token is collected, it offers the
+   code whose hash the record holds (`Relay._may_offer`). Any other offer under that id is
+   not registered, and is answered `404 {"error": "not paired"}` like every refused offer,
+   with `code` `daemon_id_taken` in its `daemon_request` line. Which group's record names
+   each daemon id is read from the store once (`Relay._index`, with the code hashes) and
+   kept by the relay's own writes; two records naming one daemon id, which this relay
+   never writes, are a `daemon_in_two_groups` line.
 4. **A signed-in user types the code into PenguinSlicer**, once: any signed-in user of
    the group, from any computer, in the pairing form of the printer details. The page
    sends `POST /api/printer/pairing` `{"code": "b6mq dn77"}`; the front server passes the
@@ -1655,9 +1749,25 @@ once. Pairing needs the code on the daemon's screen.
    relay writes the paired-printer record for the current group to the store, naming that
    daemon and holding the printer's name and a hash of the code, and answers `201`
    `{"printer": …}` with `state` `not_heard_from` and `pairing` `awaiting_daemon`. If none
-   is, the answer is `404` with the one wrong-code report, at once.
+   is, or two daemons offer the same code (then neither is chosen: whoever only saw the
+   code on a screen could otherwise offer it too), the answer is `404` with the one
+   wrong-code report, at once. If another group's record names the offering daemon, that
+   first pairing ends: its record is removed before the new one is written, so that no
+   moment has two records naming one daemon, its held sync is answered, and a
+   `pairing_ended` line names both groups; its users see no printer paired, and the
+   daemon's former token is refused `403 unpaired` from then on. A delivery job of the
+   first group that has not ended keeps the daemon there (as an unpairing would be
+   refused): the code is then refused as a wrong one, not counted toward the user's
+   wrong codes, its line's `detail` saying why. A new record the store does not take puts
+   the first one back (`_restore_ended_pairing`), so that the call changes nothing.
 5. **The daemon's next offer is answered with its token**, provided the code it offers
-   matches the hash in the record. The hash is then removed from the record, `pairing`
+   matches the hash in the record and the record is under fifteen minutes old (one past
+   them is never collected, whether or not the relay's round has reached it yet). The
+   token names the pairing as well as the daemon and the group (its `paired_at`), so that
+   a token of an earlier pairing of the same daemon into the same group never works again
+   once it is unpaired; a token issued before tokens named their pairing is accepted for
+   the record's pairing and replaced at the next sync (`token_reissued`). The hash is then
+   removed from the record, `pairing`
    becomes `complete`, and the code is dead: the relay keeps its hash in memory as used,
    and the daemon saves the token to the settings file (`save_token`), removes the pairing
    code's file and forgets the code. The hash is in the store only from the typing until
@@ -1669,10 +1779,14 @@ relay's secret key, so nothing read from the store lets anyone start a print or,
 daemon has its token, pose as a daemon ([the architecture](../docs/architecture.md) holds
 the security case). A wrong pairing code gets the same answer whatever was wrong with it
 (no such offer, an expired code, a code already used), and wrong attempts are limited for
-each signed-in user. The offer of a pairing code is the one request with neither a user
-nor a daemon: it is limited to sixty a minute for the whole relay and ten a minute for
-the address it came from ([The daemon's requests to the contract's Relay](#the-daemons-requests-to-the-contracts-relay)).
-Every refused offer is `404 {"error": "not paired"}`.
+each signed-in user: each typing is counted before it is looked at and given back when it
+was not a wrong code, so that typings in flight together cannot pass the limit. The offer
+of a pairing code is the one request with neither a user nor a daemon: it is limited to
+sixty a minute for the whole relay and ten a minute for the address it came from ([The daemon's requests to the contract's Relay](#the-daemons-requests-to-the-contracts-relay)).
+Every refused offer is `404 {"error": "not paired"}`. Six addresses offering without
+pause, or thirty unpaired daemons at their own thirty seconds, use up the whole relay's
+sixty: pairing then waits until the minute has passed, for everybody. That is accepted in
+phase 5 ([The rate limits of phase 5](README.md#the-rate-limits-of-phase-5)).
 
 A settings file written by a daemon of an earlier version holds a lasting `pairing_code`
 and no daemon id. `load_config` reads that code into `DaemonConfig.pairing_code`, in memory;
@@ -1703,8 +1817,11 @@ repeat, answered `201` with nothing written (the order of the checks is the cont
 2. `pair` run on a paired daemon (one whose settings file holds a token) says that the
    daemon is already paired, names the relay and the printer, asks nothing and changes
    nothing. `pair --fresh` starts afresh: it finds the printer again, keeps the daemon id,
-   blanks the token and shows a new pairing code; its screen says to unpair the printer
-   in PenguinSlicer first, so that the new code can be typed.
+   blanks the token, keeps it as `former_token` (offered as the bearer of each offer, the
+   proof that the daemon id is its own, and dropped once the new token is saved) and shows
+   a new pairing code; its screen says to unpair the printer in PenguinSlicer first. A
+   group that did not unpair loses the printer when the new code is typed into another
+   group (step 4); typed into the same group it is `delivery.already_paired`.
 3. A record whose token is not collected within fifteen minutes of the typing
    (`token_collected_at` still `null` at `paired_at` plus fifteen minutes) is removed by the
    relay's tick, with a `pairing_undone` line; until then the printer object reads
@@ -1722,7 +1839,7 @@ is unconfirmed until the session at the H2S.
 the advice `pair` gives (LAN-only mode with Developer Mode on), unconfirmed until the
 session at the H2S.
 **Built meanwhile:** ten wrong pairing codes a minute for each user
-([The rate limits of phase 5](README.md#the-rate-limits-of-phase-5)).
+([The rate limits](README.md#the-rate-limits)).
 
 *Tests* (`daemon/tests/test_daemon_pairing.py`, `daemon/tests/test_daemon_cli.py`,
 `relay/tests/test_relay_service.py`, `tests/test_pairing_together.py`, and against the
@@ -1757,11 +1874,29 @@ not collected after fifteen minutes on a fake clock is removed and the printer r
 `no_printer`, and at 14 minutes 59 seconds it is still `awaiting_daemon`; `pair` with a
 model other than the H2S says so and pairs; the printer's name and model reach the record
 from the daemon's settings, and a printer found by its typed address is named by the relay.
+One daemon id in two groups (`relay/tests/test_relay_one_group_per_daemon.py`, and joined,
+`together/tests/test_printer_one_group_per_daemon.py`): a stranger offering her own code
+under a paired daemon's id, with no token or with a token of another group, is never on
+offer, and typing it pairs nothing; a stranger's offer made before a group paired the
+daemon, typed into her own group after that pairing (its token collected or not), pairs
+nothing, ends nothing and leaves the daemon's own offer to collect the first group's
+token, and an offer proven against an earlier pairing of the daemon ends no later one; a
+record of another group naming the daemon, planted
+in the store, shares no job slot, no progress, no start gate and no printer status with
+the first group; the honest `pair --fresh` typed into a second group ends the first
+pairing (no printer, `pairing_ended`, the former token `403 unpaired`) and collects the
+second group's token, and without its former token is not on offer until the first group
+unpairs; a daemon printing for its group is not paired into another; a code two daemons
+offer pairs neither; a stranger's code does not displace a daemon's offer, while a
+daemon's newer code from its own address does; the first pairing is put back when the new
+record cannot be written. `pair` without an address writes nothing and says so; `pair
+--fresh` keeps the former token and `run` offers it until the new token is saved
+(`daemon/tests/test_daemon_review_fixes.py`).
 
 ### Sending and unpairing
 
 Implements [When a send is accepted](README.md#when-a-send-is-accepted), unpairing under
-[Pairing in phase 5](README.md#pairing-in-phase-5),
+[How a group and a daemon are paired](README.md#how-a-group-and-a-daemon-are-paired),
 [`POST /api/printer/deliveries`](../contracts/wizard-front-server.md#post-apiprinterdeliveries--send)
 and [`DELETE /api/printer/pairing`](../contracts/wizard-front-server.md#delete-apiprinterpairing--unpair).
 
@@ -1919,7 +2054,8 @@ and works once started again, with no pairing again.
   (`config.toml`, `config.py`): the relay's address (`backend_url`), its daemon id and
   token, and the printer's address, serial number, access code, name and model, written
   whole with mode 600, readable only by the daemon's own user.
-- The daemon's token has no end date (`issue_token` sets none): the relay accepts it by
+- The daemon's token has no end date (`issue_token` sets none; it names the pairing's
+  `paired_at`, so it ends with its pairing): the relay accepts it by
   its signature and the paired-printer record however long the daemon was silent, except
   after a replacement of the relay's secret key while the daemon was off for more than a
   week (see [Replacing the relay's secret key](#replacing-the-relays-secret-key)).
@@ -1968,7 +2104,7 @@ with the tests that hold each.
 
 ### How often a daemon talks to the relay
 
-Implements [The rhythms in phase 5](README.md#the-rhythms-in-phase-5). The daemon opens no
+Implements [The rhythms](README.md#the-rhythms). The daemon opens no
 port; everything passes through the sync, which carries the printer's latest status and
 the progress of the delivery job the daemon holds, and whose answer carries a delivery
 job to fetch, a cancel, or nothing. How often the daemon syncs depends on what the printer
@@ -2144,7 +2280,7 @@ attempts (`DOWNLOAD_ATTEMPTS`, `_download` in `run_loop.py`), leaving no partial
 id added; the sliced file's contract guarantees that its name never already ends in such a
 suffix ([Name](../contracts/sliced-file.md#name)).
 
-**Built meanwhile:** [How the daemon's fetch of the sliced file is authorised in phase 5](README.md#how-the-daemons-fetch-of-the-sliced-file-is-authorised-in-phase-5):
+**Built meanwhile:** [How the daemon's fetch of the sliced file is authorised](README.md#how-the-daemons-fetch-of-the-sliced-file-is-authorised):
 the guide's recommendation, the unguessable address and the count for each network address.
 The address's unguessable part is the delivery job's record's `download`, so that it
 survives a restart (`GET /printer/download/<delivery>/<download>`, 30 a minute for an
@@ -2388,12 +2524,13 @@ week:
 2. In the front server's settings, set `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` to the value of
    `PENGUIN_RELAY_SECRET_KEY`, then `PENGUIN_RELAY_SECRET_KEY` to the new key. The front
    server restarts, as at any deploy.
-3. Each daemon's next sync is handed its new token; its next request moves its record. Run
-   the front server's command that lists the daemons still to be given a new token
-   (`previous_key_daemons`).
-4. When it lists none, or a week after step 2, whichever is first, remove
-   `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`. A daemon still listed then (switched off for the
-   whole week) must be paired again.
+3. Each daemon's next sync is handed its new token; its next request moves its record. The
+   daemons still to be given a new token are those `previous_key_daemons()` lists; no
+   command prints that list yet ([To be built](#to-be-built)), so the `previous_key_used`
+   lines of the log are the only sign of which daemons still use the previous key.
+4. A week after step 2 (or, once a command prints the list, when it lists none, if that
+   is sooner), remove `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`. A daemon still on the previous
+   key then (switched off for the whole week) must be paired again.
 
 An emergency replacement, when a key has leaked: make a new key, set it as
 `PENGUIN_RELAY_SECRET_KEY` and remove `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` (the leaked key
@@ -2462,7 +2599,7 @@ other addresses' offers; only six addresses at their ten each fill the relay. Da
 telemetry's limits are its own ([Daemon telemetry](#daemon-telemetry)).
 
 **Built meanwhile:** those figures, the guide's recommendations
-([The rate limits of phase 5](README.md#the-rate-limits-of-phase-5)); and the progress
+([The rate limits](README.md#the-rate-limits)); and the progress
 requests counted apart from the status requests, the guide's recommendation under
 [Progress streams through Cloudflare and Railway](README.md#progress-streams-through-cloudflare-and-railway).
 
@@ -2534,7 +2671,9 @@ as current, so that the relay tells the two apart.
 
 **Daemon versions,** built on the guide's recommendation
 ([Daemon versions](README.md#daemon-versions)): the relay reads the daemon's version from
-the `User-Agent` of each daemon request (`penguincam-printer/<version>`), keeps it in
+the `User-Agent` of each daemon request (`penguinslicer-daemon/<version>`, or
+`penguincam-printer/<version>` from a daemon installed under the first attempt's name),
+keeps it in
 memory for each daemon, writes it as `daemon_version` on every `daemon_request` line
 (`unknown` when the `User-Agent` names none), and answers it in the printer object's
 `daemon` `{"version", "outdated"}`, `outdated` true below
@@ -2619,9 +2758,21 @@ of `group`, `user_key`, `delivery`, `daemon` and `slice` it concerns, under thos
   `printed_s` (from the start command to the end), `ended`, `code` and `size_bytes`
   ([its example](../contracts/examples/relay-caller/log-line-delivery-ended.json)); every
   line about a send carries the user key and the group.
+- `delivery_quiet` when a delivery job's report turns stale (the page's "No news from the
+  printer since …"), with `stage` and `stale_age_s`, and `delivery_heard_again` when word
+  comes back, each with the group, the delivery job, the daemon and the sender's user key,
+  so that the change is readable from the log alone, a daemon whose computer slept
+  included.
+- `pairing_ended` when a daemon another group's record named is paired into a new group
+  (`group` the first, `by_group` the new, the daemon and the user key);
+  `daemon_in_two_groups` for two records naming one daemon id; `token_reissued` for a
+  token that named no pairing, replaced at the next sync; `records_unread` for a first
+  round that could not read every group.
 - An exception that escapes a daemon route (`daemon_request_failed`) or the relay's round
   (`tick_failed`) carries `error` and its stack trace, `trace`, cut to its last 4,000
-  characters (`MAX_TRACE_CHARS`), which name frames and never values.
+  characters (`MAX_TRACE_CHARS`), which name frames and never values. Its `path`, like the
+  `path` of a body too large (`too_large`), has any download address cut out
+  (`errors.redact`).
 - No line holds a pairing code, a token, a download address, a secret key or the printer's
   access code; a line names a printer by its daemon id and group.
 
@@ -2679,7 +2830,7 @@ both halves, and in no contract; the front server only routes the request
 lines.
 
 **The request.** `POST /printer/daemon/telemetry`, JSON, with `User-Agent:
-penguincam-printer/<version>` as every daemon request, and `Authorization: Bearer <token>`
+penguinslicer-daemon/<version>` as every daemon request, and `Authorization: Bearer <token>`
 when the daemon has a token it may use (`RelayClient.telemetry`, ten seconds to answer at
 most). The body, at most 32,768 bytes (`MAX_BODY_BYTES`, both halves), measured by the
 daemon as the relay client sends it (JSON with its default spaces and every character
@@ -2774,8 +2925,10 @@ appears and in any case, by `<secret>`, the daemon's home folder and the user's 
 `<home>` and its other folders (its downloads, the system's temporary folder) by
 `<folder>`, the longest first, and cuts the text to its length. The relay cuts again,
 removes anything that looks like a pairing code in the display form (eight of the code's
-symbols in two groups of four, with a dash or a space, in any case) as `<code>`, and cuts out
-a download address's secret part and a bearer token as every line of the relay does. Only
+symbols in two groups of four, with a dash or a space, in any case) as `<code>`, cuts out
+a download address's secret part and a bearer token as every line of the relay does, and
+anything of a token's own form, bare (two runs of URL-safe base64 of at least twenty
+characters joined by a dot, `TOKEN_RE`), as `<token>`. Only
 the fields listed for an event are written; any other is dropped.
 
 **Lengths.** A text field at most 300 characters; `detail` at most 1,000; `trace` at most
@@ -2824,7 +2977,7 @@ otherwise; a field of the wrong kind is dropped.
 | `gate_answered` | info | The start gate answers, or cannot be reached (`unreachable`) | `delivery`, `outcome` (`start`, `cancelled`, `refused`, `unknown`, `unreachable`), `took_ms` | no |
 | `start_sent` | info | The start command is sent | `delivery`, `after_gate_ms` | no |
 | `first_status_after_start` | info | The first whole, fresh status document the printer sent after this process's start command | `delivery`, `after_ms`, `printer_state`, `shows_print` (bool), `stage_code` | no |
-| `job_ended` | info | The daemon acknowledges the delivery job's end (its first acknowledgement of it) | `delivery`, `ok` (bool), `code`, `stage` | no |
+| `job_ended` | info | The daemon's own part of the delivery job is over, at its first acknowledgement: the print started (`ok` true, sent at the start's acknowledgement, seconds after the start and long before the print ends) or the job ended unstarted. The print's own end is the relay's `delivery_ended` line, not a report of the daemon's | `delivery`, `ok` (bool), `code`, `stage` | no |
 | `error` | error | An exception the daemon catches, and an error it reports (a token it cannot save, a note of a start it cannot write) | `doing` (`starting`, `pairing`, `syncing`, `connecting_printer`, `fetching`, `uploading`, `starting_print`, `watching_print`, `saving_settings`, `telemetry`, `other`), `kind` (the exception's class), `message`, `where` (the innermost frame inside the daemon, `module:function:line`), `trace` (the frames inside the daemon and the printer library, `module:function:line`, newest last, joined by ` > `, no values), `delivery` when one is concerned | yes |
 
 The table is `EVENTS` in both halves, and the fixture file `events.json` (below) holds the two
@@ -3053,7 +3206,7 @@ says how each is checked and counted):
 
 | Daemon route | Answers |
 |---|---|
-| `POST /printer/daemon/pair` `{code, daemon, printer_name, printer_model}` | `{token}` once a user has typed the code, else `404` |
+| `POST /printer/daemon/pair` `{code, daemon, printer_name, printer_model}`, with the former token as `Authorization: Bearer` after `pair --fresh` | `{token}` once a user has typed the code, else `404` (an offer under a daemon id a group's record names, without that daemon's token, is never on offer) |
 | `POST /printer/daemon/sync` | The snapshot, with the job's progress as `job_progress` and `hold`; answers `{job, holds, stopping}` (and `token` for a daemon on the previous key); the job: `id`, `download_path`, `filename`, `created_at`, `size`, `sha256`, `cancel`, `start_granted`, with `start_granted_age_s` and `previous_start` when known |
 | `POST /printer/daemon/jobs/<id>/start` `{instance}` | The start gate: `{start, outcome}` with `start`, `cancelled` or `refused`; `404` unknown; `400 delivery.start_without_instance` |
 | `POST /printer/daemon/jobs/<id>/ack` `{ok, error, code, detail, fields}` | `{ok: true}`, or `404` (final for the daemon) |
@@ -3453,15 +3606,20 @@ H2S, with `record` running, settles these:
 way (from the printer's screen, or from Bambu's own slicer), which is what the simulated
 printer needs. The lines above about what the H2S reports after a start command need a
 print started by the daemon, and that needs a relay the daemon can reach, the daemon's
-`run` command and a sliced file to send. `pair` with no `--backend` points the daemon at
-`https://penguincam.popcornpenguins.com`, where no relay for it runs. The only relay that
-can be started today is the local one of
-[Try it on one machine](#try-it-on-one-machine) (`uv run python -m together.relay_server`),
-the contract's `Relay` behind the stand-in caller: it binds 127.0.0.1 only, over plain
-HTTP, and signs every request in as one user, so it is for tests on one machine only, with the relay and the daemon on the same
-computer. It must never be given a network address: anyone who reached it could start a
-print. A relay the daemon reaches from another machine needs a real caller with a sign-in,
-which is not built and waits for phase 5's design. Whether `record` and `run` can be
+`run` command and a sliced file to send. `pair` needs the address with `--backend`; the
+daemon has none of its own. Two relays can be
+started by hand. The local one of [Try it on one machine](#try-it-on-one-machine)
+(`uv run python -m together.relay_server`), the contract's `Relay` behind the stand-in
+caller, binds 127.0.0.1 only, over plain HTTP, and signs every request in as one user, so
+it is for tests on one machine only, with the relay and the daemon on the same computer;
+it must never be given a network address, since anyone who reached it could start a
+print. The other is the front server, which runs the relay behind its own sign-in (on one
+machine, its development identity, which signs in a made-up user)
+([the front server's details](../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer)):
+the joined suite runs it with the daemon on the same machine. A daemon reaching it from
+another computer, with the front server started with `--host` on the printer's network
+and the daemon paired with `--backend` and `--dev`, has not been tried; hosted, it is
+phase 3's. Whether `record` and `run` can be
 connected to the printer at the same time is not known. So the session has two parts:
 recording prints started at the printer, and a print started by the daemon with
 recording, which is prepared as a written walk and tried against the simulated printer

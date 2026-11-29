@@ -109,6 +109,45 @@ class TestCodeFile(TempHome):
         pairing.save_code(self.code_path, '7K3MQ9XW')
         self.assertEqual(os.listdir(self.tmp), ['pairing-code.json'])
 
+    def test_a_file_over_its_size_is_no_code(self):
+        with open(self.code_path, 'w', encoding='utf-8') as fh:
+            fh.write('{"code": "7K3MQ9XW", "pad": "' + 'x' * 5000 + '"}')
+        self.assertIsNone(pairing.load_code(self.code_path))
+
+    def test_a_save_that_fails_leaves_the_old_code_and_no_temporary_file(self):
+        pairing.save_code(self.code_path, '7K3MQ9XW')
+        real = os.replace
+
+        def refused(src, dst):
+            raise OSError('disk full')
+
+        os.replace = refused
+        try:
+            with self.assertRaises(OSError):
+                pairing.save_code(self.code_path, 'B6MQDN77')
+        finally:
+            os.replace = real
+        self.assertEqual(pairing.load_code(self.code_path), '7K3MQ9XW')
+        self.assertEqual(os.listdir(self.tmp), ['pairing-code.json'])
+
+    def test_a_save_into_a_folder_still_to_be_made_makes_it(self):
+        path = os.path.join(self.tmp, 'nested', 'pairing-code.json')
+        pairing.save_code(path, '7K3MQ9XW')
+        self.assertEqual(pairing.load_code(path), '7K3MQ9XW')
+
+    def test_a_file_that_cannot_be_removed_is_not_clear(self):
+        pairing.save_code(self.code_path, '7K3MQ9XW')
+        real = os.unlink
+
+        def refused(path):
+            raise PermissionError('no')
+
+        os.unlink = refused
+        try:
+            self.assertFalse(pairing.clear_code(self.code_path))
+        finally:
+            os.unlink = real
+
 
 # -- the relay client --------------------------------------------------------------------
 
