@@ -597,16 +597,21 @@ class PrinterWatch:
     success or failure with the reason and the wait before the next, a connection lost, and
     the first connection after a loss. Called on the library's own thread."""
 
-    def __init__(self, telemetry, clock, *, address, found_by):
+    def __init__(self, telemetry, clock, *, address, found_by, say=None):
+        """`say`: a line on the daemon's own screen, once when the printer stops answering
+        (or does not answer at the start) and once when it answers again, so that whoever
+        looks at that computer sees what the log sees."""
         self.telemetry = telemetry
         self.clock = clock
         self.address = address
         self.found_by = found_by
+        self._say = say or (lambda line: None)
         self._lock = threading.Lock()
         self.attempt = 0
         self._attempt_at = None
         self._connected_at = None
         self._lost_at = None
+        self._said_away = False
 
     def __call__(self, kind, **facts):
         try:
@@ -627,6 +632,10 @@ class PrinterWatch:
     def _failed(self, reason, detail=None, next_try_s=None):
         self.telemetry.note('printer_connect_failed', attempt=self.attempt, reason=reason,
                             took_ms=self._took_ms(), next_try_s=next_try_s, detail=detail)
+        if not self._said_away:
+            self._said_away = True
+            self._say(f"the printer at {self.address} does not answer ({reason}); "
+                      "trying again")
 
     def _connected(self, tls_version=None):
         now = self.clock()
@@ -636,7 +645,12 @@ class PrinterWatch:
             self.telemetry.note('printer_reconnected',
                                 out_of_reach_s=round(now - self._lost_at, 1),
                                 attempts=self.attempt)
+            self._say(f"the printer at {self.address} is answering again, after "
+                      f"{int(now - self._lost_at)} s")
             self._lost_at = None
+        elif self._said_away:
+            self._say(f"the printer at {self.address} is answering")
+        self._said_away = False
         self._connected_at = now
         self.attempt = 0
 
@@ -649,6 +663,9 @@ class PrinterWatch:
                             last_document_age_s=last_document_age_s, detail=detail)
         self._connected_at = None
         self._lost_at = now
+        self._said_away = True
+        self._say(f"the printer at {self.address} stopped answering ({reason}); trying to "
+                  "reach it again")
 
 
 class LoopWatch:

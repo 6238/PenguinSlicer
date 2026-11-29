@@ -23,6 +23,9 @@ from penguin_delivery_daemon.relay_client import ChallengeDetected, RelayError, 
 
 from daemon_fakes import FakeClock, FakeRelay
 
+#: The address of PenguinSlicer each `pair` here is given (the daemon has none of its own).
+BACKEND = 'https://example.test'
+
 
 class TestCodeGeneration(unittest.TestCase):
     def test_the_alphabet_is_crockford_without_lookalikes(self):
@@ -101,8 +104,13 @@ class PairTestCase(unittest.TestCase):
         self.out = io.StringIO()
         self.clock = FakeClock()
 
-    def run_pair(self, answers, argv=None, discovered=(), link=FakePrinterLink):
+    def run_pair(self, answers, argv=None, discovered=(), link=FakePrinterLink,
+                 backend=BACKEND):
+        """`pair` as typed with PenguinSlicer's address, which it requires, unless `argv`
+        gives one or `backend` is None."""
         argv = list(argv or []) + ['--config', self.path]
+        if backend is not None and '--backend' not in argv:
+            argv += ['--backend', backend]
         args = main_mod.build_parser().parse_args(['pair'] + argv)
         with mock.patch.object(main_mod, 'PrinterLink', link), \
              mock.patch.object(main_mod, 'discover', lambda **kw: list(discovered)):
@@ -124,7 +132,7 @@ class TestPair(PairTestCase):
         self.assertTrue(pairing.is_daemon_id(written.daemon_id))
         self.assertEqual(written.pairing_code, '')
         self.assertEqual(written.token, '')
-        self.assertEqual(written.backend_url, cfg.DEFAULT_BACKEND_URL)
+        self.assertEqual(written.backend_url, BACKEND)
 
     def test_the_code_is_shown_and_kept_in_its_own_file_only(self):
         self.run_pair(['10.0.0.42', '01P00A', '12345678'])
@@ -180,7 +188,7 @@ class TestPair(PairTestCase):
         self.assertEqual(self.run_pair([]), 0)           # asks nothing
         text = self.out.getvalue()
         self.assertIn('already paired', text)
-        self.assertIn(cfg.DEFAULT_BACKEND_URL, text)
+        self.assertIn(BACKEND, text)
         self.assertIn('01P00A', text)
         self.assertIn('--fresh', text)
         self.assertEqual(open(self.path, 'rb').read(), before)
@@ -230,7 +238,7 @@ class TestPair(PairTestCase):
 
     def test_the_backend_url_is_printed_so_a_typo_is_visible(self):
         self.run_pair(['10.0.0.42', '01P00A', '12345678'])
-        self.assertIn(cfg.DEFAULT_BACKEND_URL, self.out.getvalue())
+        self.assertIn(BACKEND, self.out.getvalue())
 
     def test_an_http_backend_is_refused_without_dev(self):
         rc = self.run_pair(['10.0.0.42', '01P00A', '12345678'],
@@ -337,7 +345,8 @@ class TestPairPrompting(PairTestCase):
         def refuse(**kwargs):
             raise OSError('address already in use')
 
-        args = main_mod.build_parser().parse_args(['pair', '--config', self.path])
+        args = main_mod.build_parser().parse_args(['pair', '--config', self.path,
+                                                   '--backend', BACKEND])
         answers = iter(['10.0.0.42', '01P00A', '12345678'])
         with mock.patch.object(main_mod, 'PrinterLink', FakePrinterLink), \
              mock.patch.object(main_mod, 'discover', refuse):
@@ -549,7 +558,7 @@ class TestRun(RunTestCase):
         self.run_run()
         self.assertEqual(self.relay_args, [(('https://example.test',), {'token': 'signed'})])
         self.assertEqual([s['state'] for s in self.relay.syncs], ['idle'])
-        self.assertIn('running against https://example.test', self.out.getvalue())
+        self.assertIn('running for PenguinSlicer at https://example.test', self.out.getvalue())
 
     def test_a_config_without_a_token_starts_by_offering_the_waiting_code(self):
         self.write_config(token='', daemon_id='d3f8a61c09b27e450')
@@ -773,11 +782,12 @@ class TestStatus(unittest.TestCase):
         self.assertEqual(self.run_status(self.healthy_relay()), 0)
         text = self.out.getvalue()
         self.assertIn('10.0.0.42', text)
-        self.assertIn('daemon id: d3f8a61c09b27e450', text)
+        self.assertIn("this program's id: d3f8a61c09b27e450", text)
         self.assertIn('pairing code: 7K3M-Q9XW', text)
         self.assertIn('https://example.test', text)
         self.assertIn('printer: answering, state idle', text)
-        self.assertIn('backend: reachable, waiting=False online=True', text)
+        self.assertIn('PenguinSlicer: answering; it hears this program and shows the printer '
+                      'as online', text)
         self.assertIn('dev mode: no', text)
         self.assertNotIn('12345678', text)      # the printer's LAN access code
         self.assertNotIn('signed', text)        # the daemon token
@@ -797,12 +807,13 @@ class TestStatus(unittest.TestCase):
 
     def test_a_cloudflare_challenge_is_named(self):
         self.run_status(self.healthy_relay(ChallengeDetected('got HTML from the backend')))
-        self.assertIn('backend: blocked by a bot challenge -- got HTML from the backend',
+        self.assertIn('PenguinSlicer: blocked by a bot challenge on the way -- got HTML from '
+                      'the backend',
                       self.out.getvalue())
 
     def test_a_backend_that_is_not_reachable_is_named(self):
         self.run_status(self.healthy_relay(RelayError('connection refused')))
-        self.assertIn('backend: not reachable (connection refused)', self.out.getvalue())
+        self.assertIn('PenguinSlicer: not reachable (connection refused)', self.out.getvalue())
 
     def test_a_printer_that_never_answers_is_named(self):
         self.run_status(self.healthy_relay(), link=SilentPrinterLink)

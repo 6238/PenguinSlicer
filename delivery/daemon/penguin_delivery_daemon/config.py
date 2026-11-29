@@ -18,10 +18,14 @@ import tomli_w
 from penguin_delivery_daemon import paths
 
 DEFAULT_CONFIG_PATH = paths.DaemonHome(paths.default_home()).config
-DEFAULT_BACKEND_URL = "https://penguincam.popcornpenguins.com"
 #: The command a person runs to pair, named in every message that asks for it. The same
 #: on Windows, macOS and Linux, for a daemon started by hand.
 PAIR_COMMAND = "python -m penguin_delivery_daemon pair"
+#: The daemon has no address of PenguinSlicer of its own: `pair` is told it (`--backend`),
+#: and this sentence says so when it is not.
+NO_ADDRESS = ("pairing needs PenguinSlicer's address: the address your group opens "
+              "PenguinSlicer at, given as --backend, for example "
+              f"`{PAIR_COMMAND} --backend https://penguinslicer.popcornpenguins.com`")
 
 # Fields written to the file, in this order. `path` is where the file lives, not part of
 # it, and `pairing_code` is never written (see DaemonConfig).
@@ -39,14 +43,20 @@ class DaemonConfig:
     pairing code; empty when it did not say. `pairing_code` is the code being offered now,
     in memory only: it lives in the pairing code's own file until the token is collected,
     and is never written to this file. A file written by the daemon as built still holds
-    its lasting code; it is read into `pairing_code`, and the next write drops it."""
+    its lasting code; it is read into `pairing_code`, and the next write drops it.
 
-    backend_url: str = DEFAULT_BACKEND_URL
+    `backend_url` is PenguinSlicer's address, as `pair` was given it; there is no default.
+    `former_token` is the token of the pairing `pair --fresh` started over from, offered
+    with the new code as the daemon's proof that its daemon id is its own, and dropped
+    once the new token is saved."""
+
+    backend_url: str = ""
     printer_ip: str = ""
     printer_serial: str = ""
     access_code: str = ""
     pairing_code: str = ""
     token: str = ""
+    former_token: str = ""
     dev: bool = False
     path: str = DEFAULT_CONFIG_PATH
     daemon_id: str = ""
@@ -60,6 +70,9 @@ class DaemonConfig:
 
     def to_dict(self):
         values = {name: getattr(self, name) for name in _FILE_FIELDS}
+        # Written only while there is one: from `pair --fresh` until the new token is saved.
+        if self.former_token:
+            values['former_token'] = self.former_token
         for name in _PORT_FIELDS:
             if getattr(self, name):
                 values[name] = getattr(self, name)
@@ -93,6 +106,8 @@ def check_backend_url(url, *, dev):
     The flag exists because a development server is reached from the daemon's computer
     by the development machine's LAN address, not by localhost, so a hostname rule
     would not do."""
+    if not _normalize_url(url):
+        raise ValueError(NO_ADDRESS)
     parsed = urlparse(_normalize_url(url))
     if parsed.scheme not in ('http', 'https') or not parsed.netloc:
         raise ValueError(f"{url!r} is not a backend URL; it must start with https://")
@@ -112,11 +127,12 @@ def load_config(path=DEFAULT_CONFIG_PATH):
     known = {f.name for f in fields(DaemonConfig)} - {'path'}
     values = {k: v for k, v in data.items() if k in known}
     for name in ('daemon_id', 'printer_name', 'printer_model', 'pairing_code', 'token',
-                 'printer_ip', 'printer_serial', 'access_code'):
+                 'former_token', 'printer_ip', 'printer_serial', 'access_code',
+                 'backend_url'):
         # A hand edit that wrote a number or a list where text belongs is no value.
         if name in values and not isinstance(values[name], str):
             del values[name]
-    values['backend_url'] = _normalize_url(values.get('backend_url') or DEFAULT_BACKEND_URL)
+    values['backend_url'] = _normalize_url(values.get('backend_url'))
     # Fail closed: only a real TOML boolean turns dev on. A hand-edited dev = "false" is a
     # string, and a truthy one, so anything that is not a boolean has to mean "not dev".
     values['dev'] = values.get('dev') is True
@@ -155,9 +171,13 @@ def save_config(config, path=None):
 
 
 def save_token(token, path=DEFAULT_CONFIG_PATH):
-    """Change only the token. Everything else is read back and written out unchanged."""
+    """Change only the token, and drop the former token once a new one is saved: it was
+    kept only as proof until then. Everything else is read back and written out
+    unchanged."""
     config = load_config(path)
     config.token = token or ""
+    if token:
+        config.former_token = ""
     save_config(config, path=path)
     return config
 

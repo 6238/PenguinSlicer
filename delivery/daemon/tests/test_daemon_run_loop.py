@@ -515,7 +515,7 @@ class TestJobProgressIsLogged(RunLoopTestCase):
             'job j8f3a2c1: uploaded; the printer has all 9 bytes',
             'job j8f3a2c1: starting the print',
             f'job j8f3a2c1: start accepted; waiting for the printer to report {SUFFIXED}',
-            'job j8f3a2c1 acknowledged: ok',
+            'job j8f3a2c1: PenguinSlicer has been told it started',
         ])
         self.assertFalse(self.lines('/printer/download/'))
 
@@ -523,8 +523,9 @@ class TestJobProgressIsLogged(RunLoopTestCase):
         loop = self.make_paired()
         self.printer.start_result = False
         self.deliver(loop)
-        self.assertEqual(self.lines('acknowledged'), [
-            'job j8f3a2c1 acknowledged: the printer refused the print start command'])
+        self.assertEqual(self.lines('has been told'), [
+            'job j8f3a2c1: PenguinSlicer has been told it did not start: the printer refused '
+            'the print start command'])
 
     def test_a_failed_acknowledgement_is_logged_as_retried(self):
         self.printer.starts_running = True
@@ -1395,6 +1396,46 @@ class TestHowAStartIsDecided(RunLoopTestCase):
         self.deliver(loop, dict(JOB, previous_start=previous))
         self.assertEqual(self.relay.ack_codes, ['delivery.printer_busy_at_start'])
         self.assertEqual(self.printer.starts, [])
+
+    def test_a_previous_start_the_relay_saw_end_holds_nothing(self):
+        """The final review: after a restart during a print that then finished, the next
+        send waited three minutes for the rebuilt hold, though the relay had followed that
+        print to its end. The relay's word that it ended settles it at once."""
+        self.printer.starts_running = True
+        loop = self.make_paired()
+        previous = {'id': 'j00000001', 'filename': 'other_part.gcode.3mf', 'age_s': 30,
+                    'ended': True}
+        self.printer.set(dict(running('other_part-j00000001'), state='finished'))
+        self.at_sleep(loop, {1: lambda: self.printer.set(IDLE)})
+        self.deliver(loop, dict(JOB, previous_start=previous))
+        self.assertIsNone(loop.hold if loop.hold is None or loop.hold.job_id != 'j00000001'
+                          else loop.hold)
+        self.assertEqual(self.relay.acks, [('j8f3a2c1', True, None)])
+        self.assertLessEqual(sum(self.clock.slept), rl.PRINTER_POLL_SECONDS)
+        self.assertFalse(self.lines('waiting for the printer to show what became of'))
+
+    def test_a_held_wait_stays_in_one_stage_while_the_printer_is_slow_to_report(self):
+        """The final review: the stage flipped between waiting_for_earlier_print and
+        waiting_for_printer each time the printer's report aged past fifteen seconds."""
+        loop = self.make_paired()
+        previous = {'id': 'j00000001', 'filename': 'other_part.gcode.3mf', 'age_s': 10}
+        stages = []
+        original = loop._stage
+
+        def stage(job_id, name, **fields):
+            if loop.hold is not None and loop.hold.job_id == 'j00000001':
+                stages.append(name)                  # only while the earlier start holds
+            original(job_id, name, **fields)
+
+        loop._stage = stage
+        self.printer.set(IDLE)
+        schedule = {n: (lambda: self.printer.set(dict(IDLE, report_age_s=20))) if n % 2
+                    else (lambda: self.printer.set(IDLE)) for n in range(1, 2000)}
+        self.at_sleep(loop, schedule)
+        self.deliver(loop, dict(JOB, previous_start=previous))
+        held = [name for name in stages if name.startswith('waiting_for')]
+        self.assertTrue(held)
+        self.assertEqual(set(held), {'waiting_for_earlier_print'})
 
     def test_an_old_previous_start_settles_on_the_first_free_picture(self):
         self.printer.starts_running = True

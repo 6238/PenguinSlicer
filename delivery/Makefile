@@ -69,18 +69,18 @@ test-together:
 together:
 	$(UV) python -m together $(ARGS)
 
-# The daemon alone, as one archive: unpack it, `pip install ./penguincam-printer-daemon`
+# The daemon alone, as one archive: unpack it, `pip install ./penguinslicer-daemon`
 # into a venv (its pyproject.toml carries the pins), then run it with
 # `python -m penguin_delivery_daemon`. Staged through a directory rather than tar's
 # --transform, so it works with BSD tar as well as GNU tar.
-DAEMON_TARBALL ?= dist/penguincam-printer-daemon.tar.gz
+DAEMON_TARBALL ?= dist/penguinslicer-daemon.tar.gz
 daemon-tarball:
-	@rm -rf dist/penguincam-printer-daemon
-	@mkdir -p dist/penguincam-printer-daemon
-	@cp -R daemon/penguin_delivery_daemon daemon/pyproject.toml dist/penguincam-printer-daemon/
-	@find dist/penguincam-printer-daemon -name __pycache__ -type d -prune -exec rm -rf {} +
-	@tar -C dist -czf $(DAEMON_TARBALL) penguincam-printer-daemon
-	@rm -rf dist/penguincam-printer-daemon
+	@rm -rf dist/penguinslicer-daemon
+	@mkdir -p dist/penguinslicer-daemon
+	@cp -R daemon/penguin_delivery_daemon daemon/pyproject.toml dist/penguinslicer-daemon/
+	@find dist/penguinslicer-daemon -name __pycache__ -type d -prune -exec rm -rf {} +
+	@tar -C dist -czf $(DAEMON_TARBALL) penguinslicer-daemon
+	@rm -rf dist/penguinslicer-daemon
 	@echo "wrote $(DAEMON_TARBALL)"
 
 hardware-smoke:

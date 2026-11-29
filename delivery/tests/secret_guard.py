@@ -153,8 +153,8 @@ def install(monkeypatch):
 
     issue = service.Relay.issue_token
 
-    def issue_token(self, daemon, group_id):
-        token = issue(self, daemon, group_id)
+    def issue_token(self, daemon, group_id, paired_at):
+        token = issue(self, daemon, group_id, paired_at)
         GUARD.note_secret(token)
         return token
 

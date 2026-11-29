@@ -166,9 +166,15 @@ def clean_text(value, limit, newest_end=False):
         return None
     if newest_end:
         text = PAIRING_CODE_RE.sub(REMOVED_CODE, value[-limit * 2:])
-        return redact(text)[-limit:]
+        return TOKEN_RE.sub(REMOVED_TOKEN, redact(text))[-limit:]
     text = PAIRING_CODE_RE.sub(REMOVED_CODE, value[:limit * 2])
-    return redact(text)[:limit]
+    return TOKEN_RE.sub(REMOVED_TOKEN, redact(text))[:limit]
+
+
+#: Anything of the form of a daemon's token, bare (two runs of URL-safe base64 joined by a
+#: dot, the signed payload and its signature): a report's text never carries one.
+TOKEN_RE = re.compile(r'[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}')
+REMOVED_TOKEN = '<token>'
 
 
 def written_size(fields):
@@ -359,14 +365,15 @@ class Intake:
 
     # -- keys -------------------------------------------------------------------------------
 
-    def _key(self, verified, daemon, boot, address, now):
+    def _key(self, verified, daemon, boot, address, now, group=None):
         settings = self._settings
         with self._lock:
             if verified:
-                key = self._verified.get(daemon)
+                # Kept for the group and the daemon, as everything of a printer is.
+                key = self._verified.get((group, daemon))
                 if key is None or key.boot != boot:
                     # One process at a time: a new boot's key replaces the old one.
-                    key = self._verified[daemon] = _Key(daemon, boot, now)
+                    key = self._verified[(group, daemon)] = _Key(daemon, boot, now)
                 key.used_at = now
                 return key
             for name in [name for name, old in self._unverified.items()
@@ -414,12 +421,12 @@ class Intake:
 
     # -- a request --------------------------------------------------------------------------
 
-    def limited(self, verified, daemon, address):
+    def limited(self, verified, daemon, address, group=None):
         """Counts one request; the Retry-After in whole seconds when it is past the minute's
         count, else None."""
         settings = self._settings
         if verified:
-            retry = self._limiter.hit('telemetry', f'daemon:{daemon}',
+            retry = self._limiter.hit('telemetry', f'daemon:{group}/{daemon}',
                                       Limit(settings.telemetry_requests_per_minute, 60.0))
         else:
             retry = self._limiter.hit('telemetry', f'address:{address}',
@@ -434,7 +441,7 @@ class Intake:
         now = self._clock.now()
         self.roll(now)
         verified = group is not None
-        key = self._key(verified, daemon, boot, address, now)
+        key = self._key(verified, daemon, boot, address, now, group)
         through = key.taken
         lines = []
         for report in reports:
@@ -443,7 +450,7 @@ class Intake:
                 through = max(through, n)
                 continue                    # taken already: a repeat
             if verified:
-                full = self._limiter.hit('telemetry_reports', f'daemon:{daemon}',
+                full = self._limiter.hit('telemetry_reports', f'daemon:{group}/{daemon}',
                                          Limit(settings.telemetry_reports_per_minute, 60.0))
             else:
                 full = self._limiter.hit(
