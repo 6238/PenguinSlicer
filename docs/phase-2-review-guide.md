@@ -11,6 +11,16 @@ may want to overrule.
 The building ran from Fri 11-27 15:20 PT to Sat 11-28 09:55 PT, when the last batch before
 this guide merged (`main` at 3d84761). Every figure below comes from a batch's record and is named with it.
 
+**Written against `main` at 0df33aa** (Sat 11-28 10:39 PT). The printer work of phase 5,
+built since against a simulated printer, changes three things this guide describes, each
+marked where it stands: the front server's command now runs the relay as well, so the
+header shows the printer-status icon reading "No printer" and the Send step says that no
+printer is paired ([1.1](#11-see-it-running)); the header is as tall as the
+mockup's; and the Send button has its caret and menu when a printer is paired (both in
+[the wizard's departures from the mockup](#the-wizard-departures-from-the-mockup)). Nothing
+else here is changed by it; what it changed in the wizard's and the front server's guides is
+listed in [the changes to the reviewed guides](orchestration/printer/changes-to-reviewed-guides.md).
+
 **Words used here.** A **batch** is one piece of the building, done by one builder agent on
 its own branch and merged through one pull request. Each batch wrote a **record** under
 [orchestration/phase-2/records/](orchestration/phase-2/records/), with its decisions, the
@@ -70,6 +80,9 @@ PENGUIN_DEV_IDENTITY=1 uv run --project front python -m penguin_front serve
 
 Then open `http://127.0.0.1:8600/` in Chrome. Ctrl-C stops each server. The front server
 signs in a made-up user, "Development User", at once; there is no Onshape and no printer.
+(On `main` since 0df33aa the same command also runs printer delivery's relay, so the header
+shows the printer-status icon reading "No printer", and the Send step says that no printer
+is paired beside its Download.)
 
 ### 1.2 The walk to take as a user
 
@@ -593,13 +606,13 @@ marked "guide" are ones the wizard's guide itself orders.
 
 | Where | The difference | Record |
 |---|---|---|
-| Header | The configuration's name is plain grey text, not a blue link (guide); no printer-status icon (phase 5), so the header is 2 px shorter; a favicon added | [wizard-2](orchestration/phase-2/records/wizard-2-skeleton-panel.md#targets-missed) |
+| Header | The configuration's name is plain grey text, not a blue link (guide); no printer-status icon (phase 5), so the header is 2 px shorter (on `main` since 0df33aa the icon is built and the header is as tall as the mockup's); a favicon added | [wizard-2](orchestration/phase-2/records/wizard-2-skeleton-panel.md#targets-missed) |
 | Confirmation | Its look is the wizard's own (the mockup has none), and the browser's focus ring shows on Keep as it opens | [wizard-2, decision 18](orchestration/phase-2/records/wizard-2-skeleton-panel.md#decisions-made) |
 | Parts step | "Drop STL files here, or click to choose" (STL only, guide); the units are two radio buttons (guide); a New plate button; Next on while the only part is still arriving (guide); the arriving bar moves to and fro, since the page knows no progress; a refused part's notification starts with the part's name | [wizard-4](orchestration/phase-2/records/wizard-4-parts-step.md#targets-missed) |
 | Settings step | No "Default (…)" entry in the quick changes (guide); an on-and-off setting is an Off/On menu, not a box (guide); Reset all asks in a confirmation (guide); the filament's colour only in the closed menu; the plate summary names the filament as the configuration does; a setting in "mm or %" sits further left than its neighbours | [wizard-5a](orchestration/phase-2/records/wizard-5a-settings-step.md#targets-missed) |
 | Layout step | Plate and grid a little darker and bluer, flat shading; a paler selection tint; patches with sharp corners; the camera does not follow an instance dragged to an edge; the rotation handle starts above the selection; no smoothing of edges without a graphics card; the printer named by its profile ("Bambu Lab H2S 0.6 nozzle") until phase 5 names the paired printer | [wizard-5b](orchestration/phase-2/records/wizard-5b-layout-step.md#targets-missed) |
 | Slicing card | The contract's 13 stages, not the mockup's 8, so about 100 px taller; no stage struck through with supports off; no Cancel slice (guide); no yellow "reconnecting" box inside the card (guide: the panel line says it); the ring's layers lit by the fraction; failure sentences are the slice service's | [wizard-6](orchestration/phase-2/records/wizard-6-submit-follow-failures.md#targets-missed) |
-| Result and Send step | Download's notification is a card at the top of the step, not a grey box under the card (guide); the line under the result has no layer height; the row under the view is tighter below 480 px and the readout does not wrap at 320 px; the Send button has no caret or menu (phase 5) | [wizard-8](orchestration/phase-2/records/wizard-8-result-expiry-send.md#targets-missed) |
+| Result and Send step | Download's notification is a card at the top of the step, not a grey box under the card (guide); the line under the result has no layer height; the row under the view is tighter below 480 px and the readout does not wrap at 320 px; the Send button has no caret or menu (phase 5; on `main` since 0df33aa it has both when a printer is paired) | [wizard-8](orchestration/phase-2/records/wizard-8-result-expiry-send.md#targets-missed) |
 
 ### The front server
 
