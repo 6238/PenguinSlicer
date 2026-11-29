@@ -1935,6 +1935,10 @@ toolpaths, and the user inspects them layer by layer, with the appearance set ou
    whenever its drawing code changes; the automated tests only catch a badly broken
    preview ([How it is tested](#how-it-is-tested)).
 
+Like the Layout view, the layer preview draws nothing while it is out of sight, on another
+step: what it had left to draw waits until it is shown again. Drawing on behind a hidden view
+gives the computer's graphics work for nothing.
+
 **The sizes it must handle.** The heaviest plate the Popcorn Penguins print has about a
 million lines of printer instructions, in an 8.8 MB sliced file. A plate of twelve of the
 robot's largest block gives a 10.8 MB sliced file, and 14.1 MB with supports on. The

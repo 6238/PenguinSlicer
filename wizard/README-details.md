@@ -2389,7 +2389,11 @@ mockup's `#viewer-container` (a `.gl-view`); the result's card, the readout and 
 canvas (`.gl-canvas`) first in the element and the mockup's layer bar (`#layer-slider.layer-slider`
 with its `.ls-track`, `#ls-fill.ls-fill` and `#ls-thumb.ls-thumb` holding `#ls-label`,
 `role="slider"`; the mockup's ids, so the page holds one view) after it, hidden until a file is
-drawn and again after a failure.
+drawn and again after a failure. Out of sight (its element without an `offsetParent`: another
+step shows) it draws nothing and asks for no frame, as the Layout view does; what it had left to
+draw waits, and its `ResizeObserver` asks for a frame again when it is shown. (Found by the batch
+printer-fixes-wizard: behind the Send step it asked for a frame every frame, and the drawing work
+of each piled up on the graphics side.)
 Its options: `frames` (the frame seam), `clock` (the clock seam's `steadyClock`, for its own heartbeat of
 `hold-meter.js`), `startWorker` (`startPreviewWorker` of `wizard/src/seams/preview-worker.js`),
 `printer` (`{min: [x, y], max: [x, y]}`, the plate drawn under the toolpaths; 0 to 340 by 0 to 320

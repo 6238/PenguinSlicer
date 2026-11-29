@@ -16,7 +16,7 @@ from tests_browser.fake_front_server import FakeFrontServer, held
 from tests_browser.test_panel import no_sideways_scroll
 from tests_browser.test_printer_icon import example
 from tests_browser.test_result_send import JOB, sliced_stream
-from tests_browser.test_preview_step import open_preview
+from tests_browser.test_preview_step import open_preview, until_drawn
 
 CLEAR = "⚠Check that the plate is clear and PETG is loaded. Send starts the print at once."
 
@@ -83,6 +83,25 @@ def test_send_whose_label_does_not_fit_says_send_alone_never_a_cut_name(page, pr
     # the menu keeps the whole name
     w.page.click("#btn-do-caret")
     assert w.page.locator("#do-menu [role=menuitem]").first.inner_text() == f"Send to {name}"
+    assert w.problems == []
+
+
+def test_the_layer_preview_out_of_sight_asks_for_no_frames_while_the_send_step_shows(page, printer_server):
+    # Found by the review of the batch printer-fixes-wizard: behind the Send step the layer preview
+    # went on asking for a frame every frame, each a little drawing work, for as long as the page's
+    # frames ran (in a browser test, every frame of each move of its clock), so that the work piled
+    # up on the graphics side and the next page could not draw for seconds.
+    w = open_send_with(page, printer_server, example("printer-free.json"))
+    w.page.evaluate("""() => {
+        window.__asked = 0;
+        const ask = window.requestAnimationFrame;
+        window.requestAnimationFrame = (fn) => { window.__asked += 1; return ask(fn); };
+    }""")
+    w.page.clock.run_for(5_000)
+    assert w.page.evaluate("() => window.__asked") == 0
+    # back on the Preview step it draws: its first layer is drawn and its bar shown
+    w.page.click("#stepbar li[data-step=preview]")
+    until_drawn(w)
     assert w.problems == []
 
 
