@@ -410,8 +410,14 @@ def test_a_fetch_whose_record_names_no_group_finds_nothing(bench):
     assert after.fetch('/printer/download/j000000bb/' + 'a' * 32).status_code == 404
 
 
-def test_a_fetch_naming_no_delivery_id_finds_nothing(bench):
+def test_a_fetch_naming_no_delivery_id_finds_nothing(bench, monkeypatch):
+    """Refused on its shape alone: the store is never searched for it."""
+    listed = []
+    real_list = bench.store.list
+    monkeypatch.setattr(bench.store, 'list', lambda prefix: listed.append(prefix) or
+                        real_list(prefix))
     assert bench.relay.find_download('../paired') is None
+    assert listed == []
     assert bench.fetch('/printer/download/not-an-id/' + 'a' * 32).status_code == 404
 
 
