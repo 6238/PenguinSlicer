@@ -12,7 +12,8 @@ ORCA_LOCK ?= /var/tmp/penguin-locks/real-orca.lock
 # 785 s with the printer's browser tests too once the daemon offered its pairing code every 6 s
 # (Sun 2026-11-29, batch printer-join-2-wizard-browser), and 1,102 s with the daemon's story
 # across the processes and the previous version's daemon (Sun 2026-11-29, batch
-# printer-fixes-front-together).
+# printer-fixes-front-together), and 1,069 s and 1,055 s for 71 tests (Sun 2026-11-29, batch
+# printer-closing-leftovers).
 RUN_LIMIT_S ?= 1800
 RUN_MEMORY ?= 4G
 PYTHON = $(CURDIR)/.venv/bin/python

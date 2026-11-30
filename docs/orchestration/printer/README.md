@@ -40,3 +40,8 @@ later batch keeps its record in [records/](records/).
 | [printer-join-1-real-relay](records/printer-join-1-real-relay.md) | The front server's item 10: the real relay inside the front server, the joined suite with the real daemon and the simulated printer |
 | [printer-join-2-wizard-browser](records/printer-join-2-wizard-browser.md) | The wizard's item 9: the wizard in a browser over the real front server and relay, and the two fields the contracts missed |
 | [printer-fixes-documents](records/printer-fixes-documents.md) | The final review's findings on the documents as a set |
+| [printer-fixes-delivery](records/printer-fixes-delivery.md) | The final review's findings on printer delivery |
+| [printer-fixes-front-together](records/printer-fixes-front-together.md) | The final review's findings on the front server, the joined suite and the contracts |
+| [printer-fixes-wizard](records/printer-fixes-wizard.md) | The final review's findings on the wizard's printer half |
+| [printer-h2s-session-walk](records/printer-h2s-session-walk.md) | The written walk for the session at the H2S, tried against the simulated printer |
+| [printer-closing-leftovers](records/printer-closing-leftovers.md) | What the five fix batches left to one another, coverage back above 0df33aa, every suite on the final `main`, and [the closing walk](look/closing/index.html) |
