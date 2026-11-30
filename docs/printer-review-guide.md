@@ -411,8 +411,13 @@ make -C together install
 make -C together test TESTS=tests/test_browser_printer.py
 ```
 
-10 tests in 317.1 s, Sun 11-29 20:55 to 21:01 PT
+10 tests in 317.1 s, run between Sun 11-29 20:56 PT (the first review of this guide) and
+21:04 PT (the commit that records it); its exact start was not written down
 ([this guide's record](orchestration/printer/records/printer-owner-review-guide.md#the-first-reviews-findings)).
+The command refuses, before the build, a `TESTS` that is empty, absolute, outside `tests/` or
+climbs out of it with `..`, since any of these could run the real Orca without its lock; ten
+tests added by this guide's batch check that, which makes the joined suite 81 tests where the
+figures above count 71.
 
 Each server's output is kept in the test's temporary folder; a failed test's folder holds the
 front server's log folder, where the daemon's lines are.
@@ -1112,7 +1117,7 @@ No test failed in the runs below, and none was retried.
 | Suite | Tests | Time |
 |---|---|---|
 | `make -C front test` | 1,867 | 13.7 to 17.3 s |
-| `make -C delivery test` | 1,934, with 348 subtests | 16.4 to 16.9 s |
+| `make -C delivery test` | 1,934, with 348 subtests; 1,933 on the final `main` (see below) | 16.4 to 16.9 s |
 | `make -C wizard test` | 1,271 page tests and 320 tool tests | 5.3 to 5.7 s and 15.8 to 16.1 s |
 | `make -C slice test` | 1,758 | 17.6 to 19.8 s |
 | `make -C wizard test-browser`, after the review | 304 | 114.0 to 114.7 s alone; 187.9 to 194.4 s beside four busy processes |
@@ -1123,8 +1128,14 @@ No test failed in the runs below, and none was retried.
 | `make -C slice test-upstream` (the real Orca) | 122 | 181.7 s |
 | `make -C together test-orca` (the real Orca) | 3 | 37.7 s |
 
-Coverage under the fast suites: the front server 100%; the relay's package 99.33% and the
-daemon's 98.28%. Three earlier runs of the browser suite alone failed one test each, on a first
+After these runs the closing batch removed one test of printer delivery's, which tested the
+tests' own helper ([printer-closing-leftovers, item 14](orchestration/printer/records/printer-closing-leftovers.md#the-items-one-by-one)):
+on the final `main` (244b576) `make -C delivery test` runs 1,933 tests with 348 subtests
+([this guide's record](orchestration/printer/records/printer-owner-review-guide.md#the-third-reviews-findings)),
+and the rows of 1,934 above count the removed test. The joined suite's 71 do not count the ten
+tests of its `TESTS` guard this guide's batch adds ([section 1.8](#18-the-joined-suite-and-how-to-run-it)).
+Coverage under the fast suites, after the removal: the front server 100%; the relay's package
+99.33% and the daemon's 98.28% (98.31% before it). Three earlier runs of the browser suite alone failed one test each, on a first
 form of a change to the suite's opening that the review then had removed; the rows above are
 the suite with its opening as on `main`. Every other make target `CLAUDE.md` names was run once,
 and all ended well but the three picture targets of [Part 2](#the-wizard) and three that refuse

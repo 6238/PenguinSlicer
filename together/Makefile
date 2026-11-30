@@ -53,12 +53,13 @@ wizard-build:
 # two servers. One test at a time, in random order (pytest-randomly prints the seed; rerun one
 # order with `--randomly-seed=<seed>`). TESTS names part of it, relative to together/
 # (`make -C together test TESTS=tests/test_browser_printer.py`), under the same limits and
-# with the same Chromium. Each word of TESTS must be `tests` or start with `tests/`: an empty
-# TESTS would let pytest collect tests_orca/ and run the real Orca without its lock, and an
-# absolute path would be joined to together/ and name nothing; either is refused before the
-# build.
+# with the same Chromium. Each word of TESTS must be `tests` or start with `tests/`, and none may
+# hold `..`: an empty TESTS, or one that climbs out of tests/ (`tests/../tests_orca`), would let
+# pytest collect tests_orca/ and run the real Orca without its lock, and an absolute path would
+# be joined to together/ and name nothing; each is refused before the build
+# (tests/test_makefile_tests_guard.py).
 TESTS ?= tests
-TESTS_REFUSED = $(if $(strip $(TESTS)),$(filter-out tests tests/%,$(TESTS)),(empty))
+TESTS_REFUSED = $(strip $(if $(strip $(TESTS)),$(filter-out tests tests/%,$(TESTS)) $(foreach w,$(TESTS),$(if $(findstring ..,$(w)),$(w))),(empty)))
 check-tests:
 	$(if $(TESTS_REFUSED),$(error TESTS must name tests or paths under tests/, relative to together/; refused: $(TESTS_REFUSED)))
 	@:

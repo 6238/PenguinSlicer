@@ -113,7 +113,7 @@ What the batch did:
 - **Not every figure was rerun**: the suites' counts and times are the closing record's, not
   measured again; the running copy was checked as far as a pairing, not through a slice and a
   print (item 3 above).
-- **The guide is long**: about 1,100 lines, against the phase 2 guide's 1,120. Its Part 3 tables
+- **The guide is long**: about 1,140 lines, against the phase 2 guide's 1,117. Its Part 3 tables
   restate decisions whose full text is in the records; each row links its record.
 
 ## Not done
@@ -121,17 +121,24 @@ What the batch did:
 - **The joined suite as a whole and the wizard's browser suite were not run**: the batch
   changes documents, one Makefile variable and that variable's guard. The joined suite's browser printer tests were
   run alone after the review ([The first review's findings](#the-first-reviews-findings)), and
-  the wizard's fast suite, whose tool tests read documents, was run (below).
+  the wizard's fast suite, whose tool tests read documents, was run (below). The guard's own
+  test file was run alone with the joined suite's pytest ([the third review's findings](#the-third-reviews-findings)).
 
 ## The suites
 
-`make -C wizard test` in random order on the branch, Sun 11-29 20:50 to 20:55 PT: 1,271 of
+The clock times below are bounded by the commits and reviews around them (the commit times by
+`git log`, the reviews' by their GitHub comments); the times this record first gave were not
+taken from a clock and could not be true ([the third review's findings](#the-third-reviews-findings),
+item 1).
+
+`make -C wizard test` in random order on the branch, before Sun 11-29 20:43 PT (commit e1e2665): 1,271 of
 1,271 page tests and 320 of 320 tool tests each time, three times (the tool tests 16.47 s,
 16.99 s and 17.13 s; page-test seeds 2204384709 and 2650275618 for the first two). The third
 run followed the fetch of `origin/main`, which had not moved from 244b576, so the merge changed
 nothing.
 
-After the first review's fixes, Sun 11-29 21:02 to 21:10 PT: `make -C wizard test` in random
+After the first review's fixes, between Sun 11-29 20:56 PT (the review) and 21:05 PT (commit
+1be9ed3): `make -C wizard test` in random
 order twice, then once more after merging `origin/main` (still 244b576, so nothing came in):
 1,271 of 1,271 page tests and 320 of 320 tool tests each time (the tool tests 16.10 s,
 15.79 s, 15.74 s). The guide's, this record's and the together README's links and anchors,
@@ -150,7 +157,8 @@ were real.
    guide's command, so the command also gets the run's time and memory limits and the wizard's
    build, and works wherever the install put Chromium. Seen to fail first: `make -n -C together
    test TESTS=tests/test_browser_printer.py` ran the whole `tests/` before the change and that
-   file alone after. Run for real, Sun 11-29 20:55 to 21:01 PT, nothing else of this batch
+   file alone after. Run for real between Sun 11-29 20:56 PT (the review) and 21:04 PT (commit
+68c1e16), nothing else of this batch
    running: **10 passed in 317.14 s** (317.85 s with the wizard's build). The guide gives that
    figure with this record in place of "about four minutes", which came from printer-join-2's
    record, before the closing batch's added test. The together README gains the command. To
@@ -229,15 +237,54 @@ The minor findings:
    that is not `tests` or under `tests/` (an absolute path, `tests_orca`). Seen first:
    `make -n -C together test TESTS=` ran pytest with no path, and `TESTS=/tmp/x.py` gave
    `together//tmp/x.py`; after, each stops with "TESTS must name tests or paths under tests/",
-   and `TESTS=tests/test_printer.py` and the default still run as before. No fast suite runs
-   the together Makefile, so the check is these dry runs, not a committed test.
+   and `TESTS=tests/test_printer.py` and the default still run as before. These dry runs were
+   not committed then; the third review's fixes commit them and close a way round the check
+   ([the third review's findings](#the-third-reviews-findings)).
 6. Declined, as the reviewer accepts: no committed suite checks the guide's links, for the
    reason of the first review's minor finding 8.
 
-The suites after these fixes, Sun 11-29 21:10 to 21:22 PT: `make -C wizard test` twice in random
+The suites after these fixes, between Sun 11-29 21:18 PT (the review) and 21:22 PT (commit
+40d906a; the third reviewer read the tool tests' temporary folders at 21:21:28, 21:21:55 and
+21:22:22 PT): `make -C wizard test` twice in random
 order, 1,271 of 1,271 page tests and 320 of 320 tool tests each time (tool-test seeds 257144673
 and 3467658443, 15.28 s and 15.68 s). `origin/main` was still 244b576, already in the branch,
 so the merge brought nothing and the second run is also the run after it.
+
+## The third review's findings
+
+Each was checked against `main`, the commits and the pull request's comments before a change;
+both blocking findings were real.
+
+1. **The run times in this record and the guide's 1.8 could not be true** (blocking). Checked:
+   `git log` gives commit e1e2665 at Sun 11-29 20:43:30 PT, 68c1e16 at 21:04:44 PT, 1be9ed3
+   at 21:05:16 PT and 40d906a at 21:22:46 PT; the first review was posted at 20:56:41 PT and
+   the second at 21:18:21 PT. The runs the record dated 20:50 to 20:55, 21:02 to 21:10 and
+   20:55 to 21:01 PT fall after the commits that record them or before the review that
+   prompted them. Pytest keeps only its last three temporary folders, so the runs' own times
+   cannot be recovered. Decision: each run is now dated by the review before it and the
+   commit after it, which are known, and the guide's 1.8 says the exact start was not written
+   down. The figures (317.1 s, the counts) are unchanged. To overrule: rerun each and give its
+   time from the run's own output.
+2. **Part 5 gave printer delivery's fast suite as 1,934 on the final code** (blocking). Checked:
+   `make -C delivery test` on the branch at 244b576's code ran 1,933 passed, 49 deselected,
+   348 subtests in 15.11 s, Sun 11-29 at 21:34 PT (its temporary folder's time); the closing record's item
+   14 says a test was removed after its runs. Decision: the table keeps the closing record's
+   1,934 for its runs, names 1,933 as the count on the final `main`, and a paragraph below it
+   says which test went and that the coverage figure is after the removal. To overrule:
+   rerun every row on the final `main`.
+
+The minor findings:
+
+1. Fixed: the joined suite's `TESTS` guard also refuses any word holding `..`
+   (`tests/../tests_orca`, `tests/..`). Seen to fail first: three cases of the new test.
+2. Fixed: the guard is checked by a committed test,
+   `together/tests/test_makefile_tests_guard.py`, ten dry runs (`make -n`) that run neither
+   pytest's servers nor the wizard's build, in the joined suite since no fast suite owns the
+   together Makefile. The reviewer's two mutations were made by hand and each fails it:
+   dropping `check-tests` from `test`'s prerequisites fails seven cases, adding `/%` to the
+   filter fails the absolute path's. The joined suite counts 81 tests with them where the
+   closing record's runs count 71; the guide says so in 1.8 and Part 5.
+3. Fixed: Targets missed gives the guide's and the phase 2 guide's lengths as now counted.
 
 ## For the owner to look at
 
