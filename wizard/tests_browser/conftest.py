@@ -78,17 +78,6 @@ class Wizard:
         page.set_viewport_size({"width": width, "height": height})
         page.goto(server.url)
         self.wait_opened()
-        # And drawn: the opened panel laid out and painted, two of the browser's frames after
-        # the opening. A test's first action waits on its element behind the page's 10-second
-        # bound; on a machine whose processors are taken by other work, the page's first frames
-        # after the opening came later than that, and the first action failed waiting for an
-        # element that was there but not yet laid out (the browser suite beside four busy
-        # processes, batch printer-fixes-wizard). Here the wait is on the frames themselves,
-        # with no bound of its own (the test's own limit stands behind it). Playwright polls on
-        # the browser's own animation frames, which the page's fake clock does not hold, so a
-        # page whose clock a test paused earlier still has its frames counted.
-        page.evaluate("() => { window.__penguinFramesSinceOpened = 0; }")
-        page.wait_for_function("() => ++window.__penguinFramesSinceOpened > 2", polling="raf", timeout=0)
         if fake_clock:
             page.clock.pause_at(START + datetime.timedelta(minutes=10))     # from here time moves only when a test moves it
         self.main = main_module()
