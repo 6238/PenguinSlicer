@@ -18,7 +18,7 @@ Mon 2026-11-30 (Pacific), with no other agent working. The five records it close
 | 2 | The "Start" row of [the relay and its caller](../../../../contracts/relay-caller.md) silent on the first round | Fixed: the row says the first round after a start reads every group's records, why, and what a failing store does |
 | 3 | A fresh "Printing 0%" for about a minute after the printer comes back idle from a mid-print loss | Fixed in the relay, test first (decision 1): from the first report of the printer that no longer shows a print it showed, the delivery job's report is stale, its figures those of the last report that showed the print. The contract's `stale` rows, printer delivery's two documents and the wizard's guide say so. Checked in the browser across the real processes with an invented scenario, `lost_mid_print`: the card shows the last percent, greyed, with "No news from Bambu Lab printer since …", until the two minutes end the print (a joined test, which fails with the relay's change undone) |
 | 4 | A page opened only after a new pairing showing the earlier pairing's "Last print finished" line and note | Fixed in the relay, where the contract puts `last_print`, test first (decision 2): the printer object's `last_print` and `GET /api/printer/mine`'s name only a delivery job sent under the pairing that holds now. The contract said nothing of pairings there; it now does. Checked across the real processes after the walk: unpaired, paired again, `last_print` `null` in both answers |
-| 5 | The browser suite failing 1, 1 and 2 of 303 beside four busy processes at the first action of `open_preview` | Not reproduced in this batch (decision 6, and Targets missed): 304 of 304 beside four busy processes before any change, 224 of 224 of the three files that use `open_preview` beside eight; changed to wait for the opened page's first two frames before the page's clock is paused. With the change as it stands, six runs of 304 of 304, three beside four busy processes (the table below) |
+| 5 | The browser suite failing 1, 1 and 2 of 303 beside four busy processes at the first action of `open_preview` | Open: not reproduced in this batch, cause not found (decision 6, and Targets missed): 304 of 304 beside four busy processes before any change, 224 of 224 of the three files that use `open_preview` beside eight. The browser suite's opening is as on `main`; six runs of it after the review are in the table below |
 | 6 | The architecture's "Replacing a secret" with no link to the procedure, though the command exists | Fixed: it names the front server's command, links it and [the procedure](../../../../delivery/README-details.md#replacing-the-relays-secret-key), and says the previous key can go once it lists none. The same "not built" stood in printer delivery's guide (twice), its details (its "To be built" item, the procedure's steps 3 and 4, the field's "last issued under") and the front server's guide: each corrected, the details' item moved into its body |
 | 7 | A fifteen-digit daemon id in printer delivery's telemetry example | Fixed: `d3f8a61c09b27e450`, sixteen digits after the `d`, as the contracts' examples |
 | 8 | Printer delivery's accepted risks silent on a front server run with the development identity on an open address | Fixed: [its guide](../../../../delivery/README.md#who-may-send-and-the-accepted-risk) names it, what the front server says, and links the front server's rule |
@@ -26,10 +26,27 @@ Mon 2026-11-30 (Pacific), with no other agent working. The five records it close
 | 10 | No joined assertion that the print card keeps its figures across a restart of the front server | Added to `together/tests/test_browser_printer.py`; with the wizard's kept figures turned off it fails (`printing\|Printing\|` after `printing\|Printing\|25%`) |
 | 11 | The walk's guard test after its last fix, merged without a further look | Checked with two mutations: pairs left out of the homes (`HOMED - {'pair'}`) fails three self-tests; the walk's Windows pair given another folder fails the walk's own one-home test. Both restored |
 | 12 | `CLAUDE.md`'s rows naming every make target that exists, and none that does not | Fixed: the rows now name `sync` and `install-orca` (slice), `check-node`, `sync`, `install-browser`, `test-page`, `test-tools` and `look-final-fixes` (wizard); `test-r2` and `test-hosted`, which do not exist, are described in words; the rows say what the fix batches built (decision 8). Each target was run (the paragraph after the suites' table) |
-| 13 | 83 broken links in Markdown files not changed since 0df33aa | One in a living document fixed (printer delivery's details, to the guide's rate limits). 77 remain, every one in `docs/orchestration/` (the frozen reviews, briefs and progress files of earlier work): 40 in `hosted-architecture/`, 18 in `plan-by-phase/`, 9 in `review-feedback/`, 4 in `mockup-v6/`, 4 in `penguin-slicer/`, 1 in `mockup-v4/` and 1 in `guides/`; left as they are (decision 9) |
-| 14 | Branch coverage of the relay's and the daemon's packages below 0df33aa | Brought back above it, by tests (decision 10). Statements and branches together under the fast suite: the relay's package 97.10% (126 of 4,345 missed or part run) to 99.33% (29), against 99.2% at 0df33aa (15 of 1,986); the daemon's 97.60% (92 of 3,840) to 98.31% (65), against 98.2% at 0df33aa (46 of 2,513), the figures at 0df33aa as [printer-fixes-delivery](printer-fixes-delivery.md#targets-missed) measured them. The front server's stays 100% |
+| 13 | 83 broken links in Markdown files not changed since 0df33aa | One in a living document fixed (printer delivery's details, to the guide's rate limits). 77 remain, every one in `docs/orchestration/` (the frozen reviews, briefs and progress files of earlier work): 40 in `hosted-architecture/`, 18 in `plan-by-phase/`, 9 in `review-feedback/`, 4 in `mockup-v6/`, 4 in `penguin-slicer/`, 1 in `mockup-v4/` and 1 in `guides/`; left as they are (decision 9). The 83 and the 77 differ by the counting, not by fixes: a checker that skips code spans and fenced code and joins links across lines finds 77 at the commit where the documents batch counted 83 (`717d0f2`), the same 77 as now; read without skipping code it finds 82, the 5 more being text inside code (`[name](new_empty_store)` twice, in [delivery-2](delivery-2-relay-and-calls.md) and [printer-fixes-documents](printer-fixes-documents.md), and three example links inside code in `hosted-architecture/`'s reviews); the 83rd was not found, since the documents batch's script was not kept (its record names its approximations of GitHub's anchors). The link this batch fixed broke after `717d0f2`, when the documents batch renamed the heading it named |
+| 14 | Branch coverage of the relay's and the daemon's packages below 0df33aa | Brought back above it, by tests (decision 10). Statements and branches together under the fast suite: the relay's package 97.10% (126 of 4,345 missed or part run) to 99.33% (29), against 99.2% at 0df33aa (15 of 1,986); the daemon's 97.60% (92 of 3,840) to 98.28% (66) after the review (98.31%, 65, before a test of the tests' own inline executor was removed), against 98.2% at 0df33aa (46 of 2,513), the figures at 0df33aa as [printer-fixes-delivery](printer-fixes-delivery.md#targets-missed) measured them. The front server's stays 100% |
 | 15 | Every suite on the final `main` | The table under "Every suite" |
-| 16 | One walk as a user, with pictures at 320 and 680 px | Done: [the closing walk](../look/closing/index.html), 26 steps at each width beside the mockup's |
+| 16 | One walk as a user, with pictures at 320 and 680 px | Done: [the closing walk](../look/closing/index.html), 26 steps at each width beside the mockup's; walked again after the review, with the printer details closed in every picture that is not theirs |
+
+## The review's findings
+
+The review of pull request #80, each checked against the code and the documents first.
+
+| Finding | What was done |
+|---|---|
+| 1 (blocking): the browser suite's opening waits without a bound for late frames, its comment stating an unshown cause | True. The wait and its comment removed; `tests_browser/conftest.py` is as on `main`, and the item stays open (decision 6). Six runs after: 304 of 304 each, three beside four busy processes |
+| 2 (blocking): printer delivery's guide drops "whether the printer answers" from the status command | True (`cmd_status` connects to the printer and says what it found). Put back |
+| 3 (blocking): decision 2 not carried into printer delivery's details nor the wizard's guide; the details' `current.stale` still "past 40 s" only | True. Printer delivery's details: `last_print` and `mine` under the pairing that holds now, `stale` at once for a printer unreachable or a print no longer shown, and the three tests named in the required tests; its guide says a last print belongs to its pairing. The wizard's guide: the first row of "Coming back to running work" holds only for a print sent under the pairing that holds now, a paragraph says where such a page opens instead, and the last-print section says the same; the wizard's details likewise |
+| Minor 1: steps 15 and 16, 17 and 18 the same picture | True at 680 px: the details stayed open. The walk now closes them, pointer away from the icon, in every picture that is not the details', and was walked again (decision 12) |
+| Minor 2: the icon a report behind the card at step 15 | True, and only that: the icon and the details are the page's status asked every ten seconds, the card the print's own stream; after the refresh, step 23, both read 25%. The index's captions of steps 15 and 16 say so |
+| Minor 3: CLAUDE.md lists the three failing look targets as working | True. The wizard's row says they are broken, with a link to Targets missed; their cause is still not found |
+| Minor 4: 5 of the 83 links unaccounted for | Accounted for in item 13: the difference is the counting, not fixes |
+| Minor 5: two coverage tests add little | The inline executor's test removed (it tested the tests' own helper; the daemon's package stays above 0df33aa). The link without delete now set beside a link with it: the one is asked and its answer said, the other never asked and nothing said |
+| Minor 6: `pair` exits 0 when the printer does not answer | Declined: wrong. `cmd_pair` returns 1 there and `main`'s value is the exit status; run against two closed ports it exits 1, and `test_a_printer_that_never_answers_refuses_to_continue` asserts a status other than 0. Decision 4's sentence that said 0 was wrong and is corrected |
+| Minor 7: `_under_pairing` deep-copies the paired record to read one field | True. It reads `paired_at` under the lock |
 
 ## Decisions made
 
@@ -50,8 +67,12 @@ Mon 2026-11-30 (Pacific), with no other agent working. The five records it close
    `GET /api/printer/mine`; with no printer paired, `mine`'s `last_print` is `null` too (the
    printer object's already was). Reason: the wizard's batch found the page cannot tell, and the
    relay holds both moments; the page that saw the unpairing already drops the note. A page
-   coming back to a plate printed under an earlier pairing no longer finds its ended print. To
-   overrule: name the pairing in `last_print` and let the page decide.
+   coming back to a plate printed under an earlier pairing, or with no printer paired, no longer
+   finds its ended print: it opens as for a plate never sent, by the rows of "Coming back to
+   running work" after the first, which the wizard's guide and details now say, as printer
+   delivery's details say the pairing condition in `last_print`, in `mine` and in their
+   required tests (the review's third finding). To overrule: name the pairing in `last_print`
+   and let the page decide.
 3. **The relay is "PenguinSlicer" in every sentence of the daemon.** Printer delivery's guide
    uses "the relay" in its own prose for the builder's reader; the sentences a person reads at
    the daemon's computer (the pairing guide, the daemon's own `status` lines) already said
@@ -67,22 +88,25 @@ Mon 2026-11-30 (Pacific), with no other agent working. The five records it close
    `pair --fresh` (a new code, the address kept) and `pair` on a paired daemon ("Nothing was
    changed"). Nothing in either page needed changing; the daemon's sentences where no settings
    exist now name the first pair with `--backend`, as the page does (`FIRST_PAIR_COMMAND`).
-   One finding left as it is: `pair` exits 0 when the printer does not answer, and saves
-   nothing as the page says; the page promises no exit status. To overrule: an exit status of
-   its own for that case.
+   When the printer does not answer, `pair` says so, saves nothing as the page says, and exits
+   1 (`cmd_pair` returns 1, `main` hands it to `sys.exit`; run against two closed ports on
+   Sun 11-29 Pacific: "The printer at 127.0.0.1 did not answer." and exit 1;
+   `test_a_printer_that_never_answers_refuses_to_continue` asserts a status other than 0). An
+   earlier draft of this decision said it exited 0, which was wrong.
 5. **The contract's Start row** says the first round reads every group's records, why, and
    that a failing store is written in the log and tried again at the next round. To overrule:
    the row's words.
-6. **The browser suite's opening waits for the page's first two frames.** The failure was not
-   reproduced (Targets missed), so its cause is reasoned, not shown: the failing action was a
-   test's first, on an element that is there from the page's start, and only the page's first
-   frames after the opening stand between them; under a processor quota spent by other work
-   they came later than the action's 10-second bound. `Wizard.__init__` now waits, with no bound
-   of its own, for two of the browser's animation frames after `data-opened` and before the
-   page's clock is paused, counted by Playwright's polling on `raf`. Its first form awaited the
-   page's own `requestAnimationFrame`, which the page's fake clock holds once a test has paused
-   it: a test that opens the wizard twice on one page waited for ever (three runs of the table
-   below, at 120 s). To overrule: drop the wait in `tests_browser/conftest.py`.
+6. **The browser suite's opening is left as it was on `main`; the item stays open.** The failure
+   (1, 1 and 2 of 303 beside four busy processes, at `open_preview`'s first `page.check`) was not
+   reproduced in this batch, so no event it waits on was found. A first change waited, with no
+   bound, for two of the browser's animation frames after the opening; the review found that a
+   longer wait for the same late frames in place of a fix at the cause, which CLAUDE.md forbids,
+   with a comment that stated a reasoned cause as fact. It is removed (`tests_browser/conftest.py`
+   is as on `main`). What is known: `page.check` waits for its element to be "stable", two
+   animation frames with the same box; printer-fixes-wizard found frames coming 2 to 4 s late
+   behind graphics work queued by earlier tests and fixed one source of it (the layer preview out
+   of sight). The runs after the removal are in the table (six, three beside four busy
+   processes). To overrule: a cause shown under load, with the event the page waits on.
 7. **Two joined tests and an invented scenario.** `lost_mid_print` (the printer loses its print
    and comes back idle, naming no file; invented, as every scenario is) and the browser test
    on it; and the restart test's assertion on the kept figures. To overrule: remove them.
@@ -117,15 +141,20 @@ Mon 2026-11-30 (Pacific), with no other agent working. The five records it close
     cancelled while it uploads, sent again, and the page refreshed during its print. The last
     step's picture was taken on a page opened afresh after the walk's own unpairing: the first
     run stopped at that step, the details being already open. The slice service ran under the
-    real-Orca lock for the walk and was stopped at its end.
+    real-Orca lock for the walk and was stopped at its end. After the review the walk was made
+    again with the same commands and ports, folders under `/var/tmp/penguin-closing-walk-5`
+    (Sun 11-29 20:00 to 20:04 Pacific), the walk closing the printer details and moving the
+    pointer off the icon before every picture that is not the details'; every picture is that
+    walk's, the last step's included.
 
 ## Targets missed
 
-- **The browser suite's failure was not reproduced, so its fix is not proven at its cause.**
-  Before any change: 304 of 304 beside four busy processes (206 s), and 4 runs of the three
-  files that use `open_preview` beside eight (56 of 56 each). After it: the six runs of the
-  table below.
-- **Three of the wizard's look targets fail on `main` as it is.** `look-preview-step` stops at
+- **The browser suite's failure under load is not fixed.** It was not reproduced, so its cause
+  is not found and the suite's opening is unchanged (decision 6). Before any change: 304 of 304
+  beside four busy processes (206 s), and 4 runs of the three files that use `open_preview`
+  beside eight (56 of 56 each). After the review: the six runs of the table below.
+- **Three of the wizard's look targets fail on `main` as it is** (CLAUDE.md's row for the wizard
+  now says so beside them). `look-preview-step` stops at
   "the page never reached: … card.conn.kind === 'back'", `look-print-card` at "the page never
   reached: … `.pc-pct` … '38%' … `#notices .n-what`", and `look-final-fixes` writes
   `BrokenPipeError` from its fake front server and then waits without end (877 s, then stopped;
@@ -140,6 +169,16 @@ Mon 2026-11-30 (Pacific), with no other agent working. The five records it close
   way, and the next shows it ended. At most one status, ten seconds on the page. Not fixed:
   outside this batch's list. The cause: `_printer_object` calls `_live` before
   `engine.printer_status`, which applies the lazy deadlines.
+- **A page refreshed during a print once submitted an empty plate.** In the first walk after the
+  review (Sun 11-29 19:52 to 19:59 Pacific, folders under `/var/tmp/penguin-closing-walk-4`), the
+  page refreshed during the second plate's print asked `GET /api/printer/mine`, which named the
+  live print, and 2 ms later posted `POST /api/slices`, refused `400`
+  `slice.bad_plate_configuration`, "it has no instances" (the front server's log, 03:55:32 UTC);
+  it never came back to the print card, and the walk stopped at its 240-second backstop. The
+  same steps passed in the walk before the review and in the walk after this one. Not
+  reproduced, cause not found: the walk's log and the front server's log are the only evidence,
+  and no test of the wizard's reaches it. What the page then showed was not pictured; it is
+  worth a look before the session at the H2S.
 - **77 broken links remain** in `docs/orchestration/` (item 13).
 - **The owner's commands were tested on other ports** (27302 and 27342, the simulated printer
   on 27384 and 27391): 6238 and 8640 are held by the owner's running copy.
@@ -185,6 +224,8 @@ each time is the suite's own figure.
 | `make -C wizard test-browser`, alone (1 to 3) | Sun 11-29 16:35 to 16:43 | 303 of 304 each: the first form of decision 6 held one test for ever | 3543894066, 358160798, 3450997282 | 246.0, 249.0, 242.3 s |
 | `make -C wizard test-browser`, beside four busy processes (1 to 3) | Sun 11-29 16:46 to 16:52 | 304 passed each | 666866397, 1890915502, 27565731 | 192.2, 193.6, 198.2 s |
 | `make -C wizard test-browser`, alone, again (1 to 3) | Sun 11-29 17:34 to 17:39 | 304 passed each | 1183627720, 1897301375, 1616412205 | 122.3, 125.0, 120.8 s |
+| `make -C wizard test-browser`, the opening as on `main` after the review, beside four busy processes (1 to 3) | Sun 11-29 19:18, 19:22, 19:25 | 304 passed each | 1242674489, 2649675839, 2126449006 | 194.4, 192.0, 187.9 s |
+| `make -C wizard test-browser`, the opening as on `main` after the review, alone (1 to 3) | Sun 11-29 19:27, 19:29, 19:31 | 304 passed each | 2427843345, 1089464871, 1585224475 | 114.0, 114.7, 114.4 s |
 | `make -C together test` (1) | Sun 11-29 17:10 | 71 passed | 3608726696 | 1,069.3 s |
 | `make -C together test` (2) | Sun 11-29 17:28 | 71 passed | 2391301944 | 1,054.7 s |
 | `make -C delivery test-upstream` | Sun 11-29 17:28 | 64 passed | — | 17.8 s |
@@ -195,7 +236,9 @@ The three alone runs that failed did so on one test, at pytest-timeout's 120 s: 
 of decision 6 waited on the page's own animation frames, which a page whose fake clock a test
 had paused never draws (a test that opens the wizard twice on one page). Found at its cause and
 fixed in `f62f539`; the three runs beside busy processes, which started after the fix, and the
-three alone again all passed. "Four busy processes" are four `yes` processes, one processor each.
+three alone again all passed. After the review, that wait was removed altogether (decision 6),
+and the last six rows are the suite with its opening as on `main`. "Four busy processes" are
+four `yes` processes, one processor each.
 
 The joined suite's slowest ten tests, the same in both runs (run 1; run 2 within 4 s of each):
 the daemon's story of losing the printer and the relay (85.5 s), the daemon switched off during

@@ -54,10 +54,21 @@ def main(url, code, folder):
                 f"() => {{ const wizard = window.__w; if (!wizard) return false; return Boolean((() => {{ {condition} }})()); }}",
                 timeout=BACKSTOP_MS)
 
-        def shot(name):
+        def shut():
+            """The printer details closed, and the pointer away from the icon, whose hover
+            opens them."""
+            page.mouse.move(2, 880)
+            if page.locator("#pstat-pop").is_visible():
+                page.keyboard.press("Escape")
+            page.wait_for_selector("#pstat-pop", state="hidden")
+
+        def shot(name, details_open=False):
+            """A picture at each width; the printer details closed unless the step is theirs."""
             number = len(shots) // len(WIDTHS) + 1
             for width in WIDTHS:
                 page.set_viewport_size({"width": width, "height": 900})
+                if not details_open:
+                    shut()
                 page.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
                 path = out / f"{width}-{number:02d}-{name}-wizard.png"
                 page.locator("#wizard").screenshot(path=str(path), animations="disabled")
@@ -105,14 +116,14 @@ def main(url, code, folder):
         # 1-4: pairing
         icon("t === 'No printer'")
         details()
-        shot("no-printer")
+        shot("no-printer", True)
         page.fill("#pp-code", code)
-        shot("code-typed")
+        shot("code-typed", True)
         page.press("#pp-code", "Enter")
         until("return document.querySelector('#notices .n-what') !== null;")
-        shot("paired-waiting")
+        shot("paired-waiting", True)
         icon("t === 'Free'")
-        shot("free")
+        shot("free", True)
         page.keyboard.press("Escape")
         # 5-9: real parts, laid out and sliced
         to_sliced([CLAMP_PLATE, PULLEY])
@@ -130,7 +141,7 @@ def main(url, code, folder):
         shot("sending")
         icon("/^Sending/.test(t)")
         details()
-        shot("sending-details")
+        shot("sending-details", True)
         page.keyboard.press("Escape")
         until("const c = wizard.printing.model().card; return c && ['starting', 'heating', 'printing'].includes(c.kind);")
         shot("starting")
@@ -138,13 +149,13 @@ def main(url, code, folder):
         shot("printing")
         icon("/^Printing/.test(t)")
         details()
-        shot("printing-details")
+        shot("printing-details", True)
         page.keyboard.press("Escape")
         until("const n = document.querySelector('#last-print'); return n && !n.hidden && n.textContent;")
         icon("t === 'Free'")
         shot("finished")
         details()
-        shot("finished-details")
+        shot("finished-details", True)
         page.keyboard.press("Escape")
         # 19-22: a second plate, sent and cancelled while it uploads
         page.click("#stepbar li[data-step=parts]")
@@ -179,7 +190,7 @@ def main(url, code, folder):
         details()
         page.click("#pstat-pop .pp-unpair-link")
         page.wait_for_selector(".confirm-pop")
-        shot("unpair-confirm")
+        shot("unpair-confirm", True)
         page.locator(".confirm-pop .btn", has_text="Unpair").click()
         unpaired(page, until, shot)
         browser.close()
@@ -197,7 +208,7 @@ def unpaired(page, until, shot):
     if page.locator("#pstat-pop").is_hidden():
         page.click("#pstat")
     page.wait_for_selector("#pstat-pop:not([hidden]) #pp-code")
-    shot("unpaired")
+    shot("unpaired", True)
 
 
 def last_step(url, folder):
@@ -216,7 +227,7 @@ def last_step(url, folder):
         def until(condition):
             page.wait_for_function(f"() => Boolean((() => {{ {condition} }})())", timeout=BACKSTOP_MS)
 
-        def shot(name):
+        def shot(name, _details_open=True):
             for width in WIDTHS:
                 page.set_viewport_size({"width": width, "height": 900})
                 page.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
@@ -247,8 +258,12 @@ STEPS = [
     ("sending", "The file on its way: the share sent on the card", FINAL),
     ("sending-details", "The printer details while the plate is on its way", FINAL),
     ("starting", "Past the start: the card on its next step", FINAL),
-    ("printing", "Printing: the printer's own figures", FINAL),
-    ("printing-details", "The printer details during the print", FINAL),
+    ("printing", "Printing: the printer's own figures (the icon can be one report behind the card, "
+     "as the next step says)", FINAL),
+    ("printing-details", "The printer details during the print. The icon and the details show the "
+     "page's last ask of the printer's status, made every ten seconds, so they can be one of the "
+     "printer's reports behind the print card, which follows the print's own progress as it comes",
+     FINAL),
     ("finished", "Finished: no card, the last-print note, Send back", FINAL),
     ("finished-details", "The printer details after the print: nothing printing, the last print", FINAL),
     ("second-plate", "A second plate: New plate, one real part", None),
