@@ -271,7 +271,8 @@ class TestWaitForConfig(ConfigTempFile):
 
         cfg.wait_for_config(self.path, sleep=sleep, clock=lambda: 0.0,
                             log=lambda *a: logged.append(' '.join(str(x) for x in a)))
-        self.assertIn('run `python -m penguin_delivery_daemon pair` first', logged[0])
+        self.assertIn("run `python -m penguin_delivery_daemon pair --backend <PenguinSlicer's "
+                      "address>` first", logged[0])
         self.assertNotIn('sudo', logged[0])
 
 

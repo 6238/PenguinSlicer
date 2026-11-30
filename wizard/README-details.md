@@ -3272,7 +3272,10 @@ with the printer details' "Last print finished…" line, when the user sends ano
 `LAST_PRINT_NOTE_H` (12 hours) after the print finished, whichever comes first
 ([decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7)); the
 finish time is `last_print.ended_at`. A print that failed is not a line: it is the failure on the
-print card, on the Send step, where the returning page opens.
+print card, on the Send step, where the returning page opens. The first row applies only to a print
+`GET /api/printer/mine` names, which is never one sent under an earlier pairing nor any while no
+printer is paired ([the contract](../contracts/wizard-front-server.md), `last_print`): `find()`
+then finds nothing and the rows below decide.
 
 Tests: every row of the table reached on purpose with the fake front server, the rows' order
 checked (a plate with an ended print and an unknown slice job submitted three hours ago opens on the
@@ -3305,8 +3308,9 @@ and `noteShown`. Settled while building (each *proposed*):
   A print that ended at or before it is never the note, and `detailsOf(printer, {unpairedAt})`
   leaves out every line of such a `last_print`: "Last print finished…", the line of a print no
   longer followed, and a failed print's sender and layer (the state `failed` then says only
-  `FAILED_AT_PRINTER`). The contract keeps `last_print` for the group, a day, across unpairing,
-  so a page opened only after a new pairing still shows the earlier print's line.
+  `FAILED_AT_PRINTER`). A page opened only after a new pairing never sees the earlier print:
+  the contract's `last_print`, in `GET /api/printer` and `GET /api/printer/mine`, names only a
+  delivery job sent under the pairing that holds now (batch printer-closing-leftovers).
 
 Tests: `tests/printing.test.js` (finished, its time replaced by the status's, at 12 hours and at the
 next send, from the status and never another user's, hidden during a print of the user's own, at the

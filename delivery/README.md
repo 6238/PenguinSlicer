@@ -167,7 +167,9 @@ whether the printer answers, whether the relay answers) and disturbs nothing, so
 be run beside a running daemon when the wizard says the printer is offline.
 
 **What the daemon's screen shows while it runs.** Lines of plain words, one for each
-thing it does or waits for. When it starts: its version, the relay it talks to, the
+thing it does or waits for. Every sentence the daemon shows an administrator, on its
+screen, in its help and in its failure reasons, calls the relay "PenguinSlicer", the name
+the administrator knows it by. When it starts: its version, the relay it talks to, the
 printer's address and the folder it keeps its files in. Until it is paired: the pairing
 code to type into PenguinSlicer, once a minute that it is waiting for it, and a new code
 when the old one has run out. With no code at all (never paired, or unpaired), every ten
@@ -176,7 +178,7 @@ line saying that it has been unpaired and how to pair it again. Then that it is 
 minutes while nothing is happening one line saying the printer's state, that the relay
 is answering and that it is waiting for a print. During a delivery job: what it is
 waiting for at each stage (the printer to answer, the relay's permission, the printer
-to show the print). A failure of the network is named in plain words ("the relay
+to show the print). A failure of the network is named in plain words ("PenguinSlicer
 closed the connection before answering (it may be restarting)"), and a real error is
 one line beginning "error", never a page of program trace. Stopping it with the
 keyboard prints "stopping".
@@ -756,7 +758,7 @@ it.
 
 | What went away | Before the start gate | After the start |
 |---|---|---|
-| **The printer** (off, unplugged, off the network) | The delivery job waits, cancellable, showing that it is waiting for the printer; after 10 minutes it ends, never started | The progress report is marked stale at once when the printer is unreachable, or after 60 seconds of a silent printer. The delivery job goes on from the first status document that comes back. If the printer comes back idle, two minutes of that end the delivery job saying the print is no longer under way |
+| **The printer** (off, unplugged, off the network) | The delivery job waits, cancellable, showing that it is waiting for the printer; after 10 minutes it ends, never started | The progress report is marked stale at once when the printer is unreachable, or after 60 seconds of a silent printer. The delivery job goes on from the first status document that comes back. If the printer comes back idle, the progress report is marked stale at once, its figures being from before, and two minutes of that end the delivery job saying the print is no longer under way |
 | **The daemon** (crashed, computer asleep or off) | The delivery job is not started. It fails 3 minutes after the send if never collected, or 15 minutes after collection if the daemon never asked to start; a cancel wins | The print goes on. The progress report is stale after 40 seconds, and the printer-status icon reads Offline after 2 minutes. A restarted daemon finds its start note, sees the print in the printer's status documents and follows it; it never starts it again |
 | **The link between them** | The same as the daemon going away: the daemon cannot start without the relay's yes | The same; whatever the daemon could not report it sends again until the relay has it |
 
@@ -944,9 +946,12 @@ the relay gives each:
   ([What the wizard's guide asks of printer delivery](#what-the-wizards-guide-asks-of-printer-delivery)).
 - **How the last print ended, and when**, and for a failed print at which layer it
   stopped: the relay's answer about the printer carries the last print of the group that
-  ended within the day.
+  ended within the day. A last print belongs to the pairing it was sent under: once the
+  printer is unpaired, and after it is paired again, the relay names no print of the earlier
+  pairing, so no page describes the earlier printer's print as the new one's.
 - **Finding one's own work after a refresh.** A page that has lost its state asks for
-  its user's live delivery job and its user's last print, and reopens on the Send step.
+  its user's live delivery job and its user's last print (under the pairing that holds
+  now, as above), and reopens on the Send step.
 
 The wizard also shows a print that was started at the printer's own screen, as a busy
 printer with no sender and no description. It needs nothing of a record for that: such
@@ -1210,11 +1215,12 @@ empty. Every use of the previous key writes a line in the log. After an emergenc
 replacement each daemon says on its screen that it must be paired again: unpair the
 printer in PenguinSlicer, then type the new code the daemon shows.
 
-**Not built:** a command that prints that list. The relay gives the list to its caller,
-but nothing of the front server's prints it, so until such a command exists the owner
-cannot see the list, and the previous key is removed a week after the replacement, with
-the log's lines for each use of the previous key as the only sign of which daemons still
-use it. Whether the command is wanted, and in which phase, is the owner's to say.
+The relay gives the list to its caller, and a command of the front server prints it
+([the front server's guide](../front/README.md#secrets)): run where the front server's settings
+are, it names each daemon still to be given a new token, with its group and printer, or
+says that none is left and the previous key can be removed. It was built beside the front
+server's other work for this phase; whether the owner wants it otherwise is the owner's to
+say.
 
 ### Who may send, and the accepted risk
 
@@ -1257,6 +1263,17 @@ Other risks accepted:
   delivery is tried alone on one machine, listens only on that machine, over plain HTTP,
   and treats every request as signed in. It must never be given a network address: anyone who reached it could
   start a print.
+- **A front server run with the development identity on an open address signs everyone
+  in too.** The development identity is a made-up user in a made-up group that the front
+  server signs every browser in as, for work on one machine. Started that way on an
+  address other than the machine's own, the front server still starts (a container whose
+  ports only its owner's computer reaches is such a case), and says at once on its screen
+  and in its log that anyone who can reach that address is signed in without a password and
+  can pair a printer and start a print, and that the daemons' requests then cross the
+  network unencrypted, a daemon's token and the sliced files with them. Anyone on a shared
+  network could then start a print. It is never to be done on a network other people use,
+  and a hosted front server refuses the development identity outright
+  ([the development identity](../front/README.md#the-development-identity)).
 
 ### Limits on the rate of requests
 
@@ -1700,9 +1717,6 @@ last-print note are built and walked over that chain ([the wizard's guide](../wi
 
 **Not built.**
 
-- A command that prints the daemons still to be given a new token after a replacement of
-  the relay's secret key; the relay's list it would print is built
-  ([Replacing the relay's secret key](#replacing-the-relays-secret-key)).
 - The session at the H2S, and recordings in place of invented scenarios.
 
 **Never done.** Run against the real printer by this code. Run on Windows. Reached by a

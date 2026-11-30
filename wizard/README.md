@@ -1369,7 +1369,13 @@ During a print the daemon reports every ten seconds. If nothing has arrived for 
 the print has **gone quiet** (printer delivery's guide calls such a progress report
 stale): the print card keeps its last figures, greyed, and an amber
 line on it says "No news from Shop H2S since 11:02 am. The print may still be running;
-these figures are from then." It clears by itself when the next report arrives. After two
+these figures are from then." It clears by itself when the next report arrives. A print
+also goes quiet at once, with the same line, when the printer cannot be reached, or when
+the printer answers but no longer shows the print it was showing (as when it comes back
+idle after losing its power mid-print): the figures are from the last report that showed
+the print, and the time in the line is that report's. If the printer goes on not showing
+the print for two minutes, printer delivery takes the print as ended and the card turns to
+the failed print card. After two
 minutes without news the printer-status icon turns to Offline. "Gone quiet" is about a
 print, from 40 seconds; "Offline" is about the printer, from two minutes. When both hold,
 which is whenever a followed print's daemon has been silent for more than two minutes,
@@ -1532,7 +1538,7 @@ the first row that applies decides.
 
 | What the page finds | Where it opens, and what it says |
 |---|---|
-| The plate has a print, running or ended (phase 5), and its sliced file is still kept | On the Send step. While it runs: "Back where you were. You had sent your plate to Shop H2S before you left; its progress is below.", which goes when the print ends. After it finished: the last-print note. After it failed: the failure on the print card. Send is enabled again for the same sliced plate while its sliced file is kept |
+| The plate has a print, running, or ended and sent under the pairing that holds now (phase 5), and its sliced file is still kept | On the Send step. While it runs: "Back where you were. You had sent your plate to Shop H2S before you left; its progress is below.", which goes when the print ends. After it finished: the last-print note. After it failed: the failure on the print card. Send is enabled again for the same sliced plate while its sliced file is kept |
 | Parts, and no slice yet | On the step the user was on (Parts, Settings or Layout), with the plate as it was. Nothing is said |
 | The slice is waiting or running | On the Preview step, with its progress. A notification: "Back where you were. Your plate was still slicing when you left; see below." |
 | The slice finished | On the Preview step, with the result: "Back where you were. Your plate was sliced and ready to send when you left." |
@@ -1541,7 +1547,11 @@ the first row that applies decides.
 | The front server reports the sliced file expired, or the slice is unknown and was submitted more than two hours ago | On the step the user was on, with the parts, the layout and the settings as they were. If that step is the Preview or the Send step, the expired message stands in place of the result, with **Slice again**, and the page does not slice again by itself. From an earlier step, entering the Preview step slices, as for any plate not yet sliced ([A sliced plate that expires](#a-sliced-plate-that-expires)) |
 
 The page tells the two "unknown" rows apart by the time it kept when it submitted, not by
-anything the front server says. A plate with a print is held by the first row for longer
+anything the front server says. A print that ended belongs to the pairing it was sent
+under ([The user's last print](#the-users-last-print)): when the printer has been unpaired
+since, whether or not it has been paired again, printer delivery no longer reports that
+print, so the first row does not apply and the page goes on down the rows as for a plate
+never sent, usually to the Preview step with the result. A plate with a print is held by the first row for longer
 than two hours from its slice, because a print keeps its sliced file until two hours
 after the print ends. The front server's answer can take seconds when the connection is
 poor; a plate the user changes while it is awaited counts as one with no slice yet, so
@@ -1605,9 +1615,10 @@ printer details' "Last print finished…" line, when the user sends another plat
 hours after the print finished, whichever comes first. It also goes when the page sees the
 printer unpaired: a print belongs to the pairing it was made under, so after a new pairing
 neither the note nor the printer details describe a print of the earlier one. The page that
-saw the unpairing knows this; one opened only after a new pairing does not, and may show the
-earlier print's line until it goes by its own rules. A print that failed is not a line:
-it is the failure on the print card, on the Send step, where the returning page opens.
+saw the unpairing drops them at once; for a page opened only after a new pairing, printer
+delivery leaves the earlier pairing's print out of what it reports, and does so with no printer
+paired too. A print that failed is not a line: it is the failure on the print card, on the
+Send step, where the returning page opens while the pairing it was sent under holds.
 
 ## What the browser keeps, and why it is the record
 

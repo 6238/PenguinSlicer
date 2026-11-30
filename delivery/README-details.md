@@ -372,12 +372,6 @@ Everything in this section is not code yet.
   together, and a relay the daemon reaches from the daemon's computer. The owner follows
   [the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md), built and
   tried against the simulated printer.
-- **A command that prints the daemons still to be given a new token** after a replacement
-  of the relay's secret key. The relay's half, `previous_key_daemons()`, is built and is the
-  call [the contract](../contracts/relay-caller.md) names for it; the command is the front
-  server's, and no phase's list holds it. Until it exists, step 3 of
-  [the procedure](#replacing-the-relays-secret-key) cannot be run, and the previous key is
-  removed a week after the replacement.
 - **What waits for the hosted front server** (phase 3): a daemon reaching the relay from
   another machine; the held wait and progress streams through Cloudflare and Railway;
   [Whether Cloudflare challenges a daemon](README.md#whether-cloudflare-challenges-a-daemon);
@@ -515,7 +509,7 @@ comment line every 15 s (`HEARTBEAT_S`), and hands every path under `/printer/` 
    ```
 
    The answer is `201` with the printer object (`"pairing": "complete"`). Within 30 s the
-   daemon's next offer collects its token: it says `paired with the relay`, then that it
+   daemon's next offer collects its token: it says `paired with PenguinSlicer`, then that it
    is idle, and from then on keeps one held sync out, answered by the relay after 55 s
    (`held_wait_s`) when nothing happens. `curl -s http://127.0.0.1:8787/api/printer`
    shows the printer `free`.
@@ -675,7 +669,12 @@ stateDiagram-v2
 once), reports a main state this version does not know (at once; `unrecognised` names the
 value) or has sent no status document for 60 s (`PRINTER_QUIET_SECONDS`),
 carries `stale: true` and `stale_age_s`, the age of the last word, instead of repeating
-old figures as if fresh. The printer's age is measured by the daemon from the last
+old figures as if fresh. So does a followed print whose printer's own reports stop showing
+it after this process has seen them show it (at once, for the two minutes of
+`PRINT_VANISH_SECONDS` that end it unless it shows again; `Delivery.last_shown_at`): its
+figures are those of the last report that showed it, and `stale_age_s` counts from that
+report. A print started that this process has not yet seen under way has no figures of the
+printer's to call old, and stays fresh while the printer's reports do not show it. The printer's age is measured by the daemon from the last
 document the printer actually sent, and survives a reconnect: old figures that come back
 after one keep their old age. Becoming stale and recovering are each a new report (a new
 `sequence`); the age grows on the same report, and a sync from a daemon that still cannot
@@ -1231,7 +1230,7 @@ The daemon's own log says what it is doing and what it is waiting for, and nothi
 looks like an error unless something failed. The printer library's log is taken over
 (see `printer.py`): its lines during an upload become the upload's evidence (the H2S's
 harmless `426` among them), and its warnings elsewhere become one plain line. Network
-failures are named in plain words ("the relay closed the connection before answering (it
+failures are named in plain words ("PenguinSlicer closed the connection before answering (it
 may be restarting)"), and an idle daemon says so every ten minutes (`IDLE_LOG_EVERY`).
 
 ## Error reports
@@ -1427,7 +1426,12 @@ minutes, then `offline` with `silent_for_s` from the record's `silent_since` whe
 one (`silent_at_least` false), else from the start when the token was collected before it
 (`silent_at_least` true), else from the collection. A printer that reports no name is named
 by its model (`Bambu Lab H2S`), and one that sent neither `Bambu Lab printer`.
-`current.stale` follows the report's `stale`, which the engine sets past 40 s. `last_print` is the group's latest record with `ended_at` within a day,
+`current.stale` follows the report's `stale`, which the engine sets past 40 s of silence, and
+at once for a printer unreachable or for a print the printer's reports stop showing
+([States and stages](#states-and-stages) above). `last_print` is the group's latest
+record with `ended_at` within a day among those sent under the pairing that holds now (its
+`sent_at` at or after the paired-printer record's `paired_at`; `null` with no printer
+paired), with
 `error` taken from its final report for every ending but `done` and `cancelled`, and its
 `layer` and `total_layers` from the final report, which now keeps the figures of the
 printer's report that failed it.
@@ -1455,7 +1459,15 @@ running report and a final one with `sliced_file_kept` alike; every
 display name told apart by user key; `UnknownDelivery` for another user's, another
 group's and an unknown delivery job from every call that names one; the cancels and the
 stop-followings, repeated; a failing store raising `StoreUnavailable` from every call with
-nothing changed.
+nothing changed; a print ended under one pairing named by neither `last_print` once the
+printer is unpaired, nor after it is paired again, while one sent under the new pairing is
+(`relay/tests/test_relay_wizard_needs.py`,
+`test_a_last_print_belongs_to_the_pairing_it_was_sent_under`); a print the printer's reports
+stop showing reported stale at once, its figures and its age from the last report that showed
+it, and a started print not yet seen under way not called stale by the printer's idle
+(`relay/tests/test_relay_deliveries.py`,
+`test_a_print_the_printer_stops_showing_is_stale_at_once_aged_from_its_last_showing` and
+`test_a_started_print_not_yet_seen_is_not_called_stale_by_the_printers_idle`).
 
 ### The records of delivery jobs
 
@@ -1791,7 +1803,7 @@ sixty a minute for the whole relay and ten a minute for the address it came from
 Every refused offer is `404 {"error": "not paired"}`. Six addresses offering without
 pause, or thirty unpaired daemons at their own thirty seconds, use up the whole relay's
 sixty: pairing then waits until the minute has passed, for everybody. That is accepted in
-phase 5 ([The rate limits of phase 5](README.md#the-rate-limits-of-phase-5)).
+phase 5 ([The rate limits](README.md#the-rate-limits)).
 
 A settings file written by a daemon of an earlier version holds a lasting `pairing_code`
 and no daemon id. `load_config` reads that code into `DaemonConfig.pairing_code`, in memory;
@@ -2351,9 +2363,14 @@ from:
   description and no delivery job; `you` true when the record's sender's user key is the
   asker's; `delivery` and `sent_at` from the record, `delivery` to the sender only;
   `waiting_label` and `at_the_printer` from the report's own fields; `stale` and
-  `stale_age_s` past 40 seconds.
-- `last_print` from the group's latest record with `ended_at`, kept a day after it ended
-  (`record_keep_s`, after which `tick` removes the record): `ended` is the record's, `error`
+  `stale_age_s` from the report: past 40 seconds of silence, and at once for a printer
+  unreachable or a print the printer's reports stop showing, aged from the last report that
+  showed it.
+- `last_print` from the group's latest record with `ended_at` among those sent under the
+  pairing that holds now (`sent_at` at or after the paired-printer record's `paired_at`), kept
+  a day after it ended (`record_keep_s`, after which `tick` removes the record); a print sent
+  under an earlier pairing is never named, and with no printer paired `last_print` is
+  `null`: `ended` is the record's, `error`
   the final report's, `layer` and `total_layers` the final report's last figures. The wizard
   shows it for 12 hours or until another plate is sent, which the day covers.
 
@@ -2361,8 +2378,8 @@ Users of one group see each other's names and plate descriptions; that is intend
 nobody outside the group sees either.
 
 **The user's own work.** `mine(asker)` answers the signed-in user's delivery job in the
-current group that has not ended, and their latest ended one, kept a day after it ended,
-each as the contract's delivery job object, found by the sender's user key in the delivery
+current group that has not ended, and their latest ended one sent under the pairing that
+holds now, kept a day after it ended (`null` with no printer paired), each as the contract's delivery job object, found by the sender's user key in the delivery
 job's record, never by display name. A delivery job's own calls are its sender's only: for
 any other asker they raise `UnknownDelivery`, the same as for a delivery job not known.
 
@@ -2396,7 +2413,8 @@ at the printer's screen reads `from_penguinslicer` false with no sender, no desc
 no `delivery`; `delivery` appears for the sender and for nobody else; a stale print reads
 `stale` with its age; `last_print` carries `ended_at`, `ended` and, for a failed one,
 `error`, `layer` and `total_layers`, and is there for a day after it ended and gone a second
-after (fake clock); a user asking `mine` gets their own live delivery job and last print and
+after (fake clock), and is never one sent under an earlier pairing, in the printer object or
+in `mine` (`test_a_last_print_belongs_to_the_pairing_it_was_sent_under`); a user asking `mine` gets their own live delivery job and last print and
 never another user's, found by user key and never by display name; Stop following from the
 sender of a stale print past the gate ends it with `delivery.outcome_unknown` and
 `last_print.ended` `stopped_following`, and a day of staleness ends one with `given_up`,
@@ -2480,11 +2498,9 @@ architecture. The relay accepts a token signed with either of its two secret key
 names the key that verified it). Each paired-printer record notes, in `token_key`, the
 first sixteen hexadecimal digits of the SHA-256 (`records.key_fingerprint`) of the key
 that signed the token its daemon is known to use: the key of the token collected at
-pairing, moved to the current key when the daemon first uses a token under it (below).
-The contract defines the field as the key the token was "last issued under"; the two
-differ only between the issue of a new token and its first use, and the difference is
-handed to the contract's owner in
-[the batch's record](../docs/orchestration/printer/records/delivery-5-keys-limits-stop-log.md#for-the-other-builders).
+pairing, moved to the current key when the daemon first uses a token under it (below), as
+[the contract](../contracts/relay-caller.md) defines the field: the key of the token the
+daemon is known to use.
 
 - **A token under the previous key** passes the gate of every route with a token, as one
   under the current key does, and each use writes one line `previous_key_used`
@@ -2495,7 +2511,7 @@ handed to the contract's owner in
   with its old token until the previous key is removed.
 - **The daemon saves it first** (`RunLoop._take_new_token`): the new token is written to
   its settings file by `save_token`, then used for every later request, with one line on
-  its screen, "the relay's secret key was replaced: saved the new token it gave this
+  its screen, "PenguinSlicer's secret key was replaced: saved the new token it gave this
   daemon". A token it cannot save (an `OSError`, or a `ValueError` from a settings file
   that no longer parses, which `save_token` reads back) is not used: the daemon goes on with the
   old one, which the relay still accepts, says so, and is handed the token again at its
@@ -2514,10 +2530,11 @@ handed to the contract's owner in
 - **The daemons still to be given a new token** are `previous_key_daemons()`: each record
   whose `token_key` is the previous key's, `{"group", "daemon", "printer_name"}`, read from
   every paired-printer record at each call. It is the call the contract names for the
-  front server's command that lists them; the command itself is the front server's.
+  front server's command that lists them, `python -m penguin_front previous-key-daemons`
+  ([the front server's details](../front/README-details.md#running-the-relay-from-phase-5)).
 - **A token under a removed key** is `401 {"error": "repair"}`, on which a daemon of phase
   5, whose pairing code was used once, blanks its token, makes a new code and says on its
-  screen: "the relay no longer accepts this daemon's token (its secret key was replaced
+  screen: "PenguinSlicer no longer accepts this daemon's token (its secret key was replaced
   while the daemon was off). Unpair the printer in PenguinSlicer, then type the new
   pairing code there:", with the code.
 
@@ -2530,11 +2547,11 @@ week:
    `PENGUIN_RELAY_SECRET_KEY`, then `PENGUIN_RELAY_SECRET_KEY` to the new key. The front
    server restarts, as at any deploy.
 3. Each daemon's next sync is handed its new token; its next request moves its record. The
-   daemons still to be given a new token are those `previous_key_daemons()` lists; no
-   command prints that list yet ([To be built](#to-be-built)), so the `previous_key_used`
-   lines of the log are the only sign of which daemons still use the previous key.
-4. A week after step 2 (or, once a command prints the list, when it lists none, if that
-   is sooner), remove `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`. A daemon still on the previous
+   daemons still to be given a new token are those `previous_key_daemons()` lists, which
+   `python -m penguin_front previous-key-daemons`, run with the front server's settings,
+   prints; the `previous_key_used` lines of the log say the same from the other side.
+4. A week after step 2, or as soon as the command lists none if that is sooner, remove
+   `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`. A daemon still on the previous
    key then (switched off for the whole week) must be paired again.
 
 An emergency replacement, when a key has leaked: make a new key, set it as
@@ -2692,7 +2709,7 @@ the `User-Agent`; versions are compared as up to four numbers, a missing one cou
 for the version: it carries no token, its address is its whole authority, a daemon refused
 at the sync is handed no delivery job to fetch, and one that holds a delivery job from
 before the setting was raised fetches it rather than failing a print already sent. The
-setting is `None`, refusing nothing; a value that is not a version refuses nothing either. A daemon of phase 5 names the refusal on its screen as "outdated: the relay
+setting is `None`, refusing nothing; a value that is not a version refuses nothing either. A daemon of phase 5 names the refusal on its screen as "outdated: PenguinSlicer
 accepts this daemon from version Y on, and this one is X: install the new version of the
 daemon on this computer", backs off and tries again, keeping its token; a daemon of an
 earlier version reads it as a plain failure and tries again. Self-updating is left to the design of the
@@ -2845,7 +2862,7 @@ the whole body within that, and the rest wait for the next request:
 
 ```json
 {
-  "daemon": "d3f8a61c09b27e45",
+  "daemon": "d3f8a61c09b27e450",
   "boot": "b71c0e2a",
   "version": "1.1.0",
   "platform": {"os": "Windows", "os_version": "10.0.19045", "machine": "AMD64", "runtime": "CPython 3.12.7"},
@@ -3180,7 +3197,11 @@ No sentence of printer delivery that a user or an administrator reads says "stud
 "mentor" or "team": every `message` and `remedy` of `CODES` in `errors.py`, every
 `stage_label`, every printer stage's words, the text the daemon prints (its screen and its
 `pair` command), the log lines and the names in the code. The daemon's computer is "the computer beside the
-printer" in a sentence a user reads, and the service is "PenguinSlicer". The sentences of
+printer" in a sentence a user reads, and the service is "PenguinSlicer". The relay, in a
+sentence of the daemon an administrator reads (its screen, its `--help`, its failure reasons
+and the `error` and `detail` of its acknowledgements), is "PenguinSlicer" too, never "the
+relay": `tests/test_words.py`'s `test_no_sentence_of_the_daemon_names_the_relay` reads every
+string of the daemon's code but its docstrings for the word. The sentences of
 the codes the page's example files carry are those of
 [the contract](../contracts/wizard-front-server.md#the-codes-of-the-printer-requests) and its
 [examples](../contracts/examples/wizard-front/README.md); the rest are written in the same
@@ -3650,7 +3671,7 @@ This list comes from the builder of the hardening and was not checked by a revie
 - [ ] `py -m pip install .\delivery\daemon` works in a fresh Python 3.11 or newer.
 - [ ] `py -m penguin_delivery_daemon pair` writes
       `%LOCALAPPDATA%\PenguinDelivery\config.toml` and prints the run command.
-- [ ] `py -m penguin_delivery_daemon run` connects, logs "paired with the relay" and the
+- [ ] `py -m penguin_delivery_daemon run` connects, logs "paired with PenguinSlicer" and the
       idle line, and Ctrl-C stops it cleanly.
 - [ ] `status` and `record --seconds 10` run.
 - [ ] Discovery of the printer (UDP port 2021) under the Windows firewall: allowed, or the

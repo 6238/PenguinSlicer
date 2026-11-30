@@ -1067,11 +1067,14 @@ server restarted). It is `null` otherwise.
 | `remaining_min` | integer or null | The printer's own minutes left; `null` when not reported |
 | `waiting_label` | string or null | With `waiting_for_person`: what the printer waits for, in words a user understands ("Paused: the filament ran out"); `null` otherwise |
 | `at_the_printer` | string or null | With `waiting_for_person`: what to do at the printer ("Load new filament, then resume the print on the printer's screen."); `null` otherwise |
-| `stale` | boolean | `true` when nothing fresh has been heard of the print for more than 40 seconds (at exactly 40 it is still fresh): the print has gone quiet ([A print that has gone quiet](../wizard/README.md#a-print-that-has-gone-quiet)). Always `false` for a print started at the printer |
+| `stale` | boolean | `true` when nothing fresh has been heard of the print for more than 40 seconds (at exactly 40 it is still fresh), and at once when the printer cannot be reached or its own reports no longer show a print they showed (the figures then being from the last report that showed it): the print has gone quiet ([A print that has gone quiet](../wizard/README.md#a-print-that-has-gone-quiet)). Always `false` for a print started at the printer |
 | `stale_age_s` | integer or null | With `stale` true: the seconds since the last fresh word, as of this answer; `null` otherwise |
 
 **`last_print`**, the group's latest delivery job that has ended, kept until a day after it
-ended, or `null`. A later send of the group replaces it only when that delivery job ends.
+ended, or `null`. A later send of the group replaces it only when that delivery job ends. A
+last print belongs to the pairing it was sent under: only a delivery job sent under the
+pairing that holds now is named, so after an unpairing and a new pairing the earlier
+pairing's last print is `null` here, for every page, whether or not it saw the unpairing.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -1327,7 +1330,7 @@ contract's. A field the report does not carry is left out, never `null`.
 | `waiting_for`, `waiting_label`, `at_the_printer` | while `waiting_for_person` | What the printer waits for, as a stable name (`paused`, `paused_by_user`, `paused_filament_runout`, `paused_cover_open` and the rest of printer delivery's table) and in words, and what to do at the printer |
 | `printer_error`, `printer_error_meaning` | while `waiting_for_person`, when the printer has set an error code | The printer's code, and its meaning where printer delivery knows it |
 | `unrecognised` | when the printer reported a value printer delivery does not know | The value, for the log; the page never shows it |
-| `stale`, `stale_age_s` | while nothing fresh has been heard for more than 40 seconds | `true`, and the seconds since the last fresh word, as of this report or answer |
+| `stale`, `stale_age_s` | while nothing fresh has been heard for more than 40 seconds, and at once while the printer cannot be reached or its own reports no longer show a print they showed | `true`, and the seconds since the last fresh word, as of this report or answer |
 | `error` | with `failed` | The [error report](error-report.md); `delivery.outcome_unknown` when the sender stopped following it or the relay gave it up |
 | `failure_details` | with `failed`, when the printer itself reported the print failed (`error` `delivery.print_failed`) | A string of at most 300 characters, for a user to read under the failed print card's folded Details: what the printer reported of the fault, its own error code as a person reads it ("The printer reported error 0300 4002.", or that it gave none), and where to look for more ("The printer's screen shows the fault and its own help for it."). Printer delivery's own words from the printer's report alone: never a cause or a check printer delivery does not know. Left out on every other report, and on a failure the printer did not report (a fetch, an upload or a start that failed, a print stopped at the printer, a print that vanished, `delivery.outcome_unknown`). Kept on the final report, so a stream reopened, `GET /api/printer/deliveries/<delivery>` and `GET /api/printer/mine` carry it after a restart |
 | `sliced_file_kept` | on a final report only, always present there | Named apart from a slice job's `sliced_file`, which is the sliced file's details and a different shape. Put in by printer delivery, from the front server's reckoning of the sliced file's keeping (the relay asks it through `sliced_files.expiry` of [the relay and its caller](relay-caller.md#the-sliced-files)), so the front server passes it on unchanged. `{"slice", "expires_at", "expires_in_s"}`: the slice job's id, the sliced file's new moment of expiry (two hours after this delivery job ended, or two hours after the slice ended if that is later) and the seconds from this answer to it, which the page counts on its own clock; `null` when the sliced file is no longer kept |
@@ -1471,7 +1474,9 @@ job object> or null}`:
   `null`; there is at most one, since the group has at most one;
 - `last_print` is the signed-in user's latest delivery job in the current group that has
   ended, however it ended, kept until a day after it ended, or `null`; its `progress` is final
-  and carries `sliced_file_kept`.
+  and carries `sliced_file_kept`. As in the printer object, only a delivery job sent under
+  the pairing that holds now is named: `null` while the group has no printer, and after a new
+  pairing for every delivery job sent under an earlier one.
 
 Each is found by the sender's user key in the delivery job's record, never by name. See
 [printer-mine.json](examples/wizard-front/printer-mine.json) (one printing, one done) and

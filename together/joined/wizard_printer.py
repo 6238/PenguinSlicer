@@ -76,7 +76,7 @@ def pair_in_the_details(w, front, daemon):
     w.until("return document.querySelector('#notices .n-what') !== null;", what="the pairing's notification")
     said = w.page.locator("#notices .n-what").inner_text()
     front.running.wait_for_event("token_collected", since=mark)
-    daemon.wait_for(r"paired with the relay", "the daemon's word that it is paired")
+    daemon.wait_for(r"paired with PenguinSlicer", "the daemon's word that it is paired")
     # The icon shows the grey dot and "…" until the daemon's first sync, then Free at the
     # page's next ask (every 10 s).
     wait_icon(w, "t === 'Free'", "the icon saying Free")

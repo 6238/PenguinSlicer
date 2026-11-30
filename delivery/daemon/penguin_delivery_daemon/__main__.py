@@ -412,8 +412,8 @@ def _run(args, *, out, download_dir, clock, sleep, wall, boot):
     # asking here costs no duplicate line.
     if not config.backend_url:
         log(f"error: the settings in {config.path or args.config} hold no address for "
-            f"PenguinSlicer. Run `{cfg.PAIR_COMMAND} --backend <PenguinSlicer's address>` "
-            "again, then start this program again")
+            f"PenguinSlicer. Run `{cfg.FIRST_PAIR_COMMAND}` again, then start this program "
+            "again")
         return 2
     try:
         cfg.check_backend_url(config.backend_url, dev=config.dev)
@@ -488,8 +488,7 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
     try:
         config = cfg.load_config(args.config)
     except FileNotFoundError:
-        say(f"No config file at {args.config}. Run `python -m penguin_delivery_daemon "
-            "pair` first.")
+        say(f"No config file at {args.config}. Run `{cfg.FIRST_PAIR_COMMAND}` first.")
         return 1
     except (OSError, ValueError) as e:
         say(f"The config file at {args.config} cannot be read ({e.__class__.__name__}: "
@@ -571,8 +570,8 @@ def cmd_record(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep,
     try:
         config = cfg.load_config(args.config)
     except (OSError, ValueError) as e:
-        say(f"No usable config file at {args.config} ({e.__class__.__name__}); run pair "
-            "first.")
+        say(f"No usable config file at {args.config} ({e.__class__.__name__}); run "
+            f"`{cfg.FIRST_PAIR_COMMAND}` first.")
         return 1
     target = args.out or os.path.join(
         args.recordings, time.strftime('status-%Y%m%d-%H%M%S.jsonl'))
@@ -643,7 +642,7 @@ def build_parser():
                            '(required the first time; afterwards the one paired with '
                            'before)')
     pair.add_argument('--dev', action='store_true',
-                      help='allow a plain-HTTP relay URL (development only)')
+                      help="allow a plain-HTTP address for PenguinSlicer (development only)")
     pair.add_argument('--printer-ports', default=None, metavar='MQTT,FTPS',
                       help="the printer's MQTT and FTPS ports, for the simulated printer "
                            "only (a real printer uses its own)")
@@ -655,7 +654,7 @@ def build_parser():
                      help='how often to offer the pairing code until it is typed (default '
                           f'{EXCHANGE_INTERVAL:.0f}; shorter only for tests on one machine)')
 
-    status = sub.add_parser('status', help='report on the config, printer and relay')
+    status = sub.add_parser('status', help='report on the config, the printer and PenguinSlicer')
     _common(status)
 
     record = sub.add_parser('record', help="save every status document the printer sends")

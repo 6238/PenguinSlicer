@@ -187,7 +187,8 @@ class TestRecord(unittest.TestCase):
                                                    os.path.join(self.home, 'none')])
         out = io.StringIO()
         self.assertEqual(main_mod.cmd_record(args, out=out), 1)
-        self.assertIn('run pair first', out.getvalue())
+        self.assertIn("run `python -m penguin_delivery_daemon pair --backend <PenguinSlicer's "
+                      "address>` first", out.getvalue())
 
     def test_a_link_that_fails_is_a_message(self):
         class Broken(FakeLink):

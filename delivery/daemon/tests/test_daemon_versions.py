@@ -41,7 +41,7 @@ def test_the_run_loop_says_to_install_the_new_version_and_tries_again(tmp_path):
     loop, clock, logged = make_loop(tmp_path, relay, lambda token, path: None)
     loop.tick()
     [said] = [line for line in logged if line.startswith('outdated:')]
-    assert ('the relay accepts this daemon from version 1.1.0 on, and this one is 1.0.0: '
+    assert ('PenguinSlicer accepts this daemon from version 1.1.0 on, and this one is 1.0.0: '
             'install the new version of the daemon on this computer') in said
     assert loop.relay.token == 'old-token'          # nothing blanked: not a pairing matter
     for _ in range(10):

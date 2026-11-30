@@ -75,7 +75,7 @@ class TestExchange(RunLoopTestCase):
         self.assertEqual(self.saved_tokens, [('signed', self.config.path)])
         self.assertEqual(self.relay.token, 'signed')
         self.assertEqual(self.config.token, 'signed')
-        self.assertEqual(self.lines('paired with the relay'), ['paired with the relay'])
+        self.assertEqual(self.lines('paired with PenguinSlicer'), ['paired with PenguinSlicer'])
 
     def test_once_paired_the_next_tick_syncs(self):
         loop = self.make()
@@ -353,7 +353,7 @@ class TestJobHandling(RunLoopTestCase):
         self.relay.ack_result = False
         self.deliver(loop)
         self.assertEqual(self.lines('no longer holds'),
-                         ['the relay no longer holds job j8f3a2c1; treating it as finished'])
+                         ['PenguinSlicer no longer holds job j8f3a2c1; treating it as finished'])
         self.clock.advance(6)
         self.deliver(loop)
         self.assertEqual(len(self.relay.acks), 1)     # never sent again

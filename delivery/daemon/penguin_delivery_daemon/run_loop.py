@@ -578,7 +578,7 @@ class RunLoop:
         if code is None:
             if self._due(self.last_not_paired_log_at, IDLE_LOG_EVERY):
                 self.last_not_paired_log_at = self.clock()
-                self.log(f"this daemon is not paired and sends nothing to the relay: run "
+                self.log(f"this daemon is not paired and sends nothing to PenguinSlicer: run "
                          f"`{config_module.PAIR_COMMAND}` on this computer, then type the "
                          "code it shows into PenguinSlicer")
             return
@@ -635,7 +635,7 @@ class RunLoop:
         self.last_not_paired_log_at = self.clock()
         self._note('daemon_unpaired')
         self.log("this daemon has been unpaired in PenguinSlicer and sends nothing more "
-                 "to the relay. To pair it again, run "
+                 "to it. To pair it again, run "
                  f"`{config_module.PAIR_COMMAND}` on this computer and type the code it "
                  "shows into PenguinSlicer, in the printer details")
 
@@ -689,7 +689,7 @@ class RunLoop:
             self.log(f"could not remove {self.pairing_code_path}; the code in it is used "
                      "and opens nothing")
         self._succeeded()
-        self.log("paired with the relay")
+        self.log("paired with PenguinSlicer")
 
     def _progress_due(self):
         with self._lock:
@@ -786,13 +786,13 @@ class RunLoop:
                     return
                 code = self._make_new_code()
                 self._forget_token()
-            self.log("the relay no longer accepts this daemon's token (its secret key was "
+            self.log("PenguinSlicer no longer accepts this daemon's token (its secret key was "
                      "replaced while the daemon was off). Unpair the printer in "
                      "PenguinSlicer, then type the new pairing code there:")
             self._show_code(code)
             return
         except RateLimited as e:
-            self.log(f"the relay is rate limiting us; waiting {e.retry_after:.0f}s")
+            self.log(f"PenguinSlicer is rate limiting us; waiting {e.retry_after:.0f}s")
             self.backoff_until = self.clock() + e.retry_after
             return
         except ChallengeDetected as e:
@@ -812,7 +812,7 @@ class RunLoop:
         if answer.get('stopping') is True:
             wait = RESTART_JITTER_SECONDS * max(0.0, min(1.0, self.rand()))
             self.quiet_until = self.clock() + wait
-            self.log(f"the relay is stopping (a new version of PenguinSlicer is starting); "
+            self.log(f"PenguinSlicer is stopping (a new version of it is starting); "
                      f"syncing again in {wait:.0f}s")
         job = answer.get('job')
         if job:
@@ -840,14 +840,14 @@ class RunLoop:
             except (OSError, ValueError) as e:
                 # ValueError: a settings file that no longer parses (tomllib's
                 # TOMLDecodeError, or bytes that are not UTF-8), read back by save_token.
-                self.log(f"could not save the new token the relay gave this daemon ({e}); "
-                         "using the old one, which the relay still accepts, and trying "
+                self.log(f"could not save the new token PenguinSlicer gave this daemon ({e}); "
+                         "using the old one, which PenguinSlicer still accepts, and trying "
                          "again at the next sync")
                 self._note_error('saving_settings', e)
                 return
             self.relay.token = token
             self.config.token = token
-        self.log("the relay's secret key was replaced: saved the new token it gave this "
+        self.log("PenguinSlicer's secret key was replaced: saved the new token it gave this "
                  "daemon")
 
     def _send_due_ack(self):
@@ -1008,7 +1008,7 @@ class RunLoop:
         self.log(f"job {job_id}: PenguinSlicer has been told "
                  f"{'it started' if ok else 'it did not start: ' + str(reason)}")
         if not held:
-            self.log(f"the relay no longer holds job {job_id}; treating it as finished")
+            self.log(f"PenguinSlicer no longer holds job {job_id}; treating it as finished")
 
     def _remember_acked(self, job_id):
         """Add an id to the bounded set of jobs this process has finished with."""
@@ -1032,7 +1032,7 @@ class RunLoop:
             self._run_job(job)
         except _Stopped:
             self.log(f"job {job_id}: the daemon is stopping; the next run takes the job up "
-                     "where the relay and the printer say it is")
+                     "where PenguinSlicer and the printer say it is")
         except _JobEnded:
             pass
         except Exception as e:
@@ -1221,7 +1221,7 @@ class RunLoop:
         self.log("the note of the last start command "
                  + ('could not be read' if hold.remote_name is None
                     else f'names an earlier start ({hold.remote_name}, job {hold.job_id})')
-                 + f"; the relay's last start on this printer is {remote_name} (job "
+                 + f"; PenguinSlicer's last start on this printer is {remote_name} (job "
                  f"{job_id}), so the printer is held for that one until it shows what became "
                  "of it")
         return True
@@ -1444,7 +1444,7 @@ class RunLoop:
             if (unreachable_since is not None
                     and self.clock() - unreachable_since >= GATE_WAIT_SECONDS):
                 self._end(job_id, False, self._one_line(e), code='delivery.download_failed',
-                          detail=f'the relay could not be reached for '
+                          detail=f'PenguinSlicer could not be reached for '
                                  f'{int(GATE_WAIT_SECONDS // 60)} minutes; last: '
                                  f'{self._one_line(e)}')
             return
@@ -1459,7 +1459,7 @@ class RunLoop:
         """The wait before the next try at the fetch; a cancel during it ends the job."""
         pause = self._jittered(wait)
         if isinstance(e, RelayUnreachable):
-            self.log(f"job {job_id}: waiting for the relay before fetching the sliced "
+            self.log(f"job {job_id}: waiting for PenguinSlicer before fetching the sliced "
                      f"file ({self._one_line(e)}); asking again in {pause:.0f}s")
         else:
             self.log(f"job {job_id}: the download did not work ({self._one_line(e)}); "
@@ -1543,7 +1543,7 @@ class RunLoop:
                 # The group unpaired this daemon: the file is never started from here.
                 self._on_unpaired()
                 self._remove_from_printer(job_id, remote_name)
-                self.log(f"job {job_id}: not started: the relay no longer accepts this "
+                self.log(f"job {job_id}: not started: PenguinSlicer no longer accepts this "
                          "daemon for the printer")
                 raise _JobEnded()
             except RelayError as e:
@@ -1551,10 +1551,10 @@ class RunLoop:
                            took_ms=int((self.clock() - asked) * 1000))
                 if self.clock() - started >= GATE_WAIT_SECONDS:
                     self._remove_from_printer(job_id, remote_name)
-                    self._end(job_id, False, 'the relay could not be reached to start the print',
+                    self._end(job_id, False, 'PenguinSlicer could not be reached to start the print',
                               code='delivery.job_failed', detail=self._one_line(e))
                 pause = self._jittered(wait)
-                self.log(f"job {job_id}: waiting for the relay before starting the print "
+                self.log(f"job {job_id}: waiting for PenguinSlicer before starting the print "
                          f"({self._one_line(e)}); asking again in {pause:.0f}s")
                 self._wait(job_id, pause)
                 wait = min(wait * 2, BACKOFF_CAP)
@@ -1568,7 +1568,7 @@ class RunLoop:
                 self._end_cancelled(job_id, remote_name)
             if outcome == 'unknown':
                 self._remove_from_printer(job_id, remote_name)
-                self.log(f"job {job_id}: the relay no longer holds this job, so it is not "
+                self.log(f"job {job_id}: PenguinSlicer no longer holds this job, so it is not "
                          "started")
                 raise _JobEnded()
             # refused: another daemon process holds the start.
@@ -1700,7 +1700,7 @@ class RunLoop:
                     # waits for this answer any more. The file is left where it is (it may
                     # be printing). The hold stays: the next delivery job waits for it to
                     # settle before its own start command can go.
-                    self.log(f"job {job_id}: the relay no longer holds this job; no longer "
+                    self.log(f"job {job_id}: PenguinSlicer no longer holds this job; no longer "
                              "waiting for the printer to report it (the printer stays held "
                              "until it shows what became of the start)")
                     raise _JobEnded()

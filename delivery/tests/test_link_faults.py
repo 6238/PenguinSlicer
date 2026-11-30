@@ -272,7 +272,7 @@ def test_a_clean_delivery_leaves_nothing_in_the_daemons_log_that_looks_like_an_e
                                                          'unexpected', 'could not'))]
     assert alarming == []
     # It says plainly what it is doing, stage by stage.
-    for words in ('paired with the relay', 'downloading the sliced file',
+    for words in ('paired with PenguinSlicer', 'downloading the sliced file',
                   'uploading to the printer', 'starting the print',
                   'PenguinSlicer has been told it started'):
         assert any(words in line for line in shop.logged), words

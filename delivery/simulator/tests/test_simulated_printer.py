@@ -686,6 +686,8 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
     text = out.getvalue()
     assert f'MQTT {sim.mqtt_port}, FTPS {sim.ftps_port}' in text
     assert '--printer-ports' in text and 'access code 12345678' in text
+    # The pair command it names is one the daemon takes the first time: with the address.
+    assert "pair --backend <PenguinSlicer's address> --dev --printer-ports" in text
     assert f'received {SUFFIXED}' in text and "'gcode_state': 'FINISH'" in text
     assert text.rstrip().endswith('stopped')
     # --keep-files: the file the printer received, whole, for the joined suite to compare.
@@ -716,6 +718,20 @@ class TestStoppedAtPrinter(SimTestCase):
         self.assertEqual([s['state'] for s in states], [pr.PAUSED, pr.RUNNING, pr.ERROR])
         self.assertEqual(states[0]['stage'], 'paused_by_user')
         self.assertEqual(states[-1]['error'], 'PRINT_ERROR_0300400C')
+
+
+class TestLostMidPrint(SimTestCase):
+    scenario = 'lost_mid_print'
+
+    def test_a_print_lost_partway_comes_back_idle_naming_no_file(self):
+        self.run_job()
+        states = []
+        while self.step():
+            states.append(self.link.snapshot())
+        # The first document is the start's, played by run_job.
+        self.assertEqual([s['state'] for s in states], [pr.RUNNING, pr.IDLE])
+        self.assertEqual(states[0]['percent'], 24)
+        self.assertFalse(states[-1].get('job_name'))
 
 
 class FollowedByTheRelay(SimTestCase):

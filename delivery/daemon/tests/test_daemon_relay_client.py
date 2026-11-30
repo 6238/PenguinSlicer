@@ -371,7 +371,7 @@ class TestErrorPathsTheOriginalDidNotReach(unittest.TestCase):
         with self.assertRaises(RelayError) as caught:
             client.sync({})
         self.assertNotIsInstance(caught.exception, ChallengeDetected)
-        self.assertIn("could not parse the relay's reply", str(caught.exception))
+        self.assertIn("could not parse PenguinSlicer's reply", str(caught.exception))
 
     def test_a_response_with_no_content_type_is_named(self):
         session = FakeSession(FakeResponse(200, payload=None, text='',

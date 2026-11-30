@@ -1764,9 +1764,9 @@ front server is what only the session at the H2S and the hosted front server can
 daemon on another computer reaching the relay, the held wait and a print's progress
 stream through Cloudflare and Railway, the client's address as Cloudflare reports it, and
 the memory of fifty held syncs
-([The front server's memory](#the-front-servers-memory)). A command that prints the
-daemons still to be given a new token after the relay's secret key is replaced is not
-built, and no phase holds it yet.
+([The front server's memory](#the-front-servers-memory)). The command that prints the
+daemons still to be given a new token after the relay's secret key is replaced is built
+([Secrets](#secrets)).
 
 In no phase: the configuration's edit screens, permissions inside a group, more than
 one printer for a group, the different kind of server for many connections, something

@@ -842,8 +842,9 @@ class TestStatus(unittest.TestCase):
         missing = os.path.join(self.dir, 'gone.toml')
         rc = self.run_status(self.healthy_relay(), path=missing)
         self.assertEqual(rc, 1)
-        self.assertIn('Run `python -m penguin_delivery_daemon pair` first.',
-                      self.out.getvalue())
+        # The first pair needs PenguinSlicer's address, so the sentence names it.
+        self.assertIn("Run `python -m penguin_delivery_daemon pair --backend <PenguinSlicer's "
+                      "address>` first.", self.out.getvalue())
 
 
 class PingingRelay(FakeRelay):
