@@ -6,7 +6,8 @@ The guide for the owner's review of the printer work,
 [the plan's phase 5](../../../plans/penguin-slicer-plan.md#phase-5-the-real-printer),
 [the root README](../../../../README.md), [the printer work's index](../README.md) and the top
 of the phase 2 guide. Built on the branch `printer/printer-owner-review-guide` from `main` at
-244b576, Sun 2026-11-29 (Pacific). Documents only.
+244b576, Sun 2026-11-29 (Pacific). Documents only, but for one variable the review's fixes
+added to the joined suite's Makefile ([The first review's findings](#the-first-reviews-findings)).
 
 What the batch did:
 
@@ -43,9 +44,12 @@ What the batch did:
    guide gives 14 and 10. To overrule: none; the file is the source.
 2. **The phase 2 guide's statements the printer work changed.** The task asked which. The phase
    2 guide's own top paragraph names three (the icon and "No printer", the header's height, the
-   Send button's caret). This batch adds two more it found: 1.1's "there is no Onshape and no
-   printer", and every suite's count and time in its 1.6 and Part 5, among them the front
-   server's fast suite on which its Part 4 choice rests (7.4 to 9.7 s then, 13.7 to 17.3 s now).
+   Send button's caret), and already marks the relay beside its 1.1's "there is no Onshape and
+   no printer". This batch adds what it does not mark: that a printer can now be paired on one
+   machine against that sentence, every suite's count and time in its 1.6 and Part 5, among them
+   the front server's fast suite on which its Part 4 choice rests (7.4 to 9.7 s then, 13.7 to
+   17.3 s now), and (after the review) the two hours a sliced file is kept, which now also run
+   from its last print's end.
    The phase 2 guide itself gains only a paragraph at its top pointing to the new guide; its
    body is not changed. To overrule: mark the suites' figures in place in the phase 2 guide.
 3. **The running copy's commands as the closing record gives them, with one line said beside
@@ -110,8 +114,10 @@ What the batch did:
 
 ## Not done
 
-- **The joined suite and the browser suite were not run**: the batch changes documents only.
-  The wizard's fast suite, whose tool tests read documents, was run (below).
+- **The joined suite as a whole and the wizard's browser suite were not run**: the batch
+  changes documents and one Makefile variable. The joined suite's browser printer tests were
+  run alone after the review ([The first review's findings](#the-first-reviews-findings)), and
+  the wizard's fast suite, whose tool tests read documents, was run (below).
 
 ## The suites
 
@@ -120,6 +126,58 @@ What the batch did:
 16.99 s and 17.13 s; page-test seeds 2204384709 and 2650275618 for the first two). The third
 run followed the fetch of `origin/main`, which had not moved from 244b576, so the merge changed
 nothing.
+
+## The first review's findings
+
+Each was checked against `main` and the records before a change; all four blocking findings
+were real.
+
+1. **The browser printer tests' command failed as written** (blocking). Checked: the together
+   Makefile exports `PLAYWRIGHT_BROWSERS_PATH` to where the wizard's install puts Chromium; the
+   bare pytest command does not, so in this container it looks in the read-only
+   `/opt/ms-playwright`. Decision: give the joined suite's `test` target a `TESTS` variable
+   (default `tests`, paths relative to `together/`) rather than putting the variable in the
+   guide's command, so the command also gets the run's time and memory limits and the wizard's
+   build, and works wherever the install put Chromium. Seen to fail first: `make -n -C together
+   test TESTS=tests/test_browser_printer.py` ran the whole `tests/` before the change and that
+   file alone after. Run for real, Sun 11-29 20:55 to 21:01 PT, nothing else of this batch
+   running: **10 passed in 317.14 s** (317.85 s with the wizard's build). The guide gives that
+   figure with this record in place of "about four minutes", which came from printer-join-2's
+   record, before the closing batch's added test. The together README gains the command. To
+   overrule: drop the variable and put `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright`
+   in front of the bare command, which is wrong on a machine whose variable names a writable
+   folder.
+2. **Three entries of the changes file have no deciding record, not two** (blocking). Checked:
+   entries 10, 11 and 13 of the wizard's list. The guide now says three and names them.
+3. **Two open items are not built on a recommendation** (blocking). Checked: printer delivery's
+   guide builds "leave them" for printed files against its recommendation to remove them, and
+   the front server's guide gives no recommendation for the fifth progress stream. Section 1.4
+   says "but one" (of printer delivery's twelve; the fifth stream is the front server's), Part
+   4's heading is now "Open items of the living guides" with a paragraph naming the two, and
+   the two rows say so.
+4. **The closing walk ran once, not twice** (blocking). Checked: `together/look_closing_walk.py`
+   walks once and pictures each step at both widths. Section 1.2 says so.
+
+The minor findings:
+
+1. Fixed: pairing step 3 says the token comes within thirty seconds and Free up to ten seconds
+   after, about forty in all, with the H2S walk's 40 s and its record.
+2. Fixed: pairing step 1 says to start `run` before typing the code, and why.
+3. Fixed: step 1 of the walk quotes the details' real sentence for a pairing not finished.
+4. Fixed: the coverage row is labelled statements and branches together, as the closing
+   record measures them.
+5. Fixed: the joined suite's row names each item with its own record; the restart row is now
+   "a restart of the front server just after a daemon went silent", from printer-join-1's
+   Targets missed.
+6. Fixed: decision 2 above no longer claims the batch found what the phase 2 guide marks in
+   place; the guide's opening says the phase 2 guide marks the relay beside its 1.1 sentence
+   but not that a printer can be paired.
+7. Fixed: the guide's opening adds the two hours a sliced file is kept, now also counted from
+   its last print's end, linked to the front server's guide.
+8. Declined: no suite reads the guide's links. No suite in the repository checks Markdown links
+   in any document; adding one is a new tool across every document, beyond a documents batch,
+   and would fail on documents this batch does not own. This batch's own throwaway check of
+   the guide's links and anchors was run again after the fixes (below).
 
 ## For the owner to look at
 

@@ -10,6 +10,7 @@ architecture's [Keeping it true](../docs/architecture.md#keeping-it-true).
 make -C together install     # once: this suite's environment, the two servers', the wizard's tools and Chromium
 make -C together test        # the joined suite, with the slice service's stand-in Orca (builds the wizard first)
 make -C together test-orca   # the three walks with the real Orca, under the real-Orca lock
+make -C together test TESTS=tests/test_browser_printer.py   # part of the suite, with the same limits and Chromium
 ```
 
 From phase 5 it also runs printer delivery's two processes beside them: the front server

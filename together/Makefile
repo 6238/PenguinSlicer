@@ -51,9 +51,12 @@ wizard-build:
 # real front server with the development identity, on ports the system chooses, with fresh
 # folders for each test; the browser tests drive the wizard's build in Chromium over the same
 # two servers. One test at a time, in random order (pytest-randomly prints the seed; rerun one
-# order with `--randomly-seed=<seed>`).
+# order with `--randomly-seed=<seed>`). TESTS names part of it, relative to together/
+# (`make -C together test TESTS=tests/test_browser_printer.py`), under the same limits and
+# with the same Chromium.
+TESTS ?= tests
 test: wizard-build
-	$(PYTEST) $(CURDIR)/tests
+	$(PYTEST) $(addprefix $(CURDIR)/,$(TESTS))
 
 # The walks with the real Orca, under the real-Orca lock: one over HTTP, one in the browser to a
 # download, one in the browser from pairing to a finished print on the simulated printer.

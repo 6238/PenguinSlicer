@@ -10,9 +10,15 @@ each checked on `main` at 244b576:
 - The front server's command now runs printer delivery's relay too, so the header shows the
   printer-status icon reading "No printer" and the Send step says that no printer is paired;
   and with the simulated printer beside it, a printer can now be paired on one machine (its
-  1.1 says "there is no Onshape and no printer"). The phase 2 guide marks the first in place.
+  1.1 says "there is no Onshape and no printer"). The phase 2 guide marks the first in place,
+  right after that sentence of its 1.1, but not the second.
 - The header is as tall as the mockup's, and the Send button has its caret and menu when a
   printer is paired. The phase 2 guide marks both in its departures from the mockup.
+- The two hours a sliced file is kept (its Part 2 and Part 3) now run from the later of the
+  slice's end and the end of the plate's last print, and a sliced file whose print is under
+  way is kept until that print ends
+  ([the front server's guide, The rule](../front/README.md#the-rule)). The phase 2 guide
+  does not mark this.
 - Every suite's count and time in its 1.6 and Part 5 is older than the printer work. On the
   final `main`: the front server's fast suite has 1,867 tests and takes 13.7 to 17.3 s (the
   phase 2 guide's figures are 1,121 tests in 7.4 to 9.7 s, which its Part 4 choice "The front
@@ -132,13 +138,18 @@ signed in. In the container only the Mac reaches it ([Part 3](#the-front-server-
 
 1. `pair` asks for the printer's address, serial and access code: answer `127.0.0.1`,
    `SIM00H2S0001` and `12345678` (the simulated printer prints them when it starts). It
-   prints a pairing code such as `BA99-6HGK`.
+   prints a pairing code such as `BA99-6HGK`. Start the daemon's `run` (the last command)
+   before typing the code: the relay learns a code only when `run` offers it, so a code
+   typed earlier is refused as unknown.
 2. In Chrome at `http://localhost:6238`, the icon at the top right says **No printer**. Click
    it: the printer details open with the field **Pairing code**. Type the code and press
    **Pair**. The details say the pairing is not finished yet, and the icon shows a grey dot
    and "…".
 3. Within thirty seconds (the daemon offers its code every thirty seconds) the daemon's `run`
-   says `paired with PenguinSlicer` and the icon turns to **Free**. The printer is named
+   says `paired with PenguinSlicer`, and up to ten seconds later (the page asks the printer's
+   status every ten seconds) the icon turns to **Free**: about forty seconds in all at most;
+   the walk for the session at the H2S took 40 s
+   ([printer-h2s-session-walk, Targets missed](orchestration/printer/records/printer-h2s-session-walk.md#targets-missed)). The printer is named
    "Bambu Lab printer", the relay's name for a printer whose address was typed
    ([Part 4](#a-printer-found-by-its-typed-address-is-bambu-lab-printer)).
 
@@ -175,11 +186,13 @@ in the front server's details.
 ### 1.2 The walk to take as a user
 
 The walk batch printer-closing-leftovers pictured (Sun 11-29 20:00 to 20:04 PT, a script
-driving Chromium with the real Orca, once at 320 px and once at 680 px; nobody walked it by
-hand), from no printer paired to a finished print:
+driving Chromium with the real Orca, walking once and picturing each step at 320 px and at
+680 px by widening the window and narrowing it again; nobody walked it by hand), from no
+printer paired to a finished print:
 
 1. Pair the printer as in 1.1. Look at the printer details before and after: the pairing
-   form, then "Not heard from yet" with the grey dot, then Free.
+   form, then, with the grey dot, "The PenguinSlicer program on the computer beside the
+   printer has not finished pairing.", then Free.
 2. On the Parts step add two real parts from
    [contracts/examples/parts/real/](../contracts/examples/parts/real/); go through Settings and
    Layout as in phase 2; slice on the Preview step.
@@ -267,8 +280,9 @@ written before this work and rewritten through it. Read it for:
   owner's direction on telemetry, as built.
 - [What is built and what is not](../delivery/README.md#what-is-built-and-what-is-not) and
   [What is undecided or unmeasured](../delivery/README.md#what-is-undecided-or-unmeasured):
-  twelve items undecided in the design, each built on its recommendation, and seven waiting
-  for a measurement ([Part 4](#open-items-of-the-living-guides-built-on-their-recommendation)).
+  twelve items undecided in the design, each built on its recommendation but one (printed
+  files left on the printer, built as "leave them" while the recommendation is to remove
+  them), and seven waiting for a measurement ([Part 4](#open-items-of-the-living-guides)).
 
 ### 1.5 What changed in the two guides the owner had already reviewed
 
@@ -276,8 +290,10 @@ The owner reviewed the wizard's and the front server's guides on Fri 11-27.
 [The changes to the reviewed guides](orchestration/printer/changes-to-reviewed-guides.md)
 lists every place the printer work changed what a user sees in the wizard's guide (14
 entries) and what something costs in the front server's (10 entries), each with what the
-guide said, what it says now, why and the record that decided it. Two entries have no record
-that decides them, and the file says so. Its entries are among the decisions of
+guide said, what it says now, why and the record that decided it. Three entries, all in the
+wizard's list, have no record that decides them, and the file says so: 10 (where the
+already-paired sentence stands), 11 (how long a returning page waits for the printer's
+status) and 13 (the wording of a pairing not finished yet). Its entries are among the decisions of
 [Part 3](#3-decisions-the-owner-may-want-to-overrule).
 
 ### 1.6 The telemetry: one daemon's story in the log
@@ -379,13 +395,16 @@ make -C together test-orca
 of 1,800 s. `test-orca` is the three walks with the real Orca, one of them the printer's; it
 takes the shared lock for the real Orca itself: 3 tests in 37.7 s
 ([printer-closing-leftovers, Every suite](orchestration/printer/records/printer-closing-leftovers.md#every-suite-on-the-final-main)).
-The browser printer tests alone, about four minutes:
+The browser printer tests alone, under the same limits and with the Chromium the install put
+in place (the command builds the wizard first):
 
 ```
 make -C together install
-make -C wizard build
-together/.venv/bin/python -m pytest -c together/pyproject.toml --rootdir=together -p no:randomly together/tests/test_browser_printer.py
+make -C together test TESTS=tests/test_browser_printer.py
 ```
+
+10 tests in 317.1 s, Sun 11-29 20:55 to 21:01 PT
+([this guide's record](orchestration/printer/records/printer-owner-review-guide.md#the-first-reviews-findings)).
 
 Each server's output is kept in the test's temporary folder; a failed test's folder holds the
 front server's log folder, where the daemon's lines are.
@@ -452,9 +471,9 @@ gathers what that leaves open.
 | A refused request for a print's progress stream | counts toward no limit: 500 requests write 500 lines of under 200 bytes ([printer-fixes-delivery, decision 15](orchestration/printer/records/printer-fixes-delivery.md#decisions-made)) | every request counted | a test | No |
 | After a restart, a print said sent and not yet shown | is refused Stop following as "still reporting" rather than "not shown yet" ([printer-delivery-second-look](orchestration/printer/records/printer-delivery-second-look.md#targets-missed)) | the right refusal | by reading | Rarely; only in that moment |
 | The daemon's stop | a termination signal (a service manager's stop) is not caught, so it writes no stopping report; only Ctrl-C is ([the details, Daemon telemetry](../delivery/README-details.md#daemon-telemetry)) | a clean stop | by reading | No; the next start reports the run as cut off |
-| Printed files on the printer | never removed, against the plan's "nothing accumulates on disk"; a failed upload does not say the storage may be full ([the guide](../delivery/README.md#printed-files-left-on-the-printer)) | nothing accumulates | by reading | Some day an upload fails; see [Part 4](#open-items-of-the-living-guides-built-on-their-recommendation) |
+| Printed files on the printer | never removed, against the plan's "nothing accumulates on disk"; a failed upload does not say the storage may be full ([the guide](../delivery/README.md#printed-files-left-on-the-printer)) | nothing accumulates | by reading | Some day an upload fails; see [Part 4](#open-items-of-the-living-guides) |
 | Capacity | 100 threads and about fifty idle daemons' held syncs never measured hosted; the held wait never held through Cloudflare and Railway ([the guide](../delivery/README.md#capacity)) | measured | none | Not on one machine |
-| Branch coverage of the relay's and the daemon's packages | 99.33% and 98.28%, back above 99.2% and 98.2% at 0df33aa after falling to 97.1% and 97.6% ([printer-closing-leftovers, item 14](orchestration/printer/records/printer-closing-leftovers.md#the-items-one-by-one)) | never falls | `make -C delivery coverage` | No: met |
+| Coverage, statements and branches together, of the relay's and the daemon's packages | 99.33% and 98.28%, back above 99.2% and 98.2% at 0df33aa after falling to 97.1% and 97.6% ([printer-closing-leftovers, item 14](orchestration/printer/records/printer-closing-leftovers.md#the-items-one-by-one)) | never falls | `make -C delivery coverage` | No: met |
 
 ### The front server
 
@@ -469,7 +488,7 @@ gathers what that leaves open.
 
 | What | Figure | Target | Where measured | A user affected |
 |---|---|---|---|---|
-| Not reached across the real processes | Offline at two minutes, a daemon silent at a send, a printer with no status, the restart of a daemon silent just before it; the computer having slept and reports dropped ([printer-join-2](orchestration/printer/records/printer-join-2-wizard-browser.md#not-done), [printer-fixes-front-together](orchestration/printer/records/printer-fixes-front-together.md#decisions-made)) | every row | the joined suite | No; each is tested against fakes |
+| Not reached across the real processes | Offline at two minutes, a daemon silent at a send, a printer with no status ([printer-join-2](orchestration/printer/records/printer-join-2-wizard-browser.md#not-done)); a restart of the front server just after a daemon went silent ([printer-join-1](orchestration/printer/records/printer-join-1-real-relay.md#targets-missed)); the computer having slept and reports dropped ([printer-fixes-front-together](orchestration/printer/records/printer-fixes-front-together.md#decisions-made)) | every row | the joined suite | No; each is tested against fakes |
 | The suite's time | 1,054.7 and 1,069.3 s for 71 tests ([printer-closing-leftovers](orchestration/printer/records/printer-closing-leftovers.md#every-suite-on-the-final-main)) | inside its 1,800 s limit | `make -C together test` | No |
 | The test of a daemon held up | not proven free of a rare failure: two windows of microseconds remain ([printer-fixes-front-together](orchestration/printer/records/printer-fixes-front-together.md#targets-missed)) | never fails | five runs | No |
 
@@ -976,10 +995,13 @@ stranger with ten or more addresses can bring that about. Raising the figure let
 more to the log; dropping the cap leaves it unbounded. The figures and their cost are in
 [Daemon telemetry, Limits](../delivery/README.md#daemon-telemetry).
 
-### Open items of the living guides built on their recommendation
+### Open items of the living guides
 
-Each of these is open to the owner in its guide, with its options, and built as that guide
-recommends:
+Each of these is open to the owner in its guide, with its options. All but two are built as
+that guide recommends. Printed files left on the printer are built as "leave them", while the
+guide recommends removing each file when its print ends. The fifth progress stream has no
+recommendation: the front server's guide says what the fifth tab shows is not designed and
+leaves the item to the wizard.
 
 | Item | What is built | Where |
 |---|---|---|
@@ -987,7 +1009,7 @@ recommends:
 | Unpairing while a delivery job has not ended | Refused, naming the printer | [Printer delivery](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended) |
 | Pairing again: three cases | A second code refused; pair on a paired daemon changes nothing unless asked to start afresh; a token not collected in fifteen minutes removes the pairing | [Printer delivery](../delivery/README.md#pairing-again-three-cases) |
 | A daemon paired into a second group | The first pairing ends, unless its print has not ended | [Printer delivery](../delivery/README.md#a-daemon-paired-into-a-second-group) |
-| Printed files left on the printer | None removed, and a failed upload does not yet say the storage may be full; the recommendation waits for the session at the H2S | [Printer delivery](../delivery/README.md#printed-files-left-on-the-printer) |
+| Printed files left on the printer | None removed, and a failed upload does not yet say the storage may be full; not the recommendation (remove each file when its print ends), which waits for the session at the H2S | [Printer delivery](../delivery/README.md#printed-files-left-on-the-printer) |
 | Daemon versions | Each daemon's version recorded and shown; a refusal of old daemons built, set to refuse none | [Printer delivery](../delivery/README.md#daemon-versions) |
 | Which printers are supported | The H2S only; pair warns on another model and pairs | [Printer delivery](../delivery/README.md#which-printers-are-supported) |
 | The rate limits | 120 status requests, 10 sends, cancels, stop-followings and unpairings, 10 wrong codes a minute for a user; 120 syncs and 60 other requests for a daemon | [Printer delivery](../delivery/README.md#the-rate-limits) |
@@ -997,7 +1019,7 @@ recommends:
 | After a print is no longer followed | It ends "stopped following" or "given up", and the wizard says how it ended is not known | [The wizard](../wizard/README.md#after-a-print-is-no-longer-followed) |
 | Who writes the one-line description of a plate | The front server, at submission | [The wizard](../wizard/README.md#who-writes-the-one-line-description-of-a-plate), [the front server](../front/README.md#the-one-line-description-of-a-plate) |
 | The limit on wrong pairing codes | Ten a minute for each user | [The wizard](../wizard/README.md#the-limit-on-wrong-pairing-codes) |
-| The fifth progress stream | Refused; the page asks every two seconds instead and shows nothing | [The front server](../front/README.md#the-fifth-progress-stream) |
+| The fifth progress stream | No recommendation; refused, and the page asks every two seconds instead and shows nothing | [The front server](../front/README.md#the-fifth-progress-stream) |
 
 Seven items of printer delivery's guide wait for a measurement, at the H2S or hosted: the two
 timed limits on a start, the printer's required mode, progress streams through Cloudflare and
