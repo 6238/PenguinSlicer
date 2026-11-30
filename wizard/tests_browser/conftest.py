@@ -78,6 +78,14 @@ class Wizard:
         page.set_viewport_size({"width": width, "height": height})
         page.goto(server.url)
         self.wait_opened()
+        # And drawn: the opened panel laid out and painted, two of the page's frames after the
+        # opening. The clock is not yet paused, so the page's frames still come. A test's first
+        # action waits on its element behind the page's 10-second bound; on a machine whose
+        # processors are taken by other work, the page's first frames after the opening came
+        # later than that, and the first action failed waiting for an element that was there
+        # but not yet laid out (the browser suite beside four busy processes, batch
+        # printer-fixes-wizard). Here the wait is on the event itself, with no bound of its own.
+        page.evaluate("() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn())))")
         if fake_clock:
             page.clock.pause_at(START + datetime.timedelta(minutes=10))     # from here time moves only when a test moves it
         self.main = main_module()
