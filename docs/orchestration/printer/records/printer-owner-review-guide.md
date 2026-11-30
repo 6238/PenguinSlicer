@@ -115,8 +115,11 @@ What the batch did:
 
 ## The suites
 
-`make -C wizard test` twice in random order on the branch, and again after merging
-`origin/main`; figures in the pull request's description.
+`make -C wizard test` in random order on the branch, Sun 11-29 20:50 to 20:55 PT: 1,271 of
+1,271 page tests and 320 of 320 tool tests each time, three times (the tool tests 16.47 s,
+16.99 s and 17.13 s; page-test seeds 2204384709 and 2650275618 for the first two). The third
+run followed the fetch of `origin/main`, which had not moved from 244b576, so the merge changed
+nothing.
 
 ## For the owner to look at
 
