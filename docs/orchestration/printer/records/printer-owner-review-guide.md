@@ -72,8 +72,12 @@ What the batch did:
    record names as needing the owner's word. To overrule: none; each section can be moved.
 5. **The recommendations in Part 4 are this batch's where no document gives one.** For the
    icon and the card at the start, the icon behind the card, the printer's name when typed, the
-   tenth wrong code, no notification after unpairing and the pairing page's home, no record
-   recommends; the guide's design rule asks for a recommendation in each. Each is the cheapest
+   tenth wrong code, no notification after unpairing and the pairing page's home, and for time
+   left and expected finish while a plate is on its way (recommended: (a), then (b) if the
+   session at the H2S shows the wait long) and what a failed print's Details say (recommended:
+   (a) until the session has recorded the real codes, then (b)), whose deciding records,
+   [printer-join-2, decisions 4 and 6](printer-join-2-wizard-browser.md#decisions-made),
+   give only what would overrule them, no record recommends; the guide's design rule asks for a recommendation in each. Each is the cheapest
    option a user would not notice, or the one that waits for the session at the H2S. To
    overrule: the owner's choice in each section.
 6. **The orchestrator's decision on the review cap is stated from the task.** No record holds
@@ -115,7 +119,7 @@ What the batch did:
 ## Not done
 
 - **The joined suite as a whole and the wizard's browser suite were not run**: the batch
-  changes documents and one Makefile variable. The joined suite's browser printer tests were
+  changes documents, one Makefile variable and that variable's guard. The joined suite's browser printer tests were
   run alone after the review ([The first review's findings](#the-first-reviews-findings)), and
   the wizard's fast suite, whose tool tests read documents, was run (below).
 
@@ -184,6 +188,56 @@ The minor findings:
    in any document; adding one is a new tool across every document, beyond a documents batch,
    and would fail on documents this batch does not own. This batch's own throwaway check of
    the guide's links and anchors was run again after the fixes (below).
+
+## The second review's findings
+
+Each was checked against `main`, the code and the records before a change; all four blocking
+findings were real.
+
+1. **Section 1.2 said every unusual case is held by a joined test** (blocking). Checked by
+   searching `together/tests/` for each case's sentence and scenario: the wrong code's sentence
+   and the ten wrong codes, Unpair during a print, the second tab's "printing your other plate"
+   (the joined busy card is another user's plate), `filament_runout` and `cover_open`,
+   `no_main_state`'s grey dot and "?", the switched-off printer's icon and sentence, and the
+   daemon's status command are not joined. Their sentences are held by the wizard's tests
+   against its fake front servers (`tests/pairing.test.js`, `printer-status.test.js`,
+   `printing.test.js`, `sending.test.js` and the browser tests), the status command by
+   `delivery/daemon/tests/test_daemon_cli.py`, `cover_open` only by the simulated printer's
+   check that every scenario loads. Decision: the opening sentence now says what "not joined"
+   means, and each such case says "not joined", naming the part that is joined where there is
+   one. To overrule: joined browser tests for each case.
+2. **Section 1.3 said look/final-fixes/ was made against the real servers** (blocking). True:
+   `wizard/tests_browser/look_final_fixes.py` serves the page from the fake front server. The
+   section now says only look/closing/ and look/final/ ran against the real ones.
+3. **The 40 s figure linked the H2S walk's Targets missed** (blocking). True: it is decision
+   12(g) of [printer-h2s-session-walk](printer-h2s-session-walk.md#decisions-made). The link
+   now says decision 12 and points at Decisions made.
+4. **Decision 5 omitted two of this batch's recommendations** (blocking). True: printer-join-2's
+   decisions 4 and 6 give only what would overrule them. Decision 5 now lists both.
+
+The minor findings:
+
+1. Fixed: section 1.6 and the final review's row 15 say "the owner's first set and the five
+   events added", the two that cannot be produced being two of the five added.
+2. Fixed: Part 2's row says three of the six runs were beside four busy processes and three
+   alone.
+3. Fixed: Part 5's clock times carry their weekday and date.
+4. Fixed: Part 5 says "each with what stood in for the others" in place of the bare
+   "stand-ins", naming the stand-in relay and the fake front servers after it.
+5. Fixed: the joined suite's `test` target refuses, before the build, an empty `TESTS` (which
+   would let pytest collect `tests_orca/` and run the real Orca without its lock) and any word
+   that is not `tests` or under `tests/` (an absolute path, `tests_orca`). Seen first:
+   `make -n -C together test TESTS=` ran pytest with no path, and `TESTS=/tmp/x.py` gave
+   `together//tmp/x.py`; after, each stops with "TESTS must name tests or paths under tests/",
+   and `TESTS=tests/test_printer.py` and the default still run as before. No fast suite runs
+   the together Makefile, so the check is these dry runs, not a committed test.
+6. Declined, as the reviewer accepts: no committed suite checks the guide's links, for the
+   reason of the first review's minor finding 8.
+
+The suites after these fixes, Sun 11-29 21:10 to 21:22 PT: `make -C wizard test` twice in random
+order, 1,271 of 1,271 page tests and 320 of 320 tool tests each time (tool-test seeds 257144673
+and 3467658443, 15.28 s and 15.68 s). `origin/main` was still 244b576, already in the branch,
+so the merge brought nothing and the second run is also the run after it.
 
 ## For the owner to look at
 

@@ -1,4 +1,4 @@
-.PHONY: install wizard-build test test-orca
+.PHONY: install wizard-build check-tests test test-orca
 
 UV ?= uv
 # The real-Orca lock every agent and person on this machine shares: one real Orca at a time
@@ -53,9 +53,16 @@ wizard-build:
 # two servers. One test at a time, in random order (pytest-randomly prints the seed; rerun one
 # order with `--randomly-seed=<seed>`). TESTS names part of it, relative to together/
 # (`make -C together test TESTS=tests/test_browser_printer.py`), under the same limits and
-# with the same Chromium.
+# with the same Chromium. Each word of TESTS must be `tests` or start with `tests/`: an empty
+# TESTS would let pytest collect tests_orca/ and run the real Orca without its lock, and an
+# absolute path would be joined to together/ and name nothing; either is refused before the
+# build.
 TESTS ?= tests
-test: wizard-build
+TESTS_REFUSED = $(if $(strip $(TESTS)),$(filter-out tests tests/%,$(TESTS)),(empty))
+check-tests:
+	$(if $(TESTS_REFUSED),$(error TESTS must name tests or paths under tests/, relative to together/; refused: $(TESTS_REFUSED)))
+	@:
+test: check-tests wizard-build
 	$(PYTEST) $(addprefix $(CURDIR)/,$(TESTS))
 
 # The walks with the real Orca, under the real-Orca lock: one over HTTP, one in the browser to a

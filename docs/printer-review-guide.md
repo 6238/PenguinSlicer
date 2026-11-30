@@ -149,7 +149,7 @@ signed in. In the container only the Mac reaches it ([Part 3](#the-front-server-
    says `paired with PenguinSlicer`, and up to ten seconds later (the page asks the printer's
    status every ten seconds) the icon turns to **Free**: about forty seconds in all at most;
    the walk for the session at the H2S took 40 s
-   ([printer-h2s-session-walk, Targets missed](orchestration/printer/records/printer-h2s-session-walk.md#targets-missed)). The printer is named
+   ([printer-h2s-session-walk, decision 12](orchestration/printer/records/printer-h2s-session-walk.md#decisions-made)). The printer is named
    "Bambu Lab printer", the relay's name for a printer whose address was typed
    ([Part 4](#a-printer-found-by-its-typed-address-is-bambu-lab-printer)).
 
@@ -212,7 +212,9 @@ printer paired to a finished print:
    see No printer and the pairing form again.
 
 **Unusual cases worth trying.** Each is held by a test of the joined suite, over the real
-processes, unless it says otherwise:
+processes, unless it says "not joined". A case marked so is held only by the wizard's own
+tests, against its fake front servers, or by printer delivery's own suite, and has never been
+seen over the real processes but by hand:
 
 - **A print gone quiet.** Stop the daemon (Ctrl-C) during a print. After 40 s the card greys
   its figures with "No news from Bambu Lab printer since …", and **Stop following** appears
@@ -221,24 +223,29 @@ processes, unless it says otherwise:
   long). Start `run` again: the daemon needs no new pairing.
 - **The printer switched off.** Stop the simulated printer (Ctrl-C) while idle: the icon turns
   Offline and Send waits with "Bambu Lab printer does not answer the computer beside it".
-  Start it again on the same ports.
+  Start it again on the same ports. Only the front server's refusal of a send to it is joined;
+  the icon and the Send step's sentence are not joined.
 - **Other things the printer does.** Restart the simulated printer with another
   `--scenario`: `error_mid_print` (the print fails on filament run-out, with Details folded on
-  the card), `filament_runout` or `cover_open` (the print waits for a person, in amber),
-  `lost_mid_print` (the printer comes back idle mid-print: the card shows the print gone quiet
-  at once), `no_main_state` (a state PenguinSlicer does not understand: a grey dot and "?").
-  The scenarios are invented ([Part 2](#2-what-falls-short-of-a-target)).
+  the card), `filament_runout` or `cover_open` (the print waits for a person, in amber; not
+  joined), `lost_mid_print` (the printer comes back idle mid-print: the card shows the print
+  gone quiet at once), `no_main_state` (a state PenguinSlicer does not understand: a grey dot
+  and "?"; only the front server's refusal of a send is joined, the grey dot and "?" are not
+  joined). The scenarios are invented ([Part 2](#2-what-falls-short-of-a-target)).
 - **A wrong pairing code**, typed into the printer details: the sentence under the field. Ten
-  wrong codes in a minute: "Too many wrong codes. Wait a minute, then try again."
+  wrong codes in a minute: "Too many wrong codes. Wait a minute, then try again." Not joined:
+  the joined suite checks only the front server's refusal of an unknown code.
 - **Unpair during a print**: the link is off, with "Bambu Lab printer is printing; unpair it
-  when the print has ended."
+  when the print has ended." Not joined.
 - **A second tab**: send from one tab, look at the Send step of another plate in a second tab:
-  the busy card says "printing your other plate".
+  the busy card says "printing your other plate". Not joined: the joined suite shows the busy
+  card only for another user's plate.
 - **A restart of the front server during a print**, with the same relay key given to both
   starts (otherwise the printer is unpaired, 1.1): the card keeps its last figures and goes on.
 - **The daemon's own screen and its status command**:
   `uv run --directory delivery python -m penguin_delivery_daemon status --home /var/tmp/penguin-daemon`
-  says what the daemon sees and shows its daemon id, on the line "this program's id".
+  says what the daemon sees and shows its daemon id, on the line "this program's id". Not
+  joined: printer delivery's own suite holds the status command.
 
 One case is worth a look before the session at the H2S: in one walk after the review of
 batch printer-closing-leftovers, a page refreshed during a print sent an empty plate to be
@@ -259,8 +266,8 @@ mockup draws one (steps 3, 19, 21 and 25 have none). Then each batch's folder:
 | [look/wizard-p2-pairing-send/](orchestration/printer/look/wizard-p2-pairing-send/index.html) | The Send step with a printer, pairing and unpairing | `make -C wizard look-pairing-send` |
 | [look/wizard-p1-fake-following-icon/](orchestration/printer/look/wizard-p1-fake-following-icon/index.html) | The printer-status icon and the printer details in each state | `make -C wizard look-printer` |
 
-The last three were made against the wizard's fake front servers, the others against the
-real ones. Where the built page differs from the mockup on purpose, Part 3 lists it
+Only look/closing/ and look/final/ were made against the real front server, relay and daemon;
+every folder of the table but look/final/ was made against the wizard's fake front servers. Where the built page differs from the mockup on purpose, Part 3 lists it
 ([departures from the mockup](#the-wizard-departures-from-the-mockup)).
 
 ### 1.4 Printer delivery's guide
@@ -348,9 +355,10 @@ most one telemetry request every ten seconds. Two raw lines, as written (times i
 The closing walk produced 22 daemon lines, none of an error, since nothing failed. The
 joined suite makes the daemon fail on purpose (the printer lost and found again, the relay out
 of reach, a failed fetch, a failed upload, an exception raised in the daemon, the daemon held
-up past its wait) and holds every event of the owner's first set to arrive in the log folder
-with no secret in any line, but two it cannot produce across the processes: the computer
-having slept, and reports the daemon had to drop
+up past its wait) and holds every event of the owner's first set, and of the five events added
+to it ([Part 3](#telemetrys-three-security-questions)), to arrive in the log folder with no
+secret in any line, but two of the five added it cannot produce across the processes: the
+computer having slept, and reports the daemon had to drop
 ([printer-fixes-front-together, decision 3](orchestration/printer/records/printer-fixes-front-together.md#decisions-made)).
 What each failure looks like in the log is the table "Diagnosing from the log" in
 [the walk for the session at the H2S](guides/session-at-the-h2s.md#reading-the-log).
@@ -449,7 +457,7 @@ gathers what that leaves open.
 | What | Figure | Target | Where measured | A user affected |
 |---|---|---|---|---|
 | A page refreshed during a print | once sent an empty plate to be sliced, refused "it has no instances", and never came back to the print card; the same steps passed in the walks before and after; not reproduced, cause not found ([printer-closing-leftovers](orchestration/printer/records/printer-closing-leftovers.md#targets-missed)) | coming back to the print card | the closing walk, Sun 11-29 19:52 to 19:59 PT | Possibly, after a refresh; what the page then showed was not pictured |
-| The browser suite beside four busy processes | 1, 1 and 2 failures of 303 in three runs ([printer-fixes-wizard](orchestration/printer/records/printer-fixes-wizard.md#the-suites-figures)); 304 of 304 in each of six runs later ([printer-closing-leftovers](orchestration/printer/records/printer-closing-leftovers.md#targets-missed)), cause not found | never fails | `make -C wizard test-browser` | No |
+| The browser suite beside four busy processes | 1, 1 and 2 failures of 303 in three runs ([printer-fixes-wizard](orchestration/printer/records/printer-fixes-wizard.md#the-suites-figures)); 304 of 304 in each of six runs later, three of them beside four busy processes and three alone ([printer-closing-leftovers](orchestration/printer/records/printer-closing-leftovers.md#targets-missed)), cause not found | never fails | `make -C wizard test-browser` | No |
 | Three picture targets | `look-preview-step`, `look-print-card` and `look-final-fixes` stop before their last picture; cause not found, older than the closing batch ([printer-closing-leftovers](orchestration/printer/records/printer-closing-leftovers.md#targets-missed)) | they run | by running them | No: outside every suite |
 | The icon beside the print card | up to ten seconds behind the card, since the page asks the printer's status every ten seconds; "Sending 100%" or "Heating" beside the card's "Printing 25%" ([printer-join-2](orchestration/printer/records/printer-join-2-wizard-browser.md#targets-missed)) | the guide shows them agreeing | the look | Yes, briefly; see [Part 4](#the-icon-up-to-ten-seconds-behind-the-print-card) |
 | The icon while a start is not shown | reads Printing while the card reads Starting; for 5 min 42 s with the scenario `start_ignored` ([printer-h2s-session-walk](orchestration/printer/records/printer-h2s-session-walk.md#targets-missed)) | one state | the walk's trial | Yes; see [Part 4](#the-icon-says-printing-while-the-card-says-starting) |
@@ -1036,12 +1044,13 @@ by an agent that did not write it, in up to four review rounds; the builder fixe
 findings, and the fixes of a last round merged without a further reading.
 
 The first batch, printer-0, wrote the two printer contracts and the design of daemon telemetry
-(merged Sat 11-28 11:49 PT). Then three lanes built at once against the contracts and stand-ins:
-printer delivery (six batches, delivery-1 to delivery-6, merged by Sat 11-28 20:17 PT), the
-front server's half against the stand-in relay (front-p1 to front-p3, by 14:18 PT) and the
-wizard's half against its fake front servers (wizard-p1 to wizard-p3, by 15:56 PT). The batches
-whose last fixes had merged unreviewed were looked at again by two second-look batches (merged
-17:24 and 21:54 PT). The halves were joined in two steps, each with a review of its seam: the
+(merged Sat 11-28 11:49 PT). Then three lanes built at once against the contracts, each with
+what stood in for the others: printer delivery (six batches, delivery-1 to delivery-6, merged
+by Sat 11-28 20:17 PT), the front server's half against the stand-in relay (front-p1 to
+front-p3, by Sat 11-28 14:18 PT) and the wizard's half against its fake front servers
+(wizard-p1 to wizard-p3, by Sat 11-28 15:56 PT). The batches whose last fixes had merged
+unreviewed were looked at again by two second-look batches (merged Sat 11-28 17:24 and
+Sat 11-28 21:54 PT). The halves were joined in two steps, each with a review of its seam: the
 real relay inside the front server, with the daemon and the simulated printer
 (printer-join-1, merged Sat 11-28 23:26 PT); then the wizard in Chromium over them
 (printer-join-2, merged Sun 11-29 02:16 PT). Four final reviewers, each reading from its own
@@ -1088,7 +1097,7 @@ merged after its lane's last batch.
 | 12 | Two groups could name the same daemon, and each then reached the other's printer and sliced files | Fixed at its cause ([above](#one-group-per-daemon-the-security-fault-the-final-review-found)) |
 | 13 | Living documents still said built work was not built, and contradicted each other | Fixed, completed after that batch's second review |
 | 14 | After a restart of the front server the print card lost its figures, where the architecture and the guide say it keeps them | Fixed in the wizard ([printer-fixes-wizard](orchestration/printer/records/printer-fixes-wizard.md#the-findings-each-with-what-became-of-it)); a joined assertion added by printer-closing-leftovers |
-| 15 | The joined telemetry test asserted three daemon events and no error crossed the real processes | Fixed: every event of the first set the processes can produce is asserted in the log folder, with failures made on purpose |
+| 15 | The joined telemetry test asserted three daemon events and no error crossed the real processes | Fixed: every event of the owner's first set and of the five added that the processes can produce is asserted in the log folder, with failures made on purpose |
 | 16 | The written walk for the session at the H2S did not exist | Built: [the walk](guides/session-at-the-h2s.md), tried against the simulated printer ([printer-h2s-session-walk](orchestration/printer/records/printer-h2s-session-walk.md)) |
 | 17 | The daemon's default address was PenguinCAM's production server, and the pairing page told a user to run pair with no address | Fixed with 5 |
 
