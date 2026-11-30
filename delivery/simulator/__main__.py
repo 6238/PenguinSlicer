@@ -51,8 +51,9 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
     say(f"simulated printer, scenario {scenario}, on 127.0.0.1: MQTT {printer.mqtt_port}, "
         f"FTPS {printer.ftps_port}")
     say(f"serial {printer.serial}, access code {printer.access_code} (a test value)")
-    say("pair the daemon with: python -m penguin_delivery_daemon pair --printer-ports "
-        f"{printer.mqtt_port},{printer.ftps_port} ... (IP 127.0.0.1)")
+    say("pair the daemon with: python -m penguin_delivery_daemon pair --backend "
+        f"<PenguinSlicer's address> --dev --printer-ports {printer.mqtt_port},{printer.ftps_port}"
+        " (IP 127.0.0.1)")
     if ready is not None:
         ready(printer)
     seen = {'logins': 0, 'files': {}, 'commands': 0, 'published': 0}

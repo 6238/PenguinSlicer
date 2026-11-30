@@ -686,6 +686,8 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
     text = out.getvalue()
     assert f'MQTT {sim.mqtt_port}, FTPS {sim.ftps_port}' in text
     assert '--printer-ports' in text and 'access code 12345678' in text
+    # The pair command it names is one the daemon takes the first time: with the address.
+    assert "pair --backend <PenguinSlicer's address> --dev --printer-ports" in text
     assert f'received {SUFFIXED}' in text and "'gcode_state': 'FINISH'" in text
     assert text.rstrip().endswith('stopped')
     # --keep-files: the file the printer received, whole, for the joined suite to compare.
