@@ -127,6 +127,12 @@ What the batch did:
 run followed the fetch of `origin/main`, which had not moved from 244b576, so the merge changed
 nothing.
 
+After the first review's fixes, Sun 11-29 21:02 to 21:10 PT: `make -C wizard test` in random
+order twice, then once more after merging `origin/main` (still 244b576, so nothing came in):
+1,271 of 1,271 page tests and 320 of 320 tool tests each time (the tool tests 16.10 s,
+15.79 s, 15.74 s). The guide's, this record's and the together README's links and anchors,
+checked again with the throwaway script: none broken.
+
 ## The first review's findings
 
 Each was checked against `main` and the records before a change; all four blocking findings
