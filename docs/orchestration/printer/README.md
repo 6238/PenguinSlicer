@@ -7,7 +7,9 @@ named "printer-N" in the plan and by their lane here. The phase is not done: its
 when" needs the session at the H2S. Its first batch,
 [printer-0-contracts-and-telemetry-design](../phase-2/records/printer-0-contracts-and-telemetry-design.md),
 keeps its record beside phase 2's, in [the phase 2 records](../phase-2/README.md); every
-later batch keeps its record in [records/](records/).
+later batch keeps its record in [records/](records/). The owner reviews the work from
+[the guide for the owner's review of the printer work](../../printer-review-guide.md), which
+names each record a decision or a figure comes from.
 
 ## The files beside the records
 
@@ -45,3 +47,4 @@ later batch keeps its record in [records/](records/).
 | [printer-fixes-wizard](records/printer-fixes-wizard.md) | The final review's findings on the wizard's printer half |
 | [printer-h2s-session-walk](records/printer-h2s-session-walk.md) | The written walk for the session at the H2S, tried against the simulated printer |
 | [printer-closing-leftovers](records/printer-closing-leftovers.md) | What the five fix batches left to one another, coverage back above 0df33aa, every suite on the final `main`, and [the closing walk](look/closing/index.html) |
+| [printer-owner-review-guide](records/printer-owner-review-guide.md) | [The guide for the owner's review of the printer work](../../printer-review-guide.md) |

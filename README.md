@@ -8,7 +8,9 @@ Where the work stands and what comes next is in [the plan](docs/plans/penguin-sl
 phase 2, the wizard and the front server on one machine with the slice service, is built
 and awaits the owner's review, from [the guide for the owner's review](docs/phase-2-review-guide.md).
 Phase 5's printer work is built and joined on one machine against a simulated printer,
-and unproven at the real printer, the Bambu Lab H2S.
+and unproven at the real printer, the Bambu Lab H2S; it awaits the owner's review too, from
+[the guide for the owner's review of the printer work](docs/printer-review-guide.md), read
+after the phase 2 guide.
 How the components fit together when hosted is in [the architecture](docs/architecture.md).
 
 The repository holds five components. Each is developed as its own project: it has its own

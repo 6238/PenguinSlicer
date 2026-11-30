@@ -654,7 +654,9 @@ print, with the real Orca once
 Two fields the contracts had missed were added then, both shown in the mockup and the wizard's
 guide: the share of a plate sent while it is on its way, and a failed print's details for the
 user. The phase is not done: its "Done when" needs the H2S, a relay a daemon reaches from another
-machine, and the session at the H2S.
+machine, and the session at the H2S. What was built, what falls short and what is the owner's to
+decide is in [the guide for the owner's review of the printer work](../printer-review-guide.md),
+read after [the phase 2 guide](../phase-2-review-guide.md).
 
 - **Done when** a user sends a sliced file from the wizard's Send step and it prints on the
   H2S through the relay and the daemon, the printer-status icon follows it to the end,

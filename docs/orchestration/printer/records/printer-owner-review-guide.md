@@ -1,0 +1,125 @@
+# Record of batch printer-owner-review-guide
+
+The guide for the owner's review of the printer work,
+[docs/printer-review-guide.md](../../../printer-review-guide.md), in the form of
+[the phase 2 guide](../../../phase-2-review-guide.md), and its links from
+[the plan's phase 5](../../../plans/penguin-slicer-plan.md#phase-5-the-real-printer),
+[the root README](../../../../README.md), [the printer work's index](../README.md) and the top
+of the phase 2 guide. Built on the branch `printer/printer-owner-review-guide` from `main` at
+244b576, Sun 2026-11-29 (Pacific). Documents only.
+
+What the batch did:
+
+1. Read every record under [records/](./), the first batch's
+   [printer-0](../../phase-2/records/printer-0-contracts-and-telemetry-design.md) (decisions in
+   full or by their headings, the fix batches' and the closing batch's whole), the two seams,
+   [the contracts' gaps](../contract-gaps.md), [the changes to the reviewed guides](../changes-to-reviewed-guides.md),
+   the final review's files in `/var/tmp/penguin-printer-review/`, and the parts of the guides,
+   the walk and the code on `main` that the guide states.
+2. Checked each line of the completeness reviewer's lists, written before the final fixes,
+   against the fix records and `main` before writing it (for example the command that lists
+   daemons on the previous key, now built; the print card after a restart, now keeping its
+   figures; the Send label, now "Send" alone; the wrong-code limit, read in the relay's code).
+3. Took the owner's running copy's commands as batch printer-closing-leftovers gives them, and
+   tried the pairing part of them on ports of this batch's own (front server 24871, simulated
+   printer 24883 and 24990, folders in the session's scratch space), Sun 11-29 20:30 to 20:32
+   PT: `pair` answered on its standard input with `127.0.0.1`, `SIM00H2S0001` and `12345678`
+   printed code `BA99-6HGK`; the code posted with the development identity's cookie was
+   answered `not_heard_from`, `awaiting_daemon`; the daemon's `run` then said `paired with
+   PenguinSlicer` and the printer's status read `free`. Every process was stopped by its
+   process id. No slicing or printing was tried in this check.
+4. Took the telemetry excerpt from the closing walk's log folder,
+   `/var/tmp/penguin-closing-walk-5/log/2026/11/30/`, read line by line.
+5. Checked every inline link and anchor of the guide and of the phase 2 guide with a
+   throwaway script (GitHub's slugs, a repeated heading numbered): none broken. Found and fixed
+   one link that pointed at the first of two headings of the same name.
+
+## Decisions made
+
+1. **The changes file holds 24 places, not 21.** The task named "the 21 places this work
+   changed the two guides". [changes-to-reviewed-guides.md](../changes-to-reviewed-guides.md)
+   holds 14 entries for the wizard's guide and 10 for the front server's; three were added after
+   its batch's second review (its record, finding 11), which is likely where 21 came from. The
+   guide gives 14 and 10. To overrule: none; the file is the source.
+2. **The phase 2 guide's statements the printer work changed.** The task asked which. The phase
+   2 guide's own top paragraph names three (the icon and "No printer", the header's height, the
+   Send button's caret). This batch adds two more it found: 1.1's "there is no Onshape and no
+   printer", and every suite's count and time in its 1.6 and Part 5, among them the front
+   server's fast suite on which its Part 4 choice rests (7.4 to 9.7 s then, 13.7 to 17.3 s now).
+   The phase 2 guide itself gains only a paragraph at its top pointing to the new guide; its
+   body is not changed. To overrule: mark the suites' figures in place in the phase 2 guide.
+3. **The running copy's commands as the closing record gives them, with one line said beside
+   them.** The record's commands `tee` into `/var/tmp/penguin-running/`, which must exist; the
+   guide says so in the sentence before the commands rather than adding a line to them, so the
+   commands stay exactly the record's. Two optional settings of the simulated printer the
+   closing walk used are named after the commands, not put in them. To overrule: add
+   `mkdir -p /var/tmp/penguin-running` as the commands' first line.
+4. **Part 4's sections.** The completeness reviewer's third list had fourteen choices new from
+   this build. Checked against `main`: four are settled by the fix batches and are in Part 3 as
+   decisions to overrule, not open choices (the print card after a restart, built to keep its
+   figures; the daemon's default address, none; the daemon's old names, replaced; the
+   previous-key command, built, with its own short section since printer delivery's guide left
+   it to the owner); the share sent between the upload's end and the start is now one row of
+   Part 2, since the card shows 100% there and only the icon lacks a figure. The rest each have
+   a section: time left and finish while sending, a failed print's Details, the icon and the card
+   at the start, the icon behind the card, where the pairing page lives, the printer's name when
+   its address is typed, the tenth wrong code, no notification after unpairing, the development
+   identity on an open address, telemetry's allowance; plus the session's setups, which the walk's
+   record names as needing the owner's word. To overrule: none; each section can be moved.
+5. **The recommendations in Part 4 are this batch's where no document gives one.** For the
+   icon and the card at the start, the icon behind the card, the printer's name when typed, the
+   tenth wrong code, no notification after unpairing and the pairing page's home, no record
+   recommends; the guide's design rule asks for a recommendation in each. Each is the cheapest
+   option a user would not notice, or the one that waits for the session at the H2S. To
+   overrule: the owner's choice in each section.
+6. **The orchestrator's decision on the review cap is stated from the task.** No record holds
+   that the cap was raised from three rounds to four and that the owner told the orchestrator to
+   keep it; the guide says it has it from the orchestrating session. Pull request 73's merge by
+   the orchestrating session is stated from that pull request's own comment, checked. To
+   overrule: a record of the orchestration's decisions, linked instead.
+7. **Twenty-four batches.** The task said "about twenty-five": pull requests 58 to 79 are
+   twenty-two batches, then 80 and this guide's; the walk's trial transcript is part of batch
+   printer-h2s-session-walk's pull request. The guide gives twenty-four.
+8. **Times converted from UTC.** Merge times are GitHub's, converted to Pacific time; the
+   telemetry excerpt's times are converted in its table and left in UTC in the two raw lines,
+   which the guide says. "The machine was asleep from about Sun 11-29 05:23 to 12:39 PT" is the
+   task's, consistent with the merge times (none between 04:46 and 13:21 PT).
+9. **Words.** The guide defines the printer work's terms once at its top (printer delivery,
+   relay, daemon, the daemon's computer, sync, held sync, daemon id, start gate, send, delivery
+   job, group, administrator, pairing, pairing code, token, printer details, printer-status icon,
+   print card, busy card, gone quiet, Stop following, daemon telemetry, the simulated printer, the
+   stand-in relay, the stand-in caller, the session at the H2S, lane) and uses "gone quiet" where
+   records say "stale", as the wizard's guide does. Code-level names stay out of the prose but
+   for the commands the owner types, the paths the owner opens and the log's event names in the
+   telemetry excerpt, which are what a reader of the log greps for.
+10. **The document review was done in this session.** The skill reviewing-a-document asks for a
+    fresh reviewer sub-agent; this batch's agent has no tool to start one. Its four lenses were
+    applied by this agent to the guide (terms defined before use, figures agreeing with the
+    records, one name per thing, mechanisms linked to their owning document rather than
+    restated), and the batch's own reviewer, who did not write it, reads it as the task says.
+    To overrule: a fresh review by the lenses before the owner reads it.
+
+## Targets missed
+
+- **The reviewing-a-document skill's fresh reviewer was not run** (decision 10).
+- **Not every figure was rerun**: the suites' counts and times are the closing record's, not
+  measured again; the running copy was checked as far as a pairing, not through a slice and a
+  print (item 3 above).
+- **The guide is long**: about 1,100 lines, against the phase 2 guide's 1,120. Its Part 3 tables
+  restate decisions whose full text is in the records; each row links its record.
+
+## Not done
+
+- **The joined suite and the browser suite were not run**: the batch changes documents only.
+  The wizard's fast suite, whose tool tests read documents, was run (below).
+
+## The suites
+
+`make -C wizard test` twice in random order on the branch, and again after merging
+`origin/main`; figures in the pull request's description.
+
+## For the owner to look at
+
+- [The guide](../../../printer-review-guide.md): `open docs/printer-review-guide.md` from the
+  repository.
+- The closing walk's pictures it points to first: `open docs/orchestration/printer/look/closing/index.html`.

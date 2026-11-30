@@ -1,5 +1,10 @@
 # Phase 2: the guide for the owner's review
 
+**Read this guide first.** The printer work built after it, from 0df33aa on, has a guide of
+its own, read after this one:
+[the guide for the owner's review of the printer work](printer-review-guide.md). Its opening
+lists the statements of this guide the printer work has since changed.
+
 Phase 2 is the wizard and the front server outside Onshape, on one machine, with the slice
 service. Its "Done when", in [the plan](plans/penguin-slicer-plan.md#phase-2-the-wizard-and-the-front-server-outside-onshape-on-one-machine),
 is: a user on one machine opens the wizard in a browser, adds parts from STL files, lays them
