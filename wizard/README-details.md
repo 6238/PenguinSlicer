@@ -3272,7 +3272,10 @@ with the printer details' "Last print finished…" line, when the user sends ano
 `LAST_PRINT_NOTE_H` (12 hours) after the print finished, whichever comes first
 ([decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7)); the
 finish time is `last_print.ended_at`. A print that failed is not a line: it is the failure on the
-print card, on the Send step, where the returning page opens.
+print card, on the Send step, where the returning page opens. The first row applies only to a print
+`GET /api/printer/mine` names, which is never one sent under an earlier pairing nor any while no
+printer is paired ([the contract](../contracts/wizard-front-server.md), `last_print`): `find()`
+then finds nothing and the rows below decide.
 
 Tests: every row of the table reached on purpose with the fake front server, the rows' order
 checked (a plate with an ended print and an unknown slice job submitted three hours ago opens on the

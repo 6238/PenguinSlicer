@@ -1287,10 +1287,10 @@ class Relay:
         pairing it was sent under: a page opened after a new pairing never shows the
         earlier pairing's (contracts/wizard-front-server.md, `last_print`)."""
         with self._lock:
-            paired = copy.deepcopy(group.paired)
-        if paired is None:
+            paired_at = None if group.paired is None else group.paired['paired_at']
+        if paired_at is None:
             return []
-        since = rec.seconds_of(paired['paired_at'])
+        since = rec.seconds_of(paired_at)
         return [d for d in deliveries if rec.seconds_of(d.record['sent_at']) >= since]
 
     def _last_print(self, asker, group, now):

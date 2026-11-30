@@ -163,7 +163,7 @@ services, for example) is not yet known
    restart ([A daemon that was switched off](#a-daemon-that-was-switched-off)).
 
 A third command, status, says what the daemon sees (its settings without its secrets,
-whether the relay answers) and disturbs nothing, so it can
+whether the printer answers, whether the relay answers) and disturbs nothing, so it can
 be run beside a running daemon when the wizard says the printer is offline.
 
 **What the daemon's screen shows while it runs.** Lines of plain words, one for each
@@ -946,9 +946,12 @@ the relay gives each:
   ([What the wizard's guide asks of printer delivery](#what-the-wizards-guide-asks-of-printer-delivery)).
 - **How the last print ended, and when**, and for a failed print at which layer it
   stopped: the relay's answer about the printer carries the last print of the group that
-  ended within the day.
+  ended within the day. A last print belongs to the pairing it was sent under: once the
+  printer is unpaired, and after it is paired again, the relay names no print of the earlier
+  pairing, so no page describes the earlier printer's print as the new one's.
 - **Finding one's own work after a refresh.** A page that has lost its state asks for
-  its user's live delivery job and its user's last print, and reopens on the Send step.
+  its user's live delivery job and its user's last print (under the pairing that holds
+  now, as above), and reopens on the Send step.
 
 The wizard also shows a print that was started at the printer's own screen, as a busy
 printer with no sender and no description. It needs nothing of a record for that: such

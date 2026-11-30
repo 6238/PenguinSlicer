@@ -1426,7 +1426,12 @@ minutes, then `offline` with `silent_for_s` from the record's `silent_since` whe
 one (`silent_at_least` false), else from the start when the token was collected before it
 (`silent_at_least` true), else from the collection. A printer that reports no name is named
 by its model (`Bambu Lab H2S`), and one that sent neither `Bambu Lab printer`.
-`current.stale` follows the report's `stale`, which the engine sets past 40 s. `last_print` is the group's latest record with `ended_at` within a day,
+`current.stale` follows the report's `stale`, which the engine sets past 40 s of silence, and
+at once for a printer unreachable or for a print the printer's reports stop showing
+([States and stages](#states-and-stages) above). `last_print` is the group's latest
+record with `ended_at` within a day among those sent under the pairing that holds now (its
+`sent_at` at or after the paired-printer record's `paired_at`; `null` with no printer
+paired), with
 `error` taken from its final report for every ending but `done` and `cancelled`, and its
 `layer` and `total_layers` from the final report, which now keeps the figures of the
 printer's report that failed it.
@@ -1454,7 +1459,15 @@ running report and a final one with `sliced_file_kept` alike; every
 display name told apart by user key; `UnknownDelivery` for another user's, another
 group's and an unknown delivery job from every call that names one; the cancels and the
 stop-followings, repeated; a failing store raising `StoreUnavailable` from every call with
-nothing changed.
+nothing changed; a print ended under one pairing named by neither `last_print` once the
+printer is unpaired, nor after it is paired again, while one sent under the new pairing is
+(`relay/tests/test_relay_wizard_needs.py`,
+`test_a_last_print_belongs_to_the_pairing_it_was_sent_under`); a print the printer's reports
+stop showing reported stale at once, its figures and its age from the last report that showed
+it, and a started print not yet seen under way not called stale by the printer's idle
+(`relay/tests/test_relay_deliveries.py`,
+`test_a_print_the_printer_stops_showing_is_stale_at_once_aged_from_its_last_showing` and
+`test_a_started_print_not_yet_seen_is_not_called_stale_by_the_printers_idle`).
 
 ### The records of delivery jobs
 
@@ -2350,9 +2363,14 @@ from:
   description and no delivery job; `you` true when the record's sender's user key is the
   asker's; `delivery` and `sent_at` from the record, `delivery` to the sender only;
   `waiting_label` and `at_the_printer` from the report's own fields; `stale` and
-  `stale_age_s` past 40 seconds.
-- `last_print` from the group's latest record with `ended_at`, kept a day after it ended
-  (`record_keep_s`, after which `tick` removes the record): `ended` is the record's, `error`
+  `stale_age_s` from the report: past 40 seconds of silence, and at once for a printer
+  unreachable or a print the printer's reports stop showing, aged from the last report that
+  showed it.
+- `last_print` from the group's latest record with `ended_at` among those sent under the
+  pairing that holds now (`sent_at` at or after the paired-printer record's `paired_at`), kept
+  a day after it ended (`record_keep_s`, after which `tick` removes the record); a print sent
+  under an earlier pairing is never named, and with no printer paired `last_print` is
+  `null`: `ended` is the record's, `error`
   the final report's, `layer` and `total_layers` the final report's last figures. The wizard
   shows it for 12 hours or until another plate is sent, which the day covers.
 
@@ -2360,8 +2378,8 @@ Users of one group see each other's names and plate descriptions; that is intend
 nobody outside the group sees either.
 
 **The user's own work.** `mine(asker)` answers the signed-in user's delivery job in the
-current group that has not ended, and their latest ended one, kept a day after it ended,
-each as the contract's delivery job object, found by the sender's user key in the delivery
+current group that has not ended, and their latest ended one sent under the pairing that
+holds now, kept a day after it ended (`null` with no printer paired), each as the contract's delivery job object, found by the sender's user key in the delivery
 job's record, never by display name. A delivery job's own calls are its sender's only: for
 any other asker they raise `UnknownDelivery`, the same as for a delivery job not known.
 
@@ -2395,7 +2413,8 @@ at the printer's screen reads `from_penguinslicer` false with no sender, no desc
 no `delivery`; `delivery` appears for the sender and for nobody else; a stale print reads
 `stale` with its age; `last_print` carries `ended_at`, `ended` and, for a failed one,
 `error`, `layer` and `total_layers`, and is there for a day after it ended and gone a second
-after (fake clock); a user asking `mine` gets their own live delivery job and last print and
+after (fake clock), and is never one sent under an earlier pairing, in the printer object or
+in `mine` (`test_a_last_print_belongs_to_the_pairing_it_was_sent_under`); a user asking `mine` gets their own live delivery job and last print and
 never another user's, found by user key and never by display name; Stop following from the
 sender of a stale print past the gate ends it with `delivery.outcome_unknown` and
 `last_print.ended` `stopped_following`, and a day of staleness ends one with `given_up`,

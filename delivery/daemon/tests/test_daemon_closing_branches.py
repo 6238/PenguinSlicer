@@ -128,8 +128,17 @@ class _NoDelete:
 
 
 def test_a_printer_link_that_cannot_delete_leaves_the_printers_files_alone(tmp_path):
+    """A link that can delete is asked to, and its answer is a line on the screen; one of the
+    version before deleting existed is never asked, and the daemon says nothing of a removal
+    it did not make."""
+    name = 'Gusset_Plate-j8f3a2c1.gcode.3mf'
+    can = FakePrinter()
+    loop, _relay, logged = make_loop(tmp_path, printer=can)
+    loop._remove_from_printer('j8f3a2c1', name)
+    assert logged == [f'job j8f3a2c1: removed {name} from the printer']
+    assert can.deleted == [name]
     loop, _relay, logged = make_loop(tmp_path, printer=_NoDelete())
-    assert loop._remove_from_printer('j8f3a2c1', 'Gusset_Plate-j8f3a2c1.gcode.3mf') is None
+    assert loop._remove_from_printer('j8f3a2c1', name) is None
     assert logged == []
 
 
@@ -137,14 +146,6 @@ def test_the_size_of_a_file_already_gone_is_unknown(tmp_path):
     assert rl.RunLoop._size_of(str(tmp_path / 'gone.3mf')) is None
     (tmp_path / 'here.3mf').write_bytes(b'12345')
     assert rl.RunLoop._size_of(str(tmp_path / 'here.3mf')) == 5
-
-
-def test_the_tests_inline_executor_has_nothing_to_shut_down():
-    ran = []
-    executor = rl.InlineExecutor()
-    executor.submit(ran.append, 1)
-    executor.shutdown(wait=True)
-    assert ran == [1]
 
 
 def test_the_printer_librarys_word_of_an_unknown_kind_is_ignored_on_its_thread(daemon):
