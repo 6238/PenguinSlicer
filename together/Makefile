@@ -1,4 +1,4 @@
-.PHONY: install wizard-build test test-orca
+.PHONY: install wizard-build check-tests test test-orca
 
 UV ?= uv
 # The real-Orca lock every agent and person on this machine shares: one real Orca at a time
@@ -51,9 +51,20 @@ wizard-build:
 # real front server with the development identity, on ports the system chooses, with fresh
 # folders for each test; the browser tests drive the wizard's build in Chromium over the same
 # two servers. One test at a time, in random order (pytest-randomly prints the seed; rerun one
-# order with `--randomly-seed=<seed>`).
-test: wizard-build
-	$(PYTEST) $(CURDIR)/tests
+# order with `--randomly-seed=<seed>`). TESTS names part of it, relative to together/
+# (`make -C together test TESTS=tests/test_browser_printer.py`), under the same limits and
+# with the same Chromium. Each word of TESTS must be `tests` or start with `tests/`, and none may
+# hold `..`: an empty TESTS, or one that climbs out of tests/ (`tests/../tests_orca`), would let
+# pytest collect tests_orca/ and run the real Orca without its lock, and an absolute path would
+# be joined to together/ and name nothing; each is refused before the build
+# (tests/test_makefile_tests_guard.py).
+TESTS ?= tests
+TESTS_REFUSED = $(strip $(if $(strip $(TESTS)),$(filter-out tests tests/%,$(TESTS)) $(foreach w,$(TESTS),$(if $(findstring ..,$(w)),$(w))),(empty)))
+check-tests:
+	$(if $(TESTS_REFUSED),$(error TESTS must name tests or paths under tests/, relative to together/; refused: $(TESTS_REFUSED)))
+	@:
+test: check-tests wizard-build
+	$(PYTEST) $(addprefix $(CURDIR)/,$(TESTS))
 
 # The walks with the real Orca, under the real-Orca lock: one over HTTP, one in the browser to a
 # download, one in the browser from pairing to a finished print on the simulated printer.
