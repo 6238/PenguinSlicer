@@ -44,8 +44,8 @@ body { background: #f6f8fa; }
 /* The amber line of a part the browser could not save. */
 .part-item .sub .not-saved { margin: 0; color: var(--warn); }
 .part-item .sub .not-saved + .msg, .part-item .sub .msg + .not-saved { margin-top: 6px; }
-/* New plate, under the line that counts the plate (designed in the guide). */
-.new-plate { margin-top: 4px; }
+/* Remove all parts, under the line that counts the plate (designed in the guide). */
+.remove-all { margin-top: 4px; }
 
 /* The Settings step: the chosen filament's colour beside its name, inside the Filament menu's box
    (the guide's departure from decision 10). */
@@ -53,7 +53,7 @@ body { background: #f6f8fa; }
 #wizard .filament-swatch { position: absolute; left: 10px; top: 50%; width: 12px; height: 12px; margin-top: -6px;
                            border-radius: 3px; border: 1px solid rgba(31, 35, 40, 0.3); pointer-events: none; }
 #wizard .filament-pick.has-colour select { padding-left: 30px; }
-/* Advanced mode: a number that may be a percentage, and a text, which a number field cannot hold,
+/* Advanced settings: a number that may be a percentage, and a text, which a number field cannot hold,
    in the number field's look. */
 #wizard .adv-row .ctl input.num-text { width: 78px; padding: 4px 6px; font-size: 13px; text-align: right; }
 #wizard .adv-row .ctl input.text-value { width: 150px; padding: 4px 6px; font-size: 13px; }
@@ -112,7 +112,7 @@ body { background: #f6f8fa; }
 /* Send's caret and its menu (the mockup's split button): the menu's items are the mockup's. */
 #wizard #do-menu[hidden] { display: none; }
 
-/* Reset all's confirmation sits over advanced mode. */
+/* Reset all's confirmation sits over advanced settings. */
 .advanced .confirm-pop { z-index: 60; }
 
 /* A confirmation (designed in the guide): a small box joined to the pressed control, in the
@@ -135,3 +135,62 @@ body { background: #f6f8fa; }
 #wizard .print-card .pc-stop:disabled, #wizard .pstat-pop .pp-stop:disabled { color: var(--muted); cursor: default; text-decoration: none; }
 #wizard .pstat-pop .pp-stop { font-size: 12px; }
 .pstat-pop .pp-stop-box { margin-top: 4px; }
+
+/* ==== Departures from the mockup on the owner's order (phase 2 review, Wed 2026-12-02). Each is
+   listed in the guide's and the details file's account of departures. ==== */
+
+/* Item 2: a message that holds the user on a step is a red message (.msg.error) at the top of the
+   step, under its title. A message for something that happened once has a ×, as a notification. */
+#wizard .step-holds:empty { display: none; }
+#wizard .step-holds { margin: 0 0 12px; }
+#wizard .step-holds .msg:first-child { margin-top: 0; }
+#wizard .msg.closable { position: relative; padding-right: 30px; }
+#wizard .msg.closable .n-x { position: absolute; top: 4px; right: 4px; background: none; border: 0; color: var(--muted); font-size: 18px;
+                             line-height: 1; cursor: pointer; padding: 0; width: 24px; height: 24px; }
+#wizard .msg.closable .n-x:hover { color: var(--ink); }
+/* The Layout step's line of problems, at the top of its step, in the same style: white, the pale
+   red outline, the red left edge, its first problem semi-bold in red. Its height stays 26 px, so
+   the view never moves as it comes and goes. */
+#wizard .layout-alert:not(.ok) { background: var(--panel); border: 1px solid #ffcecb; border-left: 4px solid var(--danger); padding-left: 6px; }
+#wizard .layout-alert:not(.ok) .first { font-weight: 600; }
+
+/* Items 3 and 4: the Parts step and the Settings step are one column at every width, at most
+   480 px wide, held at the left. The 3D views and their cards keep the panel's full width. */
+#wizard section.step[data-step="parts"], #wizard section.step[data-step="settings"] { max-width: 480px; }
+@container wiz (min-width: 480px) {
+  #wizard .setup-grid { display: block; }
+  #wizard .print-overrides { grid-template-columns: 1fr; }
+}
+@container wiz (min-width: 680px) {
+  #wizard #parts-list { display: block; }
+}
+
+/* Item 5: every menu of the panel draws its own chevron, 12 px from its right edge, with room
+   before it, in place of the browser's, which sits close to the edge. */
+#wizard select {
+  appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%235a6570' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 8px; padding-right: 34px;
+}
+#wizard .adv-row .ctl select { background-position: right 8px center; background-size: 10px 7px; padding-right: 24px; }
+
+/* Item 7: in advanced settings every value box and menu keeps one right edge: the unit after it
+   has one width whatever it says; a unit that may also be a percentage takes two lines, the unit
+   and then "or %". */
+#wizard .adv-row .unit { flex: none; width: 38px; min-width: 38px; line-height: 1.15; white-space: nowrap; }
+#wizard .adv-row .unit .or { display: block; }
+
+/* Item 8: the three levels of advanced settings. The section's heading is a tinted band across its
+   card, pinned in sight while its rows scroll (below 480 px); from 480 px the rail names the
+   section, and the chosen section's name stays pinned at the top of its column. A setting group's
+   heading is another kind of text: small capitals, muted, semi-bold, its changed count beside it,
+   no rule under it, more space above than below. Its chevron and the rows are as they were. */
+#wizard .adv-sec-head { background: var(--panel-2); border-radius: 5px; }
+#wizard .adv-sec.open .adv-sec-head { border-radius: 5px 5px 0 0; position: sticky; top: 0; z-index: 3; }
+#wizard .adv-col-top { position: sticky; top: 0; z-index: 3; background: var(--bg); padding-bottom: 4px; }
+#wizard .adv-sub, #wizard .adv-sec-body .adv-grp .adv-sub, #wizard .adv-sec-body .adv-grp.open:last-child .adv-sub {
+  border-bottom: 0; padding: 14px 0 2px; margin: 0;
+  font-size: 13px; font-weight: 600; font-variant-caps: all-small-caps; letter-spacing: 0.05em; color: var(--muted);
+}
+#wizard .adv-sub .ct { font-weight: 600; font-size: 13px; }
+#wizard .adv-sub:hover { color: var(--accent); }

@@ -1,9 +1,11 @@
-"""The Settings step and advanced mode, in Chromium (wizard/README-details.md, "The Settings step",
-"Advanced mode"): the Filament and Profile menus, the quick changes, the caution, the changes box
-and its lines, advanced mode drawn from the table of settings (the contract's example, and the
-slice service's real table), its accordion and its rail, what it remembers, its keyboard, a value
-refused where it is typed, Reset all, and the changes kept through a refresh. Time is the page's
-fake clock; each wait is on an event."""
+"""The Settings step and advanced settings, in Chromium (wizard/README-details.md, "The Settings
+step", "Advanced settings"): the Filament and Profile menus in one column at most 480 px wide, the
+quick changes, every menu's chevron, the caution, the changes box and its lines, advanced settings
+drawn from the table of settings (the contract's example, and the slice service's real table less
+the four settings not offered), its accordion and its rail, its controls on one right edge, its
+three levels and its pinned section heading, what it remembers, its keyboard, a value refused where
+it is typed, Reset all, and the changes kept through a refresh. Time is the page's fake clock;
+each wait is on an event."""
 import json
 from pathlib import Path
 
@@ -40,13 +42,13 @@ def changes(w):
 
 
 def open_advanced(w):
-    """By the Advanced mode button that shows: alone, or in the changes box."""
+    """By the Advanced settings button that shows: alone, or in the changes box."""
     w.page.click("#btn-advanced:visible, #adv-effect-btn:visible")
     w.page.wait_for_selector("#advanced:not([hidden])")
 
 
 def width(w, px):
-    """The panel at a new width, once advanced mode has followed it."""
+    """The panel at a new width, once advanced settings have followed it."""
     w.width(px)
     w.page.wait_for_selector("#advanced.wide" if px >= 480 else "#advanced:not(.wide)", state="attached")
 
@@ -86,7 +88,10 @@ def test_the_quick_changes_show_the_profiles_values_and_write_into_the_shared_ch
     w = settings_page()
     page = w.page
     assert [page.locator(f"#ov-{q} option").all_inner_texts() for q in ("infill", "walls", "supports", "brim")] == [
-        ["15 %", "25 %", "40 %", "60 %", "100 %"], ["2", "3", "4", "6"], ["Off", "On (tree, auto)"], ["Auto", "Off", "Outer only"]]
+        ["10 %", "15 %", "20 %", "30 %", "40 %", "50 %", "90 %", "100 %"], ["2", "3", "4", "5", "6"],
+        ["Off", "On (tree, auto)"], ["Auto", "Off", "Outer only"]]
+    infill = page.locator("#ov-infill")
+    assert (infill.get_attribute("data-tip") or infill.get_attribute("title")) == "Sparse infill density in advanced settings"
     # Structural: 4 walls and 40 % infill of its own
     assert page.locator("#ov-walls").input_value() == "4"
     assert page.locator("#ov-infill").input_value() == "40%"
@@ -100,29 +105,54 @@ def test_the_quick_changes_show_the_profiles_values_and_write_into_the_shared_ch
 def test_a_profile_value_off_a_menus_list_is_its_top_entry_and_chosen(settings_page):
     w = settings_page()
     w.page.select_option("#p-filament", "PETG-CF")      # Stiff bracket: 35 % infill
-    assert w.page.locator("#ov-infill option").all_inner_texts() == ["35 %", "15 %", "25 %", "40 %", "60 %", "100 %"]
+    assert w.page.locator("#ov-infill option").all_inner_texts() == ["35 %", "10 %", "15 %", "20 %", "30 %", "40 %", "50 %", "90 %", "100 %"]
     assert w.page.locator("#ov-infill").input_value() == "35%"
 
 
-def test_below_480_px_one_quick_change_to_a_row_and_two_from_480_px(settings_page):
-    w = settings_page(479)
-    tops = lambda: w.page.locator("#p-overrides label").evaluate_all("ls => ls.map((l) => Math.round(l.getBoundingClientRect().top))")
-    assert len(set(tops())) == 4
-    w.width(480)
-    assert len(set(tops())) == 2
+MENUS = ["#p-filament", "#p-profile", "#ov-infill", "#ov-walls", "#ov-supports", "#ov-brim"]
+
+
+@pytest.mark.parametrize("px", [320, 479, 480, 520, 680, 900])
+def test_the_steps_menus_are_one_column_at_most_480_px_wide_held_at_the_left(settings_page, px):
+    w = settings_page(px)
+    boxes = [w.page.locator(m).bounding_box() for m in MENUS]
+    body = w.page.locator("#wiz-body").bounding_box()
+    # one column: one left edge, each menu below the one before
+    assert len({round(b["x"]) for b in boxes}) == 1
+    assert all(b["y"] > a["y"] for a, b in zip(boxes, boxes[1:]))
+    assert round(boxes[2]["x"] - body["x"]) == 14
+    assert all(b["width"] <= 480 for b in boxes)
+    if px >= 680:
+        assert all(round(b["width"]) == 480 for b in boxes)
+
+
+def test_every_menu_has_room_between_its_chevron_and_its_right_edge(settings_page):
+    """The panel's own chevron, 12 px in from the menu's right edge (8 px in advanced settings),
+    with the text kept clear of it."""
+    w = settings_page(320)
+    look = lambda sel: w.page.locator(sel).evaluate(
+        "e => { const s = getComputedStyle(e); return [s.appearance, s.backgroundPositionX, s.backgroundImage.startsWith('url(\"data:image/svg+xml'), parseFloat(s.paddingRight)]; }")
+    for menu in MENUS:
+        assert look(menu) == ["none", "calc(100% - 12px)", True, 34], menu
+    open_advanced(w)
+    assert look("#adv-sparse_infill_pattern") == ["none", "calc(100% - 8px)", True, 24]
 
 
 # ---- the changes box
 
-def test_the_changes_box_takes_the_buttons_place_and_its_line_opens_advanced_mode_at_its_setting(settings_page):
+def test_the_changes_box_takes_the_buttons_place_and_its_line_opens_advanced_settings_at_its_setting(settings_page):
     w = settings_page()
     page = w.page
     assert page.locator("#adv-entry").is_visible()
     assert not page.locator("#adv-effect").is_visible()
+    assert page.locator("#btn-advanced").inner_text() == "Advanced settings"
     page.select_option("#ov-brim", "no_brim")
     assert not page.locator("#adv-entry").is_visible()
     assert page.locator("#adv-effect strong").inner_text() == "1 setting changed from Structural"
     assert page.locator("#adv-effect li").all_inner_texts() == ["Others › Brim: Off (profile Auto)"]
+    assert page.locator("#adv-effect-btn").inner_text() == "Advanced settings"
+    line = page.locator("#chg-line-brim_type")
+    assert (line.get_attribute("data-tip") or line.get_attribute("title")) == "Open advanced settings at Brim type"
     # its section and setting group closed first, so that the line must open them
     open_advanced(w)
     page.click("#adv-grp-Others-Brim")
@@ -139,9 +169,9 @@ def test_the_changes_box_takes_the_buttons_place_and_its_line_opens_advanced_mod
     assert page.evaluate("() => document.activeElement.id") == "chg-line-brim_type"
 
 
-# ---- advanced mode
+# ---- advanced settings
 
-def test_advanced_mode_draws_a_control_for_each_kind_and_number_form_of_the_example_table(settings_page):
+def test_advanced_settings_draw_a_control_for_each_kind_and_number_form_of_the_example_table(settings_page):
     w = settings_page()
     open_advanced(w)
     page = w.page
@@ -166,17 +196,106 @@ def test_advanced_mode_draws_a_control_for_each_kind_and_number_form_of_the_exam
     assert w.problems == []
 
 
-def test_advanced_mode_draws_every_setting_of_the_real_table(settings_page):
+# The four text settings the owner left out of advanced settings (phase 2 review, item 27): the
+# slice service's table no longer holds them, so the wizard shows nothing for them.
+NOT_OFFERED = {"sparse_infill_rotate_template", "solid_infill_rotate_template", "extra_solid_infills", "notes"}
+
+
+def real_table():
+    """The slice service's real table, as it is once the four text settings are not offered."""
     table = json.loads(REAL_TABLE.read_text(encoding="utf-8"))
+    table["settings"] = [s for s in table["settings"] if s["name"] not in NOT_OFFERED]
+    return table
+
+
+def test_advanced_settings_draw_every_setting_of_the_real_table_334_and_none_of_the_four_not_offered(settings_page):
+    table = real_table()
     config = example("configuration-default.json")
     w = settings_page(320, config=config, table=table)
     open_advanced(w)
-    assert w.page.locator("#adv-body .adv-row").count() == len(table["settings"]) == 338
+    assert w.page.locator("#adv-body .adv-row").count() == len(table["settings"]) == 334
+    assert w.page.locator(", ".join(f"#adv-row-{n}" for n in sorted(NOT_OFFERED))).count() == 0
     assert w.page.locator("#adv-body .adv-sec-btn .nm").all_inner_texts() == list(dict.fromkeys(s["section"] for s in table["settings"]))
     width(w, 680)
     assert w.page.locator("#adv-body .adv-rail button").count() == 6
     assert no_sideways_scroll(w.page) == []
     assert w.problems == []
+
+
+def right_edges(w):
+    """The right edge of every value box and menu of advanced settings, and of each unit's text."""
+    return w.page.evaluate("""() => [...document.querySelectorAll('#adv-body .adv-row')].map((r) => {
+        const c = r.querySelector('.ctl input, .ctl select').getBoundingClientRect();
+        const u = r.querySelector('.unit');
+        return [r.id.slice(8), Math.round(c.right * 2) / 2, u.scrollWidth <= u.clientWidth + 0.5, u.textContent];
+    })""")
+
+
+@pytest.mark.parametrize("px", [320, 680])
+def test_every_control_of_advanced_settings_keeps_one_right_edge_whatever_its_unit(settings_page, px):
+    w = settings_page(px, config=example("configuration-default.json"), table=real_table())
+    open_advanced(w)
+    if px >= 480:
+        w.page.click("#adv-tab-Speed")         # "mm/s or %" and "mm/s² or %" are there
+    edges = right_edges(w)
+    units = {u for _, _, _, u in edges}
+    assert {"", "mm", "%"} <= units and ({"mm or %", "mm/s or %"} & units)
+    assert len({edge for _, edge, _, _ in edges}) == 1, sorted({(e, u) for _, e, _, u in edges})
+    assert all(fits for _, _, fits, _ in edges)
+    assert no_sideways_scroll(w.page) == []
+
+
+def look_of(w, selector):
+    return w.page.locator(selector).first.evaluate("""e => { const s = getComputedStyle(e);
+        return {bg: s.backgroundColor, weight: s.fontWeight, caps: s.fontVariantCaps, colour: s.color, size: s.fontSize,
+                rule: s.borderBottomWidth + ' ' + s.borderBottomStyle, top: parseFloat(s.paddingTop) + parseFloat(s.marginTop),
+                bottom: parseFloat(s.paddingBottom) + parseFloat(s.marginBottom)}; }""")
+
+
+def test_the_three_levels_of_advanced_settings_read_apart(settings_page):
+    w = settings_page(320)
+    open_advanced(w)
+    band = look_of(w, "#adv-body .adv-sec-head")
+    section = look_of(w, "#adv-body .adv-sec-btn")
+    group = look_of(w, "#adv-body .adv-sub")
+    chevrons = w.page.evaluate("""() => ['.adv-sec-btn .chev svg', '.adv-sub .chev svg'].map((s) => {
+        const e = document.querySelector('#adv-body ' + s); const r = e.getBoundingClientRect();
+        return [r.width, getComputedStyle(e.parentElement).opacity]; })""")
+    # the section's heading: a tinted band across its card
+    assert band["bg"] == "rgb(238, 241, 244)"
+    head = w.page.locator("#adv-body .adv-sec-head").first.bounding_box()
+    card = w.page.locator("#adv-body .adv-sec").first.bounding_box()
+    assert abs(head["width"] - (card["width"] - 2)) <= 0.5
+    # a setting group's heading: small capitals, muted, semi-bold, no rule under it, more space above
+    assert group["caps"] == "all-small-caps" and group["colour"] == "rgb(90, 101, 112)" and group["weight"] == "600"
+    assert section["caps"] == "normal" and section["weight"] == "700"
+    assert group["rule"].startswith("0px")
+    assert group["top"] > group["bottom"]
+    # the chevrons and the rows are as they were: one size, neither lighter
+    assert chevrons[0] == chevrons[1] == [16, "1"]
+    assert w.problems == []
+
+
+def test_the_sections_heading_stays_in_sight_while_its_rows_scroll(settings_page):
+    w = settings_page(320, config=example("configuration-default.json"), table=real_table())
+    open_advanced(w)
+    page = w.page
+    lst = page.locator("#adv-body .adv-list")
+    # scrolled deep into Strength, its heading is pinned at the top of the list
+    page.locator("#adv-row-wall_loops").scroll_into_view_if_needed()
+    page.evaluate("() => { const l = document.querySelector('#adv-body .adv-list'); const r = document.querySelector('#adv-row-sparse_infill_density'); l.scrollTop += r.getBoundingClientRect().top - l.getBoundingClientRect().top - 120; }")
+    top = lst.bounding_box()["y"]
+    head = page.locator("#adv-sec-Strength").bounding_box()
+    assert top - 0.5 <= head["y"] <= top + 12
+    assert page.evaluate("() => { const h = document.getElementById('adv-sec-Strength').getBoundingClientRect(); const e = document.elementFromPoint(h.left + 40, h.top + h.height / 2); return e.closest('.adv-sec-head') !== null; }")
+    # from 480 px the rail names the section, and the chosen section's name stays in sight
+    width(w, 680)
+    page.click("#adv-tab-Strength")
+    page.evaluate("() => { const l = document.querySelector('#adv-body .adv-list'); l.scrollTop = l.scrollHeight; }")
+    top = lst.bounding_box()["y"]
+    name = page.locator(".adv-col-top").bounding_box()
+    assert top - 0.5 <= name["y"] <= top + 12
+    assert page.evaluate("() => { const h = document.querySelector('.adv-col-name').getBoundingClientRect(); return document.elementFromPoint(h.left + 4, h.top + h.height / 2).closest('.adv-col-top') !== null; }")
 
 
 def test_opening_puts_focus_on_the_first_sections_heading_and_covers_the_panel(settings_page):
@@ -185,6 +304,8 @@ def test_opening_puts_focus_on_the_first_sections_heading_and_covers_the_panel(s
     page = w.page
     assert page.evaluate("() => document.activeElement.id") == "adv-sec-Quality"
     assert page.evaluate("() => ['#wiz-header', '#wiz-body', '#wiz-nav'].every((s) => document.querySelector(s).inert)")
+    assert page.locator(".adv-title strong").inner_text() == "Advanced settings"
+    assert "advanced mode" not in page.locator("#wizard").inner_text().lower()
     assert page.locator("#adv-sub").inner_text() == "Structural, no changes"
     assert page.locator("#adv-reset-all").is_disabled()
     page.click("#adv-done")
@@ -192,7 +313,7 @@ def test_opening_puts_focus_on_the_first_sections_heading_and_covers_the_panel(s
     assert page.evaluate("() => ['#wiz-header', '#wiz-body', '#wiz-nav'].every((s) => !document.querySelector(s).inert)")
 
 
-def test_a_report_sent_while_advanced_mode_is_open_names_the_step_advanced(settings_page, front_server):
+def test_a_report_sent_while_advanced_settings_are_open_names_the_step_advanced(settings_page, front_server):
     w = settings_page()
     open_advanced(w)
     w.run("await wizard.reports.failure('page_failed', {detail: 'a test'});")
@@ -202,7 +323,7 @@ def test_a_report_sent_while_advanced_mode_is_open_names_the_step_advanced(setti
     assert steps == ["advanced", "settings"]
 
 
-def test_escape_does_not_close_advanced_mode(settings_page):
+def test_escape_does_not_close_advanced_settings(settings_page):
     w = settings_page()
     open_advanced(w)
     w.page.keyboard.press("Escape")
@@ -325,7 +446,7 @@ def test_from_480_px_a_rail_of_sections_with_their_changed_counts(settings_page)
     assert page.locator("#adv-body .adv-grp.open").count() == 2
 
 
-def test_the_changes_survive_a_refresh_and_advanced_mode_reopens(settings_page):
+def test_the_changes_survive_a_refresh_and_advanced_settings_reopen(settings_page):
     w = settings_page()
     page = w.page
     page.select_option("#ov-walls", "6")
@@ -342,7 +463,7 @@ def test_the_changes_survive_a_refresh_and_advanced_mode_reopens(settings_page):
 
 
 @pytest.mark.parametrize("width", [320, 479, 480, 519, 520, 679, 680])
-def test_the_step_and_advanced_mode_have_no_sideways_scroll(settings_page, width):
+def test_the_step_and_advanced_settings_have_no_sideways_scroll(settings_page, width):
     w = settings_page(width)
     w.page.select_option("#ov-walls", "6")
     w.page.select_option("#ov-brim", "no_brim")
