@@ -156,7 +156,8 @@ slice container's 8 GB) or the time limit (240 seconds until measured on Railway
 reports each in an error report whose sentences it writes itself and the wizard shows as
 they are: each component writes the sentences of its own failures. It also ends a slice
 whose sliced file would pass 50 MB, the most a sliced file may be. How many Orcas run at
-once and how many slice jobs may wait are settings, starting at one and two; memory
+once and how many slice jobs may wait are settings, starting at one and four, so that the
+fifth slice job to arrive behind a running one is told the slicer is busy; memory
 decides the first, since the slice container never runs more Orcas than fit with each
 at the memory ceiling. Every user shares these places: nothing limits the slice jobs of
 one user, so one user can hold every place, which is accepted, and capacity is added if

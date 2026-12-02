@@ -144,7 +144,7 @@ phase 2 form, `Content-Type: application/json`, at most 1,048,576 bytes, with no
 | `400` | Not JSON, a multipart body, or a field missing, unknown or of a bad form | `slice.bad_plate_configuration` |
 | `422` | Parts the part store does not hold under this user key | `slice.part_missing`, with `where.missing_parts` ([Parts missing from the part store](plate-configuration.md#parts-missing-from-the-part-store)) |
 | `422` | Another check refuses it | `slice.too_many_instances`, `slice.too_many_parts`, `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides`, `slice.profile_unreadable`, `slice.part_missing` (an instance naming no key of `parts`), `slice.part_too_large` (against the plate's own printer), `slice.placement_off_plate`, `slice.placement_too_tall`, `slice.placement_too_close` |
-| `503` | One slice running and two waiting: no more may wait | `slice.busy`, `retryable` true |
+| `503` | One slice running and four waiting: no more may wait (as built, two; four is to be built, the owner's feedback on the phase 2 review, item 18) | `slice.busy`, `retryable` true |
 | `503` | The slice service has been asked to stop | `slice.stopping`, `retryable` true |
 | `400` | No user key | `slice.no_user_key` |
 | `500` | The slice job's folder cannot be made, or a bug | `slice.scratch_unwritable`, `slice.unexpected` |
