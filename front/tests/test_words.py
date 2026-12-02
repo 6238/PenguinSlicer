@@ -1,0 +1,120 @@
+"""Every sentence the front server itself writes for a user, held to the error report's rule
+(contracts/error-report.md, "Two kinds of failure", "The service's words" and "What a user
+never reads"; README-details.md, "Error reports").
+
+The walk is exhaustive by construction: the front server's own reports are made only by
+`errors.error_report` from the table `FRONT_REPORTS`; the only `message` given in place of a
+code's own is the configuration's broken rule, every sentence of which is walked below from
+the configuration's tests' cases; and the two reports the front server writes in the slice
+service's name (a part and a plate configuration over their limits) are walked by
+themselves. A test below fails if a module starts giving its own `message`."""
+
+import importlib.util
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from penguin_front import configuration, parts, slices
+from penguin_front.errors import (FRONT_REPORTS, SERVICE, SERVICE_MESSAGE, SERVICE_REMEDY,
+                                  USER, error_report)
+from test_configuration import INVALID
+
+ROOT = Path(__file__).resolve().parents[2]
+CONTRACT = ROOT / "contracts" / "error-report.md"
+SOURCE = ROOT / "front" / "src" / "penguin_front"
+
+
+def _check_user_words():
+    """The contract's own check (contracts/scripts/check_user_words.py), for its list of the
+    words a user never reads and its reading of the table of kinds."""
+    spec = importlib.util.spec_from_file_location(
+        "check_user_words", ROOT / "contracts" / "scripts" / "check_user_words.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+WORDS = _check_user_words()
+KINDS = WORDS.kinds(CONTRACT.read_text())
+#: "team" is never a user's word but in the one phrase the service's words use.
+NOT_THE_USERS = re.compile(r"student|mentor|\bteam\b|Onshape", re.IGNORECASE)
+
+
+def assert_readable(code, message, remedy):
+    for field, text in (("message", message), ("remedy", remedy)):
+        hit = WORDS.NEVER_READ_RE.search(text)
+        assert hit is None, f"{code}: the {field} holds {hit and hit.group(0)!r}: {text!r}"
+        assert not NOT_THE_USERS.search(text.replace("the PenguinSlicer team", "")), \
+            f"{code}: the {field} names a word of the inside or of a user: {text!r}"
+        assert text.endswith(".") and text[0].isupper(), f"{code}: {text!r} is no sentence"
+
+
+def test_the_service_words_are_the_contracts_character_for_character():
+    assert WORDS.service_words(CONTRACT.read_text()) == {"message": SERVICE_MESSAGE,
+                                                         "remedy": SERVICE_REMEDY}
+
+
+@pytest.mark.parametrize("code", sorted(FRONT_REPORTS))
+def test_each_code_is_of_the_kind_the_contract_gives_it(code):
+    assert code in KINDS, f"{code} has no kind in contracts/error-report.md"
+    assert FRONT_REPORTS[code]["kind"] == (SERVICE if KINDS[code] == "service" else USER)
+
+
+@pytest.mark.parametrize("code", sorted(FRONT_REPORTS))
+def test_every_report_of_the_front_server_holds_to_the_rule_of_its_kind(code):
+    report = error_report(code, "the evidence, by the test")
+    if FRONT_REPORTS[code]["kind"] == SERVICE:
+        assert (report["message"], report["remedy"]) == (SERVICE_MESSAGE, SERVICE_REMEDY)
+        # What went wrong is told to the log alone: the code's own sentence first.
+        own = FRONT_REPORTS[code]["own"]
+        assert report["detail"] == f"{own}\nthe evidence, by the test"
+        assert "message" not in FRONT_REPORTS[code] and "remedy" not in FRONT_REPORTS[code]
+    else:
+        assert_readable(code, report["message"], report["remedy"])
+        assert report["detail"] == "the evidence, by the test"
+
+
+def test_a_failure_of_the_service_without_evidence_has_its_own_sentence_as_its_detail():
+    assert error_report("front.unexpected", "")["detail"] == FRONT_REPORTS[
+        "front.unexpected"]["own"]
+
+
+def test_a_failure_of_the_service_takes_no_message_of_its_own():
+    with pytest.raises(ValueError, match="service's words"):
+        error_report("front.bad_request", "d", message="A sentence of its own.")
+
+
+@pytest.mark.parametrize("rule, where, document", INVALID,
+                         ids=[f"rule{c[0]}-{c[1] or 'document'}" for c in INVALID])
+def test_every_sentence_of_a_broken_rule_of_the_configuration_is_readable(rule, where,
+                                                                         document):
+    raw = document if isinstance(document, bytes) else json.dumps(document).encode()
+    _, broken = configuration.parse(raw)
+    report = error_report("front.configuration_invalid", "d",
+                          message=configuration._broken_message(broken))
+    assert_readable("front.configuration_invalid", report["message"], report["remedy"])
+
+
+def test_the_configuration_over_its_size_names_its_limit_in_kilobytes_of_1024_bytes():
+    report = configuration.over_size(300_000)
+    assert report["message"] == "The configuration was not saved, because it is larger " \
+                                "than 256 kB."
+    assert_readable(report["code"], report["message"], report["remedy"])
+
+
+def test_the_reports_the_front_server_writes_in_the_slice_services_name_hold_to_the_rule():
+    part = parts.over_size(parts.MAX_PART_BYTES + 1)
+    assert KINDS[part["code"]] == "user"
+    assert_readable(part["code"], part["message"], part["remedy"])
+    plate = slices.over_size("evidence")
+    assert KINDS[plate["code"]] == "service"
+    assert (plate["message"], plate["remedy"]) == (SERVICE_MESSAGE, SERVICE_REMEDY)
+
+
+def test_only_the_configuration_gives_a_message_in_place_of_a_codes_own():
+    # Were another module to give its own `message`, the walk above would miss it.
+    givers = sorted(path.name for path in SOURCE.glob("*.py")
+                    if re.search(r"\bmessage=(?!None|message\b)", path.read_text()))
+    assert givers == ["configuration.py"]

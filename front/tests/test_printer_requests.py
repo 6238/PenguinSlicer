@@ -196,8 +196,12 @@ def test_store_unavailable_is_the_examples_answer_its_detail_naming_the_call(cli
     got = ask(client, call).get_json()
     expected = example("printer-state-bucket-unreachable.json")
     assert but_detail(got) == but_detail(expected)
-    assert got["detail"] == f"the relay's {call}: StoreUnavailable: the store, by the test"
-    assert re.fullmatch(r"the relay's printer: StoreUnavailable: .+", expected["detail"])
+    # A failure of the service: its own sentence first, then the evidence, as in the example.
+    own = "The server could not reach the store where it keeps configurations and sliced files."
+    assert got["detail"] == \
+        f"{own}\nthe relay's {call}: StoreUnavailable: the store, by the test"
+    assert re.fullmatch(re.escape(own) + r"\nthe relay's printer: StoreUnavailable: .+",
+                        expected["detail"])
 
 
 def test_a_pairing_without_a_code_is_the_examples_bad_request(client, relay):
