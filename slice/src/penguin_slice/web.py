@@ -307,7 +307,7 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
             body, status = report_for_code("slice.bad_request", NO_LENGTH_MESSAGE, "upload without Content-Length"), 400
         elif length > limits.MAX_PART_BYTES:
             body, status = report_for_code("slice.part_too_detailed",
-                                           limits.TOO_DETAILED_BYTES_MESSAGE.format(name="This part"),
+                                           limits.TOO_DETAILED_BYTES_MESSAGE,
                                            f"upload Content-Length {length:,} bytes, cap {limits.MAX_PART_BYTES:,}"), 413
         else:
             try:

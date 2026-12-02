@@ -330,9 +330,9 @@ EXPECTED = {
         lambda s: stl(s, ASCII_BOX), "The file for this part is a text STL; the slicer needs a binary STL.",
         "checking", False, None, "Export the part again as a binary STL and add it again.", "bytes of ASCII STL"),
     "slice.part_too_detailed": Expected(
-        oversize, "This part is too detailed to print here (over 7,500,084 bytes, the size of 150,000 triangles).",
+        oversize, "This part is too detailed to print here: it is larger than 7.5 MB.",
         "checking", False, None, "Export the part with a coarser tessellation, or simplify it, and add it again.",
-        "upload Content-Length 7,500,085 bytes, cap 7,500,084"),
+        "upload Content-Length 7,864,321 bytes, cap 7,864,320"),
     "slice.part_too_small": Expected(
         lambda s: stl(s, box_stl(0.05, 0.05, 0.05)), "This part is too small to print (0.05 x 0.05 x 0.05 mm).",
         "checking", False, None, "Check the part's units and size, and add it again.",
@@ -448,7 +448,7 @@ EXPECTED = {
         "Slice again in a few minutes; if it fails again, the server needs fixing.",
         "File exists"),
     "slice.output_too_large": Expected(
-        output_too_large, "The sliced file of this plate is larger than the 52.4 MB a sliced file may be.", "saving",
+        output_too_large, "The sliced file of this plate is larger than the 50 MB a sliced file may be.", "saving",
         False, None, "Remove some instances, or move some of them to a new plate, and slice again.",
         "bytes, over the limit of 1 bytes"),
     "slice.unknown_job": Expected(

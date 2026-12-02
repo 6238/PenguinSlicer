@@ -362,7 +362,7 @@ class TestRead:
         monkeypatch.setattr(service, "check_placement", lambda *a: [])
         instances = [{"ref": "box", "orientation": "+z", "angle": 0, "x": 100.0, "y": 100.0}] * limits.MAX_INSTANCES
         configuration = base.read(plate_configuration(instances=instances))
-        assert configuration.triangles() == limits.MAX_INSTANCES * limits.MAX_PART_TRIANGLES == 22_500_000
+        assert configuration.triangles() == limits.MAX_INSTANCES * limits.MAX_PART_TRIANGLES == 23_592_600
         assert not hasattr(limits, "MAX_PLATE_TRIANGLES") and "slice.plate_too_detailed" not in CODES
 
     def test_instances_piled_on_one_spot_give_a_bounded_detail(self, base):
@@ -704,7 +704,7 @@ class TestSlice:
         report = error_report(caught.value)
         assert (report["code"], report["where"], report["retryable"]) == ("slice.output_too_large",
                                                                           {"stage": "saving"}, False)
-        assert report["message"] == "The sliced file of this plate is larger than the 52.4 MB a sliced file may be."
+        assert report["message"] == "The sliced file of this plate is larger than the 50 MB a sliced file may be."
         assert report["remedy"] == "Remove some instances, or move some of them to a new plate, and slice again."
         assert "action" not in report
         assert f"{size:,} bytes, over the limit of {size - 1:,} bytes" in report["detail"]
@@ -714,11 +714,11 @@ class TestSlice:
         assert limits.MAX_SLICED_FILE_BYTES == 52_428_800 == 50 * 1024 * 1024
 
     def test_the_sentence_gives_the_limit_in_the_megabytes_a_user_reads(self):
-        # The wizard shows every file size in megabytes of a million bytes, to one decimal
-        # (Download's notification reads "52.4 MB" for a file at the limit), so the sentence
-        # counts the limit the same way, not as the contracts' 50 MB of 1,048,576 bytes.
-        figure = f"{limits.MAX_SLICED_FILE_BYTES / 1_000_000:.1f} MB"
-        assert figure == "52.4 MB"
+        # Every size a user reads counts a megabyte as 1,048,576 bytes (contracts/README.md,
+        # "Sizes a user reads"; the owner's feedback on the phase 2 review, item 20), so the
+        # limit of 50 x 1,024 x 1,024 bytes reads "50 MB", as the wizard shows a file at it.
+        figure = limits.size_words(limits.MAX_SLICED_FILE_BYTES)
+        assert figure == "50 MB"
         assert f"larger than the {figure} a sliced file may be" in limits.OUTPUT_TOO_LARGE_MESSAGE
 
     def test_a_sliced_file_too_large_from_one_instance_asks_for_a_smaller_part(self, base, tmp_path, monkeypatch):

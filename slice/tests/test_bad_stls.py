@@ -132,7 +132,7 @@ def test_a_dense_part_at_the_triangle_limit_is_read(tmp_path, dense):
 def test_a_dense_part_just_over_the_limit_is_refused(tmp_path, dense):
     report = check(tmp_path, dense[limits.MAX_PART_TRIANGLES + 1])
     assert report["code"] == "slice.part_too_detailed"
-    assert report["message"] == "This part is too detailed to print here (over 150,000 triangles)."
+    assert report["message"] == "This part is too detailed to print here (over 157,284 triangles)."
 
 
 def read_or_refuse(data):

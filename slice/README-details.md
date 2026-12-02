@@ -633,7 +633,7 @@ printer when a plate configuration names the part. Answers, in the order they ar
 | 400 | No user key | `slice.no_user_key` |
 | 400 | No units label, or one that is neither `mm` nor `in` | `slice.bad_units` |
 | 400 | No `Content-Length` | `slice.bad_request` |
-| 413 | A `Content-Length` over `MAX_PART_BYTES` (7,500,084 bytes), refused before the body is read, exactly [examples/error-report-part-over-size.json](../contracts/examples/error-report-part-over-size.json); or over `MAX_PART_TRIANGLES` (150,000) | `slice.part_too_detailed` |
+| 413 | A `Content-Length` over `MAX_PART_BYTES` (7,864,320 bytes, 7.5 MB), refused before the body is read, exactly [examples/error-report-part-over-size.json](../contracts/examples/error-report-part-over-size.json) ("This part is too detailed to print here: it is larger than 7.5 MB."); or over `MAX_PART_TRIANGLES` (157,284) | `slice.part_too_detailed` |
 | 422 | A check refuses the part | `slice.part_unreadable`, `slice.part_not_binary`, `slice.part_too_small`, `slice.part_no_volume`, `slice.part_too_large` |
 | 500 | The part store cannot be written (a full disk, for one) | `slice.scratch_unwritable` |
 | 201 | The part passes and is kept in the part store | The part's record |
@@ -1381,10 +1381,27 @@ decides.
 
 The limits that refuse a plate configuration before slicing are the instances
 (`MAX_INSTANCES`, 150), the different parts they use (`MAX_PARTS`, 25), the triangles and
-bytes of one part (`MAX_PART_TRIANGLES`, 150,000; `MAX_PART_BYTES`, 7,500,084 bytes,
-7.5 MB), and each part's size against the plate and the printer. Memory refuses
+bytes of one part (`MAX_PART_BYTES`, 7,864,320 bytes, 7.5 MB of 1,048,576 bytes;
+`MAX_PART_TRIANGLES`, 157,284, the most a binary STL holds within it: 84 + 50 x 157,284 =
+7,864,284 bytes), and each part's size against the plate and the printer. Memory refuses
 nothing before slicing, and neither do the triangles of the whole plate: the memory
-watchdog, not the instance count, is what protects the machine.
+watchdog, not the instance count, is what protects the machine. The two part limits were
+set by the owner on Wed 2026-12-02 (the feedback on the phase 2 review, item 20), up from
+150,000 triangles and 7,500,084 bytes; the measurements below made at 150,000 triangles were
+not run again, by the owner's ruling, and keep naming that figure. Tests:
+`tests/test_limits.py`
+`test_the_part_limits_are_7_5_mb_and_the_most_triangles_a_binary_stl_holds_within_it`;
+`tests/test_bad_stls.py` reads a dense part of exactly `MAX_PART_TRIANGLES` and refuses one
+of one more; `tests/test_web.py` reads an upload of exactly `MAX_PART_BYTES` and refuses one
+of one byte more before reading it.
+
+**Sizes a user reads.** Every size of a file in a sentence a user reads is written by
+`limits.size_words`, [the contracts' rule](../contracts/README.md#sizes-a-user-reads): bytes
+under 1,024, then kB of 1,024 bytes and MB of 1,048,576 bytes in tenths rounded up, the
+decimal only when it is not 0. The slice service states two sizes, both limits: "7.5 MB"
+(`limits.TOO_DETAILED_BYTES_MESSAGE`) and "50 MB" (`limits.OUTPUT_TOO_LARGE_MESSAGE`); a
+detail, for the log only, keeps its figures in bytes. Tests: `tests/test_limits.py`
+`TestSizeWords`, at every boundary the contract names.
 
 **A sliced file is at most 50 MB.** Built in phase 2
 ([Reading what Orca says](README.md#reading-what-orca-says), [The limits](README.md#the-limits)).
@@ -1392,9 +1409,9 @@ After the two guards of a good slice (every instance in the sliced file's list o
 every entry passing its checksum), `plate_configuration._check_size` fails a sliced file
 larger than `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes) with
 `slice.output_too_large` (stage `saving`, retryable false, no action): the slice service's
-own sentence ("The sliced file of this plate is larger than the 52.4 MB a sliced file may
-be.", the limit counted in megabytes of a million bytes, as the wizard shows every file
-size, so that it agrees with the size Download reads for a file at the limit), the remedy
+own sentence ("The sliced file of this plate is larger than the 50 MB a sliced file may
+be.", the limit written by `limits.size_words`, as the wizard writes every file size, so
+that it agrees with the size Download reads for a file at the limit), the remedy
 "Remove some instances, or move some of them to a new plate, and slice again." (on a plate
 of one instance, "Split the part in CAD into smaller pieces, or simplify it, and slice
 again.", since removing instances cannot help), and the file's size
@@ -2145,7 +2162,7 @@ sentence, remedy, action, retryable flag and evidence its report must carry.
 | `slice.no_gcode` | slicing | The sliced file has no `Metadata/plate_1.gcode`. |
 | `slice.left_off_plate` | slicing | Orca left an instance out of the sliced file. |
 | `slice.output_unwritable` | saving | The slice job's folder for its sliced file (`out/` in its folder under the work folder) cannot be made or written, or a folder there already has the sliced file's name. |
-| `slice.output_too_large` | saving | The sliced file is over `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes), the third guard after a good slice: a `failed` report, retryable false, no action, the slice service's own sentence ("The sliced file of this plate is larger than the 52.4 MB a sliced file may be."), the remedy fewer instances or a new plate (on a plate of one instance, to split or simplify the part); the detail holds the file's size and the limit. |
+| `slice.output_too_large` | saving | The sliced file is over `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes), the third guard after a good slice: a `failed` report, retryable false, no action, the slice service's own sentence ("The sliced file of this plate is larger than the 50 MB a sliced file may be."), the remedy fewer instances or a new plate (on a plate of one instance, to split or simplify the part); the detail holds the file's size and the limit. |
 | `slice.unknown_job` | fetching | The HTTP interface does not know the slice job (never, or expired, or accepted by another slice service process), or it is another user key's (answered exactly alike, and logged as a refusal). |
 | `slice.not_ready` | fetching | The sliced file or summary of a slice job that has not finished, or `DELETE /slices/<job>/file` on one (HTTP 409). |
 | `slice.file_gone` | fetching | The sliced file of a done slice job is no longer on the disk, or was deleted by `DELETE /slices/<job>/file` once the front server stored it (HTTP 410), for the file and the summary alike. |

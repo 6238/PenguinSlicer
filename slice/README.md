@@ -130,7 +130,7 @@ warning travels with the part and into the summary of any sliced file made from 
 |---|---|---|
 | The file is empty, too short, cut off, padded, has no triangles, has a coordinate that is not a number, or is not an STL at all (an image, a PDF, a zip or 3MF, an HTML or JSON error page saved under the wrong name) | Refused: the file could not be read as a part | The user, from a slice that fails minutes later with a reason nobody can read, and Orca, from input that is not what it claims to be |
 | A text STL | Refused: a binary STL is needed | The strict reader: one format, whose length can be checked exactly against the count of triangles in its header |
-| More than 150,000 triangles, or more than 7,500,084 bytes (7.5 MB, a binary STL of exactly that many triangles) | Refused: too detailed | The time the slice service spends reading and checking one part, and the size of one upload |
+| More than 157,284 triangles, or more than 7.5 MB (7,864,320 bytes, a megabyte being 1,024 × 1,024 bytes); a binary STL of exactly 157,284 triangles is the largest part accepted, 36 bytes under 7.5 MB, so the two limits meet | Refused: too detailed | The time the slice service spends reading and checking one part, and the size of one upload |
 | 0.1 mm or less in every direction, or in one direction (flat) | Refused: too small, or flat | The user, from a part no nozzle can print |
 | Every triangle is a line or a point, or no triangle shares an edge with another, or the surface is closed but encloses no volume | Refused: nothing to print | The same |
 | Fits the printer in no orientation at any angle | Refused: too large | The user, before any layout work |
@@ -880,11 +880,9 @@ of the archive must pass its checksum.
 
 A third guard follows them: **a sliced file is at most 50 MB.** A slice whose file is
 larger ends as a failed slice, with a sentence of the slice service's own, and the file is
-removed. The limit is 50 MB as the contracts count a megabyte, 1,048,576 bytes; the
-sentence gives it as 52.4 MB, in the megabytes of a million bytes in which the panel shows
-every file size, so that a user who has downloaded a file at the limit and read "52.4 MB"
-is told the same figure.
-The largest sliced file measured is 14.1 MB. The limit bounds what every preview,
+removed. Every size a user reads, in the slice service's sentences as on the panel, counts
+a megabyte as 1,024 × 1,024 bytes, so the limit is 52,428,800 bytes and its sentence says
+"50 MB", the figure the panel shows for a file at the limit. The largest sliced file measured is 14.1 MB. The limit bounds what every preview,
 download and print moves, and keeps each fetch of a sliced file well inside the 100 MB
 that Cloudflare allows one request. The front server refuses to store a larger file all
 the same, as a second defence
@@ -983,7 +981,7 @@ to read all eight real parts and up to 5.8 seconds to accept the largest plate.
 | Slice jobs waiting | 4 | Places behind the running slice, shared by all users with no limit for one user; the fifth to arrive while four wait is told "busy". The owner's figure (Wed 2026-12-02), so that users the slice service could serve are not turned away; a starting figure, to be changed from what is seen in use | Tests fill the queue: four wait and the fifth is told "busy" |
 | Instances on a plate | 150 | The work of the placement check and of writing the plate, not memory. 100 spacers is the plate a user needs; 150 used a third of the 2,000 MB ceiling. No real plate came near it | Tests at 150 and 151 |
 | Different parts on a plate | 25 | The upload and the disk: 25 parts of 7.5 MB each is 187.5 MB. Not a measured limit | Tests |
-| One part | 150,000 triangles; 7,500,084 bytes | The time to read and check one part, and one upload. Reading all eight real parts (7 MB together) took 0.17 to 0.19 seconds | Tests at the limit and one over |
+| One part | 157,284 triangles; 7.5 MB (7,864,320 bytes) | The time to read and check one part, and one upload. The owner raised the limit from 150,000 triangles on Wed 2026-12-02 so that the two limits meet, and ruled that the rise of 4.9 percent is too small to measure again: the times measured at 150,000 triangles stand. Reading all eight real parts (7 MB together) took 0.17 to 0.19 seconds | Tests at each limit and one past it |
 | A plate configuration without its files | 1 MB, from phase 2; chosen without a measurement | The description alone, and with it all the settings of one plate together. No plate of 150 instances has been measured against it | Tests at the limit and one over |
 | The text of one text setting | The length of the longest text value in the profile catalog, from phase 2 | What one setting can add to the profile written for Orca and to a line of the log. The figure is read from the catalog when the check is built | Tests at the limit and one over |
 | A sliced file | 50 MB | What each preview, download and print moves, and each fetch against the 100 MB Cloudflare allows one request. The largest measured is 14.1 MB | A test with a stand-in Orca that writes a larger file |
@@ -997,8 +995,10 @@ to read all eight real parts and up to 5.8 seconds to accept the largest plate.
 
 ### What the slice service itself costs
 
-The largest plate the checks accept is 150 instances of parts at 150,000 triangles each,
-22.5 million triangles in all. Measured with a stand-in for Orca, so that only the slice
+The largest plate the checks accept is 150 instances of parts at 157,284 triangles each,
+23.6 million triangles in all. It was measured at the earlier limit, 150 instances of
+150,000 triangles each, 22.5 million in all, and the owner ruled on Wed 2026-12-02 that the
+rise is too small to measure again. Measured with a stand-in for Orca, so that only the slice
 service's own work was counted: accepting and checking it took 1.8 to 5.8 seconds,
 building the plate for Orca took 24 to 28 seconds, the slice job's folder held 269 to
 448 MB, and the slice service's own memory peaked at 261 MB at most for one such plate at

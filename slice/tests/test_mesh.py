@@ -191,9 +191,9 @@ def test_triangle_cap():
     data = b" " * 80 + struct.pack("<I", count) + bytes(50 * count)
     with pytest.raises(MeshError) as caught:
         read_binary_stl(data, "Gear", source="gear.stl")
-    assert caught.value.message == "Gear is too detailed to print here (over 150,000 triangles)."
+    assert caught.value.message == "Gear is too detailed to print here (over 157,284 triangles)."
     assert (caught.value.error_code, caught.value.details) == ("slice.part_too_detailed",
-                                                               "gear.stl: 150,001 triangles, cap 150,000")
+                                                               "gear.stl: 157,285 triangles, cap 157,284")
 
 
 def test_tiny_part_refused_at_the_limit_and_accepted_above_it():
