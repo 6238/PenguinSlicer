@@ -146,7 +146,8 @@ before any plate names a printer, so on arrival the test uses the largest printe
 profile catalog (the slice service's own list of Orca's profiles, described below; 340 by
 320 by 340 mm today), and it runs again against the plate's own printer when a plate names
 the part. A part too large for every printer is thus refused on the Parts step, and one too
-large only for the plate's own printer when the plate is submitted.
+large only for the plate's own printer when the plate is submitted. The owner ruled on Wed
+2026-12-02 that this test on arrival stays as built.
 
 Why the last three only warn: the pinned Orca slices an open box, an inside-out box, two
 shells, two boxes that pass through each other and a 2 by 1 by 0.5 mm block, and the
@@ -182,7 +183,8 @@ millimetres. The plate configuration carries the units of each part. The slice s
 never guesses units. It refuses a part that arrives without a units label, or
 with one that is neither inches nor millimetres, and it refuses a plate configuration
 that names a part without one. Taking a missing label as millimetres would slice a part
-in inches 25.4 times too small without a word.
+in inches 25.4 times too small without a word. The owner ruled on Wed 2026-12-02 that a
+part without a label is refused, as built.
 
 The reason for one place: if the browser rewrote the file, the bytes the slice service
 checked would not be the bytes the user chose, and the hash of its bytes, by which a part
@@ -198,7 +200,7 @@ same file under inches and under millimetres is two parts.
 The warning for a part with every side under 5 mm stays. With the label in place it points
 at a label that is probably wrong. It is not raised for a part labelled in inches: the
 warning exists to catch a file in inches read as millimetres, and a part labelled in
-inches cannot be that.
+inches cannot be that. The owner ruled on Wed 2026-12-02 that it stays so.
 
 ### Keep each part once: the part store
 
@@ -977,14 +979,14 @@ to read all eight real parts and up to 5.8 seconds to accept the largest plate.
 | Limit | Figure | What it bounds, and where the figure comes from | How it is checked |
 |---|---|---|---|
 | Memory ceiling, today | 2,000 MB | The most memory one Orca may reach. Chosen from the measurements: the Popcorn Penguins' heaviest target plate is 585 MB under it. Twelve of the largest block with supports on, and about 95 pulleys or more, pass it and are stopped, with a new plate as the remedy | A real slice at a 100 MB ceiling shows the stop; a real slice at a ceiling 5 percent under the plate's own peak shows the spike is caught |
-| Memory ceiling, hosted | 6,000 MB, the figure to start from on the hosted service, chosen without a measurement there | The same, in the slice container. Railway allows the container 8 GB, and stops a container that passes it, which would take the waiting slice jobs too. 6,000 MB leaves 2 GB for the slice service itself, its checks on arriving parts and the operating system. By the measurements: 6,000 MB, plus the 502 MB Orca can rise between two readings, plus 400 MB for the slice service, is 6,902 MB, under the 8 GB with about 1,100 MB to spare (the sum is a calculation, not a measurement) | Phase 3's measurements on the slice container, which confirm the figure or change it ([Unmeasured](#unmeasured)) |
+| Memory ceiling, hosted | 6,000 MB, the figure to start from on the hosted service, chosen without a measurement there and accepted by the owner as that starting figure on Wed 2026-12-02; phase 3 still measures it | The same, in the slice container. Railway allows the container 8 GB, and stops a container that passes it, which would take the waiting slice jobs too. 6,000 MB leaves 2 GB for the slice service itself, its checks on arriving parts and the operating system. By the measurements: 6,000 MB, plus the 502 MB Orca can rise between two readings, plus 400 MB for the slice service, is 6,902 MB, under the 8 GB with about 1,100 MB to spare (the sum is a calculation, not a measurement) | Phase 3's measurements on the slice container, which confirm the figure or change it ([Unmeasured](#unmeasured)) |
 | Time limit | 240 seconds, until measured on the host | The longest one Orca may run. It must be long enough that every plate which would finish does finish, and no longer, because a slice that hangs holds up everyone behind it. 240 seconds is about seven times the slowest real plate measured (34.3 s) and about twenty-five times the largest plate of spacers (9.4 s). A plate near 6,000 MB will take longer than anything measured. After phase 3's measurements it is set at a few times the slowest plate that finishes | A test fires the timer by hand; no test waits |
 | Slices at once | 1 | Orcas running. Decided by memory, as above | A test with two stand-in Orcas, once it is a setting of the slice service |
 | Slice jobs waiting | 4 | Places behind the running slice, shared by all users with no limit for one user; the fifth to arrive while four wait is told "busy". The owner's figure (Wed 2026-12-02), so that users the slice service could serve are not turned away; a starting figure, to be changed from what is seen in use | Tests fill the queue: four wait and the fifth is told "busy" |
 | Instances on a plate | 150 | The work of the placement check and of writing the plate, not memory. 100 spacers is the plate a user needs; 150 used a third of the 2,000 MB ceiling. No real plate came near it | Tests at 150 and 151 |
 | Different parts on a plate | 25 | The upload and the disk: 25 parts of 7.5 MB each is 187.5 MB. Not a measured limit | Tests |
 | One part | 157,284 triangles; 7.5 MB (7,864,320 bytes) | The time to read and check one part, and one upload. The owner raised the limit from 150,000 triangles on Wed 2026-12-02 so that the two limits meet, and ruled that the rise of 4.9 percent is too small to measure again: the times measured at 150,000 triangles stand. Reading all eight real parts (7 MB together) took 0.17 to 0.19 seconds | Tests at each limit and one past it |
-| A plate configuration without its files | 1 MB, from phase 2; chosen without a measurement | The description alone, and with it all the settings of one plate together. No plate of 150 instances has been measured against it | Tests at the limit and one over |
+| A plate configuration without its files | 1 MB, from phase 2; chosen without a measurement, and accepted by the owner on Wed 2026-12-02 | The description alone, and with it all the settings of one plate together. No plate of 150 instances has been measured against it | Tests at the limit and one over |
 | The text of one text setting | The length of the longest text value in the profile catalog, from phase 2 | What one setting can add to the profile written for Orca and to a line of the log. The figure is read from the catalog when the check is built | Tests at the limit and one over |
 | A sliced file | 50 MB | What each preview, download and print moves, and each fetch against the 100 MB Cloudflare allows one request. The largest measured is 14.1 MB | A test with a stand-in Orca that writes a larger file |
 | Margin, spacing, least size | 3 mm; 5 mm and 12 mm; 0.1 mm | See [Check a plate before it is sliced](#check-a-plate-before-it-is-sliced). The spacings are measured, with room to spare | The upstream check slices the tightest pairs exactly the spacing apart |
@@ -1272,7 +1274,7 @@ anything with. It keeps its most recent 10,000 lines in memory, each numbered an
 with the time to the thousandth of a second, and writes every line to its own output as
 well, so a line that falls out of memory before the front server fetches it is still in
 the host's log view; the front server is told how many it missed. The front server fetches
-up to 1,000 of the slice service's new lines at a time and writes them,
+the slice service's new lines every 5 seconds, up to 1,000 at a time, and writes them,
 with every other component's, into one file each minute, adding the user's group, which
 the slice service never knows. Every line carries the component that wrote it, so a
 reader of the one log can pick out the slice service's lines or read them among the
@@ -1280,6 +1282,23 @@ front server's in the order things happened. In phase 2 the files go into a fold
 the one machine, and from phase 3 into the log bucket. Where the log goes and how it is
 read is in [the architecture](../docs/architecture.md#reading-what-happened) and
 [the front server's guide](../front/README.md#the-log).
+
+**No line is lost at a deploy.** *Built today.* A slice service asked to stop, once its
+sliced files are collected and its last line written, goes on answering until the front
+server has fetched every line it wrote, and only then exits; a line written while it waits
+(a refused plate, for one) must be fetched too. It tells the front server it is stopping
+with every answer about its lines, and the front server then asks again at once, so the
+wait is normally a fraction of a second and at most about 5 seconds. The wait is bounded
+at 10 seconds, the front server's 5 seconds between fetches and 5 more for one late or
+failed fetch; past it the slice service writes a line saying how far the front server got
+and exits, and its last lines stay only in the host's own log view, for seven days. A
+front server that is itself restarting at that moment, or one of the previous version
+that fetches once a minute, meets that bound. A second request to stop ends the wait at
+once. So a deploy of the slice container loses no line from the log, and a crash of it
+loses at most the last 5 seconds' lines. The owner chose this on Wed 2026-12-02, together
+with the fetch every 5 seconds; whether a deploy on Railway loses no line in practice is
+tested in phase 3, where the time Railway allows a stopping container is measured
+([the architecture](../docs/architecture.md#the-slice-services-lines-at-a-deploy)).
 
 ## Taking a new Orca version
 
@@ -1576,35 +1595,6 @@ comparison.
 user meets it, or by a user. It is to be settled the first time Orca is upgraded, and
 nothing built before then depends on the answer. The front server's guide carries
 [the same item](../front/README.md#a-configuration-that-names-a-profile-the-catalog-has-lost).
-
-#### The slice service's last lines at a deploy
-
-*What it is.* At a deploy of the slice container, the lines the slice service wrote in the
-last minute before it stopped can be lost from the log: it exits without waiting for the
-front server's next gathering, which comes once a minute. The choice spans the slice
-service and the front server, so it is set out in full, with its options, their costs and a
-recommendation, in
-[the architecture](../docs/architecture.md#the-slice-services-lines-at-a-deploy). The front
-server's guide carries
-[the same item](../front/README.md#the-slice-services-last-lines-at-a-deploy).
-
-#### Proposals nobody has ruled on
-
-Five small rules of this guide are proposals: each is stated in the body as the design, and
-each is what is built until it is ruled on. Each can be changed without changing anything
-else of the design.
-
-- **The fit test on arrival uses the largest printer in the profile catalog,** since a part
-  arrives before any plate names a printer; the plate's own printer is tested again when a
-  plate names the part ([Check a part when it arrives](#check-a-part-when-it-arrives)).
-- **A part that arrives without a units label is refused,** rather than read as
-  millimetres ([Units](#units)).
-- **No warning that every side is under 5 mm for a part labelled in inches,** since the
-  warning exists to catch a file in inches read as millimetres ([Units](#units)).
-- **A plate configuration without its files is at most 1 MB,** chosen without a measurement
-  ([The limits](#the-limits)).
-- **The memory ceiling on the hosted service starts at 6,000 MB,** of the slice container's
-  8 GB, until phase 3's measurements confirm or change it ([The limits](#the-limits)).
 
 ### Known future work
 
