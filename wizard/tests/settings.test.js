@@ -116,13 +116,14 @@ test('the profile\'s value is the configuration profile\'s override when it has 
 
 // ---- the quick changes
 
-test('the quick changes\' menus offer the mockup\'s values, each written as Orca writes it', () => {
+test('the quick changes\' menus offer the owner\'s values, each written as Orca writes it', () => {
   const words = Object.fromEntries(QUICK.map((q) => [q.id, q.entries.map((e) => [e.text, e.value])]));
   assert.deepEqual(QUICK.map((q) => [q.id, q.label, q.name]), [
     ['infill', 'Infill', 'sparse_infill_density'], ['walls', 'Walls', 'wall_loops'],
     ['supports', 'Supports', 'enable_support'], ['brim', 'Brim', 'brim_type']]);
-  assert.deepEqual(words.infill, [['15 %', '15%'], ['25 %', '25%'], ['40 %', '40%'], ['60 %', '60%'], ['100 %', '100%']]);
-  assert.deepEqual(words.walls, [['2', '2'], ['3', '3'], ['4', '4'], ['6', '6']]);
+  assert.deepEqual(words.infill, [['10 %', '10%'], ['15 %', '15%'], ['20 %', '20%'], ['30 %', '30%'], ['40 %', '40%'],
+    ['50 %', '50%'], ['90 %', '90%'], ['100 %', '100%']]);
+  assert.deepEqual(words.walls, [['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6']]);
   assert.deepEqual(words.supports, [['Off', '0'], ['On (tree, auto)', '1']]);
   assert.deepEqual(words.brim, [['Auto', 'auto_brim'], ['Off', 'no_brim'], ['Outer only', 'outer_only']]);
 });
@@ -131,9 +132,9 @@ test('a menu shows the profile\'s value with no change, and the user\'s change o
   const page = await openPage(undefined, { profile: 'Structural' });
   const chosen = () => Object.fromEntries(page.settings.quick().map((q) => [q.id, q.chosen]));
   assert.deepEqual(chosen(), { infill: '40%', walls: '4', supports: '0', brim: 'auto_brim' });
-  page.settings.setQuick('infill', '60%');
-  assert.equal(chosen().infill, '60%');
-  assert.deepEqual(page.settings.changes(), [{ name: 'sparse_infill_density', value: '60%' }]);
+  page.settings.setQuick('infill', '50%');
+  assert.equal(chosen().infill, '50%');
+  assert.deepEqual(page.settings.changes(), [{ name: 'sparse_infill_density', value: '50%' }]);
   assert.equal(page.settings.quick().find((q) => q.id === 'infill').changed, true);
 });
 
@@ -166,11 +167,11 @@ test('a quick change takes only a value its menu offers', async () => {
   page.settings.setQuick('nothing', '1');
   assert.deepEqual(page.settings.changes(), []);
   // a value off the list that the menu shows as its top entry is one it offers
-  page.settings.set('wall_loops', '5');
+  page.settings.set('wall_loops', '7');
   page.settings.setQuick('walls', '3');
-  page.settings.set('wall_loops', '5');
-  page.settings.setQuick('walls', '5');
-  assert.deepEqual(page.settings.changes(), [{ name: 'wall_loops', value: '5' }]);
+  page.settings.set('wall_loops', '7');
+  page.settings.setQuick('walls', '7');
+  assert.deepEqual(page.settings.changes(), [{ name: 'wall_loops', value: '7' }]);
 });
 
 test('Supports shows On when enable_support is "1", whatever support_type is', async () => {
@@ -186,7 +187,7 @@ test('a profile\'s value off the list is one more entry at the top of the menu, 
   const infill = QUICK.find((q) => q.id === 'infill');
   const menu = quickMenu(infill, entry('sparse_infill_density'), '35%', '35%');
   assert.deepEqual(menu.entries[0], { value: '35%', text: '35 %' });
-  assert.equal(menu.entries.length, 6);
+  assert.equal(menu.entries.length, 9);
   assert.equal(menu.chosen, '35%');
   const brim = QUICK.find((q) => q.id === 'brim');
   const ears = quickMenu(brim, entry('brim_type'), 'brim_ears', 'brim_ears');
@@ -196,36 +197,37 @@ test('a profile\'s value off the list is one more entry at the top of the menu, 
 test('the profile\'s entry off the list stays while it is the profile\'s value, when another value is chosen', async () => {
   const page = await openPage(undefined, { configuration: HAND, filament: 'PETG-CF' });   // Stiff bracket: 35 % infill
   const infill = () => page.settings.quick().find((q) => q.id === 'infill');
-  assert.deepEqual(infill().entries.map((e) => e.text), ['35 %', '15 %', '25 %', '40 %', '60 %', '100 %']);
+  const listed = ['10 %', '15 %', '20 %', '30 %', '40 %', '50 %', '90 %', '100 %'];
+  assert.deepEqual(infill().entries.map((e) => e.text), ['35 %', ...listed]);
   assert.equal(infill().chosen, '35%');
-  page.settings.setQuick('infill', '60%');
-  assert.deepEqual(infill().entries.map((e) => e.text), ['35 %', '15 %', '25 %', '40 %', '60 %', '100 %']);
-  assert.equal(infill().chosen, '60%');
+  page.settings.setQuick('infill', '50%');
+  assert.deepEqual(infill().entries.map((e) => e.text), ['35 %', ...listed]);
+  assert.equal(infill().chosen, '50%');
   page.settings.setQuick('infill', '35%');
   assert.deepEqual(page.settings.changes(), []);
 });
 
 test('a change set in advanced mode off the list is the menu\'s top entry while it lasts; picking a listed value replaces it', async () => {
   const page = await openPage();
-  assert.equal(page.settings.set('wall_loops', '5').ok, true);
+  assert.equal(page.settings.set('wall_loops', '7').ok, true);
   const walls = () => page.settings.quick().find((q) => q.id === 'walls');
-  assert.deepEqual(walls().entries.map((e) => e.text), ['5', '2', '3', '4', '6']);
-  assert.equal(walls().chosen, '5');
+  assert.deepEqual(walls().entries.map((e) => e.text), ['7', '2', '3', '4', '5', '6']);
+  assert.equal(walls().chosen, '7');
   page.settings.setQuick('walls', '3');
-  assert.deepEqual(walls().entries.map((e) => e.text), ['2', '3', '4', '6']);
+  assert.deepEqual(walls().entries.map((e) => e.text), ['2', '3', '4', '5', '6']);
 });
 
 test('with both the profile\'s value and the change off the list, the profile\'s entry comes first', () => {
   const infill = QUICK.find((q) => q.id === 'infill');
   const menu = quickMenu(infill, entry('sparse_infill_density'), '35%', '70%');
-  assert.deepEqual(menu.entries.map((e) => e.text), ['35 %', '70 %', '15 %', '25 %', '40 %', '60 %', '100 %']);
+  assert.deepEqual(menu.entries.map((e) => e.text), ['35 %', '70 %', '10 %', '15 %', '20 %', '30 %', '40 %', '50 %', '90 %', '100 %']);
   assert.equal(menu.chosen, '70%');
 });
 
 test('a value written another way than the list\'s is the list\'s entry, not one more ("40.0%" is "40 %")', () => {
   const infill = QUICK.find((q) => q.id === 'infill');
   const menu = quickMenu(infill, entry('sparse_infill_density'), '40.0%', '40.0%');
-  assert.equal(menu.entries.length, 5);
+  assert.equal(menu.entries.length, 8);
   assert.equal(menu.chosen, '40%');
 });
 

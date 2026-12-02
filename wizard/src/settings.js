@@ -18,13 +18,14 @@ import {
   CHANGES_BOX_TITLE, IN_ADVANCED_MODE, PROFILE_CLEARS, settingRefused,
 } from './sentences.js';
 
-// The quick changes, with the mockup's values (QUICK in the mockup's js/settings.js), each written
-// into the changes as Orca writes it. Supports On also writes support_type tree(auto).
+// The quick changes, each written into the changes as Orca writes it. Infill's and Walls' values
+// are the owner's (phase 2 review, item 6), a departure from the mockup's QUICK; Supports' and
+// Brim's are the mockup's. Supports On also writes support_type tree(auto).
 export const QUICK = [
   { id: 'infill', label: 'Infill', name: 'sparse_infill_density',
-    entries: ['15', '25', '40', '60', '100'].map((n) => ({ value: `${n}%`, text: `${n} %` })) },
+    entries: ['10', '15', '20', '30', '40', '50', '90', '100'].map((n) => ({ value: `${n}%`, text: `${n} %` })) },
   { id: 'walls', label: 'Walls', name: 'wall_loops',
-    entries: ['2', '3', '4', '6'].map((n) => ({ value: n, text: n })) },
+    entries: ['2', '3', '4', '5', '6'].map((n) => ({ value: n, text: n })) },
   { id: 'supports', label: 'Supports', name: 'enable_support',
     entries: [{ value: '0', text: 'Off' }, { value: '1', text: 'On (tree, auto)' }] },
   { id: 'brim', label: 'Brim', name: 'brim_type',
