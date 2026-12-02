@@ -2,7 +2,7 @@
   "code": "slice.orca_killed",
   "message": "Something went wrong inside PenguinSlicer.",
   "where": {"stage": "slicing"},
-  "remedy": "Nothing you did caused it; if it happens again, tell the PenguinSlicer team.",
+  "remedy": "Tell the PenguinSlicer team what you were doing when it happened.",
   "retryable": true,
   "detail": "Something on the server stopped the slicer before it finished.\nOrca ended by SIGKILL, which the slice service did not send; the cgroup's oom_kill count is unchanged"
 }

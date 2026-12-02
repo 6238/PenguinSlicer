@@ -59,11 +59,11 @@ for character:
 | Field | Words |
 |---|---|
 | `message` | Something went wrong inside PenguinSlicer. |
-| `remedy` | Nothing you did caused it; if it happens again, tell the PenguinSlicer team. |
+| `remedy` | Tell the PenguinSlicer team what you were doing when it happened. |
 
 They name the PenguinSlicer team and give no means of reaching it: no address, page or
-link. They never offer to try again, since for many of these failures trying again cannot
-help. A user interface offers to try again only where it can: for a failure of the service
+link. They never offer to try again, nor hint at it, since for many of these failures trying
+again cannot help; and they never say whose doing the failure was. A user interface offers to try again only where it can: for a failure of the service
 with `retryable` true, by its button (**Slice again** on the Preview step) or by its quiet
 retry; for one with `retryable` false, by no button at all.
 
@@ -77,10 +77,14 @@ go to the `detail`, and so to the log, for whoever runs PenguinSlicer:
   file of the service's own being written or read;
 - a memory figure or a memory ceiling, or that memory ran out;
 - that the server or the service needs fixing, or needs anything;
-- what crashed, stopped or was killed, or which process did;
+- what crashed, stopped, started or was killed, or which process did, and when a server
+  started (the one exception is "The slicer is restarting." of `slice.stopping`, where the
+  user waits);
 - the slicer's settings files or profiles being unreadable or missing;
 - a request "not offered", an unknown path or method, and any word of HTTP: a status, a
-  request, a header, a method, a path, `Content-Length`;
+  header, a method, a path, `Content-Length`; and the word "request" itself, in any sense,
+  so that a check over the words needs no judgement of the sense (a sentence about what
+  the page asked too often says "questions", "sends" or "changes");
 - a code, of PenguinSlicer's or of Orca's, an exit status or a signal;
 - the name of a component, a route, a setting of the service, or a function.
 
@@ -136,7 +140,8 @@ inside, the new words are given here.
 | `slice.out_of_memory` | Can act on | The `message` is "This plate is too large to slice.", with no figure; the measured peak and the ceiling go to the `detail` |
 | `slice.orca_crashed` | The service's | |
 | `slice.orca_killed` | The service's | `retryable` true |
-| `slice.orca_too_close`, `slice.crosses_edge`, `slice.empty_layers`, `slice.empty_layers_with_supports`, `slice.no_layers`, `slice.print_empty`, `slice.nothing_on_plate`, `slice.orca_failed`, `slice.rests_on_an_edge`, `slice.left_off_plate` | Can act on | |
+| `slice.orca_too_close`, `slice.crosses_edge`, `slice.empty_layers`, `slice.empty_layers_with_supports`, `slice.no_layers`, `slice.print_empty`, `slice.nothing_on_plate`, `slice.rests_on_an_edge`, `slice.left_off_plate` | Can act on | |
+| `slice.orca_failed` | Can act on | Another orientation or other settings may help. Its `message` is the slice service's own sentence and holds no words of Orca's: the warnings Orca's debug log holds go to the `detail` only, as the rule [Orca's words reach a user in one place only](#rules) asks |
 | `slice.no_output`, `slice.unreadable_output`, `slice.no_gcode` | The service's | `retryable` true |
 | `slice.output_unwritable` | The service's | |
 | `slice.output_too_large` | Can act on | Its limit read "50 MB" |
@@ -172,9 +177,29 @@ the service. Their sentences are in
 
 ### The wizard's own
 
-The wizard's own codes (`wizard.*`, in
-[its details file](../wizard/README-details.md)) follow the same two kinds and the same
-rules: a fault of the page's own is a failure of the service, with the service's words.
+The wizard's own codes, whose cases and sentences are in
+[its details file](../wizard/README-details.md). A code that can be either the user's file or
+a fault of the page is split by its cause: the user's file keeps the code, and a fault of the
+page is reported under the page's own code of the service (`wizard.layout_failed` for the
+layout's worker, `wizard.preview_failed` for the layer preview's).
+
+| Code | Kind | Note |
+|---|---|---|
+| `wizard.bad_answer` | The service's | An answer of the front server the page cannot read |
+| `wizard.file_unreadable` | Can act on | The browser cannot read the file the user chose (moved, deleted or unreadable on the user's computer): check the file and add it again |
+| `wizard.part_not_drawable` | Can act on | Only for the file itself: not a binary STL the reader can read, over the part's limits, or a part with no volume to show (flat, a line, a point). A failure of the worker or of the page's code while reading it is `wizard.layout_failed` |
+| `wizard.part_over_size` | Can act on | The file's size and the limit by [the rule for sizes](README.md#sizes-a-user-reads): "larger than 7.5 MB", with no triangle count |
+| `wizard.too_many_parts`, `wizard.too_many_instances` | Can act on | |
+| `wizard.setting_refused` | Can act on | A setting's value that does not fit |
+| `wizard.plate_not_ready` | Can act on | A filament or profile the configuration no longer offers: choose another on the Settings step |
+| `wizard.plate_configuration_over_size` | The service's | As `slice.bad_plate_configuration`: the page's plates always fit, so a larger one is the page's fault |
+| `wizard.layout_failed` | The service's | `retryable` true: reloading the page keeps the plate |
+| `wizard.preview_failed` | The service's | `retryable` true: reloading the page keeps the plate |
+| `wizard.preview_unreadable` | The service's | The sliced file cannot be read to draw its preview. `retryable` true: a new slice may help, so the wizard offers **Slice again** |
+| `wizard.preview_not_drawable` | Can act on | The browser draws no 3D: turn on hardware acceleration, or use another browser |
+
+`wizard.geometry`, `wizard.parts` and `wizard.settings` are not codes: they are names the
+running wizard exports for its tests.
 
 ## Actions
 
@@ -241,6 +266,13 @@ itself, by these codes, so each is never renamed once released
   test that it carries it, and the other codes a test that they do not. Each component also
   has a test over every code it produces: a failure of the service carries exactly the
   service's words, and no other `message` or `remedy` holds a word of
+  [What a user never reads](#what-a-user-never-reads).
+- The contract checks itself:
+  [contracts/scripts/check_user_words.py](scripts/check_user_words.py), standard library
+  only, fails when a code the wizard's source names has no kind under
+  [Every code and its kind](#every-code-and-its-kind), when an example of a failure of the
+  service does not carry exactly the service's words, or when any other example's `message`
+  or `remedy` holds one of the unambiguous words of
   [What a user never reads](#what-a-user-never-reads).
 
 ## Examples

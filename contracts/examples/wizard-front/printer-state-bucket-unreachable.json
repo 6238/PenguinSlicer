@@ -1,7 +1,7 @@
 {
   "code": "front.state_bucket_unreachable",
   "message": "Something went wrong inside PenguinSlicer.",
-  "remedy": "Nothing you did caused it; if it happens again, tell the PenguinSlicer team.",
+  "remedy": "Tell the PenguinSlicer team what you were doing when it happened.",
   "retryable": true,
   "detail": "The server could not reach the store where it keeps configurations and sliced files.\nthe relay's printer: StoreUnavailable: reading printer/paired/61a9c0d2e4b7f80012345678.json failed"
 }
