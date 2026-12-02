@@ -311,13 +311,23 @@ class TestGatheredBeforeItExits:
         assert outcome == ["gathered"] and logs == [] and timer.cancelled
 
     def test_a_line_written_during_the_wait_must_be_gathered_too(self):
-        buffer, events = self.buffer_with(3), queue.SimpleQueue()
-        buffer({"event": "slice_http_refused"})                 # written while it waits
+        from penguin_slice.log_buffer import LogBuffer
+
+        class Watched(LogBuffer):
+            """A buffer that tells the test each time the wait asks to be told of the receipt."""
+            asked = queue.SimpleQueue()
+
+            def when_gathered(self, tell):
+                super().when_gathered(tell)
+                self.asked.put("asked")
+        buffer, events = Watched(), queue.SimpleQueue()
+        for n in range(4):
+            buffer({"event": "slice_job", "n_of_test": n})      # the fourth: written while it waits
         thread, _logs, outcome = self.run_in_thread(buffer, events)
-        self.timer_made()
+        assert buffer.asked.get(timeout=FAILSAFE_S) == "asked"
         buffer.read(3)                                          # a receipt of the lines before it only
         events.put(cli.GATHERED)                                # a stale wake-up is checked again
-        thread.join(0)
+        assert buffer.asked.get(timeout=FAILSAFE_S) == "asked"  # and the wait goes on, asking again
         assert outcome == []
         buffer.read(4)
         thread.join(FAILSAFE_S)
