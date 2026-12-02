@@ -317,7 +317,7 @@ The screens below are written with these words.
 | Way | What it is | Used for |
 |---|---|---|
 | **Notification** | A card at the top of a step, under the plate summary, closed with × | Something that happened and is on no row: a part that was not added, sending cancelled, work resumed. It belongs to its step and goes when the user leaves the step or as soon as it stops being true |
-| **Message** | A block in the body of a step: one sentence of what happened, one of what to do, and its buttons. Red when it holds the user on the step, amber when it is a caution, grey when it only informs, green when something was done. Every red message of the Parts step sits at the top of the step, under its title, and the Layout step's line of problems at its top takes the red message's colours; a red message for something that happened once (a part that was not added) closes with ×, as a notification does | Too many instances or different parts, a problem on the plate, a slice that failed, a printer that cannot take a send, a sign-in that could not be made |
+| **Message** | A block in the body of a step: one sentence of what happened, one of what to do, and its buttons. Red when it holds the user on the step, amber when it is a caution, grey when it only informs, green when something was done. Every red message of the Parts step sits at the top of the step, under its title, and the Layout step's line of problems at its top takes the red message's colours; a red message for something that happened once (a part that was not added) closes with ×, as a notification does, and closing it with the keyboard leaves the keyboard on the step. A part's name that is one long word wraps inside the box rather than running past its edge | Too many instances or different parts, a problem on the plate, a slice that failed, a printer that cannot take a send, a sign-in that could not be made |
 | **Card** | A white bordered box that holds a state for as long as it lasts | Slicing progress, the progress of the user's print, a busy printer |
 | **Joined box** | A small box that opens joined to the header element or icon it belongs to. Each has its own name, and the guide uses that name | The printer details, the change details, the colour key, and the group details that only a user in several groups sees |
 | **Line** | One short sentence in a fixed place | A consequence the user cannot see; the panel line under the tabs |
@@ -907,7 +907,8 @@ look different in kind, not only in size, as the owner asked:
   through a long section, its heading stays pinned at the top of the list, so the user
   always sees which section the rows belong to. From 480 px the rail already names the
   chosen section, and the section's name at the top of its column stays pinned in the same
-  way.
+  way. A setting reached with the keyboard is always scrolled clear of the pinned heading,
+  never hidden under it.
 - *A setting group's heading* is small capitals in the muted grey, semi-bold, with its
   changed count beside it when it has changes ("Precision · 1 changed") and no count of its
   settings. It has no rule under it, and more space above it than below, so that it
@@ -2952,7 +2953,7 @@ case comes only from a configuration profile's own changes (the hand-written exa
 
 | Option | What a user sees | What it costs |
 |---|---|---|
-| The value off the list is one more entry of the menu, at its top, written as advanced settings write it ("18 %", "Mouse ear") and chosen; picking another value replaces it, and the entry stays while it is the profile's value | The true value, always; the menu never claims a value the plate will not be sliced with | A menu whose entries vary by profile; a little more to build and test |
+| The value off the list is one more entry of the menu, at its top, written as advanced settings writes it ("18 %", "Mouse ear") and chosen; picking another value replaces it, and the entry stays while it is the profile's value | The true value, always; the menu never claims a value the plate will not be sliced with | A menu whose entries vary by profile; a little more to build and test |
 | The menu shows "Other: set in advanced settings", which opens advanced settings at that setting | That the value is set elsewhere, without what it is | A sentence of the wizard's and a link; the user must open advanced settings to learn the value |
 | The menu shows the nearest value on its list | A value that is not the one the plate will be sliced with | Nothing to build, and a quiet lie: the plate summary and the menu disagree |
 

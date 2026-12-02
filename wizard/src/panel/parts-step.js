@@ -111,7 +111,14 @@ export function createPartsStep(section, { parts, geometry, panel, window: win =
       box.dataset.refused = r.key;
       nodes.push(box);
     }
+    // A refusal closed by the keyboard takes its focus with it: the focus goes to the next
+    // refusal's ×, else to the upload area, never to the page's body.
+    const focused = holds.contains(doc.activeElement) ? doc.activeElement : null;
     holds.replaceChildren(...nodes);
+    if (focused && !holds.contains(focused)) {
+      const next = holds.querySelector('.n-x');
+      (next || dropzone).focus();
+    }
   }
 
   // ---- a row

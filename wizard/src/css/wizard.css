@@ -144,6 +144,9 @@ body { background: #f6f8fa; }
 #wizard .step-holds:empty { display: none; }
 #wizard .step-holds { margin: 0 0 12px; }
 #wizard .step-holds .msg:first-child { margin-top: 0; }
+/* A message or notification may hold a part's name, which may be one long word (a CAD export's
+   name with underscores): it breaks anywhere rather than run past the box's edge. */
+#wizard .msg, #wizard .notice { overflow-wrap: anywhere; }
 #wizard .msg.closable { position: relative; padding-right: 30px; }
 #wizard .msg.closable .n-x { position: absolute; top: 4px; right: 4px; background: none; border: 0; color: var(--muted); font-size: 18px;
                              line-height: 1; cursor: pointer; padding: 0; width: 24px; height: 24px; }
@@ -186,8 +189,13 @@ body { background: #f6f8fa; }
    heading is another kind of text: small capitals, muted, semi-bold, its changed count beside it,
    no rule under it, more space above than below. Its chevron and the rows are as they were. */
 #wizard .adv-sec-head { background: var(--panel-2); border-radius: 5px; }
-#wizard .adv-sec.open .adv-sec-head { border-radius: 5px 5px 0 0; position: sticky; top: 0; z-index: 3; }
-#wizard .adv-col-top { position: sticky; top: 0; z-index: 3; background: var(--bg); padding-bottom: 4px; }
+#wizard .adv-sec.open .adv-sec-head { border-radius: 5px 5px 0 0; position: sticky; top: -10px; z-index: 3; }
+#wizard .adv-col-top { position: sticky; top: -4px; z-index: 3; background: var(--bg); padding-bottom: 4px; }
+/* Pinned flush with the list's top (above it, the list's padding: 10 px for the accordion, 4 px
+   beside the rail; a row would show through it), and a setting reached by the
+   keyboard is scrolled clear of the pinned heading: the list keeps the heading's height free at
+   its top when it scrolls a control into sight. */
+#wizard .adv-list { scroll-padding-top: 44px; }
 #wizard .adv-sub, #wizard .adv-sec-body .adv-grp .adv-sub, #wizard .adv-sec-body .adv-grp.open:last-child .adv-sub {
   border-bottom: 0; padding: 14px 0 2px; margin: 0;
   font-size: 13px; font-weight: 600; font-variant-caps: all-small-caps; letter-spacing: 0.05em; color: var(--muted);

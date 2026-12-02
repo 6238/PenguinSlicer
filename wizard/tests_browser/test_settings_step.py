@@ -298,6 +298,45 @@ def test_the_sections_heading_stays_in_sight_while_its_rows_scroll(settings_page
     assert page.evaluate("() => { const h = document.querySelector('.adv-col-name').getBoundingClientRect(); return document.elementFromPoint(h.left + 4, h.top + h.height / 2).closest('.adv-col-top') !== null; }")
 
 
+PINNED_GAP = """(selector) => { const l = document.querySelector('#adv-body .adv-list').getBoundingClientRect();
+    const h = document.querySelector(selector).getBoundingClientRect(); return h.top - l.top; }"""
+
+UNDER_FOCUS = """() => { const e = document.activeElement; const r = e.getBoundingClientRect();
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return [e.id, at === e || e.contains(at)]; }"""
+
+
+@pytest.mark.parametrize("px", [320, 680])
+def test_a_focused_setting_is_never_hidden_under_the_pinned_heading(settings_page, px):
+    w = settings_page(px, config=example("configuration-default.json"), table=real_table())
+    open_advanced(w)
+    page = w.page
+    if px >= 480:
+        page.click("#adv-tab-Strength")
+    # the list scrolled so Sparse infill density sits just under the list's top, where the pinned heading is
+    page.evaluate("() => { const l = document.querySelector('#adv-body .adv-list'); const r = document.querySelector('#adv-row-sparse_infill_density'); l.scrollTop += r.getBoundingClientRect().top - l.getBoundingClientRect().top - 6; }")
+    after = page.evaluate("""() => { const rows = [...document.querySelectorAll('#adv-body .adv-row')];
+        const i = rows.findIndex((r) => r.id === 'adv-row-sparse_infill_density'); return rows[i + 1].querySelector('input, select').id; }""")
+    page.focus("#" + after)
+    page.keyboard.press("Shift+Tab")
+    focused, seen = page.evaluate(UNDER_FOCUS)
+    assert focused == "adv-sparse_infill_density"
+    assert seen, "the focused setting is drawn under the pinned heading"
+
+
+@pytest.mark.parametrize("px, pinned", [(320, "#adv-sec-Strength"), (680, ".adv-col-top")])
+def test_the_pinned_heading_sits_flush_with_the_lists_top(settings_page, px, pinned):
+    w = settings_page(px, config=example("configuration-default.json"), table=real_table())
+    open_advanced(w)
+    page = w.page
+    if px >= 480:
+        page.click("#adv-tab-Strength")
+    # scrolled until Sparse infill density, deep in Strength, reaches the list's top: the heading is
+    # pinned, with no strip above it where a row shows through
+    page.evaluate("() => { const l = document.querySelector('#adv-body .adv-list'); const r = document.querySelector('#adv-row-sparse_infill_density'); l.scrollTop += r.getBoundingClientRect().top - l.getBoundingClientRect().top; }")
+    assert abs(page.evaluate(PINNED_GAP, pinned)) <= 0.5
+
+
 def test_opening_puts_focus_on_the_first_sections_heading_and_covers_the_panel(settings_page):
     w = settings_page()
     open_advanced(w)

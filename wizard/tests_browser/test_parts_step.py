@@ -234,6 +234,42 @@ def test_a_twenty_sixth_part_is_refused_by_a_red_message_at_the_top_in_the_same_
     assert w.problems == []
 
 
+OUTRUNS = """() => [...document.querySelectorAll('.step-holds .msg')].flatMap((m) => {
+    const box = m.getBoundingClientRect(); const right = box.right - parseFloat(getComputedStyle(m).borderRightWidth);
+    return [...m.querySelectorAll('.what, .todo')].filter((t) => { const r = document.createRange(); r.selectNodeContents(t);
+        return [...r.getClientRects()].some((c) => c.right > right + 0.5); }).map((t) => t.textContent); })"""
+
+
+@pytest.mark.parametrize("name", ["A" * 120, "Bracket_left_side_rev3_final_export_from_cad_tool_v2"])
+def test_a_long_part_name_wraps_inside_the_twenty_sixth_parts_message(wizard, name):
+    w = wizard(320)
+    choose(w, *[(f"p{i}.stl", box_stl(f"p{i}".encode())) for i in range(25)])
+    rows_settled(w, 25)
+    choose(w, (f"{name}.stl", box_stl(b"long")))
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 1;")
+    assert name in w.page.locator(f"{PARTS} .step-holds .msg .what").inner_text()
+    assert w.page.evaluate(OUTRUNS) == []
+    assert no_sideways_scroll(w.page) == []
+
+
+def test_closing_a_refusal_by_the_keyboard_keeps_focus_in_the_step(wizard):
+    w = wizard(320)
+    choose(w, *[(f"p{i}.stl", box_stl(f"p{i}".encode())) for i in range(25)])
+    rows_settled(w, 25)
+    choose(w, ("one.stl", box_stl(b"one")), ("two.stl", box_stl(b"two")))
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 2;")
+    # the first refusal's × by the keyboard: focus goes to the next refusal's ×
+    w.page.focus(f"{PARTS} .step-holds .msg >> nth=0 >> .n-x")
+    w.page.keyboard.press("Enter")
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 1;")
+    assert w.page.evaluate("document.activeElement.matches('.step-holds .n-x')")
+    # the last one's: focus goes to the upload area, the first thing of the step
+    w.page.keyboard.press("Enter")
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 0;")
+    assert w.page.evaluate("document.activeElement.id") == "dropzone"
+    assert w.problems == []
+
+
 def test_removing_a_part_drops_its_row(wizard):
     w = wizard(320)
     choose(w, ("gone.stl", box_stl(b"gone")))
