@@ -597,18 +597,18 @@ not assumed to equal the configuration's `upload_units`. The body is the part's 
 the part set's `stl_bytes` exactly, with `Content-Type: application/octet-stream` and a
 `Content-Length`. Neither the page nor the front server changes a byte.
 
-The page checks the size itself first and sends nothing over 7,500,084 bytes (the plate
-configuration's [limit for one part](plate-configuration.md#limits-in-phase-2)). The front
-server refuses a larger `Content-Length` before reading the body, with the slice service's own
-report for that limit, and passes the rest through to the slice service in pieces with the user
-key and the label.
+The page checks the size itself first and sends nothing over 7,864,320 bytes, "7.5 MB" (the
+plate configuration's [limit for one part](plate-configuration.md#limits)). The front
+server refuses a `Content-Length` over that limit, 7,864,321 bytes or more, before reading the
+body, with the slice service's own report for that limit, and passes the rest through to the
+slice service in pieces with the user key and the label.
 
 **Answers.**
 
 | Status | When | Body |
 |---|---|---|
 | `201` | The part passes the checks and is kept in the part store | The part's record, below |
-| `413` | Over 7,500,084 bytes, or over 150,000 triangles | `slice.part_too_detailed` |
+| `413` | Over 7,864,320 bytes, or over 157,284 triangles | `slice.part_too_detailed` |
 | `422` | The slice service's checks refuse the part: not readable as a part, a text STL, too small or flat, nothing to print, too large for every printer of the catalog | The slice service's report (`slice.part_unreadable`, `slice.part_not_binary`, `slice.part_too_small`, `slice.part_no_volume`, `slice.part_too_large`). The page shows it as a notification and does not add the part ([A part that cannot be used](../wizard/README.md#a-part-that-cannot-be-used)) |
 | `400` | No units label, or one that is neither `mm` nor `in` | `slice.bad_units` |
 | `400` | No `Content-Length` | `front.bad_request` |

@@ -40,3 +40,32 @@ for the builders of both sides: no contract leaves a name for one builder to set
 - **A change in one commit.** Example files for each contract are in `examples/`. A change
   to a contract changes its definition, its examples and the tests of every component that
   uses it, in one commit.
+
+## Sizes a user reads
+
+*To be built (the owner's feedback on the phase 2 review, item 20): as built, a size a user
+reads counts a megabyte as 1,000,000 bytes.*
+
+This is the one rule for every size of a file that a user reads, in a sentence of any
+component and on any screen of the wizard, so that the wizard and the servers show the same
+figure for the same bytes. A kilobyte is 1,024 bytes and a megabyte 1,048,576 bytes, written
+"kB" and "MB". With `n` the number of bytes:
+
+1. Under 1,024 bytes, the size is written in bytes: "1 byte", "684 bytes", "1,000 bytes".
+2. Otherwise `t = ceil(10 n / 1,024)`, the size in tenths of a kilobyte rounded up, in whole
+   numbers (`(10 n + 1,023) // 1,024`). If `t` is under 10,240, the size is `t` tenths of a
+   kilobyte: "1 kB", "12.4 kB", "1,023.9 kB".
+3. Otherwise `t = ceil(10 n / 1,048,576)` (`(10 n + 1,048,575) // 1,048,576`), and the size is
+   `t` tenths of a megabyte: "1 MB", "7.5 MB", "50 MB", "51.3 MB".
+
+The figure is written with a comma between thousands, and with its one decimal only when that
+decimal is not 0 ("50 MB", never "50.0 MB"), then a space and the unit. It is always rounded
+up, never to the nearest, so that a file over a limit never reads as the limit itself and a
+file within it never reads as more: the part limit of 7,864,320 bytes reads "7.5 MB" and
+7,864,321 bytes "7.6 MB"; the sliced file's limit of 52,428,800 bytes reads "50 MB". A
+sentence that states a limit states it by this rule ("larger than 7.5 MB"), and never in
+bytes. Memory is counted in the same megabyte.
+
+Each component writes the rule once, in one function with tests at each boundary named above
+(1,023 and 1,024 bytes; 1,048,473 and 1,048,474 bytes, where kilobytes give way to megabytes;
+the two limits and one byte over each), and uses it for every size it shows.

@@ -110,7 +110,7 @@ through in pieces with the user key ([`POST /api/parts`](wizard-front-server.md#
 | Status | When | Body |
 |---|---|---|
 | `201` | The part passes the checks and is kept in the part store | The part's record |
-| `413` | A `Content-Length` over 7,500,084 bytes, refused before the body is read; or more than 150,000 triangles | `slice.part_too_detailed`, exactly [examples/error-report-part-over-size.json](examples/error-report-part-over-size.json) for the first case |
+| `413` | A `Content-Length` over 7,864,320 bytes (`MAX_PART_BYTES`), refused before the body is read; or more than 157,284 triangles (`MAX_PART_TRIANGLES`) | `slice.part_too_detailed`, exactly [examples/error-report-part-over-size.json](examples/error-report-part-over-size.json) for the first case |
 | `422` | A check refuses the part | `slice.part_unreadable`, `slice.part_not_binary`, `slice.part_too_small`, `slice.part_no_volume`, `slice.part_too_large` (against the largest printer of the profile catalog) |
 | `400` | No units label, or one that is neither `mm` nor `in` | `slice.bad_units` |
 | `400` | No `Content-Length` | `slice.bad_request` |
