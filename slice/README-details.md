@@ -239,9 +239,9 @@ names are *proposed*:
 |---|---|---|
 | `PENGUIN_SLICE_TIME_LIMIT_S` | 240 | `limits.PLATE_SLICE_TIMEOUT_S` (240 s) |
 | `PENGUIN_SLICE_MAX_RUNNING` | 1 | `jobs.MAX_RUNNING` (1) |
-| `PENGUIN_SLICE_MAX_WAITING` | 2 | `jobs.MAX_QUEUED` (2) |
+| `PENGUIN_SLICE_MAX_WAITING` | 4 | `jobs.MAX_QUEUED` (4) |
 
-The hosted service starts with one running and two waiting, changed from what is seen in
+The hosted service starts with one running and four waiting, changed from what is seen in
 use. These stay settings because how many processors Railway gives the slice container,
 how long real plates take there and how often two users slice at the same moment are not
 yet known ([Unmeasured](README.md#unmeasured)). Tests: each setting's refusal of a bad value; a time limit set by the test
@@ -1843,8 +1843,8 @@ stopped counts as running, since it still holds the one Orca until Orca is gone.
 slice job ends, whether it ran or waited, the pool works out `ahead` again for every waiting one
 (`JobPool._refresh_ahead`) and sends a new report (`sequence` plus one) to each whose count
 changed, and to no other. No report but a `queued` one carries `ahead`. With one running and
-two waiting, the waiting ones report 1 and 2; when the running one ends the first reports
-0 and the last 1, and when the first starts the last stays at 1. The stage words stay
+four waiting, the waiting ones report 1, 2, 3 and 4; when the running one ends the first
+reports 0 and the last 3, and when the first starts the last stays at 3. The stage words stay
 ("Waiting for the slicer").
 
 **Ending a slice job early.** `JobPool.cancel(job, reason)` ends a slice job early with one
@@ -2019,8 +2019,9 @@ Built in phase 2
 [The plate and the submission](../contracts/plate-configuration.md#the-plate-and-the-submission)).
 [D97, D98, D295]
 
-**The places.** One slice job running and two waiting (`jobs.MAX_RUNNING`, `jobs.MAX_QUEUED`)
-are the slice service's three places, counted together over every user key: nothing limits
+**The places.** One slice job running and four waiting (`jobs.MAX_RUNNING`, `jobs.MAX_QUEUED`;
+four is the owner's figure, Wed 2026-12-02) are the slice service's five places, counted
+together over every user key: nothing limits
 the slice jobs of one user key. A slice job holds a place from its acceptance until it ends
 or is asked to end early; one being stopped holds none, though its Orca may run on for the
 moment it takes to stop (it still counts in `ahead`). A plate configuration that finds every
@@ -2062,7 +2063,12 @@ the same plate ends the earlier one while queued, while building its plate and w
 hanging fake Orca runs, each with `cancel_reason` `replaced` only once the work has stopped
 (the fake Orca's process gone); another plate of the same user key and another user key's
 same `plate_id` are untouched; with every place taken by one user key's slice jobs a changed
-plate is accepted and another plate refused `slice.busy`; a repeat answers the first
+plate is accepted and another plate refused `slice.busy`; with the default places, five
+slice jobs are accepted (one to run, four waiting with 1 to 4 ahead) and the sixth is
+refused `slice.busy` (`tests/test_jobs.py`
+`test_the_default_pool_takes_one_running_and_four_waiting_and_refuses_the_fifth_waiting`,
+`tests/test_web.py`
+`test_with_the_default_places_four_wait_behind_the_running_one_and_the_fifth_is_told_busy`); a repeat answers the first
 attempt's slice job and leaves its sequence of reports unbroken, before any check and with
 every place taken; a repeat after the first was refused is checked afresh; one
 `submission_id` under two user keys is two submissions; a refused change leaves the earlier

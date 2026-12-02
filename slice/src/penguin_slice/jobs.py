@@ -1,8 +1,9 @@
 """The in-process job queue for slices, with progress reports, cancellation and cleanup.
 
 A job table in process memory plus a thread pool. The pool size is the number of Orca
-processes allowed at once (MAX_RUNNING); the queue beyond it is deliberately small,
-because queued work nobody will wait for is worse than an honest refusal.
+processes allowed at once (MAX_RUNNING); the queue beyond it is small (four, the owner's
+figure), because queued work nobody will wait for is worse than an honest refusal, and
+large enough not to turn away users the slice service could serve.
 
 Every job's latest progress report (contracts/progress-report.md) is kept, with a
 sequence number that rises by one with every report, so a follower can tell a missed
@@ -68,7 +69,7 @@ from datetime import datetime, timezone
 from .slicer import SliceCancelled, Stop
 
 MAX_RUNNING = 1          # Orca processes at once
-MAX_QUEUED = 2           # jobs waiting beyond the running ones
+MAX_QUEUED = 4           # jobs waiting beyond the running ones (the owner's figure, Wed 2026-12-02)
 RECORD_TTL_S = 7200      # a final record expires this long after its final report: two hours
 WAIT_S = 15.0            # a follower's wait when nothing changes (a keep-alive cadence)
 SWEEP_INTERVAL_S = 10    # the sweeper's cadence

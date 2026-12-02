@@ -512,13 +512,13 @@ and not from a design made by hand for that setting.
 
 ### Run one slice at a time, and let a few wait
 
-*Built today: one slice running and two waiting, fixed in the code; a plate's later slice
+*Built today: one slice running and four waiting, fixed in the code; a plate's later slice
 replacing its earlier one; a repeated submission answered with the first attempt's slice
 job; and a waiting slice job that says how many are ahead. To be built in phase 3: the two
 counts as settings of the slice service (a **setting of the slice service** is a value
 fixed when the slice service is deployed, not chosen by a user).*
 
-One Orca runs at a time, and two slice jobs may wait behind it. These three are the
+One Orca runs at a time, and four slice jobs may wait behind it. These five are the
 slice service's **places**. A further slice job is not accepted: its user is told the
 slicer is busy and to try again in a minute, and the page does not try again by itself. A
 slice job that is being ended early gives up its place at once, even though its Orca may
@@ -537,7 +537,7 @@ in use ([Unmeasured](#unmeasured)).
 **Everyone shares the places.** Nothing limits the slice jobs of one user. A user with
 the wizard open in several tabs, each with its own plate, may have a slice of each
 running or waiting, and one tab's slice never stops another's. One user can therefore
-hold all three places while everyone else is told the slicer is busy. That is accepted,
+hold all five places while everyone else is told the slicer is busy. That is accepted,
 and capacity is added if it proves too little.
 
 **A plate's later slice replaces its earlier one.** The page makes an id for each plate,
@@ -558,10 +558,13 @@ Orca is gone, because until then it holds the one Orca.
 
 How many may wait is a trade between two bad experiences: being told "busy, try again",
 and waiting behind slices that may each run to the time limit, the longest one Orca may
-run (240 seconds today). With one running and two waiting, the last in line can wait two
-full time limits before its own slice starts. Both counts become settings of the slice
-service in phase 3 and start at one and two, because how often two users
-slice at the same moment is not known.
+run (240 seconds today). The owner set four waiting on Wed 2026-12-02, so that the slice
+service does not turn away users it could have served. With one running and four waiting,
+the last in line waits for four slices before its own starts: about two minutes and a half
+behind four of the slowest plates measured (34.3 seconds each), and in the worst case four
+full time limits, during which its slicing card says how many are ahead. Both counts
+become settings of the slice service in phase 3 and start at one and four, because how
+often several users slice at the same moment is not known.
 
 #### A plate configuration submitted twice
 
@@ -977,7 +980,7 @@ to read all eight real parts and up to 5.8 seconds to accept the largest plate.
 | Memory ceiling, hosted | 6,000 MB, the figure to start from on the hosted service, chosen without a measurement there | The same, in the slice container. Railway allows the container 8 GB, and stops a container that passes it, which would take the waiting slice jobs too. 6,000 MB leaves 2 GB for the slice service itself, its checks on arriving parts and the operating system. By the measurements: 6,000 MB, plus the 502 MB Orca can rise between two readings, plus 400 MB for the slice service, is 6,902 MB, under the 8 GB with about 1,100 MB to spare (the sum is a calculation, not a measurement) | Phase 3's measurements on the slice container, which confirm the figure or change it ([Unmeasured](#unmeasured)) |
 | Time limit | 240 seconds, until measured on the host | The longest one Orca may run. It must be long enough that every plate which would finish does finish, and no longer, because a slice that hangs holds up everyone behind it. 240 seconds is about seven times the slowest real plate measured (34.3 s) and about twenty-five times the largest plate of spacers (9.4 s). A plate near 6,000 MB will take longer than anything measured. After phase 3's measurements it is set at a few times the slowest plate that finishes | A test fires the timer by hand; no test waits |
 | Slices at once | 1 | Orcas running. Decided by memory, as above | A test with two stand-in Orcas, once it is a setting of the slice service |
-| Slice jobs waiting | 2 | Places behind the running slice, shared by all users with no limit for one user; one more slice job is told "busy". A starting figure, to be changed from what is seen in use | Tests fill the queue |
+| Slice jobs waiting | 4 | Places behind the running slice, shared by all users with no limit for one user; the fifth to arrive while four wait is told "busy". The owner's figure (Wed 2026-12-02), so that users the slice service could serve are not turned away; a starting figure, to be changed from what is seen in use | Tests fill the queue: four wait and the fifth is told "busy" |
 | Instances on a plate | 150 | The work of the placement check and of writing the plate, not memory. 100 spacers is the plate a user needs; 150 used a third of the 2,000 MB ceiling. No real plate came near it | Tests at 150 and 151 |
 | Different parts on a plate | 25 | The upload and the disk: 25 parts of 7.5 MB each is 187.5 MB. Not a measured limit | Tests |
 | One part | 150,000 triangles; 7,500,084 bytes | The time to read and check one part, and one upload. Reading all eight real parts (7 MB together) took 0.17 to 0.19 seconds | Tests at the limit and one over |
@@ -1079,7 +1082,7 @@ the same sign-in as anyone else.
 - A parameter with a permitted value can still make a slice slow or heavy (very thin
   layers, solid infill). The memory ceiling and the time limit bound each slice.
 - One user can occupy the whole service. Nothing limits the slice jobs of one user, so
-  one user with a plate in each of three tabs can hold all three places, each for up to
+  one user with a plate in each of five tabs can hold all five places, each for up to
   the time limit, while everyone else is told the slicer is busy. Capacity is added if
   that proves too little. How fast one user may submit plates is limited by the front
   server, to 30 submissions a minute for each user
@@ -1113,7 +1116,7 @@ one exception described under
 | The plate is not acceptable | Which instance is off the plate or too tall, or which two instances are closer than the spacing | Move them, press Arrange, turn supports off, or use a new plate |
 | A profile or setting is not accepted | To choose from the lists. From phase 2 a refused setting is named | Choose again |
 | Orca refuses settings that each passed the table of settings but do not work together or on this printer (a first layer higher than the nozzle is wide, for one) | That the slicer cannot use these print settings together on this printer, naming the settings the plate changes from its profile. Orca's own reason goes to the log only | Put one of those settings back to the profile's value; the wizard offers Back to Settings |
-| The slicer is busy: all three places are taken | "The slicer is busy, try again in a minute." | Slice again; the same plate may succeed unchanged. The page does not try again by itself |
+| The slicer is busy: all five places are taken | "The slicer is busy, try again in a minute." | Slice again; the same plate may succeed unchanged. The page does not try again by itself |
 | The plate needs too much memory | "This plate is too large to slice: the slicer needed more than the 2,000 MB of memory it may use." | Fewer instances or a new plate; for a single instance, split or simplify the part |
 | The slice ran out of time | "The slicer took too long on this plate." | The same remedies |
 | Orca found two instances' paths would meet | Which two, and that supports are the likely cause when they are on | Spread them out, turn supports off, or use a new plate |
@@ -1420,7 +1423,7 @@ hostile inputs are tried.
 - the table of settings, taken from Orca's source, with every setting classified, and
   supplied to the front server with the profile catalog's names;
 - slicing with Orca, with Orca's own stages and percentages as progress;
-- one slice at a time and two waiting, with "busy" beyond that;
+- one slice at a time and four waiting, with "busy" beyond that;
 - stopping a slice job at any stage, leaving no Orca and no files, with a request that
   cancels a slice job;
 - the memory watchdog at a ceiling of 2,000 MB, the one limit that is already a setting of the slice service;
@@ -1542,8 +1545,8 @@ since the upload arrives there
 **How often two users slice at once.** *To be learned:* from the log in use, how often a
 slice job waits, for how long, and how often one is told the slicer is busy. The
 once-a-minute log line and the wait recorded on each slice job's last line are there to
-answer it. *Why it matters:* everyone shares three places, and one user may hold them
-all. *What depends on it:* the two counts, one running and two waiting, and the choice
+answer it. *Why it matters:* everyone shares five places, and one user may hold them
+all. *What depends on it:* the two counts, one running and four waiting, and the choice
 between one Orca and two
 ([Run one slice at a time, and let a few wait](#run-one-slice-at-a-time-and-let-a-few-wait)).
 

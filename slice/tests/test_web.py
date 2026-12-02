@@ -577,6 +577,17 @@ class TestRefusals:
         assert_error_report(answer.get_json(), "slice.busy")
         assert len(job_folders(work)) == 2
 
+    def test_with_the_default_places_four_wait_behind_the_running_one_and_the_fifth_is_told_busy(self, work):
+        # The owner's feedback on the phase 2 review, item 18: one running, four waiting.
+        client, _pool, _logs = app_with(work, executor=HeldExecutor())
+        answers = [submit(client, plate_configuration(plate_id=f"plate-{n}")) for n in range(1, 6)]
+        assert [a.status_code for a in answers] == [202] * 5
+        assert [a.get_json()["progress"]["ahead"] for a in answers] == [0, 1, 2, 3, 4]
+        refused = submit(client, plate_configuration(plate_id="plate-6"))
+        assert refused.status_code == 503
+        assert_error_report(refused.get_json(), "slice.busy")
+        assert len(job_folders(work)) == 5
+
     def test_the_most_bytes_are_accepted_and_one_more_refused_before_it_is_read(self, work):
         client, _pool, _logs = app_with(work, executor=HeldExecutor())
         body = json.dumps(plate_configuration())
@@ -1090,14 +1101,14 @@ class TestReplacementAndRepeat:
 
     def test_with_every_place_taken_by_one_user_key_a_changed_plate_is_accepted_and_another_refused(self, work):
         client, pool, _logs = app_with(work, executor=HeldExecutor())
-        jobs = [submit(client, plate_configuration(plate_id=f"plate-{n}")).get_json()["job"] for n in (1, 2, 3)]
-        refused = submit(client, plate_configuration(plate_id="plate-4"))
+        jobs = [submit(client, plate_configuration(plate_id=f"plate-{n}")).get_json()["job"] for n in range(1, 6)]
+        refused = submit(client, plate_configuration(plate_id="plate-6"))
         assert (refused.status_code, refused.get_json()["code"]) == (503, "slice.busy")
         changed = submit(client, plate_configuration(plate_id="plate-2"))
         assert changed.status_code == 202
         assert pool.get(jobs[1])["cancel_reason"] == "replaced"
-        assert [pool.get(j)["state"] for j in (jobs[0], jobs[2])] == ["queued", "queued"]
-        assert changed.get_json()["progress"]["ahead"] == 2
+        assert [pool.get(j)["state"] for j in (jobs[0], *jobs[2:])] == ["queued"] * 4
+        assert changed.get_json()["progress"]["ahead"] == 4
 
     def test_a_refused_change_leaves_the_earlier_slice_job_as_it_was(self, work):
         client, pool, _logs = app_with(work, executor=HeldExecutor())
