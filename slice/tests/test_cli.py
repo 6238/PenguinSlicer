@@ -16,6 +16,7 @@ import threading
 
 import pytest
 
+from helpers import BoundTimer, PassedBoundTimer
 from penguin_slice import __main__ as cli
 from penguin_slice.__main__ import DRAINED, STOP, main, run_until_stopped
 
@@ -90,6 +91,8 @@ def test_module_entry_point_runs_serve(tmp_path, monkeypatch, servers):
     monkeypatch.setattr(sys, "argv", ["penguin_slice", "serve", "--work", str(tmp_path / "work"), "--port", "0"])
     monkeypatch.delitem(sys.modules, "penguin_slice.__main__", raising=False)   # run it fresh, as -m does
     monkeypatch.setattr("werkzeug.serving.make_server", lambda *a, **k: FakeServer(*a, on_serve=signalling(), **k))
+    # The module run fresh takes its TIMER from threading: the bound passes at once.
+    monkeypatch.setattr(threading, "Timer", PassedBoundTimer)
     with pytest.raises(SystemExit) as caught:
         runpy.run_module("penguin_slice", run_name="__main__", alter_sys=False)
     assert caught.value.code == 0
@@ -108,7 +111,10 @@ def test_serve_runs_the_http_interface_until_stopped_and_shuts_its_pool_down(tmp
     assert server.ended.is_set() and server.closed           # shut down and its socket closed
     assert len(shut) == 1
     events = [line["event"] for line in lines(err)]
-    assert events == ["slice_service_started", "slice_service_stopping", "slice_service_stopped"]
+    # Nothing gathers its lines here, so it exits at the bound (FiringTimer) and says so.
+    assert events == ["slice_service_started", "slice_service_stopping", "slice_service_stopped",
+                      "slice_service_lines_not_gathered"]
+    assert lines(err)[-1] == {**lines(err)[-1], "last_line": 3, "received": 0}
     started = lines(err)[0]
     assert (started["host"], started["port"], started["pid"]) == ("127.0.0.1", 43210, os.getpid())
 
@@ -250,6 +256,113 @@ class TestTheWebServersOwnMessages:
             assert logger.level == logging.ERROR
         finally:
             logger.setLevel(before)
+
+
+@pytest.fixture(autouse=True)
+def no_real_bound(monkeypatch):
+    """No test of this file waits the 10 s bound: serve's gathering wait meets it at once."""
+    BoundTimer.reset()
+    monkeypatch.setattr(cli, "TIMER", PassedBoundTimer)
+
+
+class TestGatheredBeforeItExits:
+    """The owner's feedback on the phase 2 review, item 19 (contracts/slice-http-interface.md,
+    "Gathered before it exits"): once stopped, serve waits until the front server has received
+    every line, at most GATHER_BOUND_S, a second stop ending the wait. The bound is the test's
+    BoundTimer and the receipt a read of the buffer, in an exact order; nothing waits a duration."""
+
+    @pytest.fixture(autouse=True)
+    def fake_timer(self, monkeypatch):
+        monkeypatch.setattr(cli, "TIMER", BoundTimer)
+
+    @staticmethod
+    def buffer_with(count):
+        from penguin_slice.log_buffer import LogBuffer
+        buffer = LogBuffer()
+        for n in range(count):
+            buffer({"event": "slice_job", "n_of_test": n})
+        return buffer
+
+    def run_in_thread(self, buffer, events):
+        logs, outcome = [], []
+
+        def run():
+            outcome.append(cli.wait_until_gathered(buffer, events, logs.append))
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        return thread, logs, outcome
+
+    @staticmethod
+    def timer_made():
+        """The timer of the wait, once the waiting thread has started it."""
+        assert BoundTimer.any_started.wait(FAILSAFE_S), "the wait started no timer"
+        return BoundTimer.made[0]
+
+    def test_the_bound_is_ten_seconds(self):
+        assert cli.GATHER_BOUND_S == 10
+
+    def test_the_receipt_of_the_last_line_ends_the_wait(self):
+        buffer, events = self.buffer_with(3), queue.SimpleQueue()
+        thread, logs, outcome = self.run_in_thread(buffer, events)
+        timer = self.timer_made()
+        assert (timer.interval, timer.started) == (cli.GATHER_BOUND_S, True)
+        buffer.read(3)
+        thread.join(FAILSAFE_S)
+        assert outcome == ["gathered"] and logs == [] and timer.cancelled
+
+    def test_a_line_written_during_the_wait_must_be_gathered_too(self):
+        buffer, events = self.buffer_with(3), queue.SimpleQueue()
+        buffer({"event": "slice_http_refused"})                 # written while it waits
+        thread, _logs, outcome = self.run_in_thread(buffer, events)
+        self.timer_made()
+        buffer.read(3)                                          # a receipt of the lines before it only
+        events.put(cli.GATHERED)                                # a stale wake-up is checked again
+        thread.join(0)
+        assert outcome == []
+        buffer.read(4)
+        thread.join(FAILSAFE_S)
+        assert outcome == ["gathered"]
+
+    def test_never_gathered_it_exits_at_the_bound_with_a_line_saying_so(self):
+        buffer, events = self.buffer_with(5), queue.SimpleQueue()
+        thread, logs, outcome = self.run_in_thread(buffer, events)
+        timer = self.timer_made()
+        buffer.read(2)                                          # one gathering, then none
+        timer.fire()
+        thread.join(FAILSAFE_S)
+        assert outcome == ["not_gathered"]
+        assert logs == [{"event": "slice_service_lines_not_gathered", "last_line": 5, "received": 2}]
+
+    def test_never_asked_it_says_it_received_nothing(self):
+        buffer, events = self.buffer_with(1), queue.SimpleQueue()
+        thread, logs, outcome = self.run_in_thread(buffer, events)
+        self.timer_made().fire()
+        thread.join(FAILSAFE_S)
+        assert outcome == ["not_gathered"] and logs[0]["received"] == 0
+
+    def test_a_second_stop_ends_the_wait_at_once(self):
+        buffer, events = self.buffer_with(2), queue.SimpleQueue()
+        thread, logs, outcome = self.run_in_thread(buffer, events)
+        timer = self.timer_made()
+        events.put(STOP)
+        thread.join(FAILSAFE_S)
+        assert outcome == ["second_stop"] and timer.cancelled
+        assert logs == [{"event": "slice_service_stopped", "how": "second_stop", "files_lost": []}]
+
+    def test_a_drain_told_late_is_no_receipt(self):
+        buffer, events = self.buffer_with(1), queue.SimpleQueue()
+        thread, _logs, outcome = self.run_in_thread(buffer, events)
+        self.timer_made()
+        events.put(DRAINED)                                     # the drain's own wake-up, late
+        buffer.read(1)
+        thread.join(FAILSAFE_S)
+        assert outcome == ["gathered"]
+
+    def test_with_nothing_to_gather_it_does_not_wait(self):
+        buffer, events = self.buffer_with(2), queue.SimpleQueue()
+        buffer.read(2)
+        assert cli.wait_until_gathered(buffer, events, [].append) == "gathered"
+        assert BoundTimer.made == []
 
 
 class FakePool:

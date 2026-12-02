@@ -199,11 +199,12 @@ These are decided and explained elsewhere; the slice service is built to fit the
 - **The plan's standing requirements change.** The requirement Cleanup is amended for
   slice jobs: a slice job goes on when its page goes away, bounded by the time limit. How
   many slices run at once and how many may wait become settings in phase 3, starting at
-  one and two. See [the plan](../docs/plans/penguin-slicer-plan.md#standing-requirements). [D282, D290]
+  one and four. See [the plan](../docs/plans/penguin-slicer-plan.md#standing-requirements). [D282, D290]
 - **What every component logs.** Every error a user is shown, with its code, the user key
   and the job; every exception with its stack trace; every refusal; and once a minute a
   line with the memory held and the slices running and waiting. The front server fetches
-  the slice service's lines and writes them, with every other component's, into one file
+  the slice service's lines every 5 seconds, and a stopping slice service waits for them
+  to be fetched before it exits (at most 10 s), and writes them, with every other component's, into one file
   each minute, adding the group; every line carries the component that wrote it. See
   [the architecture, Reading what happened](../docs/architecture.md#reading-what-happened)
   and [the front server's guide](../front/README.md#the-log). [D182, D183, D184, D191, D196]
@@ -490,8 +491,10 @@ the stopping answer of [Submitting a plate configuration](../contracts/wizard-fr
    be collected; such a file is lost with the process (`files_lost` in the last log line), and
    its slice runs again when its page submits again. A third stop changes nothing.
 
-4. **Before it exits,** after either way of stopping, `serve` waits for the answers being
-   written to finish, at most `STOP_ANSWERS_S` (10 s, *proposed*): above all the answer to
+4. **Before its last line,** after either way of stopping, `serve` waits for the answers
+   being written to finish, at most `STOP_ANSWERS_S` (10 s, *proposed*), and only then
+   writes `slice_service_stopped` (`run_until_stopped(..., before_stopped=...)`): above all
+   the answer to
    the `DELETE /slices/<job>/file` that drained it, which tells the front server its copy is
    deleted; without it, the front server would ask again until a new slice service answered.
    The count is
@@ -504,11 +507,41 @@ the stopping answer of [Submitting a plate configuration](../contracts/wizard-fr
    `tests/test_serve_stop.py`, the answer that drains it (with the bound set far beyond
    the test's backstop, so a wait that only the bound ends fails, and no
    `slice_service_answers_cut` line) and the answer cut at the bound.
+5. **Gathered before it exits** (built Wed 2026-12-02, the owner's feedback on the phase 2
+   review, item 19;
+   [the contract](../contracts/slice-http-interface.md#gathered-before-it-exits)). After a
+   drained stop, `serve` goes on answering every request as while stopping until the front
+   server has received every line it wrote (`__main__.wait_until_gathered`): the receipt is a
+   `GET /log` whose `after` reaches the last line (`LogBuffer.gathered`), and a line written
+   while it waits (a refusal of a submission, for one) moves the last line on, so the wait
+   goes on until a receipt covers it. It then waits once more for the answers being written,
+   so that the receipt's own answer is written, and exits. The wait is bounded at
+   `GATHER_BOUND_S` (10 s, the contract's figure: the front server's interval of 5 s and 5 s
+   of margin), timed by `__main__.TIMER` (`threading.Timer`; the fast suite replaces it) from
+   the moment `slice_service_stopped` is written; past it, the line
+   `slice_service_lines_not_gathered` with `last_line` (the last line's `n`) and `received`
+   (the highest line a receipt reached, 0 for none) is written, and it exits. A second stop
+   ends the wait at once with `slice_service_stopped`, `how` `second_stop`. Every line already
+   received when the wait would start means no wait at all; under `serve` that cannot happen,
+   since `slice_service_stopped` is always a new line. A stop that is a second stop before
+   the drain exits as before, without this wait. Tests: `tests/test_cli.py`
+   `TestGatheredBeforeItExits` (the receipt ends the wait and cancels the bound; a line
+   written during the wait must be gathered too, a stale wake-up and the drain's late
+   wake-up checked again; never gathered, the bound and its line, with what was received and
+   with nothing received; a second stop; nothing to gather and no timer made; the bound is
+   10 s), and `tests/test_serve_stop.py`
+   `test_once_stopped_it_answers_until_every_line_is_gathered_then_exits` (the real `serve`:
+   after `slice_service_stopped` it still answers, a refused submission's line is the last
+   gathered, every answer says `stopping`, and it exits on the receipt with the bound
+   cancelled) and `test_never_gathered_it_exits_at_the_bound_and_says_so`. The other tests
+   of `serve` either gather the way the front server does (`gather`) or meet a bound that has
+   passed at once (`helpers.PassedBoundTimer`).
 
 The log lines: `slice_service_stopping` with `stop` 1, the ids of the waiting slice jobs it
 ended (`waiting_ended`) and whether the pool was drained at once; `slice_service_stopping`
 with `stop` 2 at a second stop; `slice_service_stopped` with `how` (`drained` or
-`second_stop`) and `files_lost`; and `slice_service_answers_cut` when answers are cut. Past the time Railway gives a stopping container, Railway
+`second_stop`) and `files_lost`, the last line but those of step 5; `slice_service_answers_cut`
+when answers are cut; and `slice_service_lines_not_gathered` at the bound of step 5. Past the time Railway gives a stopping container, Railway
 kills the process and Orca dies with it (`PR_SET_PDEATHSIG`). Open: how long Railway gives a
 stopping container, whether it starts the new one first, and how long a new slice service
 takes to start ([Unmeasured](README.md#unmeasured)). Tests: `tests/test_jobs.py`
@@ -2014,12 +2047,19 @@ millisecond, `2026-11-27T22:13:05.412Z`) and `"component": "slice"`, puts those 
 keeps a value JSON cannot hold as its words, keeps the most recent 10,000 lines
 (`log_buffer.LOG_BUFFER_LINES`, *proposed* and settled at that figure), and passes each line
 on to its sink: under `serve`, one JSON line on stderr, so a line dropped from a full buffer is
-still in the process's output. The answer is `200` `{process, lines, dropped, more}`: the
-lines numbered after `after`, oldest first, at most 1,000 (`log_buffer.LOG_ANSWER_LINES`);
-`process`, `p` and 8 random hexadecimal characters made when the process starts, so that a
-restarted process, which numbers from 1 again, is told apart; `dropped`, how many lines after
-`after` the buffer no longer holds; and `more`, whether lines remain after the last one in
-`lines`. `after` left out is 0; any run of ASCII digits is a whole number, leading zeros
+still in the process's output. The answer is `200` `{process, lines, dropped, more,
+stopping}`: the lines numbered after `after`, oldest first, at most 1,000
+(`log_buffer.LOG_ANSWER_LINES`); `process`, `p` and 8 random hexadecimal characters made when
+the process starts, so that a restarted process, which numbers from 1 again, is told apart;
+`dropped`, how many lines after `after` the buffer no longer holds; `more`, whether lines
+remain after the last one in `lines`; and `stopping`, `true` once the slice service process
+has been asked to stop (`JobPool.stopping`, read before the lines), on which the front server
+asks again at once when `lines` holds any. Every ask is also a receipt: the buffer keeps the
+highest `after` asked, counted no further than the last line written then
+(`LogBuffer.received`, so a front server asking with a number of the previous process's
+receipts nothing it has not read), and `LogBuffer.gathered` is true once it reaches the last
+line (`LogBuffer.last_line`); `LogBuffer.when_gathered` tells its caller once, at that receipt
+(see [Asked to stop](#asked-to-stop), step 5). `after` left out is 0; any run of ASCII digits is a whole number, leading zeros
 dropped, and one of more than 18 digits (`web.AFTER_DIGITS`), past any line a process
 writes, is read as eighteen nines; one that is not ASCII digits (`-1`, `+1`, `1.5`, `²`, empty)
 is refused `400` `slice.bad_request` ("The slicer was asked for its log after a line that is
@@ -2034,7 +2074,11 @@ lines over two answers with `more`; a full buffer that drops the oldest and coun
 time from the fake clock, the component and the user key of each request's line, over
 uploads, submissions, a repeat, refusals and a slice job's transitions; a new process's new
 `process` and numbering; a failing buffer that changes no answer; the shape of
-[the contract's example](../contracts/examples/slice-http/log.json).
+[the contract's example](../contracts/examples/slice-http/log.json); `TestTheReceipt`: an
+`after` that reaches the last line is the receipt and one short of it is not, a line written
+after the receipt is still to be gathered, an `after` past the last line counts only the
+lines written, a buffer with no line is gathered, `when_gathered` told once, and the route's
+`stopping` false before the stop and true after.
 
 ### A plate's slice jobs: repeats, replacement and the places
 

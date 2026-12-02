@@ -199,6 +199,63 @@ class TestTheRoute:
         assert (answer.status_code, answer.get_json()["code"]) == (500, "slice.unexpected")
 
 
+class TestTheReceipt:
+    """contracts/slice-http-interface.md, "Gathered before it exits": a GET /log whose `after`
+    reaches the last line written tells the slice service that every line up to it is held."""
+
+    def test_an_after_that_reaches_the_last_line_is_the_receipt(self):
+        buffer = filled(3)
+        assert not buffer.gathered() and buffer.received() == 0
+        buffer.read(2)
+        assert not buffer.gathered() and buffer.received() == 2
+        buffer.read(3)
+        assert buffer.gathered() and (buffer.received(), buffer.last_line()) == (3, 3)
+
+    def test_a_line_written_after_the_receipt_is_still_to_be_gathered(self):
+        buffer = filled(3)
+        buffer.read(3)
+        buffer({"event": "slice_http_refused"})
+        assert not buffer.gathered() and buffer.last_line() == 4
+
+    def test_an_after_past_the_last_line_counts_only_the_lines_written(self):
+        # A front server that still holds the previous process's number asks with it first.
+        buffer = filled(3)
+        buffer.read(10 ** 18 - 1)
+        assert buffer.received() == 3
+        buffer({"event": "slice_service_stopped"})
+        assert not buffer.gathered()
+
+    def test_a_buffer_with_no_line_is_gathered(self):
+        assert filled(0).gathered()
+
+    def test_when_gathered_is_told_once_at_the_receipt(self):
+        buffer, told = filled(2), []
+        buffer.when_gathered(lambda: told.append("gathered"))
+        buffer.read(1)
+        assert told == []
+        buffer.read(2)
+        buffer.read(2)
+        assert told == ["gathered"]
+
+    def test_when_gathered_on_a_gathered_buffer_is_told_at_once(self):
+        buffer, told = filled(2), []
+        buffer.read(2)
+        buffer.when_gathered(lambda: told.append("gathered"))
+        assert told == ["gathered"]
+
+    def test_the_route_says_stopping_once_the_slice_service_is_asked_to_stop(self, tmp_path):
+        client, pool, buffer = app_with_buffer(tmp_path / "work")
+        buffer({"event": "slice_job", "state": "running"})
+        assert client.get("/log?after=0").get_json()["stopping"] is False
+        pool.stop()
+        body = client.get("/log?after=0").get_json()
+        assert body["stopping"] is True and [line["n"] for line in body["lines"]] == [1]
+        assert not buffer.gathered()
+        assert client.get("/log?after=1").get_json() == {"process": buffer.process, "lines": [], "dropped": 0,
+                                                          "more": False, "stopping": True}
+        assert buffer.gathered()
+
+
 class TestEveryLineCarriesItsUserKey:
     """Every line a request leads to carries the time from the test's clock, the component,
     and the user key the request carried."""

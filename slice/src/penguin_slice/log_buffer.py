@@ -45,6 +45,8 @@ class LogBuffer:
         self._clock = clock
         self._lines = collections.deque(maxlen=capacity)
         self._last = 0
+        self._received = 0            # the highest `after` asked, up to the last line written then
+        self._when_gathered = []      # told once, at the receipt of the last line
         self._lock = threading.Lock()
         self.process = process or "p" + secrets.token_hex(4)
 
@@ -59,11 +61,49 @@ class LogBuffer:
 
     def read(self, after, limit=LOG_ANSWER_LINES):
         """{process, lines, dropped, more}: the lines numbered after `after`, oldest first, at
-        most `limit`; how many of those were dropped from the buffer; whether more remain."""
+        most `limit`; how many of those were dropped from the buffer; whether more remain.
+        Asking with `after` is the receipt of every line up to it (counted no further than
+        the last line written), and tells when_gathered's callers once it reaches the last."""
         with self._lock:
             oldest = self._lines[0]["n"] if self._lines else self._last + 1
             dropped = max(0, oldest - 1 - after)          # lines after `after` no longer kept
             skip = max(after + 1, oldest) - oldest
             lines = list(itertools.islice(self._lines, skip, skip + limit))
             more = bool(lines) and lines[-1]["n"] < self._last
-            return {"process": self.process, "lines": lines, "dropped": dropped, "more": more}
+            self._received = max(self._received, min(after, self._last))
+            told = self._take_told()
+        for tell in told:
+            tell()
+        return {"process": self.process, "lines": lines, "dropped": dropped, "more": more}
+
+    def gathered(self):
+        """Whether a receipt has reached the last line written (contracts/slice-http-interface.md,
+        "Gathered before it exits")."""
+        with self._lock:
+            return self._received >= self._last
+
+    def received(self):
+        """The highest line a receipt has reached; 0 for none."""
+        with self._lock:
+            return self._received
+
+    def last_line(self):
+        """The number of the last line written; 0 for none."""
+        with self._lock:
+            return self._last
+
+    def when_gathered(self, tell):
+        """Call `tell()` once, as soon as a receipt reaches the last line written; at once when
+        one already has."""
+        with self._lock:
+            self._when_gathered.append(tell)
+            told = self._take_told()
+        for each in told:
+            each()
+
+    def _take_told(self):
+        """Under the lock: the callers to tell now, removed, when every line is received."""
+        if self._received < self._last:
+            return []
+        told, self._when_gathered = self._when_gathered, []
+        return told

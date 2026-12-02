@@ -512,7 +512,10 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
         after = request.args.get("after", "0")
         if not WHOLE_NUMBER.fullmatch(after):
             return _report("slice.bad_request", BAD_AFTER_MESSAGE, f"GET /log with after {after[:40]!r}", 400)
-        return jsonify(buffer.read(_after(after)))
+        # `stopping` first: a front server that sees it with lines asks again at once, and that
+        # ask is the receipt a stopping slice service waits for ("Gathered before it exits").
+        stopping = pool.stopping()
+        return jsonify({**buffer.read(_after(after)), "stopping": stopping})
 
     @app.get("/slices")
     def every_slice_job():
