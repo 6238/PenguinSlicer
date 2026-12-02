@@ -230,7 +230,7 @@ files for as long as any user can and, from phase 5, pair a printer of their own
 
 A stranger reaches nothing of anyone else's: not another user's parts or sliced files,
 and not another group's configuration or printer. What a stranger can take is a share of
-what everyone shares. The slice service's places (one slice running and two waiting, as
+what everyone shares. The slice service's places (one slice running and four waiting, as
 it starts) are shared by all users, so strangers slicing heavy plates can leave known
 users told that the slicer is busy; each slice is bounded by the slice service's memory
 ceiling and time limit, and Railway bills the memory held, so strangers' slices are paid
@@ -323,6 +323,17 @@ The page cannot read the cookie, so the front server tells it, on request, the u
 name and the names of their groups, from the cookie and without calling Onshape. The
 wizard uses that to name the configuration in use, to tie the work stored in the browser
 to its user, and to offer a user in several groups the others.
+
+**A user in very many groups.** Real users are in two or three groups, and the cookie
+holds them easily. A browser keeps no cookie over about 4 kB, though, so the cookie keeps
+a user's groups in the order Onshape gives them for as long as it stays under 3,800 bytes,
+and drops the rest; the first group is always kept, so that a sign-in never ends with no
+group. When any group is dropped, the log says how many. Such a user signs in and uses
+PenguinSlicer fully with the groups kept: each one's configuration and paired printer. A
+dropped group is out of reach as any group the user is not in: it is not offered, and a
+request naming it is refused. Which groups are dropped follows Onshape's order, not the
+user's choice, and only the log says that any were; nothing on the screen says so. With
+names of 80 characters and short tokens, about twenty groups fit.
 
 ### The cookie inside Onshape's panel
 
@@ -659,7 +670,7 @@ would be larger, as a failed slice with its own sentences
 ([the slice service's guide](../slice/README.md#when-things-go-wrong)), so that is what
 a user meets. The front server refuses to store a larger one all the same, as a second
 defence, and reports that slice job as failed with a sentence of its own. That sentence,
-like the slice service's, gives the limit as 52.4 MB, in the megabytes of a million bytes in
+like the slice service's, gives the limit as 50 MB, in the megabytes of 1,048,576 bytes in
 which the panel shows every file size, so that it agrees with the size a user reads for a
 file at the limit.
 
@@ -1123,7 +1134,7 @@ else a report carries, since a report comes from a browser like any other reques
 page sends at most a few reports a minute, and the front server holds one page to the
 same limit itself, six a minute, and one user to thirty a minute whatever page their
 browser says it is, so that a broken or hostile page cannot fill the log; it
-reads no report larger than 16 KB, many times an honest one. A report that breaks the
+reads no report larger than 16 kB, many times an honest one. A report that breaks the
 contract (a field missing, a value off its list, or a number too large for any honest
 figure) is refused and not written.
 
@@ -1137,13 +1148,13 @@ reported weeks later can still be looked into.
 slice service's, and from phase 5 the relay's and what the daemons report about
 themselves, together with the page's reports. The front server is the only thing that
 can write to the log bucket, so it gathers for the others. It fetches the slice
-service's lines over the private network, and it adds the group to each of them, since
+service's lines over the private network every five seconds, and it adds the group to each of them, since
 the slice service knows only the user key and the front server knows which group each
 slice was submitted for. A file is written once and never rewritten, because an object
 store has no way to add to a file. The front server keeps in the state bucket how far it
 has gathered, so one started after a restart goes on from there and gathers no line
 twice; when the slice service has restarted, it starts again from the new one's first
-line. A slice service that does not answer is said once in the log, not once a minute.
+line. A slice service that does not answer is said once in the log, not at every gathering.
 
 **Every line carries the component that wrote it.** Picking out one component's lines
 is the reader's job, not the store's.
@@ -1157,9 +1168,38 @@ That command filters by component and shows every time in Pacific time. What els
 reports, and the form of a line, are in
 [the architecture](../docs/architecture.md#reading-what-happened).
 
-A crash loses up to the last minute of lines from the log bucket; they remain in
-Railway's log view for its seven days. A deploy loses none, since a stopping front
-server writes what it has gathered.
+### What a deploy or a crash loses from the log
+
+Every line lost from the log bucket is still in Railway's log view for its seven days,
+since every component also writes each line there at once. From the log bucket:
+
+- **A deploy of the front server loses no line.** A stopping front server writes what it
+  has gathered, and the slice service keeps its lines until they are asked for, so the
+  new front server goes on from where the old one stopped.
+- **A crash of the front server loses up to the last minute of lines,** of every
+  component: those it held for the minute's file and had not yet written.
+- **A deploy of the slice container loses no line,** as the next section says.
+- **A crash of the slice container loses at most five seconds of its lines,** those
+  written since the last gathering.
+- **A crash of Orca loses nothing.** The slice service is a separate process that goes on
+  running, writes the failure, and its lines are gathered as any others.
+
+#### The slice service's last lines at a deploy
+
+A slice service asked to stop, once its sliced files are collected, waits until the front
+server has received every line it wrote, and only then exits. The front server gathers
+every five seconds and, when a slice service says it is stopping, asks again at once, which
+tells the slice service that its lines are received; so the wait is at most about five
+seconds, and a deploy of the slice container takes about that much longer. The wait is
+bounded at ten seconds, so that a front server down at that moment cannot hold up the
+deploy; past the bound, the lines not gathered are in Railway's log view only. The whole
+of it is in [the architecture](../docs/architecture.md#the-slice-services-lines-at-a-deploy),
+and the slice service's half in
+[its guide](../slice/README.md#the-slice-services-last-lines-at-a-deploy).
+
+That a deploy which updates both containers loses no line in practice is tested on the
+hosted service in phase 3, which also measures how long Railway lets a stopping container
+run; the slice service's wait of at most ten seconds must fit inside it.
 
 ## The limits that matter
 
@@ -1182,19 +1222,21 @@ the page keeps retrying is in
 | Idle daemons served | About fifty | Room left for users' requests | This guide's proposal, within the 100 threads | A test that holds that many open; the same log line |
 | Pages following a slice job or a print at once | Forty | A user's request finding a free thread | This guide's proposal, within the 100 threads | The same test and log line |
 | Progress streams one user may hold | Four | One user not taking every thread | This guide's proposal | A test with a fifth stream |
-| One part | At most 7.5 MB | The slice service's checks and memory | The plate configuration's contract | A test at the limit; one real upload |
+| One part | At most 7.5 MB, which holds a binary STL of the most triangles a part may have, 157,284 | The slice service's checks and memory | The plate configuration's contract | A test at the limit and one byte over it; one real upload |
 | A sliced file | At most 50 MB; 0.08 to 14.1 MB so far | Every fetch staying inside the 100 MB Cloudflare allows one request | The design's choice; the range is measured on the plates sliced so far | A test with a larger file; the log line that records each stored file's size |
 | A progress stream with nothing to report | A line at least every 15 seconds | The stream staying open, and the page's 45 seconds | Cloudflare's and Railway's limits | |
 | Any one request | Closed by Railway after 15 minutes | Nothing of ours | Railway's limit | Tried on the hosted service |
 | How long a sign-in lasts | Thirty days from its last use | Onshape's allowance | The design's choice | |
-| The cookie's size | About 4 KB | The user being able to sign in | Browsers' limit | A test with many groups |
+| The cookie's size | Under 3,800 bytes: a user's groups kept in Onshape's order while it stays under, the rest dropped | The user being able to sign in, under the browsers' 4 kB | Browsers' limit; the owner's ruling | Tests with many long-named groups and long tokens |
 | What a sign-in costs | 2 calls to Onshape | The allowance of 2,500 a year | Onshape's interface | Calls counted in a test and in the log |
 | The previous cookie key kept | One week | Users away briefly | The design's choice | |
 | A sliced file kept | Two hours after its slice ended, or after its last print ended if later | Sending again after a print | The design's choice | |
 | R2's backstop on sliced files | Three days from last stored | A file the front server failed to delete | The design's choice | Set at R2 |
 | Log lines in the log bucket | Ninety days | A problem reported weeks later | The design's choice | Set at R2 |
-| Gathering the log | About once a minute | Lines lost in a crash | The design's choice | |
-| The page's reports about itself | Six a minute from one page and thirty from one user, at most 16 KB each | The log not filling from one page | The design's choice; the figures are the builder's | A test that reports faster than the limit, and one that sends too large a report |
+| Gathering the slice service's lines | Every five seconds, and at once again for a slice service that is stopping | Lines lost in a crash of the slice container; how long a stopping slice service waits | The owner's ruling | |
+| A stopping slice service's wait for its lines to be gathered | At most ten seconds | A deploy of the slice container losing no line, without being held up by a front server that is down | The slice service's interface | |
+| Writing the log bucket | About once a minute | Lines lost in a crash of the front server | The design's choice | |
+| The page's reports about itself | Six a minute from one page and thirty from one user, at most 16 kB each | The log not filling from one page | The design's choice; the figures are the builder's | A test that reports faster than the limit, and one that sends too large a report |
 | Parts one user may upload | 120 a minute | The slice service's part store and checks | The builder's: a set of 25 parts uploaded again after a restart, with room to spare | A test past the limit |
 | Plate configurations one user may submit | 30 a minute | The slice service's queue | The builder's | A test past the limit |
 | The sweep of expired sliced files | Every ten minutes, and at each start | How long past its two hours a sliced file nobody asks for can exist | The builder's | |
@@ -1203,8 +1245,16 @@ the page keeps retrying is in
 
 A sentence more on each row that needs one.
 
-**The cookie's size** is unconfirmed to fit; see
-[Whether the cookie fits](#whether-the-cookie-fits).
+**Every size a user reads** counts a kilobyte as 1,024 bytes and a megabyte as 1,048,576,
+rounded up to a tenth, by the one rule every component follows: so the part's limit is
+exactly 7.5 such megabytes and reads "7.5 MB", and the sliced file's limit reads "50 MB".
+A Mac's Finder counts a megabyte as a million bytes, so a file the Finder calls 7.8 MB is
+accepted and shown as 7.5 MB.
+
+**The cookie's size** is kept under its line by dropping groups
+([A user in very many groups](#groups-and-the-current-group)); whether Onshape's tokens
+leave room for enough groups is learned in phase 3
+([Whether the cookie fits](#whether-the-cookie-fits)).
 
 **The backstop** means a file the front server failed to delete is gone within about
 four days, as [Why R2's own rule cannot do this alone](#why-r2s-own-rule-cannot-do-this-alone)
@@ -1238,21 +1288,21 @@ of these holds one for as long as it lasts:
   lasts hours;
 - the front server's own following of an unfinished slice job. These are counted among
   the 100 and not apart, so there is one set of threads to size and to watch. The slice
-  service starts with one slice running and two allowed to wait, so they take at most
-  three;
+  service starts with one slice running and four allowed to wait, so they take at most
+  five;
 - an upload or a download in progress, and every short request for the moment it takes.
 
 **The target, which is this guide's proposal,** is about fifty idle daemons and forty
 pages following a slice job or a print at once. The sum is 50 threads for idle daemons,
-40 for pages following, 3 for the front server's own following of slice jobs and 7 left
+40 for pages following, 5 for the front server's own following of slice jobs and 5 left
 for uploads, downloads and short requests: 100. The use intended at first, a few groups
 with a printer each, is far below it.
 
 The test of the forty is harder than this sum. Until prints exist, every page follows a
 slice job, and since one user holds at most four streams (below), forty pages are ten
-users each following a slice job of their own: ten followings, not three. The test holds
+users each following a slice job of their own: ten followings, not five. The test holds
 those forty streams and ten followings on 57 threads (40 for the pages, 10 for the
-followings, 7 spare) and still answers twenty short requests while they are open. Three
+followings, 7 spare) and still answers twenty short requests while they are open. Five
 followings remain the most the slice service as configured gives the front server to follow
 at once, so the sum of 100 stands. With the relay joined, the test of the whole target adds
 fifty idle daemons' held syncs to those forty streams and ten followings, on 107 threads
@@ -1363,8 +1413,22 @@ cannot be used for) is in [the architecture](../docs/architecture.md#security).
 Every failure the front server reports is an
 [error report](../contracts/error-report.md): what happened in a sentence a user
 understands, what to do next, and the underlying detail kept for the log. The slice
-service's and the relay's error reports are passed to the page as they came. These are
-the front server's own.
+service's and the relay's error reports are passed to the page as they came.
+
+PenguinSlicer is a hosted service, and its sentences are those of one: a user reads what
+they can do something about, and nothing of how the service works inside. No sentence
+the front server writes for a user speaks of disk, files or folders, memory, a store or
+bucket, a crash, a request, anything needing fixing or any part of the service by name;
+those go to the log, for whoever runs PenguinSlicer. Every failure is of one of two kinds.
+A failure the user can act on says what is wrong and what to change. A failure of the
+service, which nothing the user changes can fix, shows every user the same two sentences:
+"Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer team what you
+were doing when it happened." They give no means of reaching the team, which a user finds
+from the context, and they never offer to try again; the page offers that by its own
+button only where trying again can help. What went wrong is in the log, so that support
+can tell each failure from any other from the log alone.
+
+These are the front server's own.
 
 | What happened | What the user sees | What they can do |
 |---|---|---|
@@ -1378,11 +1442,12 @@ the front server's own.
 | The group's saved configuration is invalid | No error. The wizard works with the built-in default, and its header names the default | Whoever wrote the document reads what is wrong in the log |
 | The sliced file has expired | That it has expired | Slice the plate again |
 | There is no such sliced file of theirs | That it is not known | Slice the plate again |
-| A sliced file larger than 50 MB reached the front server | That the sliced file is too large to keep. In practice the slice service ends such a slice first, with its own sentences | Put fewer instances on the plate, or use a new plate |
+| A sliced file larger than 50 MB reached the front server | That the plate's sliced file would be larger than 50 MB. In practice the slice service ends such a slice first, with its own sentences | Put fewer instances on the plate, or use a new plate |
 | The user already holds four progress streams | The wizard's to design | Close a tab |
 | The slice service is stopping for a deploy | The slice shown as waiting, with words that the slicer is restarting | Nothing: the page submits again by itself, for up to 300 seconds |
 | The slice service did not answer | Nothing at first, then that the server is being slow | Nothing: the page retries |
 | The state bucket did not answer | The same | Nothing: the page retries |
+| A request of the wrong form, one the front server does not offer, a sliced file asked for before it is ready, or an unexpected failure inside the front server | The service's two sentences: something went wrong inside PenguinSlicer, and to tell the PenguinSlicer team what they were doing | Tell the PenguinSlicer team; the page tries again by itself where trying again can help |
 
 **Cancelling.** A slice cannot be cancelled by hand; a changed plate's new slice job
 replaces that plate's earlier unfinished one, and the slice service stops Orca for it.
@@ -1406,7 +1471,8 @@ because each thing outside the front server has a stand-in the test controls.
   receives. No test calls Onshape, and a test fails if anything tries.
 - **The slice service** is a stand-in that answers as its interface does, and lets a
   test put its events in an exact order: a slice ending just before a restart, a fetch
-  failing halfway, an answer that it is stopping.
+  failing halfway, an answer that it is stopping. Asked to stop, it waits for its lines to
+  be gathered as the slice service does, for at most ten seconds of the test's clock.
 - **The buckets** are the folder form, in a fresh temporary folder for each test.
 - **Time** is a clock the test moves. Thirty days, two hours, a minute and fifteen
   seconds each pass in an instant, and no test ever waits to see whether something has
@@ -1416,7 +1482,14 @@ Rules a manager can hold the builder to:
 
 - Every refusal, limit and change of state in this guide has a test that reaches it and
   checks what the caller sees. Every error report has a test that produces it on
-  purpose.
+  purpose, and one test walks every sentence the front server can write for a user and
+  checks its words: the service's two sentences for a failure of the service, and nothing
+  of the inside of the service in any other.
+- Every size a user reads follows the one rule for sizes, tested at each of its
+  boundaries and at each limit.
+- **The everyday tests finish in seconds.** They take 7 to 10 seconds on one worker,
+  which the owner ruled on Wed 2026-12-02 meets the plan's target "finishes in seconds",
+  so nothing is built to make them faster.
 - The tests that every request needs a signed-in user, that every request acting for a
   group checks the group, and that every changing request needs the wizard's mark, are
   written to discover the front server's requests by themselves, so a request added
@@ -1572,11 +1645,18 @@ The phases are the plan's.
   stored, counting its two hours from when the slice service says it ended; a finished one
   already stored is not fetched again, and one whose sliced file has expired is never
   stored again;
-- the log's gathering of the slice service's lines once a minute, each with the group its
-  slice was submitted for added, none gathered twice, even across a restart of either
-  component; and the page's reports about itself, one line each with only the fields the
-  contract lists, at most six a minute from one page and thirty from one user, and at most
-  16 KB each;
+- the log's gathering of the slice service's lines every five seconds, each with the group
+  its slice was submitted for added, none gathered twice, even across a restart of either
+  component, and asked again at once from a slice service that is stopping, so that it
+  exits with every line gathered; and the page's reports about itself, one line each with
+  only the fields the contract lists, at most six a minute from one page and thirty from
+  one user, and at most 16 kB each;
+- the sentences of a hosted service: every failure of the service shown with the service's
+  two sentences and told apart in the log, nothing of the inside of the service in any
+  sentence a user reads, and every size a user reads in kilobytes of 1,024 bytes and
+  megabytes of 1,048,576;
+- a user in very many groups signed in with the groups that fit in the cookie, in
+  Onshape's order, the rest dropped and said in the log;
 - the tests across the whole: each row of the table of what a restart does, as far as phase
   2 has them; forty progress streams held open with short requests still answered, and a
   request that finds every thread busy served as soon as one is free; no secret in any
@@ -1608,7 +1688,7 @@ delivery's relay was built at the same time, and then the relay joined (below):
 - letting the daemons' requests in: every request under the relay's own paths goes to the
   relay as it arrived, with no sign-in and none of the rules for a page's requests; the one
   limit of the front server's own it meets is the bound on every request's body (about
-  7.5 MB, over a hundred times the most the relay itself takes, 64 KB), so that nobody can
+  7.5 MB, over a hundred times the most the relay itself takes, 64 kB), so that nobody can
   make the web server store gigabytes on disk: a larger body, which no daemon sends, is
   refused unread and never reaches the relay. Its answer goes back as the relay gave it, with only the version and the mark not to keep it
   added; the client's address the relay sees is the connection's own, never what a client
@@ -1708,10 +1788,11 @@ What the joining found between the front server and the relay is in its record, 
 mismatch was settled on the side that departed from the written seam. Hosted, the client's
 address as Cloudflare reports it is phase 3's.
 
-Measured while building: the cookie of a user in sixty groups with long names is about ten
-kilobytes, more than a browser keeps, so such a user could not sign in; whether real
-accounts come near that is still the open question
-[Whether the cookie fits](#whether-the-cookie-fits).
+Measured while building: the cookie of a user in sixty groups with names of 80
+characters would be about ten kilobytes, more than a browser keeps; with the groups capped
+by the cookie's size such a user keeps the first twenty and signs in
+([A user in very many groups](#groups-and-the-current-group)). How long real tokens are is
+still to be learned ([Whether the cookie fits](#whether-the-cookie-fits)).
 
 Two things learned while building the upload: the web server underneath receives a whole
 request before the front server's code sees it, keeping a large one in a temporary file
@@ -1929,28 +2010,24 @@ of work with Onshape parts make the trip to Onshape again.
 
 #### Whether the cookie fits
 
-To be learned, with a real account: the size of the cookie. A browser cookie holds
-about 4 KB, and this one must carry the identity, every group's id and name, and two
-tokens, all encrypted, which adds size. Why it matters: a cookie that is too large is
-silently dropped by the browser, so a user in many groups could never sign in. What
-depends on it: if it does not fit, the tokens leave the cookie until phase 4 needs
-them, which removes most of its size; any design that keeps part of the sign-in on the
-server instead would give up "no sessions" for that part.
+Decided: the cookie always fits for a user's groups. A browser cookie holds about 4 kB,
+and this one carries the identity, the user's groups by id and name, and two tokens, all
+encrypted, which adds size. A cookie that is too large is silently dropped by the browser,
+so the cookie keeps the user's groups in Onshape's order for as long as it stays under
+3,800 bytes and drops the rest, with a line in the log saying how many
+([A user in very many groups](#groups-and-the-current-group)). Real users are in two or
+three groups, which always fit; a user in more groups than fit signs in with the first
+ones. The one case the cap cannot help is the first group alone passing the line, which
+only very long tokens could cause: it is kept, so that a sign-in never ends with no group,
+and the log says the cookie's size.
+
+To be learned, with a real account in phase 3: how long Onshape's tokens are. Tokens of
+1,000 characters each would take about 2,700 bytes of the cookie and leave room for few
+groups. If they do, the next step is to take the tokens out of the cookie until phase 4
+needs them, which removes most of its size; any design that keeps part of the sign-in on
+the server instead would give up "no sessions" for that part.
 
 ### Left open by the design
-
-#### The slice service's last lines at a deploy
-
-At a deploy of the slice container, up to the last minute of the slice service's lines can
-be missing from the log: the front server gathers them once a minute, and the slice service
-exits without waiting for the next gathering. A deploy of the front server itself loses
-none. Whether to accept that, or to change the slice service or the front server so that
-those lines are gathered before the slice service exits, is the owner's choice; it spans
-the two components, so it is set out in full, with each option's cost and what a reader
-of the log sees, in
-[the architecture](../docs/architecture.md#the-slice-services-lines-at-a-deploy). The slice
-service's guide carries
-[the same item](../slice/README.md#the-slice-services-last-lines-at-a-deploy).
 
 #### The figures for users at once
 

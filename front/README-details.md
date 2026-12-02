@@ -22,7 +22,9 @@ and [the two-hour rule and the sweep](#two-hours-the-sweep-and-the-backstop) wit
 once-a-minute line on how full the server is ([the log](#the-log)); and items 17 to 20, the
 collecting at start, the log's gathering and the page's reports, the tests across the whole
 (but for those that need a second release) and the joined suite in `together/`
-([Running phase 2 on one machine](#running-phase-2-on-one-machine)).
+([Running phase 2 on one machine](#running-phase-2-on-one-machine)); and the front server's
+half of the owner's feedback on the phase 2 review, items 19, 20, 21, 24 and 25 (listed
+under [Phase 2](#phase-2-one-machine-no-onshape-no-printer)).
 Of [Phase 5](#phase-5-the-printer), items 1 to 9 are built, against the stand-in relay: the
 stand-in relay itself ([the fakes as built](#the-fast-suite)), the store for the relay's
 records, the relay's secret keys with the relay made at start (a start that fails stopping
@@ -497,11 +499,18 @@ designed with phase 4; build no renewal before then. **Open:**
 [whether renewing a token counts as a call](README.md#whether-renewing-a-token-counts-as-a-call):
 log every renewal as a call to Onshape until it is known.
 
-**Size.** A browser drops a cookie over about 4 KB without a word, and that user could
-never sign in. **Open:** [whether the cookie fits](README.md#whether-the-cookie-fits),
-measured with a real account in phase 3; if it does not fit, the tokens leave the cookie
-until phase 4 needs them. The front server writes a log line, with the size, whenever a
-cookie it sets is over 3,800 bytes (*proposed*).
+**Size: the groups capped by it** (the owner's feedback on the phase 2 review, item 24). A
+browser drops a cookie over about 4 kB without a word, and that user could never sign in. So
+the cookie keeps the user's groups in the order Onshape gives them for as long as it stays
+under 3,800 bytes (`COOKIE_SIZE_LINE_BYTES`, counted as the browser counts it, `name=value`),
+and drops the rest; the first group is always kept, even when it alone takes the cookie past
+3,800 bytes, so that a sign-in never ends with no group. When any group is dropped the front
+server writes one line, `groups_dropped`, naming how many. A dropped group is a group the
+cookie does not list: `/api/me` never offers it, and a request naming it is refused
+`front.group_not_allowed` ([Groups and the current group](#groups-and-the-current-group)).
+Which groups are dropped follows Onshape's order, not the user's choice, and only the log
+says that any were. **Open:** how long Onshape's tokens are, learned with a real account in
+phase 3 ([whether the cookie fits](README.md#whether-the-cookie-fits)).
 
 ### Two cookie keys, and replacing one
 
@@ -532,11 +541,17 @@ days (`COOKIE_LIFETIME_S`) move on when more than `COOKIE_EXTEND_AFTER_S` (86,40
 passed since `used_at`, on every answer to a request that read the cookie, an error
 included; a request that reads no cookie (a path not offered) carries none. The cookie goes
 out with `Max-Age` of the thirty days; `Secure; SameSite=None` whenever `PENGUIN_BASE_URL`
-is `https`, `SameSite=Lax` otherwise. A cookie set over `COOKIE_SIZE_LINE_BYTES` (3,800)
-writes `cookie_large` with `bytes`, `user_key` and `groups` (the count). Measured: the
-development identity's cookie is far under it; one of a user in sixty groups of
-80-character names, with two 40-character tokens, is 10,360 bytes, which no browser keeps
-([Whether the cookie fits](README.md#whether-the-cookie-fits) stays open for phase 3).
+is `https`, `SameSite=Lax` otherwise. Every cookie set (`identity.set_cookie_for`, at
+sign-in and when the thirty days move on) is sealed by `CookieKey.seal_fitted`: the most
+groups, in their order and at least one, whose sealed cookie is under
+`COOKIE_SIZE_LINE_BYTES` (3,800); a sealed cookie's length depends on its fields alone, never
+on its nonce, so the number kept is found by halving. A drop writes `groups_dropped` with
+`user_key`, `kept`, `dropped` and `bytes` (the cookie's size); a cookie still at or over
+3,800 bytes, which only a first group that alone passes the line makes, writes
+`cookie_large` with `bytes`, `user_key` and `groups` (the count kept). A cookie moved on
+holds the groups already kept, so it drops none again. Measured: the development identity's
+cookie is far under the line; a user in sixty groups of 80-character names, with two
+40-character tokens, keeps the first 20, a cookie of 3,746 bytes.
 
 ### Tests
 
@@ -554,8 +569,11 @@ On a fake clock:
   machine `HttpOnly`, `SameSite=Lax`, no `Secure`.
 - A cookie made with the previous key is accepted, rewritten with the current key, and the
   use is logged (phase 3).
-- The cookie of a user with sixty groups of 80-character names (*proposed* figures) is set,
-  and the test reports its size; one over 3,800 bytes writes the size line.
+- The cookie of a user with sixty groups of 80-character names keeps the first that fit,
+  under 3,800 bytes, writes `groups_dropped` and no `cookie_large`, and the test reports
+  how many it kept and its size; a first group that alone passes the line is kept, with
+  `cookie_large`. The sign-ins of users in many long-named groups with tokens of 40 to 1,200
+  characters are in `tests/test_groups.py` ([Groups and the current group](#groups-and-the-current-group)).
 - A restart of the front server with the same keys reads every cookie set before it.
 - A cookie of the previous format is read by the new front server.
 
@@ -610,7 +628,10 @@ requests act for no group.
 key, and `name`) and `groups` (at least one, each `id` and `name`, in a fixed order; "the
 first of the user's groups" is the first of this list). In phase 2 it answers the
 development identity's made-up user and group. *Proposed:* the order is Onshape's order at
-sign-in, with a group of one last.
+sign-in, with a group of one last. The list is the groups the cookie carries: those of a
+user in more groups than fit under the cookie's 3,800 bytes are cut to the first that fit
+([The cookie](#the-cookie), "Size: the groups capped by it"); a dropped group is never
+offered, and naming it is refused as naming any group the cookie does not list.
 
 **When the groups are read again.** The groups in the cookie are read from Onshape at every
 sign-in, and in two other cases:
@@ -664,6 +685,12 @@ Built: `tests/test_groups.py`, except those marked phase 4.
 - A `GET` with the group in the query alone is accepted.
 - `/api/me` answers the cookie's user and groups in order, and the stand-in for Onshape
   receives no call.
+- A user in many groups (built, item 24): users of 30 to 200 groups of 20- to 80-character
+  names, with tokens of 40 to 1,200 characters, sign in with the first groups in Onshape's
+  order, as many as keep the cookie under 3,800 bytes and not one more, and one line
+  `groups_dropped`; such a user uses a kept group and is refused a dropped one
+  `front.group_not_allowed`; a user in three groups with long tokens keeps all three and
+  writes no line; a cookie moved on keeps the same groups and drops none again.
 - With `PENGUIN_GROUPS_REREAD` `never`, no request reads the groups again, however old the
   cookie (fake clock).
 - In the panel, a company the cookie does not list makes one read from the stand-in; a
@@ -912,8 +939,10 @@ a part's bytes; only the slice service applies the scale. The slice service keep
 that passes in its **part store**, under the user key, the part's SHA-256 **hash** and its
 units, for two hours after its last use. The front server keeps no copy.
 
-- **Size.** At most 7,500,084 bytes (7.5 MB, the plate configuration's `MAX_PART_BYTES`).
-  A `Content-Length` over it is refused `413` before the body is read, with the slice
+- **Size.** At most 7,864,320 bytes (7.5 MB of 1,048,576 bytes, the plate configuration's
+  `MAX_PART_BYTES`; the largest binary STL of its 157,284 triangles, 7,864,284 bytes, is
+  36 bytes under it). A `Content-Length` over it, from 7,864,321 bytes, is refused `413`
+  before the body is read, with the slice
   service's own report for that limit, `slice.part_too_detailed`, exactly as
   [examples/error-report-part-over-size.json](../contracts/examples/error-report-part-over-size.json)
   holds it; the slice service's suite asserts its own answer against the same file. No
@@ -921,7 +950,7 @@ units, for two hours after its last use. The front server keeps no copy.
 - **Passed in pieces.** The body passes to the slice service in pieces of at most
   `PIECE_BYTES` (64 KiB) and is never held whole by the front server's code, so its memory
   does not grow with the uploads under way. The web server, waitress, receives the whole
-  body before the application runs, keeping a body over 512 KB in a temporary file rather
+  body before the application runs, keeping a body over 512 kB in a temporary file rather
   than in memory; so "refused before the body is read" means before the front server reads
   it, and the slice service is never sent a byte of it.
 - **A repeat.** The same bytes under the same units answer the same record and count as a
@@ -935,8 +964,9 @@ units, for two hours after its last use. The front server keeps no copy.
 **As built** (`penguin_front.parts`, `penguin_front.ratelimit.RateLimit`): the checks run in
 this order: signed in; the current group; `Content-Length` (none is `400`
 `front.bad_request`, over the limit is the slice service's `413` report made by the front
-server, `parts.over_size(length)`, whose `detail` gives the length sent and equals the
-example's at 7,500,085); the limit on how fast; then the upload. The limit's window slides:
+server, `parts.over_size(length)`, whose `message` states the limit by the rule for sizes,
+"larger than 7.5 MB" ([Error reports](#error-reports)), and whose `detail` gives the length
+sent and equals the example's at 7,864,321); the limit on how fast; then the upload. The limit's window slides:
 a user may make `PART_UPLOADS_PER_MINUTE` uploads in any sixty seconds of the front
 server's clock; a refused request does not count; `Retry-After` is the whole seconds until
 the oldest counted upload leaves the window, at least 1; the counts are in memory, so a
@@ -954,10 +984,12 @@ the 7.5 MB limit; a lower limit has no fallback.
 - An uploaded part reaches the stand-in byte for byte with the cookie's user key and its
   `units`; the stand-in's record reaches the page unchanged, `201`.
 - Each refusal of the stand-in reaches the page unchanged with its status.
-- A `Content-Length` of 7,500,085 is refused `413` before any byte of the body is read
+- A `Content-Length` of 7,864,321 is refused `413` before any byte of the body is read
   (the stand-in receives nothing), with a body equal to
   [examples/error-report-part-over-size.json](../contracts/examples/error-report-part-over-size.json);
-  7,500,084 passes. No `Content-Length` is `400` `front.bad_request`.
+  a body of exactly 7,864,320 bytes reaches the slice service, and so does the largest
+  binary STL of 157,284 triangles, which it keeps (built, item 20). No `Content-Length` is
+  `400` `front.bad_request`.
 - A part streamed through a stand-in that reads slowly does not raise the front server's
   memory by the part's size, measured by the bytes held in the pipe: a slice service of the
   test's that reads the upload piece by piece notes, after each piece, how far the front
@@ -985,7 +1017,8 @@ turn or runs in the slice container.
   `MAX_PLATE_CONFIGURATION_BYTES`, *proposed* there); a larger body is refused `413` before
   it is read, with the slice service's report for that limit, exactly as
   [examples/error-report-plate-configuration-over-size.json](../contracts/examples/error-report-plate-configuration-over-size.json)
-  holds it, which both components' suites assert.
+  holds it, which both components' suites assert: a failure of the service, so the
+  service's words, with the slice service's own sentence first in the `detail`.
 - **The current group** is noted beside the slice job, for the log and for the sliced
   file's record. On acceptance the front server writes the slice job's record
   in the state bucket ([The records](#the-records-of-a-sliced-file)) with the group and the
@@ -1009,7 +1042,7 @@ turn or runs in the slice container.
   seconds. The front server holds no submission back for later and never turns
   `slice.stopping` into another answer.
 - **Several slice jobs for one user.** Nothing limits a user's slice jobs; everyone shares
-  the slice service's places (one running and two waiting, as it starts). The only slice job
+  the slice service's places (one running and four waiting, as it starts). The only slice job
   a submission replaces is the earlier unfinished slice job of the same plate (the same user
   key and `plate_id`), which the slice service ends, its last report `cancelled` with
   `cancel_reason` `replaced`. The front server does nothing for the replacement except
@@ -1127,9 +1160,9 @@ sequenceDiagram
   its `Content-Length`, and counts the bytes as they pass in case it lies, stops at the
   limit, still tells the slice service to delete its copy, writes the slice job's record as
   failed, and passes the `done` report to the pages as `failed`, with the same `sequence`
-  and the error `front.sliced_file_too_large` ("This plate's sliced file is larger than
-  52.4 MB, too large to keep.": the limit in the megabytes of a million bytes in which the
-  wizard shows every file size). The slice service ends such a slice first,
+  and the error `front.sliced_file_too_large` ("This plate's sliced file would be larger
+  than 50 MB.": the limit by the rule for sizes a user reads,
+  [Sizes a user reads](../contracts/README.md#sizes-a-user-reads)). The slice service ends such a slice first,
   as `slice.output_too_large`, so this is a second defence. The plates measured so far gave
   0.08 to 14.1 MB ([the architecture](../docs/architecture.md#the-sliced-file)).
 
@@ -1665,7 +1698,7 @@ server never gives the wizard a configuration it cannot use:**
   which names the Bambu Lab H2S with the 0.6 mm High Flow nozzle.
 - A group whose saved document is invalid, by the six rules of
   [When a document is invalid](../contracts/configuration.md#when-a-document-is-invalid)
-  (larger than 256 KB, *proposed* there; not a JSON object; an unknown `format`; a missing or
+  (larger than 256 kB, 262,144 bytes, *proposed* there; not a JSON object; an unknown `format`; a missing or
   unlisted field; a wrong type or a broken rule; a profile's `printer` not the document's; an
   override not a string), gets the built-in default in its place, with `source`
   `"default"`. The saved file is left untouched, and the front server writes an error line
@@ -1761,7 +1794,7 @@ Built: `tests/test_configuration.py`.
   the first filament before rule 4 in the third, and rule 5 before rule 4 in one profile.
 - A document at each upper limit (a 40-character name, a 120-character purpose, a
   2,000-character note, 20 filaments, 20 profiles, a 100-character override name) is read
-  as the group's own and accepted on a write; a document of exactly 256 KB is read, not
+  as the group's own and accepted on a write; a document of exactly 256 kB is read, not
   refused by rule 1.
 - A wrong `format` that is a list or an object is shown by its kind.
 - A write with `based_on` `null` creates the document; a second such write answers `409`.
@@ -1927,8 +1960,9 @@ and parts' names, which is why the log bucket is private.
 **Gathering.** The front server is the only thing that can write to the log bucket, so it
 gathers for the others: the slice service's lines, fetched over the private network
 ([`GET /log?after=<n>`](../contracts/slice-http-interface.md#get-logaftern), passing back the
-last `n` received, asking again at once while `more` is true, starting again from `0` when
-the answer's `process` changes, and writing one line of its own whenever `dropped` is not 0);
+last `n` received, asking again at once while `more` is true or, from a stopping slice
+service, `stopping` is true, starting again from `0` when the answer's `process` changes, and
+writing one line of its own whenever `dropped` is not 0);
 the page's [reports about itself](#the-pages-reports-about-itself); and from
 phase 5 the relay's lines and what the daemons report about themselves, which the relay
 hands to the `log` the front server supplies, in its own process, so they are written at
@@ -1940,11 +1974,21 @@ slice job it cannot place keeps no group.
 **The gathering as built** (`penguin_front.gathering.Gatherer`, started by the running
 server; `gather_once()` for the tests):
 
-- every `LOG_GATHER_S` (60) on the front server's clock, and once at start, it asks
-  `GET /log?after=<n>` and asks again at once while `more` is true and the answer held a
-  line it kept (an answer of only unreadable lines leaves `after` where it was, and asked
-  again would answer the same), at most `MAX_ASKS` (100) times in one gathering (*proposed*: ten times the 10,000
-  lines the slice service keeps), the rest waiting for the next minute;
+- every `LOG_GATHER_S` (5) on the front server's clock, and once at start, it asks
+  `GET /log?after=<n>` and asks again at once while the answer held a line it kept and
+  `more` or `stopping` is true (an answer of only unreadable lines leaves `after` where it
+  was, and asked again would answer the same), at most `MAX_ASKS` (100) times in one
+  gathering (*proposed*: ten times the 10,000 lines the slice service keeps), the rest
+  waiting for the next gathering;
+- **the receipt** (the owner's feedback on the phase 2 review, item 19): a stopping slice
+  service exits only once an asking's `after` reaches its last line, for at most 10 seconds
+  from its last line `slice_service_stopped`
+  ([Gathered before it exits](../contracts/slice-http-interface.md#gathered-before-it-exits)).
+  Asking again at once after an answer saying `stopping` with a line kept gives that
+  receipt within the same gathering, so a slice service drained between two gatherings
+  exits at the next, at most 5 seconds later. An answer without `stopping`, from a slice
+  service of the previous version, is read as not stopping; one whose `stopping` is not a
+  boolean is not the log;
 - a line whose `n` is not a whole number past the last one received, or that is not an
   object, is dropped and counted in one line `slice_log_lines_unreadable` (`process`,
   `count`), so no line is gathered twice; so is a line whose `n` is past the highest the
@@ -1966,8 +2010,8 @@ server; `gather_once()` for the tests):
   `log_cursor`: `process` and `after`), read at the first gathering and written after each
   gathering that moved it, so that a front server started later goes on from there and
   gathers no line twice; a cursor of another form, or of a format it does not read, is no
-  cursor. A cursor that cannot be read writes `slice_log_cursor_unreadable` and that minute
-  gathers nothing, so that lines are not gathered again; one that cannot be written writes
+  cursor. A cursor that cannot be read writes `slice_log_cursor_unreadable` and that
+  gathering takes nothing, so that lines are not gathered again; one that cannot be written writes
   `slice_log_cursor_unwritten` and is kept in memory. The lines gathered reach the log
   bucket within the minute, so a crash between the cursor and the file loses that minute's
   lines, which stay in the slice service's own output;
@@ -1993,9 +2037,19 @@ only if its name is free (`if_absent`), with a new random part tried up to `NAME
 reader's job. Every line of the front server's own also goes to standard output at once,
 which Railway's log view shows and keeps seven days; the log bucket keeps the files ninety
 days (an R2 lifecycle rule, set in phase 3). In phase 2 the files go into the folder that
-stands for the log bucket. A crash loses up to the last minute of lines from the log bucket;
-they remain in Railway's log view. A deploy loses none, since a stopping front server writes
-what it has gathered ([Stopping](#stopping)).
+stands for the log bucket.
+
+**What a deploy and a crash lose from the log bucket.** Every line lost from the log bucket
+stays in Railway's log view, seven days, since every component writes each line to its
+standard output at once.
+
+| Event | Lines lost from the log bucket |
+|---|---|
+| A deploy of the front server | None: a stopping front server writes what it has gathered ([Stopping](#stopping)); the slice service keeps its lines until they are asked for, and the new front server goes on from the cursor |
+| A crash of the front server | Up to the last minute of every component's lines it held, its own and those it gathered (the slice service's, the page's reports, from phase 5 the relay's and the daemons'): the minute's file was not yet written |
+| A deploy of the slice container | None: the slice service exits only on the receipt, at most 10 seconds after its last line; past the bound (a front server down for those seconds) the lines not gathered, and `slice_service_lines_not_gathered`, reach only its standard error |
+| A crash of the slice container | At most 5 seconds of its lines: those written since the last gathering |
+| Orca crashing inside a slice container that goes on | None: the slice service writes the failure and its lines are gathered as any others |
 
 **A failure to write the log never changes an answer.** A file that cannot be written leaves
 its lines kept for the next minute, and the failure is said on standard output only
@@ -2049,6 +2103,12 @@ request is not designed.
   line naming another component, and a gathering broken off that still saves where it
   stopped; and in `tests/test_server.py`, the running server's gathered line in the log
   folder's file with its group, and its gathering ended by its stop).
+- Gathering every 5 seconds, and the receipt (built, item 19, on the fake clock, in
+  `tests/test_gathering.py`): an answer saying `stopping` with lines is followed at once by
+  the asking that is its receipt; one with no line is not; the stand-in drained between two
+  gatherings is gathered at the next and exits on its receipt, every line gathered; one
+  nobody gathers exits at its bound of 10 seconds; an answer without `stopping` reads as
+  before; a `stopping` that is not a boolean is not the log.
 - A stop writes the gathered lines before the process ends (phase 3).
 - No line written during the whole fast suite contains the cookie, an Onshape token, a cookie
   key, the relay's secret key, a daemon's token or a pairing code; the test searches every
@@ -2118,11 +2178,11 @@ is required and dropped when it is optional. `page` is cut at
 (a control character, an invisible one such as U+200B, a lone surrogate) is refused.
 `front.too_many_reports` is not
 retryable, since the page drops a refused report. A body over `MAX_REPORT_BYTES`
-(16,384, *proposed*; a whole report is under 2 KB) is refused `400` `front.bad_request`
+(16,384, *proposed*; a whole report is under 2 kB) is refused `400` `front.bad_request`
 before the front server's code reads it: a `Content-Length` over the limit is refused with
 nothing taken from the body, and one sent without `Content-Length` is read no further than
 one byte past it. As for every request, waitress has by then received the whole body
-(keeping one over 512 KB in a temporary file, as under "Uploading a part"); what the limit
+(keeping one over 512 kB in a temporary file, as under "Uploading a part"); what the limit
 bounds is what the front server's code takes into its memory for a report. The limit counts the signed-in user and the report's `page` together on a sliding
 minute (`penguin_front.ratelimit.RateLimit`); a refused report is not counted, by either
 limit: one the user's limit refuses gives back the use its page's limit had just counted
@@ -2363,7 +2423,7 @@ it lasts:
   (the **held wait**);
 - a page's open progress stream, on a slice job or, from phase 5, on a print;
 - the front server's own following of an unfinished slice job, counted among the 100: the
-  slice service starts with one slice running and two waiting, so at most three. As built
+  slice service starts with one slice running and four waiting, so at most five. As built
   each following runs on a thread of its own, and while n slice jobs are followed waitress
   serves with n fewer threads, never fewer than one (`Follower.on_count`, set by
   `server.serve`, calling waitress's `set_thread_count`), so the threads of the process
@@ -2371,7 +2431,7 @@ it lasts:
 - an upload or a download in progress, and every short request for its moment.
 
 **The target,** the guide's proposal, is about fifty idle daemons and forty pages following
-a slice job or a print at once: 50 + 40 + 3 + 7 for uploads, downloads and short requests =
+a slice job or a print at once: 50 + 40 + 5 + 5 for uploads, downloads and short requests =
 100. **When no thread is free, a request waits its turn**; the page's retrying covers the
 wait, and the once-a-minute log line shows the threads in use so that it is seen coming. Moving
 the held syncs and the progress streams to a server of a different kind is known future work,
@@ -2479,7 +2539,7 @@ The front server:
   `relay.daemon_app`, unchanged, with `REMOTE_ADDR` set to the client's address as the front
   server reckons it and `wsgi.url_scheme` to the scheme the client used; no sign-in, group,
   mark or origin check, and no limit of its own but the web server's bound on any request's
-  body ([the limits](#limits), refused from 7,500,085 bytes, far above the relay's own 65,536), which a
+  body ([the limits](#limits), refused from 7,864,321 bytes, far above the relay's own 65,536), which a
   daemon never meets. These are the only requests besides `/`,
   `/signin`, `/signin/callback`, `/api/signout` and `/signed-out` that need no sign-in.
 - **Holds the relay's secret keys**, `PENGUIN_RELAY_SECRET_KEY` and, during a replacement,
@@ -2629,7 +2689,7 @@ and then printer delivery's real one):
   after is raised to the web server. The
   one limit of the front server's own that a daemon's request meets is the web server's bound
   on any request's body (`MAX_BODY_BYTES`, kept for every path, [Limits](#limits)): a body of
-  7,500,085 bytes or more under `/printer/` is refused before it is read and never reaches the
+  7,864,321 bytes or more under `/printer/` is refused before it is read and never reaches the
   relay, `400` `front.bad_request` with a `detail` that says it was the relay's path
   (`server.large_body_refusal`), and its `error` line names a download by its route alone
   as the backstop's does. Without it waitress would spool up to 1 GiB to disk for any
@@ -3183,13 +3243,13 @@ of time is checked by a test with a fake clock.
 | Idle daemons served (phase 5) | About fifty | Room for users' requests | The guide's proposal | |
 | Pages following a slice job or a print at once | Forty | A user's request finding a thread | The guide's proposal | |
 | Progress streams one user may hold | Four | One user not taking every thread | The guide's proposal | `MAX_STREAMS_PER_USER` |
-| One part | 7,500,084 bytes (7.5 MB) | The slice service's checks and memory | The plate configuration's contract | `MAX_PART_BYTES` |
+| One part | 7,864,320 bytes (7.5 MB of 1,048,576 bytes; the largest binary STL of 157,284 triangles is 36 bytes under it) | The slice service's checks and memory | The plate configuration's contract | `MAX_PART_BYTES` |
 | One plate configuration | 1,048,576 bytes (1 MB) | What one submission makes the slice service read | The plate configuration's contract (*proposed* there) | `MAX_PLATE_CONFIGURATION_BYTES` |
 | A sliced file | 52,428,800 bytes (50 MB); 0.08 to 14.1 MB so far | Every fetch inside the 100 MB Cloudflare allows one request | The design's choice | `MAX_SLICED_FILE_BYTES` |
 | A stream with nothing to report | A comment at least every 15 s | The stream staying open, and the page's 45 s | Cloudflare's 125 s and Railway's five minutes | `PROGRESS_KEEPALIVE_S` |
 | Any one request | Closed by Railway after 15 minutes | Nothing of ours | Railway | |
 | How long a sign-in lasts | Thirty days from its last use | Onshape's allowance | The design's choice | `COOKIE_LIFETIME_S` |
-| The cookie's size | About 4 KB | Being able to sign in | Browsers | |
+| The cookie's size | Under 3,800 bytes: the groups kept in Onshape's order while it stays under, the first always, the rest dropped with a line | Being able to sign in, under the browsers' 4 kB | Browsers; the owner's ruling, item 24 | `COOKIE_SIZE_LINE_BYTES` |
 | A sign-in | 2 calls to Onshape | The allowance of 2,500 a year | Onshape's interface | |
 | The previous cookie key kept | One week | Users away briefly | The design's choice | `PREVIOUS_COOKIE_KEY_KEPT` |
 | A sliced file kept | Two hours after its slice ended, or after its last print ended if later | Sending again after a print | The design's choice | `SLICED_FILE_KEPT_S` |
@@ -3198,7 +3258,8 @@ of time is checked by a test with a fake clock.
 | A `failed` record kept | A day and two hours after its slice ended | Asking about it answering the failure | The builder's | `FAILED_RECORD_KEPT_S` |
 | R2's backstop on sliced files | Three days from last stored | A file the front server failed to delete | The design's choice | An R2 lifecycle rule |
 | Log files in the log bucket | Ninety days | A problem reported weeks later | The design's choice | An R2 lifecycle rule |
-| Gathering the log | About once a minute | Lines lost in a crash | The design's choice | `LOG_FLUSH_S` |
+| Gathering the slice service's lines | Every 5 seconds, and at once again for a stopping slice service's receipt | Lines lost in a crash of the slice container (at most 5 s), and the wait of a stopping one (at most 10 s) | The owner's ruling, item 19 | `LOG_GATHER_S` |
+| Writing the log bucket | About once a minute | Lines lost in a crash of the front server | The design's choice | `LOG_FLUSH_S` |
 | The page's reports about itself | A few a minute from one page (*proposed*: six), and thirty from one user (*proposed*) | The log not filling from one page or one user | The design's choice | `REPORTS_PER_PAGE_PER_MINUTE`, `REPORTS_PER_USER_PER_MINUTE` |
 | Uploads of parts by one user | 120 a minute | The slice service's checks | The builder's, settled | `PART_UPLOADS_PER_MINUTE` |
 | Submissions by one user | 30 a minute | The slice service's places | The builder's, settled | `SUBMISSIONS_PER_MINUTE` |
@@ -3208,7 +3269,7 @@ of time is checked by a test with a fake clock.
 | A stop waiting for the daemons' answers | At most 5 s, or what is left of `PENGUIN_FRONT_STOP_S` if shorter | Each daemon told at once that the front server is stopping, and a fetch in flight let finish | The builder's | `DAEMON_ANSWERS_S` |
 | A stop waiting for storings | At most 10 s, or what is left of `PENGUIN_FRONT_STOP_S` if shorter | A sliced file being stored not cut short | The builder's | `FINISH_STORING_S` |
 | The stop as a whole | `PENGUIN_FRONT_STOP_S`, one deadline from the stop's beginning shared by its waits (`server.StopDeadline`), past which a wait gets none; the relay's `stop()` takes no bound and may run up to its own 10 s (`STOP_CEILING_S`) past it | Ending within the host's own bound | The builder's | `PENGUIN_FRONT_STOP_S` |
-| Any request's body | Under 7,500,085 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, `422` `front.configuration_invalid` naming rule 1's "larger than 256 KB" for a configuration, else `400` `front.bad_request`, a daemon's request under `/printer/` among them, which then never reaches the relay; `server.large_body_refusal`). On a chunked body waitress counts the chunks' framing too, so a chunked part a few bytes under the limit of data may be refused; no page sends a body chunked | The disk and time the web server spends on a body: waitress's default is 1 GiB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
+| Any request's body | Under 7,864,321 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, `422` `front.configuration_invalid` naming rule 1's "larger than 256 kB" for a configuration, else `400` `front.bad_request`, a daemon's request under `/printer/` among them, which then never reaches the relay; `server.large_body_refusal`). On a chunked body waitress counts the chunks' framing too, so a chunked part a few bytes under the limit of data may be refused; no page sends a body chunked | The disk and time the web server spends on a body: waitress's default is 1 GiB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
 | Connections held open at once | 400 | The process's open files | The builder's: four times the default threads | `CONNECTION_LIMIT` (waitress's `connection_limit`) |
 
 The relay's limits (the held wait of 55 seconds, offers of pairing codes, wrong codes, the
@@ -3268,7 +3329,29 @@ has a test that produces it on purpose. The front server passes the slice servic
 (`slice.*`) and, from phase 5, printer delivery's (`delivery.*`) reports unchanged, with the
 status the component gave, `slice.stopping` among them. Its own sentences say "your CAD
 program", never "Onshape", since a sentence written on a server cannot know whether the page
-is inside Onshape. Its own codes are the contract's, and none other:
+is inside Onshape.
+
+**Two kinds, and nothing of the inside** (the owner's feedback on the phase 2 review, item
+21; [Two kinds of failure](../contracts/error-report.md#two-kinds-of-failure)). Each code is
+either a failure the user can act on, with its own `message` and `remedy`, or a failure of
+the service, which shows every user the same two sentences, "Something went wrong inside
+PenguinSlicer." and "Tell the PenguinSlicer team what you were doing when it happened."
+(`errors.SERVICE_MESSAGE`, `errors.SERVICE_REMEDY`). The failures of the service are
+`front.bad_request`, `front.no_such_request`, `front.not_from_wizard` (phase 3),
+`front.sliced_file_not_ready`, `front.slice_unreachable`, `front.state_bucket_unreachable`,
+`front.too_many_reports` and `front.unexpected`. Each keeps its own sentence (`own` in
+`errors.FRONT_REPORTS`), which says what went wrong and which no user reads: it is the
+first line of the `detail`, then the evidence, so the log alone tells the codes apart. No
+sentence a user reads, of either kind, says anything of the
+[inside of the service](../contracts/error-report.md#what-a-user-never-reads); the only
+`message` given in place of a code's own is the configuration's broken rule. The two reports
+the front server makes in the slice service's name follow the slice service's kinds: the
+part over its limit is one the user can act on ("larger than 7.5 MB", by the rule for sizes),
+the plate configuration over its limit a failure of the service. Every size in a sentence is
+written by `sizes.size_text`, the one function of the rule
+[Sizes a user reads](../contracts/README.md#sizes-a-user-reads).
+
+Its own codes are the contract's, and none other:
 
 | Code | Status | When | `retryable` | The test that produces it |
 |---|---|---|---|---|
@@ -3306,6 +3389,19 @@ collects the result.
 - Every code above is produced on purpose by the test named, with its status and
   `retryable`; every report has `message`, `remedy`, `retryable` and `detail`, and no
   `message` or `remedy` says "Onshape".
+- The walk over every report the front server can produce (built, item 21:
+  `tests/test_words.py`): each code's kind is the one
+  [Every code and its kind](../contracts/error-report.md#every-code-and-its-kind) gives it,
+  read by the contract's own check, `contracts/scripts/check_user_words.py`; a failure of the
+  service carries exactly the service's words and its own sentence first in the `detail`,
+  and takes no `message` of its own; every other `message` and `remedy`, every sentence of
+  the configuration's broken rules (each case of `tests/test_configuration.py`), and the
+  two reports made in the slice service's name hold none of the check's words a user never
+  reads, nor "Onshape", "student", "mentor" or "team" but in "the PenguinSlicer team"; and
+  only the configuration gives a `message` in place of a code's own, so the walk misses
+  none.
+- Every size a user reads is written by the rule, tested at each boundary it names and at
+  the three limits (`tests/test_sizes.py`, built, item 20).
 - A `slice.*` and a `delivery.*` report from the stand-ins reach the page byte for byte with
   their status.
 
@@ -3369,7 +3465,19 @@ order, any number of times. A test that fails once is fixed at its cause, never 
   `Content-Length`; `answer_next` gives one request a chosen answer; `stopping`, `restart`,
   `unreachable` and `reachable` put the service in each state; `requests` records every
   request, `refusals` counts the requests about another user key's slice job, and `cancels()`
-  lists every cancel received.
+  lists every cancel received. Its limits are the slice service's: a part of at most
+  7,864,320 bytes, a plate configuration of at most 1,048,576, one slice job running and four
+  waiting. Its failures of the service carry the service's words, its own sentence first in
+  the `detail`. **At a stop** it behaves as
+  [Gathered before it exits](../contracts/slice-http-interface.md#gathered-before-it-exits)
+  says (built, item 19): `ask_to_stop()` makes it stopping (`slice.stopping` to a new
+  submission, `stopping` true in `GET /log`, the line `slice_service_stopping`); `drained()`
+  writes `slice_service_stopped` and waits, answering every request as before, until a
+  `GET /log` whose `after` reaches its last line, the receipt, and exits once that answer is
+  written (it stops listening); past `GATHER_BOUND_S` (10) on the fake clock it writes
+  `slice_service_lines_not_gathered` (`last_line`, `received`) and exits; a second
+  `ask_to_stop()` ends it at once (`how` `second_stop`). `exited` and `exit_reason`
+  (`receipt`, `bound` or `second_stop`) tell a test how it ended.
 - `onshape_standin.py`: `OnshapeStandIn`, Onshape's approval page and token exchange and the
   two calls of a sign-in, counting each call (`calls`); `refuse_approval`, `refuse_codes`,
   `unreachable`.
@@ -3418,6 +3526,12 @@ order, any number of times. A test that fails once is fixed at its cause, never 
   waits for its next wait on the fake clock by a clock that notes each wait
   (`Recording.next_wait` in `tests/test_following.py`), never by counting sleepers, which
   can still count a sleeper that has just been woken.
+- **The target "finishes in seconds" is met.** The plan's standing requirement asks that
+  the fast suite finish in seconds; 7 to 10 seconds on one worker meets it, as the owner
+  ruled on Wed 2026-12-02 (the owner's feedback on the phase 2 review, item 25), and nothing
+  is built to make it faster. With this feedback built the suite holds 2,028 tests, and ran
+  in about 9 seconds on two workers on Wed 2026-12-02, Pacific time, on a machine shared
+  with three other builds.
 
 Rules the suite is held to:
 
@@ -3469,7 +3583,7 @@ settled, except as the line says.
 | [Whether renewing a token counts as a call](README.md#whether-renewing-a-token-counts-as-a-call) | [The cookie](#the-cookie), phase 4 | Log each renewal as a call |
 | [What Onshape answers for an account with no company or classroom](README.md#what-onshape-answers-for-an-account-with-no-company-or-classroom) | [Signing in](#signing-in) | The group of one from an empty list |
 | [Replacing the Onshape app's secret](README.md#replacing-the-onshape-apps-secret) | [Secrets](#secrets-and-settings) | The procedure says what is learned |
-| [Whether the cookie fits](README.md#whether-the-cookie-fits) | [The cookie](#the-cookie) | The cookie with tokens, and its size line |
+| [Whether the cookie fits](README.md#whether-the-cookie-fits) | [The cookie](#the-cookie) | The groups capped by the cookie's 3,800 bytes (built); with long tokens, the tokens out of the cookie until phase 4 |
 | [The figures for users at once](README.md#the-figures-for-users-at-once) | [Threads](#threads), [Progress streams](#progress-streams) | Four streams, and the test at fifty and forty |
 | [A configuration that names a profile the catalog has lost](README.md#a-configuration-that-names-a-profile-the-catalog-has-lost) | [The configuration](#the-configuration) | No comparison |
 | [Two requests renewing the tokens at once](README.md#two-requests-renewing-the-tokens-at-once) | [The cookie](#the-cookie), phase 4 | No renewal before phase 4 |
@@ -3558,6 +3672,21 @@ release's page and the previous slice service's stand-in, which wait for a secon
     two servers, and one browser walk with the real Orca (built).
 
 In phase 2 the page sends the wizard's mark, and the front server does not yet check it.
+
+**The owner's feedback on the phase 2 review** (Wed 2026-12-02), built on Wed 2026-12-02:
+
+- item 19, the front server's half: the slice service's lines gathered every 5 seconds, and
+  a stopping slice service given its receipt at once; the stand-in waits for its receipt,
+  at most 10 seconds ([The log](#the-log), the stand-in under [The fast suite](#the-fast-suite));
+- item 20: every size a user reads in kB of 1,024 and MB of 1,048,576 bytes, by one function;
+  the part's limit of 7,864,320 bytes and the body refused from 7,864,321
+  ([Parts](#parts), [Limits](#limits), [Error reports](#error-reports));
+- item 21: the two kinds of failure, the service's words, nothing of the inside in a sentence
+  a user reads, and the walk over every report ([Error reports](#error-reports));
+- item 24: the cookie's groups capped by its 3,800 bytes ([The cookie](#the-cookie),
+  [Groups and the current group](#groups-and-the-current-group));
+- item 25: the fast suite's 7 to 10 seconds meets "finishes in seconds"
+  ([The fast suite](#the-fast-suite)).
 
 ### Phase 3: hosted
 
