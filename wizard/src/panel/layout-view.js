@@ -324,10 +324,12 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
   }
 
   // An instance red while the model marks it (a message names it), and lit while selected.
-  function paint(mesh, id, part) {
+  // `colours` holds each part's colour for one pass over the instances, asked once per part.
+  function paint(mesh, id, part, colours = new Map()) {
     const bad = model.marked.has(id);
     const sel = model.selected.includes(id);
-    mesh.material.color.set(bad ? COL.danger : colourOf(part));
+    if (!bad && !colours.has(part)) colours.set(part, colourOf(part));
+    mesh.material.color.set(bad ? COL.danger : colours.get(part));
     mesh.material.emissive.set(sel ? (bad ? 0x3a0000 : 0x0b2a5c) : 0x000000);
   }
   // During a drag or a turn the meshes follow the pointer, not the model, so only the colours
@@ -335,9 +337,10 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
   // back as soon as the rule holds again.
   function repaint(next = layout.model()) {
     model = next;
+    const colours = new Map();
     for (const instance of model.instances) {
       const mesh = meshes.get(instance.id);
-      if (mesh) paint(mesh, instance.id, instance.part);
+      if (mesh) paint(mesh, instance.id, instance.part, colours);
     }
     invalidate();
   }
@@ -346,6 +349,7 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     model = next;
     if (model.printer) setPrinter(model.printer);
     const live = new Set();
+    const colours = new Map();
     for (const instance of model.instances) {
       const g = geometryOf(instance.part);
       if (!g) continue;
@@ -358,7 +362,7 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
         scene.add(mesh);
       }
       if (!(drag && drag.moving && drag.ids.has(instance.id))) placeMesh(mesh, instance);
-      paint(mesh, instance.id, instance.part);
+      paint(mesh, instance.id, instance.part, colours);
     }
     for (const [id, mesh] of meshes) {
       if (live.has(id)) continue;
