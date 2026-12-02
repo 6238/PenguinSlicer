@@ -1,0 +1,36 @@
+{
+  "description": "Two ledges whose shelves overhang towards each other, their shadows 5.01 mm apart and their first layers 45.01 mm apart, supports off",
+  "plate_configuration": {
+    "plate_id": "268d8e23-6da7-5b0b-b93b-9f033ca6e461",
+    "submission_id": "60d1d0e2-9ff7-5a82-b756-799b74fb8451",
+    "parts": {
+      "ledge": {
+        "name": "Ledge",
+        "sha256": "7eca03700fa49dda9d306c65aa3b2dda711857cb544b496523e05e254c59ee95",
+        "units": "mm"
+      }
+    },
+    "instances": [
+      {
+        "ref": "ledge",
+        "orientation": "+z",
+        "angle": 0,
+        "x": 150.0,
+        "y": 160.0
+      },
+      {
+        "ref": "ledge",
+        "orientation": "+z",
+        "angle": 180,
+        "x": 195.01,
+        "y": 160.0
+      }
+    ],
+    "overrides": {
+      "enable_support": "0"
+    }
+  },
+  "expected": {
+    "accepted": true
+  }
+}
