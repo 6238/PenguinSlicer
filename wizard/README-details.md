@@ -1405,19 +1405,39 @@ other key is designed for this step. A touch screen works for every click; the g
 designed for a mouse.
 
 **The rotation handle** ([decision 62](../docs/mockups/print-wizard/DECISIONS.md#the-rotation-handle-version-7)):
-a round handle beside the selection that turns it about the vertical. A press fixes, for the
-whole drag, the pivot (the middle of the selection's box), the handle's distance and its
-side; while dragged the handle stays on that circle and turns through the same angle as the
-selection, never hopping sides. Each instance turns rigidly about the pivot. The mesh moves
-before the frame is drawn, so the handle and the selection box never lead it. Turning is
-free; a readout beside the handle shows the first selected instance's orientation on the
-plate ("↺ 37°"). Holding Shift snaps that orientation to multiples of 45°, taking effect at
-once when pressed or let go mid-drag; in a selection the first instance snaps and the others
-turn by the same angle. The handle is drawn over everything and moves out of the way of the
-face patches in sight, only while no drag is going on
-([decision 49](../docs/mockups/print-wizard/DECISIONS.md#lay-on-face-faces-on-the-hull-version-5)).
-When a drag ends each instance's angle is kept to a whole degree, the form the plate
-configuration takes, and the placement check runs on that kept angle.
+a round handle beside the selection that turns it about the vertical. The user turns the part
+itself, never a box round it: everything about the handle is fixed to the selected
+instances and turns with them.
+
+- **The pivot** is a point of the selection that a turn does not move: for one instance its
+  footprint's centre (`x`, `y`, the centre of the box of the part as it lies, which the
+  contract turns the instance about), for several the middle of their centres. Several small
+  turns end exactly as one large one.
+- **The handle** sits on a direction fixed to the selection (counted from the first selected
+  instance's angle), `GAP_PX` (28 px) outside the selection's outline that way, joined to the
+  outline by a stem. Its distance from the pivot is therefore the same at every angle, and
+  after a turn it is where the pointer left it, with no jump at the release.
+- **The turn** follows the pointer: the selection turns through the angle the pointer sweeps
+  round the pivot, any number of times round, in whole degrees (the form the plate
+  configuration takes, so nothing changes when the drag ends). Each instance turns rigidly
+  about the pivot.
+- **The selection's outline** is each selected instance's outline as it lies, dashed, turned
+  and moved with it: the coarse outline (at most 32 corners) that holds its footprint, which
+  the worker's placement check returns for each instance at angle 0 (`shapes`). It never
+  reshapes itself at the release.
+- **Nothing moves by itself.** A new selection, or a lay-down within it, puts the handle at
+  the back of the selection. Once the face patches of one selected instance are in sight it
+  takes, once, the first direction in steps of 45° whose spot covers none of them; never
+  during a drag and never while the pointer is on it. After that the handle moves only as the
+  selection turns or moves. A press on the view focuses it without scrolling the panel, so
+  the plate never slides from under the pointer at the press.
+
+The mesh moves before the frame is drawn, so the handle and the outline never lead it. A
+readout beside the handle shows the first selected instance's orientation on the plate
+("↺ 37°"). Holding Shift snaps that orientation to multiples of 45° (to the nearest whole
+degree), taking effect at once when pressed or let go mid-drag; in a selection the first
+instance snaps and the others turn by the same angle. The handle is drawn over everything.
+When a drag ends each instance's angle is stored and the placement check runs on it.
 
 ### Laying an instance on a face
 
@@ -1501,6 +1521,24 @@ Next is off while any rule is broken.
 | A part that fits the plate at no turn | The same first sentence, then "Lay it down another way." | None |
 | Too tall | "Shooter Hood Rib #1 stands 352.7 mm (13.885 in) tall; the printer prints up to 340 mm. Lay it down another way, or press Auto-orient." | Auto-orient |
 
+**Red while dragging.** The check runs on every movement of a drag or a turn (`place`), on
+the latest positions only. Every telling of the layout during a drag repaints the meshes'
+colours from the model's `marked` (`repaint` in `layout-view.js`, the colours only: the
+dragged meshes follow the pointer, not the model), in the same telling that sets the status
+line at the top, so an instance a problem names turns red when the message appears and back
+when the rule holds again, before the drop. Measured with `make -C wizard measure-layout`
+before and after this was built: [the record of batch layout-1](../docs/orchestration/phase-2-feedback/records/layout-1.md).
+
+**What the layout remembers when the parts change.** `layout.js` listens to the Parts step
+on every step, not only on the Layout step: a part no longer among the Parts step's rows
+(removed, or every part by New plate) takes its instances out of the layout at once, with
+their lay, angle and place, their selection, their mark of waiting beside the plate and the
+part's best way, and the stored plate's `instances` are written without them
+(`forgetRemoved`). The same part added again therefore arrives fresh, laid by auto-orient as
+a part never seen before. A part still listed, arriving or not, keeps its instances: a
+changed quantity keeps the existing instances' lay, angle and place, and adding a different
+part keeps every existing instance's.
+
 An instance Arrange left beside the plate has no message of its own (Arrange's message counts
 it), except one too long or too wide as turned, which has its row above and is not counted by
 Arrange. A click on a message selects the instances it names. **Turning supports on after
@@ -1520,10 +1558,16 @@ each problem row reached on purpose with its sentence and button; Turn it to fit
 arranges; Arrange keeps a 37° instance at 37°; Arrange's partial message and its button; each
 of the four turning moments; a lay-down that moves to a free spot and one that waits beside;
 supports turned on leaves positions unchanged and shows the too-close message; messages about
-moves go on leaving the step; Delete, Ctrl+D, Ctrl+Z and Ctrl+Y do nothing; the rotation handle
-stays on its circle through a drag and Shift snaps the orientation; F, Ctrl+1, Ctrl+A and Escape
-do what the table says; a lay-down answered before the worker returns the faces shows no
-patches and then the patches.
+moves go on leaving the step; Delete, Ctrl+D, Ctrl+Z and Ctrl+Y do nothing; the rotation handle:
+ten turns of 9° end as one of 90° in place and angle on a real part of no symmetry, and on
+three instances turned about their group's centre, the pivot unchanged across turns, the handle
+after the release where it was at the release and on the pointer's line, the outline the same at
+the release as during the turn, and Shift snapping the orientation; instances red during a drag
+exactly while the message at the top shows; F, Ctrl+1, Ctrl+A and Escape do what the table
+says; a lay-down answered before the worker returns the faces shows no patches and then the
+patches; New plate, and a part removed and added again (with and without a page opened in
+between), bring the part back fresh, while a changed quantity and a different part added keep
+the existing instances' lay, angle and place.
 
 **As built.** The step's behaviour is `createLayout` in `wizard/src/layout.js` (`model`,
 `subscribe`, `resume`, `select` with `'only'`, `'toggle'`, `'set'`, `'all'` and `'none'`, `place`
@@ -1613,12 +1657,22 @@ message with no offer, several instances laid down at once (moved and beside), t
 Auto-orient arranging again for an instance left across an edge, a move that is not a number,
 the selection line and its link, the patches found once, a lay-down answered before the worker
 returns the faces (the worker's `faces` held by the fake worker's `hold('faces')`: no patches
-until it answers, then the patches), and a worker that has failed. `tests/geometry/settle.test.js` and
+until it answers, then the patches), a worker that has failed, the rotation handle's geometry
+(`wizard/src/turning.js`: `pivotOf`, `turnedAbout`, `placedShape`, `gripOf`, `createSweep`,
+driven through `place` and `endDrag` on the real part `elevator-block-carriage.stl`: ten turns of
+9° against one of 90°, alone and three together, the pivot, the handle at and after the release,
+the outline, the sweep past a whole turn and Shift), and what the layout remembers when the parts
+change (New plate, a part removed and added again, with a page opened in between, a quantity
+changed, a different part added). `tests/geometry/settle.test.js` and
 `tests/geometry/coarse.test.js` for the geometry it added. `tests_browser/test_layout_step.py` in
 Chromium on the real clock (the view draws on animation frames, which a paused fake clock never
 runs): the view draws and fills roughly the expected part of the view, a drag moves an instance
 and its problem shows its message and Arrange fixes it, a click selects and a click on empty plate
-clears, the rotation handle stays on its circle and Shift snaps mid-drag, a patch lays an
+clears, the rotation handle on a real part (the pivot fixed, the handle at a steady distance
+and on the pointer's line, after the release where it was at the release, the outline unchanged
+at the release, the angle the pointer swept), three instances turned about their group's centre,
+Shift snapping mid-drag, the instances red during a drag at every telling exactly while the
+status line is red and back at once, a patch lays an
 instance down with the pointer line, the four keys and Delete, Ctrl+D, Ctrl+Z, Ctrl+Y and
 Backspace doing nothing, the help, the seven widths with no sideways scroll and the view square
 then 4:3, and a malformed file of the largest size ending in its notification with the main thread
@@ -1626,7 +1680,13 @@ held under 250 ms.
 `make -C wizard look-layout-step` writes the mockup's Layout step beside the built one at 320, 480,
 520 and 680 px in each state the mockup shows into `docs/orchestration/phase-2/look/wizard-5b/`,
 and `make -C wizard measure-layout` the view's frame rate at 150 instances into
-`docs/orchestration/phase-2/look/wizard-5b/frame-rate.json`.
+`docs/orchestration/phase-2/look/wizard-5b/frame-rate.json` (run directly with a path as its one
+argument, `tests_browser/measure_layout.py` writes there instead). The view counts a frame only
+when something changed, and a turn changes in whole degrees, so a turn that sweeps few degrees
+draws few frames: for a turn, read the frame times and the hold, not the frames a second.
+`tests_browser/look_layout_turning.py <folder>` writes pictures of the rotation handle before,
+during and after a turn of one real part and of three, and of an instance red mid-drag, at 320
+and 680 px.
 
 ## The geometry, in a worker
 
@@ -1888,7 +1948,9 @@ instance where it stands, and the first of a quarter, an eighth and three eighth
 makes it fit the plate, `{fits, angle}`; `settleInstance`, `placeNear` and `turnToFit` in
 `geometry/arrange.js`) and `coarse` (`key`, `maxTriangles`; a coarse copy for drawing, its corners
 a transferred `Float32Array`). `check` also answers each instance's footprint `bounds` and
-`heights`. Each answer is `{id, ok: true, result}` or `{id, ok: false, error, fault}`,
+`heights`, and its `shapes`: the coarse outline holding its footprint at the contract's angle 0,
+about the footprint's centre, the same at every angle, which `layout.js` turns into the outline
+as the instance itself lies at its angle 0 for the rotation handle and the selection's outline. Each answer is `{id, ok: true, result}` or `{id, ok: false, error, fault}`,
 the error an error report of the wizard's own and `fault` whose it is (`part`, `page` or `layout`,
 by which the worker's client reports it: [What the wizard reports about itself](#what-the-wizard-reports-about-itself)):
 

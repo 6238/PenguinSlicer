@@ -667,6 +667,14 @@ plate when you go back to the Layout step.").
 Under the list one line counts what the plate holds, and how many parts are still
 arriving.
 
+**What the layout remembers when the parts change.** Removing a part forgets, at once and
+whatever step the user is on, everything the Layout step held about its instances: where
+each stood, how it was laid down and how it was turned. The same part added again arrives
+as a part never seen before, lying its best way. Emptying the plate does the same for every
+part. Changing a quantity keeps the existing instances where they are and as they lie, the
+new ones joining beside them; adding a different part keeps every instance already on the
+plate where it is and as it lies.
+
 ### A part that cannot be used
 
 Each part is checked by the slice service the moment it is added, before anything is laid
@@ -911,13 +919,25 @@ mockup's, and no keyboard support is designed for this step beyond them: an inst
 moved, turned and laid down with a pointer ([Accessibility](#accessibility)).
 
 **The rotation handle** is a round handle beside the selection that turns it about the
-vertical. It is bound to the instance: while dragged it stays on a circle round the
-selection and turns through the same angle, so the two never part and the handle never
-hops to another side. Turning is free, and a small readout beside the handle shows the
-instance's orientation on the plate while dragging ("↺ 37°"). Holding Shift snaps that
-orientation to multiples of 45°, as CAD programs do, so an instance left at an odd angle
-can be squared again. The handle is drawn over everything, and it moves out of the way of
-the face patches described next, but only while it is not being dragged.
+vertical. The user turns the part itself, never a box drawn round it. The handle is
+attached to the part: it sits just outside the part's own outline, at a spot fixed to the
+part, and turns with it, so after a turn it is exactly where the pointer left it. The part
+turns about a steady point of its own, the middle of its footprint, which no turn moves, so
+several small turns end exactly as one large turn would. The part turns through the angle
+the pointer sweeps round that point, a whole degree at a time. The selection is marked by
+a dashed line along each selected instance's outline, which turns with it and never
+reshapes itself when the pointer is let go. With several instances selected, the group has
+one centre, the middle of their own centres, and they turn round it together like one
+rigid piece.
+
+Nothing moves by itself. A new selection puts the handle at the back of the selection; once
+the face patches described next have appeared, the handle takes, once, a spot that covers
+none of them, and after that it moves only when the selection turns or moves, never while
+it is being dragged or while the pointer is on it. Pressing on the view never scrolls the
+panel, so the plate never slides out from under the pointer. A small readout beside the
+handle shows the instance's orientation on the plate while dragging ("↺ 37°"). Holding
+Shift snaps that orientation to multiples of 45°, as CAD programs do, so an instance left
+at an odd angle can be squared again. The handle is drawn over everything.
 
 ### Laying an instance on a face
 
@@ -1001,6 +1021,11 @@ the instances' outlines as they are turned. Next is off while any rule is broken
 | An instance longer or wider than the plate takes, as it is turned (the user squared it with the rotation handle, say) | "Shooter Hood Rib #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm. Turn it to fit turns it and arranges the plate again." Where such an instance still stands on the plate, the message opens with "not fully on the plate" and goes on with the same sentences | **Turn it to fit**, in place of Arrange, since Arrange never turns. It turns the instance as on arrival and arranges again |
 | A part that fits the plate at no turn | The same first sentence, then "Lay it down another way." | None |
 | An instance too tall | "Shooter Hood Rib #1 stands 352.7 mm (13.885 in) tall; the printer prints up to 340 mm. Lay it down another way, or press Auto-orient." | Auto-orient |
+
+The rules are checked live, while an instance is dragged or turned, not only when it is let
+go. The instances a problem names turn red in the view at the very moment its message
+appears at the top of the step, and go back to their own colour at the moment the rule
+holds again, still during the drag: the colour and the message always agree.
 
 An instance that Arrange left beside the plate gets no message of its own; Arrange's
 message already counts it. An instance the user drags off the plate is across the plate's
