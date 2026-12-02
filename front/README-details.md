@@ -3529,9 +3529,10 @@ order, any number of times. A test that fails once is fixed at its cause, never 
 - **The target "finishes in seconds" is met.** The plan's standing requirement asks that
   the fast suite finish in seconds; 7 to 10 seconds on one worker meets it, as the owner
   ruled on Wed 2026-12-02 (the owner's feedback on the phase 2 review, item 25), and nothing
-  is built to make it faster. With this feedback built the suite holds 2,028 tests, and ran
-  in about 9 seconds on two workers on Wed 2026-12-02, Pacific time, on a machine shared
-  with three other builds.
+  is built to make it faster. With this feedback built the suite holds 2,028 tests. On Wed
+  2026-12-02, Pacific time, on a machine of 8 processors shared with three other builds, it
+  ran in 8.7 and 10.4 s on two workers, and in 43 and 46 s on one worker at a load of about
+  8; its time on one worker on an idle machine at 2,028 tests is not measured.
 
 Rules the suite is held to:
 

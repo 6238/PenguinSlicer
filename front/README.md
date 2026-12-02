@@ -1487,9 +1487,11 @@ Rules a manager can hold the builder to:
   of the inside of the service in any other.
 - Every size a user reads follows the one rule for sizes, tested at each of its
   boundaries and at each limit.
-- **The everyday tests finish in seconds.** They take 7 to 10 seconds on one worker,
-  which the owner ruled on Wed 2026-12-02 meets the plan's target "finishes in seconds",
-  so nothing is built to make them faster.
+- **The everyday tests finish in seconds.** The owner ruled on Wed 2026-12-02 that 7 to
+  10 seconds on one worker, as they were measured for the phase 2 review, meets the plan's
+  target "finishes in seconds", so nothing is built to make them faster. They run in about
+  nine seconds on two workers; on one worker, while three other builds shared the machine,
+  they took 43 to 46 seconds (Wed 2026-12-02).
 - The tests that every request needs a signed-in user, that every request acting for a
   group checks the group, and that every changing request needs the wizard's mark, are
   written to discover the front server's requests by themselves, so a request added
