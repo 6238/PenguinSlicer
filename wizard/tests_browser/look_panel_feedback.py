@@ -122,13 +122,21 @@ def settings_pictures(browser, server, width):
     shoot(page, f"{width}-advanced-top.png")
     if width >= 480:
         w.page.click("#adv-tab-Speed")
-        target = "#adv-row-initial_layer_speed"
+        pinned = ".adv-col-top"
     else:
         for section in ("Quality", "Strength"):
             w.page.click(f"#adv-sec-{section}")
-        target = "#adv-row-initial_layer_speed"
-    w.run("const l = document.querySelector('#adv-body .adv-list'); const r = document.querySelector(arg);"
-          " l.scrollTop += r.getBoundingClientRect().top - l.getBoundingClientRect().top - 200;", target)
+        pinned = "#adv-sec-Speed"
+    # scrolled deep into Speed, its first rows 300 px above the list's top, so that the section's
+    # heading (below 480 px) or the column's (from 480 px) is pinned over rows that scroll under it
+    w.run("const l = document.querySelector('#adv-body .adv-list'); const r = document.querySelector('#adv-row-initial_layer_speed');"
+          " l.scrollTop += r.getBoundingClientRect().top - l.getBoundingClientRect().top + 300;")
+    gap =w.run("const l = document.querySelector('#adv-body .adv-list').getBoundingClientRect();"
+                " const h = document.querySelector(arg).getBoundingClientRect(); return h.top - l.top;", pinned)
+    initial = w.run("const l = document.querySelector('#adv-body .adv-list').getBoundingClientRect();"
+                    " return document.querySelector('#adv-row-initial_layer_speed').getBoundingClientRect().top - l.top;")
+    if abs(gap) > 0.5 or initial > -100:
+        raise SystemExit(f"look-panel-feedback: {pinned} is not pinned at {width} px (gap {gap}, first row at {initial})")
     w.run("document.activeElement.blur();")
     shoot(page, f"{width}-advanced-scrolled.png")
     page.close()
