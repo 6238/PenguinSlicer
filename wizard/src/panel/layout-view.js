@@ -20,6 +20,7 @@ import { createHoldMeter } from '../hold-meter.js';
 import { PART_COLOURS } from '../page-constants.js';
 import * as W from '../layout-sentences.js';
 import { createFrameStats } from '../preview/frame-stats.js';
+import { createSweep, gripOf, placedShape, relFor, turnedAbout } from '../turning.js';
 
 // PenguinCAM's light theme, as the mockup's view has it.
 const COL = { background: 0xf2f4f7, accent: 0x2f81f7, danger: 0xd1242f, plate: 0xdde2e8, grid: 0xc7cfd8, grid5: 0xa9b3be, margin: 0x7d8894, volume: 0x9aa5b1, front: 0x8a96a3 };
@@ -174,8 +175,8 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
   let hoverKey = null;
   let patches = null;               // {id, part, list: [{mesh, patch}], group}
   let hoverPatch = -1;
-  let lastHandle = null;
-  let handleAngle = Math.PI / 2;
+  let lastHandle = null;            // where the handle was last drawn: {end, pivot, edge}
+  let grip = null;                  // the selection's handle: {key, rel, settled}
   let sized = false;
   let fitted = false;
 
@@ -189,8 +190,8 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
   stemGeometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0], 3));
   const stem = new THREE.Line(stemGeometry, new THREE.LineBasicMaterial({ color: COL.accent, depthTest: false, transparent: true }));
   stem.renderOrder = 9;
-  const selBox = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: COL.accent, dashSize: 3, gapSize: 2 }));
-  scene.add(handle, stem, selBox);
+  const outline = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: COL.accent, dashSize: 3, gapSize: 2 }));
+  scene.add(handle, stem, outline);
 
   // ---- drawing, only when something changed
   let needs = true;
@@ -322,6 +323,25 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     if (!sized) resize();
   }
 
+  // An instance red while the model marks it (a message names it), and lit while selected.
+  function paint(mesh, id, part) {
+    const bad = model.marked.has(id);
+    const sel = model.selected.includes(id);
+    mesh.material.color.set(bad ? COL.danger : colourOf(part));
+    mesh.material.emissive.set(sel ? (bad ? 0x3a0000 : 0x0b2a5c) : 0x000000);
+  }
+  // During a drag or a turn the meshes follow the pointer, not the model, so only the colours
+  // follow it: an instance turns red in the same telling that shows the message at the top, and
+  // back as soon as the rule holds again.
+  function repaint(next = layout.model()) {
+    model = next;
+    for (const instance of model.instances) {
+      const mesh = meshes.get(instance.id);
+      if (mesh) paint(mesh, instance.id, instance.part);
+    }
+    invalidate();
+  }
+
   function sync(next = layout.model()) {
     model = next;
     if (model.printer) setPrinter(model.printer);
@@ -338,10 +358,7 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
         scene.add(mesh);
       }
       if (!(drag && drag.moving && drag.ids.has(instance.id))) placeMesh(mesh, instance);
-      const bad = model.marked.has(instance.id);
-      const sel = model.selected.includes(instance.id);
-      mesh.material.color.set(bad ? COL.danger : colourOf(instance.part));
-      mesh.material.emissive.set(sel ? (bad ? 0x3a0000 : 0x0b2a5c) : 0x000000);
+      paint(mesh, instance.id, instance.part);
     }
     for (const [id, mesh] of meshes) {
       if (live.has(id)) continue;
@@ -520,19 +537,17 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     patches.group.visible = !moving;
   }
 
-  // ---- the rotation handle and the selection's box
+  // ---- the rotation handle and the selection's outline, fixed to the selected instances
+  // (turning.js): the handle sits on a direction that turns with them, just outside their
+  // outline, and they turn about a point of their own
   const selectedInstances = () => model.instances.filter((i) => model.selected.includes(i.id));
-  function selectionBox() {
-    const b = boxOf(selectedInstances());
-    if (!b) return null;
-    return { ...b, cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2 };
-  }
   function toPx(v) {
     const p = v.clone().project(camera);
     return { x: ((p.x + 1) / 2) * container.clientWidth, y: ((1 - p.y) / 2) * container.clientHeight };
   }
-  function pxSize(b) {
-    const dist = camera.position.distanceTo(new THREE.Vector3(b.cx, b.cy, 0));
+  // millimetres a pixel spans at the plate point (x, y)
+  function pxSize([x, y]) {
+    const dist = camera.position.distanceTo(new THREE.Vector3(x, y, 0));
     return (dist * Math.tan((camera.fov * Math.PI) / 360) * 2) / Math.max(1, container.clientHeight);
   }
   // Whether a patch in sight is under the handle (or close round it) were it at `end`.
@@ -552,51 +567,66 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     raycaster.ray.copy(saved);
     return under;
   }
-  function placeHandle() {
-    const b = drag && drag.type === 'turn' ? drag.box : selectionBox();
-    handle.visible = stem.visible = selBox.visible = Boolean(b);
-    if (!b) { lastHandle = null; return null; }
-    const px = pxSize(b);
-    const r = HANDLE_PX * px;
-    const at = (a) => {
-      const dx = Math.cos(a), dy = Math.sin(a);
-      const reach = (Math.abs(dx) * (b.x1 - b.x0)) / 2 + (Math.abs(dy) * (b.y1 - b.y0)) / 2;
-      return { a, end: new THREE.Vector3(b.cx + dx * (reach + GAP_PX * px), b.cy + dy * (reach + GAP_PX * px), 0.4) };
-    };
-    let spot;
-    if (drag && drag.type === 'turn') {
-      // on the circle the press fixed, turned through the same angle as the selection
-      const a = drag.h0 + drag.turnRad;
-      spot = { a, end: new THREE.Vector3(drag.pivot.x + Math.cos(a) * drag.R0, drag.pivot.y + Math.sin(a) * drag.R0, 0.4) };
-    } else {
-      spot = at(handleAngle);
-      // out of the way of the patches in sight, only while no drag is going on
-      if (patchUnder(spot.end, r)) {
-        const a0 = spot.a;
-        spot = null;
-        for (let k = 1; k < 8 && !spot; k++) { const s = at(a0 + (k * Math.PI) / 4); if (!patchUnder(s.end, r)) spot = s; }
-        if (!spot) { handle.visible = stem.visible = false; lastHandle = null; return null; }
-        handleAngle = spot.a;
-      }
+  // The selection's handle: `grip` keeps, for the selection as it is (its instances and how each
+  // lies), the handle's direction counted from the first instance's angle. A new selection, or
+  // a lay-down within it, starts the handle at the back of the selection; once the patches of a
+  // single selected instance are in sight, and only then, it takes the first direction in steps
+  // of 45 degrees that covers none of them, never during a drag or under the pointer. After that
+  // it moves only as the selection turns or moves.
+  function gripFor(sel) {
+    const key = sel.map((i) => `${i.id}:${i.lay.join()}`).join('|');
+    if (!grip || grip.key !== key) grip = { key, rel: relFor(Math.PI / 2, sel[0].angle), settled: sel.length > 1 };
+    return grip;
+  }
+  function settleGrip(sel, gap, r) {
+    const one = sel[0];
+    if (!patches || patches.id !== one.id || patches.lay !== one.lay.join()) return;
+    for (let k = 0; k < 8; k++) {
+      const g = gripOf(sel, grip.rel + (k * Math.PI) / 4, gap);
+      if (g && !patchUnder(new THREE.Vector3(g.end[0], g.end[1], 0.4), r)) { grip.rel += (k * Math.PI) / 4; break; }
     }
-    const { end } = spot;
-    const dx = Math.cos(spot.a), dy = Math.sin(spot.a);
-    const edge = new THREE.Vector3(end.x - dx * GAP_PX * px, end.y - dy * GAP_PX * px, 0.4);
-    lastHandle = { end: end.clone(), a: spot.a, pivot: new THREE.Vector2(b.cx, b.cy), box: b };
+    grip.settled = true;
+  }
+  function hideHandle() {
+    handle.visible = stem.visible = outline.visible = false;
+    lastHandle = null;
+    return null;
+  }
+  function placeHandle() {
+    const sel = selectedInstances();
+    if (!sel.length) { grip = null; return hideHandle(); }
+    const g0 = gripFor(sel);
+    const first = gripOf(sel, g0.rel, 0);
+    if (!first) return hideHandle();
+    const px = pxSize(first.pivot);
+    const gap = GAP_PX * px;
+    const r = HANDLE_PX * px;
+    if (!g0.settled && !drag && hoverKey !== 'handle') settleGrip(sel, gap, r);
+    const g = gripOf(sel, g0.rel, gap);
+    const end = new THREE.Vector3(g.end[0], g.end[1], 0.4);
+    lastHandle = { end: end.clone(), pivot: new THREE.Vector2(g.pivot[0], g.pivot[1]), edge: g.edge.slice() };
+    handle.visible = stem.visible = outline.visible = true;
     handle.position.copy(end);
     handle.scale.setScalar(r);
     const sp = stem.geometry.attributes.position;
-    sp.setXYZ(0, edge.x, edge.y, edge.z);
+    sp.setXYZ(0, g.edge[0], g.edge[1], 0.4);
     sp.setXYZ(1, end.x, end.y, end.z);
     sp.needsUpdate = true;
     stem.geometry.computeBoundingSphere();
-    if (!(drag && drag.type === 'turn')) {
-      const z = 0.3;
-      selBox.geometry.setAttribute('position', new THREE.Float32BufferAttribute([
-        b.x0, b.y0, z, b.x1, b.y0, z, b.x1, b.y0, z, b.x1, b.y1, z, b.x1, b.y1, z, b.x0, b.y1, z, b.x0, b.y1, z, b.x0, b.y0, z], 3));
-      selBox.computeLineDistances();
+    // each selected instance's outline, dashed, turned and moved with it
+    const z = 0.3;
+    const pts = [];
+    for (const instance of sel) {
+      const o = placedShape(instance);
+      for (let k = 0; k < o.length; k++) {
+        const a = o[k], b = o[(k + 1) % o.length];
+        pts.push(a[0], a[1], z, b[0], b[1], z);
+      }
     }
-    selBox.visible = !(drag && drag.type === 'turn');
+    outline.geometry.dispose();
+    outline.geometry = new THREE.BufferGeometry();
+    outline.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    outline.computeLineDistances();
     return { end: toPx(end) };
   }
 
@@ -621,7 +651,9 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     if (e.button !== 0) return;          // the middle and right buttons belong to the camera
     const mod = e.shiftKey || e.ctrlKey || e.metaKey;
     setRay(e);
-    canvas.focus();
+    // the view takes the keys without the panel scrolling it under the pointer: a scroll at the
+    // press would move the plate, and the handle with it, away from where the pointer pressed
+    canvas.focus({ preventScroll: true });
     const base = { sx: e.clientX, sy: e.clientY, moved: false, mod };
     const take = (d) => {
       e.preventDefault();
@@ -631,11 +663,10 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     };
     if (hitHandle() && lastHandle) {
       const sel = selectedInstances();
+      const pivot = [lastHandle.pivot.x, lastHandle.pivot.y];
       const p0 = planePoint(0.4) || lastHandle.end;
       take({
-        type: 'turn', pivot: lastHandle.pivot.clone(), box: lastHandle.box, h0: lastHandle.a,
-        a0: Math.atan2(p0.y - lastHandle.pivot.y, p0.x - lastHandle.pivot.x), prevA: null, raw: 0, turnRad: 0, turnDeg: 0,
-        R0: Math.hypot(lastHandle.end.x - lastHandle.pivot.x, lastHandle.end.y - lastHandle.pivot.y), shift: e.shiftKey,
+        type: 'turn', pivot, sweep: createSweep(Math.atan2(p0.y - pivot[1], p0.x - pivot[0])), turnDeg: 0, shift: e.shiftKey,
         first0: sel.length ? layout.plateAngle(sel[0].id) : 0,
         start: sel.map((i) => ({ id: i.id, x: i.x, y: i.y, angle: i.angle })), ids: new Set(sel.map((i) => i.id)),
       });
@@ -661,26 +692,14 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     return { type: 'move', id, z, p0: planePoint(z), start: list.map((i) => ({ id: i.id, x: i.x, y: i.y })), ids: new Set(list.map((i) => i.id)) };
   }
 
+  // The selection turned through the angle the pointer has swept round the pivot, in whole
+  // degrees; Shift snaps the first selected instance's orientation on the plate to a multiple of
+  // 45 degrees. Each instance turns rigidly about the pivot.
   function applyTurn(d) {
-    if (d.lastA === undefined) return;
-    if (d.prevA === null) d.prevA = d.a0;
-    let da = d.lastA - d.prevA;
-    while (da > Math.PI) da -= 2 * Math.PI;
-    while (da < -Math.PI) da += 2 * Math.PI;
-    d.raw += da;
-    d.prevA = d.lastA;
-    let deg = (d.raw * 180) / Math.PI;
-    // Shift: the first selected instance's orientation on the plate to a multiple of 45 degrees
-    if (d.shift) deg = Math.round((d.first0 + deg) / 45) * 45 - d.first0;
+    const deg = d.sweep.degrees(d.shift, d.first0);
+    if (deg === d.turnDeg && d.moving) return;
     d.turnDeg = deg;
-    d.turnRad = (deg * Math.PI) / 180;
-    const c = Math.cos(d.turnRad), s = Math.sin(d.turnRad);
-    // each instance turns rigidly about the pivot: its footprint centre round the pivot, its
-    // angle by the same amount
-    const moves = d.start.map((st) => {
-      const vx = st.x - d.pivot.x, vy = st.y - d.pivot.y;
-      return { id: st.id, x: d.pivot.x + vx * c - vy * s, y: d.pivot.y + vx * s + vy * c, angle: st.angle + deg };
-    });
+    const moves = turnedAbout(d.start, d.pivot, deg);
     layout.place(moves);
     model = layout.model();
     for (const m of moves) {
@@ -714,10 +733,10 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
       } else if (drag.type === 'turn') {
         const q = planePoint(0.4);
         if (!q) return;
-        drag.lastA = Math.atan2(q.y - drag.pivot.y, q.x - drag.pivot.x);
+        drag.sweep.to(Math.atan2(q.y - drag.pivot[1], q.x - drag.pivot[0]));
         drag.shift = e.shiftKey;
-        drag.moving = true;
         applyTurn(drag);
+        drag.moving = true;
       }
       return;
     }
@@ -770,7 +789,6 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
       layout.layOnNormal(d.patch.id, d.patch.patch.normal);
       return;
     }
-    if (d.type === 'turn' && d.moved) handleAngle = d.h0 + d.turnRad;
     if (d.type === 'move' && still && !d.mod) layout.select(d.id, 'only');
     if (d.moved) layout.endDrag();
     invalidate();
@@ -807,7 +825,7 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     if (!mod && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); zoomToInstances(); }
   });
 
-  layout.subscribe(() => { if (!drag || !drag.moving) sync(); });
+  layout.subscribe(() => { if (!drag || !drag.moving) sync(); else repaint(); });
   sync();
 
   // ---- for the tests and the measurements: where things are on the page
@@ -861,6 +879,14 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     plateAt: (x, y) => pagePx(new THREE.Vector3(x, y, 0)),
     handleAt: () => (handle.visible && lastHandle ? pagePx(handle.position) : null),
     // the handle's distance from the pivot and its angle, while a turn goes on
+    // the point of the plate (at the handle's height) under a point of the page
+    pageToPlate: (x, y) => { setRay({ clientX: x, clientY: y }); const p = planePoint(0.4); return p ? [p.x, p.y] : null; },
+    // whether an instance is drawn red now
+    red: (id) => meshes.get(id)?.material.color.getHex() === COL.danger,
+    // the handle's centre and the pivot on the plate, in millimetres, as last drawn
+    handleOnPlate: () => (handle.visible && lastHandle ? { x: lastHandle.end.x, y: lastHandle.end.y, pivot: [lastHandle.pivot.x, lastHandle.pivot.y] } : null),
+    // the selection's outline as last drawn: [x0, y0, x1, y1] for each edge
+    selectionOutline: () => (outline.visible ? Array.from(outline.geometry.attributes.position.array).filter((_, k) => k % 3 !== 2) : []),
     handleCircle: () => (lastHandle ? { r: Math.hypot(handle.position.x - lastHandle.pivot.x, handle.position.y - lastHandle.pivot.y), a: Math.atan2(handle.position.y - lastHandle.pivot.y, handle.position.x - lastHandle.pivot.x) } : null),
     // the patches in sight of the selected instance: each one's middle on the page and whether
     // a press there takes it

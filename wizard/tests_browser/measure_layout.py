@@ -12,7 +12,8 @@ and longest time, and the main thread's longest hold (the page's heartbeat) are 
 test: the figures are written to docs/orchestration/phase-2/look/wizard-5b/frame-rate.json and
 printed, with the machine's processors and memory as its cgroup gives them.
 
-Usage: make -C wizard measure-layout (builds first).
+Usage: make -C wizard measure-layout (builds first). Run directly with a path as its one argument,
+it writes the figures there instead.
 """
 import json
 import os
@@ -30,7 +31,7 @@ from tests_browser.fake_front_server import FakeFrontServer  # noqa: E402
 
 REAL = WIZARD.parent / "contracts" / "examples" / "parts" / "real"
 MADE = WIZARD / "trials" / "parts"
-OUT = WIZARD.parent / "docs" / "orchestration" / "phase-2" / "look" / "wizard-5b" / "frame-rate.json"
+OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else WIZARD.parent / "docs" / "orchestration" / "phase-2" / "look" / "wizard-5b" / "frame-rate.json"
 DRAG_FRAMES = 90
 FPS_SOFTWARE = 10
 

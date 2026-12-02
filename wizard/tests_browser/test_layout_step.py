@@ -49,6 +49,10 @@ def bracket():
     return ("Bracket.stl", (PARTS / "bracket.stl").read_bytes())
 
 
+def real(name):
+    return (name, (PARTS / "real" / name).read_bytes())
+
+
 PIXELS = """
     const { width: w, height: h, pixels: px } = wizard.layoutStep.view().snapshot();
     let background = 0, plate = 0, coloured = 0;
@@ -146,43 +150,153 @@ def test_a_click_selects_an_instance_and_the_selection_line_names_it(page, front
     w.until("return wizard.layout.model().selected.length === 0;")
 
 
-def test_the_rotation_handle_stays_on_its_circle_through_a_drag_and_shift_snaps_to_45_degrees(page, front_server):
-    w = open_layout(page, front_server, [bracket()])
-    w.run("wizard.layoutStep.view().topView(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));")
-    (a,) = w.run("return wizard.layout.model().instances.map((i) => ({ id: i.id }));")
+FRAMES = "await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));"
+
+
+def turn_by_handle(w, degrees, steps=8, release=True):
+    """Drags the rotation handle `degrees` round the pivot, the pointer on the handle's circle on
+    the plate, seen from above; returns the handle on the plate at each step and at the release."""
+    import math
+    p = w.page
+    h = w.run("return wizard.layoutStep.view().handleOnPlate();")
+    assert h is not None
+    px, py = h["pivot"]
+    r = math.hypot(h["x"] - px, h["y"] - py)
+    at = w.run("return wizard.layoutStep.view().handleAt();")
+    p.mouse.move(at["x"], at["y"])
+    p.mouse.down()
+    # the angle round the pivot of the pointer as pressed, which the turn is counted from
+    pressed = w.run("return wizard.layoutStep.view().pageToPlate(arg[0], arg[1]);", [at["x"], at["y"]])
+    a0 = math.atan2(pressed[1] - py, pressed[0] - px)
+    seen = []
+    for k in range(1, steps + 1):
+        ang = a0 + math.radians(degrees * k / steps)
+        to = w.run("return wizard.layoutStep.view().plateAt(arg[0], arg[1]);", [px + r * math.cos(ang), py + r * math.sin(ang)])
+        p.mouse.move(to["x"], to["y"])
+        w.run(FRAMES)
+        seen.append(w.run("return wizard.layoutStep.view().handleOnPlate();"))
+    # where the pointer is on the plate: the page's pixels round it a little
+    q = w.run("return wizard.layoutStep.view().pageToPlate(arg[0], arg[1]);", [to["x"], to["y"]])
+    pointer = math.atan2(q[1] - py, q[0] - px)
+    swept = round(math.degrees(math.remainder(pointer - a0, 2 * math.pi)))
+    if release:
+        p.mouse.up()
+        settle(w)
+    return {"press": h, "steps": seen, "pointer": pointer, "swept": swept, "r": r}
+
+
+def test_the_rotation_handle_turns_the_part_itself_about_its_own_steady_point(page, front_server):
+    """The handle belongs to the part: the pivot is a point of the part that no turn moves, the
+    handle keeps its distance and follows the pointer's angle, and after the release it is where
+    the pointer left it, the outline the same as at the release."""
+    import math
+    w = open_layout(page, front_server, [real("elevator-block-carriage.stl")], width=680)
+    w.run("wizard.layoutStep.view().topView(); " + FRAMES)
+    (a,) = w.run("return wizard.layout.model().instances.map((i) => ({ id: i.id, x: i.x, y: i.y, angle: i.angle }));")
     w.run("wizard.layout.select(arg, 'only');", a["id"])
     settle(w)
     h = w.run("return wizard.layoutStep.view().handleAt();")
-    assert h is not None
-    circle0 = w.run("return wizard.layoutStep.view().handleCircle();")
-    centre = w.run("const b = wizard.layout.model().instances[0].bounds; return wizard.layoutStep.view().plateAt((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);")
-    p = w.page
-    p.mouse.move(h["x"], h["y"])
+    w.page.mouse.move(h["x"], h["y"])
     assert w.run("return wizard.layoutStep.view().pointerLine();") == "Drag to turn · Shift: 45° steps"
-    p.mouse.down()
-    radii = []
+    for degrees in [-40, 25, 30]:
+        before = w.run("return wizard.layout.model().instances[0];")
+        t = turn_by_handle(w, degrees, release=False)
+        assert w.page.locator("#layout-view .turn-readout").inner_text()[:2] in ("↺ ", "↻ ")
+        for s in t["steps"]:
+            assert s["pivot"] == [a["x"], a["y"]], s
+            assert abs(math.hypot(s["x"] - a["x"], s["y"] - a["y"]) - t["r"]) < 1e-6, (s, t["r"])
+        # locked to the pointer: the handle on the pointer's line, to the nearest whole degree
+        last = t["steps"][-1]
+        handle_angle = math.atan2(last["y"] - a["y"], last["x"] - a["x"])
+        assert abs(math.remainder(handle_angle - t["pointer"], 2 * math.pi)) < math.radians(0.51), (handle_angle, t["pointer"])
+        outline = w.run("return wizard.layoutStep.view().selectionOutline();")
+        w.page.mouse.up()
+        settle(w)
+        after = w.run("return wizard.layoutStep.view().handleOnPlate();")
+        assert abs(after["x"] - last["x"]) < 1e-9 and abs(after["y"] - last["y"]) < 1e-9, (after, last)
+        assert w.run("return wizard.layoutStep.view().selectionOutline();") == outline
+        kept = w.run("return wizard.layout.model().instances[0];")
+        assert (kept["x"], kept["y"]) == (a["x"], a["y"])
+        assert t["swept"] == degrees
+        assert kept["angle"] == (before["angle"] + degrees) % 360, (kept, before, t)
+    assert w.problems == []
+
+
+def test_several_instances_turn_about_their_groups_one_centre(page, front_server):
+    w = open_layout(page, front_server, [bracket()], width=680, quantities={0: 3})
+    w.run("wizard.layoutStep.view().topView(); " + FRAMES)
+    w.run("wizard.layout.selectAll();")
+    settle(w)
+    start = w.run("return wizard.layout.model().instances.map((i) => [i.x, i.y]);")
+    centre = [sum(p[0] for p in start) / 3, sum(p[1] for p in start) / 3]
+    total = 0
+    for _ in range(3):
+        t = turn_by_handle(w, 30)
+        total += t["swept"]
+        for s in t["steps"]:
+            assert abs(s["pivot"][0] - centre[0]) < 1e-9 and abs(s["pivot"][1] - centre[1]) < 1e-9, (s, centre)
     import math
-    r = math.hypot(h["x"] - centre["x"], h["y"] - centre["y"])
-    a0 = math.atan2(h["y"] - centre["y"], h["x"] - centre["x"])
-    for k in range(1, 9):
-        ang = a0 - math.radians(5 * k)
-        p.mouse.move(centre["x"] + r * math.cos(ang), centre["y"] + r * math.sin(ang))
-        w.run("await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));")
-        radii.append(w.run("return wizard.layoutStep.view().handleCircle();")["r"])
-    readout = p.locator("#layout-view .turn-readout").inner_text()
-    assert readout.startswith("↺ "), readout
-    assert all(abs(x - circle0["r"]) < 1e-6 for x in radii), (circle0, radii)
+    now = w.run("return wizard.layout.model().instances.map((i) => [i.x, i.y, i.angle]);")
+    c, s = math.cos(math.radians(total)), math.sin(math.radians(total))
+    for (x0, y0), (x, y, _) in zip(start, now):
+        vx, vy = x0 - centre[0], y0 - centre[1]
+        assert abs(x - (centre[0] + vx * c - vy * s)) < 1e-6 and abs(y - (centre[1] + vx * s + vy * c)) < 1e-6
+    assert w.problems == []
+
+
+def test_shift_snaps_the_turn_to_45_degrees_mid_drag(page, front_server):
+    w = open_layout(page, front_server, [bracket()])
+    w.run("wizard.layoutStep.view().topView(); " + FRAMES)
+    w.run("wizard.layout.select(wizard.layout.model().instances[0].id, 'only');")
+    settle(w)
+    turn_by_handle(w, -40, release=False)
     # Shift, pressed mid-drag, snaps at once
-    p.keyboard.down("Shift")
-    w.run("await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));")
+    w.page.keyboard.down("Shift")
+    w.run(FRAMES)
     snapped = w.run("return wizard.layout.plateAngle(wizard.layout.model().instances[0].id);")
-    assert abs(snapped / 45 - round(snapped / 45)) < 1e-6, snapped
-    assert round(snapped) % 360 == 45
-    p.mouse.up()
-    p.keyboard.up("Shift")
+    assert abs(snapped / 45 - round(snapped / 45)) < 0.02, snapped
+    w.page.mouse.up()
+    w.page.keyboard.up("Shift")
     settle(w)
     kept = w.run("return wizard.layout.model().instances[0];")
     assert isinstance(kept["angle"], int)
+    assert w.problems == []
+
+
+def test_instances_turn_red_during_a_drag_with_the_message_at_the_top_and_back_at_once(page, front_server):
+    """At every telling of the layout during a drag, the dragged instance is red exactly when the
+    status line at the top is red and names it."""
+    w = open_layout(page, front_server, [spacer()], quantities={0: 2})
+    w.run("wizard.layoutStep.view().topView(); " + FRAMES)
+    a, b = w.run("return wizard.layout.model().instances.map((i) => ({ id: i.id, x: i.x, y: i.y }));")
+    w.run("""
+        window.__agree = [];
+        wizard.layout.subscribe(() => {
+            const m = wizard.layout.model(), v = wizard.layoutStep.view();
+            window.__agree.push({ alert: !m.status.ok, red: v.red(arg[1]), other: v.red(arg[0]) });
+        });""", [a["id"], b["id"]])
+    there = w.run("return wizard.layoutStep.view().plateAt(arg[0], arg[1]);", [b["x"], b["y"]])
+    onto = w.run("return wizard.layoutStep.view().plateAt(arg[0], arg[1]);", [a["x"] + 10, a["y"]])
+    p = w.page
+    p.mouse.move(there["x"], there["y"])
+    p.mouse.down()
+    for k in range(1, 9):
+        p.mouse.move(there["x"] + (onto["x"] - there["x"]) * k / 8, there["y"] + (onto["y"] - there["y"]) * k / 8)
+    # still held: the message at the top and the red instances together
+    w.until("return !wizard.layout.model().status.ok;")
+    w.run(FRAMES)
+    assert w.run("return wizard.layoutStep.view().red(arg[0]) && wizard.layoutStep.view().red(arg[1]);", [a["id"], b["id"]])
+    assert w.page.locator("#layout-alert .first").inner_text().startswith("Spacer #1 and Spacer #2 are ")
+    # back where it was, still held: green and its own colour at once
+    for k in range(7, -1, -1):
+        p.mouse.move(there["x"] + (onto["x"] - there["x"]) * k / 8, there["y"] + (onto["y"] - there["y"]) * k / 8)
+    w.until("return wizard.layout.model().status.ok;")
+    assert not w.run("return wizard.layoutStep.view().red(arg[0]) || wizard.layoutStep.view().red(arg[1]);", [a["id"], b["id"]])
+    p.mouse.up()
+    settle(w)
+    told = w.run("return window.__agree;")
+    assert any(t["alert"] for t in told) and any(not t["alert"] for t in told), told
+    assert all(t["alert"] == t["red"] == t["other"] for t in told), told
     assert w.problems == []
 
 

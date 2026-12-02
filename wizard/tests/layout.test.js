@@ -24,7 +24,8 @@ import { stlFile } from './fakes/stl.js';
 import { FakeLocks, FakeRecords, FakeTab } from './fakes/storage.js';
 import { InThreadWorker } from './fakes/worker.js';
 import { box, cylinder, rotationX, turned } from './geometry/shapes.js';
-import { CONTRACT_PARTS } from './geometry/helpers.js';
+import { CONTRACT_PARTS, REAL_PARTS } from './geometry/helpers.js';
+import { createSweep, gripOf, pivotOf, placedShape, relFor, turnedAbout } from '../src/turning.js';
 
 const ME = example('wizard-front/me.json');
 const TABLE = example('settings-table.json');
@@ -363,6 +364,127 @@ test('a different part added keeps the existing instances\' turn, lie and place'
   await enterLayout(page);
   assert.deepEqual(placed(page).slice(0, 1), before);
   assert.equal(placed(page).length, 2);
+});
+
+// ---- the rotation handle turns the part itself (feedback item 11), as the view drives it:
+// the pivot, the sweep and the handle's place from turning.js, each turn a drag of place() then
+// endDrag(), as the view's pointer makes it
+
+const realPart = (name) => {
+  const bytes = readFileSync(join(REAL_PARTS, name));
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+};
+const selection = (page) => page.layout.model().instances.filter((i) => page.layout.model().selected.includes(i.id));
+const GAP = 4;
+
+// One drag of the handle: the pointer from its angle round the pivot at the press, through
+// `deg` degrees in `steps` moves. Returns the handle where it was at the release.
+async function turnByHandle(page, deg, steps = 6) {
+  const sel = selection(page);
+  const grip = gripOf(sel, page.rel, GAP);
+  const a0 = Math.atan2(grip.end[1] - grip.pivot[1], grip.end[0] - grip.pivot[0]);
+  const sweep = createSweep(a0);
+  const start = sel.map(({ id, x, y, angle }) => ({ id, x, y, angle }));
+  for (let k = 1; k <= steps; k++) {
+    sweep.to(a0 + (deg * k * Math.PI) / (180 * steps));
+    page.layout.place(turnedAbout(start, grip.pivot, sweep.degrees()));
+  }
+  await settleAll(page);
+  const atRelease = gripOf(selection(page), page.rel, GAP);
+  await page.layout.endDrag();
+  await settleAll(page);
+  return { atPress: grip, atRelease };
+}
+
+async function realPlate(quantity = 1) {
+  const page = await openPage();
+  await addParts(page, [['Elevator Block Carriage.stl', realPart('elevator-block-carriage.stl')]]);
+  if (quantity > 1) page.parts.setQuantity(page.parts.rows()[0].key, quantity);
+  await enterLayout(page);
+  page.layout.selectAll();
+  page.rel = relFor(Math.PI / 2, selection(page)[0].angle);
+  return page;
+}
+const where = (page) => selection(page).map(({ x, y, angle }) => ({ x, y, angle }));
+const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
+
+test('the handle\'s turn: ten turns of 9 degrees end as one of 90 degrees, in place and angle, on a real part of no symmetry', async () => {
+  const small = await realPlate();
+  const large = await realPlate();
+  const before = where(small);
+  for (let k = 0; k < 10; k++) await turnByHandle(small, 9);
+  await turnByHandle(large, 90);
+  assert.deepEqual(where(small), where(large));
+  // turned in place: its centre, a point of the part, has not moved
+  assert.deepEqual(where(small).map(({ x, y }) => ({ x, y })), before.map(({ x, y }) => ({ x, y })));
+  assert.equal(where(small)[0].angle, (before[0].angle + 90) % 360);
+});
+
+test('the handle\'s turn: the part turns through the angle the pointer sweeps round the pivot, the pivot does not move, and the handle stays where the pointer left it', async () => {
+  const page = await realPlate();
+  const part = selection(page)[0];
+  assert.ok(part.shape && part.shape.length >= 3, 'the outline is known');
+  for (const deg of [37, -12, 200]) {
+    const angle0 = selection(page)[0].angle;
+    const { atPress, atRelease } = await turnByHandle(page, deg);
+    assert.equal(selection(page)[0].angle, ((angle0 + deg) % 360 + 360) % 360);
+    assert.deepEqual(atRelease.pivot, atPress.pivot);
+    // the handle at the release: on the pointer's line from the pivot, at the same distance as
+    // at the press, the part's reach that way being the same
+    const a = Math.atan2(atRelease.end[1] - atRelease.pivot[1], atRelease.end[0] - atRelease.pivot[0]);
+    const a0 = Math.atan2(atPress.end[1] - atPress.pivot[1], atPress.end[0] - atPress.pivot[0]);
+    const swept = ((a - a0) * 180) / Math.PI;
+    assert.ok(near(((swept - deg) % 360 + 540) % 360 - 180, 0, 1e-6), `${swept} against ${deg}`);
+    assert.ok(near(atRelease.reach, atPress.reach, 1e-6), `${atRelease.reach} against ${atPress.reach}`);
+    // and after the release (the angle kept, the check run on it) it is where it was at release
+    const after = gripOf(selection(page), page.rel, GAP);
+    assert.ok(near(after.end[0], atRelease.end[0], 1e-9) && near(after.end[1], atRelease.end[1], 1e-9), JSON.stringify([after, atRelease]));
+  }
+});
+
+test('the selection\'s outline turns with the part and is the same at the release as during the turn', async () => {
+  const page = await realPlate();
+  const [part] = selection(page);
+  const start = [{ id: part.id, x: part.x, y: part.y, angle: part.angle }];
+  page.layout.place(turnedAbout(start, pivotOf(start), 33));
+  await settleAll(page);
+  const during = placedShape(selection(page)[0]);
+  await page.layout.endDrag();
+  await settleAll(page);
+  const after = placedShape(selection(page)[0]);
+  assert.equal(after.length, during.length);
+  after.forEach(([x, y], k) => assert.ok(near(x, during[k][0], 1e-9) && near(y, during[k][1], 1e-9)));
+  // and it is the part's own outline turned: every corner the same distance from the centre
+  const r = (o) => o.map(([x, y]) => Math.hypot(x - part.x, y - part.y));
+  r(after).forEach((d, k) => assert.ok(near(d, r(placedShape(part))[k], 1e-9)));
+});
+
+test('several instances turn about their group\'s one steady centre: ten turns of 9 degrees end as one of 90', async () => {
+  const small = await realPlate(3);
+  const large = await realPlate(3);
+  assert.equal(selection(small).length, 3);
+  const centre = pivotOf(selection(small));
+  for (let k = 0; k < 10; k++) {
+    const { atPress, atRelease } = await turnByHandle(small, 9);
+    assert.ok(near(atPress.pivot[0], centre[0], 1e-9) && near(atPress.pivot[1], centre[1], 1e-9));
+    assert.ok(near(atRelease.pivot[0], centre[0], 1e-9) && near(atRelease.pivot[1], centre[1], 1e-9));
+  }
+  await turnByHandle(large, 90);
+  const a = where(small), b = where(large);
+  a.forEach((p, n) => {
+    assert.equal(p.angle, b[n].angle);
+    assert.ok(near(p.x, b[n].x, 1e-9) && near(p.y, b[n].y, 1e-9), JSON.stringify([p, b[n]]));
+  });
+});
+
+test('the sweep follows the pointer round more than a whole turn, in whole degrees, and Shift snaps to 45', () => {
+  const sweep = createSweep(3);
+  for (let k = 1; k <= 40; k++) sweep.to(3 + (k * 400 * Math.PI) / (180 * 40));
+  assert.equal(sweep.degrees(), 400);
+  assert.equal(sweep.degrees(true, 10), 395);
+  const back = createSweep(-3);
+  back.to(-3 - (12.4 * Math.PI) / 180);
+  assert.equal(back.degrees(), -12);
 });
 
 test('the stored layout is taken up when the page opens again, every instance where it was', async () => {

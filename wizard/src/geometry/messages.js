@@ -9,7 +9,8 @@
 //   arrange  {plateConfiguration, geometry, printer, supports}
 //   check    {plateConfiguration, geometry, printer, supports}  the problems, in the slice
 //                                       service's order, and each instance's footprint
-//                                       `bounds` ([x0, y0, x1, y1] on the plate) and `heights`
+//                                       `bounds` ([x0, y0, x1, y1] on the plate), `heights`
+//                                       and `shapes` (its outline at angle 0, about its centre)
 //   settle   {plateConfiguration, geometry, printer, supports, index}  after a lay-down: where
 //                                       instance `index` goes, the others where they stand
 //                                       ({how, instance}, arrange.js settleInstance)
@@ -27,7 +28,7 @@ import { coarseCopy } from './coarse.js';
 import { GeometryError, LAYOUT_FAILED, errorReport } from './errors.js';
 import { autoOrient } from './orient.js';
 import { analysePart } from './part.js';
-import { checkPlate, placedOutlines, plateOf } from './placement.js';
+import { checkPlate, placedOutlines, plateOf, turnedFootprint } from './placement.js';
 import { MAX_PICTURE_PX, MIN_PICTURE_PX, drawPicture } from './picture.js';
 import { readBinaryStl } from './stl.js';
 import { ORIENTATION_MATRICES, instanceTurn } from './turn.js';
@@ -139,6 +140,10 @@ export function createGeometry() {
       return [{
         problems: checkPlate(m.plateConfiguration, points, plateFor(m), footprints),
         bounds: placed.map((p) => p.bounds), heights: placed.map((p) => p.height),
+        // each instance's outline as it lies, at angle 0, about its footprint's centre: the
+        // coarse outline holding its footprint, the same at every angle of the instance, which
+        // the Layout view turns with it (its selection's outline and its rotation handle)
+        shapes: m.plateConfiguration.instances.map((i) => turnedFootprint({ ...i, angle: 0 }, points, footprints).coarse),
       }, []];
     },
     settle(m) {
