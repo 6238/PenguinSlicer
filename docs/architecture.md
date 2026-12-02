@@ -608,6 +608,12 @@ A new slice service process numbers its lines afresh, and the front server start
 first of them. How the slice service knows its lines were received, and what it answers
 while it waits, is in
 [the slice service's HTTP interface](../contracts/slice-http-interface.md#gathered-before-it-exits).
+The receipt needs the front server to reach the stopping slice service process, as
+collecting its sliced files already does: the design takes it that Railway stops the old
+container before the new one takes its private address. If phase 3 finds that Railway starts the new container first
+and moves the private address to it, the old process waits its full 10 seconds and its last
+lines reach only Railway's log view; phase 3 learns which Railway does
+([What Railway does at a deploy](../front/README.md#what-railway-does-at-a-deploy)).
 Tests on the hosted service, in phase 3, show that a deploy updating both the front server
 and the slice service loses no log line in practice
 ([the plan](plans/penguin-slicer-plan.md#phase-3-the-same-hosted)).
