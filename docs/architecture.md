@@ -444,8 +444,8 @@ current group.
   reported weeks after it happened, after which R2 deletes them. The front server is the
   only thing that writes to it, so it gathers for every component: its own lines, the
   relay's and the daemons' telemetry, the page's reports, and the slice service's, which
-  it fetches from a route on the private network (the slice container has no credential
-  to write them itself).
+  it fetches every 5 seconds from a route on the private network (the slice container has
+  no credential to write them itself).
 - **One file each minute holds the lines of all components.** A file is written once
   and never rewritten, because the store has no way to add to a file. The files sit in
   folders by year, then month, then day, so that no folder holds more than about 1,440
@@ -495,7 +495,7 @@ own computer is described under
 | Delivery jobs, each naming the sliced file it used | The state bucket, one record each | Until a day after the delivery job ends | Kept |
 | Printer status and the progress of a print | The relay's memory | Until the next sync replaces them | Gone; the daemon's next sync brings them back, within seconds |
 | Pairing codes that daemons are offering | The relay's memory | Fifteen minutes at most, while the daemon keeps offering | Gone; back within half a minute, as each daemon offers again |
-| Log lines of every component, daemon telemetry and the page's reports, one file each minute | The log bucket | Ninety days | Kept, except the last minute of lines before a crash of either container, and the slice service's last minute of lines before a deploy of the slice container ([undecided](#the-slice-services-lines-at-a-deploy)), which stay only in Railway's log view (seven days) |
+| Log lines of every component, daemon telemetry and the page's reports, one file each minute | The log bucket | Ninety days | Kept, except the last minute of lines before a crash of the front server, and the slice service's last 5 seconds of lines before a crash of the slice container ([The slice service's lines at a deploy](#the-slice-services-lines-at-a-deploy)), which stay only in Railway's log view (seven days) |
 
 ## Restarts and deploys
 
@@ -537,15 +537,13 @@ which allows it once for each delivery job. The record holds whether that was al
 which is what keeps a print from being started twice.
 
 Beyond what the two tables show, a crash of either container loses a slice whose sliced
-file the front server had not yet stored, which runs again, and up to the last minute of
-log lines from the log bucket, which stay only in Railway's log view. A deploy of the
-front server loses no log line: a stopping front server writes what it has gathered, and
-its replacement gathers the slice service's lines from where the last one stopped. A
-deploy of the slice container loses up to a minute of the slice service's lines from the
-log bucket, which stay only in Railway's log view: the front server gathers them once a
-minute, and a stopping slice service exits once its sliced files are collected, without
-waiting to be gathered. Whether that is accepted is
-[undecided](#the-slice-services-lines-at-a-deploy).
+file the front server had not yet stored, which runs again, and log lines from the log
+bucket, which stay only in Railway's log view: up to the last minute of every component's
+at a crash of the front server, and up to the last 5 seconds of the slice service's at a
+crash of the slice container. A deploy of either container loses no log line: a stopping
+front server writes what it has gathered, and its replacement gathers the slice service's
+lines from where the last one stopped; a stopping slice service waits until its lines are
+gathered ([The slice service's lines at a deploy](#the-slice-services-lines-at-a-deploy)).
 
 ### What makes a deploy cheap
 
@@ -577,6 +575,42 @@ A crash gets the treatment above. A deploy is planned, so it can do better.
   all, then stops, says the server could not be reached and offers to try again. Nothing
   of the user's work is dropped
   ([the wizard's guide](../wizard/README.md#when-the-server-is-slow-or-cannot-be-reached)).
+
+### The slice service's lines at a deploy
+
+A deploy of the slice container loses none of the slice service's lines from the log
+bucket, and a crash of it loses at most the last 5 seconds of them. Those are the lines
+support reads to learn what happened around a deploy: the transitions of the last slice
+jobs, the slice service's lines saying it is stopping and has stopped, and any refusal.
+
+- **The front server gathers every 5 seconds.** It asks the slice service for its new lines
+  when it starts and then every 5 seconds, over the private network: 17,280 requests a day,
+  each answer a few hundred bytes when nothing is new. It asks again at once when an answer
+  says more lines remain, or says the slice service is stopping and carries lines.
+- **The slice service waits, at a stop, until its lines are gathered.** Asked to stop, it
+  finishes the slice it is running and waits until the front server has collected every
+  sliced file; then it writes its last line and goes on answering until the
+  front server has asked for its lines past the last one it wrote, which tells it they
+  were received. Meanwhile it answers every request as while stopping: a new plate with
+  the stopping answer, which the page submits again by itself, everything else as usual,
+  so a user sees nothing of the wait. It waits at most 10 seconds, the gathering's 5
+  seconds and a margin of 5 for one late gathering; past that it says so on its standard
+  error and exits. With the front server asking again at once, each deploy of the slice
+  container takes at most about 5 seconds longer, inside the time Railway allows a
+  stopping container, which phase 3 measures
+  ([What Railway does at a deploy](../front/README.md#what-railway-does-at-a-deploy)).
+- **At a crash** of the slice container, the lines written since the last gathering, at
+  most 5 seconds of them, stay only in Railway's log view, for seven days. A crash of the
+  front server loses up to a minute of every component's lines, since it writes its file
+  to the log bucket once a minute.
+
+A new slice service process numbers its lines afresh, and the front server starts from the
+first of them. How the slice service knows its lines were received, and what it answers
+while it waits, is in
+[the slice service's HTTP interface](../contracts/slice-http-interface.md#gathered-before-it-exits).
+Tests on the hosted service, in phase 3, show that a deploy updating both the front server
+and the slice service loses no log line in practice
+([the plan](plans/penguin-slicer-plan.md#phase-3-the-same-hosted)).
 
 ### Old and new versions together
 
@@ -800,62 +834,5 @@ Each of these is believed and not yet checked.
 
 ## What is undecided
 
-What is open in one component is in the last part of its guide. What is open here spans
-two components and is the owner's to decide; until it is decided, what is built stays as
-it is.
-
-### The slice service's lines at a deploy
-
-**What it is.** Whether a deploy of the slice container may lose, from the log bucket, the
-slice service's lines of up to the last minute before it stops. Those are the lines
-support reads to learn what happened around a deploy: the transitions of that minute's
-slice jobs, the slice service's lines saying it is stopping and has stopped, and any
-refusal. They stay in Railway's log view, which keeps them seven days, not the log
-bucket's ninety.
-
-**What the code does today.** The front server asks the slice service for its new lines
-when it starts and then every 60 seconds. The slice service, asked to stop, finishes the
-slice it is running, waits until the front server has collected every sliced file, and
-exits, without waiting for its lines to be gathered; with no slice running, that is at
-once. On one machine the joined suite's stopping slice service exited within about a
-second of being asked. A new slice service process numbers its lines afresh, and the front
-server starts from the first of them, so nothing of the old process is gathered after it
-has gone. A deploy of the front server loses no line, and a crash of either container
-loses up to a minute of lines whatever is chosen here, except as option C says.
-
-**The options.**
-
-- **A. Accept it.** Nothing changes. Cost: none. What a user sees: nothing. What a reader
-  of the log sees: after seven days, no line of the slice service from the minute before
-  each deploy of the slice container; before that, those lines only in Railway's log view.
-- **B. The slice service waits, at a stop, until its lines are gathered.** Once its sliced
-  files are collected, it goes on answering until the front server has asked for its lines
-  past the last one it wrote, for at most 60 seconds, the gathering's interval. Cost: a
-  change to the slice service's stop and its tests; every deploy of the slice container
-  takes up to a minute longer, inside the time Railway allows a stopping container, which is
-  not yet known. What a user sees: nothing, since a stopping slice service answers every
-  request but a new plate, which the page submits again by itself. What a reader of the log
-  sees: every line of the slice service in the log bucket.
-- **C. The front server gathers more often,** every 5 seconds instead of every 60. Cost:
-  one figure in the front server, and twelve times the requests on the private network,
-  17,280 a day instead of 1,440, each answer a few hundred bytes when nothing is new. What
-  a user sees: nothing. What a reader of the log sees: at most 5 seconds of the slice
-  service's lines missing at a deploy of the slice container, and at a crash of it; a crash
-  of the front server still loses up to a minute, since it writes its file once a minute.
-- **D. B and C together.** Cost: B's change to the slice service's stop and its tests, and
-  C's figure with its 17,280 requests a day; with gathering every 5 seconds, B's wait at a
-  stop is at most about 5 seconds instead of up to 60, so each deploy of the slice
-  container takes up to about 5 seconds longer. What a user sees: nothing, as under B.
-  What a reader of the log sees: every line of the slice service in the log bucket at a
-  deploy of the slice container, and at most 5 seconds of them missing at a crash of it.
-
-**Recommendation** (of
-[the record of the seam between the front server and the slice service](orchestration/phase-2/seam-front-slice.md#a-choice-for-the-owner-the-slice-services-lines-at-a-deploy)):
-C, the cheapest change, one figure on one side, which shrinks the loss at a crash of the
-slice container as well as at its deploy. B can follow if a measured stop time leaves room
-for it.
-
-**What is not known.** How long Railway allows a stopping container
-([What Railway does at a deploy](../front/README.md#what-railway-does-at-a-deploy)), which
-bounds B; and how many lines a slice service writes in a busy minute, which is what A and C
-lose.
+What is open in one component is in the last part of its guide. Nothing that spans two
+components is open now.

@@ -88,6 +88,9 @@ deep to read included (`400`), looked at in that order — which is refused
 `slice.bad_plate_configuration` as at any other time, since the body is read before the
 repeat is looked for); every other request is answered as usual until the process exits
 ([the slice service's details, "Asked to stop"](../slice/README-details.md#asked-to-stop)).
+Once its sliced files are collected, a stopping slice service goes on answering, in the same
+way, until its log lines have been gathered, for at most 10 seconds
+([Gathered before it exits](#gathered-before-it-exits)).
 
 **Old and new versions together.** From phase 3 the front server and the slice service are
 deployed apart, so a change to this contract may only add: a new request, a new optional query
@@ -268,7 +271,9 @@ this slice service runs, `gzip`-encoded (`Content-Encoding: gzip`) when the requ
 
 ### `GET /log?after=<n>`
 
-**For:** the front server, which gathers the slice service's log lines about once a minute
+**For:** the front server, which gathers the slice service's log lines every 5 seconds
+(as built, every 60; to be built, the owner's feedback on the phase 2 review, item 19), and at
+once again after an answer with `more` true, or with `stopping` true and at least one line,
 and writes them with every other component's into the log
 ([the front server's details](../front/README-details.md#the-log)). The slice service holds no
 credential to store anything itself.
@@ -285,6 +290,7 @@ this process, `0` for none (left out, it is `0`). Any other `after` is answered 
 | `lines` | array | The lines after `n`, oldest first, at most 1,000 in one answer; each is one log line as written, with the field `n` added |
 | `dropped` | integer | How many lines after `n` were dropped from the buffer before they were asked for; 0 when none. They are still in the process's standard error |
 | `more` | boolean | `true` when lines remain after the last one in `lines`; the front server asks again at once |
+| `stopping` | boolean | `true` once the slice service process has been asked to stop, `false` before. To be built (item 19). When it is `true` and `lines` holds at least one line, the front server asks again at once with `after` set to the last line's `n`, which tells the slice service that those lines were received ([Gathered before it exits](#gathered-before-it-exits)). A front server that does not know the field ignores it |
 
 `n` counts the lines of the process from 1. The slice service keeps the most recent 10,000
 lines in memory; an older one is dropped and counted. Every line carries `n`, `time` (UTC,
@@ -301,6 +307,39 @@ no access line for a request: every answer of 400 or more leaves a line of its o
 traceback of a thread outside any request or a warning of its `warnings` module, would still
 reach standard error as plain text, outside the log the front server collects. See [examples/slice-http/log.json](examples/slice-http/log.json): two lines of a
 slice job, then one of the process stopping.
+
+#### Gathered before it exits
+
+*To be built (the owner's feedback on the phase 2 review, item 19): as built, a stopping slice
+service exits once its sliced files are collected, without waiting for its lines to be
+gathered.*
+
+A stopping slice service exits only once the front server has received every line it wrote,
+so that a deploy of the slice container loses none of its lines from the log bucket:
+
+1. Once it is drained (its sliced files are collected and nothing waits or runs) and the
+   answers being written have ended, it writes its last line, `slice_service_stopped`. From
+   then on it waits for its lines to be gathered, answering every request as while stopping:
+   `POST /slices` with `503` `slice.stopping`, every other request as usual.
+2. **The receipt.** A `GET /log` whose `after` is at least the `n` of the last line the
+   process has written tells the slice service that the front server holds every line up to
+   it. The slice service answers that request, then exits as soon as the answer has been
+   written. A line written while it waits (a refusal of a request, for one) moves the last
+   line on, and the wait goes on until a receipt covers it.
+3. **The bound.** It waits at most 10 seconds from writing `slice_service_stopped`: the
+   gathering's interval of 5 seconds, and a margin of 5 seconds for one late or failed
+   gathering and the answers' round trips. Past the bound it writes the line
+   `slice_service_lines_not_gathered`, with `last_line` (its last line's `n`) and
+   `received` (the highest `after` it was asked with, `0` for none), and exits; that line
+   and any line not gathered reach only its standard error, and so Railway's log view. A
+   front server that is itself stopping or restarting, or one of a previous version that
+   gathers every 60 seconds and ignores `stopping`, meets the bound.
+4. **A second stop** ends the wait at once: `slice_service_stopped` with `how`
+   `second_stop` is written and the process exits without waiting for a receipt.
+
+With the front server asking every 5 seconds and again at once on `stopping`, a deploy of the
+slice container takes at most about 5 seconds longer than before, inside the time Railway
+allows a stopping container, which phase 3 measures.
 
 ## Error codes
 
@@ -331,7 +370,7 @@ In [examples/slice-http/](examples/slice-http/):
 | [slices-list.json](examples/slice-http/slices-list.json) | The answer to `GET /slices` holding one running and one done slice job |
 | [events.txt](examples/slice-http/events.txt) | A progress stream from its first event to its final one |
 | [file-deleted.json](examples/slice-http/file-deleted.json) | The answer to `DELETE /slices/<job>/file` |
-| [log.json](examples/slice-http/log.json) | The answer to `GET /log?after=41` |
+| [log.json](examples/slice-http/log.json) | The answer to `GET /log?after=41` from a slice service just asked to stop (`stopping` true, to be built) |
 | [no-user-key.json](examples/slice-http/no-user-key.json) | The error report for a request without the user key |
 | [stopping.json](examples/slice-http/stopping.json) | The error report answered to a submission while the slice service stops |
 
