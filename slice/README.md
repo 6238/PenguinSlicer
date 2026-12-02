@@ -628,8 +628,12 @@ bar that moves in steps: on a large plate, generating G-code takes most of the t
 the bar sits at 75 percent longest.
 
 The seconds expected come from a rough estimate, right only to within about a factor of
-two (see [The estimates of memory and time](#the-estimates-of-memory-and-time)). A wizard
-should present it as a rough guide.
+two (see [The estimates of memory and time](#the-estimates-of-memory-and-time)). Every
+progress report carries them and every log line of the slice job records them, but no
+screen shows them: the owner ruled on Wed 2026-12-02 that an estimate wrong by two to five
+times would tell users a slice running normally was late, so the wizard shows the time
+elapsed only. They are kept so that a better estimate can be fitted in phase 3, and a time
+left can come back if it proves accurate.
 
 A stream with nothing new to say must not go silent, because the hosts in front of it
 close a quiet connection: Railway after five minutes without data, and Cloudflare after
@@ -918,7 +922,7 @@ How far they can be trusted: not far.
 So the estimates decide nothing. The memory estimate refuses no plate; it is written to
 the log beside the measured peak and the ceiling, so that its error can be seen and the
 estimate improved. The time estimate is the "seconds expected" in each progress report and
-nothing else. Both are refitted on the hosted machine from the measurements phase 3 makes,
+in the log, and nothing else; no screen shows it. Both are refitted on the hosted machine from the measurements phase 3 makes,
 and extended to plates heavier than any measured so far.
 
 ### The same plate, sliced twice

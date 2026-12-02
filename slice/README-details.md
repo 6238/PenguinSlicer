@@ -1883,7 +1883,13 @@ release that changes `--pipe`) is not shown as still building the plate. Orca's 
 messages then refine it. Checking the parts happens before a slice job exists, when the
 plate configuration arrives. Every report carries `elapsed_s` and `expected_s`, the time
 model's estimate from the plate's volume, instances and supports
-(`limits.estimate_seconds`). The final states are `done`, `failed` (with the error report)
+(`limits.estimate_seconds`), and every `slice_job` log line of the slice job carries
+`expected_s` too (`PlateConfiguration.describe`). No user interface shows `expected_s`
+([the contract](../contracts/progress-report.md#a-slice-jobs-reports), the owner's feedback
+on the phase 2 review, item 15); it is kept to fit a better estimate in phase 3. Tests:
+`tests/test_jobs.py` `test_the_seconds_expected_stay_in_every_report_and_every_log_line`,
+`tests/test_web.py`
+`test_the_seconds_expected_are_in_every_report_and_every_log_line_of_the_slice_job`. The final states are `done`, `failed` (with the error report)
 and `cancelled` (ended early, with `cancel_reason`). A `cancelled` report keeps the `stage`
 and `stage_label` it was ended at, as
 [the contract's example](../contracts/examples/progress-report-replaced.json) does; a

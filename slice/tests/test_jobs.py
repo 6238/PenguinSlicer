@@ -124,6 +124,25 @@ class TestReports:
         assert final["expected_s"] == 12.5
         assert pool.result(job_id)["summary"] == {"layer_count": 3}
 
+    def test_the_seconds_expected_stay_in_every_report_and_every_log_line(self):
+        # The owner's feedback on the phase 2 review, item 15: no user interface shows them,
+        # and the slice service keeps sending and logging them, to fit a better estimate.
+        seen = []
+        pool, logs = make_pool(executor=HeldExecutor())
+        job_id = pool.submit("payload", expected_s=12.5, describe={"expected_s": 12.5})
+        seen.append(pool.get(job_id))
+        original = pool._progress
+
+        def spy(*args):
+            original(*args)
+            seen.append(pool.get(job_id))
+        pool._progress = spy
+        pool._executor.run_next()
+        seen.append(pool.get(job_id))
+        assert len(seen) >= 5 and all(report["expected_s"] == 12.5 for report in seen)
+        assert [line["state"] for line in logs] == ["queued", "running", "done"]
+        assert all(line["expected_s"] == 12.5 for line in logs)
+
     def test_ids_are_unguessable_and_distinct(self):
         pool, _ = make_pool()
         ids = {pool.submit() for _ in range(20)}

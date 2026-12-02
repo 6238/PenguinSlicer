@@ -346,6 +346,23 @@ class TestSubmit:
         second = submit(client, plate_configuration()).get_json()      # a new submission_id of its own
         assert first["progress"]["state"] == second["progress"]["state"] == "done" and first["job"] != second["job"]
 
+    def test_the_seconds_expected_are_in_every_report_and_every_log_line_of_the_slice_job(self, tmp_path,
+                                                                                           monkeypatch, work):
+        # The owner's feedback on the phase 2 review, item 15: kept and logged, shown by no page.
+        install_fake_orca(tmp_path, monkeypatch, "ok")
+        client, pool, logs = app_with(work, executor=HeldExecutor())
+        body = submit(client, plate_configuration()).get_json()
+        expected = body["progress"]["expected_s"]
+        assert isinstance(expected, float) and expected > 0
+        pool._executor.run_next()
+        reports = [json.loads(raw[len("data: "):]) for raw in
+                   client.get(f"/slices/{body['job']}/events", headers=HEADERS).get_data(as_text=True).splitlines()
+                   if raw.startswith("data: ")]
+        assert reports[-1]["state"] == "done" and reports[-1]["expected_s"] == expected
+        lines = [line for line in logs if line.get("event") == "slice_job" and line.get("job") == body["job"]]
+        assert [line["state"] for line in lines] == ["queued", "running", "done"]
+        assert all(line["expected_s"] == expected for line in lines)
+
     def test_a_slice_job_holds_its_parts_so_their_removal_does_not_touch_it(self, tmp_path, monkeypatch, work):
         install_fake_orca(tmp_path, monkeypatch, "ok")
         store = PartStore(work / "store", 1024 * 1024)
