@@ -148,7 +148,8 @@ plate.
 ### The plate and the submission
 
 **The plate's id.** `plate_id` is 1 to 64 letters, digits, `-` or `_`. The page makes it
-when a plate begins (a new tab with an empty plate, New plate, a change of group), as a
+when a plate begins (a new tab with an empty plate, the user removing all parts with the
+Parts step's button for it, a change of group), as a
 random UUID, and keeps it with the plate in the browser's storage, through a refresh and
 for as long as the plate lives. Every plate configuration the page submits for that plate
 carries it. The slice service compares plate ids and never interprets them, and only

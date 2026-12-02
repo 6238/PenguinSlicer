@@ -483,7 +483,7 @@ own computer is described under
 
 | State | Lives in | How long | A restart of that container |
 |---|---|---|---|
-| A plate for each tab: its parts with their units and hashes, its layout, its chosen settings, the step, the id of its slice job and when it was submitted, and the user and group it belongs to | The browser's storage | Until no tab has used it for 12 hours, its tab's user presses New plate or changes the current group, or a different user signs in at the browser; an expired sliced file does not drop it | Not affected |
+| A plate for each tab: its parts with their units and hashes, its layout, its chosen settings, the step, the id of its slice job and when it was submitted, and the user and group it belongs to | The browser's storage | Until no tab has used it for 12 hours, its tab's user removes all parts or changes the current group, or a different user signs in at the browser; an expired sliced file does not drop it | Not affected |
 | How STL files are read, and, for a user in several groups outside Onshape, the current group | The browser's storage | Until the user changes it | Not affected |
 | Who is signed in, their groups, their Onshape tokens | An encrypted cookie in the browser | Thirty days from its last use, each use extending it, or until the user signs out | Not affected |
 | Uploaded parts | The part store, in the slice container | Two hours after last use | Gone; the page uploads them again, unasked |
