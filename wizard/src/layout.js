@@ -714,7 +714,28 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       if (instances.length) recheck();
     }
   });
-  parts.subscribe(() => { if (on() && loaded) track(inTurn(join)); });
+  // A part taken off the Parts step (removed, or every part by New plate) is forgotten at once,
+  // whatever step the user is on: its instances, their turn, lie and place, in memory and in the
+  // stored plate, so that the same part added again arrives as one never seen before. A part
+  // still listed, arriving or not, keeps its instances.
+  function forgetRemoved() {
+    const listed = new Set(parts.rows().map((r) => r.key));
+    const gone = instances.filter((i) => !listed.has(i.part));
+    if (!gone.length) return;
+    for (const instance of gone) parked.delete(instance.id);
+    for (const key of new Set(gone.map((i) => i.part))) info.delete(key);
+    const goneIds = new Set(gone.map((i) => i.id));
+    instances = instances.filter((i) => !goneIds.has(i.id));
+    selected = selected.filter((id) => !goneIds.has(id));
+    persist();
+    recheck();
+    tell();
+  }
+  parts.subscribe(() => {
+    if (!loaded) return;
+    forgetRemoved();
+    if (on()) track(inTurn(join));
+  });
 
   return {
     model,

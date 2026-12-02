@@ -261,6 +261,110 @@ test('a removed part\'s instances leave the plate', async () => {
   assert.deepEqual(page.layout.model().instances.map((i) => i.label), ['Bracket #1']);
 });
 
+// ---- what the plate remembers of an instance's turn and lie when the parts change
+// (feedback item 12): a part removed, or every part by New plate, is forgotten; a part kept is not.
+
+const placed = (page) => page.layout.model().instances.map(({ part, lay, angle, x, y }) => ({ part, lay, angle, x, y }));
+
+// The instances a part never seen before arrives as: the same file on a page of its own.
+async function freshLayout(files) {
+  const page = await openPage();
+  await addParts(page, files);
+  await enterLayout(page);
+  return placed(page);
+}
+
+// Turns the first instance 30 degrees in place and lays it on another face, as the rotation
+// handle and a face's patch do, and leaves the step.
+async function turnAndLayFirst(page) {
+  const [first] = page.layout.model().instances;
+  page.layout.place([{ id: first.id, x: first.x, y: first.y, angle: first.angle + 30 }]);
+  await page.layout.endDrag();
+  await settleAll(page);
+  await page.layout.layOnNormal(first.id, [1, 0, 0]);
+  await settleAll(page);
+  page.store.set({ step: 'parts' });
+  await settleAll(page);
+}
+
+test('New plate forgets every instance\'s turn: the same file added again arrives as a part never seen before', async () => {
+  const files = [['Bracket.stl', contractPart('bracket.stl')]];
+  const fresh = await freshLayout(files);
+  const page = await openPage();
+  await addParts(page, files);
+  await enterLayout(page);
+  await turnAndLayFirst(page);
+  assert.notDeepEqual(placed(page), fresh, 'the instance was turned');
+  await page.parts.newPlate();
+  await addParts(page, files);
+  await enterLayout(page);
+  assert.deepEqual(placed(page), fresh);
+  assert.deepEqual(page.storage.plate().instances, fresh.map(({ part, lay, angle, x, y }) => ({ part, lay, angle, x, y })));
+});
+
+test('a part removed on the Parts step and added again arrives fresh, the Layout step not shown in between', async () => {
+  const files = [['Bracket.stl', contractPart('bracket.stl')]];
+  const fresh = await freshLayout(files);
+  const page = await openPage();
+  await addParts(page, files);
+  await enterLayout(page);
+  await turnAndLayFirst(page);
+  await page.parts.remove(page.parts.rows()[0].key);
+  await settleAll(page);
+  assert.deepEqual(page.storage.plate().instances, [], 'the stored plate forgets it at once');
+  await addParts(page, files);
+  await enterLayout(page);
+  assert.deepEqual(placed(page), fresh);
+});
+
+test('a part removed and added again on a page opened in between arrives fresh', async () => {
+  const files = [['Bracket.stl', contractPart('bracket.stl')]];
+  const fresh = await freshLayout(files);
+  const b = browser();
+  const page = await openPage(b);
+  await addParts(page, files);
+  await enterLayout(page);
+  await turnAndLayFirst(page);
+  await page.parts.remove(page.parts.rows()[0].key);
+  await addParts(page, files);
+  await settleAll(page);
+  await page.storage.written();
+  b.locks.closeTab('A');
+  const again = await openPage(b);
+  await again.parts.idle();
+  again.store.set({ step: 'layout' });
+  await settleAll(again);
+  assert.deepEqual(placed(again), fresh);
+});
+
+test('a changed quantity keeps the existing instances\' turn, lie and place', async () => {
+  const page = await openPage();
+  await addParts(page, [['Bracket.stl', contractPart('bracket.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  await turnAndLayFirst(page);
+  const before = placed(page);
+  page.parts.setQuantity(page.parts.rows()[0].key, 3);
+  await enterLayout(page);
+  assert.deepEqual(placed(page).slice(0, 2), before);
+  page.store.set({ step: 'parts' });
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  assert.deepEqual(placed(page), before);
+});
+
+test('a different part added keeps the existing instances\' turn, lie and place', async () => {
+  const page = await openPage();
+  await addParts(page, [['Bracket.stl', contractPart('bracket.stl')]]);
+  await enterLayout(page);
+  await turnAndLayFirst(page);
+  const before = placed(page);
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  await enterLayout(page);
+  assert.deepEqual(placed(page).slice(0, 1), before);
+  assert.equal(placed(page).length, 2);
+});
+
 test('the stored layout is taken up when the page opens again, every instance where it was', async () => {
   const b = browser();
   const page = await openPage(b);
