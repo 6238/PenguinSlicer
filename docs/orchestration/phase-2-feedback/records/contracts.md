@@ -90,7 +90,8 @@ unless it says otherwise). The lanes remove those marks as they build.
    triangle count, which no longer equals the byte limit.
 10. **The two kinds are named "a failure the user can act on" and "a failure of the
     service".** The service's words: "Something went wrong inside PenguinSlicer." and
-    "Nothing you did caused it; if it happens again, tell the PenguinSlicer team." The remedy
+    "Tell the PenguinSlicer team what you were doing when it happened." (reworded in review
+    round 1, decision 23). The remedy
     never offers to try again; a user interface offers it by its button (Slice again) or its
     quiet retry only when `retryable` is true.
 11. **Kinds of the doubtful codes.** The service's: `slice.orca_crashed` (the owner named
@@ -142,18 +143,27 @@ unless it says otherwise). The lanes remove those marks as they build.
 - The contracts' rule "a change to a contract changes its definition, its examples and the
   tests of every component that uses it, in one commit" is not met by this batch on purpose:
   the assignment forbids changing components' tests. Until the lanes build, these tests fail
-  against the new examples (checked Wed 12-02 14:13 PT):
-  - slice service (7 of the four files run): `tests/test_log_buffer.py` (the field
-    `stopping`), `tests/test_web.py` (the part's byte limit twice, the parts-missing
-    sentence, the no-user-key example), `tests/test_errors.py` (the parts-missing example),
-    `tests/test_placement_plates.py` (the set of 21 plates);
-  - wizard: `tests/geometry/placement.test.js` (the count of plates; `nested-pass.json`,
-    `nested-supports-pass.json` and `ring-pass.json`, which fail on hulls) and
-    `tests/plate-configuration.test.js` (the count);
-  - front server, not run: `tests/test_parts.py`, `tests/test_slices.py`,
-    `tests/test_slice_standin.py`, `tests/slice_standin.py`, `tests/test_printer_requests.py`,
-    `tests/test_printer_send.py` and `tests/test_relay_fake.py` read the changed examples;
-    `wizard/tests/fakes/printer-codes.json` and `printer-cases.json` copy four of them.
+  against the new examples and documents (run again after review round 1, Wed 12-02 14:26 PT;
+  each failing set the same on every run):
+  - slice service, 9 tests in five files: `tests/test_web.py` 4 (the part's byte limit
+    twice, the no-user-key example, and the phase 2 plate configuration example accepted
+    after its parts are uploaded, which now meets the parts-missing sentence),
+    `tests/test_log_buffer.py` 1 (the field `stopping`), `tests/test_errors.py` 1 (the
+    parts-missing example), `tests/test_placement_plates.py` 1 (the set of 21 plates) and
+    `tests/test_contracts.py` 2: `TestPlateConfigurationDocument::test_limits` (the Limits
+    table's cell for `MAX_PART_TRIANGLES` holds the *to be built* mark, which the test's
+    parser cannot read as a number; the lane removes the mark when it builds the figure) and
+    `TestPlateConfigurationExample::test_every_current_plate_configuration_example_is_read_by_the_real_reader`
+    (`nested-pass.json` is refused on hulls);
+  - wizard, 5 tests in two files: `tests/geometry/placement.test.js` (the count of plates;
+    `nested-pass.json`, `nested-supports-pass.json` and `ring-pass.json`, which fail on
+    hulls) and `tests/plate-configuration.test.js` (the count);
+  - front server, 18 tests in five files: `tests/test_parts.py` 1, `tests/test_slices.py` 2,
+    `tests/test_slice_standin.py` 5 (its stand-in `tests/slice_standin.py` follows the slice
+    service's examples), `tests/test_printer_requests.py` 8 and `tests/test_printer_send.py` 2;
+  - printer delivery, 3 tests, from review round 1: `tests/test_words.py` (the
+    never-reported example) and `relay/tests/test_relay_service.py` 2 (the two rate-limited
+    examples).
 
 ## Not done
 
@@ -166,6 +176,14 @@ unless it says otherwise). The lanes remove those marks as they build.
 - **Printer delivery's `delivery.request_too_large`** (in `delivery/relay/penguin_delivery_relay/errors.py`)
   must carry the service's words. No lane owns `delivery/`; the front server lane is the
   nearest, since the relay runs in its process.
+- **Printer delivery's sentences, from review round 1** (the same lane): the two rate-limited
+  sentences become "Too many questions about the printer." and "Too many questions about your
+  print." (`delivery/relay/penguin_delivery_relay/service.py`), the general one in
+  `errors.py` ("Too many requests reached PenguinSlicer in a short time.") loses the word
+  "requests", and `delivery.daemon_never_reported` reads "The computer beside the printer has
+  not checked in yet."; `delivery/README-details.md` quotes the old ones.
+- **The front server's configuration sentence** says "larger than 256 KB"
+  (`front/src/penguin_front/configuration.py`, `TOO_LARGE`): "256 kB", by the rule for sizes.
 - **Every lane:** remove the *to be built* marks of the sections below as each is built.
 
 ## For each lane
@@ -186,7 +204,8 @@ unless it says otherwise). The lanes remove those marks as they build.
 - [error-report.md](../../../../contracts/error-report.md): Fields, Two kinds of failure,
   The service's words, What a user never reads, Every code and its kind (the slice service's
   table and its notes: `slice.out_of_memory`, `slice.bad_overrides`, `slice.part_missing`,
-  `slice.part_too_detailed`, `slice.output_too_large`), Rules (the test over every code);
+  `slice.part_too_detailed`, `slice.output_too_large`, and `slice.orca_failed`, whose
+  sentence no longer adds Orca's warnings), Rules (the test over every code);
   examples `error-report-service.json`, `error-report-parts-missing.json`,
   `error-report-part-over-size.json`, `error-report-plate-configuration-over-size.json`,
   `slice-http/no-user-key.json`; the upload's remedies.
@@ -204,8 +223,11 @@ unless it says otherwise). The lanes remove those marks as they build.
 - [slice-http-interface.md](../../../../contracts/slice-http-interface.md): `GET /log`
   (gather every 5 seconds; ask again at once on `more`, and on `stopping` with lines),
   Gathered before it exits (the receipt it gives), `POST /slices` (busy at four, passed on).
+- [configuration.md](../../../../contracts/configuration.md): the document's limit written
+  "256 kB".
 - [wizard-front-server.md](../../../../contracts/wizard-front-server.md): The current group
-  and `GET /api/me` (groups capped at 3,800 bytes of cookie, Onshape's order, a log line),
+  and `GET /api/me` (groups capped at 3,800 bytes of cookie, Onshape's order, the first
+  always kept, a log line),
   `POST /api/parts` (refusal from 7,864,321 bytes; the 413 row), `POST /api/slices` (busy
   row), The front server's error reports (the kinds); examples
   `wizard-front/printer-state-bucket-unreachable.json`, `printer-pairing-bad-request.json`,
@@ -231,7 +253,9 @@ unless it says otherwise). The lanes remove those marks as they build.
   service's words, What a user never reads (the wizard's own sentences too), Details, Codes a
   user interface acts on (the two new rows; `slice.profile_unreadable` and
   `slice.bad_plate_configuration` leave the Back to Settings and Back to Layout rows), The
-  wizard's own.
+  wizard's own (the kind of each of its thirteen codes, and `wizard.part_not_drawable` for the
+  file only, a fault of the page being `wizard.layout_failed`), Rules (the contract's own
+  check, `contracts/scripts/check_user_words.py`).
 - [progress-report.md](../../../../contracts/progress-report.md): A slice job's reports (the
   time elapsed only: no time left, no "taking longer").
 - [settings-table.md](../../../../contracts/settings-table.md): 334 settings, the kind "text"
@@ -253,10 +277,81 @@ unless it says otherwise). The lanes remove those marks as they build.
   step 2, [Limits](../../../../contracts/plate-configuration.md#limits) (`SPACING_MM`,
   `SPACING_SUPPORTS_MM` between shadows).
 
+## Review round 1
+
+Fixed Wed 12-02 14:20 PT to Wed 12-02 14:30 PT, from the review's three blocking findings and
+its minor ones. Each finding was checked against the files first.
+
+**A test for the contract's faults.** The two faults of the contract's words are caught by a
+new check under `contracts/`,
+[contracts/scripts/check_user_words.py](../../../../contracts/scripts/check_user_words.py)
+(standard library only): a code the wizard's source names with no kind, an example of a
+failure of the service without exactly the service's words, or another example's sentence
+holding an unambiguous word of "What a user never reads". Run on a copy of the branch before
+the fixes it failed with 16 faults (the wizard's 13 codes, the two rate-limited examples,
+the never-reported example); after them it prints "ok".
+
+Blocking findings:
+
+- **The wizard's own codes had no kind: right, fixed.** A table under
+  [The wizard's own](../../../../contracts/error-report.md#the-wizards-own) gives each of the
+  thirteen codes its kind. The finding named sixteen; `wizard.geometry`, `wizard.parts` and
+  `wizard.settings` are not codes but names the running wizard exports for its tests, which
+  the contract now says.
+- **"request" banned but used in two examples: right, fixed.** The word "request" is banned
+  in any sense, so a word check needs no judgement; the two rate-limited examples read "Too
+  many questions about the printer." and "Too many questions about your print.".
+- **The record's list of failing slice tests: right, fixed.** "Targets missed" now lists the
+  9 slice tests by file, the two of `tests/test_contracts.py` included, and the front
+  server's 18 by file, as run.
+
+Minor findings:
+
+- **The service's remedy hinted at trying again and blamed no one untruly: fixed** (decision 23).
+- **`slice.orca_failed` added Orca's warnings to its sentence: fixed in the contract**
+  (decision 24); the slice lane builds it.
+- **The never-reported example told of the server starting: fixed.** It reads "The computer
+  beside the printer has not checked in yet.", and "What a user never reads" now names when
+  a server started.
+- **No rule when not even the first group fits: fixed** (decision 25).
+- **The receipt of the slice service's lines if Railway starts the new container first:
+  fixed.** [The architecture](../../../architecture.md#the-slice-services-lines-at-a-deploy)
+  states the assumption and what phase 3 learns.
+- **"256 KB" in the configuration's contract: fixed**, "256 kB, 262,144 bytes", by the rule
+  for sizes.
+- The verdicts of the new plates, the size rule's boundaries and the mutation check were
+  found correct; nothing to change.
+
+Decisions of review round 1:
+
+23. **The service's remedy is "Tell the PenguinSlicer team what you were doing when it
+    happened."** It neither hints at trying again (the old "if it happens again" did, even
+    where `retryable` is false) nor says whose doing the failure was (the old "Nothing you did
+    caused it" was untrue of a page that sends a malformed request).
+24. **`slice.orca_failed` stays a failure the user can act on** (another orientation or other
+    settings may help), and its sentence holds no words of Orca's: the debug log's warnings
+    go to the `detail` only, as the rule that Orca's words reach a user in one place asks.
+25. **The cookie always keeps the user's first group**, even when that one alone takes it past
+    3,800 bytes, so a sign-in never ends with no group; the browser's own limit of 4,096 bytes
+    is then the only bound, which phase 3 learns with real tokens.
+26. **A wizard code that can be the user's file or the page's fault is split by cause:** the
+    file's fault keeps its code (`wizard.part_not_drawable`, `wizard.file_unreadable`), a fault
+    of the page is `wizard.layout_failed` or `wizard.preview_failed`.
+    `wizard.preview_unreadable` is the service's with `retryable` true, so Slice again stays;
+    `wizard.plate_configuration_over_size` is the service's, as `slice.bad_plate_configuration`;
+    `wizard.preview_not_drawable` and `wizard.plate_not_ready` are the user's.
+
+Suites run after the fixes (Wed 12-02 14:26 PT): `check_user_words.py` ok;
+`make_nesting_plates.py --check` ok; slice fast suite on 2 workers, 1,749 passed and the 9
+listed above failed; front fast suite on 2 workers, 1,849 passed and the 18 listed failed;
+printer delivery's fast suite on 2 workers, 1,930 passed and the 3 listed failed; the
+wizard's page tests on Node, 1,287 run, 1,282 passed and the 5 listed failed; the wizard's
+tools' tests, 320 passed.
+
 ## For the owner to look at
 
-- The service's words (decision 10): "Something went wrong inside PenguinSlicer." and
-  "Nothing you did caused it; if it happens again, tell the PenguinSlicer team."
+- The service's words (decisions 10 and 23): "Something went wrong inside PenguinSlicer." and
+  "Tell the PenguinSlicer team what you were doing when it happened."
 - `slice.orca_crashed` as a failure of the service (decision 11): a crash Orca meets on one
   part's geometry now tells the user nothing to change; its old remedy (another orientation
   or other settings) is gone with it.
