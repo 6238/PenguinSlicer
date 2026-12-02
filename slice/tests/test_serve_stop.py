@@ -297,6 +297,66 @@ def test_the_answer_to_the_delete_that_ends_the_drain_is_written_before_serve_re
     assert not [line for line in log.lines if line.get("event") == "slice_service_answers_cut"]
 
 
+def test_the_answer_that_is_the_receipt_of_the_last_line_is_written_before_serve_returns(tmp_path, monkeypatch):
+    # Review round 1 of item 19: the GET /log whose `after` reaches the last line ends the wait
+    # for the gathering as soon as it is answered, before its answer is written. A serve that
+    # returned then would cut that answer, and the front server would see a failed gathering.
+    # Here the receipt's answer is held until serve starts its second wait for the answers
+    # being written (the first is before slice_service_stopped) or has returned, whichever
+    # comes first; as in the test of the DELETE above, it is released under the wait's lock,
+    # so only the handler's wake-up ends the wait, whose bound is set far past FAILSAFE_S.
+    BoundTimer.reset()
+    monkeypatch.setattr(cli, "TIMER", BoundTimer)
+    monkeypatch.setattr(cli, "STOP_ANSWERS_S", 3600)
+    written, release, at_return, waits = threading.Event(), threading.Event(), [], []
+    real, real_wait_idle = cli.make_server, cli.InFlight.wait_idle
+
+    def holding(host, port, app, **kwargs):
+        def held(environ, start_response):
+            body = app(environ, start_response)
+            if environ["PATH_INFO"] != "/log":
+                return body
+            data = b"".join(body)
+            getattr(body, "close", lambda: None)()
+            answer = json.loads(data)
+            if answer["stopping"] and not answer["lines"]:            # the receipt
+                assert release.wait(FAILSAFE_S), "serve neither waited for the answer nor returned"
+                return _Closing([data], written)
+            return [data]
+        return real(host, port, held, **kwargs)
+    monkeypatch.setattr(cli, "make_server", holding)
+
+    def waiting(self, seconds):
+        waits.append(self)
+        if len(waits) < 2:                    # the wait before slice_service_stopped
+            return real_wait_idle(self, seconds)
+        with self._changed:                   # the handler cannot end the answer until serve waits
+            release.set()
+            return real_wait_idle(self, seconds)
+    monkeypatch.setattr(cli.InFlight, "wait_idle", waiting)
+
+    def on_return():
+        at_return.append(written.is_set())
+        release.set()
+
+    def drive(client, log, returned):
+        os.kill(os.getpid(), signal.SIGTERM)
+        log.wait_for(event("slice_service_stopped", how="drained"))
+        assert BoundTimer.any_started.wait(FAILSAFE_S)          # it is waiting for its lines
+        assert gather(client)[-1]["lines"] == []
+        if not returned.wait(FAILSAFE_S):
+            with waits[-1]._changed:          # the backstop: wake serve so that the test can fail
+                waits[-1]._changed.notify_all()
+            raise AssertionError("serve's wait did not end when the receipt's answer ended")
+    code, log, failure = serve_with(tmp_path, monkeypatch, drive, on_return)
+    assert at_return == [True], "serve returned before the receipt's answer was written"
+    assert failure is None, failure
+    assert code == 0
+    assert BoundTimer.made[0].cancelled
+    assert not [line for line in log.lines if line.get("event") in ("slice_service_answers_cut",
+                                                                    "slice_service_lines_not_gathered")]
+
+
 def test_an_answer_still_being_written_past_the_bound_is_cut_and_logged(tmp_path, monkeypatch):
     install_fake_orca(tmp_path, monkeypatch, "ok")
     monkeypatch.setattr(cli, "STOP_ANSWERS_S", 0)
