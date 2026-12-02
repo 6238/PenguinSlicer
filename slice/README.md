@@ -58,7 +58,7 @@ the slice service: [the plate configuration](../contracts/plate-configuration.md
 
 From phase 2 one thing comes out that belongs to no slice job: the **table of settings**,
 which describes each setting a plate configuration may replace, supplied with the names
-of the profiles a plate configuration may name. The wizard draws its advanced mode from
+of the profiles a plate configuration may name. The wizard draws its advanced settings from
 it ([Accept settings](#accept-settings)).
 
 ### Why it is a component of its own
@@ -406,7 +406,7 @@ they are checked against, and the supplying of that table to the front server.*
 
 The slice service accepts **every setting Orca allows that is a parameter with a value**:
 a choice from a list or a number. At the pinned Orca 2.4.2 that is 334 of its 355 process
-settings. All of them are available in the wizard's advanced mode. It
+settings. All of them are available in the wizard's advanced settings. It
 refuses every setting that is **programmatic**, of which there are three kinds:
 
 - a setting that runs a program, such as a script Orca runs on the finished file;
@@ -422,7 +422,7 @@ other custom printer commands belong to the printer profile and are refused with
 
 Eighteen more process settings are **not offered**: thirteen that Orca itself shows on no
 page of its process settings (among them the profile's own records of which printers it
-fits and what it was made from), so there is nowhere in advanced mode to show them; one
+fits and what it was made from), so there is nowhere in advanced settings to show them; one
 that holds a whole table of figures, which no kind of entry in the table of settings can
 describe; and four that hold text in a form of Orca's own, which no entry can check: the
 profile's notes, the list of layers to make solid, and the two templates of infill angles.
@@ -505,10 +505,10 @@ The table supplied holds the accepted settings only; a programmatic setting is n
 It is sent compressed when the caller can take it so, and anyone who can reach the slice
 service may ask for it, since it is the same for every user.
 
-The wizard's advanced mode is drawn from the table: it shows Orca's own labels, groups
-and explanations, so a user who knows Orca finds each setting where Orca has it
+The wizard's advanced settings are drawn from the table: they show Orca's own labels,
+groups and explanations, so a user who knows Orca finds each setting where Orca has it
 ([the wizard's guide](../wizard/README.md#advanced-mode)). Because the table comes from
-the slice service that will do the slicing, advanced mode offers exactly what the slice
+the slice service that will do the slicing, advanced settings offer exactly what the slice
 service accepts, and after a new Orca version new settings appear and removed ones vanish
 with no change to the wizard. What this costs is a new part of the HTTP interface, a
 contract for the shape of the table, and a wizard that draws each setting from its kind
