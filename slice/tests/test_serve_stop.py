@@ -137,12 +137,6 @@ def gather(client, after=0):
             return answers
 
 
-def gathered_once_stopped(client, log):
-    """Once serve has written slice_service_stopped, the gathering that lets it exit."""
-    log.wait_for(event("slice_service_stopped"))
-    return gather(client)
-
-
 def submitted(client, submission):
     assert client.request("POST", "/parts?units=mm", BOX, "application/octet-stream")[0] == 201
     status, body = client.json("POST", "/slices", plate(submission))
@@ -201,13 +195,14 @@ def test_once_stopped_it_answers_until_every_line_is_gathered_then_exits(tmp_pat
     seen = {}
 
     def drive(client, log, returned):
+        log.wait_for(event("slice_service_started"))           # written just after the server is made
         first = gather(client)                                 # the front server's gathering so far
         os.kill(os.getpid(), signal.SIGTERM)
         stopped = log.wait_for(event("slice_service_stopped", how="drained"))
         assert BoundTimer.any_started.wait(FAILSAFE_S)          # it is waiting for its lines
         seen["still_serving"] = client.json("GET", "/settings-table")[0] == 200 and not returned.is_set()
         seen["refused"] = client.json("POST", "/slices", plate("s9"))[1]["code"]      # one more line
-        seen["answers"] = gather(client, after=first[-1]["lines"][-1]["n"])
+        seen["answers"] = gather(client, after=max(line["n"] for answer in first for line in answer["lines"]))
         seen["stopped_n"] = stopped["n"]
         seen["exited"] = returned.wait(FAILSAFE_S)
     code, log, failure = serve_with(tmp_path, monkeypatch, drive)
