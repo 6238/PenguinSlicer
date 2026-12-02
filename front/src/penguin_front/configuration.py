@@ -30,8 +30,9 @@ from .context import context
 from .errors import FrontError, error_report
 from .identity import acts_for_group, current_group, signed_in
 from .records import FORMATS, record_bytes
+from .sizes import size_text
 
-#: A saved document larger than this breaks rule 1 (the contract's *proposed* 256 KB).
+#: A saved document larger than this breaks rule 1 (the contract's *proposed* 256 kB).
 MAX_CONFIGURATION_BYTES = 262_144
 DEFAULT_NAME = "PenguinSlicer default"
 DEFAULT_BYTES = (Path(__file__).with_name("default_configuration.json")).read_bytes()
@@ -197,7 +198,7 @@ class Broken:
     why: str
 
 
-TOO_LARGE = Broken(1, "", f"it is larger than {MAX_CONFIGURATION_BYTES // 1024} KB")
+TOO_LARGE = Broken(1, "", f"it is larger than {size_text(MAX_CONFIGURATION_BYTES)}")
 NOT_AN_OBJECT = Broken(1, "", "it is not a JSON object")
 
 
