@@ -67,7 +67,8 @@ name is gone from the document falls back to the first filament or the first pro
 The front server checks a group's document each time it reads it. A document is invalid
 when any of these holds:
 
-1. it is larger than 256 KB (*proposed*; the default is under 2 KB), is not JSON, or is
+1. it is larger than 256 kB, 262,144 bytes (*proposed*; the default is under 2 kB), written
+   in a sentence by [the rule for sizes](README.md#sizes-a-user-reads), is not JSON, or is
    not a JSON object;
 2. `format` is missing, or is a number this front server does not know;
 3. a field is missing that the tables above require, or a field appears that they do not
