@@ -54,15 +54,15 @@ export const CONFIG_NOW_USES = (filament, profile) => `The plate now uses ${fila
 // A part's row when the browser refused to store the part (What the browser keeps).
 export const PART_NOT_SAVED = 'This part could not be saved in this browser, so a refresh will lose it.';
 
-// ---- The Settings step and advanced mode (the guide, "The Settings step", "Advanced mode").
-// The caution under the Profile menu, the changes box, a quick change's tooltip, advanced mode's
+// ---- The Settings step and advanced settings (the guide, "The Settings step", "Advanced settings").
+// The caution under the Profile menu, the changes box, a quick change's tooltip, advanced settings'
 // header and Reset all's confirmation; Orca's own words for each setting come from the table.
 const changesWord = (count) => (count === 1 ? 'change' : `${count} changes`);
 export const PROFILE_CLEARS = (count) => `Changing the filament or the profile clears your ${changesWord(count)}.`;
 export const CHANGES_BOX_TITLE = (count, profile) => `${count} setting${count === 1 ? '' : 's'} changed from ${profile}`;
-export const OPEN_AT = (label) => `Open advanced mode at ${label}`;
-export const ADVANCED_MODE = 'Advanced mode';
-export const IN_ADVANCED_MODE = (label) => `${label} in advanced mode`;
+export const OPEN_AT = (label) => `Open advanced settings at ${label}`;
+export const ADVANCED_SETTINGS = 'Advanced settings';
+export const IN_ADVANCED_SETTINGS = (label) => `${label} in advanced settings`;
 export const PROFILE_PURPOSE = (purpose) => `For ${purpose}`;
 export const ADVANCED_SUB = (profile, count) => `${profile}, ${count ? `${count} changed` : 'no changes'}`;
 export const CHANGED_COUNT = (count) => `· ${count} changed`;
@@ -79,7 +79,7 @@ export const IN_SECTION = (what, section) => `${what} in ${section}`;
 export const ALSO_QUICK = (label) => `Also on the Settings step as ${label}.`;
 export const BACK_TO_SETTINGS = 'Back to Settings';
 
-// A value typed in advanced mode that does not fit its setting, refused where it is typed: the
+// A value typed in advanced settings that does not fit its setting, refused where it is typed: the
 // page's own check of what the slice service would refuse (contracts/plate-configuration.md,
 // "Settings in phase 2"), so nothing is sent. `kept` is the value the setting keeps, as shown.
 export function settingRefused(label, why, kept, detail) {
@@ -93,7 +93,7 @@ export function settingRefused(label, why, kept, detail) {
 }
 
 // ---- The Parts step (the guide, "The Parts step", "A part that cannot be used", "The limits on
-// a plate"). The upload area, its switch, a row, the line under the list and New plate.
+// a plate"). The upload area, its switch, a row, the line under the list and Remove all parts.
 export const UPLOAD_PROMPT = 'Drop STL files here, or click to choose';
 export const READ_STL_IN = 'Read STL files in:';
 export const UNIT_WORDS = { in: 'inches', mm: 'millimetres' };
@@ -104,9 +104,12 @@ export const REMOVE_PART = (name) => `Remove ${name}`;
 export const NO_PARTS = 'No parts yet.';
 export const PARTS_LINE = (parts, instances, arriving) =>
   `${parts} part${parts === 1 ? '' : 's'}, ${instances} instance${instances === 1 ? '' : 's'} on one plate${arriving ? `; ${arriving} more arriving.` : '.'}`;
-export const NEW_PLATE = 'New plate';
-export const NEW_PLATE_QUESTION = 'Start a new plate? The parts and layout of this one are cleared.';
-export const KEEP_PLATE = 'Keep this plate';
+// The button that empties the plate and its confirmation, in the same words and with no "plate"
+// in any of them (phase 2 review, item 1).
+export const REMOVE_ALL_PARTS = 'Remove all parts';
+export const REMOVE_ALL_QUESTION = 'Remove all parts?';
+export const REMOVE_ALL = 'Remove all';
+export const CANCEL = 'Cancel';
 
 // What the wizard adds to a refusal's sentences: that the other parts are fine (only while the
 // list holds other parts), and, for a file refused as too large, how STL files are being read.
@@ -144,11 +147,12 @@ export function partOverSize(fileName, megabytes, bytes, cap) {
     detail: `${bytes} bytes, cap ${cap}`,
   };
 }
+// The two limits' sentences say "printed together", not "plate" (phase 2 review, item 2).
 export function tooManyParts(name, cap) {
   return {
     code: 'wizard.too_many_parts',
-    message: `A plate takes up to ${cap} different parts, so ${name} was not added.`,
-    remedy: 'Remove a part, or print it on a new plate.',
+    message: `Up to ${cap} different parts can be printed together, so ${name} was not added.`,
+    remedy: 'Remove a part to make room, or print it later.',
     retryable: false,
     detail: `the plate holds ${cap} different parts`,
   };
@@ -156,12 +160,16 @@ export function tooManyParts(name, cap) {
 export function tooManyInstances(count, cap) {
   return {
     code: 'wizard.too_many_instances',
-    message: `This plate would hold ${count} instances.`,
-    remedy: `Up to ${cap} instances per plate; print the rest on a new plate.`,
+    message: `${count} instances are too many to print together.`,
+    remedy: `Up to ${cap} can be printed together. Lower some quantities and print the rest later.`,
     retryable: false,
     detail: `${count} instances, cap ${cap}`,
   };
 }
+// The panel line's reason on the Parts step past the limit: "Parts first: up to 150 …".
+export const INSTANCES_HELD = (cap) => `up to ${cap} instances can be printed together.`;
 
 // A notification's close button.
 export const CLOSE_NOTIFICATION = 'Close this notification';
+// A closable message's close button.
+export const CLOSE_MESSAGE = 'Close this message';

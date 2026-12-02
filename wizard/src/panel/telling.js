@@ -9,7 +9,7 @@
 //   joined box     a small box joined to the header element or icon it belongs to
 //   line           one short sentence in a fixed place
 //   confirmation   a small box joined to the pressed control: a question, go ahead or keep
-import { CLOSE_NOTIFICATION } from '../sentences.js';
+import { CLOSE_MESSAGE, CLOSE_NOTIFICATION } from '../sentences.js';
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -39,9 +39,17 @@ export function notification({ kind = 'info', what, todo, onClose }) {
 
 // A message: kind 'error' (red, it holds Next), 'warn' (amber, a caution), 'info' (it only
 // informs) or 'ok' (green, something was done). `actions` are [{label, primary, onClick}];
-// `details` is the folded part, opened by the word "Details".
-export function message({ kind = 'info', what, todo, actions = [], details }) {
+// `details` is the folded part, opened by the word "Details". With `onClose`, a × at its top right
+// closes it, as a notification's does: a message that holds the user for something that happened
+// once (a part refused for the limit on different parts) rather than for a state that lasts.
+export function message({ kind = 'info', what, todo, actions = [], details, onClose }) {
   const box = el('div', `msg ${kind}`);
+  if (onClose) {
+    box.classList.add('closable');
+    const close = button('×', 'n-x', onClose);
+    close.setAttribute('aria-label', CLOSE_MESSAGE);
+    box.append(close);
+  }
   box.append(el('div', 'what', what));
   if (todo) box.append(el('div', 'todo', todo));
   if (actions.length) {

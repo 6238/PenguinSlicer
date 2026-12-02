@@ -2,7 +2,7 @@
 phase", phase 5 item 3; "The printer-status icon"): every state of the contract drawn on the icon,
 the details of the example files, their opening on rest and closing after the pointer leaves, a
 click that pins them and each way of closing them, the asking every PRINTER_POLL_S, the icon in
-advanced mode, and a front server of phase 2, against which the icon is hidden. The fake front
+advanced settings, and a front server of phase 2, against which the icon is hidden. The fake front
 server answers the printer's requests from the contract's example files (`printer=True`); time is
 the page's fake clock."""
 import copy
@@ -273,7 +273,7 @@ def test_the_status_is_asked_every_10_seconds_and_the_icon_and_open_details_foll
     assert all(h.get("x-penguinslicer-group") for h in headers)
 
 
-def test_in_advanced_mode_the_icon_moves_into_its_name_line_and_back(page, printer_server):
+def test_in_advanced_settings_the_icon_moves_into_its_name_line_and_back(page, printer_server):
     w = open_with(page, printer_server, example("printer-free.json"))
     w.set({"step": "settings", "advanced": True})
     w.until("return document.querySelector('#adv-brand #pstat') !== null;")

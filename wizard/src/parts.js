@@ -87,6 +87,11 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
   // Each row: {key, sha256, units, name, source, quantity, arriving, slow, drawn, record,
   // warnings, saved, stop}. `key` is "<sha256>.<units>", also the worker's key for the part.
   let rows = [];
+  // The parts refused for the limit on different parts: [{key, report}], each a message that holds
+  // the user, drawn at the top of the step (phase 2 review, item 2). One per part, a second refusal
+  // of the same part replacing its first; all go when the user closes them, when there is room
+  // again, at Remove all parts, and when the user leaves the step.
+  let refused = [];
   let chosenUnits = null;
   let generation = 0;
   let adding = Promise.resolve();
@@ -96,6 +101,7 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
   // The switch follows the configuration until the user chooses.
   store.subscribe((state, before) => {
     if (state.configuration !== before.configuration && !chosenUnits) for (const listener of listeners) listener(rows);
+    if (state.step !== before.step && refused.length) { refused = []; for (const listener of listeners) listener(rows); }
   });
 
   const live = (row) => rows.includes(row);
@@ -112,6 +118,7 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
   }
 
   function publish() {
+    if (rows.length < MAX_PARTS) refused = [];          // there is room again
     const arrived = rows.filter((r) => !r.arriving);
     const coming = rows.filter((r) => r.arriving);
     const sum = (list) => list.reduce((n, r) => n + r.quantity, 0);
@@ -241,8 +248,8 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
       return;
     }
     if (rows.length >= MAX_PARTS) {
-      const failure = tooManyParts(part.name, MAX_PARTS);
-      panel.notify({ kind: 'error', what: failure.message, todo: failure.remedy, key: `parts-limit:${key}` });
+      refused = [...refused.filter((r) => r.key !== key), { key, report: tooManyParts(part.name, MAX_PARTS) }];
+      for (const listener of listeners) listener(rows);
       return;
     }
     const quantity = clampQuantity(part.quantity);
@@ -329,8 +336,17 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
       if (row) await drop(row);
     },
 
-    // The wizard's red message under the list when the parts together pass MAX_INSTANCES, counting
-    // the parts still arriving, which will join the plate; or null.
+    // The parts refused for the limit on different parts, oldest first: each its error report with
+    // its `key`, by which the user's close button drops it.
+    refusals: () => refused.map((r) => ({ key: r.key, ...r.report })),
+    dismissRefusal(key) {
+      const before = refused.length;
+      refused = refused.filter((r) => r.key !== key);
+      if (refused.length !== before) for (const listener of listeners) listener(rows);
+    },
+
+    // The wizard's red message at the top of the step when the parts together pass MAX_INSTANCES,
+    // counting the parts still arriving, which will join the plate; or null.
     instanceProblem() {
       const total = rows.reduce((n, r) => n + r.quantity, 0);
       return total > MAX_INSTANCES ? tooManyInstances(total, MAX_INSTANCES) : null;

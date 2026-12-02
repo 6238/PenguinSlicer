@@ -1,7 +1,7 @@
-// The Settings step's behaviour and advanced mode's (wizard/README-details.md, "The Settings step",
-// "Advanced mode", "The profile's value of a setting"), apart from their drawing
+// The Settings step's behaviour and advanced settings' (wizard/README-details.md, "The Settings step",
+// "Advanced settings", "The profile's value of a setting"), apart from their drawing
 // (panel/settings-step.js): the Filament and Profile menus, the four quick changes, and the one
-// shared set of changes that they and advanced mode edit.
+// shared set of changes that they and advanced settings edit.
 //
 // A change is the user's value of a setting that differs from the profile's value, kept as Orca's
 // `name` and its value written as Orca writes it, a string, so that it goes into the plate
@@ -11,11 +11,11 @@
 // filament or the profile clears every change, since a change is a departure from one profile.
 //
 // The changes are part of the user's work: kept in the stored plate's `settings.changes`, in the
-// order they were made, and written at once. Whether advanced mode is open is kept as the stored
+// order they were made, and written at once. Whether advanced settings are open is kept as the stored
 // plate's `advanced`, so a refresh on the Settings step reopens it. The store holds the change
 // details' lines (`plate.changes`), from which the plate summary draws its pill, and `advanced`.
 import {
-  CHANGES_BOX_TITLE, IN_ADVANCED_MODE, PROFILE_CLEARS, settingRefused,
+  CHANGES_BOX_TITLE, IN_ADVANCED_SETTINGS, PROFILE_CLEARS, settingRefused,
 } from './sentences.js';
 
 // The quick changes, each written into the changes as Orca writes it. Infill's and Walls' values
@@ -59,7 +59,7 @@ function plainUnit(entry) {
   return either ? either[1] : unit;
 }
 
-// A value as advanced mode, the changes box and the change details show it: a number with Orca's
+// A value as advanced settings, the changes box and the change details show it: a number with Orca's
 // unit after it ("0.24 mm", "40 %"), a choice by Orca's label for it ("Gyroid"), a text as it is.
 export function formatValue(entry, value) {
   if (value === undefined || value === null) return '';
@@ -147,7 +147,7 @@ export function sameValue(entry, a, b) {
 
 // What a quick change's menu offers and shows: its entries, and the one chosen, the value the
 // plate will be sliced with. A value off the list, the profile's or the user's, is one more entry
-// at the top of the menu, written as advanced mode writes it; the profile's stays while it is the
+// at the top of the menu, written as advanced settings writes it; the profile's stays while it is the
 // profile's value (the guide's recommendation for "A quick change whose value is not on its menu").
 export function quickMenu(quick, entry, profileValue, value) {
   const listed = (v) => quick.entries.find((e) => sameValue(entry, e.value, v));
@@ -208,7 +208,7 @@ export function createSettings({ store, storage }) {
   const value = (name) => (Object.hasOwn(changes, name) ? changes[name] : profileValue(name));
   const quickOf = (name) => QUICK.find((q) => q.name === name) ?? null;
 
-  // A value in a quick change's words where it has them ("Off" for no_brim), else advanced mode's.
+  // A value in a quick change's words where it has them ("Off" for no_brim), else advanced settings'.
   function words(name, v) {
     const quick = quickOf(name);
     const entry = entryOf(name);
@@ -307,7 +307,7 @@ export function createSettings({ store, storage }) {
       publishSoon();
     }
     if (state.advanced !== before.advanced && state.plateId) storage.update({ advanced: state.advanced });
-    // advanced mode belongs to the Settings step
+    // advanced settings belong to the Settings step
     if (state.advanced && state.step !== 'settings') queueMicrotask(() => { if (store.get().advanced && store.get().step !== 'settings') store.set({ advanced: false }); });
   });
 
@@ -355,7 +355,7 @@ export function createSettings({ store, storage }) {
       const entry = entryOf(q.name);
       const menu = quickMenu(q, entry, profileValue(q.name), value(q.name));
       return { id: q.id, label: q.label, name: q.name, entries: menu.entries, chosen: menu.chosen,
-        changed: Object.hasOwn(changes, q.name), title: IN_ADVANCED_MODE(entry ? entry.label : q.label) };
+        changed: Object.hasOwn(changes, q.name), title: IN_ADVANCED_SETTINGS(entry ? entry.label : q.label) };
     }),
     // A quick change's menu set to `v`, one of the entries the menu offers (anything else is
     // ignored): the profile's own value removes the change. Supports On also writes support_type
@@ -369,7 +369,7 @@ export function createSettings({ store, storage }) {
       if (quick.id === 'supports' && v === '1') setChange(SUPPORTS_ON.name, SUPPORTS_ON.value);
       commit();
     },
-    // A setting set in advanced mode from what was typed or picked: {ok} or {ok: false, report}.
+    // A setting set in advanced settings from what was typed or picked: {ok} or {ok: false, report}.
     set(name, text) {
       const entry = entryOf(name);
       if (!entry) return { ok: false, report: settingRefused(name, 'is not a setting PenguinSlicer can change', null, `${name} is not in the table of settings`) };
@@ -385,7 +385,7 @@ export function createSettings({ store, storage }) {
 
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
 
-    // Takes up the stored plate's changes when the page opens, and advanced mode when it was open
+    // Takes up the stored plate's changes when the page opens, and advanced settings when it was open
     // on the Settings step.
     async resume() {
       const stored = storedChanges();

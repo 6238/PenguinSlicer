@@ -87,7 +87,7 @@ const settingsStep = createSettingsStep({ root: document.getElementById('wizard'
 // the changes may turn supports on or off: the Layout step's spacing follows, and nothing moves
 settings.subscribe(() => layout.settingsChanged());
 
-// The opening, then the stored plate's changes and parts taken up: advanced mode again when it
+// The opening, then the stored plate's changes and parts taken up: advanced settings again when it
 // was open, the parts' rows, and an upload again for each part whose upload had not been
 // answered; then the stored layout, which joins the parts on the Layout step.
 const opened = openWizard({ api, store, panel, storage }).then(async (outcome) => {

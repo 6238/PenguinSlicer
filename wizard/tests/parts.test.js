@@ -241,11 +241,54 @@ test('the twenty-sixth different part is refused with the wizard\'s sentence, an
   await page.parts.addFiles([file('Gusset Plate.stl')]);
   assert.equal(page.parts.rows().length, 25);
   assert.equal(uploads(page.server).length, 25);
-  assert.deepEqual(page.panel.notices.map(({ kind, what, todo }) => ({ kind, what, todo })), [{
-    kind: 'error', what: 'A plate takes up to 25 different parts, so Gusset Plate was not added.', todo: 'Remove a part, or print it on a new plate.',
+  // a message that holds the user, at the top of the step: no notification
+  assert.deepEqual(page.panel.notices, []);
+  assert.deepEqual(page.parts.refusals().map(({ code, message, remedy }) => ({ code, message, remedy })), [{
+    code: 'wizard.too_many_parts',
+    message: 'Up to 25 different parts can be printed together, so Gusset Plate was not added.',
+    remedy: 'Remove a part to make room, or print it later.',
   }]);
   await page.parts.addFiles([file('p3 again.stl', boxFile('p3.stl'))]);
   assert.equal(page.parts.rows()[3].quantity, 2);
+});
+
+test('the refusal of a twenty-sixth part goes when closed, when a part is removed, at Remove all parts, and when the user leaves the step', async () => {
+  const page = await openPage();
+  await page.parts.addFiles(Array.from({ length: 25 }, (_, i) => file(`p${i}.stl`)));
+  const refuse = async (name) => { await page.parts.addFiles([file(`${name}.stl`)]); };
+  await refuse('Gusset Plate');
+  await refuse('Bracket');
+  assert.deepEqual(page.parts.refusals().map((r) => r.message.split(', so ')[1]), ['Gusset Plate was not added.', 'Bracket was not added.']);
+  // a second refusal of the same part replaces its first
+  await refuse('Bracket');
+  assert.equal(page.parts.refusals().length, 2);
+  page.parts.dismissRefusal(page.parts.refusals()[0].key);
+  assert.deepEqual(page.parts.refusals().map((r) => r.message.split(', so ')[1]), ['Bracket was not added.']);
+  // a part removed: there is room now, so the refusal is no longer true
+  await page.parts.remove(page.parts.rows()[0].key);
+  assert.deepEqual(page.parts.refusals(), []);
+  await refuse('p0');
+  await refuse('Bracket');
+  assert.equal(page.parts.refusals().length, 1);
+  page.store.set({ step: 'settings' });
+  assert.deepEqual(page.parts.refusals(), []);
+  page.store.set({ step: 'parts' });
+  await refuse('Bracket');
+  assert.equal(page.parts.refusals().length, 1);
+  await page.parts.newPlate();
+  assert.deepEqual(page.parts.refusals(), []);
+});
+
+test('a refusal told to the drawing: the listeners hear it come and go', async () => {
+  const page = await openPage();
+  await page.parts.addFiles(Array.from({ length: 25 }, (_, i) => file(`p${i}.stl`)));
+  let heard = 0;
+  page.parts.subscribe(() => { heard += 1; });
+  await page.parts.addFiles([file('Gusset Plate.stl')]);
+  assert.ok(heard >= 1);
+  const before = heard;
+  page.parts.dismissRefusal(page.parts.refusals()[0].key);
+  assert.ok(heard > before);
 });
 
 test('parts that together pass 150 instances give the wizard\'s red message, and the store holds Next', async () => {
@@ -260,12 +303,12 @@ test('parts that together pass 150 instances give the wizard\'s red message, and
   page.parts.setQuantity(b.key, 13);
   const problem = page.parts.instanceProblem();
   assert.equal(problem.code, 'wizard.too_many_instances');
-  assert.equal(problem.message, 'This plate would hold 163 instances.');
-  assert.equal(problem.remedy, 'Up to 150 instances per plate; print the rest on a new plate.');
+  assert.equal(problem.message, '163 instances are too many to print together.');
+  assert.equal(problem.remedy, 'Up to 150 can be printed together. Lower some quantities and print the rest later.');
   assert.equal(page.store.get().plate.instances, 163);
   page.parts.setQuantity(b.key, 1);
   assert.equal(page.store.get().plate.instances, 151);
-  assert.equal(page.parts.instanceProblem().message, 'This plate would hold 151 instances.');
+  assert.equal(page.parts.instanceProblem().message, '151 instances are too many to print together.');
 });
 
 test('a part still arriving that takes the plate past 150 instances gives the red message while it arrives', async () => {
@@ -282,7 +325,7 @@ test('a part still arriving that takes the plate past 150 instances gives the re
   assert.deepEqual(page.store.get().plate, { ...page.store.get().plate, instances: 150, arrivingInstances: 1 });
   const problem = page.parts.instanceProblem();
   assert.equal(problem.code, 'wizard.too_many_instances');
-  assert.equal(problem.message, 'This plate would hold 151 instances.');
+  assert.equal(problem.message, '151 instances are too many to print together.');
   request.held.release();
   await page.parts.idle();
 });
