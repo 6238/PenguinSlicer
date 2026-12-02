@@ -68,6 +68,19 @@ hull that bridges a hollow, so that it touches the plate only along edges, is re
 pinned Orca unless supports and a raft are on, and the slice service says so
 (`slice.rests_on_an_edge`).
 
+**The owner's feedback on the phase 2 review** (built Wed 2026-12-02): four slice jobs
+waiting behind the running one (item 18, see
+[The places](#a-plates-slice-jobs-repeats-replacement-and-the-places)); a stop that goes on
+answering until the front server has gathered every log line, at most 10 s (item 19, see
+[Asked to stop](#asked-to-stop), step 5); a part of at most 7,864,320 bytes and 157,284
+triangles, and every size a user reads in megabytes of 1,048,576 bytes (item 20, see
+[Plate limits](#plate-limits)); the error reports' messages and remedies as the error
+report's contract gives them, the inside detail in the log line only (item 21, see
+[Error codes](#error-codes)); the four text settings neither offered nor accepted (item 27,
+see [The table of settings](#the-table-of-settings)); and the seconds expected kept in every
+progress report and log line (item 15, under
+[Progress, cancellation and cleanup](#progress-cancellation-and-cleanup)).
+
 **Not built or not known:**
 
 - Orca 2.5.x cannot be taken yet (see
@@ -533,7 +546,11 @@ the stopping answer of [Submitting a plate configuration](../contracts/wizard-fr
    `test_once_stopped_it_answers_until_every_line_is_gathered_then_exits` (the real `serve`:
    after `slice_service_stopped` it still answers, a refused submission's line is the last
    gathered, every answer says `stopping`, and it exits on the receipt with the bound
-   cancelled) and `test_never_gathered_it_exits_at_the_bound_and_says_so`. The other tests
+   cancelled), `test_never_gathered_it_exits_at_the_bound_and_says_so` and
+   `test_the_answer_that_is_the_receipt_of_the_last_line_is_written_before_serve_returns`
+   (the receipt's answer held until `serve` waits the second time, with the bound of that
+   wait set far beyond the test's backstop, so a `serve` that returns without the wait, or
+   whose wait only its bound ends, fails). The other tests
    of `serve` either gather the way the front server does (`gather`) or meet a bound that has
    passed at once (`helpers.PassedBoundTimer`).
 
@@ -1430,10 +1447,10 @@ bytes of one part (`MAX_PART_BYTES`, 7,864,320 bytes, 7.5 MB of 1,048,576 bytes;
 `MAX_PART_TRIANGLES`, 157,284, the most a binary STL holds within it: 84 + 50 x 157,284 =
 7,864,284 bytes), and each part's size against the plate and the printer. Memory refuses
 nothing before slicing, and neither do the triangles of the whole plate: the memory
-watchdog, not the instance count, is what protects the machine. The two part limits were
-set by the owner on Wed 2026-12-02 (the feedback on the phase 2 review, item 20), up from
-150,000 triangles and 7,500,084 bytes; the measurements below made at 150,000 triangles were
-not run again, by the owner's ruling, and keep naming that figure. Tests:
+watchdog, not the instance count, is what protects the machine. The owner set the two part
+limits on Wed 2026-12-02 (the feedback on the phase 2 review, item 20) and ruled that the
+measurements below, made with parts of 150,000 triangles, stand without being run again;
+they keep naming that figure. Tests:
 `tests/test_limits.py`
 `test_the_part_limits_are_7_5_mb_and_the_most_triangles_a_binary_stl_holds_within_it`;
 `tests/test_bad_stls.py` reads a dense part of exactly `MAX_PART_TRIANGLES` and refuses one

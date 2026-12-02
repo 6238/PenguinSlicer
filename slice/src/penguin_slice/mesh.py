@@ -1,7 +1,7 @@
 """Reading a part's binary STL with numpy, and its footprints.
 
-The pure-Python slicer.stl_bounds stays for the sample part only; a part can be 150,000
-triangles, which numpy reads in a fraction of the time and memory.
+The pure-Python slicer.stl_bounds stays for the sample part only; a part can be 157,284
+triangles (limits.MAX_PART_TRIANGLES), which numpy reads in a fraction of the time and memory.
 """
 from dataclasses import dataclass
 

@@ -564,8 +564,8 @@ How many may wait is a trade between two bad experiences: being told "busy, try 
 and waiting behind slices that may each run to the time limit, the longest one Orca may
 run (240 seconds today). The owner set four waiting on Wed 2026-12-02, so that the slice
 service does not turn away users it could have served. With one running and four waiting,
-the last in line waits for four slices before its own starts: about two minutes and a half
-behind four of the slowest plates measured (34.3 seconds each), and in the worst case four
+the last in line waits for four slices before its own starts: about two and a quarter minutes
+behind four of the slowest plates measured (34.3 seconds each, 137 seconds in all), and in the worst case four
 full time limits, during which its slicing card says how many are ahead. Both counts
 become settings of the slice service in phase 3 and start at one and four, because how
 often several users slice at the same moment is not known.
@@ -990,7 +990,7 @@ to read all eight real parts and up to 5.8 seconds to accept the largest plate.
 | Slice jobs waiting | 4 | Places behind the running slice, shared by all users with no limit for one user; the fifth to arrive while four wait is told "busy". The owner's figure (Wed 2026-12-02), so that users the slice service could serve are not turned away; a starting figure, to be changed from what is seen in use | Tests fill the queue: four wait and the fifth is told "busy" |
 | Instances on a plate | 150 | The work of the placement check and of writing the plate, not memory. 100 spacers is the plate a user needs; 150 used a third of the 2,000 MB ceiling. No real plate came near it | Tests at 150 and 151 |
 | Different parts on a plate | 25 | The upload and the disk: 25 parts of 7.5 MB each is 187.5 MB. Not a measured limit | Tests |
-| One part | 157,284 triangles; 7.5 MB (7,864,320 bytes) | The time to read and check one part, and one upload. The owner raised the limit from 150,000 triangles on Wed 2026-12-02 so that the two limits meet, and ruled that the rise of 4.9 percent is too small to measure again: the times measured at 150,000 triangles stand. Reading all eight real parts (7 MB together) took 0.17 to 0.19 seconds | Tests at each limit and one past it |
+| One part | 157,284 triangles; 7.5 MB (7,864,320 bytes) | The time to read and check one part, and one upload. The owner set the limit on Wed 2026-12-02 so that the two limits meet, and ruled that the times measured with parts of 150,000 triangles, 4.9 percent fewer, stand without being measured again. Reading all eight real parts (7 MB together) took 0.17 to 0.19 seconds | Tests at each limit and one past it |
 | A plate configuration without its files | 1 MB, from phase 2; chosen without a measurement, and accepted by the owner on Wed 2026-12-02 | The description alone, and with it all the settings of one plate together. No plate of 150 instances has been measured against it | Tests at the limit and one over |
 | The text of one text setting | The length of the longest text value in the profile catalog, from phase 2 | What one setting can add to the profile written for Orca and to a line of the log. The figure is read from the catalog when the check is built | Tests at the limit and one over |
 | A sliced file | 50 MB | What each preview, download and print moves, and each fetch against the 100 MB Cloudflare allows one request. The largest measured is 14.1 MB | A test with a stand-in Orca that writes a larger file |
@@ -1225,8 +1225,11 @@ deployed continuously, so this happens while people are slicing. It does four th
 1. **It finishes the slice it is running,** bounded by the time limit, and keeps
    answering until the front server has fetched and stored that sliced file. Then it
    finishes writing the answers it is in the middle of, above all the one that tells the
-   front server its copy is deleted, waiting at most ten seconds for them, and exits, so
-   that the front server is never left asking again for an answer that was cut off.
+   front server its copy is deleted, waiting at most ten seconds for them, so that the
+   front server is never left asking again for an answer that was cut off. Then it goes on
+   answering until the front server has fetched every line of its log, for at most ten
+   seconds more ([no line is lost at a deploy](#the-log)), finishes writing the answer
+   that told it so, and exits.
 2. **It ends the slice jobs still waiting,** each ended early with the reason that the
    slice service was asked to stop, so that its page submits the plate again by itself.
 3. **It answers each new submission with an answer of its own,** different from "busy",
