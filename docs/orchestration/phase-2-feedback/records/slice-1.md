@@ -16,7 +16,8 @@ service's half), 20, 21, 23, 27, and 15 as far as the slice service goes. Every 
   the tests that filled the queue for two (the replacement with every place taken, the stop
   that ends every waiting slice job, the constants) now fill it for four. The figure is four,
   and the places five, wherever the guide and the details file state them, with the wait
-  behind four of the slowest plates (about two and a half minutes) written into the guide.
+  behind four of the slowest plates (about two and a quarter minutes, 137 seconds) written
+  into the guide.
 - **Item 19, gathered before it exits.** A drained, stopping slice service writes
   `slice_service_stopped` only after the answers being written have ended, then goes on
   answering until a `GET /log` whose `after` reaches its last line (the receipt), at most
@@ -118,7 +119,8 @@ service's half), 20, 21, 23, 27, and 15 as far as the slice service goes. Every 
   times on two workers.
 - Coverage (`coverage run` and `report --fail-under=100`, what `make -C slice coverage`
   runs): 100 percent of statements and branches.
-- Real-Orca suite: see "Targets missed" if it failed; its result is below.
+- Real-Orca suite: not run in the first round; the reviewer's run passed 122 of 122. The
+  run of review round 1 is under [Review round 1](#review-round-1).
 
 ## Targets missed
 
@@ -153,7 +155,9 @@ service's half), 20, 21, 23, 27, and 15 as far as the slice service goes. Every 
   [The log](../../../../slice/README.md#the-log).
 - **The front server:** gather every 5 seconds and ask again at once on `stopping` with
   lines, as the contract says; until it does, a stopping slice service meets the 10-second
-  bound at each stop, in the joined suite too.
+  bound at each stop, in the joined suite too. (Built on `feedback/front`, commit 3406d70.)
+- **Contracts:** `received` in "Gathered before it exits" counted no further than the last
+  line written when the ask arrived (Review round 1, finding 7).
 - **The wizard:** the heading "Advanced mode" renamed, after which the slice guide's link
   `../wizard/README.md#advanced-mode` must follow it.
 - **Item 14's slice half** (shadows in `plate.check_placement`, the 21 shared plates).
@@ -167,3 +171,71 @@ service's half), 20, 21, 23, 27, and 15 as far as the slice service goes. Every 
   changed here.", by its name, not a label.
 - A stop of the slice service now takes up to 10 seconds longer when nothing gathers its
   lines.
+
+## Review round 1
+
+Fixed Wed 12-02 15:20 PT to Wed 12-02 15:40 PT. Each finding was checked against the code
+and the documents first.
+
+**Blocking findings.**
+
+1. *The guide's stop sequence left out the wait for the lines.* True. Step 1 of "What a
+   user sees while the slice service stops" now says that after the answers are written it
+   goes on answering until the front server has fetched every line, at most ten seconds
+   more, writes the answer that told it so, and exits, with a link to The log.
+2. *No test caught the second wait for the answers, after the gathering.* True: removing
+   the call left the suite green. New test
+   `test_the_answer_that_is_the_receipt_of_the_last_line_is_written_before_serve_returns`
+   in `slice/tests/test_serve_stop.py` holds the receipt's answer (the `GET /log` answered
+   with `stopping` and no lines) until `serve` starts its second wait or returns, whichever
+   comes first, released under the wait's lock with the wait's bound at 3,600 s, as the
+   test of the drain's DELETE does. Seen to fail with the call removed ("serve returned
+   before the receipt's answer was written"), and to pass with it. The details file lists it
+   under Asked to stop, step 5.
+3. *The record gave no real-Orca result.* True. Run under the lock: see below.
+
+**Minor findings.**
+
+4. *Item 14's two failing tests.* Not this batch's (decision 15); unchanged, still listed
+   under Needed from another lane.
+5. *"Two and a half minutes".* True: 4 x 34.3 s is 137 s. The guide and this record now
+   say about two and a quarter minutes.
+6. *Item 18's time limits of the wizard and the front server.* Checked; no limit is sized
+   for two waiting. A waiting slice job's stream gets its latest report repeated every 15
+   seconds, inside the wizard's 45 seconds of silence before it reopens a stream and the
+   front server's following; the worst wait, four full time limits (16 minutes), is far
+   inside the front server's four hours that it keeps a submitted record and the wizard's
+   five minutes of retrying, which counts only failing requests. Nothing needed from
+   another lane.
+7. *`received` capped at the last line written.* Kept, as decision 2 says. Ruling: the
+   contract's "the highest `after` it was asked with" describes a front server that asks
+   with numbers it has received; a stale number from a previous process is the one case
+   the two differ, and there counting it as received would end the wait with lines never
+   read. Needed from another lane (contracts): the contract's `received` might say "the
+   highest `after` it was asked with, counted no further than the last line written when
+   it was asked". The reviewer's note that a stale `after` at or past the last line still
+   counts as a full receipt is true and left as is: it needs a previous process's number
+   at least as high as this process's last line, and it ends the wait early, never later.
+8. *"Built today" on the front server's side of the gathering.* Not wrong once merged: the
+   front server's lane built the gathering every 5 seconds and the asking again on
+   `stopping` (`origin/feedback/front`, commit 3406d70). The guide describes the integrated
+   whole; unchanged. The entry under Needed from another lane is satisfied by that commit.
+9. *The limit's history in the guide and the details.* True. Both now state the limits and
+   that the owner ruled the measurements with parts of 150,000 triangles stand, with no
+   "raised from" or "up from".
+10. *`mesh.py`'s docstring at 150,000.* Fixed to 157,284.
+11. *A setting outside the table named by its Orca name.* Already decision 11; no change.
+12. *No pictures.* As Not done says: no screen is in `slice/`; no change.
+13. *Where it stands said nothing of the feedback items.* Added a paragraph listing items
+    18, 19, 20, 21, 27 and 15 with links to their sections.
+
+**Suites, round 1.**
+
+- Fast suite (`slice/.venv/bin/pytest tests` under `timeout` and `prlimit`), Wed 12-02
+  15:30 PT, twice in random order (the plug-in's own seed, then seed 777001): 1,905 passed,
+  2 failed each time, the same two of item 14.
+- Coverage (`coverage run`, `report --fail-under=100`): 100 percent, 3,110 statements and
+  798 branches; the run exits 1 on the same two failures.
+- Real-Orca suite (`make -C slice test-upstream` under `flock
+  /var/tmp/penguin-locks/real-orca.lock`), Wed 12-02 15:28 PT to 15:33 PT: 122 passed in
+  324 s.
