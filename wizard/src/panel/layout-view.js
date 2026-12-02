@@ -575,8 +575,8 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
   // lies), the handle's direction counted from the first instance's angle. A new selection, or
   // a lay-down within it, starts the handle at the back of the selection; once the patches of a
   // single selected instance are in sight, and only then, it takes the first direction in steps
-  // of 45 degrees that covers none of them, never during a drag or under the pointer. After that
-  // it moves only as the selection turns or moves.
+  // of 45 degrees that covers none of them, never during a drag or under the pointer, and never
+  // once the user has pressed on it. After that it moves only as the selection turns or moves.
   function gripFor(sel) {
     const key = sel.map((i) => `${i.id}:${i.lay.join()}`).join('|');
     if (!grip || grip.key !== key) grip = { key, rel: relFor(Math.PI / 2, sel[0].angle), settled: sel.length > 1 };
@@ -669,6 +669,9 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
       const sel = selectedInstances();
       const pivot = [lastHandle.pivot.x, lastHandle.pivot.y];
       const p0 = planePoint(0.4) || lastHandle.end;
+      // once the user has taken the handle it is placed for good: patches arriving later never
+      // move it away from where the pointer leaves it
+      if (grip) grip.settled = true;
       take({
         type: 'turn', pivot, sweep: createSweep(Math.atan2(p0.y - pivot[1], p0.x - pivot[0])), turnDeg: 0, shift: e.shiftKey,
         first0: sel.length ? layout.plateAngle(sel[0].id) : 0,
@@ -889,6 +892,8 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     red: (id) => meshes.get(id)?.material.color.getHex() === COL.danger,
     // the handle's centre and the pivot on the plate, in millimetres, as last drawn
     handleOnPlate: () => (handle.visible && lastHandle ? { x: lastHandle.end.x, y: lastHandle.end.y, pivot: [lastHandle.pivot.x, lastHandle.pivot.y] } : null),
+    // whether the handle has taken its place for the selection: it moves by itself no more
+    handleSettled: () => Boolean(grip && grip.settled),
     // the selection's outline as last drawn: [x0, y0, x1, y1] for each edge
     selectionOutline: () => (outline.visible ? Array.from(outline.geometry.attributes.position.array).filter((_, k) => k % 3 !== 2) : []),
     handleCircle: () => (lastHandle ? { r: Math.hypot(handle.position.x - lastHandle.pivot.x, handle.position.y - lastHandle.pivot.y), a: Math.atan2(handle.position.y - lastHandle.pivot.y, handle.position.x - lastHandle.pivot.x) } : null),

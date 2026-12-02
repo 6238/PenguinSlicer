@@ -244,17 +244,49 @@ def test_several_instances_turn_about_their_groups_one_centre(page, front_server
     assert w.problems == []
 
 
+def test_a_turn_begun_before_the_patches_arrive_fixes_the_handle_where_it_is(page, front_server):
+    """The handle's one move away from the patches happens only before the user first takes it:
+    patches that arrive while it is held never move it later, after the release."""
+    w = open_layout(page, front_server, [bracket()], width=680)
+    w.run("wizard.layoutStep.view().topView(); " + FRAMES)
+    # the patches held back until the test lets them through
+    w.run("const own = wizard.layout.patches; const gate = new Promise((r) => { window.__open = r; }); "
+          "wizard.layout.patches = async (id) => { await gate; return own(id); };")
+    w.run("wizard.layout.select(wizard.layout.model().instances[0].id, 'only');")
+    settle(w)
+    assert not w.run("return wizard.layoutStep.view().handleSettled();")
+    at = w.run("return wizard.layoutStep.view().handleAt();")
+    w.page.mouse.move(at["x"], at["y"])
+    w.page.mouse.down()
+    w.run(FRAMES)
+    assert w.run("return wizard.layoutStep.view().handleSettled();")
+    w.page.mouse.up()
+    settle(w)
+    released = w.run("return wizard.layoutStep.view().handleOnPlate();")
+    w.run("window.__open();")
+    w.until("return wizard.layoutStep.view().patchesInSight().length > 0;")
+    # the pointer leaves the handle: the handle stays where the user left it
+    w.page.mouse.move(5, 5)
+    settle(w)
+    assert w.run("return wizard.layoutStep.view().handleOnPlate();") == released
+    assert w.problems == []
+
+
 def test_shift_snaps_the_turn_to_45_degrees_mid_drag(page, front_server):
     w = open_layout(page, front_server, [bracket()])
     w.run("wizard.layoutStep.view().topView(); " + FRAMES)
     w.run("wizard.layout.select(wizard.layout.model().instances[0].id, 'only');")
     settle(w)
-    turn_by_handle(w, -40, release=False)
-    # Shift, pressed mid-drag, snaps at once
+    import math
+    first0 = w.run("return wizard.layout.plateAngle(wizard.layout.model().instances[0].id);")
+    t = turn_by_handle(w, -40, release=False)
+    # Shift, pressed mid-drag, snaps at once: to the multiple of 45 nearest the orientation the
+    # pointer swept to, within the half degree the turn's whole degrees allow (decision 3)
     w.page.keyboard.down("Shift")
     w.run(FRAMES)
     snapped = w.run("return wizard.layout.plateAngle(wizard.layout.model().instances[0].id);")
-    assert abs(snapped / 45 - round(snapped / 45)) < 0.02, snapped
+    expected = round((first0 + t["swept"]) / 45) * 45
+    assert abs(math.remainder(snapped - expected, 360)) <= 0.5, (snapped, expected, first0, t["swept"])
     w.page.mouse.up()
     w.page.keyboard.up("Shift")
     settle(w)
@@ -293,6 +325,49 @@ def test_instances_turn_red_during_a_drag_with_the_message_at_the_top_and_back_a
     w.until("return wizard.layout.model().status.ok;")
     assert not w.run("return wizard.layoutStep.view().red(arg[0]) || wizard.layoutStep.view().red(arg[1]);", [a["id"], b["id"]])
     p.mouse.up()
+    settle(w)
+    told = w.run("return window.__agree;")
+    assert any(t["alert"] for t in told) and any(not t["alert"] for t in told), told
+    assert all(t["alert"] == t["red"] == t["other"] for t in told), told
+    assert w.problems == []
+
+
+def test_instances_turn_red_during_a_turn_by_the_handle_with_the_message_and_back_at_once(page, front_server):
+    """A 40 by 30 mm spacer 7 mm from another, turned a quarter turn by the handle, comes within
+    2 mm of it: both red with the message while the handle is still held, and back as it is
+    turned back, still held."""
+    w = open_layout(page, front_server, [spacer()], quantities={0: 2})
+    w.run("wizard.layoutStep.view().topView(); " + FRAMES)
+    a, b = w.run("return wizard.layout.model().instances.map((i) => ({ id: i.id, x: i.x, y: i.y, angle: i.angle }));")
+    w.run("wizard.layout.place([{ id: arg[0], x: arg[1], y: arg[2], angle: arg[3] }]); await wizard.layout.endDrag();",
+          [b["id"], a["x"], a["y"] + 37, a["angle"]])
+    settle(w)
+    assert w.run("return wizard.layout.model().status.ok;")
+    w.run("wizard.layout.select(arg, 'only');", b["id"])
+    settle(w)
+    w.run("""
+        window.__agree = [];
+        wizard.layout.subscribe(() => {
+            const m = wizard.layout.model(), v = wizard.layoutStep.view();
+            window.__agree.push({ alert: !m.status.ok, red: v.red(arg[1]), other: v.red(arg[0]) });
+        });""", [a["id"], b["id"]])
+    t = turn_by_handle(w, 90, release=False)
+    w.until("return !wizard.layout.model().status.ok;")
+    w.run(FRAMES)
+    assert w.run("return wizard.layoutStep.view().red(arg[0]) && wizard.layoutStep.view().red(arg[1]);", [a["id"], b["id"]])
+    assert w.page.locator("#layout-alert .first").inner_text().startswith("Spacer #1 and Spacer #2 are ")
+    # turned back to where it was, still held: green and its own colour at once
+    import math
+    px, py = t["press"]["pivot"]
+    a0 = math.atan2(t["press"]["y"] - py, t["press"]["x"] - px)
+    for k in range(7, -1, -1):
+        ang = a0 + math.radians(90 * k / 8)
+        to = w.run("return wizard.layoutStep.view().plateAt(arg[0], arg[1]);", [px + t["r"] * math.cos(ang), py + t["r"] * math.sin(ang)])
+        w.page.mouse.move(to["x"], to["y"])
+    w.until("return wizard.layout.model().status.ok;")
+    w.run(FRAMES)
+    assert not w.run("return wizard.layoutStep.view().red(arg[0]) || wizard.layoutStep.view().red(arg[1]);", [a["id"], b["id"]])
+    w.page.mouse.up()
     settle(w)
     told = w.run("return window.__agree;")
     assert any(t["alert"] for t in told) and any(not t["alert"] for t in told), told
