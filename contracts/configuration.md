@@ -11,7 +11,7 @@ which uploaded files are read, and the printer whose plate the Layout step draws
 The document holds no secret: no token, key or pairing code. Which daemon is the group's
 is the paired-printer record's business, written only by pairing
 ([How a group and a daemon are paired](../delivery/README.md#how-a-group-and-a-daemon-are-paired)); the configuration names
-only the Orca profile to slice for. The settings a user can change in advanced mode, and
+only the Orca profile to slice for. The settings a user can change in advanced settings, and
 the names of the profiles the slice service knows, come from the slice service in the
 [table of settings](settings-table.md), not from the configuration.
 
@@ -53,7 +53,7 @@ values.
 The three Orca names and the overrides are exactly what goes into a plate configuration's
 `printer`, `filament`, `process` and `overrides` when the user slices with this profile and
 has changed nothing ([From a profile to a plate configuration](plate-configuration.md#from-a-profile-to-a-plate-configuration)).
-In advanced mode the profile's value of a setting is its override when it has one, and
+In advanced settings the profile's value of a setting is its override when it has one, and
 otherwise the process profile's own value from the table of settings; a user's change is a
 departure from that value.
 

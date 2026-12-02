@@ -202,10 +202,15 @@ runs:
   and the slice service writes it for every variant.
 
 A setting the table does not hold is refused: a programmatic setting (one that runs a
-program, names a file on the server, or holds custom G-code), a setting of the filament or
-printer profile, a misspelled name. A refused setting, or a value that does not fit, refuses
-the plate configuration with `slice.bad_overrides`, whose sentence and `detail` name the
-setting and say why. Only the process profile's values are ever replaced.
+program, names a file on the server, or holds custom G-code), a setting not offered (the four
+text settings `notes`, `extra_solid_infills`, `sparse_infill_rotate_template` and
+`solid_infill_rotate_template` among them, [the table of settings](settings-table.md#how-it-is-made)),
+a setting of the filament or printer profile, a misspelled name. A refused setting, or a
+value that does not fit, refuses the plate configuration with `slice.bad_overrides`, whose
+sentence names the setting and whose `detail` says why; for a setting the table does not hold
+the sentence is "The setting ... cannot be changed here." and the reason is in the `detail`
+only ([Every code and its kind](error-report.md#every-code-and-its-kind)). Only the process
+profile's values are ever replaced.
 
 **Supports are on** when `overrides` sets `enable_support` to `"1"`, or when it does not set
 it and the process profile's own value is `"1"`. That one question decides the spacing

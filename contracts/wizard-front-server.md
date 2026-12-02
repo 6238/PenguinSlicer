@@ -565,7 +565,7 @@ the one this request carries, the answer is `200` with the current `revision`. *
 
 ### `GET /api/settings-table`
 
-**For:** advanced mode, the changes box and the plate summary, which are drawn from the table
+**For:** advanced settings, the changes box and the plate summary, which are drawn from the table
 of settings; and the plate's size and height, from the printer the configuration names. The
 page asks for it when the page opens, since the Layout step takes the plate's size and height
 from it and the plate summary and the changes box take each profile's values from it; it asks
