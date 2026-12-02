@@ -4,7 +4,7 @@ Of the wizard a user sees, the panel as a whole is built (the header with its st
 the line under them that says why a step is held and that the server is slow, the plate
 summary, Back and Next, the six ways the panel tells the user something and its own
 tooltip, with the page retrying every request), and so are the Parts step, the Settings
-step with advanced mode, the Layout step, the Preview step's slicing with every slice
+step with advanced settings, the Layout step, the Preview step's slicing with every slice
 failure and its result with the layer preview, a sliced plate that expires, the Send step
 with Download as its one button, coming back to running work, the page reloading itself for
 a new version and the wizard's reports about itself: phase 2 is built. Of phase 5, the
@@ -125,6 +125,8 @@ The plan's terms hold here. The ones this guide leans on, each in a sentence:
 - A **profile** is one of Orca's named bundles of settings. The wizard offers the
   profiles the configuration lists for a filament, each under the group's own name, such
   as "Structural". A **change** is one setting set differently from the profile.
+  **Advanced settings** is the view of every setting a user may change, opened from the
+  Settings step, and is called so in every sentence a user reads.
 - A **plate configuration** is the description of what to slice: the parts, where each
   instance sits and how it is turned, the profile and the changes. A **slice job** is one
   plate configuration being sliced by the slice service. The **sliced file** is what Orca
@@ -142,8 +144,9 @@ by what it holds ("16 instances"), never by a number and never by the sliced fil
 generated name. So where this guide describes what a user sees, "a slice" is a slice job,
 "a print" is a delivery job from the moment the printer starts, and "a sliced plate" is a
 plate whose sliced file is still kept. Each browser tab works with a plate of its own, and
-the New plate button empties it to start afresh; the panel says "a new plate", and no
-count of plates is kept or shown
+the Remove all parts button empties it to start afresh. No count of plates is kept or
+shown, and the wizard's own sentences on the Parts step never call the user's work "a
+plate": they speak of parts and of what can be printed together
 ([What the browser keeps](#what-the-browser-keeps-and-why-it-is-the-record)).
 
 ### The mockup, this guide and Orca
@@ -155,7 +158,9 @@ Three things say what the wizard is, and they are consulted in this order.
   wizard looks the same: the same layout, elements, order, colours, type and wording at
   each width. Where matching is cheap it matches, and taking over the mockup's style
   sheets is the cheap way. Small differences of pixels are acceptable where there is a
-  good reason. The mockup is kept in the repository as the reference for the look.
+  good reason. The mockup is kept in the repository as the reference for the look. Where
+  the owner ordered a different look, the order wins; those departures are listed under
+  [The look's departures on the owner's order](#the-looks-departures-on-the-owners-order).
 - **The behaviour follows this guide.** The mockup's scripts were faked, so what the
   wizard does is built from this guide, with real parts and real files. Where this guide
   states a decision that differs from the mockup, the guide wins, and it says so where
@@ -177,6 +182,45 @@ Three things say what the wizard is, and they are consulted in this order.
 An implementer may read Orca's source to understand its algorithms and methods, and never
 copies its code: Orca is licensed under the AGPL and PenguinSlicer under the MIT licence,
 and the licence covers the code as written, not the idea behind it.
+
+### The look's departures on the owner's order
+
+The owner reviewed the built panel on Wed 2026-12-02 and ordered these changes to the
+mockup's look. Each is described where it stands; this list gathers them.
+
+- **The button that empties the plate says "Remove all parts"**, and its confirmation
+  asks "Remove all parts?" with the buttons Cancel and Remove all. The word "plate" is not
+  used for the user's work in the button or the confirmation, since the panel does not
+  use it broadly ([The Parts step](#the-parts-step)).
+- **Every message that holds the user on a step has one style and sits at the top of the
+  step**, under its title: the red message, a white box with a pale red outline, a red left
+  edge and a red first line. On the Parts step that is the message past 150 instances, which
+  the mockup put under the list, and the message for a twenty-sixth part, which was a
+  notification; on the Layout step, the one line of problems above the view takes the same
+  colours ([How the panel tells the user something](#how-the-panel-tells-the-user-something)).
+- **The Parts step and the Settings step are one column at every width, at most 480 px
+  wide, held at the left.** The mockup put the parts in two columns from 680 px, and the
+  Filament and Profile menus side by side and the quick changes two to a row from 480 px.
+  One figure, 480 px, serves every column of rows and fields, advanced settings' included,
+  so that a value stays near its name; the 3D views and the cards that hold them keep the
+  panel's full width ([The three widths](#the-three-widths)).
+- **Every menu draws its own chevron**, 12 px in from its right edge (8 px for the smaller
+  menus of advanced settings), with a little more room before the edge than the browser's
+  own.
+- **Infill offers 10, 15, 20, 30, 40, 50, 90 and 100 percent, and Walls 2, 3, 4, 5 and
+  6**, where the mockup offered 15, 25, 40, 60 and 100, and 2, 3, 4 and 6
+  ([The Settings step](#the-settings-step)).
+- **In advanced settings every value box and menu keeps one right edge**, whatever the
+  unit after it: a unit that may also be a percentage ("mm/s or %") takes two lines, the
+  unit and then "or %".
+- **Advanced settings' three levels are told apart**: a section's heading is a tinted band
+  across its card and stays pinned in sight while its rows scroll; a setting group's heading
+  is small capitals in grey, semi-bold, with no rule under it and more space above than
+  below. The chevrons and the rows are as the mockup has them
+  ([Advanced settings](#advanced-settings)).
+- **The view of every setting is called "Advanced settings"**, where the mockup says
+  "Advanced mode", everywhere a user reads it: the button, the view's header, the changes
+  box and the tooltips.
 
 ## Where to look first
 
@@ -273,11 +317,11 @@ The screens below are written with these words.
 | Way | What it is | Used for |
 |---|---|---|
 | **Notification** | A card at the top of a step, under the plate summary, closed with × | Something that happened and is on no row: a part that was not added, sending cancelled, work resumed. It belongs to its step and goes when the user leaves the step or as soon as it stops being true |
-| **Message** | A block in the body of a step: one sentence of what happened, one of what to do, and its buttons. Red when it holds Next, amber when it is a caution, grey when it only informs, green when something was done | A problem on the plate, a slice that failed, a printer that cannot take a send, a sign-in that could not be made |
+| **Message** | A block in the body of a step: one sentence of what happened, one of what to do, and its buttons. Red when it holds the user on the step, amber when it is a caution, grey when it only informs, green when something was done. Every red message of the Parts step sits at the top of the step, under its title, and the Layout step's line of problems at its top takes the red message's colours; a red message for something that happened once (a part that was not added) closes with ×, as a notification does | Too many instances or different parts, a problem on the plate, a slice that failed, a printer that cannot take a send, a sign-in that could not be made |
 | **Card** | A white bordered box that holds a state for as long as it lasts | Slicing progress, the progress of the user's print, a busy printer |
 | **Joined box** | A small box that opens joined to the header element or icon it belongs to. Each has its own name, and the guide uses that name | The printer details, the change details, the colour key, and the group details that only a user in several groups sees |
 | **Line** | One short sentence in a fixed place | A consequence the user cannot see; the panel line under the tabs |
-| **Confirmation** | The panel asking once more before something is lost: a small box joined to the control that was pressed, holding the question in one or two sentences and two buttons, the one that goes ahead and the one that keeps things as they are. Escape or a click elsewhere keeps things as they are | New plate and changing the current group when there is work to lose, Reset all, Stop following, Unpair |
+| **Confirmation** | The panel asking once more before something is lost: a small box joined to the control that was pressed, holding the question in one or two sentences and two buttons, the one that goes ahead and the one that keeps things as they are. Escape or a click elsewhere keeps things as they are | Remove all parts and changing the current group when there is work to lose, Reset all, Stop following, Unpair |
 
 The word **Details**, with a capital, is kept for one thing only: the folded part of a
 message, which the user opens by the word "Details" to read more.
@@ -335,7 +379,7 @@ detail kept for the log.
 | Printer delivery's, from phase 5: a send it refuses, a print that failed or waits for a person, a wrong pairing code | Printer delivery | Shows them as they are |
 | The front server's own: a sign-in that could not be made, a group the user is not in, a sliced file that has expired | The front server | Shows them as they are |
 | The Onshape integration's, from phase 4: a part Onshape cannot export | The Onshape integration | Shows them as they are |
-| Something that happens in the browser: no answer from the front server, a check the page makes before sending anything (a file over the size limit, a twenty-sixth part, a plate over 150 instances, a setting's value in advanced mode that does not fit), every problem of placement on the Layout step, a file the page itself cannot read, a 3D view that is lost, storage that fails | The wizard | Writes them |
+| Something that happens in the browser: no answer from the front server, a check the page makes before sending anything (a file over the size limit, a twenty-sixth part, a plate over 150 instances, a setting's value in advanced settings that does not fit), every problem of placement on the Layout step, a file the page itself cannot read, a 3D view that is lost, storage that fails | The wizard | Writes them |
 
 "As they are" means that the wizard neither rewords a sentence nor replaces it with one
 of its own made from the report's code. What the wizard adds is its own: where the report
@@ -355,8 +399,8 @@ that wrote it, and in its tests. Two consequences:
 
 States that are not failures are the wizard's to put into words, from the figures it is
 sent: a slice waiting behind others, a busy printer, a printer not heard from, a print
-that has gone quiet. From phase 2 the slice service's sentences say "a new plate", as the
-panel does, where a remedy is another plate, and they call the slice service "the slicer"
+that has gone quiet. From phase 2 the slice service's sentences say "a new plate" where a
+remedy is another plate, and they call the slice service "the slicer"
 and the machine it runs on "the server", never naming a person to ask. Printer delivery's
 sentences still use the old words for people; changing them is known work in that
 component, needed by phase 5, and until it is done the wizard shows what they write.
@@ -449,9 +493,16 @@ below.
 
 | From | What changes |
 |---|---|
-| 480 px | The step circles become named tabs. On the Settings step the Filament and Profile menus sit side by side and the quick changes (four menus for the commonest settings) two to a row. Advanced mode, the view of every setting, shows its sections as a column of names down the left |
+| 480 px | The step circles become named tabs. Advanced settings, the view of every setting, shows its sections as a column of names down the left |
 | 520 px | The figures of a print on the Send step (percent, layer, time left) sit in one row. The 3D views of the Layout and Preview steps become 4:3 instead of square |
-| 680 px | The Parts step's list of parts has two columns, and the Send step has two columns |
+| 680 px | The Send step has two columns |
+
+At no width do the Parts step's list or the Settings step's menus go into two columns. The
+two steps are one column at every width, at most 480 px wide and held at the left, as
+advanced settings' setting groups are: the owner's order, so that a field never stretches
+far from its name. A panel wider than about 510 px therefore leaves room to the right of
+these steps. The 3D views and the cards that hold them take the panel's full width at
+every width.
 
 ## Signing in
 
@@ -645,10 +696,12 @@ usually refused on this step; one that passes fails the height or plate checks o
 Layout step. A row has no switch of its own: a part read in the wrong units is removed
 and added again.
 
-**New plate.** A **New plate** button on this step, under the list while the plate holds
-parts, empties the plate: the parts, the layout and the slice go, and the filament, the
-profile and the changes stay, since the next plate is usually printed the same way. It asks
-first, in a confirmation: "Start a new plate? The parts and layout of this one are cleared." A
+**Remove all parts.** A **Remove all parts** button on this step, under the list while the
+plate holds parts, empties the plate: the parts, the layout and the slice go, and the
+filament, the profile and the changes stay, since the next plate is usually printed the
+same way. It asks first, in a confirmation in the same words: "Remove all parts?", with
+**Cancel**, first and focused, and **Remove all**. Neither the button nor the confirmation
+says "plate", a word the panel does not use for the user's work. A
 plate that is printing goes on printing; it is then shown as a print, in the
 printer-status icon and the printer details, and no longer as this tab's plate. No count
 of plates is kept or shown.
@@ -665,7 +718,14 @@ user is on says so ("Gusset Plate arrived after you left the Parts step. It join
 plate when you go back to the Layout step.").
 
 Under the list one line counts what the plate holds, and how many parts are still
-arriving.
+arriving. The step is one column at every width: the upload area, the list of parts and
+the line under it are at most 480 px wide and held at the left, so on a wide panel a row
+stays short and its quantity stays near its name.
+
+**What holds the user on this step** is said at its top, under the title "Parts", in red
+messages of one style: too many instances, and a part not added because the plate already
+uses 25 different parts ([The limits on a plate](#the-limits-on-a-plate)). They are not
+under the list, where a long list would push them out of sight.
 
 ### A part that cannot be used
 
@@ -718,8 +778,13 @@ sentence is shown.
 | Limit | What it protects | What the user sees |
 |---|---|---|
 | A part is at most 7.5 MB, which is 150,000 triangles | The slice service's memory and time for one part, and the size of one upload | A notification, and the part is not added: "bracket.stl is 9.1 MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added. Export it again from your CAD program at a coarser resolution." The page checks the file's size before it even reads the file, so nothing is read or sent |
-| A plate uses at most 25 different parts | The slice service's disk, which no one plate may fill | The twenty-sixth is not added, and a notification says "A plate takes up to 25 different parts, so Gusset Plate was not added. Remove a part, or print it on a new plate." Raising the quantity of a part already in the list still works |
-| A plate holds at most 150 instances | The slice service's limit on placements | One part's quantity cannot be typed or clicked past 150. When the parts together pass it, those still arriving counted, a red message under the list says "This plate would hold 163 instances. Up to 150 instances per plate; print the rest on a new plate.", and Next is off |
+| A plate uses at most 25 different parts | The slice service's disk, which no one plate may fill | The twenty-sixth is not added, and a red message at the top of the step says "Up to 25 different parts can be printed together, so Gusset Plate was not added. Remove a part to make room, or print it later." It closes with ×, and goes by itself when a part is removed, when all parts are removed or when the user leaves the step. Raising the quantity of a part already in the list still works |
+| A plate holds at most 150 instances | The slice service's limit on placements | One part's quantity cannot be typed or clicked past 150. When the parts together pass it, those still arriving counted, a red message at the top of the step says "163 instances are too many to print together. Up to 150 can be printed together. Lower some quantities and print the rest later.", and Next is off. It has no ×: it goes when the quantities come back within the limit |
+
+The two sentences speak of what can be printed together, not of "a plate" or "a new plate",
+words the panel does not use for the user's work. A click on a later step's tab past the
+limit is held, and the panel line says "Parts first: up to 150 instances can be printed
+together."
 
 For a part picked in Onshape that comes out over 7.5 MB, the notification names the part
 and says it is too detailed to slice here. Whether the Onshape integration then exports it
@@ -739,19 +804,28 @@ profile is for. A profile's purpose is its option's tooltip, not a line under th
 Picking another filament picks that filament's first profile. There is no printer row:
 the printer-status icon already names the printer.
 
+**One column.** The step's menus are one column at every width, each below the one before:
+Filament, Profile, then the quick changes. The column is at most 480 px wide and held at
+the left, so on a wide panel a menu never stretches far from its name. Each menu draws its
+own chevron, 12 px in from its right edge, with room between the chevron and the edge.
+
 **The quick changes** are four menus for the settings most often changed for one print:
-Infill, Walls, Supports and Brim. They sit one to a row below 480 px and two to a row from
-there. A quick change is a change like any other: it and advanced mode edit one shared set
-of changes. Each offers the mockup's values: Infill 15, 25, 40, 60 and 100 percent; Walls
-2, 3, 4 and 6; Supports Off, and On, which is tree supports placed automatically; Brim
-Auto, Off and Outer only. Each menu shows the value the plate will be sliced with: the
+Infill, Walls, Supports and Brim. A quick change is a change like any other: it and
+advanced settings edit one shared set of changes. Infill offers 10, 15, 20, 30, 40, 50, 90
+and 100 percent, and Walls 2, 3, 4, 5 and 6: the owner's lists, which add the common 20 and
+50 percent and five walls. Orca offers no list for either, any percentage or any number of
+walls being typed, and its own profiles for the printer use 15 percent and 2 or 4 walls.
+Supports offers Off, and On, which is tree supports placed automatically; Brim Auto, Off
+and Outer only. Each menu shows the value the plate will be sliced with: the
 user's change when there is one, and otherwise the profile's own value, which is not marked
 as a default. A menu set to the profile's own value is no change. When the profile's value,
-or a change made in advanced mode, is not one of a menu's values, the menu shows that value
-as one more entry at its top, in advanced mode's words ("35 %", "Mouse ear"), chosen; the
-profile's entry stays while it is the profile's value. That is the recommendation of an item
-the owner has still to confirm
+or a change made in advanced settings, is not one of a menu's values, the menu shows that
+value as one more entry at its top, in advanced settings' words ("35 %", "Mouse ear"),
+chosen; the profile's entry stays while it is the profile's value. That is the
+recommendation of an item the owner has still to confirm
 ([A quick change whose value is not on its menu](#a-quick-change-whose-value-is-not-on-its-menu)).
+A quick change's tooltip names its setting in advanced settings ("Sparse infill density in
+advanced settings").
 
 The Filament menu shows the chosen filament's colour as a small square beside its name,
 inside the menu's box; whether the open list shows each filament's colour depends on the
@@ -762,24 +836,32 @@ departure from one profile and means nothing against another. From the first cha
 they are cleared, one line under the Profile menu warns of it: "⚠ Changing the filament or
 the profile clears your 2 changes." Nothing is said after they are cleared.
 
-**The Advanced mode button** stands alone under the quick changes while nothing is
+**The Advanced settings button** stands alone under the quick changes while nothing is
 changed. Once a setting is changed, the **changes box** takes its place: a yellow box
 headed "2 settings changed from Structural", one line for each change, and the Advanced
-mode button. Each line is a link that opens advanced mode at that setting, with its
-section and setting group open, the setting scrolled into sight and flashed. The box has
-no "Reset all"; that lives in advanced mode.
+settings button. Each line is a link that opens advanced settings at that setting, with its
+section and setting group open, the setting scrolled into sight and flashed; its tooltip
+says so ("Open advanced settings at Brim type"). The box has no "Reset all"; that lives in
+advanced settings.
 
-### Advanced mode
+<a id="advanced-mode"></a>
 
-Advanced mode is the view that keeps every slicing setting reachable. It fills the panel.
-It offers every setting of Orca's that is a parameter with a value (a choice from a list,
-a number, a piece of text): 338 of the pinned Orca's 355 process settings, all but the
-programmatic ones and those Orca itself does not offer.
-Settings that run a program, name a file on the slice service's machine or hold custom
-G-code are not shown, and the slice service refuses them, since they would let a user run
-something on that machine.
+### Advanced settings
 
-Advanced mode shows Orca's own labels, groups and explanations for its settings, so that
+Advanced settings is the view that keeps every slicing setting a user may change
+reachable. It fills the panel. It offers every setting of Orca's that is a parameter with a
+value (a choice from a list or a number): 334 of the pinned Orca's 355 process settings,
+all but the programmatic ones, those Orca itself does not offer, and those PenguinSlicer
+does not offer. Settings that run a program, name a file on the slice service's machine or
+hold custom G-code are not shown, and the slice service refuses them, since they would let
+a user run something on that machine. Four settings that hold a piece of text are not
+offered either, and nothing is shown for them: the profile's notes, "Insert solid layers"
+and the two infill rotation templates. Each holds text in a form of Orca's own (a list of
+layers, a template of angles) that no check here can read, and no profile of the catalog
+gives them a value; the owner left them out on Wed 2026-12-02. The slice service refuses a
+plate that sets one of them, as it refuses the others not offered.
+
+Advanced settings shows Orca's own labels, groups and explanations for its settings, so that
 a user who knows Orca finds each setting where Orca has it and anything written about
 Orca's settings applies here. The table of settings (each one's label, group,
 explanation, kind, range and choices) is taken from Orca's source each time an Orca
@@ -795,9 +877,9 @@ programmatic is the slice service's list, and the wizard shows exactly what the 
 service accepts.
 
 **Its header** repeats "PenguinSlicer" with the printer-status icon, then says "Advanced
-mode", the profile and how many settings are changed ("Structural, 2 changed"), and
+settings", the profile and how many settings are changed ("Structural, 2 changed"), and
 **Reset all**, which asks in a confirmation before putting every setting back. **Back to
-Settings** at the bottom is the only way out; Escape does not close advanced mode, so a
+Settings** at the bottom is the only way out; Escape does not close advanced settings, so a
 stray key cannot throw the user out of a long list.
 
 **The settings are in Orca's sections,** in Orca's order: at the pinned Orca six of them
@@ -814,20 +896,40 @@ find a changed setting.
 | From 480 px | A rail of section names down the left, a changed count on each, with the chosen section's setting groups beside it |
 
 The setting groups are always one column, at most 480 px wide, so a value stays near its
-name. A setting group's heading has a chevron and no count of its settings, only a changed
-count when it has changes ("Precision · 1 changed"). One icon button, a double chevron,
-expands or collapses every setting group of a section.
+name. One icon button, a double chevron, expands or collapses every setting group of a
+section.
+
+**Three levels, told apart at a glance.** The section, the setting group and the setting
+look different in kind, not only in size, as the owner asked:
+
+- *A section's heading* is a tinted grey band across the full width of its card, in bold
+  black with its chevron, so that it reads as the card's title bar. While the user scrolls
+  through a long section, its heading stays pinned at the top of the list, so the user
+  always sees which section the rows belong to. From 480 px the rail already names the
+  chosen section, and the section's name at the top of its column stays pinned in the same
+  way.
+- *A setting group's heading* is small capitals in the muted grey, semi-bold, with its
+  changed count beside it when it has changes ("Precision · 1 changed") and no count of its
+  settings. It has no rule under it, and more space above it than below, so that it
+  belongs to the rows under it and the gap separates one group from the next. Its chevron
+  is the same size and colour as before: a lighter one is harder to read.
+- *A setting* is a row: its name, its control and its unit. The rows are not indented
+  further under their group, since horizontal room is short, above all at 320 px.
 
 **Everything starts open,** every section and every setting group, the first time advanced
-mode is shown, and advanced mode remembers what the user closes for as long as the page is
-loaded: across steps, across closing and reopening advanced mode, and as the panel is
-dragged across 480 px either way. A reload forgets it, and everything is open again.
+settings is shown, and advanced settings remembers what the user closes for as long as the
+page is loaded: across steps, across closing and reopening advanced settings, and as the
+panel is dragged across 480 px either way. A reload forgets it, and everything is open
+again.
 
 **Each setting's control** comes from its kind: a menu of Orca's choices (a setting that is
 on or off is a menu of "Off" and "On", not a box to tick), a number field with Orca's unit
 after it, or a text field. A setting that takes either a length or a percentage of one
 ("0.62" or "110%") is typed as text, since a number field cannot hold the sign. Orca's
-explanation of a setting is its name's tooltip.
+explanation of a setting is its name's tooltip. Every value box and menu keeps one right
+edge, at every width and whatever its unit, so the controls line up in one column: the unit
+after a control has one width, and a unit that may also be a percentage ("mm or %", "mm/s
+or %") takes two lines, the unit and then "or %".
 
 **A changed setting** has a tinted background, a bar on its left and a dot after its name.
 The line under it gives the profile's value and a link that puts it back: "Profile 0.012
@@ -843,12 +945,13 @@ it, is dropped when the page opens, since the slice service would refuse the pla
 fits but is written another way (a percentage without its sign) is written the way the page
 writes it.
 
-**By keyboard,** opening advanced mode puts focus on the first section's heading, or on
-the setting when a line of the changes box opened it; what advanced mode covers cannot be
-reached; and closing it returns focus to the line or button that opened it.
+**By keyboard,** opening advanced settings puts focus on the first section's heading, or on
+the setting when a line of the changes box opened it; what advanced settings covers cannot
+be reached; and closing it returns focus to the line or button that opened it.
 
 Changes are part of the user's work: they are kept in the browser's storage, in the order
-they were made, and come back after a refresh, as does advanced mode itself when it was open.
+they were made, and come back after a refresh, as does advanced settings itself when it was
+open.
 
 ## The Layout step
 
@@ -1585,7 +1688,7 @@ browser refused the last change to the plate, that change lives only there. Whil
 these is so, the page stays on its version, however many moments come; so it does when it
 cannot tell whether the work is stored. It reloads at the
 first moment after the work is stored again, for example once the unsaved part is removed
-or a new plate is begun. A moment is still a move between steps or 120 seconds after the
+or all parts are removed. A moment is still a move between steps or 120 seconds after the
 user next interacts with the page, so a page that is left untouched once its work is
 stored again waits for the user's next move before it reloads. A refresh by the user's own
 hand still loses that work, as the amber line warns.
@@ -1595,11 +1698,11 @@ were", because the page notes in the tab's own storage that the reload was its o
 reason for saying nothing is that the project is deployed many times a day, so a message
 at each reload would be noise about something the user can do nothing with, and the
 standing requirement is that a deploy interrupts no user. The page
-reopens on the step it was on, in advanced mode if advanced mode was open, with the parts,
+reopens on the step it was on, in advanced settings if advanced settings was open, with the parts,
 the layout, every change, a running slice's progress and a print's progress as they were.
 One step is the exception: a page on the Send step with no sliced plate of the plate as it
 stands has nothing to send, so it reopens on the Preview step, which slices it.
-What starts afresh is only what lived in the page's memory: advanced mode's sections and
+What starts afresh is only what lived in the page's memory: advanced settings' sections and
 setting groups are all open again, the 3D views return to their starting camera, the
 selection on the Layout step is cleared, the layer bar is back at the top layer, and open
 joined boxes and notifications are closed. That list is the cost of a deploy to someone
@@ -1655,7 +1758,7 @@ never holds a plate for ever.
 
 **When a plate is dropped.** A plate in the browser's storage that no tab holds and that
 has not been used for 12 hours is dropped; a plate that an open tab holds is not dropped
-under it. A plate is also dropped when the user presses New plate in its tab or changes
+under it. A plate is also dropped when the user presses Remove all parts in its tab or changes
 the current group, and every plate is cleared when a different user signs in at the
 browser ([Signing in](#signing-in)), the plates other open tabs are showing included,
 since they are the previous user's work. A stored plate the page cannot read, one that
@@ -1664,7 +1767,7 @@ it, and the wizard reports it. The 12 hours are longer than the two hours a slic
 file lasts, so a plate can outlive its slice, and then needs only slicing again
 ([A sliced plate that expires](#a-sliced-plate-that-expires)).
 
-What lives only in the page's memory starts afresh on a reload: which of advanced mode's
+What lives only in the page's memory starts afresh on a reload: which of advanced settings'
 sections are open, the cameras, the selection, open joined boxes and notifications.
 
 Three consequences follow, and each is deliberate.
@@ -2183,9 +2286,9 @@ not a goal of this version, and what that leaves out is said plainly below.
 
 **What the mockup has, and the wizard keeps.**
 
-- The step circles, advanced mode, the printer-status icon and the Send button's menu
+- The step circles, advanced settings, the printer-status icon and the Send button's menu
   can be reached and worked by keyboard, with focus visible. Where focus goes when
-  advanced mode opens and closes is under [Advanced mode](#advanced-mode).
+  advanced settings opens and closes is under [Advanced settings](#advanced-settings).
 - A tooltip appears at once when the keyboard focuses its element, and nothing a user
   needs is said by a tooltip alone, since touch shows none.
 - The printer-status icon gives a screen reader one sentence ("Shop H2S is free"). The
@@ -2376,7 +2479,7 @@ row, which belongs to an item that is still open.
 | A sign-in that could not be made, the page after Sign out, and the Connect button inside Onshape's panel | [Signing in](#signing-in), [To be confirmed inside Onshape, in phase 4](#to-be-confirmed-inside-onshape-in-phase-4) |
 | The header naming the default configuration, and a filament or profile gone when the configuration is read again | [The current group](#the-current-group) |
 | For a user in several groups outside Onshape: the group details, changing the current group, and a group the user no longer belongs to | [A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape) |
-| The switch that says how STL files are read, and the New plate button | [The Parts step](#the-parts-step) |
+| The switch that says how STL files are read, and the Remove all parts button | [The Parts step](#the-parts-step) |
 | The slicing card without a Cancel button | [Slicing](#slicing) |
 | A sliced plate that expires, with the page open or found expired on return | [A sliced plate that expires](#a-sliced-plate-that-expires), [Coming back to running work](#coming-back-to-running-work) |
 | A slice waiting behind others, a slice waiting while the slicer restarts, and no room to wait | [Slicing](#slicing) |
@@ -2451,8 +2554,9 @@ seconds without an answer; the page's own three limits, checked before anything 
 refusal of the slice service shown with its own sentences, naming the part, and every warning
 on its row in amber; a part the page cannot draw refused with the wizard's own sentences and
 reported to the server's log; the amber line of a part the browser could not save; the line
-counting the plate and the red message past 150 instances; the notification of a part that
-arrives after the user has moved on; and New plate with its confirmation. A part removed, or a
+counting the plate; the red messages at the top of the step past 150 instances and past 25
+different parts; the notification of a part that arrives after the user has moved on; and
+Remove all parts with its confirmation. A part removed, or a
 plate emptied, while its upload is still being retried has that upload stopped. A page opened
 again takes up its stored parts and uploads again any part whose upload was never answered.
 A part's instances join the plate on the Layout step. Pictures of the
@@ -2518,13 +2622,16 @@ built page through the real front server to the real slice service, with the sli
 stand-in for Orca. Pictures of the slicing card and of each failure beside the
 mockup's, at four widths, are kept with the build records.
 
-The Settings step and advanced mode are built: the Filament and
-Profile menus with the filament's colour, the four quick changes with a value off a menu's
-list as its top entry, the caution and the changes box, and advanced mode drawn from the
-table of settings with its accordion and its rail, what it remembers, its keyboard, a value
-refused where it is typed and Reset all with its confirmation; the changes are kept in the
-browser's storage, and advanced mode reopens after a refresh. Their pictures beside the
-mockup's are kept with the build records too. Pictures of the built
+The Settings step and advanced settings are built: the Filament and
+Profile menus with the filament's colour, in one column at most 480 px wide, the four quick
+changes with the owner's values and a value off a menu's list as its top entry, the caution
+and the changes box, and advanced settings drawn from the table of settings with its
+accordion and its rail, its three levels and its pinned section heading, its controls on one
+right edge, what it remembers, its keyboard, a value refused where it is typed and Reset all
+with its confirmation; the changes are kept in the browser's storage, and advanced settings
+reopens after a refresh. Their pictures beside the mockup's are kept with the build records
+too, and the changes the owner ordered on Wed 2026-12-02 are pictured at 320 and 680 px with
+that work's records. Pictures of the built
 panel beside the mockup's, at four widths, are kept with the build records. For the two trials, the eight real parts
 of the Popcorn Penguins' robot are kept beside the contracts, and two made parts beside
 the trials: a round hub at the largest size a part may have (150,000 triangles) and the
@@ -2634,7 +2741,7 @@ joined suite runs it over the real chain (the last item below). Built:
   contract names, with the lines of a print no longer followed and of an old program beside the
   printer. The page asks for the printer's status when it opens and every ten seconds after. The
   details open after the pointer rests on the icon for 150 ms and close 300 ms after it leaves; a
-  click pins them. In advanced mode the icon moves into its own name line, as the mockup's does.
+  click pins them. In advanced settings the icon moves into its own name line, as the mockup's does.
   Pictures of the icon and the details beside the mockup's, in its eight printer states and in the
   ten it never drew, at four widths, are kept with the build records; the header with its icon is
   now as tall as the mockup's at every width. Against a front server that has no printer yet (one
@@ -2747,7 +2854,7 @@ and has not been tried at a real printer; its links lead to it on GitHub.
 
 | Phase | What of the wizard is built |
 |---|---|
-| 2, one machine | The page opened directly in a browser, signed in by the front server's development identity through the page's own sign-in trip. The stored work tied to its user, every stored plate cleared for a different user. The panel, the header naming the configuration in use, and all five steps: parts from binary STL files, with the switch that says how they are read, and New plate; the Settings step and advanced mode; the Layout step with laying on a face, auto-orient, Arrange and the placement check; the Preview step with slicing, every slice failure and the layer preview; the Send step with Download as its one button. The workers. The browser's storage with a plate for each tab, sending each part once, coming back, progress streams, retrying, and reloading for a new version. The wizard's reports about itself. The mark on every request that changes something (checked by the front server from phase 3) |
+| 2, one machine | The page opened directly in a browser, signed in by the front server's development identity through the page's own sign-in trip. The stored work tied to its user, every stored plate cleared for a different user. The panel, the header naming the configuration in use, and all five steps: parts from binary STL files, with the switch that says how they are read, and Remove all parts; the Settings step and advanced settings; the Layout step with laying on a face, auto-orient, Arrange and the placement check; the Preview step with slicing, every slice failure and the layer preview; the Send step with Download as its one button. The workers. The browser's storage with a plate for each tab, sending each part once, coming back, progress streams, retrying, and reloading for a new version. The wizard's reports about itself. The mark on every request that changes something (checked by the front server from phase 3) |
 | 3, hosted | Signing in with Onshape by the page's own trip, Sign out, choosing a group for a user in several, and the message in place of the step for a page that comes back from a trip still not signed in. A trip that fails at Onshape ends on the front server's plain page, not the wizard's |
 | 4, inside Onshape | The page in Onshape's panel, with parts picked in Onshape and their units, its storage kept apart from a tab's, the Connect button with its small window and the sign-in that follows Onshape's, and the group that follows the document |
 | 5, the real printer | The printer-status icon and the printer details; pairing and unpairing; Send, the print card, the busy card, Cancel sending, Stop following; the last-print note; coming back to the Send step. Not built: the paired printer's name on the Layout step's line of figures |
@@ -2827,11 +2934,13 @@ options with what each costs, and a recommendation.
 
 #### A quick change whose value is not on its menu
 
-**What it is.** Each of the four quick changes offers a short list of values (Infill 15,
-25, 40, 60 and 100 percent; Walls 2, 3, 4 and 6; Supports Off and On; Brim Auto, Off and
-Outer only), while the setting under it can hold any value the table of settings allows.
-The profile's own value may be off the list (a profile with 18 percent infill, or five
-walls, or a mouse-ear brim), and so may a value the user set in advanced mode. What the
+**What it is.** Each of the four quick changes offers a short list of values (Infill 10,
+15, 20, 30, 40, 50, 90 and 100 percent; Walls 2, 3, 4, 5 and 6; Supports Off and On; Brim
+Auto, Off and Outer only), while the setting under it can hold any value the table of
+settings allows. The profile's own value may be off the list (a profile with 18 percent
+infill, or seven walls, or a mouse-ear brim), and so may a value the user set in advanced
+settings. The owner's review of Wed 2026-12-02, which set the Infill and Walls values,
+restated that such a value shows as one more entry at the menu's top. What the
 menu then shows is the owner's to decide. The Settings step, built in phase 2, does what is
 recommended below, the first option, until the owner answers.
 
@@ -2839,12 +2948,12 @@ recommended below, the first option, until the owner answers.
 profiles never meet the case. Counted when the Settings step was built: none of the 16
 process profiles of the pinned Orca's catalog has a value off any of the four lists, so the
 case comes only from a configuration profile's own changes (the hand-written example's
-"Stiff bracket" has 35 percent infill) and from advanced mode.
+"Stiff bracket" has 35 percent infill) and from advanced settings.
 
 | Option | What a user sees | What it costs |
 |---|---|---|
-| The value off the list is one more entry of the menu, at its top, written as advanced mode writes it ("18 %", "Mouse ear") and chosen; picking another value replaces it, and the entry stays while it is the profile's value | The true value, always; the menu never claims a value the plate will not be sliced with | A menu whose entries vary by profile; a little more to build and test |
-| The menu shows "Other: set in advanced mode", which opens advanced mode at that setting | That the value is set elsewhere, without what it is | A sentence of the wizard's and a link; the user must open advanced mode to learn the value |
+| The value off the list is one more entry of the menu, at its top, written as advanced settings write it ("18 %", "Mouse ear") and chosen; picking another value replaces it, and the entry stays while it is the profile's value | The true value, always; the menu never claims a value the plate will not be sliced with | A menu whose entries vary by profile; a little more to build and test |
+| The menu shows "Other: set in advanced settings", which opens advanced settings at that setting | That the value is set elsewhere, without what it is | A sentence of the wizard's and a link; the user must open advanced settings to learn the value |
 | The menu shows the nearest value on its list | A value that is not the one the plate will be sliced with | Nothing to build, and a quiet lie: the plate summary and the menu disagree |
 
 **Recommended:** the first.

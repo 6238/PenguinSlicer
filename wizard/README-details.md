@@ -15,7 +15,7 @@ who the user is and the configuration, as phase 2 has them ([The current group](
 in its phase 2 form ([Signing in and signing out](#signing-in-and-signing-out)); the
 worker's reading of a part and its picture ([The geometry, in a worker](#the-geometry-in-a-worker));
 [What the wizard reports about itself](#what-the-wizard-reports-about-itself);
-[The Parts step](#the-parts-step); [The Settings step](#the-settings-step) with advanced mode;
+[The Parts step](#the-parts-step); [The Settings step](#the-settings-step) with advanced settings;
 [The Layout step](#the-layout-step); [Progress streams](#progress-streams);
 [The Preview step](#the-preview-step) with [the layer preview](#the-layer-preview);
 [The Send step](#the-send-step) in its phase 2 form; [When a user comes back](#when-a-user-comes-back)
@@ -36,6 +36,9 @@ real relay with the daemon and the simulated printer, built against the simulate
 unproven at the H2S. Item 10, the paired printer's name on the Layout step's figures line, is not
 built. What waits for the real printer is in "What waits for the real printer" under
 [Phase 5, the real printer](#phase-5-the-real-printer).
+The owner's review of phase 2 (Wed 2026-12-02), items 1 to 9 and 27, is built in the Parts step,
+the Settings step and advanced settings as their sections say, each departure from the mockup
+listed under [Departures on the owner's order](#departures-on-the-owners-order).
 Everything else here is the design to build in later phases: every screen, state and message of the guide, in
 the builder's terms, with the names the guide leaves out (requests, fields, error codes,
 constants, stored records, tests), the figures, the tests each part needs, and an order in
@@ -135,7 +138,7 @@ file leans on:
   own, named in the code by its **plate id** (the plate configuration's `plate_id`). A
   **stored plate** is a plate's record in the browser's storage.
 - A **group** is the users who share one configuration and one printer; the **current
-  group** is the one the user works in now. Advanced mode's collapsible sets of settings
+  group** is the one the user works in now. Advanced settings' collapsible sets of settings
   are **setting groups**, so that "group" has one meaning.
 - The **user key** is the signed-in user's Onshape id, which the front server takes from
   the cookie. The page never names a user in a request.
@@ -290,9 +293,9 @@ implementer may read Orca's source to understand a method and never copies its c
 | File of the mockup | What it carries | Taken over |
 |---|---|---|
 | [index.html](../docs/mockups/print-wizard/index.html), from `#wizard` down | The markup of every screen of the panel: `#wiz-header` (with `#pstat`, `#config-info`, `#stepbar`, `#step-why`, `#pstat-pop`), `#wiz-body` (`#wiz-summary`, `#chg-pop`, `#last-print`, `#notices`), each step's body, `#wiz-nav` (`#btn-back`, `#btn-next`, `#final-action`), `#advanced` | Its structure and wording, as the template of each screen. The rest of the file (`#scenario`, `#frame`, `#standalone`) is the mockup's stand-in page and is not taken |
-| [css/panel.css](../docs/mockups/print-wizard/css/panel.css) | The panel's whole look: PenguinCAM's light theme, the header and the compact stepper, the printer-status icon and its details, the body and plate summary, notifications, each step, the panel's own tooltip, the Send step's cards, Back and Next, advanced mode, the wider panel | Taken over as the wizard's style sheet, the cheap way to match. Its rules are on the panel by container queries |
+| [css/panel.css](../docs/mockups/print-wizard/css/panel.css) | The panel's whole look: PenguinCAM's light theme, the header and the compact stepper, the printer-status icon and its details, the body and plate summary, notifications, each step, the panel's own tooltip, the Send step's cards, Back and Next, advanced settings, the wider panel | Taken over as the wizard's style sheet, the cheap way to match. Its rules are on the panel by container queries |
 | [css/frame.css](../docs/mockups/print-wizard/css/frame.css) | The page around the panel: the scenario strip and the stand-in Onshape tab | Not taken |
-| [js/wizard.js](../docs/mockups/print-wizard/js/wizard.js) | How each screen is put together and changes: the steps, advanced mode, the faked export, progress, the Send step, the printer-status icon | A reference for the look and order of each screen and state; the behaviour is this file's |
+| [js/wizard.js](../docs/mockups/print-wizard/js/wizard.js) | How each screen is put together and changes: the steps, advanced settings, the faked export, progress, the Send step, the printer-status icon | A reference for the look and order of each screen and state; the behaviour is this file's |
 | [js/layout3d.js](../docs/mockups/print-wizard/js/layout3d.js) | The Layout view: selecting, dragging, the rotation handle, the patches, the view buttons, the gestures | A reference for how the gestures feel; rewritten against real parts, in the worker's terms |
 | [js/plate.js](../docs/mockups/print-wizard/js/plate.js) | The placement rules and Arrange on the mock parts | A reference; its outlines were thinned to 40 points (fake 10) and are not to be kept |
 | [js/hullfaces.js](../docs/mockups/print-wizard/js/hullfaces.js) | Faces on the hull, written from the project's own note | A reference for the method of [Finding the faces](#finding-the-faces-a-part-can-lie-on) |
@@ -347,14 +350,21 @@ and place) and `tests_browser/test_panel.py` in Chromium, on Playwright's fake c
 
 | From | What changes | Mockup |
 |---|---|---|
-| 480 px | The step circles become named tabs. Settings step: Filament and Profile side by side, the quick changes two to a row. Advanced mode: the rail of section names in place of the accordion | [decision 3](../docs/mockups/print-wizard/DECISIONS.md#whole-panel), [decision 6](../docs/mockups/print-wizard/DECISIONS.md#whole-panel), [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
+| 480 px | The step circles become named tabs. Advanced settings: the rail of section names in place of the accordion | [decision 3](../docs/mockups/print-wizard/DECISIONS.md#whole-panel), [decision 6](../docs/mockups/print-wizard/DECISIONS.md#whole-panel), [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | 520 px | The Send step's print figures (percent, layer, time left) in one row. The Layout and Preview views 4:3 instead of square | [decision 6](../docs/mockups/print-wizard/DECISIONS.md#whole-panel), [decision 25](../docs/mockups/print-wizard/DECISIONS.md#layout-step) |
-| 680 px | The Parts step's list in two columns; the Send step in two columns | [decision 6](../docs/mockups/print-wizard/DECISIONS.md#whole-panel) |
+| 680 px | The Send step in two columns | [decision 6](../docs/mockups/print-wizard/DECISIONS.md#whole-panel) |
+
+The Parts step and the Settings step are one column at every width, at most 480 px wide and held
+at the left (`section.step[data-step=parts]` and `[data-step=settings]` with `max-width: 480px`,
+the mockup's two columns from 680 px and side-by-side menus from 480 px undone, in
+`css/wizard.css`), as advanced settings' `.adv-col` is: the owner's order of Wed 2026-12-02
+([departures on the owner's order](#departures-on-the-owners-order)). The 3D views and their
+cards keep the panel's full width.
 
 Tests: each width at its own figure and one pixel under it (320, 479, 480, 519, 520, 679,
 680), every step rendered and checked for no sideways scroll; a panel resized across 480 px
-keeps advanced mode's open and closed sections (built with advanced mode:
-[Advanced mode](#advanced-mode)). As built, every step's panel as a whole is checked at the seven
+keeps advanced settings' open and closed sections (built with advanced settings:
+[Advanced settings](#advanced-settings)). As built, every step's panel as a whole is checked at the seven
 widths, with no element reaching past the panel's right edge, and the step tabs below and
 from 480 px and across a widening; `make -C wizard look` writes pictures of the panel beside
 the mockup's at 320, 480, 520 and 680 px into `docs/orchestration/phase-2/look/wizard-2/`, with
@@ -408,8 +418,8 @@ As built: the configuration line is hidden until the store has the configuration
 the name is plain text in the line's own colour, filled when the page opens and wired to the
 reload glyph through `panel.onReloadConfiguration` ([The current group](#the-current-group)). The reasons a step gives for a
 held click are, until each step brings its own rules, the mockup's: the Parts step "add a
-part." with no part, arrived or arriving, and "a plate holds up to 150 instances." over the
-limit, the parts still arriving counted; the Layout step
+part." with no part, arrived or arriving, and "up to 150 instances can be printed together."
+(`INSTANCES_HELD`) over the limit, the parts still arriving counted; the Layout step
 "there are no instances." and its first problem; the Preview step "the plate is not sliced
 yet."; Next follows the same rules. Tests reach each reason, a plate of exactly 150
 instances going on and one of 151 held. The user's next move is the next pointer press or key in
@@ -432,8 +442,15 @@ Each kind of news always uses the same way. The page's code has one builder for 
 uses. The panel keeps the notifications of the step it is on (`panel.notify`,
 `panel.dropNotice`), and drops them all when the user leaves the step. A message's four
 colours are the mockup's classes `error`, `warn`, `info` and `ok`; "grey when it only
-informs" is the mockup's `info`, a grey box with the accent's edge. A confirmation is placed
-under its control, or above it where the panel ends below (New plate under a long list),
+informs" is the mockup's `info`, a grey box with the accent's edge. A red message holds the
+user on its step; on the Parts step every red message sits at the top of the step, under its
+title (`.step-holds`), and one for something that happened once (a part refused for the limit
+on different parts) is drawn with `message`'s `onClose`, a × at its top right in the
+notification's look, labelled "Close this message" (`CLOSE_MESSAGE`). The Layout step's line of
+problems at the top of its step (`#layout-alert`, not `.ok`) is given the red message's colours:
+white, the `#ffcecb` outline, a 4 px `--danger` left edge, its first problem semi-bold in red,
+its 26 px height kept (`css/wizard.css`). A confirmation is placed
+under its control, or above it where the panel ends below (Remove all parts under a long list),
 inside the panel by 6 px, with the button that keeps things first and
 focused, so Enter never drops work by accident; its look is that of the panel's other boxes
 (`.confirm-pop` in `css/wizard.css`).
@@ -441,11 +458,11 @@ focused, so Enter never drops work by accident; its look is that of the panel's 
 | Way | What it is | Used for | Mockup |
 |---|---|---|---|
 | Notification | A card at the top of a step, under the plate summary, closed with × | Something that happened and is on no row. It belongs to its step and goes when the user leaves the step or as soon as it stops being true | [decision 7](../docs/mockups/print-wizard/DECISIONS.md#whole-panel) |
-| Message | A block in a step's body: one sentence of what happened, one of what to do, its buttons. Red when it holds Next, amber for a caution, grey when it only informs, green when something was done | A problem on the plate, a slice that failed, a printer that cannot take a send, a sign-in that could not be made | [decision 32](../docs/mockups/print-wizard/DECISIONS.md#preview-step) |
+| Message | A block in a step's body: one sentence of what happened, one of what to do, its buttons. Red when it holds the user on the step, amber for a caution, grey when it only informs, green when something was done | Too many instances or different parts, a problem on the plate, a slice that failed, a printer that cannot take a send, a sign-in that could not be made | [decision 32](../docs/mockups/print-wizard/DECISIONS.md#preview-step) |
 | Card | A white bordered box that holds a state for as long as it lasts | The slicing card, the print card, the busy card | [decision 30](../docs/mockups/print-wizard/DECISIONS.md#preview-step), [decision 41](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
 | Joined box | A small box joined to the header element or icon it belongs to | The printer details, the change details, the colour key, and the group details | [decision 4](../docs/mockups/print-wizard/DECISIONS.md#whole-panel), [decision 44](../docs/mockups/print-wizard/DECISIONS.md#the-printer-status-icon) |
 | Line | One short sentence in a fixed place | A consequence the user cannot see; the panel line | [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) |
-| Confirmation | A small box joined to the pressed control: the question in one or two sentences, a button that goes ahead and one that keeps things; Escape or a click elsewhere keeps things | New plate and changing the current group when there is work to lose, Reset all, Stop following, Unpair | None: designed in the guide |
+| Confirmation | A small box joined to the pressed control: the question in one or two sentences, a button that goes ahead and one that keeps things; Escape or a click elsewhere keeps things | Remove all parts and changing the current group when there is work to lose, Reset all, Stop following, Unpair | None: designed in the guide |
 
 "Details", with a capital, is only the folded part of a message, opened by the word
 "Details" ([decision 58](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6)).
@@ -481,8 +498,11 @@ with each of the six ways drawn and a hostile sentence shown as text.
 - **Nothing is said about orientation**
   ([decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6)):
   only a move the wizard made that the user did not ask for.
-- **"A new plate"**, never "a second plate", wherever the remedy is another plate; no plate
-  is numbered.
+- **The Parts step's own words never call the user's work "a plate"**: Remove all parts and its
+  confirmation, and the two limits' sentences, which say what "can be printed together" (the
+  owner's order, phase 2 review, items 1 and 2). Where a remedy is another plate in another
+  sentence (the slice service's, the Layout step's), it is "a new plate", never "a second
+  plate"; no plate is numbered.
 
 ### Units
 
@@ -986,7 +1006,7 @@ profile's value are the Settings step's ([The Settings step](#the-settings-step)
 
 ### The profile's value of a setting
 
-The **profile's value** of a setting, shown in advanced mode's "Profile 0.012 mm · Reset" and
+The **profile's value** of a setting, shown in advanced settings' "Profile 0.012 mm · Reset" and
 in the change details, is the configuration profile's own override of that setting when it
 has one, and otherwise the table's `process_values` for the profile's `process`
 ([Process values](../contracts/settings-table.md#process-values)). A **change** is the user's
@@ -1009,12 +1029,14 @@ mockup, under "Parts" in `css/panel.css`.
 |---|---|---|
 | Outside Onshape (phase 2) | An upload area for STL files, dropped or chosen, binary STL only ("Drop STL files here, or click to choose"). Beside it the switch "Read STL files in: inches / millimetres", which says how the next files are read; it starts at the configuration's `upload_units`, and the user's choice is kept in the browser's storage (record `uploadUnits`). A row has no switch of its own: a part read in the wrong units is removed and added again | [decision 51](../docs/mockups/print-wizard/DECISIONS.md#units-version-6), departed from |
 | Inside Onshape (phase 4) | A prompt above the list, "Click a part in the Part Studio" or "Click a part in the assembly", that never changes. A click on a part adds it with quantity 1; a click on one already listed raises its quantity by one and flashes its row. In an Assembly a click on an instance, in Onshape's list or graphics area, adds its part. No button adds every part | [decision 14](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1), [decision 21](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
-| **New plate** | A button on this step, under the line that counts the plate, shown while the plate holds parts, that empties the plate: the parts, the layout and the slice go, with a new `plate_id`; the filament, the profile and the changes stay. It asks first, in a confirmation: "Start a new plate? The parts and layout of this one are cleared.", with Keep this plate and New plate. A plate that is printing goes on printing and is then shown as a print, in the printer-status icon and the printer details, and no longer as this tab's plate. No count of plates is kept or shown | None: designed in the guide |
+| **Remove all parts** | A button on this step, under the line that counts the plate, shown while the plate holds parts, that empties the plate: the parts, the layout and the slice go, with a new `plate_id`; the filament, the profile and the changes stay. It asks first, in a confirmation in the same words: "Remove all parts?", with Cancel (first and focused) and Remove all (`REMOVE_ALL_PARTS`, `REMOVE_ALL_QUESTION`, `REMOVE_ALL`, `CANCEL`). No "plate" in the button or the confirmation (phase 2 review, item 1). A plate that is printing goes on printing and is then shown as a print, in the printer-status icon and the printer details, and no longer as this tab's plate. No count of plates is kept or shown | None: designed in the guide |
 | A row | The part's picture, name, size in its own units, quantity and a remove button; no refresh button (a part changed in Onshape is removed and added again). The quantity cannot be typed or clicked past 150 | [decision 18](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
 | A part arriving | Its row with a thin progress bar and "Arriving from Onshape…" or "Uploading…", its picture faded and its quantity not yet changeable. The bar promises no duration: it moves to and fro | [decision 15](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
 | A part still arriving when the user moves on | Never holds Next, even when it is the plate's only part. It joins the plate on the Layout step, at once if the user is there and otherwise the next time that step is shown, and a notification on the current step (Settings, Preview or Send) says "Gusset Plate arrived after you left the Parts step. It joins the plate when you go back to the Layout step." | [decision 5](../docs/mockups/print-wizard/DECISIONS.md#whole-panel), [decision 23](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
 | A part whose upload gets no answer | Its row stays, since the part is already in the browser's storage; "Taking longer than usual; still trying…", in amber, after 4 seconds; after 300 seconds the row keeps the part and shares the panel line's Try again | [decision 17](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1), departed from |
 | Under the list | One line counting what the plate holds, and how many parts are still arriving: "No parts yet.", "2 parts, 5 instances on one plate.", "1 part, 1 instance on one plate; 1 more arriving." | |
+| What holds the user | At the top of the step, under its title, in `.step-holds`: the red messages of [The limits on a plate](#the-limits-on-a-plate) for too many instances and for a twenty-sixth part, in one style (`message` of kind `error`), the instance message first | None: the mockup put the instance message under the list; departed from on the owner's order ([departures on the owner's order](#departures-on-the-owners-order)) |
+| One column | The step (`section.step[data-step=parts]`) at most 480 px wide, held at the left, at every width; the list of parts one column (`css/wizard.css`) | [decision 6](../docs/mockups/print-wizard/DECISIONS.md#whole-panel), departed from on the owner's order |
 
 ### Adding a part
 
@@ -1050,7 +1072,7 @@ Onshape integration hands one over. For each part of a part set, in order:
    the Layout step ([Parts arrive lying their best way](#parts-arrive-lying-their-best-way)).
 
 The parts of a part set are taken in order, one after another, so that a file dropped twice
-in one drop is one row. A part removed, or a plate emptied by New plate, while its upload is
+in one drop is one row. A part removed, or a plate emptied by Remove all parts, while its upload is
 retried has its upload stopped (`api.request`'s `signal`), so no upload goes on for a part the
 plate no longer holds. A page opening again takes up its stored plate's parts: a part with its
 record has arrived and is read for drawing; one without is uploaded again, its bytes being
@@ -1121,8 +1143,11 @@ shown.
 | Limit | What the user sees | The wizard's code | The slice service's code |
 |---|---|---|---|
 | A part is at most 7.5 MB (`MAX_PART_BYTES`, 7,500,084 bytes, 150,000 triangles) | A notification, nothing sent: "bracket.stl is 9.1 MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added. Export it again from your CAD program at a coarser resolution.", the file named as the user chose it and its size in megabytes of a million bytes rounded up to 0.1 (`megabytes` in `wizard/src/units.js`), so that 7,500,085 bytes reads 7.6 MB and never the limit itself; "Your other parts are fine." before the remedy while the list holds parts. For a part picked in Onshape, the notification names the part and says it is too detailed to slice here | `wizard.part_over_size` | `slice.part_too_detailed` |
-| At most 25 different parts on a plate (`MAX_PARTS`, in `wizard/src/geometry/constants.js`) | The twenty-sixth is not added: "A plate takes up to 25 different parts, so Gusset Plate was not added. Remove a part, or print it on a new plate." Raising a listed part's quantity still works | `wizard.too_many_parts` | `slice.too_many_parts` |
-| At most 150 instances on a plate (`MAX_INSTANCES`) | One part's quantity cannot be typed or clicked past 150: the figure is held at 150 as it is typed, and a figure under 1 or not a number becomes 1. When the parts together pass it, the parts still arriving counted, a red message under the list, "This plate would hold 163 instances. Up to 150 instances per plate; print the rest on a new plate.", and Next off | `wizard.too_many_instances` | `slice.too_many_instances` |
+| At most 25 different parts on a plate (`MAX_PARTS`, in `wizard/src/geometry/constants.js`) | The twenty-sixth is not added: a red message at the top of the step, "Up to 25 different parts can be printed together, so Gusset Plate was not added. Remove a part to make room, or print it later.", with a × (`message`'s `onClose`, labelled "Close this message"). One message for each refused part, keyed by its hash and units, a second refusal of the same part replacing its first; all go when closed, when a part is removed (there is room again), at Remove all parts and when the user leaves the step (`parts.refusals`, `parts.dismissRefusal`). Raising a listed part's quantity still works | `wizard.too_many_parts` | `slice.too_many_parts` |
+| At most 150 instances on a plate (`MAX_INSTANCES`) | One part's quantity cannot be typed or clicked past 150: the figure is held at 150 as it is typed, and a figure under 1 or not a number becomes 1. When the parts together pass it, the parts still arriving counted, a red message at the top of the step, "163 instances are too many to print together. Up to 150 can be printed together. Lower some quantities and print the rest later.", with no ×, and Next off; a held tab click says "Parts first: up to 150 instances can be printed together." (`INSTANCES_HELD`) | `wizard.too_many_instances` | `slice.too_many_instances` |
+
+The two sentences say what can be printed together, not "a plate" or "a new plate" (phase 2
+review, item 2).
 
 Open: whether the Onshape integration exports an over-size part again more coarsely by
 itself is for phase 4's design ([The limits on a plate](README.md#the-limits-on-a-plate)).
@@ -1140,23 +1165,27 @@ a file the browser cannot read is refused alone with its notification and the ot
 the drop are added; a part still arriving that takes the plate past 150 instances shows the
 red message while it arrives; a record with the right hash and the other units is uploaded
 once more and, a second time, is a `page_failed` report and `wizard.bad_answer`; a part still
-being written to the browser's storage when New plate is confirmed is never uploaded; a stored
+being written to the browser's storage when Remove all parts is confirmed is never uploaded; a stored
 part whose record the page cannot use is uploaded again when the page opens; a warning stays on its row
 and Next stays on; a part the worker cannot read, accepted by the fake front server, is not
 added and sends one `part_not_drawable` report; a part arriving after the user left joins
-the Layout step and shows the notification; New plate with parts asks first and, confirmed,
-keeps the filament, profile and changes and makes a new `plate_id`; the upload's body is
-byte for byte the file.
+the Layout step and shows the notification; Remove all parts with parts asks first in the same
+words, Cancel changing nothing, and, confirmed, keeps the filament, profile and changes and
+makes a new `plate_id`; the refusal of a twenty-sixth part goes when closed, when a part is
+removed, at Remove all parts and when the user leaves the step; both red messages sit at the
+top of the step in one look; the list is one column at most 480 px wide at every width; the
+upload's body is byte for byte the file.
 
 **As built.** The step's behaviour is `createParts` in `wizard/src/parts.js` (`addFiles`,
 `addPartSet`, `setQuantity`, `remove`, `newPlate`, `units` and `setUnits`, `instanceProblem`,
-`resume`, `rows` and `subscribe`), which tells the store the plate's figures: `plate.parts` and
+`refusals` and `dismissRefusal`, `resume`, `rows` and `subscribe`), which tells the store the plate's figures: `plate.parts` and
 `plate.instances` count the parts that have arrived, `plate.arriving` and
 `plate.arrivingInstances` those still arriving, so that the plate summary counts what is on the
 plate and Next is held by "add a part." only when the list is empty. The step's drawing is
-`createPartsStep` in `wizard/src/panel/parts-step.js`, into the mockup's `#parts-upload` (with
-`#dropzone`, `#f-upload`, `#upload-units`), `#parts-messages`, `#parts-list` and `#parts-total`,
-and a `.new-plate` button after them; the switch is two radio buttons in the mockup's line
+`createPartsStep` in `wizard/src/panel/parts-step.js`, into a `.step-holds` box under the step's
+title (the red messages, drawn again only when what they say changes, so a × keeps its focus),
+the mockup's `#parts-upload` (with `#dropzone`, `#f-upload`, `#upload-units`), `#parts-messages`,
+`#parts-list` and `#parts-total`, and a `.remove-all` button after them; the switch is two radio buttons in the mockup's line
 under the upload area, and a row is updated in place, so that a quantity being typed keeps its
 focus. The page's entry point takes up the stored parts (`parts.resume`) once the opening has
 read who the user is, before it marks the page opened. The running wizard exports both
@@ -1174,11 +1203,11 @@ sizes; and `tests_browser/test_parts_step.py` in Chromium for the upload area by
 file, a drop and the keyboard, the mockup's `drag` look while a file is over it (on
 `dragenter` and `dragover`, gone on `dragleave` and `drop`), a file Chromium cannot read (its read made to fail as
 Chromium's does) beside one it can, an over-size file never read, the switch kept through a refresh, a row with its picture, the
-quantity held at 150 as it is typed, the red message and Next, each kind of notification, a
-warning on its row, the amber line of a part the browser could not save (its write refused on
-purpose), a row slow at 4 s and not at 3.9 s, a part the page cannot draw with its one report,
-New plate's confirmation, a hostile file name, and no sideways scroll at the seven widths with
-the two columns from 680 px. `make -C wizard look-parts-step` writes pictures of the mockup's
+quantity held at 150 as it is typed, the red messages at the top in one look and Next, each kind
+of notification, a warning on its row, the amber line of a part the browser could not save (its
+write refused on purpose), a row slow at 4 s and not at 3.9 s, a part the page cannot draw with
+its one report, Remove all parts' confirmation and its Cancel, a hostile file name, and no
+sideways scroll at the seven widths with the list one column at most 480 px wide. `make -C wizard look-parts-step` writes pictures of the mockup's
 Parts step beside the built one at 320, 480, 520 and 680 px in each state the mockup shows,
 and of the screens it never drew, into `docs/orchestration/phase-2/look/wizard-4/`.
 
@@ -1191,19 +1220,22 @@ Two menus, four quick changes and one button; the common case stays short. Its l
 | Screen or state | What the user sees | Mockup |
 |---|---|---|
 | Filament and Profile | The Filament menu offers the configuration's filaments, each with its colour beside its name. The Profile menu offers the chosen filament's own profiles under the group's names; a profile's purpose is its option's tooltip. Picking another filament picks its first profile. No printer row | [decision 9](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), [decision 10](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), departed from for the colour |
-| The quick changes | Four menus, Infill, Walls, Supports, Brim; one to a row below 480 px, two from 480 px. They and advanced mode edit one shared set of changes. Each is a setting of the table: Infill `sparse_infill_density`, Walls `wall_loops`, Supports `enable_support` (with `support_type` `tree(auto)` when on), Brim `brim_type` ([Settings in phase 2](../contracts/plate-configuration.md#settings-in-phase-2)) | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
+| One column | Filament, Profile and the four quick changes one below the other at every width; the step (`section.step[data-step=settings]`) at most 480 px wide, held at the left (`css/wizard.css`). Every menu draws its own chevron (below) | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), departed from on the owner's order ([departures on the owner's order](#departures-on-the-owners-order)) |
+| The quick changes | Four menus, Infill, Walls, Supports, Brim, one to a row at every width. They and advanced settings edit one shared set of changes. Each is a setting of the table: Infill `sparse_infill_density`, Walls `wall_loops`, Supports `enable_support` (with `support_type` `tree(auto)` when on), Brim `brim_type` ([Settings in phase 2](../contracts/plate-configuration.md#settings-in-phase-2)) | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | The caution | From the first change until the changes are cleared, under the Profile menu: "⚠ Changing the filament or the profile clears your 2 changes." Nothing after they are cleared | [decision 11](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | Changing the filament or the profile | Clears every change, since a change is a departure from one profile | [decision 11](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
-| No change | The Advanced mode button stands alone under the quick changes | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
-| Once a setting is changed | The **changes box** takes its place: a yellow box headed "2 settings changed from Structural", one line for each change, and the Advanced mode button. Each line is a link that opens advanced mode at that setting, its section and setting group open, the setting scrolled into sight and flashed. No Reset all in the box | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
+| No change | The Advanced settings button stands alone under the quick changes | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
+| Once a setting is changed | The **changes box** takes its place: a yellow box headed "2 settings changed from Structural", one line for each change, and the Advanced settings button. Each line is a link that opens advanced settings at that setting, its section and setting group open, the setting scrolled into sight and flashed. No Reset all in the box | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 
-The quick changes' menus offer the mockup's values (`QUICK` in the mockup's
-`js/settings.js`), each written into the changes as Orca writes it:
+The quick changes' menus offer these values (`QUICK` in `wizard/src/settings.js`): Infill's and
+Walls' are the owner's of Wed 2026-12-02 (phase 2 review, item 6), departing from the mockup's
+`QUICK` (Infill 15, 25, 40, 60, 100; Walls 2, 3, 4, 6); Supports' and Brim's are the mockup's.
+Each is written into the changes as Orca writes it:
 
 | Menu | Entries, in order | What each writes |
 |---|---|---|
-| Infill | "15 %", "25 %", "40 %", "60 %", "100 %" | `sparse_infill_density` `"15%"`, `"25%"`, `"40%"`, `"60%"`, `"100%"` |
-| Walls | "2", "3", "4", "6" | `wall_loops` `"2"`, `"3"`, `"4"`, `"6"` |
+| Infill | "10 %", "15 %", "20 %", "30 %", "40 %", "50 %", "90 %", "100 %" | `sparse_infill_density` `"10%"`, `"15%"`, `"20%"`, `"30%"`, `"40%"`, `"50%"`, `"90%"`, `"100%"` |
+| Walls | "2", "3", "4", "5", "6" | `wall_loops` `"2"`, `"3"`, `"4"`, `"5"`, `"6"` |
 | Supports | "Off", "On (tree, auto)" | Off: `enable_support` `"0"`, and nothing for `support_type`. On: `enable_support` `"1"` and `support_type` `"tree(auto)"`, whatever the profile's `support_type` |
 | Brim | "Auto", "Off", "Outer only" | `brim_type` `"auto_brim"`, `"no_brim"`, `"outer_only"` |
 
@@ -1214,10 +1246,10 @@ guide's menu is the list itself). Supports shows On when `enable_support` is `"1
 back to the profile's value is no change; Supports Off writes `enable_support` and leaves any
 change of `support_type` as it stands. Values are compared as numbers where the setting is a
 number (`"40.0%"` is the list's `"40%"`; a percentage is never a plain number). A value off a
-menu's list, the profile's or one set in advanced mode, is the open item
+menu's list, the profile's or one set in advanced settings, is the open item
 [A quick change whose value is not on its menu](README.md#a-quick-change-whose-value-is-not-on-its-menu),
 built as its recommendation until the owner answers: the value as one more entry at the top of
-the menu, written as advanced mode writes it (`formatValue`: "35 %", "Mouse ear"), and chosen;
+the menu, written as advanced settings write it (`formatValue`: "35 %", "Mouse ear"), and chosen;
 the profile's entry stays while it is the profile's value; when both the profile's value and
 the user's change are off the list, the profile's entry comes first. Counted at the pinned Orca
 2.4.2: none of the catalog's 16 process profiles has a value off any of the four lists.
@@ -1226,12 +1258,20 @@ the user's change are off the list, the profile's entry comes first. Counted at 
 changes were made, from the store's `plate.changes` (`{name, section, label, value, profile}`),
 which `wizard/src/settings.js` keeps: a setting with a quick change named in the quick change's
 words and its listed values in the menu's words ("Others › Brim: Off (profile Auto)"), any other
-in Orca's label and advanced mode's words ("Quality › Layer height: 0.2 mm (profile 0.24 mm)").
+in Orca's label and advanced settings' words ("Quality › Layer height: 0.2 mm (profile 0.24 mm)").
 The box's heading is "1 setting changed from Structural" or "2 settings changed from
 Structural"; the caution says "your change." for one and "your 2 changes." for more, as the
-mockup does. A quick change's menu has the tooltip "Sparse infill density in advanced mode"; a
-line of the box, "Open advanced mode at Sparse infill density"; a profile's option, "For
-strong brackets and plates" (the mockup's "For " before the purpose).
+mockup does. A quick change's menu has the tooltip "Sparse infill density in advanced settings"; a
+line of the box, "Open advanced settings at Sparse infill density"; a profile's option, "For
+strong brackets and plates" (the mockup's "For " before the purpose). The button that opens
+advanced settings, alone or in the changes box, reads "Advanced settings" (`ADVANCED_SETTINGS`).
+
+**Every menu's chevron** (phase 2 review, item 5). Every `select` of the panel has
+`appearance: none` and draws its own chevron as a background image, a 12 by 8 px stroke in the
+muted grey, `right 12px center`, with `padding-right` 34 px so that its text never reaches it; the
+smaller menus of advanced settings (`.adv-row .ctl select`) draw it 10 by 7 px at `right 8px
+center` with `padding-right` 24 px (`css/wizard.css`). The browser's own chevron, which the mockup
+keeps, sits closer to the edge.
 
 **The filament's colour.** A browser's own menu cannot be relied on to draw a colour in its open
 list (Chrome on a Mac draws its native menu, which ignores an option's style), so the chosen
@@ -1255,12 +1295,20 @@ holds before the Parts step's as the mockup does. The page's entry point takes u
 changes (`settings.resume`) once the opening has read who the user is, before the parts; the
 running wizard exports both (`wizard.settings`, `wizard.settingsStep`).
 
-### Advanced mode
+<a id="advanced-mode"></a>
 
-Advanced mode fills the panel (`#advanced` in the mockup, "advanced mode" in
+### Advanced settings
+
+Advanced settings fills the panel (`#advanced` in the mockup, "advanced mode" in the mockup's
 `css/panel.css`) and offers every entry of the table of settings, which is every setting of
-Orca's that is a parameter with a value (338 at the pinned Orca 2.4.2), and no other: the
-programmatic settings are not in the table, and the slice service refuses them. It shows
+Orca's that is a parameter with a value and that PenguinSlicer offers (334 at the pinned Orca
+2.4.2), and no other: the programmatic settings and those not offered are not in the table, and
+the slice service refuses them. Among those not offered are the four text settings `notes`,
+`extra_solid_infills`, `sparse_infill_rotate_template` and `solid_infill_rotate_template`
+(phase 2 review, item 27; [the table of settings](../contracts/settings-table.md)): the wizard
+shows nothing for them because the table does not hold them, and a stored change of one is
+dropped as any change the table no longer holds is. The kind `text` stays in the format for a
+later Orca, and the wizard still draws a text field for it. It shows
 Orca's own `label`, `section`, `group` and `explanation` for each, in the table's order, and
 draws each setting's control from its `kind`: a menu of `choices` (an on-and-off setting has
 "Off" and "On"), a number field of its `number_form` within `min` and `max` with Orca's
@@ -1269,15 +1317,17 @@ one value. Nothing is designed by hand for a single setting.
 
 | Part | What it is | Mockup |
 |---|---|---|
-| Its header | "PenguinSlicer" with the printer-status icon; "Advanced mode", the profile and the changed count ("Structural, 2 changed"); **Reset all**, which asks in a confirmation before putting every setting back | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
-| The way out | **Back to Settings** at the bottom is the only way out; Escape does not close advanced mode | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
+| Its header | "PenguinSlicer" with the printer-status icon; "Advanced settings", the profile and the changed count ("Structural, 2 changed"); **Reset all**, which asks in a confirmation before putting every setting back | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
+| The way out | **Back to Settings** at the bottom is the only way out; Escape does not close advanced settings | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | Sections | The table's sections, as Orca has them and in its order (at Orca 2.4.2 six: Quality, Strength, Speed, Support, Multimaterial, Others, with 39 setting groups), each with its collapsible setting groups (such as Precision). No search box, no common/all switch, no "changed only" filter | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), M26 |
 | Below 480 px | An accordion of bordered cards: a section's heading with a chevron and its changed count ("Strength · 1 changed"); its setting groups are rows inside. Each card opens and closes by itself | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | From 480 px | A rail of section names down the left, each with a changed count, the chosen section's setting groups beside it | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | Setting groups | Always one column, at most 480 px wide. A heading has a chevron and no count of its settings, only a changed count ("Precision · 1 changed"). One icon button, a double chevron, expands or collapses every setting group of a section | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
-| Open and closed | Everything starts open the first time; what the user closes is remembered in the page's memory, not the browser's storage, for as long as the page is loaded: across steps, closing and reopening advanced mode, and the panel crossing 480 px. A reload forgets it | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
+| Three levels | A section's heading (`.adv-sec-head`) is a band of `--panel-2` (`#eef1f4`) across its card, bold, its chevron in the ink colour; while its card is open it is `position: sticky; top: 0` in the list, so it stays in sight while its rows scroll. From 480 px the column's top (`.adv-col-top`, the chosen section's name and its double chevron) is pinned the same way on the panel's background. A setting group's heading (`.adv-sub`) is 13 px `font-variant-caps: all-small-caps`, letter-spaced 0.05em, semi-bold (600), in the muted grey, its changed count in amber beside it; no rule under it; 14 px above it and 2 px below. Its chevron keeps the mockup's size (16 px) and colour, and the rows keep the mockup's indent | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), departed from on the owner's order ([departures on the owner's order](#departures-on-the-owners-order)) |
+| One right edge | Every value box and menu of a row ends at the same right edge at every width: the unit after it (`.unit`) is 38 px wide whatever it says, and a unit "X or %" is drawn on two lines, "X" and then "or %" (`.unit .or`), so that "mm/s² or %" fits. Its text is Orca's whole unit | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), departed from on the owner's order ([departures on the owner's order](#departures-on-the-owners-order)) |
+| Open and closed | Everything starts open the first time; what the user closes is remembered in the page's memory, not the browser's storage, for as long as the page is loaded: across steps, closing and reopening advanced settings, and the panel crossing 480 px. A reload forgets it | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | A changed setting | A tinted background, a bar on its left and a dot after its name; under it "Profile 0.012 mm · Reset", the link putting the profile's value back. A value outside the setting's allowed range is refused where it is typed | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
-| By keyboard | Opening puts focus on the first section's heading, or on the setting when a line of the changes box opened it; what advanced mode covers cannot be reached; closing returns focus to the line or button that opened it | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
+| By keyboard | Opening puts focus on the first section's heading, or on the setting when a line of the changes box opened it; what advanced settings covers cannot be reached; closing returns focus to the line or button that opened it | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | Keeping the changes | Changes are part of the user's work: kept in the browser's storage, back after a refresh | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), departed from |
 
 A change is kept as Orca's `name` and its value written as Orca writes it, a string, so that
@@ -1322,7 +1372,7 @@ configuration have arrived; until then the stored changes are kept as they are. 
 is not written as `readInput` writes it (" 35 ", or "35" for a percentage, which the slice service
 refuses without its sign) is replaced by `readInput`'s value.
 
-**Advanced mode as built.** It fills the panel as `#advanced` in `index.html`, after `#wiz-nav`
+**Advanced settings as built.** It fills the panel as `#advanced` in `index.html`, after `#wiz-nav`
 as in the mockup, with "PenguinSlicer" in its name line and the printer-status icon at its
 right. It is open while the store's `advanced` is true, which `settings.js` writes
 into the stored plate's `advanced`; a page opening on the Settings step with `advanced` stored
@@ -1330,7 +1380,7 @@ reopens it, and on any other step does not. Its width class `wide` follows the p
 at `ADVANCED_WIDE_PX` (480) by a `ResizeObserver`, so a panel dragged across 480 px redraws it.
 While it is open `#wiz-header`, `#wiz-body` and `#wiz-nav` are `inert`. Which sections and
 setting groups are closed, and the rail's chosen section, live in `createSettingsStep`'s closure
-and nowhere else. A changed value never redraws advanced mode as a whole: each drawn row is
+and nowhere else. A changed value never redraws advanced settings as a whole: each drawn row is
 brought up to date in place (its value, its look as changed, the line under it) and the changed
 counts are written again, and the line under a changed row is kept in place, so that a press on
 Reset that blurs the field still lands.
@@ -1353,17 +1403,24 @@ where the table says; Reset all asks and puts every setting back. Built:
 a value off a list, Supports, the profile's value, every refusal of `readInput` on purpose, the
 change details' lines, the changes and `advanced` kept through a reload, a stored change dropped,
 one written again as Orca writes it and one kept while the table has not arrived, a long figure
-written with every digit, New plate keeping the changes) and
-`tests_browser/test_settings_step.py` in Chromium (every test above, the real table's 338 settings
-in six sections drawn, a Reset press, Reset all dropping a refusal whose value it changed and
+written with every digit, Remove all parts keeping the changes, every quick change's tooltip
+naming advanced settings and no sentence saying "advanced mode") and
+`tests_browser/test_settings_step.py` in Chromium (every test above, the real table less the four
+text settings, 334 settings in six sections, drawn with no row for the four, the step's menus one
+column at most 480 px wide held at the left at six widths, every menu's own chevron, every control
+of advanced settings on one right edge at 320 and 680 px with each unit inside its box, the three
+levels' looks and the section's heading pinned while its rows scroll at 320 px and the column's
+heading at 680 px, the button, header, box line and tooltips saying "Advanced settings", a Reset press, Reset all dropping a refusal whose value it changed and
 keeping one whose value stays, a text field taking four characters outside the basic plane at a
 `max_length` of 4 and refusing five plain ones, the rail's counts and Expand all, no sideways scroll at the
-seven widths with changes and in advanced mode, hostile words of the table and the configuration
+seven widths with changes and in advanced settings, hostile words of the table and the configuration
 shown as text and a colour of another form drawing no square). `make -C wizard
-look-settings-step` writes pictures of the mockup's Settings step and advanced mode beside the
+look-settings-step` writes pictures of the mockup's Settings step and advanced settings beside the
 built ones at 320, 480, 520 and 680 px, in each state the mockup shows, into
 `docs/orchestration/phase-2/look/wizard-5a/`, the built page given a configuration and table made
-from the mockup's own sample of settings and profiles.
+from the mockup's own sample of settings and profiles. `make -C wizard look-panel-feedback` writes
+pictures of the screens the owner's phase 2 review changed on the Parts step, the Settings step and
+in advanced settings, at 320 and 680 px, into `docs/orchestration/phase-2-feedback/look/panel-1/`.
 
 ## The Layout step
 
@@ -1952,7 +2009,7 @@ says, and sends it as `POST /api/slices`:
 
 | Field | From |
 |---|---|
-| `plate_id` | The stored plate's id: a random UUID made when the plate began (a new tab with an empty plate, New plate, a change of group) and kept for as long as the plate lives |
+| `plate_id` | The stored plate's id: a random UUID made when the plate began (a new tab with an empty plate, Remove all parts, a change of group) and kept for as long as the plate lives |
 | `submission_id` | A new random UUID each time the page decides to slice: entering the Preview step with a plate not yet sliced as it stands, Slice again, Turn on Supports and slice again, and submitting again by itself after a slice job ended `cancelled` with `cancel_reason` `shutdown` or after the slice service restarted. The same value when it repeats a submission whose answer did not arrive, while the slice service is stopping, and after uploading parts the slice service said were missing |
 | `parts` | Each part on the plate under a key of the page's own (*proposed*: `p1`, `p2`…), with its `name`, `sha256` and `units` |
 | `instances` | The Layout step: each instance's `ref`, `orientation` or `rotation` ([Laying an instance on a face](#laying-an-instance-on-a-face)), `angle` (whole degrees), `x` and `y` (the footprint's centre on the plate, millimetres) |
@@ -3104,8 +3161,8 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   nothing serves it (`tests/printer-status.test.js` holds both links and the page's two headings).
 - **Hover and click** follow the mockup's script: a touch pointer never opens the details by
   resting; a click on details the pointer opened pins them; the details are redrawn only when
-  `printerStatus` or advanced mode changes; opening them closes the change details
-  (`panel.closeChangeDetails`). In advanced mode the icon and its details move into `#adv-brand`,
+  `printerStatus` or advanced settings changes; opening them closes the change details
+  (`panel.closeChangeDetails`). In advanced settings the icon and its details move into `#adv-brand`,
   as the mockup's `placePrinterIcon` does. Escape closes the details unless it was meant for
   another box: pressed inside another dialog (`role` `dialog` or `alertdialog`), or stopped on its
   way by a box that takes it, as a confirmation does (the details listen in the bubbling phase).
@@ -3128,7 +3185,7 @@ every example's details and the lines under them, on the fake clock with times r
 `tests_browser/test_printer_icon.py` in Chromium (every state drawn, the details of each example,
 150 and 300 ms on the page's fake clock, a touch pointer's rest opening nothing, pinning and each
 way of closing, an Escape meant for another box leaving them open, the details joined to the
-icon and inside a 320 px panel, the asking every 10 s, advanced mode, a hostile name as text, and a
+icon and inside a 320 px panel, the asking every 10 s, advanced settings, a hostile name as text, and a
 front server of phase 2). `make -C wizard look-printer` writes the icon and the details beside the
 mockup's, in its eight printer states and the ten it never drew, at 320, 480, 520 and 680 px, with
 the header's height, into `docs/orchestration/printer/look/wizard-p1-fake-following-icon/`.
@@ -3420,16 +3477,16 @@ part whose bytes the browser refused to store (`saved: false`, kept only in the 
 next load's `storage.begin` drops it), while the browser's storage is refused altogether, or while
 the plate's last write was refused. It stays on its version and asks again at the next moment (the
 next move between steps, or 120 s after the next input), and reloads at the first one at which the
-work is stored: the unsaved part removed, or New plate pressed. The check is made after every write
+work is stored: the unsaved part removed, or Remove all parts confirmed. The check is made after every write
 asked for so far is done, so a write refused at the last moment counts. Nothing is said: the part's
 amber line already says a refresh will lose it.
 
 **What the user sees:** nothing. No message and no "Back where you were", because before reloading
 the page notes in the tab's own storage that the reload is its own (`penguinslicer.self_reload` in
 the tab's `sessionStorage`, through the tab seam: in the tab and not in the shared records, so that
-another tab opening at that moment never takes it as its own), and the next load clears it. The page reopens on the step it was on (but for the Send step with no slice of the plate as it stands, which opens the Preview step, as for any load), in advanced mode if advanced
+another tab opening at that moment never takes it as its own), and the next load clears it. The page reopens on the step it was on (but for the Send step with no slice of the plate as it stands, which opens the Preview step, as for any load), in advanced settings if advanced
 mode was open, with the parts, the layout, every change, a running slice's progress and a print's
-progress. What starts afresh is only what lived in memory: advanced mode's sections and setting
+progress. What starts afresh is only what lived in memory: advanced settings' sections and setting
 groups all open again, the 3D views at their starting camera, the Layout step's selection cleared,
 the layer bar at the top layer, open joined boxes and notifications closed. Keep that list short.
 
@@ -3438,7 +3495,7 @@ pending, and a reload once it is answered; with no input, a reload at exactly 12
 119.9 s; a step change reloads at once; an open progress stream does not hold the reload; an older
 version does nothing; no reload while a part is unsaved or the storage refused, and a reload at the
 first moment after; the mark waits for a write still being made; after the reload, the stored step
-and advanced mode reopen and no notification shows; a page loaded from the previous release's code runs against the new fake front server (from
+and advanced settings reopen and no notification shows; a page loaded from the previous release's code runs against the new fake front server (from
 the second release on: item 19 of [By phase](#by-phase)).
 
 **As built.** `createReloader` in `wizard/src/reloading.js`, joined in `main.js` to every answer's
@@ -3469,10 +3526,10 @@ Tests: `tests/reloading.test.js` (the moments of the tests above, a request retr
 120 s, a step change answered after the user moves again, a stream's `version` event, the reload made
 once, the order of the writes, a reload held while it would lose work, made at the next moment
 after, and one held while the check of the work fails, made at a later moment whose check passes), `tests/storage.test.js` (the mark told to that tab's next load alone, once; the mark waiting
-for a write held open; `reloadKeepsWork` with a part refused and removed, a part refused and New plate
-pressed, the plate's write refused and stored again, and the storage refused; no mark while the work would be lost, read after the
+for a write held open; `reloadKeepsWork` with a part refused and removed, a part refused and Remove all parts
+confirmed, the plate's write refused and stored again, and the storage refused; no mark while the work would be lost, read after the
 writes), `tests/coming-back.test.js` (the quiet reopening on the stored step, the Send step with no
-slice included), `tests/settings.test.js` (advanced mode reopening on any load of a plate stored on
+slice included), `tests/settings.test.js` (advanced settings reopening on any load of a plate stored on
 the Settings step with it open, the page's own reload included), and `tests_browser/test_coming_back.py` in Chromium: a newer version reloads the page at
 a move between steps, on the step it moved to, with nothing said; and a page whose files the front
 server no longer serves still draws the layer preview.
@@ -3534,7 +3591,7 @@ a name nor null; its `step` not one of the five steps; its `last_used_ms` missin
 number; its `plate_id` not its key's) is never taken up and is dropped, unless a tab holds it, with
 one `page_failed` report for the opening; a plate of a format the page does not know, which a later
 release's page wrote, is left alone. A plate
-is also dropped when the user presses New plate in its tab or changes the current group (its records
+is also dropped when the user confirms Remove all parts in its tab or changes the current group (its records
 deleted while the tab still holds its lock, which is let go only then, so no tab opening meanwhile
 takes up a plate half deleted), and every
 stored plate, with `uploadUnits` and `currentGroup`, is cleared when `/api/me` names a different user
@@ -3567,7 +3624,7 @@ clock); a closed tab's lock is released and its plate can be taken up; a plate n
 at 12 hours and one an open tab holds is not; a different user's sign-in clears every plate; a full
 plate of 25 parts of 7.5 MB stored, the page reloaded, everything back; a refused write, caused on
 purpose by a fake storage, gives the amber line and one report; a cleared storage opens empty with one
-report; a stored plate the page cannot read is dropped with one report and never taken up; New plate
+report; a stored plate the page cannot read is dropped with one report and never taken up; Remove all parts
 deletes the old plate's records while still holding its lock. In Chromium, a duplicated tab (a second
 page whose `sessionStorage` names the open first page's plate) opens at once with a plate of its own,
 the first plate untouched, which proves the lock is asked for without waiting.
@@ -3580,7 +3637,7 @@ each of the tests above; the amber line on the part's row is reached in Chromium
 a duplicated tab, a refused write of the plate, a storage that will not open (and one that opens on
 the next load, not reported as cleared), a page without locks, each way a plate can be unreadable on
 its own and all of them at once, a different user's sign-in clearing a plate an open tab holds,
-a plate of a later format, New plate (`newPlate`, which drops the plate, bytes and all, and keeps
+a plate of a later format, Remove all parts (`newPlate`, which drops the plate, bytes and all, and keeps
 the settings when asked) and a part removed with its bytes. `tests_browser/test_storage.py` runs the
 same in Chromium with the real IndexedDB, `sessionStorage` and Web Locks: several tabs of one
 browser, a refresh, a closed tab's plate taken up, `owner` stored from the start, a storage cleared
@@ -3633,9 +3690,9 @@ the wizard is designed or tested for it. Any other browser is neither tested nor
 
 The wizard's accessibility is the mockup's, and no more is a goal of this version.
 
-- The step circles, advanced mode, the printer-status icon and the Send button's menu can be reached
-  and worked by keyboard, with focus visible; focus in advanced mode as
-  [Advanced mode](#advanced-mode) says.
+- The step circles, advanced settings, the printer-status icon and the Send button's menu can be reached
+  and worked by keyboard, with focus visible; focus in advanced settings as
+  [Advanced settings](#advanced-settings) says.
 - A tooltip appears at once on keyboard focus of an icon or a step circle; nothing a user needs is
   said by a tooltip alone.
 - The printer-status icon gives a screen reader one sentence ("Shop H2S is free"); the layer bar moves
@@ -3651,10 +3708,10 @@ are ordinary buttons, parts arrive laid their best way and Arrange places them, 
 taken from Parts to Send by keyboard); anything a screen reader is told of the plate or of the layer
 preview beyond the layer bar; conformance to a published standard.
 
-Tests: the step circles, advanced mode, the icon and the Send menu reached and worked by keyboard
+Tests: the step circles, advanced settings, the icon and the Send menu reached and worked by keyboard
 with visible focus; the icon's sentence and the layer bar's layer in the accessibility tree; a plate
 taken from Parts to Send by keyboard alone. As built: a tab worked by Enter in
-`tests_browser/test_panel.py`, advanced mode's focus in `test_settings_step.py`, the layer bar's
+`tests_browser/test_panel.py`, advanced settings' focus in `test_settings_step.py`, the layer bar's
 keys and `aria-valuetext` in `test_layer_preview.py`, and the walk in `test_keyboard.py`: a file
 added through the chooser the upload area opens on Enter, then only Tab, Shift+Tab, Enter and
 Space (and typing the quantity) through the Parts, Settings, Layout and Preview steps to Download
@@ -3986,7 +4043,7 @@ rewritten nor refused, and the content security policy is what stops it loading.
 | `look-pairing-send` | After `build`: the Send step with a printer and pairing and unpairing beside the mockup's, at 320, 480, 520 and 680 px, into `docs/orchestration/printer/look/wizard-p2-pairing-send/` with an `index.html` of the pairs (`wizard/tests_browser/look_pairing_send.py`) |
 | `look-print-card` | After `build`: the Send step after Send beside the mockup's (the print card sending, starting, heating, printing, waiting for a person, failed, and the last-print note after a finished print, the mockup's own print run on its fake clock with its armed errors), and the screens it never drew (the file halfway uploaded, a print gone quiet with Stop following and its confirmation, a cancel too late, Stop following in the printer details, a returning page's print), the built page's delivery job fed report by report through the Python fake, at 320, 480, 520 and 680 px, into `docs/orchestration/printer/look/wizard-p3-after-send-quiet-last-print-whole/` with an `index.html` of the pairs (`wizard/tests_browser/look_print_card.py`) |
 | `look-final-fixes` | After `build`: the screens the final review's fixes changed beside the mockup's nearest (the wait after the upload, the card just after a restart of the front server, the Send step while the user's other plate prints, after Unpair, and a new pairing with a long printer name, with its details), at 320 and 680 px, into `docs/orchestration/printer/look/final-fixes/` with an `index.html` of the pairs (`wizard/tests_browser/look_final_fixes.py`) |
-| `look-settings-step` | After `build`: the mockup's Settings step and advanced mode beside the built ones, the whole panel, at 320, 480, 520 and 680 px, in each state the mockup shows, the built page given a configuration and table of settings made from the mockup's own sample, into `docs/orchestration/phase-2/look/wizard-5a/` with an `index.html` of the pairs (`wizard/tests_browser/look_settings_step.py`) |
+| `look-settings-step` | After `build`: the mockup's Settings step and advanced settings beside the built ones, the whole panel, at 320, 480, 520 and 680 px, in each state the mockup shows, the built page given a configuration and table of settings made from the mockup's own sample, into `docs/orchestration/phase-2/look/wizard-5a/` with an `index.html` of the pairs (`wizard/tests_browser/look_settings_step.py`) |
 | `offered-faces` | Writes the pose of every face offered on the real parts into `contracts/examples/placement/offered-faces/real-parts.json` ([The faces offered, against the real Orca](#the-faces-offered-against-the-real-orca)) |
 | `trials` | Both opening trials' measurements, as [How the trials and measurements are run](#how-the-trials-and-measurements-are-run) says: runs `trials-preview` and `trials-geometry`, the second even when the first fails, and fails when either does |
 | `trials-preview` | The first trial: `wizard/trials/preview/run.py` (needs the three sliced files in `wizard/trials/sliced/`, made by `wizard/trials/make_sliced_files.py`) |
@@ -4170,8 +4227,8 @@ The page opened directly in a browser, with the development identity and no sign
 3. **Retrying and the panel line.** Built ([Retrying](#retrying)), with a part's row saying it
    is slow.
 4. **The panel as a whole.** Built ([The panel as a whole](#the-panel-as-a-whole)); advanced
-   mode's sections across 480 px were built with advanced mode in item 9
-   ([Advanced mode](#advanced-mode)).
+   mode's sections across 480 px were built with advanced settings in item 9
+   ([Advanced settings](#advanced-settings)).
 5. **Who the user is and the configuration.** Built ([The current group](#the-current-group),
    [The configuration and the table of settings](#the-configuration-and-the-table-of-settings)).
 6. **The browser's storage.** Built ([What the browser keeps](#what-the-browser-keeps)), with a
@@ -4180,13 +4237,13 @@ The page opened directly in a browser, with the development identity and no sign
    ([The geometry, in a worker](#the-geometry-in-a-worker)), with the notification of a part the
    page cannot draw.
 8. **The Parts step:** the upload area and its switch, part sets, one part one row, the page's own
-   limits, `POST /api/parts` and each refusal and warning, a part the page cannot draw, New plate.
+   limits, `POST /api/parts` and each refusal and warning, a part the page cannot draw, Remove all parts.
    Built ([The Parts step](#the-parts-step); [Parts](../contracts/wizard-front-server.md#parts),
    [the part set](../contracts/part-set.md)), a part's instances laid down and joining the
    plate with the Layout step, item 10.
-9. **The Settings step and advanced mode,** drawn from the table of settings, with the quick
+9. **The Settings step and advanced settings,** drawn from the table of settings, with the quick
    changes' values of [The Settings step](#the-settings-step). Built
-   ([The Settings step](#the-settings-step), [Advanced mode](#advanced-mode);
+   ([The Settings step](#the-settings-step), [Advanced settings](#advanced-settings);
    [The Settings step](README.md#the-settings-step); [the table of settings](../contracts/settings-table.md)),
    a value off a quick change's list as the open item's recommendation.
 10. **The Layout step:** the view and its gestures, the rotation handle, laying on a face, auto-orient,
@@ -4351,21 +4408,21 @@ M23, M25, M26 and the 11 px pointer line as the mockup has them. M18 is a depart
 | The mockup's decision | What the mockup says | What the guide says |
 |---|---|---|
 | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "configuration" | The configuration holds the printer | The paired-printer record links the group to its printer and holds the name the printer reports; the configuration names the printer's Orca profile, from which the plate's size and height come ([The configuration](#the-configuration-and-the-table-of-settings)) |
-| [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "group" | A collapsible set of settings in advanced mode | "Setting group"; "group" is the users who share a configuration and a printer ([Terms used below](#terms-used-below)) |
+| [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "group" | A collapsible set of settings in advanced mode (the mockup's name for advanced settings) | "Setting group"; "group" is the users who share a configuration and a printer ([Terms used below](#terms-used-below)) |
 | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "administrator"; [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step) | An administrator pairs the printer, once, from the computer beside it | Any signed-in user of the group types the pairing code, from any computer ([Pairing a printer](#pairing-a-printer)) |
 | [decision 58](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) | Where a permission matters, the word is "administrator" | No sentence sends the user to an administrator; no user of a group has rights another lacks ([The words it uses](#the-words-it-uses)) |
 | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 44](../docs/mockups/print-wizard/DECISIONS.md#the-printer-status-icon) | With no printer paired, a message and the "How to pair a printer" link | The pairing form in the printer details only, with that link; the Send step's message links to the printer details by "Pair a printer" and has no form ([Pairing a printer](#pairing-a-printer), [When Send is not offered](#when-send-is-not-offered)) |
 | [decision 2](../docs/mockups/print-wizard/DECISIONS.md#whole-panel); fake 25 | The header names the configuration; its name links nowhere and the reload glyph reloads nothing | The header names the configuration in use, the group's or "PenguinSlicer default"; plain text for a user in one group, a button opening the group details for a user in several outside Onshape; the reload glyph reads it again ([The current group](#the-current-group)) |
 | [decision 10](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) | Filaments named, with no colour | A colour for each filament from the configuration, beside its name in the Filament menu, never in the layer preview ([The Settings step](#the-settings-step)) |
 | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2); `QUICK` in the mockup's `js/settings.js` | Each quick change's menu starts with "Default (40 %)", the profile's value, then the other listed values | The menu is the list of values, the profile's among them and chosen when there is no change, with no "Default" entry; a value off the list is one more entry at its top ([The Settings step](#the-settings-step)) |
-| [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), an on-and-off setting | A box to tick | A menu of "Off" and "On", as the table of settings gives its choices ([Advanced mode](#advanced-mode)) |
-| [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), Reset all | The button arms itself ("Reset all 2?") and a second press resets | A confirmation joined to the button, Keep my changes first ([Advanced mode](#advanced-mode)) |
-| [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) | Advanced mode's changes last for this page load | The changes are in the browser's storage and outlast a refresh; only the open and closed sections live in memory ([Advanced mode](#advanced-mode)) |
-| Fake 13 | Advanced mode shows a sample of 99 settings | Every parameter setting of Orca's, from the table of settings, with Orca's own labels, groups and explanations ([Advanced mode](#advanced-mode)) |
+| [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), an on-and-off setting | A box to tick | A menu of "Off" and "On", as the table of settings gives its choices ([Advanced settings](#advanced-settings)) |
+| [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), Reset all | The button arms itself ("Reset all 2?") and a second press resets | A confirmation joined to the button, Keep my changes first ([Advanced settings](#advanced-settings)) |
+| [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) | Advanced mode's changes last for this page load | The changes are in the browser's storage and outlast a refresh; only the open and closed sections live in memory ([Advanced settings](#advanced-settings)) |
+| Fake 13 | Advanced mode shows a sample of 99 settings | Every parameter setting of Orca's, from the table of settings, with Orca's own labels, groups and explanations ([Advanced settings](#advanced-settings)) |
 | [decision 17](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) | After 20 seconds of failed retries, a notification that the part was not added, to be clicked or uploaded again | Quiet retries; from 20 seconds the panel line with its countdown and Retry now; up to 300 seconds, then "The server could not be reached." with Try again; nothing dropped, the part keeps its row ([Retrying](#retrying)) |
 | [decision 22](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) | Quantities clamp at 150 | One part's quantity clamps at 150; parts that together pass 150 get a red message and Next is off; at most 25 different parts ([The limits on a plate](#the-limits-on-a-plate)) |
 | [decision 51](../docs/mockups/print-wizard/DECISIONS.md#units-version-6) | Uploads read in inches unless the configuration says millimetres, with a line of text and no control; a 3MF states its own units | Binary STL only; a switch beside the upload area, "Read STL files in: inches / millimetres", starting at the configuration's value and kept in the browser's storage ([The Parts step](#the-parts-step)) |
-| [decision 37](../docs/mockups/print-wizard/DECISIONS.md#send-step); fake 11 | A plate is numbered ("Plate 1, 16 instances, on Shop H2S"; "Downloaded the sliced file of Plate 1") | No plate is numbered and no count of plates is kept; the plate is named by what it holds ("16 instances, on Shop H2S"); a New plate button starts afresh ([The Parts step](#the-parts-step), [After Send](#after-send)) |
+| [decision 37](../docs/mockups/print-wizard/DECISIONS.md#send-step); fake 11 | A plate is numbered ("Plate 1, 16 instances, on Shop H2S"; "Downloaded the sliced file of Plate 1") | No plate is numbered and no count of plates is kept; the plate is named by what it holds ("16 instances, on Shop H2S"); a Remove all parts button starts afresh ([The Parts step](#the-parts-step), [After Send](#after-send)) |
 | [decision 30](../docs/mockups/print-wizard/DECISIONS.md#preview-step), [decision 31](../docs/mockups/print-wizard/DECISIONS.md#preview-step) | The slicing card has Cancel slice, disabled while the server cannot be reached; a cancelled slice has its message | No Cancel slice and no "cancelled by the user"; a slice ends without a result only when the same plate's later slice replaces it or the slice service is asked to stop ([The slicing card](#the-slicing-card)) |
 | [decision 32](../docs/mockups/print-wizard/DECISIONS.md#preview-step) | A timeout suggests a profile with thicker layers | Every failure's sentences are the slice service's, shown as they are (for a timeout: fewer instances or a new plate); Orca's sentence under Details on the two empty-layers failures, as the mockup has it, comes from the error report's `orca_sentence` ([When a slice fails](#when-a-slice-fails)) |
 | [decision 33](../docs/mockups/print-wizard/DECISIONS.md#preview-step), how the view draws | The layer preview drawn by the mockup's method | What must be achieved, the appearance, four requirements and stated targets; the method is found while building ([The layer preview](#the-layer-preview)) |
@@ -4397,6 +4454,29 @@ contract as it stands; each is in its build record's "Targets missed"):
 - **The plate is not numbered** on the card ("2 instances, on Shop H2S"), as the guide departs from
   decision 37 above.
 
+### Departures on the owner's order
+
+The owner's review of phase 2 on Wed 2026-12-02 ([the owner's feedback](../docs/phase-2-review-feedback.md))
+ordered these departures from the mockup's look, built by batch panel-1
+([its record](../docs/orchestration/phase-2-feedback/records/panel-1.md), pictures in
+[look/panel-1](../docs/orchestration/phase-2-feedback/look/panel-1/README.md)). The guide lists
+them under [The look's departures on the owner's order](README.md#the-looks-departures-on-the-owners-order).
+`css/panel.css` stays the mockup's byte for byte; every one is in `css/wizard.css` or the page's
+code.
+
+| Item | What the mockup has | What the wizard does |
+|---|---|---|
+| 1 | No button that empties the plate | **Remove all parts**, its confirmation "Remove all parts?" with Cancel and Remove all, no "plate" in either ([The Parts step](#the-parts-step)) |
+| 2 | The message past 150 instances under the list; the twenty-sixth part a notification | Both red messages (`message`, kind `error`) at the top of the step in `.step-holds`, the refusal with a ×, neither saying "plate"; the Layout step's `#layout-alert` in the red message's colours ([How the panel tells the user something](#how-the-panel-tells-the-user-something), [The limits on a plate](#the-limits-on-a-plate)) |
+| 3 | The list of parts in two columns from 680 px | One column at every width; the Parts step at most 480 px wide, held at the left ([Width, look and the three widths](#width-look-and-the-three-widths)) |
+| 4 | Filament and Profile side by side and the quick changes two to a row from 480 px, each stretching with the panel | One column at every width; the Settings step at most 480 px wide, held at the left; advanced settings' `.adv-col` stays 480 px ([The Settings step](#the-settings-step)) |
+| 5 | The browser's own chevron in each menu | Every menu's own chevron, 12 px in from its right edge (8 px in advanced settings) ([The Settings step](#the-settings-step)) |
+| 6 | Infill 15, 25, 40, 60, 100 %; Walls 2, 3, 4, 6 | Infill 10, 15, 20, 30, 40, 50, 90, 100 %; Walls 2, 3, 4, 5, 6 ([The Settings step](#the-settings-step)) |
+| 7 | A unit's width varies, so a box after a longer unit ("mm or %") sits further left | Every value box and menu on one right edge: the unit 38 px wide, "X or %" on two lines ([Advanced settings](#advanced-settings)) |
+| 8 | A section's heading and a setting group's heading both bold black with the same chevron, a rule under a group's heading | The section's heading a tinted band, pinned while its rows scroll (below 480 px; from 480 px the column's heading is pinned); a group's heading small capitals, grey, semi-bold, no rule, more space above than below; chevrons and rows as the mockup has them ([Advanced settings](#advanced-settings)) |
+| 9 | "Advanced mode" | "Advanced settings" in every sentence a user reads (`ADVANCED_SETTINGS`, `IN_ADVANCED_SETTINGS`, `OPEN_AT`, the header in `index.html`); stored fields, ids and the report's step value `advanced` unchanged, so no stored plate is lost |
+| 27 | A sample of settings | The table's 334 settings; nothing for the four text settings not offered ([Advanced settings](#advanced-settings)) |
+
 ## Screens designed in the guide
 
 These screens and states have never been drawn; they exist only in the guide's words, in the
@@ -4409,7 +4489,7 @@ specified here where the last column says, and each gets the tests of its sectio
 | A sign-in that could not be made, the page after Sign out, and Connect inside Onshape's panel | [Signing in](README.md#signing-in) | [Signing in and signing out](#signing-in-and-signing-out) |
 | The header naming the default configuration, and a filament or profile gone when the configuration is read again | [The current group](README.md#the-current-group) | [The current group](#the-current-group) |
 | The group details, changing the current group, and a group the user no longer belongs to | [A user in several groups](README.md#a-user-in-several-groups-outside-onshape) | [A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape) |
-| The switch that says how STL files are read, and New plate | [The Parts step](README.md#the-parts-step) | [The Parts step](#the-parts-step) |
+| The switch that says how STL files are read, and Remove all parts | [The Parts step](README.md#the-parts-step) | [The Parts step](#the-parts-step) |
 | The slicing card without a Cancel button | [Slicing](README.md#slicing) | [The slicing card](#the-slicing-card) |
 | A sliced plate that expires, with the page open or found expired on return | [A sliced plate that expires](README.md#a-sliced-plate-that-expires) | [A sliced plate that expires](#a-sliced-plate-that-expires), [When a user comes back](#when-a-user-comes-back) |
 | A slice waiting behind others, waiting while the slicer restarts, and no room to wait | [Slicing](README.md#slicing) | [The slicing card](#the-slicing-card), [While the slice service is stopping](#while-the-slice-service-is-stopping), [No room to wait](#no-room-to-wait) |
