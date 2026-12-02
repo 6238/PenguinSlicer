@@ -120,7 +120,8 @@ can download a sliced file; when both are present they must be equal. Each reque
 whether it acts for a group.
 
 The front server accepts the current group only when the cookie lists it among the user's
-groups. A request that acts for a group and names none, or names one the cookie does not list,
+groups. The cookie lists as many of them as keep it under 3,800 bytes, in Onshape's order
+([`GET /api/me`](#who-the-user-is)). A request that acts for a group and names none, or names one the cookie does not list,
 is answered `403` with `front.group_not_allowed`, and the refusal is logged. On that answer the
 page takes the first group of `/api/me` and says so
 ([A user in several groups](../wizard/README.md#a-user-in-several-groups-outside-onshape)).
@@ -500,7 +501,7 @@ groups the others. The front server answers from the cookie, without calling Ons
 |---|---|
 | `user.id` | The user's Onshape id, which is also the user key. The page keeps it beside its stored work, and clears the stored work when a different id signs in at the browser |
 | `user.name` | The user's name as Onshape gives it |
-| `groups` | At least one. Each group's `id` (the value of `X-PenguinSlicer-Group`) and `name`, as Onshape gives it, in a fixed order; "the first of the user's groups" is the first of this list. A user in no company or classroom has one group, their own, named by their name |
+| `groups` | At least one. Each group's `id` (the value of `X-PenguinSlicer-Group`) and `name`, as Onshape gives it, in a fixed order; "the first of the user's groups" is the first of this list. A user in no company or classroom has one group, their own, named by their name. The list is the groups the cookie carries: the front server keeps the user's groups in the order Onshape gives them for as long as the cookie stays under 3,800 bytes, drops the rest, and writes a log line naming how many it dropped when it drops any (to be built, the owner's feedback on the phase 2 review, item 24). A dropped group is a group the cookie does not list: it cannot be chosen, and a request naming it is answered `front.group_not_allowed` |
 
 In phase 2 the answer is the development identity's made-up user and group.
 
