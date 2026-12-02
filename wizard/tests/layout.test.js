@@ -459,11 +459,42 @@ test('the selection\'s outline turns with the part and is the same at the releas
   r(after).forEach((d, k) => assert.ok(near(d, r(placedShape(part))[k], 1e-9)));
 });
 
+test('the selection\'s outline lies on the footprint for an instance laid on any face, at any turn: the lay\'s own quarter turn is taken out', async () => {
+  // a lay on +z or -z carries a quarter turn about the vertical; were the check's outline not
+  // turned back by it, the outline and the handle would be drawn a quarter turn off the part
+  const page = await realPlate();
+  const [{ id }] = selection(page);
+  const normals = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  for (const normal of normals) {
+    await page.layout.layOnNormal(id, normal);
+    await settleAll(page);
+    for (const deg of [0, 37, 90]) {
+      const [part] = selection(page);
+      const start = [{ id, x: part.x, y: part.y, angle: part.angle }];
+      page.layout.place(turnedAbout(start, pivotOf(start), deg));
+      await page.layout.endDrag();
+      await settleAll(page);
+      const [now] = selection(page);
+      const outline = placedShape(now);
+      const xs = outline.map(([x]) => x), ys = outline.map(([, y]) => y);
+      const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      // the outline is the check's coarse one, 32 sides drawn round the hull: it holds the
+      // footprint and reaches past it by well under a millimetre on this part (a quarter turn
+      // off would be 5 to 13 mm)
+      const out = [now.bounds[0] - box[0], now.bounds[1] - box[1], box[2] - now.bounds[2], box[3] - now.bounds[3]];
+      out.forEach((d) => assert.ok(d > -0.05 && d < 1,
+        `laid on ${normal}, turned ${deg}: outline's box ${box} against the footprint's ${now.bounds}`));
+    }
+  }
+});
+
 test('several instances turn about their group\'s one steady centre: ten turns of 9 degrees end as one of 90', async () => {
   const small = await realPlate(3);
   const large = await realPlate(3);
   assert.equal(selection(small).length, 3);
-  const centre = pivotOf(selection(small));
+  // the middle of the instances' centres, worked out here, not by the code under test
+  const start = selection(small);
+  const centre = [start.reduce((s, i) => s + i.x, 0) / start.length, start.reduce((s, i) => s + i.y, 0) / start.length];
   for (let k = 0; k < 10; k++) {
     const { atPress, atRelease } = await turnByHandle(small, 9);
     assert.ok(near(atPress.pivot[0], centre[0], 1e-9) && near(atPress.pivot[1], centre[1], 1e-9));
