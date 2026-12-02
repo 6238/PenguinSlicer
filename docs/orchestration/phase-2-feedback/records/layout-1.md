@@ -133,5 +133,74 @@ times in a row in Chrome and finding it feels right) is the owner's.
 ## For the owner to look at
 
 - Item 11 in Chrome: one part and several, small turns and large, and whether the dashed line
-  along the outline reads well as the selection (under a tall part much of it is hidden).
+  along the outline reads well as the selection (under a tall part much of it is hidden, and
+  under a flat part seen from above it almost lies on the part's edge, as in
+  `look/layout-1/680-turn-group-during.png`).
 - The pictures in [look/layout-1/](../look/layout-1/README.md).
+
+## Review round 1
+
+Wed 2026-12-02, 15:10 to 15:29 PT. Each finding verified before any change.
+
+### The blocking finding
+
+- **No test of the outline's quarter-turn correction (item 11): real, fixed in the tests.**
+  New Node test "the selection's outline lies on the footprint for an instance laid on any
+  face, at any turn": `elevator-block-carriage.stl` laid on each of the six axis normals, then
+  turned 0, 37 and 90 degrees; the box of `placedShape` must hold the instance's `bounds` and
+  reach past them by under 1 mm on every side. With `recheck()`'s `turnedOutline` replaced by
+  the unturned shape it fails at once (laid on +x, turned 0: 12.7 mm off); with the code as
+  built it passes. The code needed no change.
+
+### The minor findings
+
+1. Circular centre in the Node group test: real. The test now works out the middle of the
+   instances' centres itself; `pivotOf` mutated to return the first instance's centre now fails
+   it.
+2. The handle's move away from the patches could happen after a release when the patches
+   arrived late: real. A press on the handle now marks it placed for good
+   (`grip.settled = true` in the press, `wizard/src/panel/layout-view.js`). New browser test
+   `test_a_turn_begun_before_the_patches_arrive_fixes_the_handle_where_it_is` holds the patches
+   back, presses the handle, and checks the handle is placed, then lets the patches through and
+   checks the handle stays where it was let go; it failed before the fix (the view's new test
+   hook `handleSettled()` was false after the press).
+3. The Shift test's weak check: real. It now asserts the orientation snaps to the multiple of
+   45 nearest the orientation at the press plus the swept angle, within half a degree (the
+   whole-degree rounding of decision 3), not merely near some multiple.
+4. No test of red during a turn by the handle (item 13): real. New browser test
+   `test_instances_turn_red_during_a_turn_by_the_handle_with_the_message_and_back_at_once`: a
+   40 by 30 mm spacer 7 mm from another, turned a quarter turn by the handle, is red with the
+   other and the message while held, and back as it is turned back, still held; every telling
+   agrees. With the repaint skipped during a turn it fails.
+5. The dashed outline barely visible under flat parts from above: a matter of look, left for
+   the owner (above).
+6. The guide's "the middle of its footprint" for the pivot: real. It now says "the centre of
+   the smallest box that holds it as it lies", which is what the details file and the code say.
+7. The guide's "turned at 17 to 20" frames a second: real. The guide and the details file now
+   say that a turn draws a frame only at each whole degree, so frames a second do not measure a
+   turn, and give the drag's figures only.
+8. After `forgetRemoved`, one telling with `checked.bounds`, `heights` and `shapes` indexed
+   against the shortened list: real but not changed (decision 11).
+
+### Decisions
+
+11. The one telling after a removal with the old check's figures is left as it is: it happens
+    on the Parts step, where no view reads them, and the next check, already asked, replaces
+    them before the Layout step can show. Clearing them there would add a second telling for
+    no one.
+12. The outline test allows the outline to reach up to 1 mm past the footprint's box: the
+    outline is the check's coarse one, 32 sides drawn round the hull, which on this part
+    reaches up to 0.5 mm past it at a slant (0.48 mm laid on -y at 37 degrees). A quarter turn
+    off is 5 to 13 mm.
+13. No new pictures: nothing in this round changes what a screen shows; the handle's change
+    shows only in the rare case of patches arriving after a press.
+
+### Suites run (Wed 2026-12-02, 15:20 to 15:28 PT)
+
+- `make -C wizard test-page` (random order, seed 3717376164): 1,298 tests, 1,293 pass, the
+  same 5 shared-plate tests fail as before (item 14's lane, above).
+- `make -C wizard test-tools`: 320 pass.
+- `make -C wizard test-browser`: 309 pass.
+
+Commits: `c4f76e1` (the tests of the outline and the group's centre), `5b8663a` (the handle
+placed for good on a press, and the browser tests), `d876571` (the guides).
