@@ -1050,9 +1050,10 @@ Built in phase 2
 [Settings in phase 2](../contracts/plate-configuration.md#settings-in-phase-2), passed on by
 the front server's [request for it](../contracts/wizard-front-server.md#the-table-of-settings)).
 The table, `src/penguin_slice/settings/table.json`, is generated, never written by hand, and
-checked in: `format` 1, `orca_version` `2.4.2`, 338 settings, the values of the 16 process
-profiles of the catalog and the catalog's names (4 printers, 136 filaments, 16 processes);
-378,740 bytes, 34,716 compressed.
+checked in: `format` 1, `orca_version` `2.4.2`, 334 settings, none of the kind `text`, the
+values of the 16 process profiles of the catalog and the catalog's names (4 printers, 136
+filaments, 16 processes); 374,608 bytes, 34,007 compressed (made again on Wed 2026-12-02 with
+`make settings-table` once the four text settings were classified not offered).
 
 **The source.** `SHA_SOURCE` in `scripts/install-orca.sh`, beside `ORCA_VERSION`, pins the
 SHA-256 of GitHub's archive of the version's tag
@@ -1117,10 +1118,10 @@ choices whose labels do not pair up, a default or a line it cannot read, or a ty
 table cannot hold. A line it cannot read in a definition no parameter needs is no error.
 
 **The classification.** `src/penguin_slice/settings/classification.json` classifies every
-process setting of the pinned Orca by hand, in one of three lists: `parameters` (338, the
-table's settings), `programmatic` (3) and `not_offered` (14), each of the last two with its
-reason, written to complete the sentence "The setting `<name>` cannot be changed: ...",
-which the refusal shows. Programmatic: `post_process` (runs a program), `filename_format`
+process setting of the pinned Orca by hand, in one of three lists: `parameters` (334, the
+table's settings), `programmatic` (3) and `not_offered` (18), each of the last two with its
+reason, which the refusal's `detail` carries ("override '<name>' is <list>: <reason>").
+Programmatic: `post_process` (runs a program), `filename_format`
 (names a file on the server: the sliced file's name, which the slice service sets) and
 `process_change_extrusion_role_gcode` (custom G-code). The other custom G-code
 (`machine_start_gcode`, `before_layer_change_gcode` and the rest) and every other setting
@@ -1131,8 +1132,13 @@ settings (`travel_speed_z`, `enforce_support_layers`, `raft_expansion`,
 `calib_flowrate_topinfill_special_order`, `ironing_expansion`, and the profile's own
 bookkeeping: `print_extruder_id`, `print_extruder_variant`, `compatible_printers`,
 `compatible_printers_condition`, `inherits`), which have no page or group to be shown
-under, and `small_area_infill_flow_compensation_model`, a list of figures no kind of entry
-can describe. The agent taking a new Orca version classifies every new setting before the
+under; `small_area_infill_flow_compensation_model`, a list of figures no kind of entry
+can describe; and the four settings that hold text in a form of Orca's own, which no entry
+can check, left out by the owner on Wed 2026-12-02 (the feedback on the phase 2 review,
+item 27): `notes` (free text kept with the profile), `extra_solid_infills` (a list of
+layers), `sparse_infill_rotate_template` and `solid_infill_rotate_template` (templates of
+angles). The kind `text` stays in the generator and the checks for a setting a later Orca
+adds. The agent taking a new Orca version classifies every new setting before the
 work is finished.
 
 **The route.** [`GET /settings-table`](../contracts/slice-http-interface.md#get-settings-table)
@@ -1159,10 +1165,12 @@ the checks). Each value is checked against its entry before Orca runs:
   `percent` a decimal with `%`; `decimal_or_percent` either; at most 40 characters
   (`MAX_NUMBER_CHARS`); then
   within `min` and `max` where the entry has them, a percentage's figure in percent;
-- a text must be no longer than its `max_length`, hold no control character (`\x00` to
+- a text, of a setting of the kind `text` that a later Orca may add (none at the pinned
+  Orca), must be no longer than its `max_length`, hold no control character (`\x00` to
   `\x1f`, `\x7f`) and no lone surrogate (U+D800 to U+DFFF, which a JSON `\ud800` escape
-  can carry and UTF-8 cannot write): "Insert solid layers (Strength, Advanced) cannot hold
-  a character that is not valid text."
+  can carry and UTF-8 cannot write): "<label> (<page>, <group>) cannot hold a character
+  that is not valid text." (tested on a table given one such setting,
+  `tests/test_settings_table.py`'s `text_table`).
 
 Every process profile's own value of every setting passes these checks. A setting the
 table does not hold, or a value that does not fit, refuses the plate configuration with
@@ -1205,7 +1213,7 @@ default printer, whose nozzle is the High Flow one, that profile prints its oute
 120 mm/s, not 500. The table gives 120, what Orca slices with. Five of the 16 process
 profiles hold such lists with different values (the five "Standard" profiles of 0.16, 0.20,
 0.24, 0.30 and 0.40 mm). The upstream check slices two profiles
-and finds every one of the 338 process values, and ten overrides of every kind, in the
+and finds every one of the 334 process values, and nine overrides of every kind, in the
 settings Orca writes into the sliced file (`Metadata/project_settings.config`).
 
 **Tests.** `tests/test_make_settings_table.py` runs the generator on

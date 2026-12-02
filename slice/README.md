@@ -403,8 +403,8 @@ after an upgrade is open
 they are checked against, and the supplying of that table to the front server.*
 
 The slice service accepts **every setting Orca allows that is a parameter with a value**:
-a choice from a list, a number, a piece of text. At the pinned Orca 2.4.2 that is 338 of
-its 355 process settings. All of them are available in the wizard's advanced mode. It
+a choice from a list or a number. At the pinned Orca 2.4.2 that is 334 of its 355 process
+settings. All of them are available in the wizard's advanced mode. It
 refuses every setting that is **programmatic**, of which there are three kinds:
 
 - a setting that runs a program, such as a script Orca runs on the finished file;
@@ -418,11 +418,14 @@ on the finished file, the name Orca gives the sliced file (which the slice servi
 itself), and the printer commands written in at each change of what is being printed. The
 other custom printer commands belong to the printer profile and are refused with it.
 
-Fourteen more process settings are **not offered**: thirteen that Orca itself shows on no
+Eighteen more process settings are **not offered**: thirteen that Orca itself shows on no
 page of its process settings (among them the profile's own records of which printers it
-fits and what it was made from), so there is nowhere in advanced mode to show them, and one
+fits and what it was made from), so there is nowhere in advanced mode to show them; one
 that holds a whole table of figures, which no kind of entry in the table of settings can
-describe. They are refused like a programmatic setting.
+describe; and four that hold text in a form of Orca's own, which no entry can check: the
+profile's notes, the list of layers to make solid, and the two templates of infill angles.
+The owner left those four out on Wed 2026-12-02 rather than give them a limit of length.
+They are refused like a programmatic setting.
 
 **A setting replaces a value of the process profile only.** The process profile holds
 everything about how a part is printed: layers, walls, infill, supports, speeds. The
@@ -434,8 +437,7 @@ configuration.
 
 **Each value is checked before Orca runs.** Each value is written as Orca writes it in a
 profile. A choice is checked against its setting's list, a number against its form (a
-whole number, a decimal, a percentage with its sign) and its range, and a text against a
-greatest length, which is set from the longest text value in the profile catalog. A value
+whole number, a decimal, a percentage with its sign) and its range. A value
 that does not fit is refused with the setting named by Orca's own label, page and group
 ("Wall loops (Strength, Walls) must be at most 1000, not 1001."), so a value outside
 those limits fails at once and not minutes later inside Orca. The limits are only the ones
@@ -445,9 +447,9 @@ and that failure then carries Orca's own reason. A setting that is programmatic,
 the filament or printer profile, or simply not one of Orca's, is refused in the same way,
 named and with the reason. Every value each catalog profile itself gives passes the checks.
 
-The longest text value in the catalog is short: no catalog profile gives any of the four
-text settings a value, so each of them takes at most one character today. That follows
-the rule as written; a longer limit is a change to the rule.
+The table of settings can still describe a setting that holds a piece of text, checked
+against a greatest length set from the longest value in the profile catalog, for a setting
+a later Orca adds; at the pinned Orca no setting offered is of that kind.
 
 **Where a profile holds a value for each nozzle, Orca uses the first.** Bambu Lab's
 profiles give some speeds two values, one for the standard nozzle and one for the High
@@ -476,7 +478,7 @@ never written by hand: a program reads three of Orca's source files as data (the
 process settings, their definitions, and the pages Orca shows them on), and nothing of
 Orca's code is copied. The source is GitHub's archive of the version's release tag, checked
 against a checksum kept beside the version, so taking a new Orca version needs that
-version's source as well as its release. The table is about 380 kilobytes, about 35
+version's source as well as its release. The table is about 366 kilobytes, about 33
 compressed.
 
 Orca's source does not say which settings are programmatic, so each setting is

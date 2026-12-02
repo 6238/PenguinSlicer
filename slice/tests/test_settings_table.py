@@ -110,8 +110,20 @@ class TestTheCheckedInTable:
         assert printer == next(p for p in table["catalog"]["printers"] if p["name"] == printer["name"])
 
     def test_about_three_hundred_settings_in_a_few_hundred_kilobytes(self, table):
-        assert len(table["settings"]) == 338
+        assert len(table["settings"]) == 334
+        assert not [e["name"] for e in table["settings"] if e["kind"] == "text"]
         assert len(TABLE_PATH.read_bytes()) < 500_000
+
+
+@pytest.fixture
+def text_table(monkeypatch):
+    """The real table with one setting of the kind "text", which the format keeps for a later
+    Orca though no setting of the pinned Orca has it: `a_later_text`, at most 3 characters."""
+    real = load()
+    entries = dict(real.entries, a_later_text={"name": "a_later_text", "kind": "text", "label": "A later text",
+                                               "section": "Others", "group": "Notes", "explanation": "",
+                                               "per_variant": False, "max_length": 3})
+    monkeypatch.setattr(settings_table, "load", lambda: settings_table.Table(real.raw, {**real.data}, entries))
 
 
 def refused(overrides):
@@ -133,7 +145,6 @@ class TestAccepted:
         ("enable_support", "1"),                               # on and off
         ("support_type", "tree(auto)"),
         ("brim_type", "no_brim"),
-        ("extra_solid_infills", "5"),                          # a text within its length
         ("sparse_infill_density", "0%"), ("sparse_infill_density", "100%"),    # the bounds themselves
         ("standby_temperature_delta", "-5"),                   # a negative integer within its range
     ])
@@ -238,25 +249,36 @@ class TestRefused:
         assert validate_overrides({"top_shell_layers": top}) == {"top_shell_layers": top}
         assert "a whole number" in refused({"top_shell_layers": str(2 ** 31)}).message
 
-    def test_a_text_one_character_over_its_length(self):
-        entry = load().entries["extra_solid_infills"]
-        error = refused({"extra_solid_infills": "5" * (entry["max_length"] + 1)})
-        assert error.message == (f"Insert solid layers (Strength, Advanced) can be at most {entry['max_length']} "
-                                 f"characters long.")
+    def test_a_text_within_its_length_is_taken(self, text_table):
+        assert validate_overrides({"a_later_text": "abc"}) == {"a_later_text": "abc"}
 
-    def test_a_text_with_a_control_character(self):
-        assert "line break" in refused({"extra_solid_infills": "\n"}).message
+    def test_a_text_one_character_over_its_length(self, text_table):
+        error = refused({"a_later_text": "abcd"})
+        assert error.message == "A later text (Others, Notes) can be at most 3 characters long."
 
-    def test_delete_is_a_control_character(self):
-        assert "line break" in refused({"extra_solid_infills": "\x7f"}).message
+    def test_a_text_with_a_control_character(self, text_table):
+        assert "line break" in refused({"a_later_text": "\n"}).message
+
+    def test_delete_is_a_control_character(self, text_table):
+        assert "line break" in refused({"a_later_text": "\x7f"}).message
 
     @pytest.mark.parametrize("value", ["\ud800", "\udfff", "\udc80"])
-    def test_a_text_with_a_lone_surrogate(self, value):
+    def test_a_text_with_a_lone_surrogate(self, text_table, value):
         # A lone surrogate is one character, so max_length does not stop it; it cannot be
         # written as UTF-8, and the process profile Orca reads is UTF-8.
-        error = refused({"extra_solid_infills": value})
-        assert error.message == "Insert solid layers (Strength, Advanced) cannot hold a character that is not valid text."
+        error = refused({"a_later_text": value})
+        assert error.message == "A later text (Others, Notes) cannot hold a character that is not valid text."
         assert "surrogate" in error.details
+
+    @pytest.mark.parametrize("name", ["notes", "extra_solid_infills", "sparse_infill_rotate_template",
+                                      "solid_infill_rotate_template"])
+    def test_the_four_text_settings_are_not_offered_and_refused(self, classification, name):
+        # The owner's feedback on the phase 2 review, item 27: left out of advanced settings.
+        assert name not in load().entries and name not in classification["parameters"]
+        assert "text in a form of Orca's own" in classification["not_offered"][name]
+        error = refused({name: "1"})
+        assert name in error.message
+        assert f"override {name!r} is not_offered" in error.details
 
     @pytest.mark.parametrize("name", ["a\nb", "a\x00b", "a b", "a\x85b"])
     def test_a_name_the_table_does_not_hold_is_shown_escaped(self, name):
