@@ -128,10 +128,15 @@ look-print-card: build
 look-final-fixes: build
 	$(PY) $(CURDIR)/tests_browser/look_final_fixes.py
 
-# Pictures of the Settings step and advanced mode beside the mockup's, in each state the mockup
+# Pictures of the Settings step and advanced settings beside the mockup's, in each state the mockup
 # shows, at 320, 480, 520 and 680 px, into docs/orchestration/phase-2/look/wizard-5a/.
 look-settings-step: build
 	$(PY) $(CURDIR)/tests_browser/look_settings_step.py
+
+# Pictures of the screens the owner's phase 2 review changed on the Parts step, the Settings step
+# and in advanced settings, at 320 and 680 px, into docs/orchestration/phase-2-feedback/look/panel-1/.
+look-panel-feedback: build
+	$(PY) $(CURDIR)/tests_browser/look_panel_feedback.py
 
 # The two opening trials of phase 2, each its own entry point: both run, even when the
 # first fails, and the target fails when either does.
