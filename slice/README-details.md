@@ -780,13 +780,14 @@ uploads nothing.
   key, its `sha256` and its `units`. When any is missing it answers one report, starting
   nothing (`service.parts_missing`): `slice.part_missing`, HTTP 422, `where` with `stage`
   `checking` and `missing_parts`, one object (`key`, `sha256`, `units`) for each missing
-  part in the order of `parts`; the message "The slicer no longer has 2 of this plate's
-  parts." ("one of this plate's parts" for one); `action` `refresh_parts`; `retryable`
-  false; `detail` the hashes and units
+  part in the order of `parts`; the message "2 of this plate's parts must be sent again."
+  ("One of this plate's parts must be sent again." for one); `action` `refresh_parts`;
+  `retryable` false; `detail` the hashes and units
   ([the contract's example](../contracts/examples/error-report-parts-missing.json)). The
   page uploads them again and submits again with the same `submission_id`; the user sees
   nothing. An instance whose `ref` names no key of `parts` keeps `slice.part_missing` with
-  no `missing_parts`, tested first. Each found part is then tested against the plate's own
+  no `missing_parts`, tested first: a fault of the page, so a failure of the service (see
+  [Error codes](#error-codes)). Each found part is then tested against the plate's own
   printer (`slice.part_too_large`, naming the part); the other checks on a part are not
   repeated, since what they found is kept with the part in the part store.
 - The answer is 202, `{job, plate_id, submission_id, progress, part_warnings}`
@@ -1019,19 +1020,19 @@ plate with more warnings than are kept keeps the same ones every time. After a g
 the sliced file's summary carries every warning with `result.json`'s, the first 300
 (`slicer.plate_warnings`).
 When Orca fails with only its general reason (`slice.orca_failed`), the first 5 go into
-the sentence. The log cannot say which warning, if any, is why the slice failed:
-a part that slices soundly warns too, so on a plate where another part fails its warning
-is beside the point. So the sentence keeps the general failure and adds every warning
-found, labelled as possibly unrelated: "The slicer could not slice this plate. It also
-warned, though this may not be why it failed: It seems object Block #1 has floating
-regions. Please re-orient the object or enable support generation." (a 20 x 20 x 5 mm
-block on a stem 0.4 mm across: re-oriented, it prints). The limit, measured: a mushroom (a
-20 mm cap on a 3 mm stem) slices alone with the warning "It seems object Mushroom #1 has
-floating cantilever"; beside a needle that fails, the slice fails because of the needle,
-the needle is named nowhere, and the mushroom's warning is the only one the sentence can
-add (the real-Orca suite holds both plates). A log that is missing, unreadable or holds no
-such line leaves the general sentence, "The slicer could not slice this plate.": the
-service never states a reason of Orca's the log does not give. Some reasons reach no file at all. A part
+the `detail`, each as a line `orca debug log warning: <Orca's words>`, and never into the
+sentence, which stays "The slicer could not slice this plate.": Orca's words reach a user
+on the two failures about a gap only ([the contract's rules](../contracts/error-report.md#rules);
+the owner's feedback on the phase 2 review, item 21). The log cannot say which warning, if
+any, is why the slice failed: a part that slices soundly warns too, so on a plate where
+another part fails its warning is beside the point. For a 20 x 20 x 5 mm block on a stem
+0.4 mm across (re-oriented, it prints) the detail reads "orca debug log warning: It seems
+object Block #1 has floating regions. Please re-orient the object or enable support
+generation.". The limit, measured: a mushroom (a 20 mm cap on a 3 mm stem) slices alone
+with the warning "It seems object Mushroom #1 has floating cantilever"; beside a needle that
+fails, the slice fails because of the needle, the needle is named nowhere, and the
+mushroom's warning is the only one the detail holds (the real-Orca suite holds both
+plates). The service never states a reason of Orca's the log does not give. Some reasons reach no file at all. A part
 whose first layer is empty (a needle 0.3 mm across and 300 mm tall, thinner than the
 nozzle prints) fails as an error that the pinned Orca collects and loses (it prints
 `Errors` on stderr): neither `result.json` nor the debug log, even at `--debug 5`, holds
@@ -1211,11 +1212,14 @@ table does not hold, or a value that does not fit, refuses the plate configurati
 first problem and whose `detail` lists every one (at most 20, `DETAIL_PROBLEMS`, then how
 many more); a value shown is cut to 120 characters (`SHOWN_CHARS`). The setting is named
 by its label, page and group, "Wall loops (Strength, Walls) must be at most 1000, not
-1001."; one the table does not hold by its name: "The setting post_process cannot be
-changed: it runs a program (the post-processing scripts Orca runs on the finished file).",
-"The setting nozzle_temperature belongs to the filament or printer profile, which a plate
-cannot change." (the names of the default set's filament and printer profiles), "The
-setting wall_lops is not a print setting the slicer knows."; a name longer than 120
+1001."; one the table does not hold by its name, in one sentence whatever the reason
+(`settings_table.NOT_IN_TABLE_MESSAGE`, "The setting post_process cannot be changed
+here."), since the reasons speak of the inside of the service; the reason goes to the
+`detail`: "override 'post_process' is programmatic: it runs a program (...)", "override
+'travel_speed_z' is not_offered: ...", "override 'nozzle_temperature' is a filament or
+printer setting" (the names of the default set's filament and printer profiles),
+"override 'wall_lops' is not in the table of settings". No label of a setting outside the
+table is at hand, so its name is used. A name longer than 120
 characters, or holding a character that does not print (a line break, `\x85`, ` `),
 is shown as its quoted, escaped form. The remedy: "Change that
 setting to a value it takes, or back to the profile's, and slice again."
@@ -1694,9 +1698,8 @@ mark keeps the spike, and the sample after "All done, Success" (sent once the fi
 written, about 30 ms before Orca exits) reads it. When a sample's peak passes the memory
 ceiling, the setting `PENGUIN_SLICE_MAX_PEAK_MB` (2,000 MB by default), the watchdog stops
 Orca as a cancel does (SIGTERM to the group, SIGKILL after the grace time) and the slice
-fails with `slice.out_of_memory`: "This plate is too large to slice: the slicer needed
-more than the 2,000 MB of memory it may use.", with the peak, where it was read
-and the ceiling in the detail. A slice is reported out of memory only on that stop, on a
+fails with `slice.out_of_memory`: "This plate is too large to slice.", with no figure of
+the inside; the peak, where it was read and the ceiling are in the detail. A slice is reported out of memory only on that stop, on a
 kill with the kernel's `oom_kill` count (cgroup `memory.events`) risen, or when Orca
 prints `bad_alloc`; a kill with neither is `slice.orca_killed`.
 
@@ -2175,6 +2178,37 @@ Every code the slice service produces, in the order of the checks. `tests/test_e
 produces each one on purpose, through the code that really raises it, and states the
 sentence, remedy, action, retryable flag and evidence its report must carry.
 
+**Two kinds.** Built Wed 2026-12-02 (the owner's feedback on the phase 2 review, item 21;
+[the error report's contract](../contracts/error-report.md#two-kinds-of-failure)). Each code
+is a failure the user can act on or a failure of the service, as the contract's table
+"Every code and its kind" gives it. The failures of the service are `errors.SERVICE_CODES`:
+`slice.no_user_key`, `slice.bad_plate_configuration`, `slice.profile_unreadable`,
+`slice.bad_units`, `slice.scratch_unwritable`, `slice.orca_missing`,
+`slice.orca_unstartable`, `slice.cancelled`, `slice.orca_crashed`, `slice.orca_killed`,
+`slice.no_output`, `slice.unreadable_output`, `slice.no_gcode`, `slice.output_unwritable`,
+`slice.unknown_job`, `slice.not_ready`, `slice.file_gone`, `slice.bad_request` and
+`slice.unexpected`; and `slice.part_missing` when it has no `missing_parts`
+(`errors.of_the_service`). For each of them `errors._report` gives the service's words,
+`jobs.SERVICE_MESSAGE` ("Something went wrong inside PenguinSlicer.") and
+`jobs.SERVICE_REMEDY` ("Tell the PenguinSlicer team what you were doing when it
+happened."), and no `action`, and moves the slice service's own sentence, the one given in
+the table below, to the head of the `detail`, before the evidence, so the log still tells
+every failure apart (`jobs._default_error`, the fallback when an error report cannot be
+made, gives the same). `retryable` keeps its value, so the wizard still offers Slice again
+where trying again may help. The upload's remedies (`service.UPLOAD_REMEDIES`) are for the
+failures the user can act on only. Every log line of a failure carries `error_code` and
+`error_detail`, the whole detail: the slice job's `failed` line (`jobs.JobPool`), a
+refusal's line at `POST /slices` and `POST /parts`, and `slice_http_refused` for any other
+answer of 400 or more. Tests (`tests/test_errors.py`): every slice code has the kind the
+contract's table gives it (read from the contract by its own check,
+`contracts/scripts/check_user_words.py`); for every code, a failure of the service carries
+exactly the service's words and no action and every other report holds no word of the
+contract's "What a user never reads"
+(`test_the_sentences_a_user_reads_say_nothing_of_the_inside`), and its log line holds its
+code and its whole detail (`test_the_log_line_of_each_failure_holds_its_code_and_its_detail`);
+[the contract's example of a failure of the service](../contracts/examples/error-report-service.json)
+is what `slice.orca_killed` gives but for the evidence after the detail's first line.
+
 | Code | Stage | When |
 |---|---|---|
 | `slice.no_user_key` | checking | A request about a part or a slice job without `X-Penguin-User-Key`, or with an empty one (HTTP 400): a fault of the front server's. |
@@ -2185,7 +2219,7 @@ sentence, remedy, action, retryable flag and evidence its report must carry.
 | `slice.profiles_not_offered` | checking | The filament or process is not in the catalog, does not fit the printer, or is not the default set's. |
 | `slice.bad_overrides` | checking | `overrides` is not an object, or names a setting the table of settings does not hold (programmatic, not offered, a filament or printer setting, a misspelling), or gives a value that does not fit its entry (see [Settings a plate configuration may replace](#settings-a-plate-configuration-may-replace)); the sentence names the first, the detail every one. Also Orca's return code -51, settings the table accepts that Orca refuses before it slices (a first layer higher than the nozzle is wide, for one): "The slicer cannot use these print settings together on this printer.", then "This plate changes First layer height and Sparse infill density from the profile." naming by their labels the settings whose values differ from what the process profile slices with (the table of settings' `process_values` for that profile, which holds Orca's default where the profile file holds none, then the profile file; the same number written otherwise, "0.240" for "0.24", is no change; `plate_configuration._same_value`; tests: `tests/test_errors.py` `TestSettingsOrcaRefuses`, exactly five named and a value in other words) (at most `plate_configuration.CHANGED_SETTINGS_NAMED`, 5, *proposed*, then "and N more"), with the remedy "Put that setting back to the profile's value, and slice again." (or "one of those settings"; with none changed, "Choose other print settings, and slice again."); `action` `choose_profiles`, so the wizard offers Back to Settings. Orca's own reason, which its debug log alone holds ("got error when validate: Layer height cannot exceed nozzle diameter.", `slicer.LOG_VALIDATE_RE`), goes into the detail ("orca validate error: ...") and the log's `orca_reason`, never into the sentence: the contract lets Orca's words reach a user on the two failures about a gap only. |
 | `slice.profile_unreadable` | checking | A profile file of the server's own (the catalog, a printer or process profile) is missing or not a profile; or its table of settings is ("The slicer could not read its table of settings.", HTTP 500 at `GET /settings-table`). |
-| `slice.part_missing` | checking | Parts the plate configuration names are not in the part store under the request's user key, their `sha256` and their `units` (HTTP 422): one report lists every one in `where.missing_parts` (`key`, `sha256`, `units`, in the order of `parts`), with `action` `refresh_parts`, the remedy "Add the parts again and slice again." and the hashes and units in the detail. Also, without `missing_parts`: an instance names a part the plate configuration does not list; or a part's file goes away after the checks, before the plate is written. |
+| `slice.part_missing` | checking | Parts the plate configuration names are not in the part store under the request's user key, their `sha256` and their `units` (HTTP 422): one report lists every one in `where.missing_parts` (`key`, `sha256`, `units`, in the order of `parts`), "2 of this plate's parts must be sent again.", with `action` `refresh_parts`, the remedy "Add the parts again and slice again." and the hashes and units in the detail. Also, without `missing_parts`, a failure of the service: an instance names a part the plate configuration does not list; or a part's file goes away after the checks, before the plate is written. |
 | `slice.bad_units` | checking | An upload whose `units` is missing or is neither `mm` nor `in` (HTTP 400). |
 | `slice.part_unreadable` | checking | An uploaded part is empty, is not an STL (an image, a zip or 3MF, a gzip, text such as an HTML or JSON error page), is cut off or padded, has no triangles, or has coordinates that are not finite (HTTP 422). |
 | `slice.part_not_binary` | checking | An uploaded part is an ASCII STL. |
@@ -2198,12 +2232,12 @@ sentence, remedy, action, retryable flag and evidence its report must carry.
 | `slice.placement_too_close` | checking | Two footprints are closer than `SPACING_MM` (5 mm), or `SPACING_SUPPORTS_MM` (12 mm) with supports on (see "Spacing"). The report names both instances (`where`: `instance`, `other_instance`); with supports on the sentence says supports need the room, and the remedy also offers turning supports off. The detail lists at most 20 such problems. |
 | `slice.busy` | queued | The job queue is full. |
 | `slice.stopping` | queued | A new plate configuration after the slice service was asked to stop (HTTP 503, retryable): "The slicer is restarting.", the remedy "Your plate will be sliced as soon as the slicer is back.", exactly [the contract's example](../contracts/examples/slice-http/stopping.json). Never `slice.busy`. |
-| `slice.scratch_unwritable` | building | The plate 3MF, the process file or Orca's folders cannot be written (a full disk, a folder where an earlier run's sliced file was), or the HTTP interface cannot make a slice job's folder in its work folder or hold its parts there, or the part store cannot keep an uploaded part (HTTP 500). The upload's report has its own sentence (`web.PART_STORE_UNWRITABLE_MESSAGE`) and remedy (add the part again in a few minutes, or the server needs more free disk space). |
+| `slice.scratch_unwritable` | building | The plate 3MF, the process file or Orca's folders cannot be written (a full disk, a folder where an earlier run's sliced file was), or the HTTP interface cannot make a slice job's folder in its work folder or hold its parts there, or the part store cannot keep an uploaded part (HTTP 500). The upload's own sentence (`web.PART_STORE_UNWRITABLE_MESSAGE`, "The slicer could not keep this part.") leads its detail. |
 | `slice.orca_missing` | slicing | No Orca at `PENGUIN_SLICE_ORCA` or `tools/orca`. |
 | `slice.orca_unstartable` | slicing | Orca is there but will not start (not executable, another architecture), or exits 126 or 127 with no `result.json` (the loader could not load a library it needs). |
 | `slice.timeout` | slicing | Orca took longer than `PLATE_SLICE_TIMEOUT_S`; the service stopped it, and the stop is what ended Orca, before its sliced file was complete. On a plate of one instance the remedy is to simplify or split the part, with no action. |
 | `slice.cancelled` | slicing | The slice job was ended early (replaced, at shutdown, or by a requested cancel) and Orca is gone: the answer of its file and summary (HTTP 409). Its `cancelled` report itself carries no error report, only `cancel_reason`. |
-| `slice.out_of_memory` | slicing | The memory watchdog stopped Orca at the memory ceiling before its sliced file was complete (the detail holds the measured peak); or Orca was killed and the cgroup's `oom_kill` count rose (the kernel's out-of-memory killer); or Orca printed `bad_alloc`. On a plate of one instance the remedy is to split or simplify the part, with no action. |
+| `slice.out_of_memory` | slicing | "This plate is too large to slice.", with no figure. The memory watchdog stopped Orca at the memory ceiling before its sliced file was complete (the detail holds the measured peak and the ceiling); or Orca was killed and the cgroup's `oom_kill` count rose (the kernel's out-of-memory killer); or Orca printed `bad_alloc`. On a plate of one instance the remedy is to split or simplify the part, with no action. |
 | `slice.orca_crashed` | slicing | Orca died on a signal that means it failed (SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGTRAP, SIGSYS), also when a stop of the service's was asked at the same moment (the detail says so). |
 | `slice.orca_killed` | slicing | Something else stopped Orca with a signal the service did not send (SIGKILL with the `oom_kill` count unchanged or unreadable, SIGTERM, SIGINT and the rest), also when a stop of the service's was asked at the same moment or Orca ignored the service's SIGTERM (the detail says so). |
 | `slice.orca_too_close` | slicing | Orca's return code -101: Orca found that two instances' paths would meet, on a plate the placement check passed. The report names the pair from Orca's debug log when it is there (`where`: `instance`, `other_instance`; the detail lists up to 5 pairs); with supports on the sentence names the supports as the likely cause and the remedy offers turning supports off. The remedy always offers spreading the instances (or Arrange) and a new plate. |
@@ -2213,7 +2247,7 @@ sentence, remedy, action, retryable flag and evidence its report must carry.
 | `slice.no_layers` | slicing | Orca printed "No layers were detected." (an open or broken surface, a part too thin): repair in CAD. Names the part when the plate has one. |
 | `slice.print_empty` | slicing | Orca printed "The print is empty." (a part thinner than the nozzle prints): check size and thickness. Names the part when the plate has one. |
 | `slice.nothing_on_plate` | slicing | Orca's return code -50: no instance fully on the plate. |
-| `slice.orca_failed` | slicing | Any other non-zero exit, -100 without a reason the service recognises, or a code it does not know; Orca's words are in the detail. When Orca's debug log holds warnings it reported while slicing, the sentence adds them, labelled as possibly unrelated ("It also warned, though this may not be why it failed: ..."). |
+| `slice.orca_failed` | slicing | Any other non-zero exit, -100 without a reason the service recognises, or a code it does not know: "The slicer could not slice this plate."; Orca's words are in the detail. When Orca's debug log holds warnings it reported while slicing, the detail lists them ("orca debug log warning: ..."), never the sentence. |
 | `slice.rests_on_an_edge` | slicing | Orca's return code -100 with no reason the service recognises, on a plate where an instance touches the plate only along an edge or at a point (its part's own faces on the plate under 0.01 mm², and its section at the middle of the first layer nowhere as wide as one line of that layer), unless Orca's debug log warns of other instances only: the pinned Orca's reason, an empty first layer, reaches no file. The report names the first such instance (`where.instance`), the detail every one ("resting on no face of its own: ...") before Orca's words; the remedy lays the part on one of its own flat faces or turns on supports with a raft (with supports on, adds a raft); `action` `choose_orientation`. |
 | `slice.no_output` | slicing | Orca exited 0 without writing the sliced file. |
 | `slice.unreadable_output` | slicing | The sliced file is not a zip (also a directory entry asking for a zip version the reader does not know), an entry fails its checksum, a plate's sliced file has no `Metadata/plate_1.json`, or that entry has no list of objects. Worth retrying. |
@@ -2224,7 +2258,7 @@ sentence, remedy, action, retryable flag and evidence its report must carry.
 | `slice.unknown_job` | fetching | The HTTP interface does not know the slice job (never, or expired, or accepted by another slice service process), or it is another user key's (answered exactly alike, and logged as a refusal). |
 | `slice.not_ready` | fetching | The sliced file or summary of a slice job that has not finished, or `DELETE /slices/<job>/file` on one (HTTP 409). |
 | `slice.file_gone` | fetching | The sliced file of a done slice job is no longer on the disk, or was deleted by `DELETE /slices/<job>/file` once the front server stored it (HTTP 410), for the file and the summary alike. |
-| `slice.bad_request` | fetching | The HTTP interface does not offer that path (404) or that method on it (405), or an upload has no Content-Length (400), or an upload's body ends before its Content-Length (400, "This part did not arrive whole."). The upload's report has its own sentence (`web.NO_LENGTH_MESSAGE`) and remedy (add the part again, or the server needs fixing), a fault of the front server's. |
+| `slice.bad_request` | fetching | The HTTP interface does not offer that path (404) or that method on it (405), or an upload has no Content-Length (400), or an upload's body ends before its Content-Length (400, "This part did not arrive whole." leading the detail). An upload without a Content-Length has its own sentence (`web.NO_LENGTH_MESSAGE`) leading the detail, a fault of the front server's. |
 | `slice.unexpected` | slicing | Anything else: a bug in the slice service; the detail keeps the traceback. |
 
 **A new plate.** Built in phase 2
@@ -2240,35 +2274,31 @@ plate" (`test_no_report_says_a_second_plate_and_another_plate_is_a_new_plate`).
 
 **Plain words.** The plan's standing requirement "Words", built in
 the final fixes of phase 2, since the wizard shows every sentence as it is. No sentence or
-remedy names a role ("student", "mentor", "team"), sends the user to a person, calls the
-slice service "the print server" or by its own name, or quotes a command of the code's:
-the slice service is "the slicer" and the machine it runs on "the server"
+remedy names a role ("student", "mentor", "team", but for "the PenguinSlicer team" of the
+service's words), sends the user to a person, calls the slice service "the print server" or
+by its own name, or quotes a command of the code's: the slice service is "the slicer"
 ([When things go wrong](README.md#when-things-go-wrong)). Where no change to the plate can
-help, the remedy says what the user can still do and then that the server needs fixing,
-the words of the upload's remedies: `errors.SERVER_REMEDY` ("Slice again; if it fails again,
-the server needs fixing.", on `slice.orca_killed`, `slice.no_output`,
-`slice.unreadable_output`, `slice.no_gcode` and `slice.unexpected`) and
-`errors.SERVER_BROKEN_REMEDY` ("Nothing on the plate can fix this: the server needs fixing
-before anything can be sliced.", on `slice.orca_missing` and `slice.orca_unstartable`).
-Test: `test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name`, over every
-code of `tests/test_errors.py`.
+help, the failure is one of the service and the user reads the service's words (see "Two
+kinds" above). Test: `test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name`,
+over every code of `tests/test_errors.py`.
 
 **The remedies of an upload.** A part refused when it arrives (`POST /parts`) was never
 added, and its report reaches the wizard's Parts step: its remedy is about adding the part
 (export it again, simplify it, check its units, as the guide's "When things go wrong" says),
 never about a slice, a mentor or the print server, and it carries no `action`. Every code
-`POST /parts` can answer has its remedy in `service.UPLOAD_REMEDIES`: `service.check_part`
-sets it on the part checks' `MeshError` and on a `ProfileError` of the server's own
-profiles (whose upload sentence is `service.UPLOAD_PROFILE_UNREADABLE_MESSAGE`, "The slicer
-could not read its printer settings, so it could not check this part."), and `web._for_upload`
-sets it on every other answer of the route (no user key, no units, no Content-Length, a
-Content-Length over the cap, a part store that cannot be written, a bug, and a body that
-ends before its Content-Length, which Flask answers as a 400 and whose sentence is
-`web.UPLOAD_NOT_WHOLE_MESSAGE`, "This part did not arrive whole.", under
-`slice.bad_request`). `errors.CODES`
+`POST /parts` can answer that the user can act on (a part too detailed, unreadable, not
+binary, too small, with no volume, too large) has its remedy in `service.UPLOAD_REMEDIES`,
+which `web._for_upload` sets on the answer; a failure of the service there (no user key, no
+units, no Content-Length, a part store that cannot be written, the server's own profiles
+unreadable, a bug, and a body that ends before its Content-Length, which Flask answers as a
+400) keeps the service's words, with its own sentence leading the detail:
+`service.UPLOAD_PROFILE_UNREADABLE_MESSAGE` ("The slicer could not read its printer
+settings, so it could not check this part."), `web.UPLOAD_NOT_WHOLE_MESSAGE` ("This part
+did not arrive whole.", under `slice.bad_request`) and the rest. `errors.CODES`
 keeps the slice's remedies for the same codes, for a part read again for a plate.
 `tests/test_errors.py` produces every one through the HTTP interface and asserts its remedy,
-that it has no action, and that no remedy says mentor, print server or slice.
+that it has no action, and that no remedy says mentor, print server or slice, nor any word a
+user never reads.
 
 For a failure Orca reports, the detail holds Orca's code, the exit status, Orca's own
 reasons (`error_string` and every `warning_message` from its `result.json`, the warnings

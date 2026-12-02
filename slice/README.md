@@ -873,10 +873,11 @@ ran in.
 
 One honesty rule governs failures. When Orca fails with only its general reason, the log
 may hold warnings, but it cannot say which warning, if any, caused the failure: a part
-that slices soundly warns too. So the sentence keeps the general failure and adds up to
-five warnings, labelled as possibly unrelated: "The slicer could not slice this plate. It
-also warned, though this may not be why it failed: ...". The slice service never states a
-reason Orca did not give.
+that slices soundly warns too. So the sentence keeps the general failure, "The slicer could
+not slice this plate.", and the warnings go to the log beside it, where support can read
+them; Orca's words reach a user only in the one place described under
+[Orca's own sentence in an error report](#orcas-own-sentence-in-an-error-report). The slice
+service never states a reason Orca did not give.
 
 Reading is bounded like everything else: no sentence, evidence or log line grows with
 what was sent.
@@ -1117,29 +1118,44 @@ words, its exit, the measured peak) goes to the log and is never shown as it is,
 one exception described under
 [Orca's own sentence in an error report](#orcas-own-sentence-in-an-error-report).
 
+PenguinSlicer is a hosted service, and its sentences are those of one: a user reads what
+they can do something about, and nothing of how the service works inside. Every failure is
+one of two kinds ([the error report's contract](../contracts/error-report.md)). A failure
+the user can act on, something about the plate, a part, the settings or a busy slicer, says
+what is wrong and what to change, with no figure of the inside: "This plate is too large to
+slice." says enough, and the memory behind it goes to the log. A failure of the service,
+which nothing the user changes can fix, shows every user the same two sentences,
+"Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer team what you were
+doing when it happened.", with no action and no way of reaching the team spelled out. Its
+own account (files that cannot be written, a full disk, the slicer missing, crashed or
+stopped, a sliced file damaged, a question the page should never have sent) goes to the log
+with the failure's own code, first in its evidence, so whoever runs PenguinSlicer can still
+tell every failure apart from the log alone. The owner ruled this on Wed 2026-12-02. In the
+table below, "the service's words" means those two sentences.
+
 | What happened | What the user is told | What they can do |
 |---|---|---|
 | A part cannot be used | What is wrong with "this part" (it arrives without a name): not an STL, a text STL, too detailed, too small, flat, nothing to print, larger than any printer; or, when a plate names it, which part is larger than the plate's printer | Export the part again, or simplify it. This arrives on the Parts step and the part is not added |
-| A part arrives without its units, or the request without its user key | That the slicer was not told the units, or whose request it is: faults of the page or of the front server, never of the user | Choose the units and add the part again; or try again |
+| A part arrives without its units, or the request without its user key, or a plate that cannot be read | The service's words: faults of the page or of the front server, never of the user | Tell the team; the log says which |
 | The plate is not acceptable | Which instance is off the plate or too tall, or which two instances are closer than the spacing | Move them, press Arrange, turn supports off, or use a new plate |
-| A profile or setting is not accepted | To choose from the lists. From phase 2 a refused setting is named | Choose again |
+| A profile or setting is not accepted | To choose from the lists. A setting the slice service does not take is named ("cannot be changed here"), its reason going to the log; a value that does not fit is named with what it must be | Choose again |
 | Orca refuses settings that each passed the table of settings but do not work together or on this printer (a first layer higher than the nozzle is wide, for one) | That the slicer cannot use these print settings together on this printer, naming the settings the plate changes from its profile. Orca's own reason goes to the log only | Put one of those settings back to the profile's value; the wizard offers Back to Settings |
 | The slicer is busy: all five places are taken | "The slicer is busy, try again in a minute." | Slice again; the same plate may succeed unchanged. The page does not try again by itself |
-| The plate needs too much memory | "This plate is too large to slice: the slicer needed more than the 2,000 MB of memory it may use." | Fewer instances or a new plate; for a single instance, split or simplify the part |
+| The plate needs too much memory | "This plate is too large to slice." The memory ceiling and the peak go to the log | Fewer instances or a new plate; for a single instance, split or simplify the part |
 | The slice ran out of time | "The slicer took too long on this plate." | The same remedies |
 | Orca found two instances' paths would meet | Which two, and that supports are the likely cause when they are on | Spread them out, turn supports off, or use a new plate |
 | A part has a gap with nothing under it | Which instance, and between which heights nothing would be printed. The error report also carries Orca's own sentence | Turn supports on, offered as the single action. With supports already on, the part must be repaired |
 | Nothing printable was found | That no layers were found (a surface with holes, a part too thin), or that the print is empty (a part thinner than the nozzle prints), naming the part when the plate has one | Repair the part in CAD, or check its size |
 | An instance lies partly or wholly off the plate in Orca's eyes | That it is not on the plate | Move it |
-| Orca failed and gave only a general reason | "The slicer could not slice this plate.", with Orca's warnings added and labelled as possibly unrelated | Act on a warning if one fits |
+| Orca failed and gave only a general reason | "The slicer could not slice this plate." Orca's warnings go to the log only | Try another orientation or other print settings |
 | Orca failed so, and an instance touches the plate only along an edge or at a point, too narrow there for one line of the first layer | Which instance, and that the slicer can give it no first layer | Lay the part on one of its own flat faces, or turn on supports with a raft (with supports already on, add a raft) |
-| Orca crashed, or something on the server killed it | That the slicer crashed, or was stopped before it finished | Slice again |
-| Orca finished but its file is missing, damaged or incomplete | That the sliced file is damaged or missing | Slice again |
-| The sliced file is larger than 50 MB | That the sliced file is too large, and how large it may be | Fewer instances or a new plate; for a single instance, split or simplify the part |
-| The server could not write into the slice job's folder (a full disk, for one) | That the slicer could not write its working files | Slice again in a few minutes; if it fails again, the server needs more free disk space |
-| Orca is missing from the server or will not start on it | That the slicer could not be started | Nothing on the plate can fix it: the server needs fixing |
-| An uploaded part cannot be kept (a full disk, for one), or arrives without its size | That the slicer could not keep the part, or was not told how large it is | Add the part again; if it fails again, the server needs fixing (more free disk space, for the first). This arrives on the Parts step |
-| The slice service has a bug | "The slicer failed unexpectedly." The full trace goes to the log | Slice again |
+| Orca crashed, or something on the server killed it | The service's words | Tell the team; where trying again may help, the wizard offers Slice again |
+| Orca finished but its file is missing, damaged or incomplete | The service's words | The same |
+| The sliced file is larger than 50 MB | That the sliced file is too large, and how large it may be ("50 MB") | Fewer instances or a new plate; for a single instance, split or simplify the part |
+| The server could not write into the slice job's folder (a full disk, for one), or could not save the sliced file, or could not read its own settings | The service's words | The same |
+| Orca is missing from the server or will not start on it | The service's words | Tell the team |
+| An uploaded part cannot be kept (a full disk, for one), or arrives without its size or cut off | The service's words, on the Parts step | Tell the team |
+| The slice service has a bug | The service's words. The full trace goes to the log | Tell the team |
 | The slice job is not known (it expired, or the slice service restarted) | From phase 2: if the slice was waiting or running and was submitted less than two hours ago, nothing, the page submits it again by itself. If it had finished, nothing: the page finds its sliced file through the front server, which keeps it until two hours after the slice ended or two hours after its last print ended, whichever is later. Once the sliced file itself has expired, the page keeps the plate and, on its Preview or Send step, says that the slice has expired | Nothing, or slice again |
 | A part is no longer in the part store (phase 2) | Nothing: the page uploads it again and submits again | Nothing |
 
@@ -1150,11 +1166,13 @@ the first, and of the second only what
 [What a user sees while the slice service stops](#what-a-user-sees-while-the-slice-service-stops)
 describes.
 
-The sentences call the slice service "the slicer" and the machine it runs on "the server".
-None names a person to ask: where nothing the user can change would help, the remedy says
-what the user can still do (slice again, or later) and then that the server needs fixing.
-Where a remedy is another plate, the sentences say "a new plate", the words of the wizard's
-panel.
+The sentences a user can act on call the slice service "the slicer", as in a busy slicer
+or one restarting. None names a person or a role; the one team named is the PenguinSlicer
+team of the service's words. Where a remedy is another plate, the sentences say "a new
+plate", the words of the wizard's panel. A test for every failure checks that the
+sentences say nothing of the inside (no disk, file or folder of the service's, memory,
+crash, request or "needs fixing"), and that its log line holds its code and its whole
+account.
 
 Two failures have a known weak spot. A part whose very first layer is empty because the
 part is too thin where it stands (a needle thinner than the nozzle prints, for example)
