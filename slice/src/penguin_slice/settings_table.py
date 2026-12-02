@@ -28,9 +28,11 @@ INT_RANGE = (-2 ** 31, 2 ** 31 - 1)       # Orca holds a whole-number setting in
 
 UNREADABLE_MESSAGE = "The slicer could not read its table of settings."
 NOT_AN_OBJECT_MESSAGE = "The print settings could not be read."
-UNKNOWN_MESSAGE = "The setting {name} is not a print setting the slicer knows."
-REFUSED_MESSAGE = "The setting {name} cannot be changed: {reason}."
-OTHER_PROFILE_MESSAGE = "The setting {name} belongs to the filament or printer profile, which a plate cannot change."
+# A setting the table does not hold, whatever the reason (programmatic, not offered, of the
+# filament or printer profile, or none of Orca's): one sentence, naming it by its name, since
+# no label of it is at hand; the reason goes to the detail, since the reasons speak of the
+# inside of the service (contracts/error-report.md, slice.bad_overrides).
+NOT_IN_TABLE_MESSAGE = "The setting {name} cannot be changed here."
 NOT_TEXT_MESSAGE = "{setting} must be given as text, as Orca writes it, not {value}."
 CHOICE_MESSAGE = "{setting} cannot be {value}: choose one of the values Orca offers for it."
 FORM_MESSAGE = "{setting} must be {form}, not {value}."
@@ -142,14 +144,15 @@ def _problem(name, value, table):
     plain = isinstance(name, str) and len(name) <= SHOWN_CHARS and name.isprintable()
     shown_name = name if plain else _shown(name)
     if entry is None:
+        sentence = NOT_IN_TABLE_MESSAGE.format(name=shown_name)
         classification = _classification()
         for group in ("programmatic", "not_offered"):
             reason = classification.get(group, {}).get(name)
             if reason:
-                return REFUSED_MESSAGE.format(name=name, reason=reason), f"override {name!r} is {group}: {reason}"
+                return sentence, f"override {name!r} is {group}: {reason}"
         if name in _other_profiles_settings():
-            return OTHER_PROFILE_MESSAGE.format(name=name), f"override {name!r} is a filament or printer setting"
-        return UNKNOWN_MESSAGE.format(name=shown_name), f"override {_shown(name)} is not in the table of settings"
+            return sentence, f"override {name!r} is a filament or printer setting"
+        return sentence, f"override {_shown(name)} is not in the table of settings"
     setting, shown = _setting(entry), _shown(value)
     if not isinstance(value, str):
         return NOT_TEXT_MESSAGE.format(setting=setting, value=shown), f"override {name!r} is {shown}, not a string"

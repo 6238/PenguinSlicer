@@ -159,7 +159,8 @@ class TestTheRoute:
         answer = client.get("/log", query_string={"after": after})
         body = answer.get_json()
         assert (answer.status_code, body["code"]) == (400, "slice.bad_request")
-        assert body["message"] == "The slicer was asked for its log after a line that is not a whole number."
+        assert body["message"] == "Something went wrong inside PenguinSlicer."          # the front server's fault
+        assert body["detail"].startswith("The slicer was asked for its log after a line that is not a whole number.\n")
 
     def test_a_new_process_answers_a_new_process_id_and_numbers_from_one(self, tmp_path):
         first, _pool, _buffer = app_with_buffer(tmp_path / "work")

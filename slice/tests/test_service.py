@@ -11,6 +11,7 @@ from helpers import (PLATE_ID, SUBMISSION_ID, USER_KEY, Parts, box_stl, install_
                      spacer_grid, spacer_stl)
 from penguin_slice import limits, service, slicer
 from penguin_slice.errors import CODES, error_report
+from penguin_slice.jobs import SERVICE_MESSAGE
 from penguin_slice import plate_configuration as plate_configuration_module
 from penguin_slice.mesh import MeshError
 from penguin_slice.plate_3mf import LEFT_OFF_MESSAGE
@@ -296,7 +297,8 @@ class TestRead:
         data["instances"][1]["x"] = 10 ** 400
         report = error_report(refused(data, base))
         assert report["code"] == "slice.bad_plate_configuration"
-        assert report["detail"].startswith("instance 1 has a position x that is not a finite number")
+        assert report["detail"].startswith("This plate configuration could not be read: instance 1 has a position x "
+                                           "that is not a finite number")
 
     def test_a_value_nested_too_deeply_to_print_is_still_a_refusal(self, base):
         data = plate_configuration()
@@ -391,7 +393,7 @@ class TestRead:
         parts = Parts(tmp_path)
         report = error_report(refused(plate_configuration(), parts))
         assert report == {
-            "code": "slice.part_missing", "message": "The slicer no longer has 2 of this plate's parts.",
+            "code": "slice.part_missing", "message": "2 of this plate's parts must be sent again.",
             "where": {"stage": "checking", "missing_parts": [
                 {"key": "box", "sha256": sha256(BOX), "units": "mm"},
                 {"key": "peg", "sha256": sha256(PEG), "units": "mm"}]},
@@ -413,7 +415,7 @@ class TestRead:
         data = with_peg(base, other)
         data["parts"]["peg"] = part_entry("Peg", box_stl(9, 9, 9.5))
         report = error_report(refused(data, base))
-        assert report["message"] == "The slicer no longer has one of this plate's parts."
+        assert report["message"] == "One of this plate's parts must be sent again."
         assert [m["key"] for m in report["where"]["missing_parts"]] == ["peg"]
 
     def test_a_part_of_another_user_key_is_missing(self, base):
@@ -772,8 +774,8 @@ class TestSlice:
         with pytest.raises(SliceError) as caught:
             slice_plate_configuration(sliced_by(base), out)
         report = error_report(caught.value)
-        assert (report["code"], report["message"]) == ("slice.output_unwritable",
-                                                       "The slicer could not save the sliced file.")
+        assert (report["code"], report["message"]) == ("slice.output_unwritable", SERVICE_MESSAGE)
+        assert report["detail"].startswith("The slicer could not save the sliced file.\n")
         assert str(out) in report["detail"]
         assert out.read_text() == "not a folder"
 
@@ -798,8 +800,10 @@ class TestSlice:
         with pytest.raises(SliceError) as caught:
             slice_plate_configuration(configuration, out)
         report = error_report(caught.value)
+        # A part the slice service held and lost is a failure of the service: no missing_parts.
         assert (report["code"], report["message"], report["where"]) == (
-            "slice.part_missing", "The file for Peg is missing.", {"part": "Peg", "stage": "checking"})
+            "slice.part_missing", SERVICE_MESSAGE, {"part": "Peg", "stage": "checking"})
+        assert report["detail"].startswith("The file for Peg is missing.\n")
         assert list(out.iterdir()) == []
 
     def test_orca_gets_absolute_paths_and_no_arrange(self, base, tmp_path, monkeypatch):
@@ -827,9 +831,8 @@ class TestSlice:
         with pytest.raises(SliceError) as caught:
             slice_plate_configuration(sliced_by(base), out)
         report = error_report(caught.value)
-        assert (report["code"], report["message"]) == ("slice.scratch_unwritable",
-                                                       "The slicer could not write its working files.")
-        assert report["detail"] == "OSError: [Errno 28] No space left on device"
+        assert (report["code"], report["message"]) == ("slice.scratch_unwritable", SERVICE_MESSAGE)
+        assert report["detail"] == "The slicer could not write its working files.\nOSError: [Errno 28] No space left on device"
         assert report["retryable"] is True
         assert list(out.iterdir()) == []
 

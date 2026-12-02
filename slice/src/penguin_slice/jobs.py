@@ -80,6 +80,10 @@ REQUESTED = "requested"
 
 FINAL = ("done", "failed", "cancelled")
 GENERIC_FAILURE = "The slicer failed unexpectedly."
+# The service's words (contracts/error-report.md): the one message and remedy a user reads for
+# every failure of the service, whose own sentence goes to the detail instead (errors.py).
+SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
+SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
 # Every stage a slice job reports, in order, with its words for a user. Orca's own
 # stages are slicer.ORCA_STAGES' values.
 STAGES = {
@@ -174,8 +178,9 @@ def rfc3339(seconds):
 
 
 def _default_error(exc):
-    return {"code": "slice.unexpected", "message": GENERIC_FAILURE, "remedy": "Slice again.", "retryable": False,
-            "detail": exception_text(exc)}
+    """The report of a failure whose own report could not be made: a failure of the service."""
+    return {"code": "slice.unexpected", "message": SERVICE_MESSAGE, "remedy": SERVICE_REMEDY, "retryable": False,
+            "detail": f"{GENERIC_FAILURE}\n{exception_text(exc)}"}
 
 
 class JobPool:

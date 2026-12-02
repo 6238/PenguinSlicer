@@ -207,14 +207,14 @@ class TestFailure:
         pool, _ = make_pool(worker)
         error = pool.get(pool.submit())["error"]
         assert error["code"] == "slice.unexpected"
-        assert error["detail"].startswith("KeyError: 'plate'\nTraceback")
+        assert error["detail"].startswith("The slicer failed unexpectedly.\nKeyError: 'plate'\nTraceback")
 
     def test_job_failure_keeps_its_words(self):
         def worker(job_id, payload, context):
             raise JobFailure("The worker gave up.", "worker said no")
         pool, _ = make_pool(worker)
         error = pool.get(pool.submit())["error"]
-        assert error["detail"] == "JobFailure: The worker gave up.\nworker said no"
+        assert error["detail"] == "The slicer failed unexpectedly.\nJobFailure: The worker gave up.\nworker said no"
 
     def test_an_error_report_that_fails_falls_back(self):
         def worker(job_id, payload, context):
@@ -224,7 +224,9 @@ class TestFailure:
             raise RuntimeError("adapter")
         pool = JobPool(worker, executor=ImmediateExecutor(), error_report=broken)
         error = pool.get(pool.submit())["error"]
-        assert error["code"] == "slice.unexpected" and error["detail"].startswith("ValueError: x")
+        assert error["code"] == "slice.unexpected"
+        assert (error["message"], error["remedy"]) == (jobs.SERVICE_MESSAGE, jobs.SERVICE_REMEDY)
+        assert error["detail"].startswith("The slicer failed unexpectedly.\nValueError: x")
 
     def test_default_error_report(self):
         def worker(job_id, payload, context):

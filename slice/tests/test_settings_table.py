@@ -161,28 +161,33 @@ class TestAccepted:
 
 
 class TestRefused:
+    # A setting the table does not hold: one sentence that names it, the reason in the detail
+    # only, since the reasons speak of the inside of the service (the owner's feedback on the
+    # phase 2 review, item 21).
     def test_a_setting_the_table_does_not_hold(self):
         error = refused({"wall_lops": "3"})
-        assert "wall_lops" in error.message and "not a print setting" in error.message
-        assert "wall_lops" in error.details
+        assert error.message == "The setting wall_lops cannot be changed here."
+        assert error.details == "override 'wall_lops' is not in the table of settings"
 
-    def test_a_programmatic_setting_names_why(self):
+    def test_a_programmatic_setting_says_why_in_the_detail_only(self):
         error = refused({"post_process": "/bin/sh -c 'rm -rf /'"})
-        assert error.message.startswith("The setting post_process cannot be changed: it runs a program")
+        assert error.message == "The setting post_process cannot be changed here."
+        assert error.details.startswith("override 'post_process' is programmatic: it runs a program")
         error = refused({"filename_format": "x.gcode"})
-        assert "names a file on the server" in error.message
+        assert "names a file on the server" in error.details and "server" not in error.message
         error = refused({"process_change_extrusion_role_gcode": "M104 S300"})
-        assert "custom G-code" in error.message
+        assert "custom G-code" in error.details
 
     def test_a_setting_orca_does_not_offer(self):
         error = refused({"travel_speed_z": "10"})
-        assert error.message.startswith("The setting travel_speed_z cannot be changed: it is on no page")
+        assert error.message == "The setting travel_speed_z cannot be changed here."
+        assert error.details.startswith("override 'travel_speed_z' is not_offered: it is on no page")
 
     @pytest.mark.parametrize("name", ["nozzle_temperature", "machine_start_gcode", "printable_area", "nozzle_diameter"])
     def test_a_filament_or_printer_setting(self, name):
         error = refused({name: "1"})
-        assert error.message == (f"The setting {name} belongs to the filament or printer profile, which a plate "
-                                 f"cannot change.")
+        assert error.message == f"The setting {name} cannot be changed here."
+        assert error.details == f"override {name!r} is a filament or printer setting"
 
     def test_a_value_off_its_list(self):
         error = refused({"sparse_infill_pattern": "spiral"})
@@ -322,7 +327,9 @@ class TestRefused:
         settings_table._other_profiles_settings.cache_clear()
         try:
             for name in ("post_process", "nozzle_temperature"):
-                assert refused({name: "1"}).message == f"The setting {name} is not a print setting the slicer knows."
+                error = refused({name: "1"})
+                assert error.message == f"The setting {name} cannot be changed here."
+                assert error.details == f"override {name!r} is not in the table of settings"
         finally:
             settings_table._classification.cache_clear()
             settings_table._other_profiles_settings.cache_clear()

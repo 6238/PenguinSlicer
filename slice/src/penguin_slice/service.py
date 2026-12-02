@@ -94,32 +94,26 @@ _SCRATCH_RE = re.compile(r'^slice-(\d+)-(\d+)-')
 # starts one), as contracts/wizard-front-server.md's part record does.
 UPLOAD_NAME = "this part"
 UPLOAD_SOURCE = "upload"
-# The remedy of every code POST /parts can answer. A part refused on arrival was never added,
-# so its remedy is about adding it on the Parts step (slice/README.md, "When things go wrong":
-# export the part again, simplify it, check its units), never about a slice; and its report
-# carries no action. errors.CODES keeps the slice's remedies for the same codes.
+# The remedy of every code POST /parts can answer that the user can act on. A part refused on
+# arrival was never added, so its remedy is about adding it on the Parts step (slice/README.md,
+# "When things go wrong": export the part again, simplify it, check its units), never about a
+# slice; and its report carries no action. errors.CODES keeps the slice's remedies for the same
+# codes; a failure of the service keeps the service's words (errors.SERVICE_CODES).
 UPLOAD_REMEDIES = {
-    "slice.no_user_key": "Try again; if it happens again, the server needs fixing.",
-    "slice.bad_units": "Choose millimetres or inches for the part and add it again.",
-    "slice.bad_request": "Add the part again; if it happens again, the server needs fixing.",
     "slice.part_too_detailed": "Export the part with a coarser tessellation, or simplify it, and add it again.",
     "slice.part_unreadable": "Export the part again as an STL and add it again.",
     "slice.part_not_binary": "Export the part again as a binary STL and add it again.",
     "slice.part_too_small": "Check the part's units and size, and add it again.",
     "slice.part_no_volume": "Make the part a closed solid in CAD, export it again and add it again.",
     "slice.part_too_large": "Check the part's units, or split the part in CAD so each piece fits, and add the pieces.",
-    "slice.scratch_unwritable": ("Add the part again in a few minutes; if it fails again, the server needs more free "
-                                 "disk space."),
-    "slice.profile_unreadable": "Add the part again later; if it fails again, the server needs fixing.",
-    "slice.unexpected": "Add the part again; if it fails again, the server needs fixing.",
 }
 UPLOAD_PROFILE_UNREADABLE_MESSAGE = "The slicer could not read its printer settings, so it could not check this part."
 
 # The sentences of a refused plate configuration. The limits' sentences come from limits.py.
 BAD_CONFIGURATION_MESSAGE = "This plate configuration could not be read: {problem}."
 PART_NOT_LISTED_MESSAGE = "An instance on the plate names a part this plate configuration does not include."
-PARTS_MISSING_MESSAGE = "The slicer no longer has {count} of this plate's parts."
-PART_MISSING_MESSAGE = "The slicer no longer has one of this plate's parts."
+PARTS_MISSING_MESSAGE = "{count} of this plate's parts must be sent again."
+PART_MISSING_MESSAGE = "One of this plate's parts must be sent again."
 PARTS_MISSING_REMEDY = "Add the parts again and slice again."
 OUTPUT_UNWRITABLE_MESSAGE = "The slicer could not save the sliced file."
 PROFILE_UNREADABLE_MESSAGE = "The slicer could not read its settings for this printer."
@@ -349,7 +343,7 @@ def check_part(data, units):
     try:
         plate = largest_plate()
     except ProfileError as exc:
-        exc.message, exc.remedy, exc.no_action = UPLOAD_PROFILE_UNREADABLE_MESSAGE, UPLOAD_REMEDIES[exc.error_code], True
+        exc.message = UPLOAD_PROFILE_UNREADABLE_MESSAGE      # a failure of the service: its detail's first line
         raise
     try:
         mesh = read_binary_stl(data, UPLOAD_NAME, source=UPLOAD_SOURCE, scale=UNITS[units])
