@@ -1559,7 +1559,12 @@ after which the relay gives a print up starts again at a restart.
 
 Each is an [error report](error-report.md). The sentences are the front server's own; they say
 "your CAD program", never "Onshape", since a sentence written on a server cannot know whether
-the page is inside Onshape. "Quiet retry" is defined under
+the page is inside Onshape. Each code is of one of the error report's two kinds
+([Every code and its kind](error-report.md#every-code-and-its-kind)): a failure of the
+service (`front.bad_request`, `front.no_such_request`, `front.not_from_wizard`,
+`front.sliced_file_not_ready`, `front.slice_unreachable`, `front.state_bucket_unreachable`,
+`front.too_many_reports`, `front.unexpected`) carries the service's words and says what went
+wrong only in its `detail`. "Quiet retry" is defined under
 [Retrying](#retrying-and-why-every-request-is-safe-to-repeat).
 
 | Code | Status | When | `retryable` | The page |

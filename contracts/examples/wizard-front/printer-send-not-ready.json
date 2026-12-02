@@ -1,7 +1,7 @@
 {
   "code": "front.sliced_file_not_ready",
-  "message": "This plate's sliced file is not ready yet.",
-  "remedy": "Wait for the slice to finish; if it happens again, PenguinSlicer needs fixing.",
+  "message": "Something went wrong inside PenguinSlicer.",
+  "remedy": "Nothing you did caused it; if it happens again, tell the PenguinSlicer team.",
   "retryable": false,
-  "detail": "slice 5e2b8c19: not finished, no sliced file stored"
+  "detail": "This plate's sliced file is not ready yet.\nslice 5e2b8c19: not finished, no sliced file stored"
 }

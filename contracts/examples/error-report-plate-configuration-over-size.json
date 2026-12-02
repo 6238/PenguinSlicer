@@ -1,8 +1,8 @@
 {
   "code": "slice.bad_plate_configuration",
-  "message": "This plate configuration could not be read: it is larger than 1,048,576 bytes.",
+  "message": "Something went wrong inside PenguinSlicer.",
   "where": {"stage": "checking"},
-  "remedy": "Lay out the plate again and send a new slice.",
+  "remedy": "Nothing you did caused it; if it happens again, tell the PenguinSlicer team.",
   "retryable": false,
-  "detail": "plate configuration Content-Length 1,048,577 bytes, cap 1,048,576"
+  "detail": "This plate configuration could not be read: it is larger than 1,048,576 bytes.\nplate configuration Content-Length 1,048,577 bytes, cap 1,048,576"
 }

@@ -3,21 +3,178 @@
 The one shape in which every component reports a failure. A failure that reaches a caller
 in any other shape (a bare exception, an exit code, a log line only) is a bug.
 
+*To be built (the owner's feedback on the phase 2 review, item 21):
+[Two kinds of failure](#two-kinds-of-failure), [The service's words](#the-services-words),
+[What a user never reads](#what-a-user-never-reads), [Details](#details) and the kind of each
+code in [Every code and its kind](#every-code-and-its-kind). As built, a failure of the
+service has a sentence and a remedy of its own, and some of them speak of the inside of the
+service. The fields, the actions and the rules on Orca's sentence are built.*
+
 ## Fields
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `code` | string | yes | A stable name for this failure, `component.what`, for example `slice.empty_layers`. Tests and support refer to it. It never changes once released. |
-| `message` | string | yes | What happened, in one sentence a user understands. No codes, no jargon. |
+| `code` | string | yes | A stable name for this failure, `component.what`, for example `slice.empty_layers`. Tests and support refer to it. It never changes once released. A user never reads it. |
+| `message` | string | yes | What happened, in one sentence a user understands. No codes, no jargon, nothing of the inside of the service ([What a user never reads](#what-a-user-never-reads)). For a failure of the service, exactly [the service's words](#the-services-words). |
 | `where` | object | no | What the failure is about, when known. Any of `part` (name), `instance` (name), `other_instance` (the second instance's name, for a failure about two instances, such as two too close together), `height_mm`, `stage`, `missing_parts` (from phase 2, on a plate configuration naming parts the part store does not hold: one object for each missing part, as the plate configuration's contract defines it). |
-| `remedy` | string | yes | What to do next, in one sentence. |
+| `remedy` | string | yes | What to do next, in one sentence. For a failure of the service, exactly [the service's words](#the-services-words). |
 | `action` | string | no | The name of the single action that fixes it, when one exists, for example `enable_supports`. A user interface may offer it as a button. |
 | `retryable` | boolean | yes | Whether the same request may succeed if sent again unchanged. |
-| `detail` | string | yes | The underlying evidence for the server log: the tool's own words, the exit code, the printer's status. Never shown to a user. May be empty only when there is truly none. |
+| `detail` | string | yes | Everything support needs to tell this failure from any other, for the log only: first what went wrong in the component's own words (the specific sentence a failure of the service no longer shows a user goes here), then the evidence: the tool's own words, the exit code, the figures, the printer's status. Never shown to a user, in any form. May be empty only when there is truly none. |
 | `orca_sentence` | string | no | From phase 2: Orca Slicer's own sentence about the failure, exactly as Orca wrote it, as a quotation a user may read ("Object can't be printed for empty layer between 9.9 and 11.34."). Present on `slice.empty_layers` and `slice.empty_layers_with_supports` only, the two failures about a gap with nothing under it, and on those only when Orca wrote such a sentence. At most 300 characters. |
 
 The missing parts of `missing_parts` are defined under
 [Parts missing from the part store](plate-configuration.md#parts-missing-from-the-part-store).
+
+## Two kinds of failure
+
+PenguinSlicer is a hosted service, and its sentences are those of one: a user reads what
+they can do something about, and nothing of how the service works inside. Every code is of
+one of two kinds, listed for each code under [Every code and its kind](#every-code-and-its-kind):
+
+- **A failure the user can act on.** Something about what the user asked for, or about their
+  work, their printer or their sign-in: the plate is too large to slice, two instances are
+  too close, settings Orca refuses together, a part resting on an edge, a printer not in the
+  list, a busy printer, a sign-in that ran out. Its `message` says what is wrong and its
+  `remedy` what to change, in words of its own, with no figure of the inside: "This plate is
+  too large to slice." says enough, and the memory ceiling behind it goes to the `detail`.
+  A figure the user can act on stays: a size limit of a part or a sliced file, a distance
+  between instances, a height.
+- **A failure of the service.** Something went wrong inside PenguinSlicer that nothing the
+  user changes can fix: files that cannot be written, a sliced file that cannot be saved,
+  profiles that cannot be read, the slicer missing, not starting, stopped or crashed, a
+  request the page should never have sent, a server that does not answer. All of them show
+  a user the same `message` and the same `remedy`, [the service's words](#the-services-words);
+  each keeps its own `code`, `retryable` and full `detail`, so that the log alone tells them
+  apart.
+
+A code whose cases fall in both kinds is listed with the case that decides; the only one is
+`slice.part_missing`.
+
+## The service's words
+
+Every component gives every failure of the service exactly these two sentences, character
+for character:
+
+| Field | Words |
+|---|---|
+| `message` | Something went wrong inside PenguinSlicer. |
+| `remedy` | Nothing you did caused it; if it happens again, tell the PenguinSlicer team. |
+
+They name the PenguinSlicer team and give no means of reaching it: no address, page or
+link. They never offer to try again, since for many of these failures trying again cannot
+help. A user interface offers to try again only where it can: for a failure of the service
+with `retryable` true, by its button (**Slice again** on the Preview step) or by its quiet
+retry; for one with `retryable` false, by no button at all.
+
+## What a user never reads
+
+No `message` or `remedy`, of either kind and of any component, says anything of these. They
+go to the `detail`, and so to the log, for whoever runs PenguinSlicer:
+
+- disk space, a full disk, or a figure of disk;
+- working files or folders, a scratch folder, the part store, a store or bucket, or a
+  file of the service's own being written or read;
+- a memory figure or a memory ceiling, or that memory ran out;
+- that the server or the service needs fixing, or needs anything;
+- what crashed, stopped or was killed, or which process did;
+- the slicer's settings files or profiles being unreadable or missing;
+- a request "not offered", an unknown path or method, and any word of HTTP: a status, a
+  request, a header, a method, a path, `Content-Length`;
+- a code, of PenguinSlicer's or of Orca's, an exit status or a signal;
+- the name of a component, a route, a setting of the service, or a function.
+
+A sentence may still say "the slicer" for what slices a plate and "the server" for
+PenguinSlicer's end of the connection, as in a busy slicer or a server being slow, where
+the user can wait.
+
+## Details
+
+A user interface folds under **Details** only what a user can use, and nothing of the inside:
+
+- on `slice.empty_layers` and `slice.empty_layers_with_supports`, `orca_sentence`, marked as
+  Orca's, beside the slice service's own words of where to look on the part
+  ([Orca's own sentence under Details](../wizard/README.md#orcas-own-sentence-under-details));
+- on a failed print, from phase 5, the printer's own fault as printer delivery reports it
+  in the final report's `failure_details`
+  ([the codes of the printer requests](wizard-front-server.md#the-codes-of-the-printer-requests)).
+
+Nothing else is ever under Details: not the `detail`, not the `code`, not a time, an id or
+an exit status. A failure of the service has no Details.
+
+## Every code and its kind
+
+Every code a component can produce, with its kind. "Can act on" is a failure the user can
+act on; "The service's" is a failure of the service, whose `message` and `remedy` are
+[the service's words](#the-services-words). The sentences of each code are in its
+component's details file; where a sentence that a user can act on must lose a figure of the
+inside, the new words are given here.
+
+### The slice service's
+
+| Code | Kind | Note |
+|---|---|---|
+| `slice.no_user_key` | The service's | A fault of the front server's |
+| `slice.bad_plate_configuration` | The service's | The page made the plate configuration; nothing on the plate fixes a malformed or oversize one |
+| `slice.too_many_instances` | Can act on | |
+| `slice.too_many_parts` | Can act on | |
+| `slice.unknown_printer` | Can act on | |
+| `slice.profiles_not_offered` | Can act on | |
+| `slice.bad_overrides` | Can act on | For a setting the table of settings does not hold, the sentence is "The setting <its label, or its name when it has none> cannot be changed here." and the reason (programmatic, not offered, a filament or printer setting) goes to the `detail`; a value that does not fit keeps its sentence |
+| `slice.profile_unreadable` | The service's | |
+| `slice.part_missing` | Can act on, with `where.missing_parts`; the service's, without | With `missing_parts` the page sends the parts again and the user sees nothing; the `message` is "2 of this plate's parts must be sent again." (or "One of this plate's parts must be sent again."), never that the slicer no longer has them |
+| `slice.bad_units` | The service's | The page always sends the units |
+| `slice.part_unreadable`, `slice.part_not_binary`, `slice.part_too_small`, `slice.part_no_volume`, `slice.part_too_large` | Can act on | |
+| `slice.part_too_detailed` | Can act on | The size refused before the body is read is said by [the rule for sizes](README.md#sizes-a-user-reads): "This part is too detailed to print here: it is larger than 7.5 MB." |
+| `slice.placement_off_plate`, `slice.placement_too_tall`, `slice.placement_too_close` | Can act on | |
+| `slice.busy` | Can act on | The user waits and slices again |
+| `slice.stopping` | Can act on | Shown as waiting while the page submits again by itself |
+| `slice.scratch_unwritable` | The service's | `retryable` true |
+| `slice.orca_missing`, `slice.orca_unstartable` | The service's | |
+| `slice.timeout` | Can act on | Fewer instances, or a simpler part |
+| `slice.cancelled` | The service's | Never shown: its report carries no error report but `cancel_reason` |
+| `slice.out_of_memory` | Can act on | The `message` is "This plate is too large to slice.", with no figure; the measured peak and the ceiling go to the `detail` |
+| `slice.orca_crashed` | The service's | |
+| `slice.orca_killed` | The service's | `retryable` true |
+| `slice.orca_too_close`, `slice.crosses_edge`, `slice.empty_layers`, `slice.empty_layers_with_supports`, `slice.no_layers`, `slice.print_empty`, `slice.nothing_on_plate`, `slice.orca_failed`, `slice.rests_on_an_edge`, `slice.left_off_plate` | Can act on | |
+| `slice.no_output`, `slice.unreadable_output`, `slice.no_gcode` | The service's | `retryable` true |
+| `slice.output_unwritable` | The service's | |
+| `slice.output_too_large` | Can act on | Its limit read "50 MB" |
+| `slice.unknown_job`, `slice.not_ready`, `slice.file_gone`, `slice.bad_request` | The service's | Answered to the front server, which reaches a page with codes of its own |
+| `slice.unexpected` | The service's | |
+
+A part refused when it is uploaded keeps the remedies about adding the part again for the
+codes a user can act on; an upload's failure of the service gets the service's words too.
+
+### The front server's
+
+| Code | Kind | Note |
+|---|---|---|
+| `front.not_signed_in`, `front.sign_in_refused`, `front.sign_in_failed` | Can act on | |
+| `front.onshape_unreachable` | Can act on | Onshape's, not PenguinSlicer's: the user waits |
+| `front.group_not_allowed`, `front.configuration_changed`, `front.configuration_invalid` | Can act on | |
+| `front.not_from_wizard` | The service's | |
+| `front.slice_unknown`, `front.sliced_file_expired` | Can act on | Slice again |
+| `front.sliced_file_not_ready` | The service's | A fault of the page |
+| `front.sliced_file_too_large` | Can act on | "This plate's sliced file would be larger than 50 MB.", never "too large to keep" |
+| `front.delivery_unknown` | Can act on | |
+| `front.slice_unreachable`, `front.state_bucket_unreachable`, `front.unexpected` | The service's | `retryable` true: a quiet retry first |
+| `front.too_many_requests`, `front.too_many_streams` | Can act on | |
+| `front.too_many_reports` | The service's | Never shown: the page drops the report |
+| `front.bad_request`, `front.no_such_request` | The service's | |
+
+### Printer delivery's
+
+Every `delivery.*` code is one the user can act on, since each is about the printer, the
+computer beside it or the user's print, except `delivery.request_too_large`, a failure of
+the service. Their sentences are in
+[printer delivery's details](../delivery/README-details.md#error-reports).
+
+### The wizard's own
+
+The wizard's own codes (`wizard.*`, in
+[its details file](../wizard/README-details.md)) follow the same two kinds and the same
+rules: a fault of the page's own is a failure of the service, with the service's words.
 
 ## Actions
 
@@ -46,7 +203,7 @@ itself, by these codes, so each is never renamed once released
 
 | Code | What the wizard does |
 |---|---|
-| `slice.part_missing` | With `where.missing_parts`: uploads those parts and submits again, showing nothing. Without: a fault of the page, shown as a failure |
+| `slice.part_missing` | With `where.missing_parts`: uploads those parts and submits again, showing nothing. Without: a failure of the service |
 | `slice.busy` | An amber message with Slice again; never submits again by itself |
 | `slice.stopping` | Shows the slice as waiting while the slicer restarts and submits again by itself, for up to 300 seconds |
 | `slice.empty_layers` | Turn on Supports and slice again; Back to Layout; Orca's sentence under Details |
@@ -55,15 +212,19 @@ itself, by these codes, so each is never renamed once released
 | `slice.orca_failed` | Slice again; Back to Layout |
 | `slice.rests_on_an_edge` | Back to Layout, as its action `choose_orientation` asks, and no Slice again, since the same plate would fail the same way. The wizard does not offer a hull face on which a part rests on no face of its own by the default first layer, but the code still comes for a plate it laid out: on a bounding-box patch, which that rule does not test; with a first layer set wider or lower than the default's; on a face within a few hundredths of a millimetre of the rule's threshold, where the wizard's measure and the slice service's differ; and from a plate laid out by another page version |
 | `slice.out_of_memory`, `slice.output_too_large` | Back to Parts, and no Slice again, since the same plate would fail the same way |
-| `slice.placement_off_plate`, `slice.placement_too_tall`, `slice.placement_too_close`, `slice.orca_too_close`, `slice.crosses_edge`, `slice.nothing_on_plate`, `slice.left_off_plate`, `slice.too_many_instances`, `slice.too_many_parts`, `slice.part_too_large`, `slice.bad_plate_configuration` | Back to Layout |
-| `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides`, `slice.profile_unreadable` | Back to Settings |
+| `slice.placement_off_plate`, `slice.placement_too_tall`, `slice.placement_too_close`, `slice.orca_too_close`, `slice.crosses_edge`, `slice.nothing_on_plate`, `slice.left_off_plate`, `slice.too_many_instances`, `slice.too_many_parts`, `slice.part_too_large` | Back to Layout |
+| `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides` | Back to Settings |
 | `slice.no_layers`, `slice.print_empty` | Back to Parts |
 | `front.sliced_file_too_large` | As `slice.output_too_large` |
+| Every failure of the service ([Every code and its kind](#every-code-and-its-kind)) on a slice | The service's words; **Slice again** when `retryable` is true, and no button when it is false; no Details |
+| Every failure of the service on an upload | The service's words in the notification; the part is not added |
 
 ## Rules
 
 - `message` and `remedy` are complete sentences and never blame the user.
 - `remedy` never proposes an action that cannot help.
+- `message` and `remedy` hold nothing listed under [What a user never reads](#what-a-user-never-reads);
+  a failure of the service holds exactly [the service's words](#the-services-words).
 - `detail` is captured before any cleanup removes its source.
 - No field ever holds a secret: no token, access code or pairing code.
 - **Orca's words reach a user in one place only.** `detail` is never shown to a user; a
@@ -77,7 +238,10 @@ itself, by these codes, so each is never renamed once released
   changes it is noticed before any user sees the change.
 - Every `code` a component can produce is listed in that component's guide, and each has a
   test that produces it on purpose; each of the two codes that carry `orca_sentence` has a
-  test that it carries it, and the other codes a test that they do not.
+  test that it carries it, and the other codes a test that they do not. Each component also
+  has a test over every code it produces: a failure of the service carries exactly the
+  service's words, and no other `message` or `remedy` holds a word of
+  [What a user never reads](#what-a-user-never-reads).
 
 ## Examples
 
@@ -96,3 +260,7 @@ is the slice service's answer when the real Orca refuses the bracket laid on the
 hull across the L's open corner; the slice service's real-Orca suite asserts that its report
 equals the file but for Orca's own lines of the detail, and its fast suite that every field but
 the instance's name and the detail is what its code gives.
+[examples/error-report-service.json](examples/error-report-service.json) is a failure of the
+service as the slice service reports it, `slice.orca_killed`: the service's words, and what
+went wrong only in the `detail`; the slice service's suite asserts that its report for that
+failure equals the file but for the evidence after the detail's first line.
