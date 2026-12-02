@@ -13,7 +13,7 @@ anything that can take more than a few seconds: a slice, a delivery, a print.
 | `stage_label` | string | no | The stage in words a user understands. |
 | `fraction` | number | no | How far through the whole job, from 0 to 1. Left out when it cannot be known; never invented. |
 | `elapsed_s` | number | yes | Seconds since the job started running; it may carry a fraction (a slice job's is to the millisecond). |
-| `expected_s` | number | no | The expected total running time in seconds, when an estimate exists; it may carry a fraction. |
+| `expected_s` | number | no | The expected total running time in seconds, when an estimate exists; it may carry a fraction. On a slice job, the slice service's rough estimate: it keeps sending and logging it, so that the estimate can be fitted again, and no user interface shows it (see [A slice job's reports](#a-slice-jobs-reports)). |
 | `sequence` | integer | yes | Increases by one with every report of a job, so a client can tell a missed report from a repeated one. |
 | `error` | object | when `state` is `failed` | The [error report](error-report.md). |
 | `ahead` | integer | when a slice job's `state` is `queued` | From phase 2: how many slice jobs are ahead of this one, those running and those waiting before it, counted over every user. 0 or more. |
@@ -29,7 +29,7 @@ for a print. It never changes the meaning of the fields above.
 | The report | Means | What the wizard does |
 |---|---|---|
 | `queued`, with `ahead` | The slice job is waiting for the slicer, behind `ahead` others | Shows the slice as waiting, with how many are ahead ("2 slices ahead of yours.") |
-| `running` | Orca, or the slice service around it, is working | Shows the stage, the fraction and the times |
+| `running` | Orca, or the slice service around it, is working | Shows the stage, the fraction and the time elapsed (`elapsed_s`) |
 | `done` | The sliced file is stored and can be fetched | Shows the result |
 | `failed`, with `error` | The slice failed; the error report says why | Shows the error report's sentences |
 | `cancelled`, `cancel_reason` `replaced` | A later slice job of the same plate replaced it | Nothing: it already follows the later one |
@@ -37,6 +37,15 @@ for a print. It never changes the meaning of the fields above.
 
 A slice cannot be cancelled by hand, so no page meets `requested`. A `cancelled` slice job
 has no sliced file and no error report.
+
+**The seconds expected are not shown.** A slice job's reports carry `expected_s`, the slice
+service's estimate, which is right only to within a factor of two to five; the slice service
+sends it and writes it to its log, and the front server passes it on unchanged. The wizard
+shows neither a time left nor that a slice is taking longer than expected: only the stage,
+the fraction and the time elapsed. *To be built (the owner's feedback on the phase 2 review,
+item 15): as built, the wizard shows a time left from `expected_s`, and "taking longer than
+the expected" once the slice has run 1.3 times it.* A better estimate is future work
+([the plan](../docs/plans/penguin-slicer-plan.md#known-future-work)).
 
 **A slice job's stages,** in the order they come, each with its `stage_label` and whether
 Orca's own `fraction` moves through it. A page that lists the stages (the wizard's slicing
