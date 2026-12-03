@@ -38,7 +38,13 @@ built. What waits for the real printer is in "What waits for the real printer" u
 [Phase 5, the real printer](#phase-5-the-real-printer).
 The owner's review of phase 2 (Wed 2026-12-02), items 1 to 9 and 27, is built in the Parts step,
 the Settings step and advanced settings as their sections say, each departure from the mockup
-listed under [Departures on the owner's order](#departures-on-the-owners-order).
+listed under [Departures on the owner's order](#departures-on-the-owners-order); and items 15,
+17, 20 and 21: the slicing card with the time taken and no time left
+([The slicing card](#the-slicing-card)), the Send step's shorter message with no printer paired
+([When Send is not offered](#when-send-is-not-offered)), [Sizes](#sizes) with the part's limits
+of 7,864,320 bytes and 157,284 triangles, and the two kinds of failure with the service's words
+and the walk over every sentence file
+([Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure)).
 Everything else here is the design to build in later phases: every screen, state and message of the guide, in
 the builder's terms, with the names the guide leaves out (requests, fields, error codes,
 constants, stored records, tests), the figures, the tests each part needs, and an order in
@@ -214,7 +220,7 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `LAST_PRINT_NOTE_H` | 12 | The last-print note and "Last print finished…" go | [decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7) |
 | `PAIRING_RATE_LIMIT_FALLBACK_S` | 60 | The pairing form, or Send, off after a `429` `delivery.rate_limited` whose `Retry-After` is missing or cannot be read: the longest the contract names (1 to 60) | This file |
 | `STALE_S`, `OFFLINE_S` | 40, 120 | A print gone quiet; a printer Offline. The page shows what `GET /api/printer` and the delivery job's reports say (`stale`, `offline`) and does not time these itself | Printer delivery's figures |
-| `MAX_PART_BYTES`, `MAX_PART_TRIANGLES` | 7,500,084, 150,000 | One part | [The plate configuration's limits](../contracts/plate-configuration.md#limits) |
+| `MAX_PART_BYTES`, `MAX_PART_TRIANGLES` | 7,864,320 (7.5 × 1,048,576), 157,284 (the most a binary STL holds in it: 84 + 50 × 157,284 = 7,864,284) | One part | [The plate configuration's limits](../contracts/plate-configuration.md#limits) |
 | `MAX_PARTS`, `MAX_INSTANCES` | 25, 150 | Different parts, and instances, on one plate | The same |
 | `MAX_PLATE_CONFIGURATION_BYTES` | 1,048,576 | One submission's body | [Limits in phase 2](../contracts/plate-configuration.md#limits-in-phase-2) |
 | `MARGIN_MM`, `SPACING_MM`, `SPACING_SUPPORTS_MM` | 3, 5, 12 | The placement rules | [The plate configuration's limits](../contracts/plate-configuration.md#limits) |
@@ -536,6 +542,28 @@ message in `tests/layout.test.js`, and a Gusset Plate of 76.2 × 50.8 × 6.35 mm
 through the Parts step's row, the Layout step's selection line and the Preview step's readout in
 millimetres in `tests_browser/test_result_send.py`.
 
+### Sizes
+
+Every size of a file the wizard shows is written by one function, `fileSize(bytes)` in
+`wizard/src/units.js`, by the contracts' rule
+([Sizes a user reads](../contracts/README.md#sizes-a-user-reads); phase 2 review, item 20): a
+kilobyte is 1,024 bytes and a megabyte 1,048,576, "kB" and "MB"; under 1,024 bytes the size is
+in bytes ("1 byte", "684 bytes", "1,000 bytes"); otherwise `t = ceil(10 n / 1,024)` tenths of a
+kilobyte while `t` is under 10,240 ("1 kB", "12.4 kB", "1,023.9 kB"), else
+`ceil(10 n / 1,048,576)` tenths of a megabyte ("1 MB", "7.5 MB", "50 MB", "51.3 MB"). The tenth
+is written only when it is not 0, thousands take a comma. Rounding is always up, so 7,864,320
+bytes reads "7.5 MB" and 7,864,321 "7.6 MB"; 52,428,800 reads "50 MB". It serves the refusal of
+a part over the limit (`wizard.part_over_size`, its size and the limit) and Download's
+notification (`DOWNLOADED`, the details' `size_bytes`, left out when that is not a whole number
+of bytes from 0 up). Anything that is not a whole number of bytes from 0 up throws: a fault of
+the page.
+
+Tests (`tests/units.test.js`): each boundary the contract names, each side of it (1,023 and
+1,024 bytes; 1,048,473 and 1,048,474 bytes; the two limits and one byte over each), the
+comma and the dropped tenth, and the refusal of a size that is not a whole number of bytes;
+Download's notification at the sliced file's limit, at the kilobytes' last figure and in bytes
+(`tests/result.test.js`).
+
 ## Who writes the sentences of a failure
 
 **The component that failed writes the sentences.** Every failure arrives as an
@@ -554,7 +582,28 @@ Settings). The page acts on a report's `code` and `retryable`, never on the stat
 | Printer delivery's, from phase 5: a send refused, a print that failed or waits for a person, a wrong pairing code, a limit passed | `delivery.*` | Printer delivery | Shows them as they are |
 | The front server's own: a sign-in that could not be made, a group the user is not in, a sliced file that has expired or would be too large | `front.*` ([its list](../contracts/wizard-front-server.md#the-front-servers-error-reports)) | The front server | Shows them as they are |
 | The Onshape integration's, from phase 4: a part Onshape cannot export | Named in phase 4 | The Onshape integration | Shows them as they are |
-| In the browser: no answer from the front server, an answer of the front server the page cannot read, the page's own checks before sending (a file over the size limit, a twenty-sixth part, a plate over 150 instances, a setting's value that does not fit), every placement problem on the Layout step, a file the page itself cannot read, a 3D view that is lost, storage that fails | `wizard.*` (`wizard.bad_answer`, `wizard.layout_failed`, `wizard.part_not_drawable`, `wizard.part_over_size`, `wizard.file_unreadable`, `wizard.too_many_parts`, `wizard.too_many_instances`, `wizard.setting_refused`, `wizard.plate_not_ready`, `wizard.plate_configuration_over_size`, `wizard.preview_unreadable`, `wizard.preview_failed`, `wizard.preview_not_drawable`, …): the wizard's own, gathered in `wizard/src/sentences.js`, for the Preview step's checks before sending (`wizard.plate_not_ready`, `wizard.plate_configuration_over_size`) in `wizard/src/slicing-sentences.js`, for the geometry, `wizard/src/geometry/errors.js` (not `messages.js`, a name the worker's module has), and for the layer preview `wizard/src/preview/preview-errors.js` ([The layer preview](#the-layer-preview)) | The wizard | Writes them |
+| In the browser: no answer from the front server, an answer of the front server the page cannot read, the page's own checks before sending (a file over the size limit, a twenty-sixth part, a plate over 150 instances, a setting's value that does not fit), every placement problem on the Layout step, a file the page itself cannot read, a 3D view that is lost, storage that fails | `wizard.*` (`wizard.bad_answer`, `wizard.layout_failed`, `wizard.part_not_drawable`, `wizard.part_over_size`, `wizard.file_unreadable`, `wizard.too_many_parts`, `wizard.too_many_instances`, `wizard.setting_refused`, `wizard.plate_not_ready`, `wizard.plate_configuration_over_size`, `wizard.preview_unreadable`, `wizard.preview_failed`, `wizard.preview_not_drawable`): the wizard's own, gathered in `wizard/src/sentences.js`, for the Preview step's checks before sending (`wizard.plate_not_ready`, `wizard.plate_configuration_over_size`) in `wizard/src/slicing-sentences.js`, for the geometry, `wizard/src/geometry/errors.js` (not `messages.js`, a name the worker's module has), and for the layer preview `wizard/src/preview/preview-errors.js` ([The layer preview](#the-layer-preview)) | The wizard | Writes them |
+
+**Two kinds of failure, and the service's words** ([the error report's contract](../contracts/error-report.md#two-kinds-of-failure);
+phase 2 review, item 21). Every code is a failure the user can act on or a failure of the
+service. The wizard's own codes of the service's kind are `wizard.bad_answer` (`retryable`
+true), `wizard.plate_configuration_over_size` (false), `wizard.layout_failed`,
+`wizard.preview_failed` and `wizard.preview_unreadable` (each true): each carries exactly
+`SERVICE_WORDS` (`wizard/src/service-words.js`, a module with no imports so that the workers'
+sentence files take it), "Something went wrong inside PenguinSlicer." and "Tell the
+PenguinSlicer team what you were doing when it happened.", what went wrong being in its
+`detail` only. The other component's failures of the service arrive in the same words, which
+the wizard shows as they are. On a slice, a failure of the service (`SERVICE_CODES` and
+`isServiceFailure` in `wizard/src/slicing.js`, the contract's table of kinds; `slice.part_missing`
+only without `where.missing_parts`) has **Slice again** when `retryable` is true and no button
+when it is false, no button for its `action`, and no Details.
+
+**Nothing of the inside.** No sentence the wizard writes says anything the contract's
+[What a user never reads](../contracts/error-report.md#what-a-user-never-reads) lists. The
+one panel line the wizard writes for no answer at all, "The server could not be reached.",
+stays: it names no part of the service and cannot tell the user's own connection from the
+service's. The printer details' "PenguinSlicer needs to be paired with a printer." stays too:
+it asks the user to pair a printer, not to mend the service.
 
 States that are not failures are the wizard's to put into words, from the figures it is
 sent: a slice waiting behind others or waiting while the slicer restarts, a busy printer, a
@@ -570,7 +619,19 @@ made up, and the test checks that exactly those sentences appear, as text and no
 with the button the report's `action` calls for and the wizard's own buttons for that code;
 a report's `detail` never appears; an `orca_sentence` appears only on the two empty-layers
 codes, under Details; a code the page does not know is shown as the last row of
-[When a slice fails](#when-a-slice-fails) and not retried.
+[When a slice fails](#when-a-slice-fails) and not retried. Each failure of the service a slice
+can meet has Slice again exactly when it is retryable and no Details, and the wizard's set of
+the service's codes equals the contract's table (`tests/slicing.test.js`). `tests/user-words.test.js`
+walks every export of every sentence file (`sentences.js`, `slicing-sentences.js`,
+`result-sentences.js`, `printer-sentences.js`, `layout-sentences.js`, `service-words.js`,
+`geometry/errors.js`, `preview/preview-errors.js`): a string as it is, an object through its
+values, a function called with sample arguments and with each of the file's codes; it fails on
+any word of the inside (the contract check's words and the rest of the contract's list put as
+words: the service needing anything, a part of it crashing, stopping or starting, the names of
+components, routes and codes, the wire's words) and on any role word but "the PenguinSlicer
+team"; checks that every one of the thirteen codes of the contract's table "The wizard's own" is
+made, the service's in exactly `SERVICE_WORDS`; and checks that a planted word of each kind is
+caught.
 
 ## Every request: headers, answers and retrying
 
@@ -597,9 +658,12 @@ own and acts as [Reloading for a new version](#reloading-for-a-new-version) says
 successful answer is JSON except the sliced file and the progress streams; the page ignores
 any field it does not know. An answer of the front server that the page cannot read (a body
 that is not JSON where JSON is due, or a failure whose body is not an error report) is the
-wizard's own report `wizard.bad_answer` ("The server gave an answer this page cannot read.",
-"Reload the page to try again.", `retryable` false, its `detail` the path, the status and the
-first `BAD_ANSWER_BODY_CHARS` (200) characters of the body), shown and not retried. A time is RFC 3339 in UTC; a length of time is whole seconds in a
+wizard's own report `wizard.bad_answer`, a failure of the service in the service's words
+(`SERVICE_WORDS`, "Something went wrong inside PenguinSlicer.", "Tell the PenguinSlicer team
+what you were doing when it happened."), `retryable` true (the same request may be answered
+readably next time, so the Preview step offers Slice again), its `detail` the path, the status
+and the first `BAD_ANSWER_BODY_CHARS` (200) characters of the body; shown and never retried by
+the page itself. A time is RFC 3339 in UTC; a length of time is whole seconds in a
 field ending `_s`; where the page must act at a moment the front server reckons, it counts the
 answer's seconds on its own clock from the moment the answer arrived.
 
@@ -1148,7 +1212,7 @@ shown.
 
 | Limit | What the user sees | The wizard's code | The slice service's code |
 |---|---|---|---|
-| A part is at most 7.5 MB (`MAX_PART_BYTES`, 7,500,084 bytes, 150,000 triangles) | A notification, nothing sent: "bracket.stl is 9.1 MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added. Export it again from your CAD program at a coarser resolution.", the file named as the user chose it and its size in megabytes of a million bytes rounded up to 0.1 (`megabytes` in `wizard/src/units.js`), so that 7,500,085 bytes reads 7.6 MB and never the limit itself; "Your other parts are fine." before the remedy while the list holds parts. For a part picked in Onshape, the notification names the part and says it is too detailed to slice here | `wizard.part_over_size` | `slice.part_too_detailed` |
+| A part is at most 7.5 MB (`MAX_PART_BYTES`, 7,864,320 bytes) and 157,284 triangles (`MAX_PART_TRIANGLES`, checked by the worker's reader) | A notification, nothing sent: "bracket.stl is 9.1 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added. Export it again from your CAD program at a coarser resolution.", the file named as the user chose it, its size and the limit both by the rule for sizes ([Sizes](#sizes), `fileSize` in `wizard/src/units.js`), so that 7,864,321 bytes reads 7.6 MB and never the limit itself, and no triangle count; "Your other parts are fine." before the remedy while the list holds parts. For a part picked in Onshape, the notification names the part and says it is too detailed to slice here | `wizard.part_over_size` | `slice.part_too_detailed` |
 | At most 25 different parts on a plate (`MAX_PARTS`, in `wizard/src/geometry/constants.js`) | The twenty-sixth is not added: a red message at the top of the step, "Up to 25 different parts can be printed together, so Gusset Plate was not added. Remove a part to make room, or print it later.", with a × (`message`'s `onClose`, labelled "Close this message"). One message for each refused part, keyed by its hash and units, a second refusal of the same part replacing its first; all go when closed, when a part is removed (there is room again), at Remove all parts and when the user leaves the step (`parts.refusals`, `parts.dismissRefusal`). Raising a listed part's quantity still works | `wizard.too_many_parts` | `slice.too_many_parts` |
 | At most 150 instances on a plate (`MAX_INSTANCES`) | One part's quantity cannot be typed or clicked past 150: the figure is held at 150 as it is typed, and a figure under 1 or not a number becomes 1. When the parts together pass it, the parts still arriving counted, a red message at the top of the step, "163 instances are too many to print together. Up to 150 can be printed together. Lower some quantities and print the rest later.", with no ×, and Next off; a held tab click says "Parts first: up to 150 instances can be printed together." (`INSTANCES_HELD`) | `wizard.too_many_instances` | `slice.too_many_instances` |
 
@@ -1158,8 +1222,9 @@ review, item 2).
 Open: whether the Onshape integration exports an over-size part again more coarsely by
 itself is for phase 4's design ([The limits on a plate](README.md#the-limits-on-a-plate)).
 
-Tests: a file of 7,500,084 bytes is uploaded and one of 7,500,085 is refused with the
-sentence and no request; the twenty-sixth part is refused and the quantity of a listed one
+Tests: the largest binary STL, 157,284 triangles (7,864,284 bytes), is uploaded, a file of
+exactly 7,864,320 bytes passes the size check, and one of 7,864,321 is refused unread with the
+sentence and no request; the worker's reader refuses a header of 157,285 triangles; the twenty-sixth part is refused and the quantity of a listed one
 rises; a quantity stops at 150; parts totalling 151 show the red message and Next off; the
 same file added twice is one row with quantity 2, and the same file under the other units is
 two rows; each failure row of the table, from the fake front server's error report, shows
@@ -1965,7 +2030,7 @@ by which the worker's client reports it: [What the wizard reports about itself](
 | Code | When | `message`; `remedy` |
 |---|---|---|
 | `wizard.part_not_drawable` | A file the reader cannot read (shorter than the header, cut off or padded, no triangles, over `MAX_PART_BYTES` or `MAX_PART_TRIANGLES`, a coordinate not a number), or a part with no hull (flat, a line, a point) | "PenguinSlicer could not show this part, so it cannot be imported."; "Export the part again as a binary STL and add it again." Not retryable; `detail` says what was wrong |
-| `wizard.layout_failed` | A message about a part never read, a message the worker does not know, an `arrange` or `check` with an instance the slice service would refuse as `slice.bad_plate_configuration` (`x` or `y` not a finite number, `angle` not a whole number from 0 to 359, both or neither of `orientation` and `rotation`, an orientation not one of the six, a `rotation` not four finite numbers of length 1 within 1e-6, a `ref` naming no part of the plate configuration or a part missing from the message's `geometry`), or the geometry's own code failing | "PenguinSlicer could not work out the layout of this plate."; "Reload the page; your parts, layout and settings are kept in this browser." Retryable (the remedy holds once the page keeps the plate in the browser's storage, [What the browser keeps](#what-the-browser-keeps), built with the page); `detail` names the fault |
+| `wizard.layout_failed` | A message about a part never read, a message the worker does not know, an `arrange` or `check` with an instance the slice service would refuse as `slice.bad_plate_configuration` (`x` or `y` not a finite number, `angle` not a whole number from 0 to 359, both or neither of `orientation` and `rotation`, an orientation not one of the six, a `rotation` not four finite numbers of length 1 within 1e-6, a `ref` naming no part of the plate configuration or a part missing from the message's `geometry`), or the geometry's own code failing | A failure of the service, in the service's words: "Something went wrong inside PenguinSlicer."; "Tell the PenguinSlicer team what you were doing when it happened." Retryable (reloading the page may mend it and loses nothing, since the page keeps the plate in the browser's storage, [What the browser keeps](#what-the-browser-keeps)); `detail` names the fault |
 
 Tests (`wizard/tests/geometry/`, on Node's runner): on the eight real exported parts kept in the
 repository and the two made parts, the faces, patches and the way auto-orient lays each, as the
@@ -2047,23 +2112,27 @@ before it is sent.
 
 ### The slicing card
 
-A ring gauge with the percentage, the stage in words (the report's `stage_label`), the time taken
-and "about" the time left, a bar, the list of stages with the current one marked, and the line
+A ring gauge with the percentage, the stage in words (the report's `stage_label`), the time taken,
+a bar, the list of stages with the current one marked, and the line
 "Slicing goes on if you step back; change the plate and it starts again."
 ([decision 30](../docs/mockups/print-wizard/DECISIONS.md#preview-step), departed from: no Cancel
-slice). The stages, in order with their words, and the rule for a stage the page does not
-know, are [the progress report's](../contracts/progress-report.md#a-slice-jobs-reports); the
-`fraction` is Orca's own, passed through; the time left is
-`expected_s` less `elapsed_s`, the slice service's estimate, good to about a factor of two.
+slice, and no time left). The stages, in order with their words, and the rule for a stage the
+page does not know, are [the progress report's](../contracts/progress-report.md#a-slice-jobs-reports); the
+`fraction` is Orca's own, passed through. The report's `expected_s` is read by nothing: the card
+shows no time left, no "finishing" and no "taking longer than the expected", since the slice
+service's estimate is wrong by two to five times (phase 2 review, item 15). The mockup's place for
+the time expected (`#slice-expected`, after its `.slice-sep`) holds only the no-news line, in
+amber (`.late`), so the mockup's style sheet and ids stay its own; the card's model has `news`
+and `stalled` and nothing of the estimate.
 
 | State | The report | What the user sees |
 |---|---|---|
-| Waiting behind other slices | `queued`, with `ahead` | The ring empty; the stage line "Waiting for the slicer: 2 slices ahead of yours." (or "1 slice ahead of yours."), updated as `ahead` falls; the time waited counting up; no time left |
+| Waiting behind other slices | `queued`, with `ahead` | The ring empty; the stage line "Waiting for the slicer: 2 slices ahead of yours." (or "1 slice ahead of yours."), updated as `ahead` falls; the time waited counting up |
 | Waiting while the slice service is stopping | The answer `slice.stopping` | The ring empty; a stage line that the slicer is restarting (*proposed*: "The slicer is restarting; your plate will start when it is back."); the time waited counting up |
-| Slicing | `running` | The ring, the stage and the times |
-| The front server cannot be reached | A request of the page's has failed for `RETRY_QUIET_S`, or the progress stream counts as failed | The figures stop, and the time-left line says "no news since 0:41" |
+| Slicing | `running` | The ring, the percentage, the stage and the time taken ("0:31 elapsed") |
+| The front server cannot be reached | A request of the page's has failed for `RETRY_QUIET_S`, or the progress stream counts as failed | The figures stop, and after the time taken, in amber, "no news since 0:41" |
 | Reconnected | The first report after that state | One line on the card: "Reconnected at 1:05. The slice kept running; the progress below is up to date." |
-| The slice service restarted | `GET /api/slices/<slice>` answers `404` `front.slice_unknown` for a slice job submitted less than `SLICED_FILE_KEEP_S` ago | The ring and the stages back to the start, and the line "The slicer restarted, so this slice began again." The page has uploaded the parts again and submitted the plate again by itself, with a new `submission_id` |
+| The slice service restarted | `GET /api/slices/<slice>` answers `404` `front.slice_unknown` for a slice job submitted less than `SLICED_FILE_KEEP_S` ago | The ring and the stages back to the start, and the line "This slice began again from the start." (`SLICER_RESTARTED`, which says nothing of what stopped or started inside the service, item 21). The page has uploaded the parts again and submitted the plate again by itself, with a new `submission_id` |
 | Ended because the slice service was asked to stop | `cancelled`, `cancel_reason` `shutdown` | The same as the row above: the page submits the plate again by itself with a new `submission_id`, and the card starts again with that line |
 | Replaced by the same plate's later slice | `cancelled`, `cancel_reason` `replaced` | Nothing: the page already follows the later slice job |
 
@@ -2082,7 +2151,7 @@ and starts the 300 seconds afresh.
 
 ### No room to wait
 
-A submission answered `503` `slice.busy` (one slice running and two waiting): an amber message in
+A submission answered `503` `slice.busy` (one slice running and four waiting): an amber message in
 place of the slicing card, with the slice service's sentence ("The slicer is busy, try again in a
 minute."), the wizard's own line "Your plate is unchanged.", and **Slice again**, which submits
 with a new `submission_id`. The page does not try again by itself, since a silent queue outside
@@ -2104,27 +2173,31 @@ one for the report's `action`, for the actions that have one
 row says so; and its own Back to Layout, Back to Parts or Back to Settings. The codes below,
 which the page acts on by name, are fixed and never renamed
 ([Codes a user interface acts on](../contracts/error-report.md#codes-a-user-interface-acts-on)).
+A failure of the service ([Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure))
+is not in the rows: it has **Slice again** when `retryable` is true and no button when it is
+false, no button for its `action`, and no Details (`failureButtons` in `wizard/src/slicing.js`).
 
 | Failure | Codes | The wizard's buttons |
 |---|---|---|
-| The plate is not acceptable to the slice service although the Layout step passed it (a disagreement between the two placement checks, or a fault of the page) | `slice.placement_off_plate`, `slice.placement_too_tall`, `slice.placement_too_close`, `slice.crosses_edge`, `slice.nothing_on_plate`, `slice.left_off_plate`, `slice.too_many_instances`, `slice.too_many_parts`, `slice.part_too_large`, `slice.bad_plate_configuration` | Back to Layout |
+| The plate is not acceptable to the slice service although the Layout step passed it (a disagreement between the two placement checks, or a fault of the page) | `slice.placement_off_plate`, `slice.placement_too_tall`, `slice.placement_too_close`, `slice.crosses_edge`, `slice.nothing_on_plate`, `slice.left_off_plate`, `slice.too_many_instances`, `slice.too_many_parts`, `slice.part_too_large` | Back to Layout |
 | Empty layers, supports off | `slice.empty_layers`, `action` `enable_supports` | **Turn on Supports and slice again**; Back to Layout. Folded Details |
 | Empty layers, supports on (a fault in the part's mesh) | `slice.empty_layers_with_supports` | Back to Parts. Folded Details |
-| A profile or setting not accepted | `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides`, `slice.profile_unreadable` | Back to Settings |
+| A profile or setting not accepted | `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides`; and the page's own `wizard.plate_not_ready` | Back to Settings |
 | Two instances' paths would meet | `slice.orca_too_close` | Back to Layout |
 | An instance rests on no face of its own: laid on a bounding-box patch, which step 5 of [Finding the faces a part can lie on](#finding-the-faces-a-part-can-lie-on) does not test; with `initial_layer_line_width` or `initial_layer_print_height` set away from the default process's, which the slice service reads and step 5 does not; on a face within a few hundredths of a millimetre of step 5's threshold, where the wizard's disc sampling and the slice service's polygon offset differ; or on a plate laid out by another page version | `slice.rests_on_an_edge`, `action` `choose_orientation` | Back to Layout |
 | Nothing printable | `slice.no_layers`, `slice.print_empty` | Back to Parts |
 | Too slow: past the slice service's time limit, today 240 seconds | `slice.timeout` | **Slice again**; Back to Parts |
 | The sliced file would be larger than 50 MB | `slice.output_too_large`; `front.sliced_file_too_large`, in a `failed` report, should one reach the front server | Back to Parts; no Slice again, since the same plate would give the same file |
-| Out of memory: past the most memory the slice service allows one plate, today 2,000 MB | `slice.out_of_memory` | Back to Parts; no Slice again, since the same plate would run out the same way |
+| Too large: past the most memory the slice service allows one plate | `slice.out_of_memory` | Back to Parts; no Slice again, since the same plate would fail the same way |
 | Orca failed with only a general reason | `slice.orca_failed` | **Slice again**; Back to Layout |
-| Orca crashed or was stopped, its sliced file missing or damaged, or the slice service itself failed | `slice.orca_crashed`, `slice.orca_killed`, `slice.orca_missing`, `slice.orca_unstartable`, `slice.no_output`, `slice.unreadable_output`, `slice.no_gcode`, `slice.output_unwritable`, `slice.scratch_unwritable`, `slice.unexpected`, and any code the wizard does not know | **Slice again**; Back to Layout |
+| A failure of the service: Orca crashed, stopped or could not start, its sliced file missing, damaged or unsaved, working files unwritable, profiles unreadable, a malformed plate, the slice service's own fault, the front server's or the page's | `slice.bad_plate_configuration`, `slice.profile_unreadable`, `slice.bad_units`, `slice.part_missing` without `missing_parts`, `slice.orca_crashed`, `slice.orca_killed`, `slice.orca_missing`, `slice.orca_unstartable`, `slice.no_output`, `slice.unreadable_output`, `slice.no_gcode`, `slice.output_unwritable`, `slice.scratch_unwritable`, `slice.unexpected`, the front server's of that kind, `wizard.bad_answer`, `wizard.plate_configuration_over_size` | **Slice again** when `retryable` is true; otherwise none |
+| A code the wizard does not know | Any other | **Slice again**; Back to Layout |
 
 The sentences are the slice service's ([its list](../slice/README.md#when-things-go-wrong)); for
-example, out of memory reads today "This plate is too large to slice: the slicer needed more than
-the 2,000 MB of memory it may use.", with its remedy of fewer instances or a new
-plate, or for a single instance to split or simplify the part. There is no "plate too large"
-refusal before slicing (fake 9): a plate too heavy to slice ends as out of memory or too slow.
+example, too large reads "This plate is too large to slice.", with no figure of the service's,
+and its remedy of fewer instances or a new plate, or for a single instance to split or simplify
+the part. There is no "plate too large" refusal before slicing (fake 9): a plate too heavy to
+slice ends as too large or too slow.
 
 **Turn on Supports and slice again** sets `enable_support` to `"1"` (with `support_type`
 `tree(auto)`) among the changes and runs the placement check at 12 mm first. A plate that passes
@@ -2184,18 +2257,18 @@ into the mockup's `#slice-card` (without `#btn-cancel`), `#preview-errors` and
 - **Before sending,** a plate whose filament or profile the configuration does not hold is the
   wizard's `wizard.plate_not_ready` ("This plate cannot be sliced: its filament or profile is
   not one the configuration offers.", Back to Settings), and a body over
-  `MAX_PLATE_CONFIGURATION_BYTES` is `wizard.plate_configuration_over_size` (Back to Parts);
-  neither is sent.
+  `MAX_PLATE_CONFIGURATION_BYTES` is `wizard.plate_configuration_over_size`, a failure of the
+  service in the service's words, its figures in the detail only, with no button (`retryable`
+  false: the page's plates always fit, so the same plate fails the same way); neither is sent.
 - **Before any answer** the card shows the first stage, "Waiting for the slicer", with the time
   waited. A running report with no `stage` (the slice service's first after a slice starts)
   marks no stage current and shows no stage line. While waiting (behind others or while the
-  slice service stops) the time line reads "0:12 waited", with no time left; while slicing
-  "0:31 elapsed · about 0:44 left", "finishing" in the last second, and past 1.3 times the
-  time expected "taking longer than the expected 1:15" in amber (the mockup's). The no-news
-  line names the card's time at the last report, the stage line adds " (last heard)", the ring
-  and the bar stay where they were and the ring's layers go out; the time taken goes on
-  counting. "Reconnected at …" shows for `RECONNECTED_LINE_S`. The line that the slicer
-  restarted stays while the card shows.
+  slice service stops) the time line reads "0:12 waited"; while slicing "0:31 elapsed", and
+  nothing more however near or far past the seconds expected (phase 2 review, item 15). The
+  no-news line ("0:41 elapsed · no news since 0:31", in amber) names the card's time at the
+  last report, the stage line adds " (last heard)", the ring and the bar stay where they were
+  and the ring's layers go out; the time taken goes on counting. "Reconnected at …" shows for
+  `RECONNECTED_LINE_S`. The line that the slice began again stays while the card shows.
 - **The stopping answer** is sent again at the waits of retrying until accepted; at
   `RETRY_TOTAL_S` the request is parked on the retry board as failing since the first stopping
   answer, which gives the red line with Try again; Try again, or any other request's answer,
@@ -2524,8 +2597,8 @@ graphics memory until garbage collection.
 
 | Code | When | Message | Remedy | Retryable |
 |---|---|---|---|---|
-| `wizard.preview_unreadable` | The sliced file is not a zip archive, has no `Metadata/plate_1.gcode`, cannot be inflated, has no layers, has layers but no extrusion to draw, has a layer taller than a box can be, or has a `; Z_HEIGHT:` that is not a number of millimetres from 0 up or a `; LAYER_HEIGHT:` that is not one above 0 (the detail names the line) | PenguinSlicer could not read this plate's sliced file to draw its preview. | Slice the plate again; the sliced file can still be downloaded on the Send step. | no |
-| `wizard.preview_failed` | The preview's worker fails as a whole, or the drawing code fails, or the page gives an instance no part's corners: a fault of the page's own | PenguinSlicer could not draw the layer preview of this plate. | Reload the page; your parts, layout and settings are kept in this browser. | yes |
+| `wizard.preview_unreadable` | The sliced file is not a zip archive, has no `Metadata/plate_1.gcode`, cannot be inflated, has no layers, has layers but no extrusion to draw, has a layer taller than a box can be, or has a `; Z_HEIGHT:` that is not a number of millimetres from 0 up or a `; LAYER_HEIGHT:` that is not one above 0 (the detail names the line) | The service's words: Something went wrong inside PenguinSlicer. | Tell the PenguinSlicer team what you were doing when it happened. | yes: a new slice may mend it, so the message offers Slice again; the sliced file can still be downloaded |
+| `wizard.preview_failed` | The preview's worker fails as a whole, or the drawing code fails, or the page gives an instance no part's corners: a fault of the page's own | The service's words, as above | As above | yes: reloading the page may mend it |
 | `wizard.preview_not_drawable` | The browser gives no WebGL 2 context | This browser cannot draw the layer preview: its 3D drawing is turned off or missing. | Turn on hardware acceleration in the browser's settings, or use a current Chrome; the sliced file can still be downloaded on the Send step. | no |
 
 Each is also reported once as `page_failed`, with its code and detail. Tests: on Node, the reading
@@ -2593,12 +2666,10 @@ and the footer's `#btn-do`, "Download the sliced file", alone in `#final-action`
   (`?group=<id>`) under the details' `file`, through the download seam `wizard/src/seams/download.js`
   (`saveLink`: a hidden link with `download`, clicked), so that the page never holds the file, and
   the panel's notification says "Downloaded the sliced file of 2 instances (1.8 MB)." (`DOWNLOADED`;
-  `sizeText`: megabytes of a million bytes to one decimal, as a part's row and the refusal of a
-  part over 7.5 MB count them, so that "MB" means one size on the panel (the contracts' 50 MB cap
-  alone counts 1,048,576: a file at the cap reads 52.4 MB, and `slice.output_too_large` and
-  `front.sliced_file_too_large` give the cap as 52.4 MB), whole kilobytes of a thousand bytes under what would read 1000 KB, else
-  bytes; a `size_bytes` below 0 is left out, as `null`
-  is, with `DOWNLOADED_NO_SIZE`). Details that arrive once the view is no longer this sliced
+  the size by `fileSize`, the one rule for sizes ([Sizes](#sizes)), so a file at the 50 MB cap
+  reads "50 MB" as `slice.output_too_large` and `front.sliced_file_too_large` give the cap; a
+  `size_bytes` that is not a whole number from 0 up is left out, as `null` is, with
+  `DOWNLOADED_NO_SIZE`). Details that arrive once the view is no longer this sliced
   plate's `done` (it expired, or a new slice ended) are set aside: `{ok: false}`, nothing saved,
   no notification, nothing taken. While one is under way `#btn-do` is `aria-busy="true"`, with
   the progress pointer and opacity 0.75 (`css/wizard.css`, designed here: the mockup draws no
@@ -2672,13 +2743,18 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   expected finish (counted as the details count it), each left out while its figure is `null`;
   `waiting_label` and `at_the_printer` in amber, joined as the details join them; then "Send comes
   back when the printer is free; nothing queues."
-- **No printer paired:** the amber message, its `.todo` holding "Anyone in 6238 (Popcorn Penguins)
-  can pair one: …", the link Pair a printer (a `.linkish` button, `printerIcon.openPairing()`:
-  the details opened, pinned and the field focused), a full stop after it outside the link, and
-  "Meanwhile, download the file and print it
-  from Orca Slicer or Bambu Studio."; no action button in the message, since the footer's button,
-  right under it, is Download the sliced file with no caret. The group's name is the current
-  group's from `GET /api/me`, "your group" when none is known (`groupName` in `pairing.js`).
+- **No printer paired** (phase 2 review, item 17): the amber message, its `.what` "Sliced file
+  cannot be sent directly to printer." (`NO_PRINTER_WHAT`) and its `.todo` one link, the whole
+  sentence "Follow these instructions to pair a printer with PenguinSlicer." (`NO_PRINTER_LINK`;
+  the owner's "Penguin Slicer" written as the product's one name), an `<a>` to `PAIRING_GUIDE`
+  (`wizard/src/printer-model.js`, the page on how to pair a printer on GitHub's `main`) with
+  `target="_blank"` and `rel="noopener"`, styled by the mockup's `.msg .todo a`. The whole
+  sentence is the link, not "these instructions" alone, so its name read aloud says where it
+  leads and it is a large target at 320 px. Nothing names the group, Orca Slicer or Bambu Studio.
+  No action button in the message, since the footer's button, right under it, is Download the
+  sliced file with no caret. Pairing itself stays in the printer details, reached from the
+  printer-status icon on every step ([Pairing a printer](#pairing-a-printer)); the page of
+  instructions says so.
 - **The button** (`model().button`): with a printer paired, "Send to Shop H2S" and the mockup's
   `#btn-do-caret` and `#do-menu` (built by `send-step.js` and put in `#final-action` only then,
   so that phase 2's step has no caret), its items "Send to Shop H2S" and "Download the sliced
@@ -2910,7 +2986,7 @@ news and the press, is shown with printer delivery's sentence in the same place.
 | `unreachable`, no print followed | An amber message: "Shop H2S does not answer the computer beside it, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
 | `not_understood`, no print followed | An amber message: "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
 | `not_heard_from` | Send off, with one line: "Waiting to hear from Shop H2S." (a few seconds after the front server restarts, up to half a minute after pairing) | None: designed in the guide |
-| `no_printer` | An amber message: "No printer is paired with PenguinSlicer, so nothing can be sent. Anyone in 6238 (Popcorn Penguins) can pair one: start the PenguinSlicer program on the computer beside the printer and type the code it shows.", then the link **Pair a printer**, which opens the printer details, then "Meanwhile, download the file and print it from Orca Slicer or Bambu Studio.", and Download. The step has no pairing form of its own, and nothing on it names a printer | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
+| `no_printer` | An amber message: "Sliced file cannot be sent directly to printer." and the one sentence "Follow these instructions to pair a printer with PenguinSlicer.", all of it a link to the page on how to pair a printer on GitHub, in a new tab; and Download. The step has no pairing form of its own, and nothing on it names a printer (phase 2 review, item 17) | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
 
 **Nothing queues:** a send to a busy printer is refused rather than held, because a queued plate
 would start by itself on a plate nobody has cleared.
@@ -3211,7 +3287,9 @@ PenguinSlicer, from any computer. The code is good for fifteen minutes and one u
 form** is in the printer details only: one field, "Pairing code", taking capitals or small letters
 with or without the hyphen; a **Pair** button; a link, "How to pair a printer", to
 [the page of that name](../docs/guides/how-to-pair-a-printer.md) on GitHub (`PAIRING_GUIDE`), which
-nothing serves (fake 22). Pair sends `POST /api/printer/pairing` with `{"code": …}`.
+nothing serves (fake 22). The Send step's message with no printer paired links to the same page
+and opens nothing in the panel ([When Send is not offered](#when-send-is-not-offered)). Pair sends
+`POST /api/printer/pairing` with `{"code": …}`.
 
 | Answer | What the user sees |
 |---|---|
@@ -3399,7 +3477,7 @@ opens: on `queued` or `running` the Preview step, the slicing card from that rep
 progress stream, and the notification `BACK_SLICING`; on `done` the Preview step with the result
 and `BACK_SLICED` (the mockup's words, `wizard/src/slicing-sentences.js`, kind `info`); on `failed`
 the Preview step with the failure, nothing said and nothing submitted on entering the step; on
-`cancelled` `shutdown` the plate submitted again by itself, the card saying the slicer restarted; on
+`cancelled` `shutdown` the plate submitted again by itself, the card saying the slice began again; on
 `front.sliced_file_expired` (as a `failed` report or a refusal) and on `404` `front.slice_unknown`
 from two hours after submitting, the expired message on the Preview and Send steps with Slice
 again, and on an earlier step nothing until entering the Preview step slices; `front.slice_unknown`
@@ -3654,9 +3732,11 @@ a plate of a later format, Remove all parts (`newPlate`, which drops the plate, 
 the settings when asked) and a part removed with its bytes. `tests_browser/test_storage.py` runs the
 same in Chromium with the real IndexedDB, `sessionStorage` and Web Locks: several tabs of one
 browser, a refresh, a closed tab's plate taken up, `owner` stored from the start, a storage cleared
-by the browser reported once, and the full plate of 25 parts of 7,500,084 bytes stored and read back
-after a refresh (1.35 s for the test in headless Chromium on the machine without a graphics card,
-none refused; since the Parts step, each a binary STL of 150,000 triangles stored with its record,
+by the browser reported once, and the full plate of 25 parts stored and read back after a refresh,
+each the largest binary STL allowed (157,284 triangles, 7,864,284 bytes; the times below were
+measured at 150,000 triangles, 7,500,084 bytes, and not again for the 4.9 percent more) (1.35 s for
+the test in headless Chromium on the machine without a graphics card,
+none refused; since the Parts step, each stored with its record,
 which the page opening again takes up as 25 rows with their pictures and uploads nothing, 1.76 s and
 1.86 s for the test in two runs on an aarch64 Linux machine of 8 processors shared with other
 work, and 3.4 s once while that machine was busier). The 12 hours are the fast suite's alone, on its fake clock. That the locks seam never
@@ -3897,7 +3977,7 @@ the other components, by phase or as known future work:
 | A progress stream counted as failed | 20 s failing to reopen, 45 s open and silent | The guide | Fake clock, fake front server |
 | The main thread held | Never over 250 ms, any step, any plate up to the limits, on the machine without a graphics card | Set; measured for reading a part and drawing its picture: at most 12 ms in Chromium on that machine, `hub-150k.stl` included; for a malformed file of the largest size, under 250 ms; while dragging at 150 instances (missed), 0.28 to 0.29 s for the real mix, 0.21 to 0.23 s for 150 spacers and 0.07 to 0.09 s for 150 of `hub-150k.stl` drawn coarse (`make -C wizard measure-layout`, three runs on Sat 2026-11-28 with coarse copies at rest from 250,000 triangles, the machine's load average 1.5 to 4.4; the hold is the two frames at rest a press draws back to back, before the drag moves; with coarse copies at rest from 500,000 it was 0.39 to 0.49 s); the layer preview on `blocks-12-supports` (`make -C wizard measure-preview`, five runs on Sat 2026-11-28), the longest hold by the heartbeat over loading, turning and dragging the bar was 205, 251 (loading), 340 (turning), 235 (loading) and 155 ms (loading), so missed in two runs of five | Measured by the page in tests and real use |
 | A part's row says it is slow | 4 s | The mockup | Fake clock |
-| One part; different parts; instances | 7.5 MB (150,000 triangles); 25; 150 | The slice service's | One over each |
+| One part; different parts; instances | 7.5 MB (7,864,320 bytes) and 157,284 triangles; 25; 150 | The slice service's | One over each |
 | Storage in the browser | 25 parts of 7.5 MB for each tab's plate | Met for one tab in headless Chromium on the machine without a graphics card: stored and read back after a refresh, none refused; several tabs' full plates, and Chrome on the Mac, unmeasured | A full plate stored and reloaded |
 | A stored plate | Dropped after 12 hours unused, once no tab holds it | Set | Fake clock |
 | Faces found | Patches within 100 ms of selecting | Met: at most 1.1 ms for `hub-150k.stl` in the worker in Chromium on the machine without a graphics card, the faces having been found on arrival; found from nothing, 241 ms for it and at most 92 ms for a real part (the trial run again on Sat 2026-11-28 with step 5 of finding the faces, which adds up to about 17 ms on Node for a real part) | The second trial, `make -C wizard trials-geometry` |
@@ -4117,7 +4197,7 @@ wizard's fast suite checks. Parts that are not real are made by `wizard/trials/m
 (`make -C wizard trials-parts`), deterministic, into `wizard/trials/parts/`, committed, and the
 fast suite checks the committed files equal its output: `hub-150k.stl`, a closed hub (a
 surface of revolution, bore and all) of exactly 150,000 triangles (7,500,084 bytes, the largest
-part the plate configuration allows), the shape the slice service's
+part the plate configuration allowed when it was made, 4.9 percent under today's 157,284), the shape the slice service's
 measurements used (a ring 40 mm across and 20 mm tall, a 12 mm bore, 3 mm fillets on its four
 edges, in near-square facets: 300 around by 250 along the cross-section, its flat base on
 z = 0), written in the wizard's own code; and `hex-spacer.stl`, the slice service's
@@ -4424,7 +4504,7 @@ M23, M25, M26 and the 11 px pointer line as the mockup has them. M18 is a depart
 | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "group" | A collapsible set of settings in advanced mode (the mockup's name for advanced settings) | "Setting group"; "group" is the users who share a configuration and a printer ([Terms used below](#terms-used-below)) |
 | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "administrator"; [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step) | An administrator pairs the printer, once, from the computer beside it | Any signed-in user of the group types the pairing code, from any computer ([Pairing a printer](#pairing-a-printer)) |
 | [decision 58](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) | Where a permission matters, the word is "administrator" | No sentence sends the user to an administrator; no user of a group has rights another lacks ([The words it uses](#the-words-it-uses)) |
-| [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 44](../docs/mockups/print-wizard/DECISIONS.md#the-printer-status-icon) | With no printer paired, a message and the "How to pair a printer" link | The pairing form in the printer details only, with that link; the Send step's message links to the printer details by "Pair a printer" and has no form ([Pairing a printer](#pairing-a-printer), [When Send is not offered](#when-send-is-not-offered)) |
+| [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 44](../docs/mockups/print-wizard/DECISIONS.md#the-printer-status-icon) | With no printer paired, a message and the "How to pair a printer" link | The pairing form in the printer details only, with that link; the Send step's message is the owner's shorter one, linking to the page of instructions on GitHub, and has no form ([Pairing a printer](#pairing-a-printer), [When Send is not offered](#when-send-is-not-offered)) |
 | [decision 2](../docs/mockups/print-wizard/DECISIONS.md#whole-panel); fake 25 | The header names the configuration; its name links nowhere and the reload glyph reloads nothing | The header names the configuration in use, the group's or "PenguinSlicer default"; plain text for a user in one group, a button opening the group details for a user in several outside Onshape; the reload glyph reads it again ([The current group](#the-current-group)) |
 | [decision 10](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) | Filaments named, with no colour | A colour for each filament from the configuration, beside its name in the Filament menu, never in the layer preview ([The Settings step](#the-settings-step)) |
 | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2); `QUICK` in the mockup's `js/settings.js` | Each quick change's menu starts with "Default (40 %)", the profile's value, then the other listed values | The menu is the list of values, the profile's among them and chosen when there is no change, with no "Default" entry; a value off the list is one more entry at its top ([The Settings step](#the-settings-step)) |
@@ -4489,6 +4569,8 @@ code.
 | 8 | A section's heading and a setting group's heading both bold black with the same chevron, a rule under a group's heading | The section's heading a tinted band, pinned while its rows scroll (below 480 px; from 480 px the column's heading is pinned); a group's heading small capitals, grey, semi-bold, no rule, more space above than below; chevrons and rows as the mockup has them ([Advanced settings](#advanced-settings)) |
 | 9 | "Advanced mode" | "Advanced settings" in every sentence a user reads (`ADVANCED_SETTINGS`, `IN_ADVANCED_SETTINGS`, `OPEN_AT`, the header in `index.html`); stored fields, ids and the report's step value `advanced` unchanged, so no stored plate is lost |
 | 27 | A sample of settings | The table's 334 settings; nothing for the four text settings not offered ([Advanced settings](#advanced-settings)) |
+| 15 | The slicing card's "0:31 elapsed · about 0:44 left", and "taking longer than the expected" in amber | "0:31 elapsed" only; the mockup's `#slice-expected` holds only "no news since …", in amber (batch panel-2, [The slicing card](#the-slicing-card)) |
+| 17 | No printer paired: the mockup's message with "How to pair a printer" | "Sliced file cannot be sent directly to printer." and one sentence that is all a link to the instructions on GitHub, in a new tab (batch panel-2, [When Send is not offered](#when-send-is-not-offered)) |
 
 ## Screens designed in the guide
 

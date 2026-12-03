@@ -26,6 +26,13 @@ how each will be confirmed). Until then, these steps are unconfirmed:
 Pairing joins your group to its printer, once. After that, everyone in your group can send
 a sliced plate to that printer from PenguinSlicer. A group has one printer.
 
+If you came here from PenguinSlicer's last step, where it says "Sliced file cannot be sent
+directly to printer.", your group has no printer paired yet. You can still press **Download
+the sliced file** there and print the file another way; this page is how to pair the printer
+so that the next plate can be sent straight to it. The pairing itself is done in two places:
+first at the computer beside the printer, then in PenguinSlicer, in the **printer details**,
+which open from the printer's status at the top right of the panel on every step.
+
 ## What you need
 
 - **A computer beside the printer**, on the same network as the printer, that can be left
@@ -104,7 +111,8 @@ of a PenguinSlicer server started by hand.
 ## In PenguinSlicer
 
 1. Open PenguinSlicer and sign in. At the top right of the panel, the printer's status
-   reads **No printer**.
+   reads **No printer**. It is there on every step, so you can pair from whichever step
+   you are on, before or after slicing a plate.
 2. Rest the pointer on it, or click it, to open the **printer details**. They say
    "PenguinSlicer needs to be paired with a printer." and hold a field, **Pairing code**,
    with a **Pair** button.

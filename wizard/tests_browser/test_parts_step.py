@@ -306,10 +306,10 @@ def test_removing_a_part_drops_its_row(wizard):
 
 def test_a_file_over_the_size_limit_is_refused_by_the_page_with_nothing_sent(wizard):
     w = wizard(320)
-    choose(w, ("bracket.stl", b"\x00" * 7_500_085))
+    choose(w, ("bracket.stl", b"\x00" * 7_864_321))           # one byte over 7.5 × 1,048,576
     w.page.wait_for_selector("#notices .notice.error")
     assert w.page.locator("#notices .n-what").inner_text() == \
-        "bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added."
+        "bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added."
     assert w.page.locator("#notices .n-todo").inner_text() == "Export it again from your CAD program at a coarser resolution."
     assert uploads(w.server) == []
     assert w.page.locator("#parts-list .part-item").count() == 0
@@ -336,8 +336,8 @@ def test_a_file_the_browser_cannot_read_is_a_notification_and_the_others_are_add
     assert notice.locator(".n-what").inner_text() == "gone.stl could not be read, so it was not added."
     assert notice.locator(".n-todo").inner_text() == "Your other parts are fine. Check that the file is still there, then add it again."
     assert w.run("return window.unreadable;") == 1
-    choose(w, ("huge.stl", b"\x00" * 7_500_085))
-    w.page.wait_for_selector("#notices .n-what:text-is('huge.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added.')")
+    choose(w, ("huge.stl", b"\x00" * 7_864_321))
+    w.page.wait_for_selector("#notices .n-what:text-is('huge.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added.')")
     assert w.run("return window.unreadable;") == 1
     assert [p for p, _ in uploads(w.server)] == ["/api/parts?units=in"]
     assert w.problems == []

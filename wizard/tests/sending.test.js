@@ -7,6 +7,7 @@
 // the Node fake with its printer's model. The step drawn is in tests_browser/test_send_printer.py.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { createApi } from '../src/api.js';
 import { createPrinterStatus } from '../src/printer.js';
@@ -88,6 +89,17 @@ test('no printer paired: the owner\'s heading, one sentence linking to the instr
   assert.equal(PAIRING_GUIDE, 'https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md');
   // nothing of Orca Slicer or Bambu Studio, nor the group
   assert.doesNotMatch(JSON.stringify(v.message), /Orca|Bambu|Meanwhile|Popcorn/);
+});
+
+test('the page the Send step links to is in the repository and tells a user from there what to do, where to type the code and how to unpair', () => {
+  const page = readFileSync(new URL('../../docs/guides/how-to-pair-a-printer.md', import.meta.url), 'utf8');
+  assert.ok(PAIRING_GUIDE.endsWith('/blob/main/docs/guides/how-to-pair-a-printer.md'));
+  assert.ok(page.replace(/\s+/g, ' ').includes(`"${T.NO_PRINTER_WHAT}"`), 'the page names the message that leads to it');
+  for (const heading of ['## What you need', '## At the computer beside the printer', '## In PenguinSlicer', '## Unpairing, and pairing again']) {
+    assert.ok(page.includes(`\n${heading}\n`), heading);
+  }
+  assert.match(page, /printer details/);
+  assert.match(page, /on every step/);
 });
 
 test('a free printer, and one whose last print failed, take a plate: the plate-clear line above Send to its name, with the caret', () => {
