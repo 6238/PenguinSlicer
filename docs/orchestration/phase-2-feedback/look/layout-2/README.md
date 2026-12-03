@@ -10,3 +10,8 @@ panel widths 320 px and 680 px, the view seen from above, on the contract's part
 | [320-nested-pair-too-close.png](320-nested-pair-too-close.png), [680-nested-pair-too-close.png](680-nested-pair-too-close.png) | The same row with the third corner moved 1.5 mm into the second's hollow: only that pair is red, and the message names it with the distance between what is printed, "Corner #2 and Corner #3 are 4 mm apart; instances need 5 mm between them with supports off." |
 | [320-arranged-corners.png](320-arranged-corners.png), [680-arranged-corners.png](680-arranged-corners.png) | The four corners after Arrange (the message's Fix button): Arrange packs convex outlines, so it sets them side by side and does not nest them; the plate passes. |
 | [320-ring-pass.png](320-ring-pass.png), [680-ring-pass.png](680-ring-pass.png) | A spacer (40 by 30 mm) standing in the middle of a ring's hole (60 by 50 mm), 10 mm clear all round: it passes. |
+
+The Layout view's figures (`wizard/tests_browser/measure_layout.py`, four plates of 150
+instances), one run of each kept here: `frame-rate-before.json`, the code of batch layout-1
+(spacing between convex outlines), and `frame-rate-after.json`, this batch's. The record gives
+all six runs.
