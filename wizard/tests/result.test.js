@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { STILL_HERE_NOTICE, createResult, hoursMinutes, sizeText } from '../src/result.js';
+import { STILL_HERE_NOTICE, createResult, hoursMinutes } from '../src/result.js';
 import { createSlicing } from '../src/slicing.js';
 import { createStore } from '../src/state.js';
 import { offersSliceAgain } from '../src/panel/preview-step.js';
@@ -104,8 +104,8 @@ test('the summary answered 200 without valid details: wizard.bad_answer, shown w
     assert.equal(page.server.made('GET', SUMMARY).length, 1);
     assert.equal(page.view().kind, 'failed');
     assert.equal(page.view().report.code, 'wizard.bad_answer');
-    assert.ok(page.view().what);
-    assert.deepEqual(page.view().actions.map((a) => a.id), ['again', 'layout']);
+    assert.equal(page.view().what, 'Something went wrong inside PenguinSlicer.');
+    assert.deepEqual(page.view().actions.map((a) => a.id), ['again']);      // a failure of the service, retryable
     assert.equal(page.store.get().sliced, false);
     assert.equal(page.result.preview(), null);
   }
@@ -322,8 +322,8 @@ test('Download asks the details first, then saves the file by a plain link namin
   assert.equal(page.server.made('GET', SUMMARY)[0].headers['x-penguinslicer-group'], page.store.get().group);
   assert.deepEqual(page.saved, [{ href: `${FILE}?group=${encodeURIComponent(page.store.get().group)}`, name: 'Bracket_plus1-20261009-1432.gcode.3mf' }]);
   assert.equal(page.notices.length, 1);
-  assert.equal(page.notices[0].what, R.DOWNLOADED(3, '4.0 MB'));
-  assert.equal(page.notices[0].what, 'Downloaded the sliced file of 3 instances (4.0 MB).');
+  assert.equal(page.notices[0].what, R.DOWNLOADED(3, '3.8 MB'));
+  assert.equal(page.notices[0].what, 'Downloaded the sliced file of 3 instances (3.8 MB).');
 });
 
 test('Download refused as expired: the expired message in place of Send with the front server\'s sentence, and nothing saved', async () => {
@@ -514,7 +514,7 @@ test('a page that follows the plate\'s stored slice to done has the Send step\'s
   page.server.script('GET', SUMMARY, steps.answer(200, { sliced_file: details({ size_bytes: 3_984_588 }) }));
   assert.deepEqual(await result.download(), { ok: true });
   assert.equal(saved.length, 1);
-  assert.deepEqual(notices.map((n) => n.what), [R.DOWNLOADED(3, '4.0 MB')]);
+  assert.deepEqual(notices.map((n) => n.what), [R.DOWNLOADED(3, '3.8 MB')]);
 });
 
 test('the Send step\'s card names no part without an instance', () => {
@@ -571,17 +571,22 @@ test('the print time in hours and minutes, as the mockup writes it', () => {
   assert.equal(hoursMinutes(0), '0 min');
 });
 
-test('a file\'s size in megabytes of a million bytes, as a part\'s row and its refusal count them', () => {
-  assert.equal(sizeText(1_843_207), '1.8 MB');
-  assert.equal(sizeText(7_500_084), '7.5 MB');                // the largest part reads as its refusal says
-  assert.equal(sizeText(52_428_800), '52.4 MB');
-  assert.equal(sizeText(1_000_000), '1.0 MB');
-  assert.equal(sizeText(999_999), '1.0 MB');                 // never "1000 KB"
-  assert.equal(sizeText(999_499), '999 KB');
-  assert.equal(sizeText(40_960), '41 KB');
-  assert.equal(sizeText(1000), '1 KB');
-  assert.equal(sizeText(900), '900 bytes');
-  assert.equal(sizeText(1), '1 byte');
+test('Download\'s notification gives the size by the one rule for sizes: a sliced file at its limit reads "50 MB"', async () => {
+  for (const [bytes, size] of [[52_428_800, '50 MB'], [1_048_473, '1,023.9 kB'], [900, '900 bytes'], [7_864_321, '7.6 MB']]) {
+    const page = await sliced();
+    await page.leave('send');
+    page.server.script('GET', SUMMARY, steps.answer(200, { sliced_file: details({ size_bytes: bytes }) }));
+    assert.equal((await page.result.download()).ok, true);
+    assert.equal(page.notices[0].what, `Downloaded the sliced file of 3 instances (${size}).`);
+  }
+});
+
+test('a size the details give that is not a whole number of bytes is left out of the notification', async () => {
+  const page = await sliced();
+  await page.leave('send');
+  page.server.script('GET', SUMMARY, steps.answer(200, { sliced_file: details({ size_bytes: 12.5 }) }));
+  assert.equal((await page.result.download()).ok, true);
+  assert.equal(page.notices[0].what, R.DOWNLOADED_NO_SIZE(3));
 });
 
 test('the colour key has always its four rows, in the guide\'s colours', () => {

@@ -2,9 +2,10 @@
 // MAX_*, MARGIN_MM and SPACING_* are the plate configuration's contract's; the others are the
 // wizard's own (proposed there, settled here).
 
-// One part (contracts/plate-configuration.md, "Limits").
-export const MAX_PART_BYTES = 7500084;
-export const MAX_PART_TRIANGLES = 150000;
+// One part (contracts/plate-configuration.md, "Limits"): 7.5 megabytes of 1,048,576 bytes, and the
+// most triangles a binary STL can hold inside them (84 + 50 × 157,284 = 7,864,284 bytes).
+export const MAX_PART_BYTES = 7864320;
+export const MAX_PART_TRIANGLES = 157284;
 export const MAX_INSTANCES = 150;
 export const MAX_PARTS = 25;
 

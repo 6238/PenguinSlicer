@@ -53,12 +53,12 @@ test('the Parts step holds a click with no part', () => {
 test('the Parts step lets a plate of exactly 150 instances go on, and holds one of 151', () => {
   assert.equal(MAX_INSTANCES, 150);
   assert.equal(whyNotLeave('parts', at({ parts: 2, instances: 150 })), null);
-  assert.equal(whyNotLeave('parts', at({ parts: 2, instances: 151 })), 'a plate holds up to 150 instances.');
+  assert.equal(whyNotLeave('parts', at({ parts: 2, instances: 151 })), 'up to 150 instances can be printed together.');
 });
 
 test('a part still arriving never holds Next, and its instances count towards the 150', () => {
   assert.equal(whyNotLeave('parts', at({ parts: 0, instances: 0, arriving: 1, arrivingInstances: 1 })), null);
-  assert.equal(whyNotLeave('parts', at({ parts: 1, instances: 150, arriving: 1, arrivingInstances: 1 })), 'a plate holds up to 150 instances.');
+  assert.equal(whyNotLeave('parts', at({ parts: 1, instances: 150, arriving: 1, arrivingInstances: 1 })), 'up to 150 instances can be printed together.');
   assert.equal(whyNotLeave('parts', at({ parts: 1, instances: 149, arriving: 1, arrivingInstances: 1 })), null);
 });
 

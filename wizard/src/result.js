@@ -9,11 +9,10 @@
 import { EXPIRED_CODE, STILL_HERE_NOTICE, clockText, isDetails } from './slicing.js';
 import * as R from './result-sentences.js';
 import { badAnswer } from './sentences.js';
+import { fileSize } from './units.js';
 
 export { STILL_HERE_NOTICE };
 
-const MB = 1_000_000;           // the megabyte a user reads (the contracts' 50 MB cap counts 1,048,576)
-const KB = 1000;
 const isNumber = (n) => typeof n === 'number' && Number.isFinite(n);
 
 // A print time as the mockup writes it: "3 h 12 min", "36 min"; any time above none is at least
@@ -22,15 +21,6 @@ export function hoursMinutes(seconds) {
   const minutes = seconds > 0 ? Math.max(1, Math.round(seconds / 60)) : 0;
   const h = Math.floor(minutes / 60);
   return h ? `${h} h ${minutes % 60} min` : `${minutes} min`;
-}
-
-// A file's size: megabytes to one decimal from what would read 1000 KB up, whole kilobytes from a
-// kilobyte up, else bytes. A megabyte is a million bytes and a kilobyte a thousand, as a part's row
-// and the refusal of a part over 7.5 MB count them (units.js), so that "MB" means one size on the panel.
-export function sizeText(bytes) {
-  if (Math.round(bytes / KB) >= 1000) return `${(bytes / MB).toFixed(1)} MB`;
-  if (bytes >= KB) return `${Math.round(bytes / KB)} KB`;
-  return `${bytes} byte${bytes === 1 ? '' : 's'}`;
 }
 
 // createResult({api, slicing, store, panel, geometry, save}):
@@ -146,7 +136,7 @@ export function createResult({ api, slicing, store, panel, geometry, save }) {
       // the plate in words by what it holds, as the Send step's card counts it, worked out before
       // anything is saved
       const instances = m.body.instances.length;
-      const what = isNumber(details.size_bytes) && details.size_bytes >= 0 ? R.DOWNLOADED(instances, sizeText(details.size_bytes)) : R.DOWNLOADED_NO_SIZE(instances);
+      const what = Number.isSafeInteger(details.size_bytes) && details.size_bytes >= 0 ? R.DOWNLOADED(instances, fileSize(details.size_bytes)) : R.DOWNLOADED_NO_SIZE(instances);
       slicing.takeDetails(details);
       save(api.link(path(m.slice, 'file')), details.file);
       panel.notify({ kind: 'info', what, key: 'downloaded' });

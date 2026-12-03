@@ -106,10 +106,10 @@ export const UNREACHABLE_WHAT = (name) => `${name} does not answer the computer 
 export const UNREACHABLE_TODO = 'Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.';
 export const NOT_UNDERSTOOD_WHAT = (name) => `${name} reports something PenguinSlicer does not understand yet, so Send waits.`;
 export const NOT_UNDERSTOOD_TODO = 'Look at the printer\'s screen; your sliced plate stays ready. Or download the file.';
-export const NO_PRINTER_WHAT = 'No printer is paired with PenguinSlicer, so nothing can be sent.';
-export const NO_PRINTER_TODO = (group) => `Anyone in ${group} can pair one: start the PenguinSlicer program on the computer beside the printer and type the code it shows.`;
-export const PAIR_A_PRINTER = 'Pair a printer';
-export const MEANWHILE = 'Meanwhile, download the file and print it from Orca Slicer or Bambu Studio.';
+// No printer paired: the owner's heading and one sentence, the whole sentence a link to the page
+// of instructions on GitHub, opened in a new tab (phase 2 review, item 17). Download stays.
+export const NO_PRINTER_WHAT = 'Sliced file cannot be sent directly to printer.';
+export const NO_PRINTER_LINK = 'Follow these instructions to pair a printer with PenguinSlicer.';
 
 // After Send (wizard/README.md, "After Send", "A print that has gone quiet", "The user's last
 // print"): the print card of the user's own plate, its track, its figures, Cancel sending, Stop

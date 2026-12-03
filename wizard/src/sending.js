@@ -9,8 +9,8 @@
 // report, shown as it is. Nothing queues: a send to a printer that cannot take it is refused, never
 // held, and the page never sends again by itself.
 import { PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
-import { groupName, sentenceOf } from './pairing.js';
-import { hoursMinutes, timeOfDay } from './printer-model.js';
+import { sentenceOf } from './pairing.js';
+import { PAIRING_GUIDE, hoursMinutes, timeOfDay } from './printer-model.js';
 import * as T from './printer-sentences.js';
 import { DOWNLOAD } from './result-sentences.js';
 
@@ -62,7 +62,7 @@ function busyCard(printer, { answeredAt, time }) {
   return { title, description: c.from_penguinslicer ? c.description ?? null : null, cells, late, line: T.NOTHING_QUEUES };
 }
 
-// sendView(printerStatus, {now, group, filament, offsetMin, elsewhere}): what the Send step shows of
+// sendView(printerStatus, {now, filament, offsetMin, elsewhere}): what the Send step shows of
 // the printer: {kind, name, caret, sendOff, label, clearLine, message, busy, line}. kind is 'none'
 // (no status the page can show, or a front server of phase 2: the step as phase 2 drew it),
 // 'unpaired', 'ready' (Send offered, under the plate-clear line), 'waiting' (not heard from yet),
@@ -72,7 +72,7 @@ function busyCard(printer, { answeredAt, time }) {
 // whether the user's own delivery job `delivery` is known to be another plate's (printing.js's
 // `elsewhere`): its print is then the busy card in the user's own words. A followed print's rows
 // win over Offline and the rest.
-export function sendView(status, { now, group, filament, offsetMin, elsewhere = () => false } = {}) {
+export function sendView(status, { now, filament, offsetMin, elsewhere = () => false } = {}) {
   if (!status || !status.offered || !status.printer) return NONE;
   const p = status.printer;
   const answeredAt = status.answeredAt ?? now;
@@ -80,14 +80,14 @@ export function sendView(status, { now, group, filament, offsetMin, elsewhere = 
   if (p.state === 'no_printer') {
     return {
       ...NONE, kind: 'unpaired',
-      message: { kind: 'warn', what: T.NO_PRINTER_WHAT, todo: T.NO_PRINTER_TODO(group || T.YOUR_GROUP), pairLink: T.PAIR_A_PRINTER, after: T.MEANWHILE, download: false },
+      message: { kind: 'warn', what: T.NO_PRINTER_WHAT, todo: null, link: { text: T.NO_PRINTER_LINK, href: PAIRING_GUIDE }, download: false },
     };
   }
   const view = (kind, more = {}) => ({ ...NONE, kind, name: p.name, caret: true, sendOff: true, label: T.SEND_TO(p.name), ...more });
   const c = p.current;
   if (c && c.sender && c.sender.you && !elsewhere(c.delivery)) return view('mine', { label: mineLabel(p.state) });
   if (c) return view('busy', { busy: busyCard(p, { answeredAt, time }) });
-  const amber = (what, todo) => ({ kind: 'warn', what, todo, pairLink: null, after: null, download: true });
+  const amber = (what, todo) => ({ kind: 'warn', what, todo, link: null, download: true });
   switch (p.state) {
     case 'free':
     case 'failed':
@@ -134,7 +134,7 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
   const view = () => {
     const state = store.get();
     return sendView(state.printerStatus, {
-      now: clock.now(), group: groupName(state), filament: state.plate.filament, offsetMin,
+      now: clock.now(), filament: state.plate.filament, offsetMin,
       // (a send of this page's just accepted is never another plate's, also before it is
       // followed: printing.js's `elsewhere` holds that rule)
       elsewhere: printing && printing.elsewhere ? (delivery) => printing.elsewhere(delivery) : undefined,

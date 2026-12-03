@@ -311,7 +311,7 @@ def test_a_file_that_is_not_a_sliced_file_ends_in_the_wizards_report_and_one_rep
     assert opened["answer"]["ok"] is False
     error = opened["answer"]["error"]
     assert error["code"] == "wizard.preview_unreadable"
-    assert error["message"] == "PenguinSlicer could not read this plate's sliced file to draw its preview."
+    assert error["message"] == "Something went wrong inside PenguinSlicer."      # the service's words
     body = json.loads(sent.value.post_data)
     assert body["what"] == "page_failed"
     assert "not a zip archive" in body["detail"]
@@ -434,7 +434,7 @@ def test_drawing_code_that_fails_while_building_ends_in_the_wizards_report_one_r
         opened = w.run(OPEN, {"modules": modules(), "sliced": "spacer-1.gcode.3mf", "plate": None})
     error = opened["answer"]["error"]
     assert error["code"] == "wizard.preview_failed"
-    assert error["message"] == "PenguinSlicer could not draw the layer preview of this plate."
+    assert error["message"] == "Something went wrong inside PenguinSlicer."
     body = json.loads(sent.value.post_data)
     assert body["what"] == "page_failed"
     assert "broken on purpose in createVertexArray" in body["detail"]

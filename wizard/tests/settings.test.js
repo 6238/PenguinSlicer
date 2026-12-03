@@ -1,5 +1,5 @@
-// The Settings step's behaviour and advanced mode's, without a browser window (src/settings.js;
-// wizard/README-details.md, "The Settings step", "Advanced mode", "The profile's value of a
+// The Settings step's behaviour and advanced settings', without a browser window (src/settings.js;
+// wizard/README-details.md, "The Settings step", "Advanced settings", "The profile's value of a
 // setting"): the Filament and Profile menus, the quick changes and their values, a value off a
 // menu's list, the one shared set of changes, each setting's value read from what is typed and
 // refused when it does not fit, the change details' lines, and the changes kept in the browser's
@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import {
   QUICK, createSettings, formatValue, profileValues, quickMenu, readInput, sameValue, sectionsOf,
 } from '../src/settings.js';
+import * as sentences from '../src/sentences.js';
 import { createStore } from '../src/state.js';
 import { createStorage } from '../src/storage.js';
 import { FakeClock, settle } from './fakes/clock.js';
@@ -116,13 +117,14 @@ test('the profile\'s value is the configuration profile\'s override when it has 
 
 // ---- the quick changes
 
-test('the quick changes\' menus offer the mockup\'s values, each written as Orca writes it', () => {
+test('the quick changes\' menus offer the owner\'s values, each written as Orca writes it', () => {
   const words = Object.fromEntries(QUICK.map((q) => [q.id, q.entries.map((e) => [e.text, e.value])]));
   assert.deepEqual(QUICK.map((q) => [q.id, q.label, q.name]), [
     ['infill', 'Infill', 'sparse_infill_density'], ['walls', 'Walls', 'wall_loops'],
     ['supports', 'Supports', 'enable_support'], ['brim', 'Brim', 'brim_type']]);
-  assert.deepEqual(words.infill, [['15 %', '15%'], ['25 %', '25%'], ['40 %', '40%'], ['60 %', '60%'], ['100 %', '100%']]);
-  assert.deepEqual(words.walls, [['2', '2'], ['3', '3'], ['4', '4'], ['6', '6']]);
+  assert.deepEqual(words.infill, [['10 %', '10%'], ['15 %', '15%'], ['20 %', '20%'], ['30 %', '30%'], ['40 %', '40%'],
+    ['50 %', '50%'], ['90 %', '90%'], ['100 %', '100%']]);
+  assert.deepEqual(words.walls, [['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6']]);
   assert.deepEqual(words.supports, [['Off', '0'], ['On (tree, auto)', '1']]);
   assert.deepEqual(words.brim, [['Auto', 'auto_brim'], ['Off', 'no_brim'], ['Outer only', 'outer_only']]);
 });
@@ -131,10 +133,26 @@ test('a menu shows the profile\'s value with no change, and the user\'s change o
   const page = await openPage(undefined, { profile: 'Structural' });
   const chosen = () => Object.fromEntries(page.settings.quick().map((q) => [q.id, q.chosen]));
   assert.deepEqual(chosen(), { infill: '40%', walls: '4', supports: '0', brim: 'auto_brim' });
-  page.settings.setQuick('infill', '60%');
-  assert.equal(chosen().infill, '60%');
-  assert.deepEqual(page.settings.changes(), [{ name: 'sparse_infill_density', value: '60%' }]);
+  page.settings.setQuick('infill', '50%');
+  assert.equal(chosen().infill, '50%');
+  assert.deepEqual(page.settings.changes(), [{ name: 'sparse_infill_density', value: '50%' }]);
   assert.equal(page.settings.quick().find((q) => q.id === 'infill').changed, true);
+});
+
+test('a quick change\'s tooltip names its setting in advanced settings, never "advanced mode"', async () => {
+  const page = await openPage();
+  const titles = Object.fromEntries(page.settings.quick().map((q) => [q.id, q.title]));
+  assert.equal(titles.infill, `${entry('sparse_infill_density').label} in advanced settings`);
+  for (const title of Object.values(titles)) assert.match(title, / in advanced settings$/);
+  assert.equal(sentences.OPEN_AT('Wall loops'), 'Open advanced settings at Wall loops');
+  assert.equal(sentences.ADVANCED_SETTINGS, 'Advanced settings');
+  for (const value of Object.values(sentences)) {
+    let text = value;
+    if (typeof value === 'function') {
+      try { text = value('x', 1); } catch { continue; }          // a function these samples do not suit
+    }
+    if (typeof text === 'string') assert.doesNotMatch(text, /advanced mode/i);
+  }
 });
 
 test('choosing the profile\'s own value on a menu removes the change', async () => {
@@ -166,11 +184,11 @@ test('a quick change takes only a value its menu offers', async () => {
   page.settings.setQuick('nothing', '1');
   assert.deepEqual(page.settings.changes(), []);
   // a value off the list that the menu shows as its top entry is one it offers
-  page.settings.set('wall_loops', '5');
+  page.settings.set('wall_loops', '7');
   page.settings.setQuick('walls', '3');
-  page.settings.set('wall_loops', '5');
-  page.settings.setQuick('walls', '5');
-  assert.deepEqual(page.settings.changes(), [{ name: 'wall_loops', value: '5' }]);
+  page.settings.set('wall_loops', '7');
+  page.settings.setQuick('walls', '7');
+  assert.deepEqual(page.settings.changes(), [{ name: 'wall_loops', value: '7' }]);
 });
 
 test('Supports shows On when enable_support is "1", whatever support_type is', async () => {
@@ -182,11 +200,11 @@ test('Supports shows On when enable_support is "1", whatever support_type is', a
 
 // ---- a quick change whose value is not on its menu (the guide's recommendation)
 
-test('a profile\'s value off the list is one more entry at the top of the menu, written as advanced mode writes it, and chosen', () => {
+test('a profile\'s value off the list is one more entry at the top of the menu, written as advanced settings writes it, and chosen', () => {
   const infill = QUICK.find((q) => q.id === 'infill');
   const menu = quickMenu(infill, entry('sparse_infill_density'), '35%', '35%');
   assert.deepEqual(menu.entries[0], { value: '35%', text: '35 %' });
-  assert.equal(menu.entries.length, 6);
+  assert.equal(menu.entries.length, 9);
   assert.equal(menu.chosen, '35%');
   const brim = QUICK.find((q) => q.id === 'brim');
   const ears = quickMenu(brim, entry('brim_type'), 'brim_ears', 'brim_ears');
@@ -196,42 +214,43 @@ test('a profile\'s value off the list is one more entry at the top of the menu, 
 test('the profile\'s entry off the list stays while it is the profile\'s value, when another value is chosen', async () => {
   const page = await openPage(undefined, { configuration: HAND, filament: 'PETG-CF' });   // Stiff bracket: 35 % infill
   const infill = () => page.settings.quick().find((q) => q.id === 'infill');
-  assert.deepEqual(infill().entries.map((e) => e.text), ['35 %', '15 %', '25 %', '40 %', '60 %', '100 %']);
+  const listed = ['10 %', '15 %', '20 %', '30 %', '40 %', '50 %', '90 %', '100 %'];
+  assert.deepEqual(infill().entries.map((e) => e.text), ['35 %', ...listed]);
   assert.equal(infill().chosen, '35%');
-  page.settings.setQuick('infill', '60%');
-  assert.deepEqual(infill().entries.map((e) => e.text), ['35 %', '15 %', '25 %', '40 %', '60 %', '100 %']);
-  assert.equal(infill().chosen, '60%');
+  page.settings.setQuick('infill', '50%');
+  assert.deepEqual(infill().entries.map((e) => e.text), ['35 %', ...listed]);
+  assert.equal(infill().chosen, '50%');
   page.settings.setQuick('infill', '35%');
   assert.deepEqual(page.settings.changes(), []);
 });
 
-test('a change set in advanced mode off the list is the menu\'s top entry while it lasts; picking a listed value replaces it', async () => {
+test('a change set in advanced settings off the list is the menu\'s top entry while it lasts; picking a listed value replaces it', async () => {
   const page = await openPage();
-  assert.equal(page.settings.set('wall_loops', '5').ok, true);
+  assert.equal(page.settings.set('wall_loops', '7').ok, true);
   const walls = () => page.settings.quick().find((q) => q.id === 'walls');
-  assert.deepEqual(walls().entries.map((e) => e.text), ['5', '2', '3', '4', '6']);
-  assert.equal(walls().chosen, '5');
+  assert.deepEqual(walls().entries.map((e) => e.text), ['7', '2', '3', '4', '5', '6']);
+  assert.equal(walls().chosen, '7');
   page.settings.setQuick('walls', '3');
-  assert.deepEqual(walls().entries.map((e) => e.text), ['2', '3', '4', '6']);
+  assert.deepEqual(walls().entries.map((e) => e.text), ['2', '3', '4', '5', '6']);
 });
 
 test('with both the profile\'s value and the change off the list, the profile\'s entry comes first', () => {
   const infill = QUICK.find((q) => q.id === 'infill');
   const menu = quickMenu(infill, entry('sparse_infill_density'), '35%', '70%');
-  assert.deepEqual(menu.entries.map((e) => e.text), ['35 %', '70 %', '15 %', '25 %', '40 %', '60 %', '100 %']);
+  assert.deepEqual(menu.entries.map((e) => e.text), ['35 %', '70 %', '10 %', '15 %', '20 %', '30 %', '40 %', '50 %', '90 %', '100 %']);
   assert.equal(menu.chosen, '70%');
 });
 
 test('a value written another way than the list\'s is the list\'s entry, not one more ("40.0%" is "40 %")', () => {
   const infill = QUICK.find((q) => q.id === 'infill');
   const menu = quickMenu(infill, entry('sparse_infill_density'), '40.0%', '40.0%');
-  assert.equal(menu.entries.length, 5);
+  assert.equal(menu.entries.length, 8);
   assert.equal(menu.chosen, '40%');
 });
 
 // ---- each setting's value, as typed
 
-test('a value is formatted as advanced mode shows it: a number with Orca\'s unit, a choice by its label', () => {
+test('a value is formatted as advanced settings shows it: a number with Orca\'s unit, a choice by its label', () => {
   assert.equal(formatValue(entry('layer_height'), '0.24'), '0.24 mm');
   assert.equal(formatValue(entry('sparse_infill_density'), '40%'), '40 %');
   assert.equal(formatValue(entry('initial_layer_line_width'), '0.62'), '0.62 mm');
@@ -393,7 +412,7 @@ test('reset puts one setting back, Reset all every setting', async () => {
   assert.deepEqual(stored(page).changes, {});
 });
 
-// ---- advanced mode's sections, from the table
+// ---- advanced settings' sections, from the table
 
 test('the sections and setting groups are the table\'s, in its order', () => {
   const sections = sectionsOf(TABLE);
@@ -435,7 +454,7 @@ test('each change has its line, a setting with a quick change in the quick chang
 
 // ---- kept in the browser's storage
 
-test('the changes survive a reload, in the order they were made, and advanced mode reopens when it was open', async () => {
+test('the changes survive a reload, in the order they were made, and advanced settings reopens when it was open', async () => {
   const b = browser();
   const first = await openPage(b);
   first.store.set({ step: 'settings' });
@@ -454,7 +473,7 @@ test('the changes survive a reload, in the order they were made, and advanced mo
   assert.equal(again.storage.plate().advanced, false);
 });
 
-test('advanced mode does not reopen on a step other than Settings', async () => {
+test('advanced settings do not reopen on a step other than Settings', async () => {
   const b = browser();
   const first = await openPage(b);
   first.store.set({ step: 'settings' });

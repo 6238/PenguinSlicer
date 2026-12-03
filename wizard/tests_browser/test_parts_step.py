@@ -1,9 +1,10 @@
 """The Parts step in Chromium (wizard/README-details.md, "The Parts step"): the upload area by a
 chosen file, a drop and the keyboard, the switch and its kept choice, a row with its picture, name,
-size, quantity and remove button, the line under the list, the red message past 150 instances, each
-kind of notification, a warning on its row, the amber line of a part the browser could not save, a
-part whose upload is slow, a part the page cannot draw, New plate with its confirmation, hostile
-names, and no sideways scroll at each width. Time is the page's fake clock; the uploads reach the
+size, quantity and remove button, the line under the list, the red messages at the top past 150
+instances and past 25 different parts, each kind of notification, a warning on its row, the amber
+line of a part the browser could not save, a part whose upload is slow, a part the page cannot draw,
+Remove all parts with its confirmation, hostile names, and one column of rows at most 480 px wide
+with no sideways scroll at each width. Time is the page's fake clock; the uploads reach the
 fake front server."""
 import hashlib
 import json
@@ -180,15 +181,115 @@ def test_a_quantity_cannot_be_typed_past_150_and_parts_past_150_give_the_red_mes
     assert first.input_value() == "150"
     first.press("Tab")
     w.until("return wizard.parts.rows()[0].quantity === 150;")
-    total = w.page.locator("#parts-total")
-    assert total.locator(".msg.error .what").inner_text() == "This plate would hold 151 instances."
-    assert total.locator(".msg.error .todo").inner_text() == "Up to 150 instances per plate; print the rest on a new plate."
+    holds = w.page.locator(f"{PARTS} .step-holds")
+    assert holds.locator(".msg.error .what").inner_text() == "151 instances are too many to print together."
+    assert holds.locator(".msg.error .todo").inner_text() == "Up to 150 can be printed together. Lower some quantities and print the rest later."
+    assert w.page.locator("#parts-total .msg").count() == 0
+    assert_at_the_top(w)
     assert w.page.locator("#btn-next").is_disabled()
     first.fill("149")
     first.press("Tab")
     w.until("return wizard.parts.rows()[0].quantity === 149;")
-    assert total.locator(".msg").count() == 0
+    assert holds.locator(".msg").count() == 0
     assert not w.page.locator("#btn-next").is_disabled()
+
+
+def assert_at_the_top(w):
+    """The holds sit at the top of the step: under its title, above the upload area."""
+    title = w.page.locator(f"{PARTS} h2").bounding_box()
+    holds = w.page.locator(f"{PARTS} .step-holds").bounding_box()
+    upload = w.page.locator("#parts-upload").bounding_box()
+    assert title["y"] + title["height"] <= holds["y"] < upload["y"]
+
+
+def hold_look(w, locator):
+    """What makes a message's style: its border colours, background and its first line's look."""
+    return w.page.evaluate("""(el) => {
+        const s = getComputedStyle(el), what = getComputedStyle(el.querySelector('.what'));
+        return [s.borderTopColor, s.borderLeftColor, s.borderLeftWidth, s.backgroundColor, s.borderRadius,
+                what.color, what.fontWeight];
+    }""", locator.element_handle())
+
+
+def test_a_twenty_sixth_part_is_refused_by_a_red_message_at_the_top_in_the_same_style_as_too_many_instances(wizard):
+    w = wizard(320)
+    choose(w, *[(f"p{i}.stl", box_stl(f"p{i}".encode())) for i in range(25)])
+    rows_settled(w, 25)
+    w.page.locator("#parts-list .part-qty").nth(0).fill("130")
+    w.page.locator("#parts-list .part-qty").nth(0).press("Tab")
+    choose(w, ("Gusset Plate.stl", box_stl(b"gusset")))
+    holds = w.page.locator(f"{PARTS} .step-holds .msg.error")
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 2;")
+    assert holds.locator(".what").all_inner_texts() == [
+        "154 instances are too many to print together.",
+        "Up to 25 different parts can be printed together, so Gusset Plate was not added."]
+    assert holds.nth(1).locator(".todo").inner_text() == "Remove a part to make room, or print it later."
+    assert w.page.locator("#notices .notice").count() == 0
+    assert hold_look(w, holds.nth(0)) == hold_look(w, holds.nth(1))
+    assert_at_the_top(w)
+    # the refusal closes by its ×; the lasting message has none
+    assert holds.nth(0).locator(".n-x").count() == 0
+    holds.nth(1).locator(".n-x").click()
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 1;")
+    assert w.problems == []
+
+
+def test_a_message_already_shown_stays_in_place_as_others_come_and_go_so_it_is_not_read_out_again(wizard):
+    """The holds' box is a polite live region: a message removed and put back would be read out
+    again. A refusal coming or going leaves the instance message's element alone."""
+    w = wizard(320)
+    choose(w, *[(f"p{i}.stl", box_stl(f"p{i}".encode())) for i in range(25)])
+    rows_settled(w, 25)
+    w.page.locator("#parts-list .part-qty").nth(0).fill("130")
+    w.page.locator("#parts-list .part-qty").nth(0).press("Tab")
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 1;")
+    w.run("window.__first = document.querySelector('.step-holds .msg'); window.__gone = []; "
+          "new MutationObserver((list) => { for (const m of list) window.__gone.push(...[...m.removedNodes].map((n) => n.textContent)); })"
+          ".observe(document.querySelector('.step-holds'), { childList: true });")
+    choose(w, ("Gusset Plate.stl", box_stl(b"gusset")))
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 2;")
+    w.page.locator(f"{PARTS} .step-holds .msg.error").nth(1).locator(".n-x").click()
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 1;")
+    assert w.run("return document.querySelector('.step-holds .msg') === window.__first;")
+    gone = w.run("return window.__gone;")
+    assert len(gone) == 1 and "Gusset Plate" in gone[0], gone
+    assert w.problems == []
+
+
+OUTRUNS = """() => [...document.querySelectorAll('.step-holds .msg')].flatMap((m) => {
+    const box = m.getBoundingClientRect(); const right = box.right - parseFloat(getComputedStyle(m).borderRightWidth);
+    return [...m.querySelectorAll('.what, .todo')].filter((t) => { const r = document.createRange(); r.selectNodeContents(t);
+        return [...r.getClientRects()].some((c) => c.right > right + 0.5); }).map((t) => t.textContent); })"""
+
+
+@pytest.mark.parametrize("name", ["A" * 120, "Bracket_left_side_rev3_final_export_from_cad_tool_v2"])
+def test_a_long_part_name_wraps_inside_the_twenty_sixth_parts_message(wizard, name):
+    w = wizard(320)
+    choose(w, *[(f"p{i}.stl", box_stl(f"p{i}".encode())) for i in range(25)])
+    rows_settled(w, 25)
+    choose(w, (f"{name}.stl", box_stl(b"long")))
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 1;")
+    assert name in w.page.locator(f"{PARTS} .step-holds .msg .what").inner_text()
+    assert w.page.evaluate(OUTRUNS) == []
+    assert no_sideways_scroll(w.page) == []
+
+
+def test_closing_a_refusal_by_the_keyboard_keeps_focus_in_the_step(wizard):
+    w = wizard(320)
+    choose(w, *[(f"p{i}.stl", box_stl(f"p{i}".encode())) for i in range(25)])
+    rows_settled(w, 25)
+    choose(w, ("one.stl", box_stl(b"one")), ("two.stl", box_stl(b"two")))
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 2;")
+    # the first refusal's × by the keyboard: focus goes to the next refusal's ×
+    w.page.focus(f"{PARTS} .step-holds .msg >> nth=0 >> .n-x")
+    w.page.keyboard.press("Enter")
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 1;")
+    assert w.page.evaluate("document.activeElement.matches('.step-holds .n-x')")
+    # the last one's: focus goes to the upload area, the first thing of the step
+    w.page.keyboard.press("Enter")
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 0;")
+    assert w.page.evaluate("document.activeElement.id") == "dropzone"
+    assert w.problems == []
 
 
 def test_removing_a_part_drops_its_row(wizard):
@@ -205,10 +306,10 @@ def test_removing_a_part_drops_its_row(wizard):
 
 def test_a_file_over_the_size_limit_is_refused_by_the_page_with_nothing_sent(wizard):
     w = wizard(320)
-    choose(w, ("bracket.stl", b"\x00" * 7_500_085))
+    choose(w, ("bracket.stl", b"\x00" * 7_864_321))           # one byte over 7.5 × 1,048,576
     w.page.wait_for_selector("#notices .notice.error")
     assert w.page.locator("#notices .n-what").inner_text() == \
-        "bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added."
+        "bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added."
     assert w.page.locator("#notices .n-todo").inner_text() == "Export it again from your CAD program at a coarser resolution."
     assert uploads(w.server) == []
     assert w.page.locator("#parts-list .part-item").count() == 0
@@ -235,8 +336,8 @@ def test_a_file_the_browser_cannot_read_is_a_notification_and_the_others_are_add
     assert notice.locator(".n-what").inner_text() == "gone.stl could not be read, so it was not added."
     assert notice.locator(".n-todo").inner_text() == "Your other parts are fine. Check that the file is still there, then add it again."
     assert w.run("return window.unreadable;") == 1
-    choose(w, ("huge.stl", b"\x00" * 7_500_085))
-    w.page.wait_for_selector("#notices .n-what:text-is('huge.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added.')")
+    choose(w, ("huge.stl", b"\x00" * 7_864_321))
+    w.page.wait_for_selector("#notices .n-what:text-is('huge.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added.')")
     assert w.run("return window.unreadable;") == 1
     assert [p for p, _ in uploads(w.server)] == ["/api/parts?units=in"]
     assert w.problems == []
@@ -316,41 +417,46 @@ def test_a_part_the_browser_could_not_save_has_the_amber_line(page, front_server
         "This part could not be saved in this browser, so a refresh will lose it."
 
 
-# ---- New plate
+# ---- Remove all parts
 
-def test_new_plate_with_parts_asks_first_and_keeping_changes_nothing(wizard):
+def test_remove_all_parts_with_parts_asks_first_in_the_same_words_and_cancel_changes_nothing(wizard):
     w = wizard(320)
     choose(w, ("a.stl", box_stl(b"a")))
     rows_settled(w, 1)
-    assert w.page.locator(f"{PARTS} .new-plate .btn").inner_text() == "New plate"
-    w.page.click(f"{PARTS} .new-plate .btn")
-    assert w.page.locator(".confirm-pop p").inner_text() == "Start a new plate? The parts and layout of this one are cleared."
-    assert w.page.locator(".confirm-pop .btn").all_inner_texts() == ["Keep this plate", "New plate"]
+    assert w.page.locator(f"{PARTS} .remove-all .btn").inner_text() == "Remove all parts"
+    w.page.click(f"{PARTS} .remove-all .btn")
+    assert w.page.locator(".confirm-pop p").inner_text() == "Remove all parts?"
+    assert w.page.locator(".confirm-pop .btn").all_inner_texts() == ["Cancel", "Remove all"]
+    assert "plate" not in w.page.locator(".confirm-pop").inner_text().lower()
     w.page.keyboard.press("Escape")
+    assert w.page.locator(".confirm-pop").count() == 0
+    assert w.page.locator("#parts-list .part-item").count() == 1
+    w.page.click(f"{PARTS} .remove-all .btn")
+    w.page.click(".confirm-pop .btn:text-is('Cancel')")
     assert w.page.locator(".confirm-pop").count() == 0
     assert w.page.locator("#parts-list .part-item").count() == 1
 
 
-def test_new_plate_under_a_long_list_asks_above_itself_inside_the_panel(wizard):
+def test_remove_all_parts_under_a_long_list_asks_above_itself_inside_the_panel(wizard):
     w = wizard(320, 600)
     choose(w, *[(f"p{i}.stl", box_stl(f"p{i}".encode())) for i in range(6)])
     rows_settled(w, 6)
     w.page.evaluate("() => { const b = document.getElementById('wiz-body'); b.scrollTop = b.scrollHeight; }")
-    w.page.click(f"{PARTS} .new-plate .btn")
+    w.page.click(f"{PARTS} .remove-all .btn")
     box = w.page.locator(".confirm-pop").bounding_box()
-    button = w.page.locator(f"{PARTS} .new-plate .btn").bounding_box()
+    button = w.page.locator(f"{PARTS} .remove-all .btn").bounding_box()
     panel = w.page.locator("#wizard").bounding_box()
     assert box["y"] + box["height"] <= button["y"]
     assert box["y"] >= panel["y"] and box["y"] + box["height"] <= panel["y"] + panel["height"]
     assert w.page.evaluate("document.documentElement.scrollTop") == 0
 
 
-def test_new_plate_confirmed_empties_the_plate_with_a_new_plate_id_and_keeps_the_filament_and_profile(wizard):
+def test_remove_all_parts_confirmed_empties_the_plate_with_a_new_plate_id_and_keeps_the_filament_and_profile(wizard):
     w = wizard(320)
     choose(w, ("a.stl", box_stl(b"a")))
     rows_settled(w, 1)
     before = w.run("return {plate: wizard.store.get().plateId, settings: wizard.storage.plate().settings};")
-    w.page.click(f"{PARTS} .new-plate .btn")
+    w.page.click(f"{PARTS} .remove-all .btn")
     w.page.click(".confirm-pop .btn.primary")
     w.until("return wizard.parts.rows().length === 0 && wizard.store.get().plateId !== arg;", before["plate"])
     assert w.page.locator("#parts-list .part-item").count() == 0
@@ -358,13 +464,13 @@ def test_new_plate_confirmed_empties_the_plate_with_a_new_plate_id_and_keeps_the
     assert w.page.locator("#btn-next").is_disabled()
 
 
-def test_new_plate_shows_only_while_the_plate_holds_parts(wizard):
+def test_remove_all_parts_shows_only_while_the_plate_holds_parts(wizard):
     w = wizard(320)
-    assert not w.page.locator(f"{PARTS} .new-plate .btn").is_visible()
+    assert not w.page.locator(f"{PARTS} .remove-all .btn").is_visible()
     choose(w, ("a.stl", box_stl(b"a")))
-    w.page.wait_for_selector(f"{PARTS} .new-plate .btn", state="visible")
+    w.page.wait_for_selector(f"{PARTS} .remove-all .btn", state="visible")
     w.page.click("#parts-list .remove")
-    w.page.wait_for_selector(f"{PARTS} .new-plate .btn", state="hidden")
+    w.page.wait_for_selector(f"{PARTS} .remove-all .btn", state="hidden")
 
 
 # ---- hostile names and the widths
@@ -390,8 +496,16 @@ def test_the_parts_step_with_long_names_a_warning_and_the_red_message_has_no_sid
     rows_settled(w, 2)
     w.page.locator("#parts-list .part-qty").nth(0).fill("150")
     w.page.locator("#parts-list .part-qty").nth(0).press("Tab")
-    w.page.wait_for_selector("#parts-total .msg.error")
+    w.page.wait_for_selector(f"{PARTS} .step-holds .msg.error")
     assert no_sideways_scroll(w.page) == []
-    columns = w.page.evaluate("getComputedStyle(document.getElementById('parts-list')).gridTemplateColumns.split(' ').length")
-    assert (columns == 2) == (width >= 680)
+    # one column at every width, at most 480 px wide, held at the left (phase 2 review, item 3)
+    lists = w.page.locator("#parts-list").bounding_box()
+    rows = [w.page.locator("#parts-list .part-item").nth(i).bounding_box() for i in range(2)]
+    body = w.page.locator("#wiz-body").bounding_box()
+    assert rows[0]["x"] == rows[1]["x"] == lists["x"]
+    assert rows[1]["y"] > rows[0]["y"]
+    assert lists["width"] <= 480
+    assert lists["x"] - body["x"] == pytest.approx(14, abs=0.5)
+    if width >= 680:
+        assert lists["width"] == 480
     assert w.problems == []
