@@ -836,7 +836,7 @@ profiles and settings for the Orca version it runs.
 - **The list of settings** for the wizard's advanced settings: every setting the slice
   service accepts, with Orca's own label, group and explanation for it, its kind and
   permitted values, and each profile's own value
-  ([the wizard's guide](../wizard/README.md#advanced-mode)).
+  ([the wizard's guide](../wizard/README.md#advanced-settings)).
 - **The profile catalog's names:** the names of the Orca profiles the slice service can
   slice with.
 

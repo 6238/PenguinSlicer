@@ -572,7 +572,7 @@ service may ask for it, since it is the same for every user.
 
 The wizard's advanced settings are drawn from the table: they show Orca's own labels,
 groups and explanations, so a user who knows Orca finds each setting where Orca has it
-([the wizard's guide](../wizard/README.md#advanced-mode)). Because the table comes from
+([the wizard's guide](../wizard/README.md#advanced-settings)). Because the table comes from
 the slice service that will do the slicing, advanced settings offer exactly what the slice
 service accepts, and after a new Orca version new settings appear and removed ones vanish
 with no change to the wizard. What this costs is a new part of the HTTP interface, a

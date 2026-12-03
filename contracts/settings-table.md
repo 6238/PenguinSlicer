@@ -11,7 +11,7 @@ catalog's names: the printer, filament and process profiles the slice service ca
 with, and each printer's plate. The [slice service](../slice/README.md#accept-settings)
 holds the table, checks every plate configuration's settings against it and supplies it;
 the [front server](../front/README.md#the-list-of-settings-and-the-profile-catalogs-names)
-asks the slice service for it and passes it to the [wizard](../wizard/README.md#advanced-mode)
+asks the slice service for it and passes it to the [wizard](../wizard/README.md#advanced-settings)
 unchanged, keeping no copy from one start to the next, so that the table always matches the
 slice service that is running.
 
