@@ -76,22 +76,55 @@ the details: [The selection's colour](../../../../wizard/README-details.md#the-s
    named.
 9. **The instance clicked follows today's rule of a lay-down** (moved to the nearest free spot,
    or beside the plate, with its green or amber message); only the carried instances stay put.
-10. **Auto-orient arranges again only when it laid nothing but what was asked for** (nothing
-    selected, Alt, or a part with one instance). When it carried to other instances it arranges
-    nothing, by the owner's fourth answer, though before this change Auto-orient of a selection
-    arranged again when crowded.
+10. **Auto-orient arranges only with nothing selected or with Alt held** (after the review of
+    pull request #87). With a selection and no Alt it arranges nothing, whether or not other
+    instances of the selected parts changed, by the owner's fourth answer; the first version of
+    this branch still arranged the whole plate, other parts' instances included, when the other
+    instances of the selected part already lay their best way. Before this branch Auto-orient of
+    a selection arranged again when crowded.
 11. **Carried instances waiting beside the plate stay beside it**, laid the new way, turned to fit
     when need be and kept wholly to its right, so that the next Arrange places them that way. A
     single lay-down on a waiting instance settles it, which may bring it onto the plate; a carried
     one is not the user's to move, and the fourth answer says nothing moves by itself.
-12. **New instances from a raised quantity** arrive lying the part's best way, as item 12's rule
-    says, not as the others were laid by hand; the guide says so and that a click on any of them
-    lays them all alike again. Not changed.
+12. **New instances from a raised quantity arrive with the face down that the part's instances
+    all share** — the orchestrator's ruling after the review of pull request #87, from the
+    owner's reason ("you'll want all instances printed with same layer lines"), for the owner to
+    overrule. When the part's instances lie on different faces (one laid alone with Alt), or the
+    part has none, they lie the part's best way as before; their turn and place follow the rule of
+    every arriving instance; a part removed and added again arrives fresh (item 12). The first
+    version of this branch left them lying the best way, which the reviewer saw: two outer
+    clamps laid on one face, the quantity raised to 4, the two new ones on another face.
 13. **Without a pointer** the choice is Auto-orient's: Enter or Space lays every instance of the
     part, Alt with Enter or Space only the selected or the named one. Ctrl+A then Auto-orient
     lays everything, as before.
 14. **Existing tests of a single lay** among several instances of a part now pass `{only: true}`:
     they test the lay-down's own rules, which are the Alt path's.
+15. **Alt is read when the mouse button is let go** (at `pointerup`): letting go of Alt before the
+    button changes every instance. Stated in the guide and the details, and tested both ways.
+16. **One colour function:** the view paints every body from `bodyColours`, the function the Node
+    tests check (it uses `bodyColour` for each instance), so no test checks code the page does not
+    run.
+17. **`make -C wizard look-layout-selection`** makes the pictures into this record's folder; listed
+    in CLAUDE.md's table.
+
+## The reviewer's reload: an existing fault, on main as here
+
+The reviewer saw the 3D view "never finish drawing" after a reload on the Layout step. Found on
+Thu 2026-12-03 with a browser test (`test_the_view_draws_after_a_reload_that_follows_a_carried_lay`),
+run on this branch and on the source of `origin/main`: after a reload that lands on the Layout
+step, with three spacers stored (laid alone, carried, or not laid at all, alike), the stored lays
+are taken up but **the view draws the plate with no instance on it** (0 coloured pixels in its
+picture) and **the placement check is not run on the plate**: the instances have no footprint
+boxes, so no outline, no handle and no messages, while the status line says every instance fits.
+The parts' meshes have arrived in the page by then; the view was simply not told again after
+they came, and the layout holds a placement check's answer with no footprints that it takes as
+done, so nothing asks again (which moment of the opening leaves that answer was not pinned
+down). A call to the view's `sync` draws every instance at once (633 coloured pixels on
+this branch, 1,287 on main), and a forced check (a settings change) gives every footprint. The
+next change of the layout (a click, a drag, a step left and entered again) does both. It is not a
+fault of this branch and is not fixed here; it should be its own fix with a test that reloads on
+the Layout step and waits for the instances to be drawn and checked. The browser test here
+checks what this branch adds: the lays are kept, and the view draws them once told.
 
 ## Targets missed
 
@@ -114,14 +147,28 @@ shared with other builders (the files beside the pictures):
 
 ## For the owner to look at
 
-- The selected-and-red look ([pictures](../look/layout-selection-and-shared-orientation/README.md),
-  "selected-breaks-rule"): a darker, greyer red with the handle and outline. Another choice would
-  be the plain red body with the selection shown by outline and handle only.
-- The new palette: the first part of a plate is sage, the second mauve, the sixth peach.
-- Decision 10, Auto-orient of a selection no longer arranging when it carries.
+- The selected-and-breaking-a-rule look ([pictures](../look/layout-selection-and-shared-orientation/README.md),
+  "selected-breaks-rule"): the reviewer found it dull or pinkish under the white face patches,
+  the selection shown mostly by the handle and the outline. Another choice would be the plain
+  red body with the selection shown by outline and handle only.
+- The three changed part colours: the mockup's slate blue, lavender and sky blue became sage,
+  mauve and peach, so the first part of a plate is sage, the second mauve, the sixth peach, on
+  the Parts step's pictures too.
+- Alt-click was tried only in Chromium on Linux, never on a Mac or on Windows, where the system
+  may take Option+Space, Alt+Space or Alt-drag for itself before the page sees it.
+- Decision 10, Auto-orient of a selection never arranging.
 - Decision 11, carried instances waiting beside the plate staying there.
+- Decision 12, the orchestrator's ruling on arriving instances.
+- The reload fault above, which wants its own fix.
 
 ## Suites
+
+After the review's fixes (Thu 2026-12-03, about 12:20 PT): `make -C wizard test` twice, 1,415 Node
+tests and 320 pytest, all passing each time; `make -C wizard test-browser` once under the lock,
+362 passed. The new Node tests (arriving instances sharing the face; Auto-orient of a selection
+arranging nothing) were seen failing before the code.
+
+Before the review:
 
 - `make -C wizard test NODE_TEST_FLAGS=--test-concurrency=2`, twice on the final code: 1,412 tests
   on Node and 320 in pytest, all passing, each time.

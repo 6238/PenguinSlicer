@@ -1159,7 +1159,8 @@ and no mode. With two or more instances selected no patches show.
 layer lines in every copy, so that each is as strong as the others, so a click on a patch
 lays every instance of that part on that face, not only the one clicked; instances of other
 parts are untouched. Holding Alt (Option on a Mac keyboard) while clicking lays only the
-instance clicked. The pointer line says so over a patch of a part with several instances:
+instance clicked. Alt counts as held if it is down when the mouse button is let go: let go of
+Alt before the button and every instance changes. The pointer line says so over a patch of a part with several instances:
 "Lay all 4 on this face: 0.250 in tall · Alt-click: only this one" ("Lay both" for two), and
 the list of gestures behind "?" says it too. The wizard names its keys the same way on every
 computer. A double-click on a flat face follows the same rule, and so does the selection
@@ -1179,11 +1180,14 @@ is laid the new way and waits there still, turned to fit the plate if it is now 
 it as it was turned, so that the next Arrange places it lying the new way; it is never put
 on the plate by itself. The instance clicked follows the rule below.
 
-New instances of the part, added later by raising its quantity on the Parts step, arrive as
-every arriving instance does: lying the part's best way
-([Parts arrive lying their best way](#parts-arrive-lying-their-best-way)), not the way the
-others were laid by hand. A user who has laid a part another way sees the new ones lie
-differently from the rest; a click on a patch of any of them lays them all alike again.
+New instances of the part, added later by raising its quantity on the Parts step, arrive with
+the same face down as the instances of that part already on the plate, when those all have the
+same face down; where they stand and their turn about the vertical are those of any arriving
+instance. When the part's instances lie on different faces (one was laid alone with Alt), the
+new ones lie the part's best way
+([Parts arrive lying their best way](#parts-arrive-lying-their-best-way)), and a click on a patch
+of any of them lays them all alike again. A part removed on the Parts step and added again has
+no instance left, and arrives lying its best way, as a part never seen before.
 
 Two kinds of patch are offered. **Hull patches** lie on the flat faces of the part's
 convex hull, the shape a rubber skin stretched over the part would take, because those
@@ -1215,13 +1219,13 @@ lay nearly every part down by hand. **Auto-orient** does the same on request: fo
 instance when none is selected, and otherwise for the selected instances and every other
 instance of their parts, each part's instances lying that part's best way, so that a part's
 instances keep one face down. With Alt held while pressing it, by the pointer or the keyboard,
-only the selected instances change; its tooltip says so. When every instance it lays down was
-asked for (nothing selected, Alt held, or a part with no other instance) and the plate then
-needs rearranging, the wizard does it and says "Arranged the plate again to make room." When
-it also lays the other instances of the selected parts, those stay where they stand, as after
-a click on a patch: nothing is moved or arranged by itself, and any instance then breaking a
-rule is red with its message. The Auto-orient button of a message about an instance too tall
-works the same way.
+only the selected instances change; its tooltip says so. Auto-orient arranges the plate in
+exactly two cases: with nothing selected, or with Alt held, when the plate then breaks a rule
+other than the height; the wizard then says "Arranged the plate again to make room." With a
+selection and no Alt it arranges nothing, whether or not other instances of the selected parts
+changed: every instance stays where it stands, as after a click on a patch, and any instance
+then breaking a rule is red with its message and its button. The Auto-orient button of a
+message about an instance too tall works the same way.
 
 ### Arrange
 

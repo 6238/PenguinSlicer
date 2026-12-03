@@ -1597,14 +1597,15 @@ When a drag ends each instance's angle is stored and the placement check runs on
 
 One selection colour, on the owner's order (feedback item 29; a departure from the mockup,
 whose selected instance kept its part's colour with a faint dark-blue emissive glow). Each
-instance's body is drawn in the colour `bodyColour(own, {bad, selected})` of
-`wizard/src/panel/layout-colours.js` gives it: `SELECTED` (`#2f81f7`, the accent of the handle
+instance's body is drawn in the colour `bodyColours` of `wizard/src/panel/layout-colours.js`
+gives it (`bodyColour(own, {bad, selected})` for each instance): `SELECTED` (`#2f81f7`, the accent of the handle
 and the outline) while selected, whatever its part; `BAD` (`#d1242f`) while a message names it
 (the model's `marked`); `SELECTED_BAD` (`#7a0f1a`, a darker red) when both, so that it reads as
 breaking a rule and as selected, its dashed outline and the handle saying the second as well;
 and otherwise its part's `PART_COLOURS` entry. The material stays Lambert with flat shading and
-no emissive, so a selected body is lit and shaded and its shape reads. `paint` in
-`layout-view.js` sets it at every telling, during a drag too (`repaint`), on whichever geometry
+no emissive, so a selected body is lit and shaded and its shape reads. `paintAll` in
+`layout-view.js` sets every body from `bodyColours(model, colourOf)`, the one function the Node
+tests check, at every telling, during a drag too (`repaint`), on whichever geometry
 the mesh draws, whole or coarse, so the coarse copies of a heavy plate carry the same colours at
 rest and moving. Clearing the selection gives every instance its part's colour back. The face
 patches lie on the selected instance, over the blue, so they are white (`PATCH_REST` 0.3,
@@ -1624,8 +1625,11 @@ of three parts selected, the only blue ones among six instances, the colours bac
 a selected instance too close to another a darker red than the other, with its outline and handle
 drawn; on two hubs of 150,000 triangles (past `REST_TRIANGLES`), the unselected one drawn as its
 coarse copy at rest and both while held mid-drag, the colours the same. `red(id)` is true of
-`BAD` and `SELECTED_BAD` alike. `tests_browser/look_layout_selection.py <folder>` writes the
-pictures ([the record](../docs/orchestration/phase-2-feedback/records/layout-selection-and-shared-orientation.md)).
+`BAD` and `SELECTED_BAD` alike. The patches' colour is tested on purpose: the hook `patchLook()`
+gives each patch's colour and opacity (white, 0.3), and the middle of a patch in the picture is
+a whitened blue (`test_the_face_patches_are_white_over_the_selected_blue`, at 320 and 680 px).
+`make -C wizard look-layout-selection` (`tests_browser/look_layout_selection.py <folder>`) writes
+the pictures ([the record](../docs/orchestration/phase-2-feedback/records/layout-selection-and-shared-orientation.md)).
 
 ### Laying an instance on a face
 
@@ -1668,9 +1672,20 @@ height, units, count)`); the link's tooltip `LINK_TIP` "Every instance of this p
 only the selected ones." shows when the part has instances outside the selection; the list of
 gestures says "Laying on a face and Auto-orient change every instance of the part. Hold Alt to
 change only the selected ones." Keys are named "Alt" on every system: the wizard names no key
-differently on a Mac ("Ctrl+A", "Ctrl+1"), and Option sets the same `altKey`. Instances added
-later by a raised quantity arrive as item 12's rule has it, lying the part's best way
-(`newInstance`), not as the others were laid by hand.
+differently on a Mac ("Ctrl+A", "Ctrl+1"), and Option sets the same `altKey`. Alt is read at the
+`pointerup` that ends the click: let go of Alt before the button and every instance changes;
+press it only before the release and only the one clicked does (test:
+`test_alt_is_read_when_the_pointer_button_is_released`).
+
+**Arriving instances share the part's face** (the orchestrator's ruling on item 30, for the
+owner to overrule). Instances added by a raised quantity arrive lying as `arrivingLay(key, best)`
+says: when every instance of the part already on the plate has the same face down, that face,
+laid from the part's best way by `layOnFace(best.lay, down)`; when they do not all agree (one was
+laid alone with Alt), or the part has none, the part's best way (`best.lay`). Their angle and
+place follow the rule of every arriving instance (turned to fit when too long, then settled near
+the others). A part removed and added again has no instance left and arrives fresh (item 12).
+Tests: two spacers stood on a side, the quantity raised to 4, the two new ones on that side;
+one of two laid alone with Alt, the third arriving its best way.
 
 Tests (`tests/layout.test.js`, each seen to fail before the change): a patch lays all three
 spacers on that face, each where it stood with its own turn (one of them turned 30°), as
@@ -1711,13 +1726,15 @@ same on request (`autoOrient(ids, {only})`): for every instance when none is sel
 otherwise for the selected instances and every other instance of their parts (feedback item 30),
 each lying its own part's best way (`bestLaid`: kept where it stands with its turn, turned to fit
 when then too long); with `only` (Alt held: the click's `altKey`, or Alt with Enter or Space on
-the button, taken by its `keydown`) the selected instances alone. When every instance it laid
-was asked for (nothing selected, `only`, or no other instance of the parts) and the plate then
-breaks a rule other than the height, the wizard arranges it and says "Arranged the plate again to
-make room." ([decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6));
-when it laid other instances of the selected parts, nothing is moved or arranged (the owner's
-answer to item 30: "Nothing moves by itself and nothing is arranged automatically"), waiting
-ones kept wholly beside the plate (`besideStill`), and the check marks what then breaks a rule.
+the button, taken by its `keydown`) the selected instances alone. It arranges the plate in two
+cases only, with nothing selected or with `only`, when the plate then breaks a rule other than
+the height, and says "Arranged the plate again to make room."
+([decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6)). With a
+selection and no Alt (`carries`) it arranges nothing, whether or not other instances changed
+(the owner's answer to item 30: "Nothing moves by itself and nothing is arranged
+automatically"), waiting ones kept wholly beside the plate (`besideStill`), and the check marks
+what then breaks a rule (test: `Auto-orient with a selection and no Alt arranges nothing, even
+when only the selected instances change`).
 A too-tall message's Auto-orient (`run({only})`) does the same for the instance it names. Its
 tooltip `AUTO_ORIENT_TIP`: "Lay every instance of the selected parts, or every instance when none
 is selected, the best way. Alt-click: only the selected ones." Tests: Auto-orient of one tile

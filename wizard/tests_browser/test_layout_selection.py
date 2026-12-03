@@ -337,8 +337,10 @@ def test_the_face_patches_are_white_over_the_selected_blue(page, front_server, w
 
 
 def test_the_view_draws_after_a_reload_that_follows_a_carried_lay(page, front_server):
-    """The view draws every instance, lying as stored, after a reload on the Layout step. (The
-    placement check is not run again after such a reload, on main as here: the record says so.)"""
+    """After a reload on the Layout step that follows a carried lay, the stored lays are taken up
+    and the view draws them once told. The record names the fault found here, on main as on this
+    branch: after such a reload the view is not told again once the parts' meshes arrive, and the
+    placement check is not run on the plate, so the plate shows empty until the next change."""
     w = open_layout(page, front_server, [spacer()], quantities={0: 3})
     ids = [i["id"] for i in instances(w)]
     w.run("await wizard.layout.layOnNormal(arg, [1, 0, 0]);", ids[0])
@@ -350,8 +352,9 @@ def test_the_view_draws_after_a_reload_that_follows_a_carried_lay(page, front_se
             "&& wizard.layoutStep.view() && wizard.layoutStep.view().frames() > 0;")
     settle(w)
     assert w.run("return wizard.layout.model().instances.map((i) => i.lay);") == stored
-    print("DEBUG", w.run("return { mesh: wizard.layout.model().instances.map((i) => Boolean(wizard.geometry.mesh(i.part))) };"))
-    print("DEBUG2", w.run("wizard.layoutStep.view().sync(); return wizard.layout.model().instances.map((i) => wizard.layoutStep.view().colour(i.id));"))
+    # Once the view is told again it draws every instance, in its part's colour, lying as stored.
+    # It is not told by itself after such a reload, on main as on this branch: the record says so.
+    w.run("wizard.layoutStep.view().sync();")
     drawn_now = w.run("return wizard.layout.model().instances.map((i) => wizard.layoutStep.view().colour(i.id));")
     assert drawn_now == [PART_COLOURS[0]] * 3, drawn_now
     assert w.problems == []

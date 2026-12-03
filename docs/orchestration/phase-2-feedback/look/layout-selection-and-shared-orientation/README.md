@@ -1,8 +1,8 @@
 # The Layout step's selection colour and the same face down for every instance of a part
 
 Pictures of the whole panel at 320 px and 680 px wide, made by
-`wizard/tests_browser/look_layout_selection.py` (run with this folder as its argument after
-`make -C wizard build`) on Thu 2026-12-03 at 11:43 Pacific, in Chromium drawing in software, as on
+`make -C wizard look-layout-selection` (`wizard/tests_browser/look_layout_selection.py` with this
+folder as its argument) on Thu 2026-12-03 at 12:05 Pacific, after the review's fixes, in Chromium drawing in software, as on
 a machine without a graphics card. They show feedback items 29 and 30 of
 [the owner's feedback](../../../../phase-2-review-feedback.md); the record of the work is
 [records/layout-selection-and-shared-orientation.md](../../records/layout-selection-and-shared-orientation.md).

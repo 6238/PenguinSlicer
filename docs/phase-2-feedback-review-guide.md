@@ -517,12 +517,17 @@ next Arrange places it that way. The whole change is one change: stored once, an
 counts as changed. The pointer line over a patch says "Lay all 3 on this face: … · Alt-click:
 only this one", and the Auto-orient tooltip and the list of gestures behind "?" say the same.
 From the keyboard, Alt with Enter on Auto-orient, or on a too-tall message's Auto-orient, changes
-only the selected instance or the one named. New instances added later by raising a quantity
-still arrive lying the part's best way, not as the others were laid by hand.
+only the selected instance or the one named. Alt counts if it is down when the mouse button is
+let go. Auto-orient arranges the plate only with nothing selected or with Alt held; with a
+selection and no Alt it moves nothing. New instances added later by raising a quantity arrive
+with the face down that the part's instances all share (the orchestrator's ruling, for the
+owner to overrule); when those lie on different faces, or for a part added again after being
+removed, they arrive lying the part's best way.
 
 **Try:** a part with three instances: turn one with the handle, then click a patch of another:
 all three take that face, each where it was and the turned one still turned. Then Alt-click a
-patch: only that one changes. Select one instance and press Auto-orient, then Alt-click it.
+patch: only that one changes. Select one instance and press Auto-orient, then Alt-click it. Raise the part's quantity on the
+Parts step and see the new instances take the same face.
 Pictures: [layout-selection-and-shared-orientation](orchestration/phase-2-feedback/look/layout-selection-and-shared-orientation/README.md),
 "lay-all-before" and "lay-all-after". Record:
 [layout-selection-and-shared-orientation](orchestration/phase-2-feedback/records/layout-selection-and-shared-orientation.md).
