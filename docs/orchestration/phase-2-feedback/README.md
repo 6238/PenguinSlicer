@@ -30,6 +30,7 @@ at, and the suites run.
 | [wizard-r2](records/wizard-r2.md) | 1, 2, 11, 12, 13, 14, 15, 21 | The final review's round 2 for the wizard: the view held still in a panel scrolled to its end, removing one of two too-close parts, the line that a slice began again |
 | [wizard-r3](records/wizard-r3.md) | 11, 12, 13, 14, 18, 21 | The final review's round 3 for the wizard: the panel line drawn over the step so the Layout view never moves, a check asked before a removal never taken |
 | [ship](records/ship.md) | all | Every suite run again on the final code, the findings still open, the pull request into `main` |
+| [layout-selection-and-shared-orientation](records/layout-selection-and-shared-orientation.md) | 29, 30 | Given Thu 2026-12-03 and built after the rest: one selection colour on the Layout step, and a lay or Auto-orient carried to every instance of the part, Alt for the selected ones only |
 
 ## The pictures
 
@@ -41,7 +42,9 @@ says what every picture shows, at panel widths of 320 px and 680 px:
 [invalidation-review](look/invalidation-review/README.md),
 [final-slice](look/final-slice/README.md) (the words "print the rest later", the final
 review's round 1 for the slice service), [wizard-r1](look/wizard-r1/README.md),
-[wizard-r2](look/wizard-r2/README.md) and [wizard-r3](look/wizard-r3/README.md). The pictures of layout-1 and join were taken again on
+[wizard-r2](look/wizard-r2/README.md), [wizard-r3](look/wizard-r3/README.md) and
+[layout-selection-and-shared-orientation](look/layout-selection-and-shared-orientation/README.md)
+(items 29 and 30). The pictures of layout-1 and join were taken again on
 Thu 2026-12-03 after the final review's changes to the Layout step, so they show the screens
 as they are now; panel-1's "layout-holds" and "layout-beside" show the Layout step's messages
 as they were before those changes.

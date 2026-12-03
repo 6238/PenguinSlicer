@@ -186,7 +186,8 @@ and the licence covers the code as written, not the idea behind it.
 ### The look's departures on the owner's order
 
 The owner reviewed the built panel on Wed 2026-12-02 and ordered these changes to the
-mockup's look. Each is described where it stands; this list gathers them.
+mockup's look, and the last two on Thu 2026-12-03. Each is described where it stands; this
+list gathers them.
 
 - **The button that empties the plate says "Remove all parts"**, and its confirmation
   asks "Remove all parts?" with the buttons Cancel and Remove all. The word "plate" is not
@@ -234,6 +235,14 @@ mockup's look. Each is described where it stands; this list gathers them.
   directly to printer." and "Follow these instructions to pair a printer with
   PenguinSlicer.", the sentence a link to the instructions on GitHub
   ([Pairing a printer](#pairing-a-printer)).
+- **A selected instance on the Layout step is drawn in one strong blue**, whatever its part,
+  where the mockup kept the part's own colour with a faint glow; one that breaks a placement
+  rule while selected is a darker red than the red of the others. The face patches, which
+  lie on the selected instance, are white instead of the mockup's blue, so that they show on
+  the blue ([Moving, turning and looking](#moving-turning-and-looking)).
+- **No part is coloured near that blue.** Three of the mockup's part colours, a slate blue, a
+  lavender and a sky blue, are replaced by a sage, a mauve and a peach, on the Parts step's
+  pictures as in the 3D view.
 
 ## Where to look first
 
@@ -1113,11 +1122,21 @@ part, and turns with it, so after a turn it is exactly where the pointer left it
 turns about a steady point of its own, the centre of the smallest box that holds it as it
 lies, which no turn moves, so
 several small turns end exactly as one large turn would. The part turns through the angle
-the pointer sweeps round that point, a whole degree at a time. The selection is marked by
-a dashed line along each selected instance's outline, which turns with it and never
-reshapes itself when the pointer is let go. With several instances selected, the group has
-one centre, the middle of their own centres, and they turn round it together like one
-rigid piece.
+the pointer sweeps round that point, a whole degree at a time. With several instances
+selected, the group has one centre, the middle of their own centres, and they turn round it
+together like one rigid piece.
+
+**The selection's colour.** Every selected instance is drawn in one strong blue, the blue of
+the rotation handle, whatever its part, so that it stands out at a glance among the others,
+which keep their parts' own pale colours, with one instance selected or many. It is lit and
+shaded like the rest, so its shape still reads. No part is given a colour near that blue. An
+instance that breaks a placement rule is red; one that breaks a rule while it is selected is
+a darker red, so that it reads as both, and its outline and handle say that it is selected.
+Colour is never the only sign: the selection is also marked by a dashed line along each
+selected instance's outline, which turns with it and never reshapes itself when the pointer
+is let go, and by the handle. When the selection is cleared every instance takes its part's
+colour again. The colours are the same on a heavy plate whose parts are drawn as coarse
+copies, and without a graphics card.
 
 Nothing moves by itself. A new selection puts the handle at the back of the selection; once
 the face patches described next have appeared, the handle takes, once, a spot that covers
@@ -1131,10 +1150,40 @@ at an odd angle can be squared again. The handle is drawn over everything.
 
 ### Laying an instance on a face
 
-Selecting one instance is all it takes: translucent blue rounded patches appear on the
-faces it could lie on, and a click on a patch lays the instance down on that face. A
-double-click on a flat face does the same. There is no button for it and no mode. With two
-or more instances selected no patches show.
+Selecting one instance is all it takes: translucent white rounded patches appear on the
+faces it could lie on, over the selection's blue, and a click on a patch lays the instance
+down on that face. A double-click on a flat face does the same. There is no button for it
+and no mode. With two or more instances selected no patches show.
+
+**Every instance of a part lies on the same face.** Parts are usually printed with the same
+layer lines in every copy, so that each is as strong as the others, so a click on a patch
+lays every instance of that part on that face, not only the one clicked; instances of other
+parts are untouched. Holding Alt (Option on a Mac keyboard) while clicking lays only the
+instance clicked. The pointer line says so over a patch of a part with several instances:
+"Lay all 4 on this face: 0.250 in tall · Alt-click: only this one" ("Lay both" for two), and
+the list of gestures behind "?" says it too. The wizard names its keys the same way on every
+computer. A double-click on a flat face follows the same rule, and so does the selection
+line's link ("Put back as modelled", "Lay it the best way"), whose tooltip says "Every
+instance of this part. Alt-click: only the selected ones." when the part has instances
+outside the selection.
+
+Each other instance of the part is laid down where it stands: about its own centre, keeping
+its own turn about the vertical, exactly as the instance clicked is laid. Nothing else
+happens to it. It is not moved, and nothing is arranged: if it is then too close to another
+instance, across the plate's edge or too tall, it turns red with the usual message and its
+button, such as Arrange, as any instance breaking a rule does. The placement check runs once
+the whole change is made, and the change is one change: the browser keeps the plate once
+with every new lay, and a plate already sliced counts as changed, its sliced file out of
+date, exactly as after laying one instance. An instance of the part waiting beside the plate
+is laid the new way and waits there still, turned to fit the plate if it is now too long for
+it as it was turned, so that the next Arrange places it lying the new way; it is never put
+on the plate by itself. The instance clicked follows the rule below.
+
+New instances of the part, added later by raising its quantity on the Parts step, arrive as
+every arriving instance does: lying the part's best way
+([Parts arrive lying their best way](#parts-arrive-lying-their-best-way)), not the way the
+others were laid by hand. A user who has laid a part another way sees the new ones lie
+differently from the rest; a click on a patch of any of them lays them all alike again.
 
 Two kinds of patch are offered. **Hull patches** lie on the flat faces of the part's
 convex hull, the shape a rubber skin stretched over the part would take, because those
@@ -1162,9 +1211,17 @@ place it.
 A new part's instances are laid down automatically the way the wizard judges best for
 printing, and nothing is said about it. Most parts are modelled the way they sit on a
 robot, which is rarely the way they print, so "as modelled" would make nearly every user
-lay nearly every part down by hand. **Auto-orient** does the same on request, for the
-selected instances or for every instance when none is selected. If the plate then needs
-rearranging, the wizard does it and says "Arranged the plate again to make room."
+lay nearly every part down by hand. **Auto-orient** does the same on request: for every
+instance when none is selected, and otherwise for the selected instances and every other
+instance of their parts, each part's instances lying that part's best way, so that a part's
+instances keep one face down. With Alt held while pressing it, by the pointer or the keyboard,
+only the selected instances change; its tooltip says so. When every instance it lays down was
+asked for (nothing selected, Alt held, or a part with no other instance) and the plate then
+needs rearranging, the wizard does it and says "Arranged the plate again to make room." When
+it also lays the other instances of the selected parts, those stay where they stand, as after
+a click on a patch: nothing is moved or arranged by itself, and any instance then breaking a
+rule is red with its message. The Auto-orient button of a message about an instance too tall
+works the same way.
 
 ### Arrange
 
@@ -2494,7 +2551,11 @@ above, select every instance, clear the selection). Its buttons are ordinary but
 parts arrive lying their best way and Arrange places them, so a plate can be taken from
 the Parts step to the Send step by keyboard with the wizard's own layout. A test in a real
 browser does so, from choosing the file to downloading the sliced file, and finds the focus
-visible on every element it reaches on the way. What cannot be done without a pointer is to choose another face or place an instance by hand. A screen
+visible on every element it reaches on the way. Without a pointer an instance is laid down by
+Auto-orient, from the toolbar or from the button of a message about an instance too tall, and
+the keyboard has the same choice as the pointer: Enter or Space lays every instance of the part
+concerned its best way, and Alt with Enter or Space only the selected instance, or the one the
+message names. What cannot be done without a pointer is to choose another face or place an instance by hand. A screen
 reader is told nothing of the plate, and nothing of the layer preview beyond the layer
 bar's layer. No conformance to a published accessibility standard is claimed or tested.
 
@@ -2762,7 +2823,9 @@ take the free spot nearest the others, so nothing the user placed moves. An inst
 moved by dragging it, turned by its round handle (Shift for 45-degree steps), and laid down by
 a click on one of the patches that show on the one selected instance or by a double-click on a
 flat face; a lay-down that no longer fits is moved to the nearest free spot, turned if need
-be, or waits beside the plate, and says so. Arrange, Auto-orient, Turn it to fit and the offer
+be, or waits beside the plate, and says so. A lay-down and Auto-orient change every instance of
+the part, the others where they stand, and with Alt held only the selected ones. Every selected
+instance is drawn in one strong blue. Arrange, Auto-orient, Turn it to fit and the offer
 to lay the instances the best way when Arrange cannot fit them all are built, with the four
 moments the wizard turns an instance itself. The placement check runs on every movement of a
 drag, and its messages name the instances as the slice service will. The layout is kept in
