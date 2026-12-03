@@ -1488,7 +1488,7 @@ a value off a list, Supports, the profile's value, every refusal of `readInput` 
 change details' lines, the changes and `advanced` kept through a reload, a stored change dropped,
 one written again as Orca writes it and one kept while the table has not arrived, a long figure
 written with every digit, Remove all parts keeping the changes, every quick change's tooltip
-naming advanced settings and no sentence using the view's former name) and
+naming advanced settings and no sentence saying "Advanced mode") and
 `tests_browser/test_settings_step.py` in Chromium (every test above, the real table less the four
 text settings, 334 settings in six sections, drawn with no row for the four, the step's menus one
 column at most 480 px wide held at the left at six widths, every menu's own chevron, every control

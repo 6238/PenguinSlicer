@@ -106,7 +106,7 @@ importing their code.
   the stop to the end of the print, has a percent: the card keeps its last figures until the
   daemon's next sync brings new ones.
 
-- **What the owner's review of phase 2 changed across the seams:** one slice running and four
+- **The queue, sizes, the last lines at a stop, nested parts and the Send step's link:** one slice running and four
   waiting, the fifth told the slicer is busy, unchanged by the front server
   (`tests/test_failures.py`); a part refused by the front server from 7,864,321 bytes with the
   slice service's own report, "7.5 MB" counted in megabytes of 1,048,576 bytes, and the largest

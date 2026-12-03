@@ -337,9 +337,9 @@ so that a deploy of the slice container loses none of its lines from the log buc
 4. **A second stop** ends the wait at once: `slice_service_stopped` with `how`
    `second_stop` is written and the process exits without waiting for a receipt.
 
-With the front server asking every 5 seconds and again at once on `stopping`, a deploy of the
-slice container takes at most about 5 seconds longer than before, inside the time Railway
-allows a stopping container, which phase 3 measures.
+With the front server asking every 5 seconds and again at once on `stopping`, the wait for a
+receipt adds at most about 5 seconds to a deploy of the slice container, inside the time
+Railway allows a stopping container, which phase 3 measures.
 
 ## Error codes
 

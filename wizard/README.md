@@ -964,7 +964,7 @@ name. One icon button, a double chevron, expands or collapses every setting grou
 section.
 
 **Three levels, told apart at a glance.** The section, the setting group and the setting
-look different in kind, not only in size, as the owner asked:
+look different in kind, not only in size:
 
 - *A section's heading* is a tinted grey band across the full width of its card, in bold
   black with its chevron, so that it reads as the card's title bar. While the user scrolls
@@ -977,7 +977,7 @@ look different in kind, not only in size, as the owner asked:
   changed count beside it when it has changes ("Precision · 1 changed") and no count of its
   settings. It has no rule under it, and more space above it than below, so that it
   belongs to the rows under it and the gap separates one group from the next. Its chevron
-  is the same size and colour as before: a lighter one is harder to read.
+  keeps the mockup's size and colour: a lighter one is harder to read.
 - *A setting* is a row: its name, its control and its unit. The rows are not indented
   further under their group, since horizontal room is short, above all at 320 px.
 
@@ -2077,18 +2077,17 @@ down, keeping its turn about the vertical. The faces are found once for each par
 with it, so turning an instance costs nothing.
 
 Trying the steps on the robot's real exported parts (the second trial, below) showed
-three things the mockup's parts never had, and the rules now handle each. A flat face of
+three things the mockup's parts never had, and the rules handle each. A flat face of
 an exported part can come out of the hull as one large piece and a few thin strips a
 tenth of a degree off it, where the corners of a fillet sit a thousandth of a millimetre
 above the face; anything lying within a hundredth of a millimetre of a larger face's
-plane is now part of that face. A round side whose facets are unequal, or have slivers
-between them, is treated as one round side, as was expected: a face is judged against
+plane is part of that face. A round side whose facets are unequal, or have slivers
+between them, is treated as one round side: a face is judged against
 every face it reaches across shallow bends, not only its direct neighbours. And a part
 made of a block on a slightly smaller block has, on each side, its real flat face and,
-three degrees from it, a hull face of the same size bridging down to the lower block;
-step 4 as first written dropped both, so a face of the part's own surface of at least
-25 mm² is no longer dropped on account of a neighbour that only bridges a hollow or a
-step.
+three degrees from it, a hull face of the same size bridging down to the lower block, so a
+face of the part's own surface of at least 25 mm² is never dropped on account of a
+neighbour that only bridges a hollow or a step.
 
 The real Orca checks the result, in a test and never while a user works: every face the
 wizard offers on each of the robot's eight real parts is written down as one pose, and the
@@ -2342,9 +2341,9 @@ with a graphics card** is the owner's Mac, in Chrome, where the figures with a g
 card are confirmed.
 
 The figures measured on "the largest part allowed" were measured on a part of 150,000
-triangles. The limit is now 157,284 triangles, 4.9 percent more, so that a part's two limits
+triangles. The limit is 157,284 triangles, 4.9 percent more, so that a part's two limits
 meet at 7.5 MB; by the owner's decision the measurements are not run again for so small a
-change, and each figure still names the 150,000 it was measured at.
+difference, and each figure names the 150,000 it was measured at.
 
 | Requirement | Figure | What it protects | From | Checked by |
 |---|---|---|---|---|
@@ -2899,9 +2898,9 @@ between steps, or two minutes after the user last touched the page, never while 
 own is waiting for its answer, and with nothing said afterwards; the note that the reload is the
 page's own is kept in the tab, so that another tab opening at that moment never takes it for its
 own. A move between steps made while a request was waiting reloads when the answer comes, unless
-the user has touched the page since. The page now starts the layer preview's second thread when it
+the user has touched the page since. The page starts the layer preview's second thread when it
 loads, so that a page loaded before a deploy still draws its first preview after the deploy has
-taken the old files away; before, it would have failed.
+taken the old files away.
 
 The wizard's reports about itself are built as
 [What the wizard reports about itself](#what-the-wizard-reports-about-itself) describes them:

@@ -1784,8 +1784,9 @@ instances of a part of 39,321 tetrahedra 0.03 mm across in three clouds 1 mm squ
 corners of a triangle 150 mm across, on a grid 7 mm square, so that every footprint
 overlaps every other while the clouds stay 5.97 mm apart. No two outlines share a square
 and no two segments come near, so the bounds above count almost nothing, while its 11,175
-near pairs would place over a billion segments; before this bound 60 instances took 46.6 s
-and ran out of memory under a 4 GB limit, holding every partner's anchors at once. The
+near pairs would place over a billion segments; without this bound, as measured, 60
+instances take 46.6 s and run out of memory under a 4 GB limit, holding every partner's
+anchors at once. The
 heaviest plates the repository has place 37,773 (two Tops bricked; the others place none),
 and the heaviest made up for the worst case 19,699,821 (150 dusts 10 mm apart, refused by
 the pairs' bound) and, of those accepted, 16,829,816 (150 dense corners, 139 pairs, in any of
@@ -1864,8 +1865,8 @@ before shapely takes the hull), which pays for most of the outlines' cost on the
 | 150 lattices (`lattice-150`) | 150, 1 | | refused, past the placing bound, 1.65 to 1.67 | 153 |
 
 The heaviest plates of real parts the repository has are decided in hundredths of a second,
-as before; 150 pulleys are faster than before, since the pairs of footprints now come from a
-spatial index rather than every pair measured. The made-up worst cases use dense corners:
+150 pulleys among them, since the pairs of footprints come from a spatial index rather than
+every pair measured. The made-up worst cases use dense corners:
 an L 24 mm square with arms 5 mm wide, its outline cut into 39,321 points so that it has
 exactly 157,284 triangles, the most a part may have, every one of them reaching the outline;
 150 of them nested in diagonal chains, every shadow 5.01 mm from its neighbours' while their

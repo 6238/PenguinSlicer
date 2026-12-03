@@ -596,8 +596,8 @@ jobs, the slice service's lines saying it is stopping and has stopped, and any r
   the stopping answer, which the page submits again by itself, everything else as usual,
   so a user sees nothing of the wait. It waits at most 10 seconds, the gathering's 5
   seconds and a margin of 5 for one late gathering; past that it says so on its standard
-  error and exits. With the front server asking again at once, each deploy of the slice
-  container takes at most about 5 seconds longer, inside the time Railway allows a
+  error and exits. With the front server asking again at once, the wait adds at most about
+  5 seconds to each deploy of the slice container, inside the time Railway allows a
   stopping container, which phase 3 measures
   ([What Railway does at a deploy](../front/README.md#what-railway-does-at-a-deploy)).
 - **At a crash** of the slice container, the lines written since the last gathering, at
@@ -845,4 +845,4 @@ Each of these is believed and not yet checked.
 ## What is undecided
 
 What is open in one component is in the last part of its guide. Nothing that spans two
-components is open now.
+components is open.

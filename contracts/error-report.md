@@ -13,7 +13,7 @@ in any other shape (a bare exception, an exit code, a log line only) is a bug.
 | `remedy` | string | yes | What to do next, in one sentence. For a failure of the service, exactly [the service's words](#the-services-words). |
 | `action` | string | no | The name of the single action that fixes it, when one exists, for example `enable_supports`. A user interface may offer it as a button. |
 | `retryable` | boolean | yes | Whether the same request may succeed if sent again unchanged. |
-| `detail` | string | yes | Everything support needs to tell this failure from any other, for the log only: first what went wrong in the component's own words (the specific sentence a failure of the service no longer shows a user goes here), then the evidence: the tool's own words, the exit code, the figures, the printer's status. Never shown to a user, in any form. May be empty only when there is truly none. |
+| `detail` | string | yes | Everything support needs to tell this failure from any other, for the log only: first what went wrong in the component's own words (for a failure of the service, the specific sentence a user is not shown goes here), then the evidence: the tool's own words, the exit code, the figures, the printer's status. Never shown to a user, in any form. May be empty only when there is truly none. |
 | `orca_sentence` | string | no | From phase 2: Orca Slicer's own sentence about the failure, exactly as Orca wrote it, as a quotation a user may read ("Object can't be printed for empty layer between 9.9 and 11.34."). Present on `slice.empty_layers` and `slice.empty_layers_with_supports` only, the two failures about a gap with nothing under it, and on those only when Orca wrote such a sentence. At most 300 characters. |
 
 The missing parts of `missing_parts` are defined under
@@ -105,8 +105,8 @@ an exit status. A failure of the service has no Details.
 Every code a component can produce, with its kind. "Can act on" is a failure the user can
 act on; "The service's" is a failure of the service, whose `message` and `remedy` are
 [the service's words](#the-services-words). The sentences of each code are in its
-component's details file; where a sentence that a user can act on must lose a figure of the
-inside, the new words are given here.
+component's details file; where a sentence that a user can act on would otherwise carry a
+figure of the inside, its words are given here.
 
 ### The slice service's
 
@@ -120,7 +120,7 @@ inside, the new words are given here.
 | `slice.profiles_not_offered` | Can act on | |
 | `slice.bad_overrides` | Can act on | For a setting the table of settings does not hold, the sentence is "The setting <its label, or its name when it has none> cannot be changed here." and the reason (programmatic, not offered, a filament or printer setting) goes to the `detail`; a value that does not fit keeps its sentence |
 | `slice.profile_unreadable` | The service's | |
-| `slice.part_missing` | Can act on, with `where.missing_parts`; the service's, without | With `missing_parts` the page sends the parts again and the user sees nothing; the `message` is "2 of this plate's parts must be sent again." (or "One of this plate's parts must be sent again."), never that the slicer no longer has them |
+| `slice.part_missing` | Can act on, with `where.missing_parts`; the service's, without | With `missing_parts` the page sends the parts again and the user sees nothing; the `message` is "2 of this plate's parts must be sent again." (or "One of this plate's parts must be sent again."), which says nothing of where the parts were kept |
 | `slice.bad_units` | The service's | The page always sends the units |
 | `slice.part_unreadable`, `slice.part_not_binary`, `slice.part_too_small`, `slice.part_no_volume`, `slice.part_too_large` | Can act on | |
 | `slice.part_too_detailed` | Can act on | The size refused before the body is read is said by [the rule for sizes](README.md#sizes-a-user-reads): "This part is too detailed to print here: it is larger than 7.5 MB." |
@@ -138,7 +138,7 @@ inside, the new words are given here.
 | `slice.orca_failed` | Can act on | Another orientation or other settings may help. Its `message` is the slice service's own sentence and holds no words of Orca's: the warnings Orca's debug log holds go to the `detail` only, as the rule [Orca's words reach a user in one place only](#rules) asks |
 | `slice.no_output`, `slice.unreadable_output`, `slice.no_gcode` | The service's | `retryable` true |
 | `slice.output_unwritable` | The service's | |
-| `slice.output_too_large` | Can act on | Its limit read "50 MB" |
+| `slice.output_too_large` | Can act on | Its limit reads "50 MB" |
 | `slice.unknown_job`, `slice.not_ready`, `slice.file_gone`, `slice.bad_request` | The service's | Answered to the front server, which reaches a page with codes of its own |
 | `slice.unexpected` | The service's | |
 
@@ -155,7 +155,7 @@ codes a user can act on; an upload's failure of the service gets the service's w
 | `front.not_from_wizard` | The service's | |
 | `front.slice_unknown`, `front.sliced_file_expired` | Can act on | Slice again |
 | `front.sliced_file_not_ready` | The service's | A fault of the page |
-| `front.sliced_file_too_large` | Can act on | "This plate's sliced file would be larger than 50 MB.", never "too large to keep" |
+| `front.sliced_file_too_large` | Can act on | "This plate's sliced file would be larger than 50 MB." |
 | `front.delivery_unknown` | Can act on | |
 | `front.slice_unreachable`, `front.state_bucket_unreachable`, `front.unexpected` | The service's | `retryable` true: a quiet retry first |
 | `front.too_many_requests`, `front.too_many_streams` | Can act on | |
