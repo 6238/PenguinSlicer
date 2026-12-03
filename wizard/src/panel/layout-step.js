@@ -58,14 +58,25 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
   const alert = $('#layout-alert');
   alert.addEventListener('click', () => $('#layout-errors').scrollIntoView({ block: 'start' }));
 
-  // The status line and the messages sit above the view (feedback item 2), so a change in them
-  // moves the view. While the pointer is held on the view (a drag, a turn by the handle) they are
-  // left as they are, and drawn again when it is let go: the view never moves under the pointer.
+  // The status line and the messages sit above the view (feedback item 2), so a change in their
+  // height moves the view. While the pointer is held on the view (a drag, a turn by the handle)
+  // the messages are left as they are, and drawn again when it is let go: the view never moves
+  // under the pointer. The status line is one line whose height does not change: if it showed
+  // at the press (the plate was green), it is drawn at every change while held, and stays in its
+  // place when it turns red ('held'), so that its words always agree with the instances drawn
+  // red (feedback item 13). If the red messages showed at the press, they stay, and the status
+  // line stays hidden under them until the release.
   let held = false;
-  $('#layout-view').addEventListener('pointerdown', () => { held = true; }, true);
+  let statusHeld = false;
+  $('#layout-view').addEventListener('pointerdown', () => {
+    held = true;
+    statusHeld = alert.classList.contains('ok');
+  }, true);
   const letGo = () => {
     if (!held) return;
     held = false;
+    statusHeld = false;
+    alert.classList.remove('held');
     if (store.get().step === 'layout') draw();
   };
   doc.addEventListener('pointerup', letGo, true);
@@ -143,6 +154,9 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
     if (!held) {
       drawStatus(m);
       drawMessages(m);
+    } else if (statusHeld) {
+      drawStatus(m);
+      alert.classList.add('held');
     }
     drawSelection(m);
     $('#layout-info').textContent = m.figures;
@@ -158,6 +172,8 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
   store.subscribe((state, before) => {
     if (state.step === 'layout' && before.step !== 'layout') {
       held = false;
+      statusHeld = false;
+      alert.classList.remove('held');
       ensureView();
       view?.beginUse();
       draw();

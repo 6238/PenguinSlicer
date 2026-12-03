@@ -1034,9 +1034,13 @@ From top to bottom:
   a click on it selects the instances beside the plate. A message about
   a move the wizard made, and Arrange's "Arranged 16 instances.", goes when the user leaves
   the Layout step; a problem stays until it is fixed. While the user holds the mouse button
-  down on the view, dragging or turning, the status line and the messages stay as they were
-  and change when the button is let go, so the view never moves under the pointer; the
-  instances in trouble turn red in the view at once. Every sentence on this step is the
+  down on the view, dragging or turning, the messages stay as they were and change when the
+  button is let go, so the view never moves under the pointer; the instances in trouble turn
+  red in the view at once. The status line, one line that keeps its height, changes at once
+  with them: a plate green at the press that the drag puts in trouble has its status line turn
+  red in its place, naming the problem, so the words at the top and the red in the view always
+  agree; the red messages follow at the release. When red messages already showed at the
+  press, they stay until the release. Every sentence on this step is the
   wizard's own, since everything here happens in the browser.
 - **The view,** with view buttons in a corner (Zoom to instances, Whole plate, Top) and,
   at its bottom left, the **pointer line**: one line at 11 px, the one text in the panel

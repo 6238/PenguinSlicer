@@ -346,7 +346,10 @@ def test_shift_snaps_the_turn_to_45_degrees_mid_drag(page, front_server):
 
 def test_instances_turn_red_during_a_drag_with_the_message_at_the_top_and_back_at_once(page, front_server):
     """At every telling of the layout during a drag, the dragged instance is red exactly when the
-    status line at the top is red and names it."""
+    status line at the top is red and names it (feedback item 13). The status line, green when
+    the press began, stays in its place and turns red there while the pointer is held, so the
+    view does not move under the pointer (feedback item 2); the red messages follow at the
+    release."""
     w = open_layout(page, front_server, [spacer()], quantities={0: 2})
     w.run("wizard.layoutStep.view().topView(); " + FRAMES)
     a, b = w.run("return wizard.layout.model().instances.map((i) => ({ id: i.id, x: i.x, y: i.y }));")
@@ -359,15 +362,21 @@ def test_instances_turn_red_during_a_drag_with_the_message_at_the_top_and_back_a
     there = w.run("return wizard.layoutStep.view().plateAt(arg[0], arg[1]);", [b["x"], b["y"]])
     onto = w.run("return wizard.layoutStep.view().plateAt(arg[0], arg[1]);", [a["x"] + 10, a["y"]])
     p = w.page
+    view_top = "return document.querySelector('#layout-view').getBoundingClientRect().top;"
+    top = w.run(view_top)
     p.mouse.move(there["x"], there["y"])
     p.mouse.down()
     for k in range(1, 9):
         p.mouse.move(there["x"] + (onto["x"] - there["x"]) * k / 8, there["y"] + (onto["y"] - there["y"]) * k / 8)
-    # still held: the message at the top and the red instances together
+    # still held: the message at the top, in red, and the red instances together, and the view
+    # where it was under the pointer
     w.until("return !wizard.layout.model().status.ok;")
     w.run(FRAMES)
     assert w.run("return wizard.layoutStep.view().red(arg[0]) && wizard.layoutStep.view().red(arg[1]);", [a["id"], b["id"]])
+    assert w.page.locator("#layout-alert").is_visible()
+    assert "ok" not in w.page.locator("#layout-alert").get_attribute("class").split()
     assert w.page.locator("#layout-alert .first").inner_text().startswith("Spacer #1 and Spacer #2 are ")
+    assert w.run(view_top) == top
     # back where it was, still held: green and its own colour at once
     for k in range(7, -1, -1):
         p.mouse.move(there["x"] + (onto["x"] - there["x"]) * k / 8, there["y"] + (onto["y"] - there["y"]) * k / 8)
@@ -404,6 +413,7 @@ def test_instances_turn_red_during_a_turn_by_the_handle_with_the_message_and_bac
     w.until("return !wizard.layout.model().status.ok;")
     w.run(FRAMES)
     assert w.run("return wizard.layoutStep.view().red(arg[0]) && wizard.layoutStep.view().red(arg[1]);", [a["id"], b["id"]])
+    assert w.page.locator("#layout-alert").is_visible()
     assert w.page.locator("#layout-alert .first").inner_text().startswith("Spacer #1 and Spacer #2 are ")
     # turned back to where it was, still held: green and its own colour at once
     import math
