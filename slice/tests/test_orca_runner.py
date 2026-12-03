@@ -132,6 +132,31 @@ class TestProgress:
             assert any(line.startswith("G1 ") and " E" in line for line in lines)
         assert heights == sorted(heights) and len(set(heights)) == 42
 
+    def test_the_stand_ins_sliced_file_tells_one_plate_from_another_by_its_bytes(self, tmp_path, monkeypatch):
+        """The stand-in writes each instance's object name and place (the plate 3MF's build
+        items) into its G-code, so a joined test can tell an old sliced file from a new one by
+        its bytes (phase 2 review, item 22): the same plate twice gives the same bytes, an
+        instance moved gives other bytes."""
+        stls = tmp_path / "stls"
+        stls.mkdir()
+        parts = {"box": make_part(stls, "Box", (20, 20, 10))}
+        gcodes = []
+        for run, x in enumerate((100.0, 100.0, 110.0)):
+            plate = tmp_path / f"plate-{run}.3mf"
+            write_plate_3mf(plate, [{"ref": "box", "orientation": "+z", "angle": 0, "x": x, "y": 100.0},
+                                    {"ref": "box", "orientation": "+z", "angle": 0, "x": 150.0, "y": 100.0}], parts)
+            install_fake_orca(tmp_path, monkeypatch, "ok")
+            result = slicer.slice_plate(plate, slicer.DEFAULT_PROFILES, tmp_path / f"out-{run}")
+            with zipfile.ZipFile(result.output_path) as zf:
+                gcodes.append(zf.read("Metadata/plate_1.gcode"))
+        assert gcodes[0] == gcodes[1]
+        assert gcodes[0] != gcodes[2]
+        placed = [[line for line in gcode.decode().splitlines() if line.startswith("; fake orca plate: ")]
+                  for gcode in (gcodes[0], gcodes[2])]
+        assert [len(lines) for lines in placed] == [1, 1]
+        assert all("Box #1 @ " in lines[0] and "Box #2 @ " in lines[0] for lines in placed)
+        assert gcodes[0].replace(placed[0][0].encode(), b"") == gcodes[2].replace(placed[1][0].encode(), b"")
+
     def test_a_run_without_a_pipe_still_works(self, tmp_path, monkeypatch, plate):
         install_fake_orca(tmp_path, monkeypatch, "ok")
         out = tmp_path / "out"

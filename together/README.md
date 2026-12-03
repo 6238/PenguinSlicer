@@ -35,6 +35,9 @@ importing their code.
   a test says how the next slice goes (sliced, refused by Orca, held until the test lets it
   go) without starting the slice service again; a test marked `keep_sliced` also has the
   wrapper keep a copy of each sliced file the stand-in writes, to compare with a download.
+  The stand-in writes each instance's name and place into the G-code, so the sliced files of
+  two plates differ by their bytes: the tests of a plate changed during or after its slice
+  check that the download is the changed plate's sliced file, never the out-of-date one.
   A test can also have the wrapper pad each sliced file to an exact size
   (`joined/pad_sliced.py`, one more member of the archive, stored), so that the limit on a
   sliced file is tried across the seam: a file of exactly 52,428,800 bytes is done and

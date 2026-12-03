@@ -4,7 +4,9 @@ Run through a wrapper helpers.install_fake_orca writes: `python -I fake_orca.py 
 <mode> <orca arguments>`. It reads the plate 3MF named last on the command line and
 writes the files the pinned Orca (scripts/install-orca.sh) writes into --outputdir, in the
 shape the slice service reads: the archive named by --export-3mf (Metadata/plate_1.gcode
-with its header, Metadata/slice_info.config, Metadata/plate_1.json) and result.json. It
+with its header and, after it, the comment `; fake orca plate:` naming each instance and its
+place, so one plate's sliced file differs from another's by its bytes;
+Metadata/slice_info.config, Metadata/plate_1.json) and result.json. It
 sends progress messages through the FIFO named by --pipe, in the shape the pinned Orca
 sends them (tests_orca pins that shape). It also writes fake-orca-argv.json, the
 arguments it was given, and fake-orca.pid, its process id.
@@ -123,11 +125,21 @@ def wait_for_a_signal(pipe, ignore_term):
         signal.pause()
 
 
-def layered_gcode(layers=42, moves=2000):
+def placed(root):
+    """The plate's instances as one G-code comment: each build item's object name and its
+    transform, in the 3MF's order. It sets one plate's sliced file apart from another's by
+    its bytes, as the real Orca's G-code differs when an instance moves."""
+    names = {obj.get("id"): obj.get("name") for obj in root.iter(NS + "object")}
+    items = [f"{names.get(item.get('objectid'))} @ {item.get('transform')}" for item in root.iter(NS + "item")]
+    return "; fake orca plate: " + " | ".join(items) + "\n"
+
+
+def layered_gcode(plate="", layers=42, moves=2000):
     """G-code a page can draw, in the pinned Orca's markers: the header's 42 layers, each opened
     by `; CHANGE_LAYER`, `; Z_HEIGHT:` and `; LAYER_HEIGHT:`, with its share of `moves` extruding
-    moves (relative E, as Orca's M83) under a `; FEATURE:`, inside a 50 x 43 mm square."""
-    out = [HEADER, "M83\nG90\n"]
+    moves (relative E, as Orca's M83) under a `; FEATURE:`, inside a 50 x 43 mm square. `plate`,
+    the comment `placed` makes, follows the header."""
+    out = [HEADER, plate, "M83\nG90\n"]
     for layer in range(layers):
         z = round(0.2 * (layer + 1), 2)
         out.append(f"; CHANGE_LAYER\n; Z_HEIGHT: {z}\n; LAYER_HEIGHT: 0.2\nG1 Z{z} F600\n"
@@ -137,9 +149,9 @@ def layered_gcode(layers=42, moves=2000):
     return "".join(out)
 
 
-def write_archive(path, names):
+def write_archive(path, names, plate=""):
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("Metadata/plate_1.gcode", layered_gcode())
+        zf.writestr("Metadata/plate_1.gcode", layered_gcode(plate))
         zf.writestr("Metadata/slice_info.config", SLICE_INFO)
         zf.writestr("Metadata/plate_1.json", json.dumps({"bbox_objects": [{"name": n} for n in names]}))
 
@@ -157,6 +169,7 @@ def main(argv):
     with zipfile.ZipFile(argv[-1]) as zf:
         root = ET.fromstring(zf.read("3D/3dmodel.model"))
     names = [obj.get("name") for obj in root.iter(NS + "object")]
+    plate = placed(root)
     if mode in ("hang", "hang_hard"):
         wait_for_a_signal(pipe, mode == "hang_hard")
     if mode == "gate":
@@ -240,7 +253,7 @@ def main(argv):
         for message, percent in PROGRESS[:-1]:
             pipe.send(message, percent)
         target = archive.with_name(archive.name + ".tmp") if mode == "tmp_then_hang" else archive
-        write_archive(target, names)
+        write_archive(target, names, plate)
         if mode == "half_then_hang":
             data = archive.read_bytes()
             archive.write_bytes(data[:len(data) // 2])
@@ -253,7 +266,7 @@ def main(argv):
         return 0
     if mode == "drop":
         names = names[:-1]
-    write_archive(archive, names)
+    write_archive(archive, names, plate)
     if mode == "truncated":
         data = archive.read_bytes()
         archive.write_bytes(data[:len(data) // 2])

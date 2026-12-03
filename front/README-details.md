@@ -3082,7 +3082,9 @@ and the folders it gave them, never by importing their code. As built:
   needs a page (an open page after a crash mid-slice, a closed page opened again, a waiting
   slice ended by a stop and shown waiting while the slicer restarts, a finished slice
   unchanged), the slice service restarted at that row's moment; a failed slice with the slice
-  service's sentences and the wizard's buttons; a plate changed while it slices and after; a
+  service's sentences and the wizard's buttons; a plate changed while it slices and after, the
+download being the changed plate's sliced file by its bytes (the stand-in Orca writes each
+instance's place into the G-code), never the out-of-date one's; a
   page reloaded while its slice runs, following the same slice job to its result with no
   second submission; settings changed in advanced settings, and every setting of the real table at its bounds
   accepted by the slice service exactly when the wizard takes it; and the open page's sign-in

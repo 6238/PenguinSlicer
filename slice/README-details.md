@@ -2717,7 +2717,11 @@ replaced; a test fires a timeout itself). Tests that need Orca's behaviour use
 for each way Orca misbehaves (killed, crashing, hanging, ignoring SIGTERM, leaving a child,
 flooding its output, writing a damaged file, waiting after writing its sliced file whole,
 half, or under its temporary name, failing with a warning in its debug log); the upstream
-check pins the fake's progress lines and its debug log line to the real ones.
+check pins the fake's progress lines and its debug log line to the real ones. Its G-code
+carries, after the header, the line `; fake orca plate:` naming each build item's object and
+transform, so a moved instance changes the sliced file's bytes and the joined suite tells an
+out-of-date sliced file from the current one by them
+(`test_the_stand_ins_sliced_file_tells_one_plate_from_another_by_its_bytes`).
 `tests/fixtures/bad_stls/` is the corpus of bad part files, written by
 `tests/fixtures/make_bad_stls.py` (the suite checks the two agree); Hypothesis throws
 random and damaged files at the reader, derandomized so every run sees the same examples.
