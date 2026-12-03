@@ -328,6 +328,111 @@ for (const removed of ['Bracket', 'Spacer']) {
   });
 }
 
+// The final review, round 3: a check still in flight when a part is removed answers about the old
+// instance list; it is never taken, and the model told between the removal and the next check's
+// answer is the last check kept for the instances left (dropInstances).
+test('a check in flight when a part is removed is not taken: at every telling the model names only the instances left, with their own marks and bounds', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')], ['Bracket.stl', contractPart('bracket.stl')], ['Box.stl', boxPart('box', [20, 20, 10])]]);
+  await enterLayout(page);
+  const [a, b, c] = page.layout.model().instances;
+  await moveTo(page, a.id, 60, 60);
+  await moveTo(page, b.id, 60, 60);
+  await moveTo(page, c.id, 250, 250);
+  assert.deepEqual(problemWhats(page).length, 1, 'the Spacer and the Bracket are too close');
+  const boxBounds = inst(page, 2).bounds;
+  page.store.set({ step: 'parts' });
+  await settleAll(page);
+  // a check asked (the settings changed), its answer worked out at once and delivered late
+  page.worker.hold('check', { workedOut: true });
+  page.layout.settingsChanged();
+  for (let k = 0; k < 50 && !page.worker.posted.some((p) => p.message.op === 'check' && page.worker.holding?.length); k++) await settle();
+  assert.equal(page.worker.holding.length, 1, 'the check is in flight');
+  const seen = [];
+  const look = () => {
+    const m = page.layout.model();
+    seen.push({ labels: m.instances.map((i) => i.label), problems: m.problems.map((p) => p.what), marked: [...m.marked], bounds: m.instances.map((i) => i.bounds), held: page.store.get().layoutProblem });
+  };
+  page.layout.subscribe(look);
+  const releasePuts = page.b.records.holdPuts();
+  const removing = page.parts.remove(page.parts.rows().find((r) => r.name === 'Spacer').key);
+  for (let k = 0; k < 50 && page.layout.model().instances.length !== 2; k++) await settle();
+  assert.equal(page.layout.model().instances.length, 2, 'the Spacer\'s instance is off the plate');
+  look();
+  page.worker.release();
+  for (let k = 0; k < 10; k++) await settle();
+  look();
+  releasePuts();
+  await removing;
+  await settleAll(page);
+  look();
+  for (const s of seen) {
+    assert.deepEqual(s.labels, ['Bracket #1', 'Box #1']);
+    assert.deepEqual(s.problems, [], JSON.stringify(s));
+    assert.deepEqual(s.marked, []);
+    assert.equal(s.held, null);
+    assert.deepEqual(s.bounds[1], boxBounds, 'the Box keeps its own bounds');
+  }
+  assert.deepEqual(page.panel.notices, []);
+});
+
+test('removing the first of three instances, the second and third too close, keeps their problem, marks and bounds at the first telling', async () => {
+  const page = await openPage();
+  await addParts(page, [['Box.stl', boxPart('box', [20, 20, 10])], ['Spacer.stl', contractPart('spacer.stl')], ['Bracket.stl', contractPart('bracket.stl')]]);
+  await enterLayout(page);
+  const [a, b, c] = page.layout.model().instances;
+  await moveTo(page, a.id, 250, 250);
+  await moveTo(page, b.id, 60, 60);
+  await moveTo(page, c.id, 60, 60);
+  const before = page.layout.model();
+  assert.equal(before.problems.length, 1);
+  const kept = before.instances.slice(1).map((i) => ({ bounds: i.bounds, height: i.height, shape: i.shape }));
+  const what = before.problems[0].what;
+  page.store.set({ step: 'parts' });
+  await settleAll(page);
+  page.worker.hold('check');
+  let first = null;
+  page.layout.subscribe(() => {
+    if (first) return;
+    const m = page.layout.model();
+    first = { labels: m.instances.map((i) => i.label), problems: m.problems.map((p) => [p.what, p.instances]), marked: [...m.marked].sort(), figures: m.instances.map((i) => ({ bounds: i.bounds, height: i.height, shape: i.shape })) };
+  });
+  await page.parts.remove(page.parts.rows().find((r) => r.name === 'Box').key);
+  for (let k = 0; k < 50 && !first; k++) await settle();
+  assert.ok(first, 'told of the removal');
+  assert.deepEqual(first.labels, ['Spacer #1', 'Bracket #1']);
+  assert.deepEqual(first.problems, [[what, [b.id, c.id]]]);
+  assert.deepEqual(first.marked, [b.id, c.id].sort());
+  assert.deepEqual(first.figures, kept);
+  page.worker.release();
+  await settleAll(page);
+  assert.equal(page.layout.model().problems.length, 1);
+});
+
+test('removing a part before an instance too long for the plate keeps its Turn it to fit at the first telling', async () => {
+  const page = await openPage();
+  await addParts(page, [['Box.stl', boxPart('box', [20, 20, 7])], ['Rib.stl', boxPart('rib', [353, 10, 10])]]);
+  await enterLayout(page);
+  page.layout.place([{ id: inst(page, 1).id, x: 170, y: 160, angle: 0 }]);
+  await page.layout.endDrag();
+  await settleAll(page);
+  const [problem] = page.layout.model().problems;
+  assert.equal(problem.action.label, 'Turn it to fit');
+  page.store.set({ step: 'parts' });
+  await settleAll(page);
+  page.worker.hold('check');
+  let first = null;
+  page.layout.subscribe(() => {
+    if (first) return;
+    first = page.layout.model().problems.map((p) => [p.what, p.todo, p.action?.label ?? null]);
+  });
+  await page.parts.remove(page.parts.rows().find((r) => r.name === 'Box').key);
+  for (let k = 0; k < 50 && !first; k++) await settle();
+  assert.deepEqual(first, [[problem.what, problem.todo, 'Turn it to fit']]);
+  page.worker.release();
+  await settleAll(page);
+});
+
 test('a listener that throws stops neither the other listeners nor the removal\'s storing and check', async () => {
   const page = await openPage();
   await addParts(page, [['Spacer.stl', contractPart('spacer.stl')], ['Bracket.stl', contractPart('bracket.stl')]]);

@@ -103,6 +103,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   let notes = { lay: null, arrange: null, slice: null };
   const parked = new Set();        // ids of the instances the wizard put beside the plate
   let version = 0;                 // moves on with every change of the instances
+  let drops = 0;                   // moves on with every removal of instances (dropInstances)
   let checking = null;             // the check in flight
   let queue = Promise.resolve();
   const work = new Set();
@@ -268,6 +269,9 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     instances = kept.map((n) => instances[n]);
     for (const id of goneIds) parked.delete(id);
     selected = selected.filter((id) => !goneIds.has(id));
+    // a check in flight answers about the list before: it is not taken (runCheck) but asked again
+    drops += 1;
+    version += 1;
     changed();
   }
 
@@ -279,15 +283,20 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     return checking;
   }
 
+  // An answer about an instance list from before a removal names instances by their old numbers:
+  // it is never taken, and the check is asked again about the instances left.
+  const outdated = (cut) => drops !== cut;
   async function runCheck() {
     for (;;) {
       const at = version;
+      const cut = drops;
       const message = askAbout();
       const angles = instances.map((i) => wholeAngle(i.angle));
       if (!message.printer || instances.length === 0) {
         checked = { problems: [], bounds: [], heights: [], shapes: [], fits: new Map(), at };
       } else {
         const answer = await ask(geometry.check(message));
+        if (outdated(cut)) continue;
         // each outline as the instance lies at its own angle 0: the answer's is at the contract's
         // angle 0, which differs from the instance's by any quarter turn the lay was made of
         const shapes = answer.shapes.map((s, n) => turnedOutline(s, message.plateConfiguration.instances[n].angle - angles[n]));
@@ -302,6 +311,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
           const fit = await ask(geometry.fit(message, i));
           fits.set(i, { turns: fit.fits });
         }
+        if (outdated(cut)) continue;
         checked = { ...result, fits, at };
       }
       if (version === at) break;
@@ -375,7 +385,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
         out.push({ kind: 'error', ...W.TOO_TALL(list[n], problem.height, units, p.height), instances: [instance.id], action: { label: W.AUTO_ORIENT, run: () => autoOrient([instance.id]) } });
       }
     }
-    const close = checked.problems.filter((q) => q.rule === 'too_close' && q.instances.every((n) => instances[n])
+    const close = checked.problems.filter((q) => q.rule === 'too_close'
       && !besideIndex(q.instances[0]) && !besideIndex(q.instances[1]));
     if (close.length === 1) {
       const [a, b] = close[0].instances;
@@ -803,7 +813,8 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     const gone = instances.filter((i) => !listed.has(i.part));
     if (!gone.length) return;
     dropInstances(new Set(gone.map((i) => i.id)));
-    tell();
+    // published, so that what holds Next is that of the instances left from the first telling
+    publish();
     await persist();
     await recheck();
   }
