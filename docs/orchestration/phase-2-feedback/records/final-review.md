@@ -375,3 +375,29 @@ Thu 12-03 00:34 PT.
 Suites run after the fix, Thu 12-03 00:35 PT: the slice service's fast suite (2,098 passed)
 and the user-words script ("ok"). No component talks differently, so the joined suite was not
 run.
+
+## Round 2, slice
+
+Thu 12-03 00:35 PT.
+
+1. **The slice guide and details still say the remedy sentences say "a new plate" or "a
+   second plate" (blocking, items 1 and 2).** Found true. The code (`errors.py`, `limits.py`,
+   `plate.py`) and `tests/test_errors.py` say "print the rest later" or "print them later" and
+   never "new plate" or "second plate". The guide's section on what a user sees said otherwise,
+   and the details file said "a second plate" in three places. The finding named two of
+   them. The third was the measured-plates paragraph, where `slice.out_of_memory` for the
+   twelve Bottom Inners had "a second plate" as its remedy. Done (commit `1809470`): the
+   guide's sentence now says that a remedy to print some instances another time uses "print
+   the rest later" or "print them later", the words of the wizard's panel. The details file
+   gives the remedy as built in all three places: `slice.orca_too_close` offers removing some
+   instances and printing them later, `slice.out_of_memory` says to remove some instances or
+   the largest part and print them later, and the plates over the ceiling are stopped with
+   the remedy to remove some instances and print them later. The other matches of "new plate"
+   in the slice documents and the contracts are correct and stay. "A new plate configuration"
+   names a request, and the details file's "never 'a new plate' or 'a second plate'" states
+   the rule. Ruling: the fault is in the documents' words only, and the code and its test
+   already hold the rule, so no new test can fail for it and none was written.
+
+Suites run after the fix, Thu 12-03 00:35 PT: the slice service's fast suite (2,098 passed)
+and the user-words script ("ok"). No component talks differently, so the joined suite was not
+run.
