@@ -212,8 +212,9 @@ def test_an_unfinished_slice_is_the_examples_answer_its_detail_of_the_same_form(
     status, body = refused(client, relay, "j-running")
     expected = example("printer-send-not-ready.json")
     assert (status, but_detail(body)) == (409, but_detail(expected))
-    assert body["detail"] == "slice j-running: not finished, no sliced file stored"
-    assert expected["detail"] == "slice 5e2b8c19: not finished, no sliced file stored"
+    own = "This plate's sliced file is not ready yet.\n"
+    assert body["detail"] == own + "slice j-running: not finished, no sliced file stored"
+    assert expected["detail"] == own + "slice 5e2b8c19: not finished, no sliced file stored"
 
 
 def test_a_send_without_a_slice_is_the_examples_bad_request(client, relay):

@@ -21,11 +21,13 @@ from flask import Response, request
 from .context import context
 from .errors import FrontError, PassedReport
 from .identity import acts_for_group, current_group, signed_in
+from .sizes import size_text
 from .slice_client import SliceUnreachable, json_object, refusal, user_key_header
 
-#: The largest part, in bytes: the plate configuration's limit for one part (150,000
-#: triangles of a binary STL).
-MAX_PART_BYTES = 7_500_084
+#: The largest part, in bytes: the plate configuration's limit for one part, 7.5 MB of
+#: 1,048,576 bytes; the largest binary STL of the limit's 157,284 triangles is 36 bytes
+#: under it.
+MAX_PART_BYTES = 7_864_320
 #: Uploads one user may make in any minute (*proposed*): a part set of 25 parts uploaded
 #: again after a restart of the slice service, with room to spare.
 PART_UPLOADS_PER_MINUTE = 120
@@ -39,11 +41,12 @@ def register(app):
 
 def over_size(length):
     """The slice service's own report for a part over the limit, exactly as
-    contracts/examples/error-report-part-over-size.json holds it for 7,500,085 bytes."""
+    contracts/examples/error-report-part-over-size.json holds it for 7,864,321 bytes: the
+    limit stated by the rule for sizes a user reads."""
     return {
         "code": "slice.part_too_detailed",
-        "message": "This part is too detailed to print here (over 7,500,084 bytes, the size "
-                   "of 150,000 triangles).",
+        "message": "This part is too detailed to print here: it is larger than "
+                   f"{size_text(MAX_PART_BYTES)}.",
         "where": {"stage": "checking"},
         "remedy": "Export the part with a coarser tessellation, or simplify it, and add it "
                   "again.",

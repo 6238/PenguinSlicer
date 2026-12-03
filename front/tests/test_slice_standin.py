@@ -69,14 +69,58 @@ def test_an_upload_in_inches_is_scaled(http):
 
 
 def test_an_upload_over_the_part_limit_answers_the_examples_refusal(http):
-    answer = upload(http, body=b"\0" * 7_500_085)
+    answer = upload(http, body=b"\0" * 7_864_321)
     assert answer.status_code == 413
     assert answer.json() == example("error-report-part-over-size.json")
 
 
 def test_an_upload_at_the_part_limit_is_read(http):
-    answer = upload(http, body=b"\0" * 7_500_084)
+    answer = upload(http, body=b"\0" * 7_864_320)
     assert answer.status_code == 422 and answer.json()["code"] == "slice.part_unreadable"
+
+
+def test_the_largest_binary_stl_of_the_triangle_limit_is_kept(http):
+    import struct
+
+    one = struct.pack("<12fH", 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0)
+    body = b"\0" * 80 + struct.pack("<I", 157_284) + one * 157_284
+    answer = upload(http, body=body)
+    assert answer.status_code == 201
+    assert answer.json()["measurements"]["triangles"] == 157_284
+
+
+def test_every_failure_of_the_service_the_stand_in_gives_carries_the_services_words(
+        standin, http):
+    # contracts/error-report.md, "Every code and its kind": the stand-in answers as the slice
+    # service does, so a failure of the service carries the service's words.
+    service = {"message": "Something went wrong inside PenguinSlicer.",
+               "remedy": "Tell the PenguinSlicer team what you were doing when it happened."}
+    answers = [
+        http.get("/nothing"),                                                # bad_request
+        http.post("/parts?units=cm", content=BRACKET, headers=KEY),          # bad_units
+        http.post("/parts?units=mm", content=iter([BRACKET]), headers=KEY),  # bad_request
+        http.get("/slices/j1", headers=KEY),                                 # unknown_job
+        http.post("/slices", content=b"not json", headers=KEY),  # bad_plate_configuration
+        http.get("/log?after=x"),                                            # bad_request
+    ]
+    standin.add_job("jrun", USER, "p", "s", {"job": "jrun", "state": "running", "sequence": 3})
+    standin.add_job("jcan", USER, "p", "s2", {"job": "jcan", "state": "cancelled",
+                                               "sequence": 3})
+    standin.add_job("jgone", USER, "p", "s3", {"job": "jgone", "state": "done", "sequence": 3})
+    answers += [http.get("/slices/jrun/file", headers=KEY),                  # not_ready
+                http.get("/slices/jcan/file", headers=KEY),                  # cancelled
+                http.get("/slices/jgone/file", headers=KEY),                 # file_gone
+                http.delete("/slices/jrun/file", headers=KEY)]               # not_ready
+    codes = []
+    for answer in answers:
+        report = answer.json()
+        codes.append(report["code"])
+        assert {k: report[k] for k in service} == service, report
+        assert "\n" in report["detail"]
+    assert codes == ["slice.bad_request", "slice.bad_units", "slice.bad_request",
+                     "slice.unknown_job", "slice.bad_plate_configuration", "slice.bad_request",
+                     "slice.not_ready", "slice.cancelled", "slice.file_gone",
+                     "slice.not_ready"]
 
 
 def test_an_upload_without_units_or_with_other_units_is_refused(http):
@@ -151,12 +195,12 @@ def test_a_plates_later_slice_replaces_its_earlier_one(standin, http):
     assert replaced["state"] == "cancelled" and replaced["cancel_reason"] == "replaced"
 
 
-def test_one_running_and_two_waiting_leave_no_room(standin, http):
+def test_one_running_and_four_waiting_leave_no_room(standin, http):
     with_both_parts(http)
-    for n in range(3):
+    for n in range(5):
         accepted = submit(http, dict(PLATE, plate_id=f"plate{n}", submission_id=f"s{n}"))
         assert accepted.json()["progress"]["ahead"] == n
-    answer = submit(http, dict(PLATE, plate_id="plate3", submission_id="s3"))
+    answer = submit(http, dict(PLATE, plate_id="plate5", submission_id="s5"))
     assert answer.status_code == 503
     assert answer.json()["code"] == "slice.busy" and answer.json()["retryable"] is True
 
@@ -165,10 +209,10 @@ def test_every_place_taken_a_changed_plate_of_the_same_user_key_is_accepted(stan
     # slice/README-details.md: the slice job it replaces gives up its place.
     with_both_parts(http)
     first = [submit(http, dict(PLATE, plate_id=f"plate{n}", submission_id=f"s{n}")).json()
-             for n in range(3)]
-    answer = submit(http, dict(PLATE, plate_id="plate2", submission_id="changed"))
-    assert answer.status_code == 202 and answer.json()["job"] != first[2]["job"]
-    replaced = http.get(f"/slices/{first[2]['job']}", headers=KEY).json()
+             for n in range(5)]
+    answer = submit(http, dict(PLATE, plate_id="plate4", submission_id="changed"))
+    assert answer.status_code == 202 and answer.json()["job"] != first[4]["job"]
+    replaced = http.get(f"/slices/{first[4]['job']}", headers=KEY).json()
     assert replaced["state"] == "cancelled" and replaced["cancel_reason"] == "replaced"
 
 
@@ -397,9 +441,105 @@ def test_the_log_answers_the_example(standin, http):
     standin.process = expected["process"]
     for n in range(1, 42):
         standin.log_line("filler")
-    for line in expected["lines"]:
+    for line in expected["lines"][:-1]:
         standin.log_line(**{k: v for k, v in line.items() if k not in ("n", "component")})
+    clock_time = expected["lines"][-1]["time"]
+    standin.log_line = _at(standin.log_line, clock_time)
+    standin.ask_to_stop()   # the example's last line, and `stopping` true
     assert http.get("/log?after=41").json() == expected
+
+
+def _at(log_line, time):
+    """`log_line` writing its next line at `time`."""
+    def written(event, **fields):
+        return log_line(event, time=time, **fields)
+    return written
+
+
+# Asked to stop: answering until its lines are gathered, for at most ten seconds.
+
+def stopped_and_drained(standin):
+    standin.log_line("slice_job", state="done", job="j1", user_key=USER)
+    standin.ask_to_stop()
+    standin.drained()
+    return standin._log_count
+
+
+def test_a_stopping_slice_service_says_so_in_its_log_answer(standin, http):
+    assert http.get("/log").json()["stopping"] is False
+    standin.ask_to_stop()
+    answer = http.get("/log").json()
+    assert answer["stopping"] is True
+    assert [line["event"] for line in answer["lines"]] == ["slice_service_stopping"]
+
+
+def test_drained_it_answers_on_until_a_receipt_reaches_its_last_line_then_exits(
+        standin, http):
+    last = stopped_and_drained(standin)
+    first = http.get("/log?after=0").json()
+    assert [line["event"] for line in first["lines"]] == [
+        "slice_job", "slice_service_stopping", "slice_service_stopped"]
+    assert first["stopping"] is True and not standin.exited
+    # Every other request is answered as usual while it waits; a new submission is told
+    # it stops.
+    assert http.get("/slices").status_code == 200
+    assert submit(http).json()["code"] == "slice.stopping"
+    assert http.get(f"/log?after={last - 1}").json()["lines"][0]["n"] == last
+    assert not standin.exited
+    receipt = http.get(f"/log?after={last}")
+    assert receipt.status_code == 200 and receipt.json()["lines"] == []
+    standin.changes.wait_for(lambda: standin.exited, "the stand-in exiting")
+    assert standin.exit_reason == "receipt"
+    with pytest.raises(httpx.ConnectError):
+        http.get("/slices")
+
+
+def test_a_line_written_while_it_waits_must_be_received_too(standin, http):
+    last = stopped_and_drained(standin)
+    standin.log_line("slice_http_refused", status=404)   # a line written while it waits
+    assert http.get(f"/log?after={last}").json()["lines"][-1]["n"] == last + 1
+    assert not standin.exited and standin.waiting_for_receipt
+    http.get(f"/log?after={last + 1}")
+    standin.changes.wait_for(lambda: standin.exited, "the stand-in exiting")
+
+
+def test_past_ten_seconds_unreceived_it_says_so_and_exits(standin, http, clock):
+    last = stopped_and_drained(standin)
+    http.get("/log?after=1")
+    clock.wait_for_sleepers(1)
+    clock.advance(9.9)
+    assert not standin.exited
+    clock.advance(0.1)
+    standin.changes.wait_for(lambda: standin.exited, "the stand-in exiting at its bound")
+    assert standin.exit_reason == "bound"
+    [line] = [line for line in standin._log_lines
+              if line["event"] == "slice_service_lines_not_gathered"]
+    assert (line["last_line"], line["received"]) == (last, 1)
+
+
+def test_a_second_stop_ends_the_wait_at_once(standin, http):
+    stopped_and_drained(standin)
+    standin.ask_to_stop()
+    standin.changes.wait_for(lambda: standin.exited, "the stand-in exiting")
+    assert standin.exit_reason == "second_stop"
+    assert [line.get("how") for line in standin._log_lines
+            if line["event"] == "slice_service_stopped"] == ["drained", "second_stop"]
+    standin.ask_to_stop()   # nothing more: it has exited
+    assert standin.exit_reason == "second_stop"
+
+
+def test_a_second_stop_before_it_drains_ends_it_too(standin):
+    standin.ask_to_stop()
+    standin.ask_to_stop()
+    standin.changes.wait_for(lambda: standin.exited, "the stand-in exiting")
+    assert standin.exit_reason == "second_stop"
+
+
+def test_a_restarted_process_is_not_stopping(standin, http):
+    stopped_and_drained(standin)
+    standin.restart()
+    assert http.get("/log").json()["stopping"] is False
+    assert not standin.waiting_for_receipt
 
 
 def test_the_log_pages_drops_and_restarts(standin, http):
@@ -423,8 +563,8 @@ def test_the_log_pages_drops_and_restarts(standin, http):
 def test_the_log_refuses_an_after_that_is_not_a_whole_number(http, after):
     answer = http.get(f"/log?after={after}")
     assert answer.status_code == 400 and answer.json()["code"] == "slice.bad_request"
-    assert answer.json()["message"] == ("The slicer was asked for its log after a line that "
-                                        "is not a whole number.")
+    assert answer.json()["detail"].startswith("The slicer was asked for its log after a line "
+                                              "that is not a whole number.\n")
 
 
 def test_the_log_takes_an_after_left_out_as_0_and_any_run_of_digits(standin, http):
@@ -438,7 +578,7 @@ def test_the_log_takes_an_after_left_out_as_0_and_any_run_of_digits(standin, htt
     far = http.get("/log?after=" + "9" * 5000)
     assert far.status_code == 200
     assert far.json() == {"process": standin.process, "lines": [], "dropped": 0,
-                          "more": False}
+                          "more": False, "stopping": False}
 
 
 def test_a_path_not_offered_and_a_method_not_taken(http):

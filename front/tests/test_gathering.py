@@ -462,7 +462,94 @@ def test_a_minutes_lines_of_every_component_are_one_file_and_none_is_printed_aga
     assert '"slice_job"' not in log.out.getvalue()
 
 
-def test_the_loop_gathers_once_a_minute_on_the_clock(clock, client, state, log, standin):
+def test_the_lines_are_gathered_every_5_seconds():
+    assert gathering.LOG_GATHER_S == 5
+
+
+# A stopping slice service (contracts/slice-http-interface.md, "Gathered before it exits").
+
+def test_an_answer_saying_stopping_with_lines_is_followed_at_once_by_its_receipt(
+        clock, client, state, log, standin):
+    standin.log_line("slice_job", state="done", job="j1", user_key=USER)
+    standin.ask_to_stop()
+    gatherer(clock, client, state, log).gather_once()
+    # The second asking passes back the last line received: the receipt.
+    assert asked(standin) == ["after=0", "after=2"]
+    assert [line["n"] for line in log.gathered] == [1, 2]
+
+
+def test_a_stopping_slice_service_exits_on_the_receipt_with_every_line_gathered(
+        clock, client, state, log, standin):
+    found = gatherer(clock, client, state, log)
+    found.gather_once()
+    standin.log_line("slice_job", state="done", job="j1", user_key=USER)
+    standin.ask_to_stop()
+    standin.drained()
+    found.gather_once()
+    standin.changes.wait_for(lambda: standin.exited, "the slice service exiting")
+    assert standin.exit_reason == "receipt"
+    assert [line["event"] for line in log.gathered] == [
+        "slice_job", "slice_service_stopping", "slice_service_stopped"]
+    assert asked(standin) == ["after=0", "after=0", "after=3"]
+
+
+def test_an_answer_saying_stopping_with_no_line_is_not_asked_again(clock, client, state, log,
+                                                                  standin):
+    standin.ask_to_stop()
+    found = gatherer(clock, client, state, log)
+    found.gather_once()
+    found.gather_once()
+    assert asked(standin) == ["after=0", "after=1", "after=1"]
+
+
+def test_an_answer_of_the_previous_version_without_stopping_is_read_as_before(
+        clock, client, state, log, standin):
+    standin.answer_next("GET", "/log", 200, {"process": "p1", "lines": [
+        {"n": 1, "time": "2026-11-27T22:14:05.000Z", "component": "slice", "event": "e"}],
+        "dropped": 0, "more": False})
+    gatherer(clock, client, state, log).gather_once()
+    assert asked(standin) == ["after=0"] and [line["n"] for line in log.gathered] == [1]
+
+
+def test_an_answer_whose_stopping_is_not_a_boolean_is_not_the_log(clock, client, state, log,
+                                                                  standin):
+    standin.answer_next("GET", "/log", 200, {"process": "p1", "lines": [], "dropped": 0,
+                                             "more": False, "stopping": "yes"})
+    gatherer(clock, client, state, log).gather_once()
+    [line] = log.own("slice_log_unavailable")
+    assert "not the log" in line["why"]
+
+
+def test_at_a_deploy_the_loop_gathers_every_line_before_the_slice_service_exits(
+        clock, client, state, log, standin):
+    # The loop on the clock: a slice service drained between two gatherings is gathered at
+    # the next, five seconds on at most, and exits on its receipt, inside its ten seconds.
+    found = gatherer(clock, client, state, log)
+    found.start()
+    try:
+        found.loop.wait_for_runs(1)
+        standin.log_line("slice_job", state="done", job="j1", user_key=USER)
+        standin.ask_to_stop()
+        standin.drained()
+        clock.wait_for_sleepers(2)   # the loop and the slice service's bound
+        clock.advance(gathering.LOG_GATHER_S)
+        standin.changes.wait_for(lambda: standin.exited, "the slice service exiting")
+    finally:
+        found.stop()
+    assert standin.exit_reason == "receipt"
+    assert [line["event"] for line in log.gathered][-1] == "slice_service_stopped"
+
+
+def test_a_slice_service_nobody_gathers_exits_at_its_bound_of_ten_seconds(clock, standin):
+    standin.ask_to_stop()
+    standin.drained()
+    clock.wait_for_sleepers(1)
+    clock.advance(10)
+    standin.changes.wait_for(lambda: standin.exited, "the slice service exiting")
+    assert standin.exit_reason == "bound"
+
+
+def test_the_loop_gathers_every_5_seconds_on_the_clock(clock, client, state, log, standin):
     found = gatherer(clock, client, state, log)
     found.start()
     try:

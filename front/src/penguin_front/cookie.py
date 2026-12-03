@@ -29,8 +29,10 @@ COOKIE_LIFETIME_S = 2_592_000
 #: An answer moves the thirty days on only when more than a day has passed since the
 #: cookie's last-use time, so that most answers carry no Set-Cookie.
 COOKIE_EXTEND_AFTER_S = 86_400
-#: A cookie set larger than this writes a line with its size: browsers drop a cookie over
-#: about 4 KB without a word.
+#: The line a cookie (`name=value`) stays under: the user's groups are kept, in Onshape's
+#: order, only for as long as the cookie stays under it, the rest dropped (`seal_fitted`),
+#: since browsers drop a cookie over about 4 kB without a word. A cookie set at or over it
+#: (a first group that alone passes it, which is always kept) writes a line with its size.
 COOKIE_SIZE_LINE_BYTES = 3_800
 #: The cookie's format. A cookie of every format up to this one is read.
 COOKIE_FORMAT = 1
@@ -83,6 +85,31 @@ class CookieKey:
             "used_at": identity.used_at,
         })
 
+    def seal_fitted(self, identity):
+        """(the sealed cookie, the identity it holds): the user's groups kept in their order
+        for as long as the cookie (`name=value`) stays under `COOKIE_SIZE_LINE_BYTES`, the
+        rest dropped; the first group is always kept, even when it alone takes the cookie
+        past the line, so that a sign-in never ends with no group. A sealed cookie's length
+        depends on the fields alone, never on its random nonce, so the number kept is the
+        most whose cookie is under the line."""
+        def sealed(count):
+            kept = replace(identity, groups=identity.groups[:count])
+            return self.seal(kept), kept
+
+        value, kept = sealed(len(identity.groups))
+        if cookie_size(value) < COOKIE_SIZE_LINE_BYTES or len(identity.groups) == 1:
+            return value, kept
+        # The most groups whose cookie is under the line, at least one: `low` always fits
+        # (or is the one group that is always kept), `high` never does.
+        low, high = 1, len(identity.groups)
+        while high - low > 1:
+            middle = (low + high) // 2
+            if cookie_size(sealed(middle)[0]) < COOKIE_SIZE_LINE_BYTES:
+                low = middle
+            else:
+                high = middle
+        return sealed(low)
+
     def seal_fields(self, fields):
         return self.seal_bytes(json.dumps(fields, separators=(",", ":")).encode())
 
@@ -110,6 +137,11 @@ class CookieKey:
         if identity is None or now - identity.used_at >= COOKIE_LIFETIME_S:
             return None
         return identity
+
+
+def cookie_size(value):
+    """The size of the cookie holding `value`, as a browser counts it: `name=value`."""
+    return len(COOKIE_NAME) + 1 + len(value)
 
 
 def _text(value):

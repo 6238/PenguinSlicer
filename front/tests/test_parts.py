@@ -184,7 +184,7 @@ def test_the_slice_service_not_answering_is_front_slice_unreachable(client, stan
 # The size.
 
 def test_a_content_length_over_the_limit_is_refused_before_any_byte_is_read(client, standin):
-    answer = raw_upload(client, Unreadable(), 7_500_085)
+    answer = raw_upload(client, Unreadable(), 7_864_321)
     # The example's report, field for field and in its order (the file is laid out for
     # reading; the slice service's suite compares its answer the same way).
     assert answer.status_code == 413
@@ -197,15 +197,33 @@ def test_the_over_size_refusals_detail_gives_the_length_sent(client):
     answer = raw_upload(client, Unreadable(), 9_000_000)
     report = answer.get_json()
     assert report["code"] == "slice.part_too_detailed"
-    assert report["detail"] == "upload Content-Length 9,000,000 bytes, cap 7,500,084"
+    assert report["detail"] == "upload Content-Length 9,000,000 bytes, cap 7,864,320"
 
 
-def test_a_part_of_exactly_the_limit_passes(client, standin):
-    body = stl(150_000)
-    assert len(body) == 7_500_084 == parts.MAX_PART_BYTES
+def test_the_largest_binary_stl_the_triangle_limit_allows_passes(client, standin):
+    body = stl(157_284)
+    assert len(body) == 7_864_284 < parts.MAX_PART_BYTES
     answer = upload(client, body=body)
     assert answer.status_code == 201
     assert uploads(standin)[0].body == body
+
+
+def test_a_body_of_exactly_the_limit_reaches_the_slice_service(client, standin):
+    # 7.5 MB exactly: past the front server's check, the slice service's to judge (the
+    # stand-in refuses it as no binary STL, since 7,864,320 bytes hold no whole triangle count).
+    body = stl(157_284) + b"\0" * 36
+    assert len(body) == 7_864_320 == parts.MAX_PART_BYTES
+    answer = upload(client, body=body)
+    assert answer.status_code == 422
+    assert answer.get_json()["code"] == "slice.part_unreadable"
+    assert uploads(standin)[0].body == body
+
+
+def test_one_byte_over_the_limit_is_refused_before_it_is_read(client, standin):
+    answer = upload(client, body=stl(157_284) + b"\0" * 37)
+    assert answer.status_code == 413
+    assert answer.get_json()["code"] == "slice.part_too_detailed"
+    assert uploads(standin) == []
 
 
 def test_an_upload_without_content_length_is_front_bad_request(client, standin, log):
@@ -252,7 +270,7 @@ def test_the_part_passes_in_pieces_never_held_whole(tmp_path, clock, log):
     # The body the browser sends is counted as the front server reads it; the slice
     # service's side reads the upload piece by piece and notes, after each piece, how far
     # ahead of it the front server has read. That difference is all the front server holds.
-    body = stl(150_000)
+    body = stl(157_284)
     source = io.BytesIO(body)
     held = []
 
@@ -329,7 +347,7 @@ def test_a_refused_upload_does_not_count_toward_the_limit(tmp_path, clock, log, 
     try:
         client = app.test_client()
         sign_in(client)
-        assert raw_upload(client, Unreadable(), 7_500_085).status_code == 413
+        assert raw_upload(client, Unreadable(), 7_864_321).status_code == 413
         assert upload(client).status_code == 201
         assert upload(client).status_code == 429
     finally:
