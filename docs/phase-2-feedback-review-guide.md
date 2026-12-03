@@ -309,8 +309,10 @@ Every size a user reads, in the wizard, the front server and the slice service a
 kilobyte as 1,024 bytes and a megabyte as 1,048,576, by one rule: rounded up to a tenth, so a
 file over a limit never reads as the limit. A part may be 7.5 MB (7,864,320 bytes) and 157,284
 triangles, the most a binary STL can hold in that size, so the two limits meet again. The
-sliced file's limit reads "50 MB". The refusal of a part over the limit names only the size,
-"larger than 7.5 MB". The measurements made with parts of 150,000 triangles were not run again,
+sliced file's limit reads "50 MB". The refusal of a part over the limit names only sizes, with
+no triangle count: the wizard says "bracket.stl is 7.6 MB. PenguinSlicer takes parts up to
+7.5 MB, so it was not added.", and the front server and the slice service say "larger than
+7.5 MB". The measurements made with parts of 150,000 triangles were not run again,
 as the owner ordered, and each still names the figure it was measured at.
 
 **Try:** add a file just over 7.5 MB, and download a sliced file to see its size.
@@ -482,7 +484,8 @@ decisions, each numbered.
    plate could hold the slice service for minutes.
 10. **The service's words are "Something went wrong inside PenguinSlicer." and "Tell the
     PenguinSlicer team what you were doing when it happened."** Neither offers to try again,
-    since a button does that where it may help, nor says whose fault it was. Overruling: new
+    since a button does that where it may help, nor names a component or blames the user.
+    Overruling: new
     words in the contract, its examples and the three components' sentences.
 11. **A crash of Orca counts as a failure of the service**, as the owner named "what crashed";
     so a crash Orca meets on one part's shape no longer suggests another orientation or other

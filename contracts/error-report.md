@@ -56,7 +56,8 @@ for character:
 
 They name the PenguinSlicer team and give no means of reaching it: no address, page or
 link. They never offer to try again, nor hint at it, since for many of these failures trying
-again cannot help; and they never say whose doing the failure was. A user interface offers to try again only where it can: for a failure of the service
+again cannot help; they say the failure was PenguinSlicer's, and they name no component
+and never blame the user. A user interface offers to try again only where it can: for a failure of the service
 with `retryable` true, by its button (**Slice again** on the Preview step) or by its quiet
 retry; for one with `retryable` false, by no button at all.
 
@@ -181,7 +182,7 @@ layout's worker, `wizard.preview_failed` for the layer preview's).
 | `wizard.bad_answer` | The service's | An answer of the front server the page cannot read |
 | `wizard.file_unreadable` | Can act on | The browser cannot read the file the user chose (moved, deleted or unreadable on the user's computer): check the file and add it again |
 | `wizard.part_not_drawable` | Can act on | Only for the file itself: not a binary STL the reader can read, over the part's limits, or a part with no volume to show (flat, a line, a point). A failure of the worker or of the page's code while reading it is `wizard.layout_failed` |
-| `wizard.part_over_size` | Can act on | The file's size and the limit by [the rule for sizes](README.md#sizes-a-user-reads): "larger than 7.5 MB", with no triangle count |
+| `wizard.part_over_size` | Can act on | The file's size and the limit by [the rule for sizes](README.md#sizes-a-user-reads): "bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added.", with no triangle count |
 | `wizard.too_many_parts`, `wizard.too_many_instances` | Can act on | |
 | `wizard.setting_refused` | Can act on | A setting's value that does not fit |
 | `wizard.plate_not_ready` | Can act on | A filament or profile the configuration no longer offers: choose another on the Settings step |
@@ -254,7 +255,7 @@ itself, by these codes, so each is never renamed once released
   No other field and no other code carries words of Orca's for a user. The slice service's
   check against the real Orca pins the wording of that sentence, so a new Orca version that
   changes it is noticed before any user sees the change.
-- Every `code` a component can produce is listed in that component's guide, and each has a
+- Every `code` a component can produce is listed in that component's details file, and each has a
   test that produces it on purpose; each of the two codes that carry `orca_sentence` has a
   test that it carries it, and the other codes a test that they do not. Each component also
   has a test over every code it produces: a failure of the service carries exactly the
