@@ -1041,7 +1041,11 @@ From top to bottom:
   red messages (a red edge at its left, a pale red ground, its words bold and red), and names
   the first thing that holds Next, with "+1 more ↓" when there are others; a click on it
   brings the messages under the view into sight. This is how the Layout step meets the rule
-  that what holds the user on a step is said at the top of the step.
+  that what holds the user on a step is said at the top of the step. A sentence longer than
+  the line is cut with "…", which happens at the narrowest panel, 320 px, for most problems
+  ("3 instances are closer than 5 mm with s…  Fix ↓"); the whole sentence is the line's
+  tooltip and the red message under the view, and the line never wraps, so that the view
+  never moves.
 - **The view,** with view buttons in a corner (Zoom to instances, Whole plate, Top) and,
   at its bottom left, the **pointer line**: one line at 11 px, the one text in the panel
   below the body size, that says what is under the pointer (an instance's name, "Lay it on

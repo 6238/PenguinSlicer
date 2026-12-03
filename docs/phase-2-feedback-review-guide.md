@@ -504,7 +504,11 @@ decisions, each numbered.
    So the view never moves on the page while the user drags or turns, which item 11's feel
    requires ("after a turn it is where the pointer left it, with no jump"), and everything is
    written at every movement, so the words always agree with the red instances (item 13).
-   Messages above the view moved it by up to 105 px at each release. Overruling to full
+   Messages above the view moved it by up to 105 px at each release. The one line is cut
+   with "…" when its sentence is longer, which at the narrowest panel, 320 px, is most
+   problems' ("3 instances are closer than 5 mm with s…  Fix ↓"); the whole sentence is the
+   line's tooltip and the red message under the view, and the line's "Fix ↓" brings that
+   message into sight. Overruling to full
    messages at the top: the view moves down whenever a message comes, grows or goes, or the
    space for the largest message is kept empty above the view at all times.
 4. **The whole Parts and Settings steps are held to 480 px**, not only the list and the menus,
