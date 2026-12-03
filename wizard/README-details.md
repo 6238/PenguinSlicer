@@ -402,6 +402,15 @@ once on keyboard focus. A click goes to the step when every step before it allow
 
 When both apply, the lasting use is shown and the passing one is not.
 
+The line is drawn over the top of the body (`css/wizard.css`: `#step-why` absolute at the
+header's lower edge, on the panel's white with a hairline under it), so `#wiz-header` keeps its
+height when the line comes and goes, for a reason of any number of lines, and nothing in the body
+moves; this departs from the mockup, whose line grows the header, because the Layout step's view
+must never move on the page by itself. The line takes no press (`pointer-events: none`) but for
+its link and button, so the press that ends the passing use reaches the view under it (tests:
+`test_the_panel_line_coming_and_going_never_moves_the_view_and_the_handle_turns_at_the_next_press`,
+at 320 and 680 px).
+
 **The plate summary** ([decision 4](../docs/mockups/print-wizard/DECISIONS.md#whole-panel)).
 None on the Parts step. From the Settings step on, two lines, updated at once: "1 part · 1
 instance"; then "PETG · Structural" and, while there are changes, the pill "+2 changes". A
@@ -1692,7 +1701,15 @@ instances (`dropInstances`, for a part removed and for a lowered quantity) keeps
 check's answer for the instances left, their indices moved to the new ones and every problem
 naming a removed instance dropped, so the model, which the Layout view reads at every telling
 on any step, is never worked out from a check older than the instance list; the problems of
-the instances left stay shown until the new check answers. A listener of the layout that
+the instances left stay shown until the new check answers, and the removal publishes them at
+once, so what holds Next (`layoutProblem`) is theirs from the first telling. A removal also
+moves the check's `version` and its own count (`drops`): a check in flight, which answers about
+the list before the removal by its old numbers, is never taken (`runCheck` asks again about the
+instances left). Tested with a check answer worked out before a removal and delivered after it
+(`InThreadWorker.hold('check', { workedOut: true })`), the model read at every telling; with
+three instances, the first removed and the other two too close, their problem, marks, bounds,
+heights and outlines read at the first telling; and with an instance too long for the plate
+keeping its Turn it to fit. A listener of the layout that
 throws stops neither the others nor the change that told them: its fault goes to the page's
 error event (`reportError`), which the page's reports about itself hear. Tested by removing
 either of two too-close parts on the Parts step, with a listener reading the model at every
@@ -2153,8 +2170,8 @@ Made-up parts at the triangle limit cost more, once for each lie: a column of 15
 triangles with uneven walls about 1.5 s, a comb of 13,000 thin teeth (156,000 triangles) 1.0
 to 1.9 s (Node, Thu 2026-12-03); every later check 0.1 to 26 ms. Whether a side of an edge is
 covered (`sideCovered`) is asked once for all the edges one above another that look the same
-from above, which brought the comb down from 3.5 to 4.1 s; edges of uneven walls are each
-different, so the column gains nothing. No real part of the repository comes near.
+from above, which is what keeps the comb's teeth to the figure above; edges of uneven walls are
+each different, so for the column each edge is asked on its own. No real part of the repository comes near.
 Tests in `tests/geometry/shadow.test.js`: the owner's row of nested L's passing at 5.01 mm and the
 pair at 4.99 mm named with its distance, the same at 12 mm with supports on, a part standing on
 another's middle (0, either order), a part in a frame's hole and in its solid, an overhang, a part
@@ -2290,7 +2307,7 @@ and `stalled` and nothing of the estimate.
 | The front server cannot be reached | A request of the page's has failed for `RETRY_QUIET_S`, or the progress stream counts as failed | The figures stop, and after the time taken, in amber, "no news since 0:41" |
 | Reconnected | The first report after that state | One line on the card: "Reconnected at 1:05. The slice kept running; the progress below is up to date." |
 | The slice service restarted | `GET /api/slices/<slice>` answers `404` `front.slice_unknown` for a slice job submitted less than `SLICED_FILE_KEEP_S` ago | The ring and the stages back to the start, and the line "This slice began again from the start." (`SLICER_RESTARTED`, which says nothing of what stopped or started inside the service, item 21) when the slice had begun: a `running` report came for it, or its card already said so. A plate still waiting had never started, and a page that came back does not know, so neither card has the line. The page has uploaded the parts again and submitted the plate again by itself, with a new `submission_id` |
-| Ended because the slice service was asked to stop | `cancelled`, `cancel_reason` `shutdown` | The same as the row above: the page submits the plate again by itself with a new `submission_id`, and the card starts again, with that line when the slice had begun (on a page that came back, when the report's `elapsed_s` is above 0) |
+| Ended because the slice service was asked to stop | `cancelled`, `cancel_reason` `shutdown` | The same as the row above: the page submits the plate again by itself with a new `submission_id`, and the card starts again, with that line when the slice had begun: a `running` report came for it, its card already said so, or the `cancelled` report's `elapsed_s` is above 0 (a page that came back, or a `running` report the page missed); tested in `tests/slicing.test.js`, the last by a slice seen only `queued` whose cancelled report counts 4 s run |
 | Replaced by the same plate's later slice | `cancelled`, `cancel_reason` `replaced` | Nothing: the page already follows the later slice job |
 
 So a slice ends without a result, other than by failing, only by being replaced or by the slice

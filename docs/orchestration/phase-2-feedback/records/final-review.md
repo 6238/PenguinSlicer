@@ -574,3 +574,54 @@ Thu 12-03 01:48 PT.
 
 Suites run: `python3 contracts/scripts/check_user_words.py` ("ok"). No code changed, so no
 fast suite and no joined suite was run again.
+
+## Round 3, wizard
+
+Thu 12-03 01:48 to 02:10 PT. The decisions are numbered in
+[the round's record](wizard-r3.md#decisions-made); the pictures are in
+[look/wizard-r3](../look/wizard-r3/README.md).
+
+1. **The panel line moves the Layout step's view when it comes and goes (blocking, items 11
+   and 13).** Found true: a new browser test on the Layout step, Preview held by two too-close
+   instances, saw the view go down from 270.3 to 293.1 px at 320 and from 271.0 to 310.5 px at
+   680 when the line came. Done: the line is drawn over the top of the body, hanging from the
+   header's lower edge on the panel's white with a hairline under it, and takes no press but
+   for its link and button (`wizard/src/css/wizard.css`; the mockup's `panel.css` is not
+   edited). New browser test
+   `test_the_panel_line_coming_and_going_never_moves_the_view_and_the_handle_turns_at_the_next_press`
+   (320 and 680 px): the view's top and the header's height unchanged when the line comes, with
+   a reason of several lines, and when it goes; the next press on the rotation handle turns the
+   selected part by the 40 degrees swept, the selection unchanged. The 8-second going and the
+   lasting use draw through the same element, so the fix covers them. The guides' statements
+   that nothing above the view changes height are now true; the wizard's guide and details say
+   how the line is drawn ([decision 1](wizard-r3.md#decisions-made)).
+2. **A check in flight across a removal is published with old numbers (minor, item 12).** Found
+   true, reproduced in Node as the finding describes, with the finding's own sentence ("Bracket
+   #1 and Box #1 are 0 mm apart; …") at a telling; the fake worker gained
+   `hold(op, { workedOut: true })`, a reply worked out on arrival and delivered late. Done:
+   `dropInstances` moves `version` and a count of removals; `runCheck` takes no answer asked
+   before a removal (after the check and after the fits) and asks again about the instances
+   left. Also found by the same test: between the removal and the next answer `layoutProblem`
+   still held the removed pair's sentence; `forgetRemoved` now publishes at once
+   ([decision 5](wizard-r3.md#decisions-made)). New test: "a check in flight when a part is
+   removed is not taken: …", the model, marks, bounds and `layoutProblem` read at every telling.
+3. **Round 2's fixes held by no test (minor, items 12 and 21).** Found true. Done: "removing the
+   first of three instances, the second and third too close, keeps their problem, marks and
+   bounds at the first telling" (kills the moved numbers, the bounds, heights and shapes not
+   picked); "removing a part before an instance too long for the plate keeps its Turn it to fit
+   at the first telling" (kills `fits` not remapped); the redundant guard in `problemMessages`
+   removed so the filter's `every` is held (its `some` mutant now fails three tests,
+   [decision 3](wizard-r3.md#decisions-made)); `parked.delete` left untested, since ids are never
+   reused and nothing shows it ([decision 4](wizard-r3.md#decisions-made)). For the slice: "a
+   slice seen only waiting whose cancelled report counts time run: …", which fails with
+   `r.elapsed_s > 0` cut. Each mutant run and restored by hand.
+4. **The wizard's details tell a speed-up's history (minor, item 14).** Found true. Done: the
+   sentence states the rule and that it keeps the comb to the figures given just before; the
+   former figures are gone. The slice service's details' placing bound is reworded to state the
+   figures with the bound, then what the bound prevents, with the dated measurement.
+5. **The two counts of places called settings (minor, item 18).** Found true. Done: the wizard's
+   guide says "both figures are the slice service's, fixed as built and settings of the slice
+   service from phase 3".
+
+Suites run: `make -C wizard test` (1,392 page tests, 320 tool tests, passed); the wizard's
+browser suite (349 passed). No change to how components talk, so the joined suite was not run.

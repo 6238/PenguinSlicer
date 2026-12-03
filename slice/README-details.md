@@ -1878,11 +1878,11 @@ alone. The dusts laid each by a rotation of their own are the worst case for mak
 triangle a separate speck, 117,963 segments a turn): the check stops at the outline bound
 after 68 of the 150 outlines and refuses the plate in 5.2 to 5.5 seconds, under the 7.0
 seconds the check on footprints alone took on it; without the bound it took 15.4 seconds and
-775 MB. The lattices are the worst case for placing outlines: before the placing bound, with
-the anchors of every partner held at once, 4 took 0.31 s, 20 took 6.9 s, 40 took 30.3 s and
-2,070 MB, and 60 took 46.6 s and ran out of memory at 3,246 MB under a 4 GB limit
-(`slice.unexpected`; measured by the review of Wed 2026-12-02 at about 19:20 PT); now 40 or
-more are refused in under 1.8 seconds and 153 MB.
+775 MB. The lattices are the worst case for placing outlines: with the placing bound, 40 or
+more are refused in under 1.8 seconds and 153 MB. What the bound prevents: with no bound and the
+anchors of every partner held at once, 4 take 0.31 s, 20 take 6.9 s, 40 take 30.3 s and
+2,070 MB, and 60 take 46.6 s and run out of memory at 3,246 MB under a 4 GB limit
+(`slice.unexpected`; measured by the review of Wed 2026-12-02 at about 19:20 PT).
 The resident peak is the whole process's, the uploads' checks included; the 25 parts' peak
 is mostly theirs.
 
