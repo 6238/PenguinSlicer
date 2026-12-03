@@ -1685,9 +1685,11 @@ contract's tolerance:
    its partners' footprints, widened by the spacing: only its outline inside them can
    decide.
 2. **Outlines** (`shadow.py`). `shadow.edge_table` pairs a part's edges once
-   (`EdgeTable`: each edge's corners, its uses, its first two triangles with the sign that
-   gives the side of the edge each triangle's third corner lies on); `shadow.outline`
-   projects a turn of the part and keeps every edge but one shared by exactly two triangles
+   (`EdgeTable`: each edge's corners, its uses, and the normals of its first two triangles,
+   signed so that a turned normal's z is the doubled area seen from above with which the
+   triangle's third corner lies to the left of the edge; a turn preserves cross products,
+   so a turn costs one product with the matrix's third row and no projection of the
+   triangles); `shadow.outline` keeps every edge but one shared by exactly two triangles
    whose third corners lie more than `shadow.FLAT_MM2` (1e-9 mm² of doubled area) on its two
    opposite sides, which lies inside the shadow. Every kept edge lies in the shadow and the
    shadow's boundary lies on the kept edges, so two shadows that do not overlap are exactly
@@ -1726,7 +1728,9 @@ triangles built with shapely for nine parts, real and made up, in three turns; t
 four sides; the edges inside an L left out; a ring's two anchors; a triangle seen edge on;
 `Triangles`; the sure answers and `_deep_inside`; nested corners by their true outlines
 passing at 5.01 mm and refused at 4.99 mm; a box wholly under the ledge's shelf refused from
-either side; a spacer in a ring's hole; 12 mm with supports; only near instances' parts read;
+either side; a box just past the side of a corner's footprint that spans its hollow, passing;
+a spacer in a ring's hole; 12 mm with supports; the outlines compared directly and through
+the index, to its last batch, against GEOS; only near instances' parts read;
 each part read once; the outline cut to its regions; a part gone from the part store; and
 a property test of 60 random placements of two corners against the union of triangles),
 `tests/test_plate.py` (a footprint wholly inside another; the spatial index kept),
