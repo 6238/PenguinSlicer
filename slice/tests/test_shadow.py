@@ -119,6 +119,13 @@ class TestTriangles:
         triangles = shadow.Triangles(read_triangles(self.STL), TURNS["up"])
         assert triangles.hold(np.array([point], dtype=float)).tolist() == [inside]
 
+    @pytest.mark.parametrize("count", [1, shadow.DIRECT_POINTS + 1])
+    def test_a_triangle_seen_from_below_holds_its_points_too(self, count):
+        """An open surface whose one triangle runs clockwise seen from above."""
+        below = read_triangles(mesh_stl([(0, 0, 0), (0, 10, 0), (10, 0, 0)], [(0, 1, 2)]))
+        held = shadow.Triangles(below, TURNS["up"]).hold(np.tile([[2.0, 2.0], [8.0, 8.0]], (count, 1)))
+        assert held.tolist() == [True, False] * count
+
     def test_each_point_is_answered_in_batches(self):
         """More points than one batch, every third inside: each gets its own answer."""
         points = np.array([(1.0, 1.0) if k % 3 == 0 else (6.0, 6.0) for k in range(2 * shadow.HOLD_BATCH + 5)])

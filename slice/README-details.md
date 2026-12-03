@@ -1464,7 +1464,12 @@ fails with empty layers, so its warning names it before the slice. Self-intersec
 not looked for. The fit test is a necessary condition (least width against the plate's
 short side, diameter against its diagonal, height), so a part it refuses truly fits
 nowhere; a long part that fits only turned towards the diagonal passes and the placement
-decides.
+decides. `service._min_width` finds both the least width and the diameter of each
+orientation's footprint by rotating calipers, in time and memory that grow with the hull's
+corners, not their pairs: a cylinder of 19,660 sides is checked in 0.04 s, where every pair
+of corners would hold gigabytes (`tests/test_service.py`
+`test_min_width_agrees_with_every_pair_measured`,
+`test_min_width_of_a_part_of_many_sides_keeps_its_memory`).
 
 ## Plate limits
 

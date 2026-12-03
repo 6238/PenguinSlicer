@@ -260,19 +260,39 @@ def _refuse_fields(data):
 
 
 def _min_width(hull):
-    """The convex hull's least width over every direction (rotating calipers), and its diameter."""
-    points = np.asarray(hull, dtype=np.float64)
+    """The convex hull's least width over every direction, and its diameter, by rotating
+    calipers: for each side, the corner farthest from it, found by moving on from the last
+    side's (the distance rises and then falls round a convex polygon), gives the width across
+    that side and the pairs of corners the diameter is among. Time and memory grow with the
+    corners, not with their pairs, so a hull of 19,660 corners costs no more than a few
+    hundred kilobytes."""
+    points = np.asarray(hull, dtype=np.float64).reshape(-1, 2)
     if len(points) < 3:
         return 0.0, float(np.ptp(points, axis=0).max()) if len(points) else 0.0
-    best = math.inf
-    for a, b in zip(points, np.roll(points, -1, axis=0)):
-        edge = b - a
-        length = math.hypot(*edge)
-        if length > 0:
-            rel = points - a
-            best = min(best, float(np.abs(edge[0] * rel[:, 1] - edge[1] * rel[:, 0]).max() / length))
-    diameter = float(np.sqrt(((points[:, None, :] - points[None, :, :]) ** 2).sum(-1)).max())
-    return best, diameter
+    points = points[np.any(points != np.roll(points, 1, axis=0), axis=1)]      # no corner twice in a row
+    n = len(points)
+    if n < 3:
+        return 0.0, float(np.hypot(*(points[0] - points[-1])))
+    xs, ys = points[:, 0].tolist(), points[:, 1].tolist()
+
+    def across(i, k, j):            # twice the area of corners i, k, j: the height of j over side i-k times its length
+        return abs((xs[k] - xs[i]) * (ys[j] - ys[i]) - (ys[k] - ys[i]) * (xs[j] - xs[i]))
+
+    def far(i, j):
+        return (xs[i] - xs[j]) ** 2 + (ys[i] - ys[j]) ** 2
+
+    best, longest, j = math.inf, 0.0, 1
+    for i in range(n):
+        k = (i + 1) % n
+        length = math.hypot(xs[k] - xs[i], ys[k] - ys[i])
+        steps = 0
+        while steps < n and across(i, k, (j + 1) % n) >= across(i, k, j):
+            j = (j + 1) % n
+            steps += 1
+            longest = max(longest, far(i, j), far(k, j))
+        longest = max(longest, far(i, j), far(k, j))
+        best = min(best, across(i, k, j) / length)      # no side of no length: no corner twice in a row
+    return best, math.sqrt(longest)
 
 
 def _fits_somewhere(footprints, plate):

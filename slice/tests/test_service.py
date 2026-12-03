@@ -3,9 +3,12 @@ phase 2 form against the part store, and slicing it through a fake Orca."""
 import copy as copying
 import json
 import os
+import tracemalloc
 from pathlib import Path
 
+import numpy as np
 import pytest
+import shapely
 
 from helpers import (PLATE_ID, SUBMISSION_ID, USER_KEY, Parts, box_stl, install_fake_orca, part_entry, sha256,
                      spacer_grid, spacer_stl)
@@ -872,6 +875,39 @@ class TestSlice:
         assert service._min_width([[0, 0], [3, 4]]) == (0.0, 4.0)
         least, diameter = service._min_width([[0, 0], [0, 0], [10, 0], [10, 2], [0, 2]])
         assert least == 2.0 and diameter == pytest.approx(10.198, abs=1e-3)
+        assert service._min_width([[0, 0], [0, 0], [5, 0], [5, 0]]) == (0.0, 5.0)
+
+    @pytest.mark.parametrize("seed", range(40))
+    def test_min_width_agrees_with_every_pair_measured(self, seed):
+        """Random convex hulls, either way round, closed or not: the least width over every
+        side and the diameter over every pair of corners."""
+        rng = np.random.default_rng(seed)
+        cloud = rng.normal(size=(int(rng.integers(3, 200)), 2)) * rng.uniform(0.1, 50, 2)
+        hull = np.asarray(shapely.MultiPoint(cloud).convex_hull.exterior.coords)
+        if seed % 2:
+            hull = hull[::-1]
+        if seed % 3:
+            hull = hull[:-1]
+        corners = hull[:-1] if np.array_equal(hull[0], hull[-1]) else hull
+        sides = np.roll(corners, -1, axis=0) - corners
+        widths = [np.abs(e[0] * (corners[:, 1] - a[1]) - e[1] * (corners[:, 0] - a[0])).max() / np.hypot(*e)
+                  for a, e in zip(corners, sides)]
+        diameter = np.sqrt(((corners[:, None] - corners[None]) ** 2).sum(-1)).max()
+        assert service._min_width(hull) == pytest.approx((min(widths), diameter), rel=1e-12)
+
+    def test_min_width_of_a_part_of_many_sides_keeps_its_memory(self):
+        """A cylinder's hull of 3,000 corners (a part may have 19,660): no array of every
+        pair of corners, which for 19,660 would be gigabytes."""
+        angles = np.linspace(0, 2 * np.pi, 3000, endpoint=False)
+        hull = np.stack([10 * np.cos(angles), 10 * np.sin(angles)], axis=1)
+        tracemalloc.start()
+        try:
+            least, diameter = service._min_width(hull)
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        assert least == pytest.approx(20.0, abs=1e-4) and diameter == pytest.approx(20.0, abs=1e-12)
+        assert peak < 5_000_000
 
     def test_process_start_of_a_process_we_may_not_see(self, monkeypatch):
         monkeypatch.setattr(Path, "read_text", lambda p, *a, **k: (_ for _ in ()).throw(PermissionError()))
