@@ -1265,8 +1265,9 @@ card**: a ring gauge with the percentage, the stage in words, the time taken, a 
 list of stages with the current one marked, and one line: "Slicing goes on if you step
 back; change the plate and it starts again." The stages and the percentage are Orca's own,
 passed through; nothing is invented. The card shows no time left and never says a slice is
-taking longer than expected: the slice service's estimate of a slice's time is wrong by two
-to five times, so it would call slices late that are running normally, and the user could do
+taking longer than expected: the slice service's estimate of a slice's time is right only to
+within about a factor of two on the plates it was fitted to, and five times over on a plate of
+100 spacers, so it would call slices late that are running normally, and the user could do
 nothing about it anyway. The slice service still sends the estimate and the log keeps it, so
 that a better one can be fitted later.
 
