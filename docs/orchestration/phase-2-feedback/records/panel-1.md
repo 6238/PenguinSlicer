@@ -125,6 +125,9 @@ screen at 320 and 680 px are in [look/panel-1](../look/panel-1/README.md).
   `wizard/src/layout-sentences.js`). The Parts step now says "print the rest later"; the lane
   may want the same words. Its look pictures will show `#layout-alert` in the red message's
   colours (`css/wizard.css`, "Item 2").
+- **Integration:** the repository's `CLAUDE.md` still says "the Settings step with advanced
+  mode" in the wizard's row and "advanced mode's pictures" for `look-settings-step`; rename to
+  "advanced settings".
 - **Contracts or integration:** documents outside `wizard/` that link to
   `wizard/README.md#advanced-mode` still land (an anchor is kept), but their link text and
   words ("advanced mode") are for the integration to rename, and the plan's text of the open
@@ -138,6 +141,9 @@ screen at 320 and 680 px are in [look/panel-1](../look/panel-1/README.md).
   Parts step (`320-parts-holds.png`).
 - The words of items 1 and 2 (decision 6).
 - Whether "on one plate" under the list should go too.
+- On the Layout step only the one-line summary of problems is at the top of the step; its full
+  red messages ("Fix this before Next:") stay below the 3D view (decision 5, the Layout lane's
+  files).
 
 ## Suites run
 
@@ -150,3 +156,62 @@ screen at 320 and 680 px are in [look/panel-1](../look/panel-1/README.md).
   or changed checks failed, as they should.
 - The whole browser suite, `tests_browser/`, in random order after the documents were done
   (Wed 12-02 15:10 PT): 315 passed.
+
+## Review round 1
+
+The review's three blocking findings were each confirmed, each with a test that failed before
+the fix (Wed 12-02 15:45 PT) and passes after it.
+
+1. **Focus hid under the pinned heading (item 8): confirmed.** With the list scrolled so that
+   Sparse infill density sat 6 px under the list's top, Shift+Tab focused it under the pinned
+   Strength band, at 320 px and at 680 px under the column's heading. The pinned heading also
+   stood 10 px below the list's top at 320 px (the accordion's padding) and 4 px at 680 px, rows
+   showing through the strip. Fix (`css/wizard.css`): the section's band is pinned at
+   `top: -10px` and the column's heading at `top: -4px`, flush with the list's top, and the list
+   keeps `scroll-padding-top: 44px`, more than either heading's height, so a control reached by
+   the keyboard is scrolled clear of it. Tests:
+   `test_a_focused_setting_is_never_hidden_under_the_pinned_heading[320, 680]` and
+   `test_the_pinned_heading_sits_flush_with_the_lists_top[320, 680]`.
+2. **The look pictures did not show the heading pinned: confirmed.** `look_panel_feedback.py`
+   now scrolls 300 px past Speed's first row and stops with an error unless the pinned heading
+   sits at the list's top; `320-advanced-scrolled.png` and `680-advanced-scrolled.png` were taken
+   again (Wed 12-02 16:00 PT) and show the band and the column's heading pinned over the rows.
+3. **A long part name ran out of its message (item 2): confirmed**, with 120 letters and with
+   a 52-character underscored name. Fix: `overflow-wrap: anywhere` on every `.msg` and
+   `.notice` of the panel. Test: `test_a_long_part_name_wraps_inside_the_twenty_sixth_parts_message`,
+   which checks every line box of the message's text against the box's inner right edge.
+
+Minor findings:
+
+4. **Closing a refusal by its × with the keyboard sent focus to the page's body: fixed.** The
+   focus goes to the next refusal's ×, else to the upload area
+   (`test_closing_a_refusal_by_the_keyboard_keeps_focus_in_the_step`).
+5. **"advanced settings write it" in the guide and the details file: fixed** to "writes", as
+   decision 10 has it. "The Settings step and advanced settings are built" keeps its plural:
+   two subjects.
+6. **"on one plate" under the Parts step's list: not changed.** It is the mockup's wording, and
+   items 1 and 2 name the button, its confirmation and the limit sentences; changing more would
+   depart from the mockup without the owner's order. It stays under "For the owner to look at".
+7. **The Layout step's full red messages below its 3D view: not changed here**, as decision 5
+   says (the Layout lane's files). For the owner: only the one-line summary is at the top.
+8. **"advanced mode" outside `wizard/`** (the repository's `CLAUDE.md` wizard row and
+   `look-settings-step`'s description, link texts in other documents): outside this lane's
+   folders; listed under "Needed from another lane" for the integration.
+9. **The mockup's comments "advanced mode" in `css/panel.css`:** kept, as the reviewer agrees;
+   the file is the mockup's.
+10. **A refusal that completes after the user left the Parts step** stays until the user comes
+    back, as the notification did: not changed (an edge case the step's clearing on leaving
+    already covers for every refusal shown while on the step).
+11. **The open item "A quick change whose value is not on its menu"** stays open (decision 12):
+    the owner may close it.
+
+Suites after round 1:
+
+- `make -C wizard test-page` (Wed 12-02 15:50 PT): 1,290 run, 1,285 passed, the same 5 of the
+  Layout lane failing.
+- `make -C wizard test-tools`: 320 passed.
+- `make -C wizard test-browser`, twice in random order (seeds 2573561088 and 2273887314,
+  Wed 12-02 16:05 and 16:07 PT): 322 passed each time.
+- Mutation: with the column heading's `top: -4px` set back to `0`, the flush test at 680 px
+  failed.
+- `contracts/scripts/check_user_words.py`: ok.
