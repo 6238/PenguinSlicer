@@ -282,13 +282,17 @@ test('the refusal of a twenty-sixth part goes when closed, when a part is remove
 test('a refusal told to the drawing: the listeners hear it come and go', async () => {
   const page = await openPage();
   await page.parts.addFiles(Array.from({ length: 25 }, (_, i) => file(`p${i}.stl`)));
-  let heard = 0;
-  page.parts.subscribe(() => { heard += 1; });
+  // what the listeners saw, call by call: the number of refusals at each telling
+  const seen = [];
+  page.parts.subscribe(() => { seen.push(page.parts.refusals().length); });
   await page.parts.addFiles([file('Gusset Plate.stl')]);
-  assert.ok(heard >= 1);
-  const before = heard;
+  // the refusal's coming was told: a listener saw it there
+  assert.ok(seen.includes(1), `seen ${JSON.stringify(seen)}`);
+  const before = seen.length;
   page.parts.dismissRefusal(page.parts.refusals()[0].key);
-  assert.ok(heard > before);
+  // its going was told: the last telling sees none
+  assert.ok(seen.length > before);
+  assert.equal(seen.at(-1), 0);
 });
 
 test('parts that together pass 150 instances give the wizard\'s red message, and the store holds Next', async () => {

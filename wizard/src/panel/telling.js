@@ -145,7 +145,7 @@ export function confirmation(root, anchor, { question, go, keep }) {
     box.style.width = `${width}px`;
     box.style.left = `${Math.max(6, Math.min(a.left - outer.left, outer.width - width - 6))}px`;
     box.style.top = `${a.bottom - outer.top + 4}px`;
-    // a control near the panel's foot (New plate under a long list) gets its question above it,
+    // a control near the panel's foot (Remove all parts under a long list) gets its question above it,
     // so that the box never reaches past the panel
     const height = box.getBoundingClientRect().height;
     if (a.bottom + 4 + height > outer.bottom - 6 && a.top - 4 - height >= outer.top + 6) {

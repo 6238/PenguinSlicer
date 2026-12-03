@@ -138,6 +138,18 @@ def test_every_menu_has_room_between_its_chevron_and_its_right_edge(settings_pag
     assert look("#adv-sparse_infill_pattern") == ["none", "calc(100% - 8px)", True, 24]
 
 
+def test_in_forced_colours_every_menu_shows_the_browsers_own_chevron(settings_page):
+    """A high-contrast mode draws in the system's colours, where the panel's grey chevron could
+    vanish: there each menu goes back to the browser's own chevron, drawn in those colours."""
+    w = settings_page(320)
+    w.page.emulate_media(forced_colors="active")
+    look = lambda sel: w.page.locator(sel).evaluate("e => { const s = getComputedStyle(e); return [s.appearance, s.backgroundImage]; }")
+    for menu in MENUS:
+        assert look(menu) == ["auto", "none"], menu
+    open_advanced(w)
+    assert look("#adv-sparse_infill_pattern") == ["auto", "none"]
+
+
 # ---- the changes box
 
 def test_the_changes_box_takes_the_buttons_place_and_its_line_opens_advanced_settings_at_its_setting(settings_page):

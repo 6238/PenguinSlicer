@@ -234,6 +234,28 @@ def test_a_twenty_sixth_part_is_refused_by_a_red_message_at_the_top_in_the_same_
     assert w.problems == []
 
 
+def test_a_message_already_shown_stays_in_place_as_others_come_and_go_so_it_is_not_read_out_again(wizard):
+    """The holds' box is a polite live region: a message removed and put back would be read out
+    again. A refusal coming or going leaves the instance message's element alone."""
+    w = wizard(320)
+    choose(w, *[(f"p{i}.stl", box_stl(f"p{i}".encode())) for i in range(25)])
+    rows_settled(w, 25)
+    w.page.locator("#parts-list .part-qty").nth(0).fill("130")
+    w.page.locator("#parts-list .part-qty").nth(0).press("Tab")
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 1;")
+    w.run("window.__first = document.querySelector('.step-holds .msg'); window.__gone = []; "
+          "new MutationObserver((list) => { for (const m of list) window.__gone.push(...[...m.removedNodes].map((n) => n.textContent)); })"
+          ".observe(document.querySelector('.step-holds'), { childList: true });")
+    choose(w, ("Gusset Plate.stl", box_stl(b"gusset")))
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 2;")
+    w.page.locator(f"{PARTS} .step-holds .msg.error").nth(1).locator(".n-x").click()
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 1;")
+    assert w.run("return document.querySelector('.step-holds .msg') === window.__first;")
+    gone = w.run("return window.__gone;")
+    assert len(gone) == 1 and "Gusset Plate" in gone[0], gone
+    assert w.problems == []
+
+
 OUTRUNS = """() => [...document.querySelectorAll('.step-holds .msg')].flatMap((m) => {
     const box = m.getBoundingClientRect(); const right = box.right - parseFloat(getComputedStyle(m).borderRightWidth);
     return [...m.querySelectorAll('.what, .todo')].filter((t) => { const r = document.createRange(); r.selectNodeContents(t);

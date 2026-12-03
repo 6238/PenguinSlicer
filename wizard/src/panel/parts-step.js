@@ -104,17 +104,33 @@ export function createPartsStep(section, { parts, geometry, panel, window: win =
     const key = JSON.stringify([problem && [problem.message, problem.remedy], refusals.map((r) => [r.key, r.message, r.remedy])]);
     if (key === shownHolds) return;
     shownHolds = key;
-    const nodes = [];
-    if (problem) nodes.push(message({ kind: 'error', what: problem.message, todo: problem.remedy }));
+    // Each message is known by what it says. One already shown keeps its element and its place:
+    // the box is a polite live region, and a message taken out and put back is read out again.
+    const shown = new Map([...holds.children].map((node) => [node.dataset.hold, node]));
+    const wanted = [];
+    if (problem) {
+      wanted.push([JSON.stringify(['instances', problem.message, problem.remedy]),
+        () => message({ kind: 'error', what: problem.message, todo: problem.remedy })]);
+    }
     for (const r of refusals) {
-      const box = message({ kind: 'error', what: r.message, todo: r.remedy, onClose: () => parts.dismissRefusal(r.key) });
-      box.dataset.refused = r.key;
-      nodes.push(box);
+      wanted.push([JSON.stringify(['refused', r.key, r.message, r.remedy]), () => {
+        const box = message({ kind: 'error', what: r.message, todo: r.remedy, onClose: () => parts.dismissRefusal(r.key) });
+        box.dataset.refused = r.key;
+        return box;
+      }]);
     }
     // A refusal closed by the keyboard takes its focus with it: the focus goes to the next
     // refusal's ×, else to the upload area, never to the page's body.
     const focused = holds.contains(doc.activeElement) ? doc.activeElement : null;
-    holds.replaceChildren(...nodes);
+    const keep = new Set(wanted.map(([id]) => id));
+    for (const [id, node] of shown) if (!keep.has(id)) node.remove();
+    let at = holds.firstChild;
+    for (const [id, make] of wanted) {
+      let node = shown.get(id);
+      if (!node) { node = make(); node.dataset.hold = id; }
+      if (node === at) at = at.nextSibling;
+      else holds.insertBefore(node, at);
+    }
     if (focused && !holds.contains(focused)) {
       const next = holds.querySelector('.n-x');
       (next || dropzone).focus();
