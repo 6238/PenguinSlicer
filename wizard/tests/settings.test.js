@@ -197,7 +197,7 @@ test('Supports shows On when enable_support is "1", whatever support_type is', a
 
 // ---- a quick change whose value is not on its menu (the guide's recommendation)
 
-test('a profile\'s value off the list is one more entry at the top of the menu, written as advanced settings write it, and chosen', () => {
+test('a profile\'s value off the list is one more entry at the top of the menu, written as advanced settings writes it, and chosen', () => {
   const infill = QUICK.find((q) => q.id === 'infill');
   const menu = quickMenu(infill, entry('sparse_infill_density'), '35%', '35%');
   assert.deepEqual(menu.entries[0], { value: '35%', text: '35 %' });
@@ -247,7 +247,7 @@ test('a value written another way than the list\'s is the list\'s entry, not one
 
 // ---- each setting's value, as typed
 
-test('a value is formatted as advanced settings show it: a number with Orca\'s unit, a choice by its label', () => {
+test('a value is formatted as advanced settings shows it: a number with Orca\'s unit, a choice by its label', () => {
   assert.equal(formatValue(entry('layer_height'), '0.24'), '0.24 mm');
   assert.equal(formatValue(entry('sparse_infill_density'), '40%'), '40 %');
   assert.equal(formatValue(entry('initial_layer_line_width'), '0.62'), '0.62 mm');
@@ -451,7 +451,7 @@ test('each change has its line, a setting with a quick change in the quick chang
 
 // ---- kept in the browser's storage
 
-test('the changes survive a reload, in the order they were made, and advanced settings reopen when they were open', async () => {
+test('the changes survive a reload, in the order they were made, and advanced settings reopens when it was open', async () => {
   const b = browser();
   const first = await openPage(b);
   first.store.set({ step: 'settings' });

@@ -311,7 +311,7 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
     else { brandRow.append(icon); header.append(pop); }
   }
 
-  // drawn afresh only when the printer's status changes or advanced settings open or close, so that nothing is
+  // drawn afresh only when the printer's status changes or advanced settings opens or closes, so that nothing is
   // replaced under the pointer for a change elsewhere in the panel
   function draw(state, before) {
     if (before && before.printerStatus === state.printerStatus && before.advanced === state.advanced) return;

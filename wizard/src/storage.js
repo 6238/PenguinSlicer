@@ -10,7 +10,7 @@
 //                                          sha256, units, name, record and whether its bytes are
 //                                          saved), its instances, its settings (filament and
 //                                          profile by name, every change), its slice, its step,
-//                                          whether advanced settings are open, and the time last used
+//                                          whether advanced settings is open, and the time last used
 //   part-bytes/<plate_id>/<sha256>.<units> one part's bytes, exactly as they arrived
 // A part's bytes are a record of their own, so that a change to the layout or the settings
 // rewrites a few kilobytes and never the plate's parts, which may reach 190 MB.

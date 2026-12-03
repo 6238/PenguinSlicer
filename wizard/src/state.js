@@ -18,7 +18,7 @@
 //                 changes}: parts and instances count the parts that have arrived, arriving and
 //                 arrivingInstances those still arriving (parts.js)
 //                 changes, the change details' lines (settings.js)
-//   advanced      whether advanced settings are open, over the Settings step (settings.js)
+//   advanced      whether advanced settings is open, over the Settings step (settings.js)
 //   layoutProblem the Layout step's first problem, which holds Next, or null
 //   sliced        whether the plate has a sliced file
 //   expired       whether the plate's sliced file has expired, the expired message shown in place of

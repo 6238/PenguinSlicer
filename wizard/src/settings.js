@@ -11,7 +11,7 @@
 // filament or the profile clears every change, since a change is a departure from one profile.
 //
 // The changes are part of the user's work: kept in the stored plate's `settings.changes`, in the
-// order they were made, and written at once. Whether advanced settings are open is kept as the stored
+// order they were made, and written at once. Whether advanced settings is open is kept as the stored
 // plate's `advanced`, so a refresh on the Settings step reopens it. The store holds the change
 // details' lines (`plate.changes`), from which the plate summary draws its pill, and `advanced`.
 import {

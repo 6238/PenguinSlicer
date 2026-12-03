@@ -48,7 +48,7 @@ def open_advanced(w):
 
 
 def width(w, px):
-    """The panel at a new width, once advanced settings have followed it."""
+    """The panel at a new width, once advanced settings has followed it."""
     w.width(px)
     w.page.wait_for_selector("#advanced.wide" if px >= 480 else "#advanced:not(.wide)", state="attached")
 
