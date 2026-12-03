@@ -713,6 +713,10 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       instance.y = m.y;
       if (m.angle !== undefined) instance.angle = m.angle;
     }
+    // a green note of what the wizard did ("Arranged 16 instances.") goes at the user's first move
+    // or turn: from then on the plate is the user's, and the note would stand beside a problem
+    // the user may be making
+    if (notes.lay && notes.lay.kind === 'ok') notes.lay = null;
     recheck();
     tell();
   }

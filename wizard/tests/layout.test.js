@@ -939,6 +939,29 @@ test('Arrange keeps a 37 degree instance at 37 degrees and says how many it arra
   assert.deepEqual(page.layout.model().problems, []);
 });
 
+// The final review, round 1: a green note of what the wizard did goes at the user's first move or
+// turn, from the first movement, so it never stands beside a problem the user has made since.
+for (const how of ['moved', 'turned']) {
+  test(`the green note "Arranged 3 instances." goes once the user has ${how} an instance`, async () => {
+    const page = await openPage();
+    await addParts(page, [['Bracket.stl', contractPart('bracket.stl')]]);
+    page.parts.setQuantity(page.parts.rows()[0].key, 3);
+    await enterLayout(page);
+    await page.layout.arrange();
+    await settleAll(page);
+    assert.deepEqual(page.layout.model().notes.map((n) => n.what), ['Arranged 3 instances.']);
+    const [a, b] = page.layout.model().instances;
+    // during the drag, before it ends
+    if (how === 'moved') page.layout.place([{ id: a.id, x: b.x, y: b.y }]);
+    else page.layout.place([{ id: a.id, x: a.x, y: a.y, angle: a.angle + 10 }]);
+    assert.deepEqual(page.layout.model().notes, []);
+    await page.layout.endDrag();
+    await settleAll(page);
+    assert.deepEqual(page.layout.model().notes, []);
+    if (how === 'moved') assert.equal(page.layout.model().problems.length, 1);
+  });
+}
+
 test('Arrange that cannot fit everything says so, and offers to lay them the best way when that would fit all', async () => {
   const page = await openPage();
   await addParts(page, [['Rod.stl', lyingRod()]]);
