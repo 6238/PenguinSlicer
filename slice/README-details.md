@@ -1618,8 +1618,8 @@ target plate peaks at 1,415 MB with supports on, 585 MB under the default ceilin
 
 So twelve Bottom Inners with supports on and more than about 95 pulleys pass the 2,000 MB
 ceiling: at the default ceiling the twelve Bottom Inners with supports on were stopped with
-`slice.out_of_memory` in each of two slices (after 25.4 and 28.1 s), whose remedy is a
-second plate. The ceiling was not raised for them (see "Sizing the host" below). Every check and
+`slice.out_of_memory` in each of two slices (after 25.4 and 28.1 s), whose remedy is to
+remove some instances or the largest part and print them later. The ceiling was not raised for them (see "Sizing the host" below). Every check and
 every slice above accepted every part, and every instance landed where it was placed: its
 first-layer extrusions in the G-code lie within 0.47 mm of the part's own first-layer edge
 on the plate (`tests_orca/test_frc_parts.py`; Orca's `bbox_objects` includes the auto brim, up to
@@ -1671,7 +1671,8 @@ them (`test_orca_names_the_pair_whose_supports_meet`). The spacing was measured 
 parts at the default profiles; another part or setting may need more. When Orca still
 refuses a plate for closeness (`slice.orca_too_close`), the report names the pair from
 Orca's debug log, says the supports are the likely cause when they are on, and offers
-spreading the instances out (or Arrange), turning supports off, or a second plate. A user
+spreading the instances out (or Arrange), turning supports off, or removing some instances
+and printing them later. A user
 interface that arranges the plate must leave `SPACING_SUPPORTS_MM` between footprints when
 supports are on ([plate-configuration.md](../contracts/plate-configuration.md)); the
 wizard's Arrange packs footprints, not shadows, and never nests.
@@ -2038,7 +2039,7 @@ that worst case for what was not measured, and more for anything else on it (it 
 1.3 GB with the 900 MB ceiling before Fri 2026-11-20). The ceiling stays at 2,000 MB:
 every measured plate of the Popcorn Penguins' parts that they print, their target with
 supports on included (1,415 MB at most), peaks well under it. The plates over it (twelve Bottom Inners with
-supports, about 95 pulleys or more) are stopped with a remedy of a second plate; raising
+supports, about 95 pulleys or more) are stopped with the remedy to remove some instances and print them later; raising
 the ceiling for them would let Orca's worst case pass the 2.5 GB the 5 GB test machine
 allows one Orca.
 

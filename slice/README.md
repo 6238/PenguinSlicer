@@ -1256,8 +1256,9 @@ describes.
 
 The sentences a user can act on call the slice service "the slicer", as in a busy slicer
 or one restarting. None names a person or a role; the one team named is the PenguinSlicer
-team of the service's words. Where a remedy is another plate, the sentences say "a new
-plate", the words of the wizard's panel. A test for every failure checks that the
+team of the service's words. Where a remedy is to print some instances another time,
+the sentences say "print the rest later" or "print them later", the words of the wizard's
+panel. A test for every failure checks that the
 sentences say nothing of the inside (no disk, file or folder of the service's, memory,
 crash, request or "needs fixing"), and that its log line holds its code and its whole
 account.
