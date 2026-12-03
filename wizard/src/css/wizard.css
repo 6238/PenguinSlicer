@@ -151,11 +151,13 @@ body { background: #f6f8fa; }
 #wizard .msg.closable .n-x { position: absolute; top: 4px; right: 4px; background: none; border: 0; color: var(--muted); font-size: 18px;
                              line-height: 1; cursor: pointer; padding: 0; width: 24px; height: 24px; }
 #wizard .msg.closable .n-x:hover { color: var(--ink); }
-/* The Layout step's line of problems, at the top of its step, in the same style: white, the pale
-   red outline, the red left edge, its first problem semi-bold in red. Its height stays 26 px, so
-   the view never moves as it comes and goes. */
-#wizard .layout-alert:not(.ok) { background: var(--panel); border: 1px solid #ffcecb; border-left: 4px solid var(--danger); padding-left: 6px; }
-#wizard .layout-alert:not(.ok) .first { font-weight: 600; }
+/* The Layout step's red messages sit at the top of its step, under the toolbar and above the view.
+   While they show, the one-line status (which would only repeat the first of them) gives way to
+   them; for a plate that fits it says so in green. */
+#wizard .layout-alert:not(.ok) { display: none; }
+#wizard #layout-errors:empty { display: none; }
+#wizard #layout-errors { margin: 0 0 6px; }
+#wizard #layout-errors > :first-child { margin-top: 0; }
 
 /* Items 3 and 4: the Parts step and the Settings step are one column at every width, at most
    480 px wide, held at the left. The 3D views and their cards keep the panel's full width. */
@@ -176,6 +178,11 @@ body { background: #f6f8fa; }
   background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 8px; padding-right: 34px;
 }
 #wizard .adv-row .ctl select { background-position: right 8px center; background-size: 10px 7px; padding-right: 24px; }
+/* In a high-contrast mode the page is drawn in the system's colours and the grey chevron above
+   could vanish: each menu goes back to the browser's own, drawn in those colours. */
+@media (forced-colors: active) {
+  #wizard select, #wizard .adv-row .ctl select { appearance: auto; -webkit-appearance: auto; background-image: none; }
+}
 
 /* Item 7: in advanced settings every value box and menu keeps one right edge: the unit after it
    has one width whatever it says; a unit that may also be a percentage takes two lines, the unit

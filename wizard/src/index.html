@@ -95,8 +95,8 @@
     <section class="step" data-step="layout" hidden>
       <h2>Layout</h2>
       <!-- the mockup's Layout step, filled by panel/layout-step.js: the toolbar with the list of
-           gestures behind "?", the status line, the view and its buttons, the selection line and
-           its link, the messages and the figures line -->
+           gestures behind "?", the status line, the messages, the view and its buttons, the
+           selection line and its link and the figures line -->
       <div id="layout-toolbar">
         <button type="button" class="btn small" id="btn-arrange"></button>
         <button type="button" class="btn small" id="btn-orient"></button>
@@ -108,6 +108,9 @@
         </div>
       </div>
       <button type="button" id="layout-alert" class="layout-alert ok" disabled></button>
+      <!-- the messages, red ones that hold Next first after "Fix this before Next:", at the top of
+           the step above the view (feedback item 2) -->
+      <div id="layout-errors" aria-live="polite"></div>
       <div id="layout-view" class="gl-view">
         <div class="view-btns" aria-label="View">
           <button type="button" id="btn-view"></button>
@@ -119,7 +122,6 @@
         <div id="layout-selection" class="hint"></div>
       </div>
       <div id="layout-orient" class="layout-orient hint" hidden></div>
-      <div id="layout-errors" aria-live="polite"></div>
       <p class="hint" id="layout-info"></p>
     </section>
     <section class="step" data-step="preview" hidden>

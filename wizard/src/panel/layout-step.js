@@ -58,6 +58,19 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
   const alert = $('#layout-alert');
   alert.addEventListener('click', () => $('#layout-errors').scrollIntoView({ block: 'start' }));
 
+  // The status line and the messages sit above the view (feedback item 2), so a change in them
+  // moves the view. While the pointer is held on the view (a drag, a turn by the handle) they are
+  // left as they are, and drawn again when it is let go: the view never moves under the pointer.
+  let held = false;
+  $('#layout-view').addEventListener('pointerdown', () => { held = true; }, true);
+  const letGo = () => {
+    if (!held) return;
+    held = false;
+    if (store.get().step === 'layout') draw();
+  };
+  doc.addEventListener('pointerup', letGo, true);
+  doc.addEventListener('pointercancel', letGo, true);
+
   // A part's colour on the plate is its colour on the Parts step: by its place in the list.
   const colourOf = (key) => {
     const n = parts.rows().findIndex((r) => r.key === key);
@@ -120,9 +133,11 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
 
   function draw() {
     const m = layout.model();
-    drawStatus(m);
+    if (!held) {
+      drawStatus(m);
+      drawMessages(m);
+    }
     drawSelection(m);
-    drawMessages(m);
     $('#layout-info').textContent = m.figures;
   }
 
@@ -135,6 +150,7 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
   // Each use of the view, from showing the step to leaving it, sends one drawing summary.
   store.subscribe((state, before) => {
     if (state.step === 'layout' && before.step !== 'layout') {
+      held = false;
       ensureView();
       view?.beginUse();
       draw();
