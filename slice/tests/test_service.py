@@ -3,14 +3,18 @@ phase 2 form against the part store, and slicing it through a fake Orca."""
 import copy as copying
 import json
 import os
+import tracemalloc
 from pathlib import Path
 
+import numpy as np
 import pytest
+import shapely
 
 from helpers import (PLATE_ID, SUBMISSION_ID, USER_KEY, Parts, box_stl, install_fake_orca, part_entry, sha256,
                      spacer_grid, spacer_stl)
 from penguin_slice import limits, service, slicer
 from penguin_slice.errors import CODES, error_report
+from penguin_slice.jobs import SERVICE_MESSAGE
 from penguin_slice import plate_configuration as plate_configuration_module
 from penguin_slice.mesh import MeshError
 from penguin_slice.plate_3mf import LEFT_OFF_MESSAGE
@@ -296,7 +300,8 @@ class TestRead:
         data["instances"][1]["x"] = 10 ** 400
         report = error_report(refused(data, base))
         assert report["code"] == "slice.bad_plate_configuration"
-        assert report["detail"].startswith("instance 1 has a position x that is not a finite number")
+        assert report["detail"].startswith("This plate configuration could not be read: instance 1 has a position x "
+                                           "that is not a finite number")
 
     def test_a_value_nested_too_deeply_to_print_is_still_a_refusal(self, base):
         data = plate_configuration()
@@ -359,10 +364,10 @@ class TestRead:
         monkeypatch.setattr(service, "_checked_part", lambda key, part, entry, plate: service.CheckedPart(
             name=part["name"], stl_path=entry.path, footprints={}, triangles=limits.MAX_PART_TRIANGLES,
             health={"volume_mm3": 1.0}))
-        monkeypatch.setattr(service, "check_placement", lambda *a: [])
+        monkeypatch.setattr(service, "check_placement", lambda *a, **k: [])
         instances = [{"ref": "box", "orientation": "+z", "angle": 0, "x": 100.0, "y": 100.0}] * limits.MAX_INSTANCES
         configuration = base.read(plate_configuration(instances=instances))
-        assert configuration.triangles() == limits.MAX_INSTANCES * limits.MAX_PART_TRIANGLES == 22_500_000
+        assert configuration.triangles() == limits.MAX_INSTANCES * limits.MAX_PART_TRIANGLES == 23_592_600
         assert not hasattr(limits, "MAX_PLATE_TRIANGLES") and "slice.plate_too_detailed" not in CODES
 
     def test_instances_piled_on_one_spot_give_a_bounded_detail(self, base):
@@ -391,7 +396,7 @@ class TestRead:
         parts = Parts(tmp_path)
         report = error_report(refused(plate_configuration(), parts))
         assert report == {
-            "code": "slice.part_missing", "message": "The slicer no longer has 2 of this plate's parts.",
+            "code": "slice.part_missing", "message": "2 of this plate's parts must be sent again.",
             "where": {"stage": "checking", "missing_parts": [
                 {"key": "box", "sha256": sha256(BOX), "units": "mm"},
                 {"key": "peg", "sha256": sha256(PEG), "units": "mm"}]},
@@ -413,7 +418,7 @@ class TestRead:
         data = with_peg(base, other)
         data["parts"]["peg"] = part_entry("Peg", box_stl(9, 9, 9.5))
         report = error_report(refused(data, base))
-        assert report["message"] == "The slicer no longer has one of this plate's parts."
+        assert report["message"] == "One of this plate's parts must be sent again."
         assert [m["key"] for m in report["where"]["missing_parts"]] == ["peg"]
 
     def test_a_part_of_another_user_key_is_missing(self, base):
@@ -587,14 +592,14 @@ class TestRead:
     def test_two_instances_with_one_rotation_read_the_part_once(self, base, monkeypatch):
         half = 0.5 ** 0.5
         reads = []
-        real = service.read_binary_stl
-        monkeypatch.setattr(service, "read_binary_stl", lambda *a, **k: reads.append(a[1]) or real(*a, **k))
+        real = service.read_mesh
+        monkeypatch.setattr(service, "read_mesh", lambda data, scale: reads.append(len(data)) or real(data, scale))
         data = plate_configuration()
         data["instances"][1] = {"ref": "box", "rotation": [half, 0.0, 0.0, half], "angle": 0, "x": 100.0, "y": 50.0}
         data["instances"][0] = {"ref": "box", "rotation": [half, 0.0, 0.0, half], "angle": 0, "x": 50.0, "y": 50.0}
         data["instances"][2] = {"ref": "box", "rotation": [1.0, 0.0, 0.0, 0.0], "angle": 0, "x": 150.0, "y": 50.0}
         base.read(data)
-        assert reads == ["Box"]
+        assert reads == [len(BOX)]
 
 
 class TestCheckPart:
@@ -704,7 +709,7 @@ class TestSlice:
         report = error_report(caught.value)
         assert (report["code"], report["where"], report["retryable"]) == ("slice.output_too_large",
                                                                           {"stage": "saving"}, False)
-        assert report["message"] == "The sliced file of this plate is larger than the 52.4 MB a sliced file may be."
+        assert report["message"] == "The sliced file of this plate is larger than the 50 MB a sliced file may be."
         assert report["remedy"] == "Remove some instances, or move some of them to a new plate, and slice again."
         assert "action" not in report
         assert f"{size:,} bytes, over the limit of {size - 1:,} bytes" in report["detail"]
@@ -714,11 +719,11 @@ class TestSlice:
         assert limits.MAX_SLICED_FILE_BYTES == 52_428_800 == 50 * 1024 * 1024
 
     def test_the_sentence_gives_the_limit_in_the_megabytes_a_user_reads(self):
-        # The wizard shows every file size in megabytes of a million bytes, to one decimal
-        # (Download's notification reads "52.4 MB" for a file at the limit), so the sentence
-        # counts the limit the same way, not as the contracts' 50 MB of 1,048,576 bytes.
-        figure = f"{limits.MAX_SLICED_FILE_BYTES / 1_000_000:.1f} MB"
-        assert figure == "52.4 MB"
+        # Every size a user reads counts a megabyte as 1,048,576 bytes (contracts/README.md,
+        # "Sizes a user reads"; the owner's feedback on the phase 2 review, item 20), so the
+        # limit of 50 x 1,024 x 1,024 bytes reads "50 MB", as the wizard shows a file at it.
+        figure = limits.size_words(limits.MAX_SLICED_FILE_BYTES)
+        assert figure == "50 MB"
         assert f"larger than the {figure} a sliced file may be" in limits.OUTPUT_TOO_LARGE_MESSAGE
 
     def test_a_sliced_file_too_large_from_one_instance_asks_for_a_smaller_part(self, base, tmp_path, monkeypatch):
@@ -772,8 +777,8 @@ class TestSlice:
         with pytest.raises(SliceError) as caught:
             slice_plate_configuration(sliced_by(base), out)
         report = error_report(caught.value)
-        assert (report["code"], report["message"]) == ("slice.output_unwritable",
-                                                       "The slicer could not save the sliced file.")
+        assert (report["code"], report["message"]) == ("slice.output_unwritable", SERVICE_MESSAGE)
+        assert report["detail"].startswith("The slicer could not save the sliced file.\n")
         assert str(out) in report["detail"]
         assert out.read_text() == "not a folder"
 
@@ -798,8 +803,10 @@ class TestSlice:
         with pytest.raises(SliceError) as caught:
             slice_plate_configuration(configuration, out)
         report = error_report(caught.value)
+        # A part the slice service held and lost is a failure of the service: no missing_parts.
         assert (report["code"], report["message"], report["where"]) == (
-            "slice.part_missing", "The file for Peg is missing.", {"part": "Peg", "stage": "checking"})
+            "slice.part_missing", SERVICE_MESSAGE, {"part": "Peg", "stage": "checking"})
+        assert report["detail"].startswith("The file for Peg is missing.\n")
         assert list(out.iterdir()) == []
 
     def test_orca_gets_absolute_paths_and_no_arrange(self, base, tmp_path, monkeypatch):
@@ -827,9 +834,8 @@ class TestSlice:
         with pytest.raises(SliceError) as caught:
             slice_plate_configuration(sliced_by(base), out)
         report = error_report(caught.value)
-        assert (report["code"], report["message"]) == ("slice.scratch_unwritable",
-                                                       "The slicer could not write its working files.")
-        assert report["detail"] == "OSError: [Errno 28] No space left on device"
+        assert (report["code"], report["message"]) == ("slice.scratch_unwritable", SERVICE_MESSAGE)
+        assert report["detail"] == "The slicer could not write its working files.\nOSError: [Errno 28] No space left on device"
         assert report["retryable"] is True
         assert list(out.iterdir()) == []
 
@@ -869,6 +875,39 @@ class TestSlice:
         assert service._min_width([[0, 0], [3, 4]]) == (0.0, 4.0)
         least, diameter = service._min_width([[0, 0], [0, 0], [10, 0], [10, 2], [0, 2]])
         assert least == 2.0 and diameter == pytest.approx(10.198, abs=1e-3)
+        assert service._min_width([[0, 0], [0, 0], [5, 0], [5, 0]]) == (0.0, 5.0)
+
+    @pytest.mark.parametrize("seed", range(40))
+    def test_min_width_agrees_with_every_pair_measured(self, seed):
+        """Random convex hulls, either way round, closed or not: the least width over every
+        side and the diameter over every pair of corners."""
+        rng = np.random.default_rng(seed)
+        cloud = rng.normal(size=(int(rng.integers(3, 200)), 2)) * rng.uniform(0.1, 50, 2)
+        hull = np.asarray(shapely.MultiPoint(cloud).convex_hull.exterior.coords)
+        if seed % 2:
+            hull = hull[::-1]
+        if seed % 3:
+            hull = hull[:-1]
+        corners = hull[:-1] if np.array_equal(hull[0], hull[-1]) else hull
+        sides = np.roll(corners, -1, axis=0) - corners
+        widths = [np.abs(e[0] * (corners[:, 1] - a[1]) - e[1] * (corners[:, 0] - a[0])).max() / np.hypot(*e)
+                  for a, e in zip(corners, sides)]
+        diameter = np.sqrt(((corners[:, None] - corners[None]) ** 2).sum(-1)).max()
+        assert service._min_width(hull) == pytest.approx((min(widths), diameter), rel=1e-12)
+
+    def test_min_width_of_a_part_of_many_sides_keeps_its_memory(self):
+        """A cylinder's hull of 3,000 corners (a part may have 19,660): no array of every
+        pair of corners, which for 19,660 would be gigabytes."""
+        angles = np.linspace(0, 2 * np.pi, 3000, endpoint=False)
+        hull = np.stack([10 * np.cos(angles), 10 * np.sin(angles)], axis=1)
+        tracemalloc.start()
+        try:
+            least, diameter = service._min_width(hull)
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        assert least == pytest.approx(20.0, abs=1e-4) and diameter == pytest.approx(20.0, abs=1e-12)
+        assert peak < 5_000_000
 
     def test_process_start_of_a_process_we_may_not_see(self, monkeypatch):
         monkeypatch.setattr(Path, "read_text", lambda p, *a, **k: (_ for _ in ()).throw(PermissionError()))

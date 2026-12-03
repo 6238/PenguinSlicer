@@ -3,6 +3,7 @@ cases. The wizard's twin of this geometry is held to the shared set of plates in
 contracts/examples/placement/ instead (tests/test_placement_plates.py)."""
 import json
 
+import numpy as np
 import pytest
 
 from helpers import FIXTURES
@@ -98,6 +99,28 @@ def test_the_spacing_depends_on_supports(supports, gap, message):
     expected = [] if message is None else [{'rule': 'too_close', 'instances': [0, 1],
                                            'message': message.format(s=plate.SPACING_SUPPORTS_MM)}]
     assert problems == expected
+
+
+@pytest.mark.parametrize("inner, close", [(10, True), (100, False)])
+def test_a_footprint_wholly_inside_another_is_too_close(inner, close):
+    """With no mesh, a shadow is its footprint: a 10 mm square in the middle of a 60 mm one
+    is 25 mm from its sides and inside it, 0 mm from its shadow; a square far away is not."""
+    plate_ = plate.plate_from_printer(default_printer_profile())
+    big = {'hull': [[-30, -30], [30, -30], [30, 30], [-30, 30]], 'height': 5, 'offset': [0, 0, 0]}
+    small = {'hull': [[-5, -5], [5, -5], [5, 5], [-5, 5]], 'height': 5, 'offset': [0, 0, 0]}
+    parts = {'big': {'name': 'Big', 'footprints': {'+z': big}}, 'small': {'name': 'Small', 'footprints': {'+z': small}}}
+    instances = [{'ref': 'big', 'orientation': '+z', 'angle': 0, 'x': 100.0, 'y': 100.0},
+                 {'ref': 'small', 'orientation': '+z', 'angle': 0, 'x': 100.0 + inner, 'y': 100.0}]
+    problems = plate.check_placement(instances, parts, plate_)
+    assert [p['instances'] for p in problems] == ([[0, 1]] if close else [])
+
+
+def test_a_spatial_index_is_made_once_for_an_outline():
+    a = plate._Outline(np.array([[(0.0, 0.0), (1.0, 0.0)], [(0.0, 3.0), (1.0, 3.0)]]))
+    b = np.array([[(0.0, 9.0), (1.0, 9.0)]])
+    assert plate._outlines_within(a, b, 5.0, direct_pairs=0) is False
+    index = a.index()
+    assert plate._outlines_within(a, b, 6.5, direct_pairs=0) is True and a.index() is index
 
 
 def test_constants():

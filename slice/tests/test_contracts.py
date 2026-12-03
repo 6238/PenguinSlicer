@@ -102,7 +102,8 @@ class TestPlateConfigurationDocument:
         rows = table(PLATE_CONFIGURATION_DOC, "## Limits")
         for row in rows:
             name = row[0].strip("`")
-            value = float(row[1].replace(",", ""))
+            # The figure leads its cell; a note after it in brackets is commentary.
+            value = float(re.match(r"[0-9][0-9,]*(\.[0-9]+)?", row[1].strip()).group(0).replace(",", ""))
             actual = getattr(limits, name, None)
             actual = getattr(plate, name) if actual is None else actual
             assert value == actual, name

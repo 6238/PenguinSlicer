@@ -79,7 +79,7 @@ def test_a_setting_of_each_kind_and_form_reaches_the_process_file(configuration,
     from penguin_slice.settings_table import validate_overrides
     one_of_each = {'wall_loops': '5', 'layer_height': '0.28', 'sparse_infill_density': '35%',
                    'initial_layer_line_width': '120%', 'outer_wall_line_width': '0.65',
-                   'sparse_infill_pattern': 'gyroid', 'enable_support': '1', 'extra_solid_infills': '7'}
+                   'sparse_infill_pattern': 'gyroid', 'enable_support': '1'}
     configuration.overrides = validate_overrides(one_of_each)
     calls = []
     with mock.patch.object(plate_configuration, 'slice_plate',

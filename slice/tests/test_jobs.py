@@ -124,6 +124,25 @@ class TestReports:
         assert final["expected_s"] == 12.5
         assert pool.result(job_id)["summary"] == {"layer_count": 3}
 
+    def test_the_seconds_expected_stay_in_every_report_and_every_log_line(self):
+        # The owner's feedback on the phase 2 review, item 15: no user interface shows them,
+        # and the slice service keeps sending and logging them, to fit a better estimate.
+        seen = []
+        pool, logs = make_pool(executor=HeldExecutor())
+        job_id = pool.submit("payload", expected_s=12.5, describe={"expected_s": 12.5})
+        seen.append(pool.get(job_id))
+        original = pool._progress
+
+        def spy(*args):
+            original(*args)
+            seen.append(pool.get(job_id))
+        pool._progress = spy
+        pool._executor.run_next()
+        seen.append(pool.get(job_id))
+        assert len(seen) >= 5 and all(report["expected_s"] == 12.5 for report in seen)
+        assert [line["state"] for line in logs] == ["queued", "running", "done"]
+        assert all(line["expected_s"] == 12.5 for line in logs)
+
     def test_ids_are_unguessable_and_distinct(self):
         pool, _ = make_pool()
         ids = {pool.submit() for _ in range(20)}
@@ -188,14 +207,14 @@ class TestFailure:
         pool, _ = make_pool(worker)
         error = pool.get(pool.submit())["error"]
         assert error["code"] == "slice.unexpected"
-        assert error["detail"].startswith("KeyError: 'plate'\nTraceback")
+        assert error["detail"].startswith("The slicer failed unexpectedly.\nKeyError: 'plate'\nTraceback")
 
     def test_job_failure_keeps_its_words(self):
         def worker(job_id, payload, context):
             raise JobFailure("The worker gave up.", "worker said no")
         pool, _ = make_pool(worker)
         error = pool.get(pool.submit())["error"]
-        assert error["detail"] == "JobFailure: The worker gave up.\nworker said no"
+        assert error["detail"] == "The slicer failed unexpectedly.\nJobFailure: The worker gave up.\nworker said no"
 
     def test_an_error_report_that_fails_falls_back(self):
         def worker(job_id, payload, context):
@@ -205,7 +224,9 @@ class TestFailure:
             raise RuntimeError("adapter")
         pool = JobPool(worker, executor=ImmediateExecutor(), error_report=broken)
         error = pool.get(pool.submit())["error"]
-        assert error["code"] == "slice.unexpected" and error["detail"].startswith("ValueError: x")
+        assert error["code"] == "slice.unexpected"
+        assert (error["message"], error["remedy"]) == (jobs.SERVICE_MESSAGE, jobs.SERVICE_REMEDY)
+        assert error["detail"].startswith("The slicer failed unexpectedly.\nValueError: x")
 
     def test_default_error_report(self):
         def worker(job_id, payload, context):
@@ -729,29 +750,29 @@ class TestReplacement:
         assert all("cancel_reason" not in e for e in earlier_lines)
 
     def test_with_every_place_taken_by_one_user_key_a_changed_plate_is_accepted_and_another_refused(self):
-        gates = Gates(stoppable=False)
+        gates = Gates(count=6, stoppable=False)
         pool, _logs, executor = threaded_pool(gates)
         running = pool.submit(user_key="a", plate_id="p1", submission_id="s1")
         assert gates.started[0].wait(FAILSAFE_S)
-        waiting = [pool.submit(user_key="a", plate_id=f"p{n}", submission_id=f"s{n}") for n in (2, 3)]
+        waiting = [pool.submit(user_key="a", plate_id=f"p{n}", submission_id=f"s{n}") for n in (2, 3, 4, 5)]
         with pytest.raises(QueueFull):
-            pool.submit(user_key="a", plate_id="p4", submission_id="s4")
+            pool.submit(user_key="a", plate_id="p6", submission_id="s6")
         with pytest.raises(QueueFull):
-            pool.submit(user_key="b", plate_id="p1", submission_id="s5")
-        changed_waiting = pool.submit(user_key="a", plate_id="p3", submission_id="s6")
+            pool.submit(user_key="b", plate_id="p1", submission_id="s7")
+        changed_waiting = pool.submit(user_key="a", plate_id="p3", submission_id="s8")
         assert pool.get(waiting[1])["cancel_reason"] == "replaced"
-        changed_running = pool.submit(user_key="a", plate_id="p1", submission_id="s7")
+        changed_running = pool.submit(user_key="a", plate_id="p1", submission_id="s9")
         with pytest.raises(QueueFull):
-            pool.submit(user_key="a", plate_id="p4", submission_id="s8")
+            pool.submit(user_key="a", plate_id="p6", submission_id="s10")
         gates.release(0)
         assert wait_final(pool, running)["cancel_reason"] == "replaced"
-        for n in (1, 2, 3):
+        for n in (1, 2, 3, 4, 5):
             assert gates.started[n].wait(FAILSAFE_S)
             gates.release(n)
-        for job_id in (waiting[0], changed_waiting, changed_running):
+        for job_id in (waiting[0], waiting[2], waiting[3], changed_waiting, changed_running):
             assert wait_final(pool, job_id)["state"] == "done"
         executor.shutdown(wait=True)
-        assert gates.order == [running, waiting[0], changed_waiting, changed_running]
+        assert gates.order == [running, waiting[0], waiting[2], waiting[3], changed_waiting, changed_running]
 
     def test_a_later_one_refused_as_busy_leaves_the_earlier_as_it_was(self):
         # The earlier one is already being stopped (a requested cancel), so it holds no place
@@ -1288,7 +1309,7 @@ class TestAskedToStop:
         running = pool.submit(user_key="a")
         assert blocking.started.wait(FAILSAFE_S)
         waiting = [pool.submit(user_key=f"w{n}") for n in range(jobs.MAX_QUEUED)]
-        assert len(waiting) >= 2
+        assert len(waiting) == 4
         assert pool.stop() == waiting
         for job_id in waiting:
             report = pool.get(job_id)
@@ -1435,6 +1456,18 @@ class TestAskedToStop:
         assert len(pool.stop()) == 1 and pool.stop() == []
 
 
+def test_the_default_pool_takes_one_running_and_four_waiting_and_refuses_the_fifth_waiting():
+    # The owner's feedback on the phase 2 review, item 18. The first job holds the running place
+    # (the held executor starts nothing); the four behind it wait with 1 to 4 ahead.
+    pool, _logs = make_pool(executor=HeldExecutor())
+    first = pool.submit(user_key="a")
+    waiting = [pool.submit(user_key=f"w{n}") for n in range(4)]
+    assert [pool.get(job_id)["ahead"] for job_id in [first, *waiting]] == [0, 1, 2, 3, 4]
+    with pytest.raises(QueueFull):
+        pool.submit(user_key="late")
+    assert pool.counts()["queued"] == 5
+
+
 def test_constants_are_the_documented_defaults():
-    assert (jobs.MAX_RUNNING, jobs.MAX_QUEUED, jobs.RECORD_TTL_S) == (1, 2, 7200)
+    assert (jobs.MAX_RUNNING, jobs.MAX_QUEUED, jobs.RECORD_TTL_S) == (1, 4, 7200)
     assert jobs.CANCEL_REASONS == ("replaced", "shutdown", "requested")
