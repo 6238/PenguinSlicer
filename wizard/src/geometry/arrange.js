@@ -11,11 +11,9 @@
 // marked when an outline grown by half the spacing (and a little slack) touches it. Two outlines
 // whose grown shapes share no square are at least the spacing apart, so a plate Arrange makes
 // always passes the placement check; it may leave up to about a millimetre more than the spacing.
-import { ARRANGE_CELL_MM, ARRANGE_SLACK_MM, PILE_GRID_MM, PILE_REFINE_MM } from './constants.js';
+import { ARRANGE_CELL_MM, ARRANGE_SLACK_MM, BESIDE_GAP_MM, PILE_GRID_MM, PILE_REFINE_MM } from './constants.js';
 import { area as outlineArea, bounds, grown } from './outline.js';
 import { checkPlate, pointsOf, turnedFootprint } from './placement.js';
-
-const BESIDE_GAP_MM = 20;
 
 // The rows of the map's squares that the convex `outline` (in squares, about its centre at a
 // spot on a corner of the squares) touches: [row, first column, last column], relative to the spot.

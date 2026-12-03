@@ -23,14 +23,18 @@ export const ownLength = (v, units) => formatSize([v], units);
 export const ARRANGE = 'Arrange';
 export const ARRANGE_TIP = 'Place every instance on the plate automatically';
 export const AUTO_ORIENT = 'Auto-orient';
-export const AUTO_ORIENT_TIP = 'Lay the selected instances, or every instance when none is selected, the best way';
+// A lay on a face and Auto-orient change every instance of the part (the owner's review, item
+// 30); Alt changes only the selected ones. The wizard names no key differently on a Mac.
+export const AUTO_ORIENT_TIP = 'Lay every instance of the selected parts, or every instance when none is selected, the best way. Alt-click: only the selected ones.';
+export const LINK_TIP = 'Every instance of this part. Alt-click: only the selected ones.';
 export const HELP = 'How to move instances and the view';
 export const GESTURES = 'Drag an instance to move it, its round handle to turn it. Right-drag to look around, Shift-drag to slide, scroll to zoom. '
-  + 'Select an instance: its faces show as pale blue patches; click one to lay it on that face.';
+  + 'Select an instance: its faces show as white patches; click one to lay it on that face.';
 export const MORE_GESTURES = [
   'Left-drag on empty plate also looks around; middle-drag, Ctrl + right-drag or Shift-drag slides the view.',
   'Shift- or Ctrl-click adds an instance to the selection; drag one to move them all.',
   'Hold Shift while turning to turn in 45° steps.',
+  'Laying on a face and Auto-orient change every instance of the part. Hold Alt to change only the selected ones.',
   'Double-click a flat face to lay the instance down on it.',
   'F zooms to the instances; Ctrl+1 looks from above; Ctrl+A selects every instance; Escape clears the selection.',
 ];
@@ -43,7 +47,12 @@ export const VIEW_PLATE_TIP = 'Show the whole plate';
 export const VIEW_TOP = 'Top';
 export const VIEW_TOP_TIP = 'Look straight down (Ctrl+1)';
 export const POINTER_HANDLE = 'Drag to turn · Shift: 45° steps';
-export const POINTER_PATCH = (kind, height, units) => `Lay it on this ${kind === 'box' ? 'side' : 'face'}: ${ownLength(height, units)} tall`;
+// `count`: the instances of the part, all of which a click lays on that face.
+export function POINTER_PATCH(kind, height, units, count = 1) {
+  const where = `on this ${kind === 'box' ? 'side' : 'face'}: ${ownLength(height, units)} tall`;
+  if (count <= 1) return `Lay it ${where}`;
+  return `Lay ${count === 2 ? 'both' : `all ${count}`} ${where} · Alt-click: only this one`;
+}
 // The readout beside the rotation handle: the first selected instance's orientation on the
 // plate, ↺ anticlockwise and ↻ clockwise seen from above.
 export function turnReadout(deg) {

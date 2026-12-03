@@ -1,0 +1,202 @@
+{
+  "target_fps_without_graphics_card": 10,
+  "machine": "aarch64",
+  "processors": 8.0,
+  "memory_gb": 12.0,
+  "chromium": "159.0.8154.6",
+  "plates": {
+    "real-mix-150": {
+      "instances": 150,
+      "on_plate": 104,
+      "triangles_drawn": 802920,
+      "dragging": {
+        "frames": 85,
+        "ms": 4569.600000023842,
+        "fps": 18.601190476093425,
+        "median_frame_ms": 50,
+        "worst_frame_ms": 199.90000000000055,
+        "held_ms": 261.8000000715256,
+        "moving_triangles": 111350,
+        "moving_calls": 153,
+        "first_frames_ms": [
+          133,
+          133,
+          17,
+          17,
+          17,
+          17
+        ],
+        "checks": 83,
+        "median_check_ms": 44.799999952316284,
+        "worst_check_ms": 199.29999995231628
+      },
+      "turning_all": {
+        "frames": 59,
+        "ms": 3369.7000000476837,
+        "fps": 17.508977060024662,
+        "median_frame_ms": 49.899999999999636,
+        "worst_frame_ms": 66.70000000000073,
+        "held_ms": 122.60000002384186,
+        "moving_triangles": 97034,
+        "moving_calls": 131,
+        "first_frames_ms": [
+          17,
+          33,
+          17,
+          17,
+          17,
+          50
+        ],
+        "checks": 57,
+        "median_check_ms": 46.300000071525574,
+        "worst_check_ms": 242.39999997615814
+      }
+    },
+    "hub-150k-150": {
+      "instances": 150,
+      "on_plate": 45,
+      "triangles_drawn": 22500000,
+      "dragging": {
+        "frames": 63,
+        "ms": 1552,
+        "fps": 40.592783505154635,
+        "median_frame_ms": 16.699999999999818,
+        "worst_frame_ms": 83.29999999999995,
+        "held_ms": 92.89999997615814,
+        "moving_triangles": 13888,
+        "moving_calls": 28,
+        "first_frames_ms": [
+          17,
+          17,
+          83,
+          17,
+          17,
+          17
+        ],
+        "checks": 53,
+        "median_check_ms": 8.700000047683716,
+        "worst_check_ms": 194.90000009536743
+      },
+      "turning_all": {
+        "frames": 10,
+        "ms": 1533.6000000238419,
+        "fps": 6.520605112053036,
+        "median_frame_ms": 16.699999999999818,
+        "worst_frame_ms": 66.69999999999982,
+        "held_ms": 83.10000002384186,
+        "moving_triangles": 14384,
+        "moving_calls": 30,
+        "first_frames_ms": [
+          17,
+          17,
+          17,
+          17,
+          17,
+          17
+        ],
+        "checks": 6,
+        "median_check_ms": 74.39999997615814,
+        "worst_check_ms": 1703.1000000238419
+      }
+    },
+    "spacers-150": {
+      "instances": 150,
+      "on_plate": 150,
+      "triangles_drawn": 32400,
+      "dragging": {
+        "frames": 90,
+        "ms": 2026.1999999284744,
+        "fps": 44.41812259558634,
+        "median_frame_ms": 16.700000000000045,
+        "worst_frame_ms": 116.70000000000005,
+        "held_ms": 222.89999997615814,
+        "moving_triangles": 32500,
+        "moving_calls": 159,
+        "first_frames_ms": [
+          117,
+          100,
+          17,
+          17,
+          17,
+          17
+        ],
+        "checks": 89,
+        "median_check_ms": 15.799999952316284,
+        "worst_check_ms": 20.5
+      },
+      "turning_all": {
+        "frames": 81,
+        "ms": 1989.8999999761581,
+        "fps": 40.7055630941105,
+        "median_frame_ms": 16.700000000000273,
+        "worst_frame_ms": 50.100000000000364,
+        "held_ms": 76.39999997615814,
+        "moving_triangles": 32284,
+        "moving_calls": 158,
+        "first_frames_ms": [
+          17,
+          17,
+          17,
+          17,
+          17,
+          17
+        ],
+        "checks": 81,
+        "median_check_ms": 17.399999976158142,
+        "worst_check_ms": 37.700000047683716
+      }
+    },
+    "nested-l-150": {
+      "instances": 150,
+      "on_plate": 150,
+      "triangles_drawn": 3000,
+      "dragging": {
+        "frames": 89,
+        "ms": 1659.3999999761581,
+        "fps": 53.6338435586831,
+        "median_frame_ms": 16.699999999999932,
+        "worst_frame_ms": 116.69999999999993,
+        "held_ms": 208.69999992847443,
+        "moving_triangles": 3100,
+        "moving_calls": 159,
+        "first_frames_ms": [
+          117,
+          83,
+          17,
+          17,
+          17,
+          17
+        ],
+        "checks": 89,
+        "median_check_ms": 6.100000023841858,
+        "worst_check_ms": 8.899999976158142
+      },
+      "turning_all": {
+        "frames": 80,
+        "ms": 1496.8999999761581,
+        "fps": 53.44378382074568,
+        "median_frame_ms": 16.699999999999818,
+        "worst_frame_ms": 16.800000000000182,
+        "held_ms": 23.899999976158142,
+        "moving_triangles": 2980,
+        "moving_calls": 153,
+        "first_frames_ms": [
+          17,
+          17,
+          17,
+          17,
+          17,
+          17
+        ],
+        "checks": 82,
+        "median_check_ms": 6.600000023841858,
+        "worst_check_ms": 11.5
+      },
+      "nested_status": {
+        "ok": true,
+        "first": "\u2713 All 150 instances fit the plate.",
+        "marked": 0
+      }
+    }
+  }
+}

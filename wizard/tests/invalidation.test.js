@@ -121,6 +121,9 @@ const CASES = [
   ['Layout: an instance moved up', (page) => instances(page, first({ y: 79.5 }))],
   ['Layout: an instance turned', (page) => instances(page, first({ angle: 45 }))],
   ['Layout: an instance laid on another face', (page) => instances(page, first({ lay: [0.7071067811865476, 0.7071067811865476, 0, 0] }))],
+  // a lay on a face carried to every instance of the part (item 30): both brackets laid on
+  // another face, each where it stands with its own turn, the spacer untouched
+  ['Layout: a lay carried to every instance of a part', (page) => instances(page, (i) => (i.part === `${hex(A)}.mm` ? { ...i, lay: [0.7071067811865476, 0, 0.7071067811865476, 0] } : i))],
   ['Layout: auto-orient (every instance laid and turned)', (page) => instances(page, (i) => ({ ...i, lay: [0, 1, 0, 0], angle: (i.angle + 90) % 360 }))],
   ['Layout: Arrange (every instance placed again)', (page) => instances(page, (i, n) => ({ ...i, x: 60 + 70 * n, y: 60 }))],
   ['Layout: Turn it to fit (an instance turned and placed again)', (page) => instances(page, first({ angle: 270, x: 100, y: 120 }))],

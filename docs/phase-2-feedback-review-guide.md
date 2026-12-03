@@ -7,7 +7,9 @@ item was built in one build on the branch that carries this guide, from about 13
 2026-12-02 to 02:29 on Thu 2026-12-03 (Pacific time), the final review's fixes included. This guide says, item by item, what was built, what to look at or try
 in the running copy at http://localhost:6238/, and what falls short. Then it gathers in one
 place what falls short or was not done, the decisions the builders made that the owner may
-want to overrule, and how the build was made and checked.
+want to overrule, and how the build was made and checked. Two more items, 29 and 30 about the
+Layout step, were given on Thu 2026-12-03 and built after the others on a branch of their own;
+their sections follow item 28 and their decisions are in their record.
 
 Each item links to its pictures, taken at panel widths of 320 px and 680 px, and to the record
 of the batch that built it. A batch's record says in full what was built, every decision with
@@ -477,6 +479,58 @@ Nothing built. The plan's future work now has an item for the profiles of the re
 which names the High Flow speeds as a matter it must settle, and the item for taking Orca 2.5
 says to check them by slicing. Record:
 [contracts](orchestration/phase-2-feedback/records/contracts.md).
+
+### 29. The selection: one strong blue
+
+Given on Thu 2026-12-03 after the build above, and built on its own branch with item 30.
+Every selected instance is now drawn in the one strong blue of the rotation handle, whatever its
+part, lit and shaded so that its shape still reads, with one selected or many; the others keep
+their parts' own pale colours. An instance that breaks a rule is red, and one that breaks a rule
+while selected a darker red, its dashed outline and handle saying it is selected. The face
+patches, which lie on the selected instance, are white so that they show on the blue. Three part
+colours close to the blue, the slate blue, lavender and sky blue, became a sage, a mauve and a
+peach, on the Parts step's pictures as in the view. Both changes are listed as departures from
+the mockup on the owner's order in the wizard's guide.
+
+**Try:** add three or four parts with two or three instances each; click one instance, then
+Shift-click one of each part; drag one onto another while it is selected; Escape to clear.
+Pictures: [layout-selection-and-shared-orientation](orchestration/phase-2-feedback/look/layout-selection-and-shared-orientation/README.md),
+"one-selected", "several-selected" and "selected-breaks-rule". Record:
+[layout-selection-and-shared-orientation](orchestration/phase-2-feedback/records/layout-selection-and-shared-orientation.md).
+
+**Falls short:** a selected instance that breaks a rule reads as a darker, greyer red under its
+white face patches; told from the plain red of the others mostly by that and by its handle and
+outline.
+
+### 30. The same face down for every instance of a part
+
+A click on a face patch now lays every instance of that part on that face; a double-click on a
+flat face and the selection line's link do the same. Auto-orient lays the selected instances and
+every other instance of their parts their best way, or every instance when none is selected, as
+before. Holding Alt (Option on a Mac) while clicking, or while pressing Auto-orient, changes only
+the selected instance or instances. Each other instance is laid where it stands, about its own
+centre, keeping its own turn; nothing moves and nothing is arranged by itself, and any instance
+then too close or off the plate is red with the usual message and Arrange. The instance clicked
+follows the usual rule of a lay-down (moved to the nearest free spot if it no longer fits). An
+instance of the part waiting beside the plate is laid the new way and waits there still, so the
+next Arrange places it that way. The whole change is one change: stored once, and a sliced plate
+counts as changed. The pointer line over a patch says "Lay all 3 on this face: … · Alt-click:
+only this one", and the Auto-orient tooltip and the list of gestures behind "?" say the same.
+From the keyboard, Alt with Enter on Auto-orient, or on a too-tall message's Auto-orient, changes
+only the selected instance or the one named. Alt counts if it is down when the mouse button is
+let go. Auto-orient arranges the plate only with nothing selected or with Alt held; with a
+selection and no Alt it moves nothing. New instances added later by raising a quantity arrive
+with the face down that the part's instances all share (the orchestrator's ruling, for the
+owner to overrule); when those lie on different faces, or for a part added again after being
+removed, they arrive lying the part's best way.
+
+**Try:** a part with three instances: turn one with the handle, then click a patch of another:
+all three take that face, each where it was and the turned one still turned. Then Alt-click a
+patch: only that one changes. Select one instance and press Auto-orient, then Alt-click it. Raise the part's quantity on the
+Parts step and see the new instances take the same face.
+Pictures: [layout-selection-and-shared-orientation](orchestration/phase-2-feedback/look/layout-selection-and-shared-orientation/README.md),
+"lay-all-before" and "lay-all-after". Record:
+[layout-selection-and-shared-orientation](orchestration/phase-2-feedback/records/layout-selection-and-shared-orientation.md).
 
 ## What falls short or was not done
 

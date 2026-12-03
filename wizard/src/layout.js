@@ -17,7 +17,7 @@
 // Layout step, at once, and otherwise the next time that step is shown. A new part's instances lie
 // their best way (auto-orient) and say nothing; the first instances of a plate are arranged, and
 // those that join a plate already laid out each take the free spot nearest the others' middle.
-import { MARGIN_MM, MAX_INSTANCES, SPACING_MM, SPACING_SUPPORTS_MM } from './geometry/constants.js';
+import { BESIDE_GAP_MM, MARGIN_MM, MAX_INSTANCES, SPACING_MM, SPACING_SUPPORTS_MM } from './geometry/constants.js';
 import { turnedOutline } from './geometry/outline.js';
 import { instanceLabels, supportsOn } from './geometry/placement.js';
 import { instanceTurn, layOnFace, rotateVector } from './geometry/turn.js';
@@ -382,7 +382,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
           out.push({ kind: 'error', ...W.OFF_PLATE(list[n], problem.edges), instances: [instance.id], action: { label: W.ARRANGE, run: () => arrange() } });
         }
       } else if (problem.rule === 'too_tall') {
-        out.push({ kind: 'error', ...W.TOO_TALL(list[n], problem.height, units, p.height), instances: [instance.id], action: { label: W.AUTO_ORIENT, run: () => autoOrient([instance.id]) } });
+        out.push({ kind: 'error', ...W.TOO_TALL(list[n], problem.height, units, p.height), instances: [instance.id], action: { label: W.AUTO_ORIENT, run: (how) => autoOrient([instance.id], how) } });
       }
     }
     const close = checked.problems.filter((q) => q.rule === 'too_close'
@@ -472,14 +472,18 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
 
   // "Put back as modelled" when laid differently from the model; "Lay it the best way" when it
   // lies as modelled and that is not its best way; nothing when it lies as modelled and that is
-  // its best way. Only for instances of one part.
+  // its best way. Only for instances of one part. Like a lay on a face, it changes every instance
+  // of the part, or with `{only: true}` (Alt held) the selected ones alone; `tip` says so when
+  // the part has instances outside the selection.
   function selectionLink() {
     const sel = selected.map(byId).filter(Boolean);
     if (!sel.length || sel.some((i) => i.part !== sel[0].part)) return null;
     const best = info.get(sel[0].part)?.best;
     const modelled = sel.every((i) => sameFace(downOf(i.lay), DOWN));
-    if (!modelled) return { label: W.PUT_BACK, run: () => layAs(sel.map((i) => i.id), () => DOWN) };
-    if (best && !sameFace(best.normal, DOWN)) return { label: W.LAY_BEST, run: () => layAs(sel.map((i) => i.id), (i) => info.get(i.part).best.normal) };
+    const ids = sel.map((i) => i.id);
+    const tip = instances.some((i) => i.part === sel[0].part && !ids.includes(i.id)) ? W.LINK_TIP : '';
+    if (!modelled) return { label: W.PUT_BACK, tip, run: (how) => layAs(ids, () => DOWN, how) };
+    if (best && !sameFace(best.normal, DOWN)) return { label: W.LAY_BEST, tip, run: (how) => layAs(ids, (i) => info.get(i.part).best.normal, how) };
     return null;
   }
 
@@ -497,6 +501,18 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   // ---- the instances follow the parts
   function newInstance(key, best) {
     return { id: nextId++, part: key, lay: best.lay.slice(), angle: 0, x: 0, y: 0 };
+  }
+
+  // How an arriving instance of a part lies (the orchestrator's ruling on item 30): on the face
+  // every instance of the part already on the plate has down, when they all agree, laid there
+  // from the part's best way as a lay on a face lays it; otherwise, or with no instance yet, the
+  // part's best way. A part removed and added again has no instance left, so it arrives fresh.
+  function arrivingLay(key, best) {
+    const existing = instances.filter((i) => i.part === key);
+    if (!existing.length) return best.lay;
+    const down = downOf(existing[0].lay);
+    if (!existing.every((i) => sameFace(downOf(i.lay), down))) return best.lay;
+    return sameFace(downOf(best.lay), down) ? best.lay : layOnFace(best.lay, down);
   }
 
   async function join() {
@@ -520,7 +536,8 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       // the selection's link read it
       if (want === 0) continue;
       const { best } = await partInfo(row.key);
-      for (let k = have; k < want; k++) fresh.push(newInstance(row.key, best));
+      const lay = arrivingLay(row.key, best);
+      for (let k = have; k < want; k++) fresh.push(newInstance(row.key, { lay }));
     }
     selected = selected.filter((id) => byId(id));
     if (fresh.length === 0) {
@@ -629,25 +646,75 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   }
 
   // ---- laying instances another way, and what follows
+  // The other instances of the parts of `list`: those a lay or Auto-orient of `list` carries to
+  // (the owner's review, item 30: every instance of a part has the same face down).
+  function othersOfParts(list) {
+    const keys = new Set(list.map((i) => i.part));
+    const own = new Set(list.map((i) => i.id));
+    return instances.filter((i) => keys.has(i.part) && !own.has(i.id));
+  }
+
   // Lays each of `ids` with the face `normalOf(instance)` (in its part's coordinates) down,
-  // keeping its turn about the vertical, then finds each a free spot if it needs one. Laying
-  // down never moves another instance.
-  function layAs(ids, normalOf) {
+  // keeping its turn about the vertical, then finds each a free spot if it needs one. Unless
+  // `only` (Alt held), every other instance of the same parts is laid on the same face, where it
+  // stands and keeping its own turn, and is not moved: the placement check that follows marks
+  // any then too close or off the plate. Laying down never moves another instance.
+  function layAs(ids, normalOf, { only = false } = {}) {
     return inTurn(async () => {
       const list = ids.map(byId).filter(Boolean);
       const changed = [];
+      const faceOf = new Map();
       for (const instance of list) {
         const normal = normalOf(instance);
+        if (!faceOf.has(instance.part)) faceOf.set(instance.part, normal);
         if (sameFace(downOf(instance.lay), normal)) continue;
         instance.lay = layOnFace(instance.lay, normal);
         changed.push(instance);
       }
-      if (!changed.length) { notes.lay = null; publish(); return; }
-      await afterLay(changed);
+      const carried = [];
+      if (!only) {
+        for (const other of othersOfParts(list)) {
+          const normal = faceOf.get(other.part);
+          if (sameFace(downOf(other.lay), normal)) continue;
+          other.lay = layOnFace(other.lay, normal);
+          carried.push(other);
+        }
+      }
+      if (!changed.length && !carried.length) { notes.lay = null; publish(); return; }
+      await afterLay(changed, carried);
     });
   }
 
-  async function afterLay(changed) {
+  // The instances a lay carried to that wait beside the plate are laid the new way and wait there
+  // still: turned to fit the plate when they are now too long for it as they are turned, and
+  // kept wholly to its right, so that the next Arrange places them lying the new way. Nothing is
+  // put on the plate by itself.
+  async function keepWaiting(carried) {
+    const waiting = carried.filter((i) => parked.has(i.id));
+    for (const instance of waiting) {
+      const n = instances.indexOf(instance);
+      const message = askAbout();
+      instance.angle = fitAngle(instance, await ask(geometry.fit(message, n)), message.plateConfiguration.instances[n]);
+    }
+    await besideStill(waiting);
+  }
+  // Those of `list` waiting beside the plate that their new lay has brought across its right
+  // edge are moved right until they are wholly beside it again. Asked of the worker apart from
+  // the placement check, which is not told: a check run now would see them across the edge for a
+  // moment, and the messages that count the instances waiting would let them go.
+  async function besideStill(list) {
+    const p = printer();
+    const waiting = list.filter((i) => parked.has(i.id));
+    if (!waiting.length || !p) return;
+    const { bounds } = await ask(geometry.check(askAbout()));
+    for (const instance of waiting) {
+      const b = bounds[instances.indexOf(instance)];
+      if (b && b[0] <= p.max[0]) instance.x += p.max[0] + BESIDE_GAP_MM - b[0];
+    }
+  }
+
+  async function afterLay(changed, carried = []) {
+    await keepWaiting(carried);
     const outcomes = [];
     for (const instance of changed) {
       const n = instances.indexOf(instance);
@@ -657,7 +724,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       markParked([instances[n]], () => outcome.how === 'beside');
       outcomes.push(outcome.how);
     }
-    const label = labels()[instances.findIndex((i) => i.id === changed[0].id)];
+    const label = changed.length ? labels()[instances.findIndex((i) => i.id === changed[0].id)] : null;
     const parked = outcomes.filter((h) => h === 'beside').length;
     const moved = outcomes.filter((h) => h === 'moved' || h === 'turned').length;
     if (parked) {
@@ -676,17 +743,25 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     await recheck();
   }
 
-  // Auto-orient: the selected instances, or every instance when none is selected, laid their
-  // best way; one then too long for the plate is turned to fit; when the plate then breaks a
-  // rule other than the height, it is arranged again and says so.
-  function autoOrient(ids = selected) {
+  // Auto-orient: the selected instances and every other instance of their parts (only the
+  // selected ones with `only`, Alt held), or every instance when none is selected, laid their
+  // best way; one then too long for the plate is turned to fit. Only with nothing selected, or
+  // with Alt held, and the plate then breaking a rule other than the height, is it arranged
+  // again, saying so; with a selection and no Alt nothing moves by itself, whether or not other
+  // instances changed, and the check marks any instance then too close or off the plate.
+  function autoOrient(ids = selected, { only = false } = {}) {
     return inTurn(async () => {
-      const chosen = new Set((ids.length ? ids : instances.map((i) => i.id)).filter((id) => byId(id)));
+      const asked = (ids.length ? ids : instances.map((i) => i.id)).map(byId).filter(Boolean);
+      const chosen = new Set(asked.map((i) => i.id));
+      if (!only) for (const other of othersOfParts(asked)) chosen.add(other.id);
       const changing = new Set(instances.filter((i) => chosen.has(i.id) && !sameFace(downOf(i.lay), info.get(i.part).best.normal)).map((i) => i.id));
       if (!changing.size) { notes.lay = null; publish(); return; }
+      // a lay that carries (a selection, no Alt) arranges nothing (the owner's fourth answer)
+      const carries = ids.length > 0 && !only;
       instances = await bestLaid(instances, changing);
+      if (carries) await besideStill(instances.filter((i) => changing.has(i.id)));
       await recheck();
-      const crowded = checked.problems.some((p) => p.rule !== 'too_tall');
+      const crowded = !carries && checked.problems.some((p) => p.rule !== 'too_tall');
       notes.lay = null;
       if (crowded) {
         await arrangeAll();
@@ -780,10 +855,11 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     });
   }
 
-  // A lay-down on a patch or a flat face: `normal` in the part's own coordinates.
-  function layOnNormal(id, normal) {
+  // A lay-down on a patch or a flat face: `normal` in the part's own coordinates. Every instance
+  // of the part is laid on that face, or with `{only: true}` (Alt held) the instance alone.
+  function layOnNormal(id, normal, how) {
     selected = [id];
-    return layAs([id], () => normal);
+    return layAs([id], () => normal, how);
   }
 
   // ---- the step entered and left
@@ -854,7 +930,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     place,
     endDrag,
     layOnNormal,
-    autoOrient: (ids) => autoOrient(ids ?? selected),
+    autoOrient: (ids, how) => autoOrient(ids ?? selected, how),
     arrange,
     turnToFit,
     layAllBestWay,

@@ -157,10 +157,10 @@ test('a part\'s picture is drawn at the row\'s 44 px times the screen\'s density
   assert.equal(picturePx(undefined), 44);
 });
 
-test('the parts\' colours are the mockup\'s, in turn', () => {
-  assert.deepEqual(PART_COLOURS, [0x9fb4c8, 0xb7a6d6, 0x9cc9b0, 0xd6c08f, 0xc9a0a0, 0x8fc3d6, 0xb0b0b0]);
-  assert.equal(partColour(0), 0x9fb4c8);
-  assert.equal(partColour(7), 0x9fb4c8);
+test('the parts\' colours are the mockup\'s, less the three close to the selection blue (item 29), in turn', () => {
+  assert.deepEqual(PART_COLOURS, [0xb4bf96, 0xd6a6c8, 0x9cc9b0, 0xd6c08f, 0xc9a0a0, 0xe0b090, 0xb0b0b0]);
+  assert.equal(partColour(0), 0xb4bf96);
+  assert.equal(partColour(7), 0xb4bf96);
   assert.equal(partColour(9), 0x9cc9b0);
 });
 

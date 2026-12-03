@@ -235,7 +235,10 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `REPORTS_PER_MIN` | 4 | The page's reports about itself ("a few a minute"), in any 60 seconds | The guide; the front server has its own limit |
 | `HEARTBEAT_MS` | 10 | The heartbeat that measures the main thread's longest hold | The second trial |
 | `PICTURE_CSS_PX` | 44 | A part's picture on its row; drawn at the screen's density, up to three times (132 pixels) | [decision 18](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1), the mockup's `.part-item .thumb` |
-| `PART_COLOURS` | `#9fb4c8`, `#b7a6d6`, `#9cc9b0`, `#d6c08f`, `#c9a0a0`, `#8fc3d6`, `#b0b0b0` | A part's colour in its picture, by its place on the plate, in turn | The mockup's parts |
+| `PART_COLOURS` | `#b4bf96`, `#d6a6c8`, `#9cc9b0`, `#d6c08f`, `#c9a0a0`, `#e0b090`, `#b0b0b0` | A part's colour in its picture and in the Layout view, by its place on the plate, in turn; each at least 30 (CIEDE2000) from `SELECTED` and `SELECTED_BAD` and 25 from `BAD` (`tests/layout-colours.test.js`) | The mockup's parts, but for its `#9fb4c8`, `#b7a6d6` and `#8fc3d6` (19, 26 and 23 from the selection blue), replaced on the owner's order (feedback item 29) |
+| `SELECTED`, `BAD`, `SELECTED_BAD` | `#2f81f7`, `#d1242f`, `#7a0f1a` | The Layout view's body colour of a selected instance, of one that breaks a rule, and of one that is both (`panel/layout-colours.js`) | The mockup's accent and danger; the selection colour and the darker red on the owner's order (feedback item 29) |
+| `PATCH_REST`, `PATCH_HOVER` | 0.3, 0.75 | The face patches' opacity, white over the selection's blue, at rest and under the pointer | The mockup's blue patches at 0.22 and 0.55, made white on the owner's order (feedback item 29) |
+| `BESIDE_GAP_MM` | 20 | How far right of the plate an instance waiting beside it stands | The second trial |
 | `POINTER_LINE_PX` | 11 | The pointer line's text, the one text under 14 px | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms) |
 | `HULL_EPS_MM` | 1e-6 | A corner this close to the hull is on it: far below the rounding of a single-precision STL coordinate, so that no corner of a real part is left outside its hull (1e-3 mm left corners up to 0.006 mm out) | The second trial |
 | `FACE_JOIN_DEG` | 0.06 | Hull triangles joined into one flat face ("a fraction of a degree") | [The note on hull faces](../docs/research/2026-11-21-lay-on-face-hull-faces.md) |
@@ -1571,8 +1574,8 @@ instances and turns with them.
   round the pivot, any number of times round, in whole degrees (the form the plate
   configuration takes, so nothing changes when the drag ends). Each instance turns rigidly
   about the pivot.
-- **The selection's outline** is each selected instance's outline as it lies, dashed, turned
-  and moved with it: the coarse outline (at most 32 corners) that holds its footprint, which
+- **The selection's outline** is each selected instance's outline as it lies, dashed in the
+  selection's blue, turned and moved with it: the coarse outline (at most 32 corners) that holds its footprint, which
   the worker's placement check returns for each instance at angle 0 (`shapes`). It never
   reshapes itself at the release.
 - **Nothing moves by itself.** A new selection, or a lay-down within it, puts the handle at
@@ -1590,9 +1593,47 @@ degree), taking effect at once when pressed or let go mid-drag; in a selection t
 instance snaps and the others turn by the same angle. The handle is drawn over everything.
 When a drag ends each instance's angle is stored and the placement check runs on it.
 
+### The selection's colour
+
+One selection colour, on the owner's order (feedback item 29; a departure from the mockup,
+whose selected instance kept its part's colour with a faint dark-blue emissive glow). Each
+instance's body is drawn in the colour `bodyColours` of `wizard/src/panel/layout-colours.js`
+gives it (`bodyColour(own, {bad, selected})` for each instance): `SELECTED` (`#2f81f7`, the accent of the handle
+and the outline) while selected, whatever its part; `BAD` (`#d1242f`) while a message names it
+(the model's `marked`); `SELECTED_BAD` (`#7a0f1a`, a darker red) when both, so that it reads as
+breaking a rule and as selected, its dashed outline and the handle saying the second as well;
+and otherwise its part's `PART_COLOURS` entry. The material stays Lambert with flat shading and
+no emissive, so a selected body is lit and shaded and its shape reads. `paintAll` in
+`layout-view.js` sets every body from `bodyColours(model, colourOf)`, the one function the Node
+tests check, at every telling, during a drag too (`repaint`), on whichever geometry
+the mesh draws, whole or coarse, so the coarse copies of a heavy plate carry the same colours at
+rest and moving. Clearing the selection gives every instance its part's colour back. The face
+patches lie on the selected instance, over the blue, so they are white (`PATCH_REST` 0.3,
+`PATCH_HOVER` 0.75) where the mockup's were blue. No part colour is near the selection blue:
+`PART_COLOURS` keeps every entry at least 30 (CIEDE2000) from `SELECTED` and from
+`SELECTED_BAD`, and 25 from `BAD`; the mockup's slate blue `#9fb4c8`, lavender `#b7a6d6` and sky
+blue `#8fc3d6` were 19, 26 and 23 from it and are replaced by sage `#b4bf96`, mauve `#d6a6c8`
+and peach `#e0b090`, in the Parts step's pictures as in the view.
+
+Tests: `tests/layout-colours.test.js` (the colour table for selected, unselected, selected and
+bad, and bad; several selected among several parts; the selection cleared giving each part's
+colour back; each part's colour asked once a pass; every part colour's distance from the three,
+by a CIEDE2000 worked out in the test); `tests_browser/test_layout_selection.py` at 320 and 680 px
+in software drawing, reading each instance's colour through the view's test hook `colour(id)` and
+the pixels inside each instance's footprint from `snapshot()`: one selected and then one of each
+of three parts selected, the only blue ones among six instances, the colours back when cleared;
+a selected instance too close to another a darker red than the other, with its outline and handle
+drawn; on two hubs of 150,000 triangles (past `REST_TRIANGLES`), the unselected one drawn as its
+coarse copy at rest and both while held mid-drag, the colours the same. `red(id)` is true of
+`BAD` and `SELECTED_BAD` alike. The patches' colour is tested on purpose: the hook `patchLook()`
+gives each patch's colour and opacity (white, 0.3), and the middle of a patch in the picture is
+a whitened blue (`test_the_face_patches_are_white_over_the_selected_blue`, at 320 and 680 px).
+`make -C wizard look-layout-selection` (`tests_browser/look_layout_selection.py <folder>`) writes
+the pictures ([the record](../docs/orchestration/phase-2-feedback/records/layout-selection-and-shared-orientation.md)).
+
 ### Laying an instance on a face
 
-Selecting one instance shows translucent blue rounded patches on the faces it could lie on;
+Selecting one instance shows translucent white rounded patches on the faces it could lie on;
 a click on a patch lays it down on that face; a double-click on a flat face does the same. No
 button and no mode; with two or more selected, no patches (M1;
 [decision 49](../docs/mockups/print-wizard/DECISIONS.md#lay-on-face-faces-on-the-hull-version-5)).
@@ -1604,6 +1645,61 @@ Only patches in sight are drawn and clickable; the face the instance lies on has
 patch brightens under the pointer, and the pointer line says what laying it there gives
 ("Lay it on this side: 1.732 in tall"). Patches appear within `PATCHES_MS` of selecting; until
 the worker has the faces, the instance is selected with no patches.
+
+**Every instance of a part has the same face down** (feedback item 30). A lay carries to every
+instance of the part: `layOnNormal(id, normal, {only})` and the selection's link
+(`link.run({only})`) call `layAs(ids, normalOf, {only})`, which lays the instances asked for as
+below and, unless `only`, every other instance of their parts on the same face
+(`othersOfParts`), each by `layOnFace(lay, normal)`, the rule the instance clicked follows: about
+its own footprint centre (`x`, `y` unchanged) and keeping its turn about the vertical (`angle`
+unchanged). `only` is the pointer's Alt (`e.altKey` at the `pointerup` of a patch, at the
+`dblclick`, at the link's click). The carried instances are not settled: they stay where they
+stand, nothing is arranged, and the placement check that runs after the whole change marks any
+then too close, across an edge or too tall, with the usual messages and buttons. One carried that
+waits beside the plate (in `parked`) is laid the new way and waits there still
+(`keepWaiting`): turned as `fit` says when it is now too long for the plate as it is turned, and
+moved right until its footprint's box is wholly right of the plate again (`besideStill`, which
+asks the worker's `check` apart from the placement check, so that no telling sees it across the
+edge for a moment and Arrange's or a lay-down's message lets it go); never put on the plate, so
+that the next Arrange places it lying the new way, as a single lay-down leaves a waiting one
+waiting (decided by the builder: a single lay on a waiting instance settles it, which may bring
+it on the plate; a carried one is not the user's to move). The change is one change: the
+instances are stored once (`persist`) and checked once after it, so a sliced plate counts as
+changed exactly as after one lay (`tests/invalidation.test.js`, "a lay carried to every instance
+of a part"). The pointer line over a patch of a part with several instances says "Lay all 4 on
+this face: 0.250 in tall · Alt-click: only this one" ("Lay both" for two; `POINTER_PATCH(kind,
+height, units, count)`); the link's tooltip `LINK_TIP` "Every instance of this part. Alt-click:
+only the selected ones." shows when the part has instances outside the selection; the list of
+gestures says "Laying on a face and Auto-orient change every instance of the part. Hold Alt to
+change only the selected ones." Keys are named "Alt" on every system: the wizard names no key
+differently on a Mac ("Ctrl+A", "Ctrl+1"), and Option sets the same `altKey`. Alt is read at the
+`pointerup` that ends the click: let go of Alt before the button and every instance changes;
+press it only before the release and only the one clicked does (test:
+`test_alt_is_read_when_the_pointer_button_is_released`).
+
+**Arriving instances share the part's face** (the orchestrator's ruling on item 30, for the
+owner to overrule). Instances added by a raised quantity arrive lying as `arrivingLay(key, best)`
+says: when every instance of the part already on the plate has the same face down, that face,
+laid from the part's best way by `layOnFace(best.lay, down)`; when they do not all agree (one was
+laid alone with Alt), or the part has none, the part's best way (`best.lay`). Their angle and
+place follow the rule of every arriving instance (turned to fit when too long, then settled near
+the others). A part removed and added again has no instance left and arrives fresh (item 12).
+Tests: two spacers stood on a side, the quantity raised to 4, the two new ones on that side;
+one of two laid alone with Alt, the third arriving its best way.
+
+Tests (`tests/layout.test.js`, each seen to fail before the change): a patch lays all three
+spacers on that face, each where it stood with its own turn (one of them turned 30°), as
+`layOnFace` lays one, and leaves the bracket untouched; with `{only: true}` only the one; the
+instances stored in one write and the plate opened again with the new lays; three tiles stood on
+an edge on a diagonal and laid flat by one click: the one clicked moved to a free spot as a
+lay-down's rule says, the other two where they stood, too close, marked, with the message and
+Arrange, which then fixes them; slabs waiting beside the plate laid the new way and still beside
+it, then placed by Arrange lying that way; 25 slabs, those waiting made wider by the lay and kept
+wholly right of the plate with Arrange's message still counting them; a bar waiting beside the
+plate, squared, left too long by the lay and turned to fit; the link with and without Alt.
+`tests_browser/test_layout_selection.py`: a click on a patch in Chromium lays every spacer, its
+pointer line first saying "Lay all 3 on this … · Alt-click: only this one", and an Alt-click only
+the one, the others as they were.
 
 **Laying down never moves another instance**
 ([decision 26](../docs/mockups/print-wizard/DECISIONS.md#layout-step)):
@@ -1626,9 +1722,27 @@ page's placement check and the slice service's place the instance alike.
 
 A new part's instances are laid down by auto-orient, and nothing is said (M3;
 [decision 27](../docs/mockups/print-wizard/DECISIONS.md#layout-step)). **Auto-orient** does the
-same on request, for the selected instances or for every instance when none is selected; if
-the plate then needs rearranging, the wizard arranges it and says "Arranged the plate again to
-make room." ([decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6)).
+same on request (`autoOrient(ids, {only})`): for every instance when none is selected, and
+otherwise for the selected instances and every other instance of their parts (feedback item 30),
+each lying its own part's best way (`bestLaid`: kept where it stands with its turn, turned to fit
+when then too long); with `only` (Alt held: the click's `altKey`, or Alt with Enter or Space on
+the button, taken by its `keydown`) the selected instances alone. It arranges the plate in two
+cases only, with nothing selected or with `only`, when the plate then breaks a rule other than
+the height, and says "Arranged the plate again to make room."
+([decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6)). With a
+selection and no Alt (`carries`) it arranges nothing, whether or not other instances changed
+(the owner's answer to item 30: "Nothing moves by itself and nothing is arranged
+automatically"), waiting ones kept wholly beside the plate (`besideStill`), and the check marks
+what then breaks a rule (test: `Auto-orient with a selection and no Alt arranges nothing, even
+when only the selected instances change`).
+A too-tall message's Auto-orient (`run({only})`) does the same for the instance it names. Its
+tooltip `AUTO_ORIENT_TIP`: "Lay every instance of the selected parts, or every instance when none
+is selected, the best way. Alt-click: only the selected ones." Tests: Auto-orient of one tile
+lays all three where they stand and with `only` the one; carried, it arranges nothing and the
+three then too close are marked with Arrange; with `only` it arranges again as before; tiles and
+rods selected together each lie their own part's best way and nothing moves; the too-tall
+message's button carries; in Chromium, Alt-click and Alt+Enter on the toolbar button change the
+selected one only and Enter all, and Alt+Enter on a message's button only the instance it names.
 
 ### Arrange
 
@@ -1751,8 +1865,10 @@ the existing instances' lay, angle and place.
 
 **As built.** The step's behaviour is `createLayout` in `wizard/src/layout.js` (`model`,
 `subscribe`, `resume`, `select` with `'only'`, `'toggle'`, `'set'`, `'all'` and `'none'`, `place`
-and `endDrag` for a drag, `layOnNormal`, `autoOrient`, `arrange`, `turnToFit`, `layAllBestWay`,
-`patches`, `plateAngle`, `settingsChanged`, `idle`); its sentences are in
+and `endDrag` for a drag, `layOnNormal(id, normal, {only})`, `autoOrient(ids, {only})`, `arrange`,
+`turnToFit`, `layAllBestWay`, `patches`, `plateAngle`, `settingsChanged`, `idle`; the model's
+`link` and each problem's `action` take `run({only})`); its body colours are
+`wizard/src/panel/layout-colours.js`; its sentences are in
 `wizard/src/layout-sentences.js`; its drawing is `createLayoutStep` in
 `wizard/src/panel/layout-step.js`, into the mockup's markup from `#layout-toolbar` to
 `#layout-info` (without the mockup's `#btn-tilt` and `#rest-strip`, which belong to its other
@@ -4018,7 +4134,15 @@ The wizard's accessibility is the mockup's, and no more is a goal of this versio
 
 Not designed: keyboard support on the Layout step beyond F, Ctrl+1, Ctrl+A and Escape (its buttons
 are ordinary buttons, parts arrive laid their best way and Arrange places them, so a plate can be
-taken from Parts to Send by keyboard); anything a screen reader is told of the plate or of the layer
+taken from Parts to Send by keyboard). Without a pointer an instance is laid down by Auto-orient,
+the toolbar's or a too-tall message's, with the pointer's choice of feedback item 30: Enter or
+Space lays every instance of the part, Alt with Enter or Space only the selected instance or the
+one the message names, taken from the key itself (`keydown` on the button), since Alt with Enter
+on a button in Chromium did not reach the click with its Alt (the test of a message's button
+failed until the key was taken itself) (tests:
+`test_auto_orient_lays_every_instance_of_the_selected_part_and_with_alt_only_the_selected_by_pointer_and_keyboard`,
+`test_the_auto_orient_button_of_a_message_with_alt_from_the_keyboard_lays_only_the_instance_it_names`);
+anything a screen reader is told of the plate or of the layer
 preview beyond the layer bar; conformance to a published standard.
 
 Tests: the step circles, advanced settings, the icon and the Send menu reached and worked by keyboard
@@ -4239,7 +4363,9 @@ the other components are: `wizard/` is a `uv` project of its own, with its own
 
 **Tests without a browser window** run on Node's own test runner (`node --test`), Node 24
 or later, with no npm package, in a random order (`--test-randomize`; the runner prints the
-seed, and `--test-random-seed=<seed>` repeats an order), each test bounded at 60 seconds. They
+seed, and `--test-random-seed=<seed>` repeats an order), each test bounded at 60 seconds;
+`make -C wizard test NODE_TEST_FLAGS=--test-concurrency=2` passes more flags to the runner, such
+as a bound on the files run at once on a machine shared with other builders. They
 cover the geometry (faces, auto-orient, Arrange, the
 placement check against the shared plates), the plate configuration the page makes, the
 storage, retrying, progress streams, the slicing card's states and every row of this file's
@@ -4791,6 +4917,7 @@ code.
 | 27 | A sample of settings | The table's 334 settings; nothing for the four text settings not offered ([Advanced settings](#advanced-settings)) |
 | 15 | The slicing card's "0:31 elapsed · about 0:44 left", and "taking longer than the expected" in amber | "0:31 elapsed" only; the mockup's `#slice-expected` holds only "no news since …", in amber (batch panel-2, [The slicing card](#the-slicing-card)) |
 | 17 | No printer paired: the mockup's message with "How to pair a printer" | "Sliced file cannot be sent directly to printer." and one sentence that is all a link to the instructions on GitHub, in a new tab (batch panel-2, [When Send is not offered](#when-send-is-not-offered)) |
+| 29 (Thu 2026-12-03) | A selected instance in its part's colour with a faint dark-blue glow; blue face patches; the parts' colours `#9fb4c8`, `#b7a6d6`, `#9cc9b0`, `#d6c08f`, `#c9a0a0`, `#8fc3d6`, `#b0b0b0` | Every selected instance the one blue `#2f81f7`, a selected one that breaks a rule `#7a0f1a`; white face patches; the slate blue, lavender and sky blue replaced by `#b4bf96`, `#d6a6c8` and `#e0b090` ([The selection's colour](#the-selections-colour); [its record](../docs/orchestration/phase-2-feedback/records/layout-selection-and-shared-orientation.md)) |
 
 ## Screens designed in the guide
 

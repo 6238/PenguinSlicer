@@ -485,7 +485,9 @@ def test_the_help_opens_with_the_list_of_gestures_and_closes_on_escape(page, fro
     w.page.click("#btn-layout-help")
     assert w.page.locator("#layout-help").is_visible()
     assert w.page.locator("#layout-gestures").inner_text().startswith("Drag an instance to move it")
-    assert w.page.locator("#layout-more li").count() == 5
+    assert w.page.locator("#layout-more li").count() == 6
+    # a lay changes every instance of the part, Alt only the selected (item 30)
+    assert w.page.locator("#layout-more li", has_text="Hold Alt").count() == 1
     w.page.keyboard.press("Escape")
     assert w.page.locator("#layout-help").is_hidden()
 

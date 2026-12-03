@@ -988,6 +988,66 @@ Sources: [Orca's release notes for 2.5.0](https://www.orcaslicer.com/wiki/releas
 [for 2.5.1](https://www.orcaslicer.com/wiki/releases/release_2_5_1),
 [bambuhub on the 2.5 alpha](https://bambuhub.net/articles/orcaslicer-2-5-alpha).
 
+### 29. The Layout step's selection: much too subtle
+
+**Refers to:** the Layout step's 3D view with one or several instances selected, after the
+build of items 1 to 28. As built then, a selected instance kept its part's colour with a faint
+dark-blue glow and a dashed outline, so several selected among instances of several parts were
+hard to tell from the rest.
+
+**The owner's words (Thu 2026-12-03):**
+
+> Found a couple of additional issue:
+> - the highlight of the selection on the layout tab is much too subtle, this is especially notable with multi select. The set of colors for different items should be distinctly different when selected vs unselected
+
+**What is asked:** a selected instance is unmistakable at a glance among unselected instances
+of any part colour, with one selected and with many, at every panel width, with the coarse
+copies the view draws on heavy plates and without a graphics card; its shape still reads. An
+instance that breaks a rule while selected shows both facts. No part colour is close to the
+selection's colour.
+
+**The owner's answers (four questions asked before the build of items 29 and 30, Thu
+2026-12-03):**
+
+1. **Selection look: one selection colour.** Every selected instance turns the same strong
+   blue, the accent the rotation handle and the face patches use (or a shade of it that reads
+   well as a lit solid); unselected instances keep their own part colours. This is the answer
+   that decides item 29.
+2. **What carries to all instances of the part: which face is down, only** (item 30).
+3. **The control: all by default, a key for one** (item 30): no new switch on screen, so the
+   view gains nothing but the colour.
+4. **Places: stay put, warn as usual** (item 30): instances a change leaves too close or off the
+   plate turn red with the usual message, so the red must stay readable beside the selection's
+   blue.
+
+### 30. The same face down for every instance of a part
+
+**Refers to:** laying an instance on a face (a click on a blue patch) and Auto-orient on the
+Layout step, which as built then changed only the instances selected.
+
+**The owner's words (Thu 2026-12-03):**
+
+> - there shoud be away when changing orientation of one instance to change orientation of all instances of that part, this might even be the default since typically you'll want all instances printed with same layer lines to keep strength consistent across parts.
+
+**What is asked:** a way to give every instance of a part the orientation given to one, so that
+they print with the same layer lines and the same strength, perhaps as what happens by default.
+
+**The owner's answers (asked before the build, Thu 2026-12-03):**
+
+1. **Selection look: one selection colour** (item 29).
+2. **What carries to all instances of the part: which face is down, only.** Laying on a face (a
+   click on a blue patch) and Auto-orient carry to every instance of the same part. A turn
+   about the vertical with the rotation handle stays with the instance or instances turned.
+3. **The control: all by default, a key for one.** A lay or an Auto-orient applies to all
+   instances of the part or parts concerned; holding Alt (Option on a Mac) while clicking a
+   patch, or while pressing Auto-orient, changes only the selected instance or instances. No
+   new switch on screen.
+4. **Places: stay put, warn as usual.** Each other instance is laid again where it stands,
+   about its own centre, keeping its own turn about the vertical, as a lay does for the
+   instance clicked. If instances are then too close or off the plate they turn red with the
+   usual message and its Arrange button. Nothing moves by itself and nothing is arranged
+   automatically.
+
 ## The owner's answers to the three points left open (Wed 2026-12-02)
 
 Asked before the build, the owner answered:

@@ -26,6 +26,7 @@ import { InThreadWorker } from './fakes/worker.js';
 import { box, cylinder, rotationX, turned } from './geometry/shapes.js';
 import { CONTRACT_PARTS, REAL_PARTS } from './geometry/helpers.js';
 import { createSweep, gripOf, pivotOf, placedShape, relFor, turnedAbout } from '../src/turning.js';
+import { layOnFace } from '../src/geometry/turn.js';
 
 const ME = example('wizard-front/me.json');
 const TABLE = example('settings-table.json');
@@ -997,7 +998,7 @@ test('a lay-down\'s message about an instance beside the plate goes once the use
   page.layout.place([{ id: a.id, x: 170, y: 160 }, { id: b.id, x: 240, y: 160 }]);
   await page.layout.endDrag();
   await settleAll(page);
-  await page.layout.layOnNormal(b.id, [-1, 0, 0]);
+  await page.layout.layOnNormal(b.id, [-1, 0, 0], { only: true });
   await settleAll(page);
   assert.equal(page.layout.model().notes[0].what, 'Slab #2 no longer fits on the plate and waits beside it.');
   const w = inst(page, 1);
@@ -1165,13 +1166,13 @@ test('a lay-down that still fits says nothing; one that no longer fits is moved 
   const [a, b] = page.layout.model().instances;
   // stand the first on its 30 mm by 10 mm side, alone in the plate's corner: it fits
   await moveTo(page, a.id, 40, 40);
-  await page.layout.layOnNormal(a.id, [1, 0, 0]);
+  await page.layout.layOnNormal(a.id, [1, 0, 0], { only: true });
   await settleAll(page);
   assert.deepEqual(page.layout.model().notes, []);
   assert.deepEqual([inst(page, 0).x, inst(page, 0).y], [40, 40]);
   // the second, 2 mm from the first's new footprint once stood on its side: it is moved
   await moveTo(page, b.id, 40 + 5 + 2 + 20, 40);
-  await page.layout.layOnNormal(b.id, [0, -1, 0]);
+  await page.layout.layOnNormal(b.id, [0, -1, 0], { only: true });
   await settleAll(page);
   const note = page.layout.model().notes[0];
   assert.equal(note.kind, 'ok');
@@ -1195,7 +1196,7 @@ test('a lay-down with no free spot waits beside the plate, in amber, the others 
   await settleAll(page);
   assert.deepEqual(page.layout.model().problems, []);
   const before = [inst(page, 0).x, inst(page, 0).y];
-  await page.layout.layOnNormal(b.id, [-1, 0, 0]);      // flat: 200 by 250, no room either side of the first
+  await page.layout.layOnNormal(b.id, [-1, 0, 0], { only: true });   // flat: 200 by 250, no room either side of the first
   await settleAll(page);
   const note = page.layout.model().notes[0];
   assert.equal(note.kind, 'warn');
@@ -1220,7 +1221,7 @@ test('an instance beside the plate that no message accounts for, on a page opene
   page.layout.place([{ id: a.id, x: 170, y: 160 }, { id: c.id, x: 240, y: 160 }]);
   await page.layout.endDrag();
   await settleAll(page);
-  await page.layout.layOnNormal(c.id, [-1, 0, 0]);
+  await page.layout.layOnNormal(c.id, [-1, 0, 0], { only: true });
   await settleAll(page);
   assert.equal(inst(page, 1).beside, true);
   // the lay-down's message is not kept: opened again, nothing else accounts for the instance
@@ -1479,6 +1480,387 @@ test('a worker that has failed as a whole ends in its notification, never a froz
   assert.ok(notice);
   assert.equal(notice.what, 'Something went wrong inside PenguinSlicer.');           // the service's words
   assert.equal(notice.todo, 'Tell the PenguinSlicer team what you were doing when it happened.');
+});
+
+// ---- the same face down for every instance of a part (the owner's review, item 30): a lay on a
+// face and Auto-orient carry to every instance of the part; with Alt held only the selected
+// instances change. Each other instance is laid again where it stands, keeping its own turn, and
+// nothing moves by itself.
+
+const ofPart = (page, key) => page.layout.model().instances.filter((i) => i.part === key);
+const keyNamed = (page, start) => page.parts.rows().find((r) => r.name.startsWith(start)).key;
+const lies = (i, normal) => downOf(i.lay).every((v, k) => Math.abs(v - normal[k]) < 1e-9);
+// A tile 60 by 60 mm and 4 mm thick, modelled flat, which is its best way.
+const tilePart = () => boxPart('tile', [60, 60, 4]);
+
+// Three spacers and a bracket, the second spacer turned 30 degrees in place by the rotation handle.
+async function spacersAndBracket(b = browser()) {
+  const page = await openPage(b);
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')], ['Bracket.stl', contractPart('bracket.stl')]]);
+  const spacer = keyNamed(page, 'Spacer');
+  page.parts.setQuantity(spacer, 3);
+  await enterLayout(page);
+  const second = ofPart(page, spacer)[1];
+  page.layout.place([{ id: second.id, x: second.x, y: second.y, angle: second.angle + 30 }]);
+  await page.layout.endDrag();
+  await settleAll(page);
+  return { page, spacer, bracket: keyNamed(page, 'Bracket') };
+}
+
+// Three tiles stood on an edge (a lay carried to all three) and placed on a diagonal, 50 mm apart
+// each way: clear of one another standing, overlapping once flat again.
+async function standingTiles(page, places = [[100, 100], [150, 150], [200, 200]]) {
+  const tile = keyNamed(page, 'Tile');
+  const [first] = ofPart(page, tile);
+  await page.layout.layOnNormal(first.id, [1, 0, 0]);
+  await settleAll(page);
+  page.layout.place(ofPart(page, tile).map((i, n) => ({ id: i.id, x: places[n][0], y: places[n][1] })));
+  await page.layout.endDrag();
+  await settleAll(page);
+  assert.ok(ofPart(page, tile).every((i) => lies(i, [1, 0, 0])), 'every tile stands on its edge');
+  assert.deepEqual(page.layout.model().problems, []);
+  return tile;
+}
+
+test('a click on a patch lays every instance of the part on that face, each where it stands with its own turn, and no instance of another part', async () => {
+  const { page, spacer } = await spacersAndBracket();
+  const before = placed(page);
+  const [first] = ofPart(page, spacer);
+  page.layout.select(first.id);
+  await page.layout.layOnNormal(first.id, [1, 0, 0]);
+  await settleAll(page);
+  const after = placed(page);
+  after.forEach((now, n) => {
+    const was = before[n];
+    if (now.part !== spacer) { assert.deepEqual(now, was, 'an instance of another part is untouched'); return; }
+    assert.deepEqual(now.lay, layOnFace(was.lay, [1, 0, 0]), 'laid as a lay on that face lays the instance clicked');
+    assert.equal(now.angle, was.angle, 'its own turn about the vertical kept');
+    assert.deepEqual([now.x, now.y], [was.x, was.y], 'where it stood, about its own centre');
+  });
+  assert.equal(after.filter((i) => i.part === spacer && lies(i, [1, 0, 0])).length, 3);
+  assert.deepEqual(page.layout.model().problems, []);
+  assert.deepEqual(page.layout.model().notes, []);
+  assert.deepEqual(page.layout.model().selected, [first.id], 'the selection stays the instance clicked');
+});
+
+test('with Alt held, a click on a patch lays only the instance clicked', async () => {
+  const { page, spacer } = await spacersAndBracket();
+  const before = placed(page);
+  const [first] = ofPart(page, spacer);
+  await page.layout.layOnNormal(first.id, [1, 0, 0], { only: true });
+  await settleAll(page);
+  const after = placed(page);
+  assert.ok(lies(page.layout.model().instances[0], [1, 0, 0]));
+  assert.deepEqual(after.slice(1), before.slice(1), 'every other instance as it was');
+});
+
+test('a lay carried to every instance of a part is one change: stored in one write, and the plate opened again has the new lays', async () => {
+  const b = browser();
+  const { page, spacer } = await spacersAndBracket(b);
+  const writes = [];
+  const update = page.storage.update;
+  page.storage.update = (patch) => { if ('instances' in patch) writes.push(patch.instances); return update.call(page.storage, patch); };
+  await page.layout.layOnNormal(ofPart(page, spacer)[0].id, [0, 1, 0]);
+  await settleAll(page);
+  page.storage.update = update;
+  assert.equal(writes.length, 1, 'one write of the instances');
+  assert.deepEqual(writes[0], placed(page));
+  assert.deepEqual(page.storage.plate().instances, placed(page));
+  const again = await reopened(b, page);
+  assert.deepEqual(placed(again), placed(page));
+  assert.equal(ofPart(again, spacer).filter((i) => lies(i, [0, 1, 0])).length, 3);
+});
+
+test('a carried lay moves nothing: the check runs after it, and the instances then too close turn red with the usual message and Arrange', async () => {
+  const page = await openPage();
+  await addParts(page, [['Tile.stl', tilePart()]]);
+  page.parts.setQuantity(keyNamed(page, 'Tile'), 3);
+  await enterLayout(page);
+  const tile = await standingTiles(page);
+  const [a, b, c] = ofPart(page, tile);
+  await page.layout.layOnNormal(a.id, [0, 0, -1]);   // flat again, 60 by 60
+  await settleAll(page);
+  const m = page.layout.model();
+  const [, b2, c2] = ofPart(page, tile);
+  assert.ok(ofPart(page, tile).every((i) => lies(i, [0, 0, -1])), 'all three flat');
+  assert.deepEqual([b2.x, b2.y, c2.x, c2.y], [b.x, b.y, c.x, c.y], 'the other two stay where they stood');
+  // the instance clicked follows the rule of a lay-down: moved to the nearest free spot
+  assert.deepEqual(m.notes.map((n) => [n.kind, n.what]), [['ok', 'Tile #1 no longer fitted where it stood, so it was moved to the nearest free spot.']]);
+  assert.equal(m.problems.length, 1);
+  assert.match(m.problems[0].what, /^Tile #2 and Tile #3 are [\d.]+ mm apart; instances need 5 mm between them with supports off\.$/);
+  assert.equal(m.problems[0].action.label, 'Arrange');
+  assert.deepEqual([...m.marked].sort(), [b.id, c.id].sort());
+  assert.equal(m.status.ok, false);
+  assert.equal(page.store.get().layoutProblem, m.problems[0].what);
+  // its button arranges, as any too-close message's does
+  await m.problems[0].action.run();
+  await settleAll(page);
+  assert.deepEqual(page.layout.model().problems, []);
+  assert.ok(ofPart(page, tile).every((i) => lies(i, [0, 0, -1])));
+});
+
+test('instances of the part waiting beside the plate are laid the new way and wait there still, so that the next Arrange places them that way', async () => {
+  const page = await openPage();
+  await addParts(page, [['Slab.stl', boxPart('slab', [10, 250, 200])]]);
+  const slab = keyNamed(page, 'Slab');
+  page.parts.setQuantity(slab, 2);
+  await enterLayout(page);                     // flat, 200 by 250: one on the plate, one beside it
+  const [onPlate, waiting] = page.layout.model().instances;
+  assert.deepEqual([onPlate.beside, waiting.beside], [false, true]);
+  await page.layout.layOnNormal(onPlate.id, [0, 0, -1]);   // stood as modelled: 10 by 250
+  await settleAll(page);
+  const [, w] = page.layout.model().instances;
+  assert.ok(lies(w, [0, 0, -1]), 'the waiting instance is laid the new way');
+  assert.equal(w.beside, true, 'and still waits beside the plate: nothing is put on the plate by itself');
+  assert.ok(w.bounds[0] > page.layout.model().printer.max[0], 'wholly beside it');
+  assert.deepEqual(page.layout.model().problems, []);
+  await page.layout.arrange();
+  await settleAll(page);
+  const m = page.layout.model();
+  assert.ok(m.instances.every((i) => !i.beside && lies(i, [0, 0, -1])), 'Arrange places both, as modelled');
+  assert.deepEqual(m.problems, []);
+});
+
+test('an instance beside the plate that a carried lay makes wider stays wholly beside the plate, not across its edge', async () => {
+  const page = await openPage();
+  // a slab 10 by 250 by 300 mm, modelled standing on its 10 by 250 mm edge: 25 of them standing
+  // fill the plate's width, and three wait beside it
+  await addParts(page, [['Slab.stl', boxPart('slab', [10, 250, 300])]]);
+  const slab = keyNamed(page, 'Slab');
+  page.parts.setQuantity(slab, 25);
+  await enterLayout(page);                     // they arrive flat, 250 by 300: one fits
+  const flat = downOf(page.layout.model().instances[0].lay);
+  await page.layout.layOnNormal(page.layout.model().instances[0].id, [0, 0, -1]);   // all stood up
+  await settleAll(page);
+  await page.layout.arrange();
+  await settleAll(page);
+  const waiting = page.layout.model().instances.filter((i) => i.beside).map((i) => i.id);
+  assert.ok(waiting.length > 0 && waiting.length < 25, `${waiting.length} wait beside the plate`);
+  const onPlate = page.layout.model().instances.find((i) => !i.beside);
+  await page.layout.layOnNormal(onPlate.id, flat);       // every slab flat again, 250 or 300 wide
+  await settleAll(page);
+  const m = page.layout.model();
+  for (const i of m.instances.filter((x) => waiting.includes(x.id))) {
+    assert.ok(lies(i, flat));
+    assert.equal(i.beside, true, 'still waiting beside the plate');
+    assert.ok(i.bounds[0] > m.printer.max[0], `wholly to the right of the plate: ${i.bounds}`);
+  }
+  assert.deepEqual(m.problems.filter((p) => p.instances.some((id) => waiting.includes(id))).map((p) => p.what), [], 'none named by a problem');
+  // Arrange's message still counts them: they never left the side of the plate, even for a moment
+  const arranged = m.notes.find((n) => /^Arrange placed/.test(n.what));
+  assert.ok(arranged, JSON.stringify(m.notes.map((n) => n.what)));
+  assert.deepEqual(arranged.instances, waiting);
+});
+
+test('an instance beside the plate that a carried lay leaves too long for the plate as it is turned waits turned to fit, so that Arrange can place it', async () => {
+  const page = await openPage();
+  // a bar 336 mm long, 40 wide and 10 thick, modelled standing on its end: laid flat it is longer
+  // than the plate takes square (334 by 314 mm inside the margin) and fits only turned
+  await addParts(page, [['Bar.stl', boxPart('bar', [10, 40, 336])]]);
+  page.parts.setQuantity(keyNamed(page, 'Bar'), 3);
+  await enterLayout(page);
+  const clicked = page.layout.model().instances.find((i) => !i.beside);
+  const waiting = page.layout.model().instances.find((i) => i.beside);
+  assert.ok(clicked && waiting, 'one on the plate, one beside it');
+  const flat = downOf(clicked.lay);           // its best way
+  await page.layout.layOnNormal(clicked.id, [0, 0, -1]);   // every bar stood on its end
+  await settleAll(page);
+  // the waiting one squared in place with the rotation handle: it still waits beside the plate
+  const w = page.layout.model().instances.find((i) => i.id === waiting.id);
+  const square = w.angle - Math.round(page.layout.plateAngle(w.id));
+  page.layout.place([{ id: w.id, x: w.x, y: w.y, angle: ((square % 360) + 360) % 360 }]);
+  await page.layout.endDrag();
+  await settleAll(page);
+  assert.equal(Math.round(page.layout.plateAngle(w.id)) % 90, 0);
+  assert.equal(page.layout.model().instances.find((i) => i.id === w.id).beside, true);
+  await page.layout.layOnNormal(clicked.id, flat);         // every bar flat again
+  await settleAll(page);
+  const m = page.layout.model();
+  const now = m.instances.find((i) => i.id === w.id);
+  assert.ok(lies(now, flat), 'laid the new way');
+  assert.equal(now.beside, true, 'still waiting beside the plate');
+  assert.notEqual(Math.round(page.layout.plateAngle(w.id)) % 90, 0, 'turned off the square');
+  const [x0, y0, x1, y1] = now.bounds;
+  assert.ok(x1 - x0 <= 334 + 1e-6 && y1 - y0 <= 314 + 1e-6, `fits the plate as it is turned: ${now.bounds}`);
+  assert.ok(!m.problems.some((p) => p.instances.includes(w.id)), 'no message that it is too long');
+});
+
+test('Auto-orient of a selected instance lays every instance of its part its best way where each stands; with Alt only the selected one', async () => {
+  const page = await openPage();
+  await addParts(page, [['Tile.stl', tilePart()], ['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(keyNamed(page, 'Tile'), 3);
+  await enterLayout(page);
+  const tile = await standingTiles(page, [[60, 60], [170, 160], [280, 260]]);
+  const before = placed(page);
+  const [first] = ofPart(page, tile);
+  page.layout.select(first.id);
+  await page.layout.autoOrient(undefined, { only: true });
+  await settleAll(page);
+  assert.deepEqual(ofPart(page, tile).map((i) => lies(i, [0, 0, -1])), [true, false, false], 'with Alt, only the selected one');
+  page.layout.select(ofPart(page, tile)[1].id);
+  await page.layout.autoOrient();
+  await settleAll(page);
+  const after = placed(page);
+  assert.ok(ofPart(page, tile).every((i) => lies(i, [0, 0, -1])), 'every tile its best way, flat');
+  after.forEach((now, n) => {
+    if (now.part === tile) assert.deepEqual([now.x, now.y, now.angle], [before[n].x, before[n].y, before[n].angle], 'where it stood, its turn kept');
+    else assert.deepEqual(now, before[n], 'the spacer untouched');
+  });
+  assert.deepEqual(page.layout.model().notes, [], 'nothing arranged');
+});
+
+test('instances that arrive by a raised quantity lie on the face the part\'s instances all share (the orchestrator\'s ruling on item 30)', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  const spacer = keyNamed(page, 'Spacer');
+  page.parts.setQuantity(spacer, 2);
+  await enterLayout(page);
+  await page.layout.layOnNormal(ofPart(page, spacer)[0].id, [1, 0, 0]);   // both stood on a side
+  await settleAll(page);
+  page.parts.setQuantity(spacer, 4);
+  await settleAll(page);
+  assert.equal(ofPart(page, spacer).length, 4);
+  assert.ok(ofPart(page, spacer).every((i) => lies(i, [1, 0, 0])), 'the two new ones on the same face');
+  assert.deepEqual(page.layout.model().problems, []);
+});
+
+test('instances that arrive when the part\'s instances lie on different faces lie the part\'s best way', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  const spacer = keyNamed(page, 'Spacer');
+  page.parts.setQuantity(spacer, 2);
+  await enterLayout(page);
+  const best = downOf(ofPart(page, spacer)[0].lay);
+  await page.layout.layOnNormal(ofPart(page, spacer)[0].id, [1, 0, 0], { only: true });
+  await settleAll(page);
+  page.parts.setQuantity(spacer, 3);
+  await settleAll(page);
+  assert.ok(lies(ofPart(page, spacer)[2], best), 'the new one its best way');
+});
+
+test('Auto-orient with a selection and no Alt arranges nothing, even when only the selected instances change', async () => {
+  const page = await openPage();
+  await addParts(page, [['Tile.stl', tilePart()], ['Spacer.stl', contractPart('spacer.stl')]]);
+  const tile = keyNamed(page, 'Tile');
+  page.parts.setQuantity(tile, 2);
+  await enterLayout(page);
+  const [a, b] = ofPart(page, tile);
+  const spacer = ofPart(page, keyNamed(page, 'Spacer'))[0];
+  // the first stood on an edge alone, beside the spacer; the second stays flat, its best way
+  await page.layout.layOnNormal(a.id, [1, 0, 0], { only: true });
+  await settleAll(page);
+  page.layout.place([{ id: a.id, x: spacer.x + 24, y: spacer.y }]);
+  await page.layout.endDrag();
+  await settleAll(page);
+  const before = placed(page);
+  page.layout.select(a.id);
+  await page.layout.autoOrient();                // flat again: over the spacer
+  await settleAll(page);
+  assert.ok(lies(ofPart(page, tile)[0], [0, 0, -1]));
+  assert.deepEqual(placed(page).map(({ x, y }) => [x, y]), before.map(({ x, y }) => [x, y]), 'nothing arranged');
+  assert.deepEqual(page.layout.model().notes, []);
+  assert.ok(page.layout.model().problems.length > 0, 'the problem is shown with its button');
+  void b;
+});
+
+test('Auto-orient carried to other instances arranges nothing: those then too close are marked, with Arrange', async () => {
+  const page = await openPage();
+  await addParts(page, [['Tile.stl', tilePart()]]);
+  page.parts.setQuantity(keyNamed(page, 'Tile'), 3);
+  await enterLayout(page);
+  const tile = await standingTiles(page);       // on a diagonal: overlapping once flat
+  const before = placed(page);
+  page.layout.select(ofPart(page, tile)[0].id);
+  await page.layout.autoOrient();
+  await settleAll(page);
+  const m = page.layout.model();
+  assert.ok(ofPart(page, tile).every((i) => lies(i, [0, 0, -1])));
+  placed(page).forEach((now, n) => assert.deepEqual([now.x, now.y], [before[n].x, before[n].y], 'nothing moved'));
+  assert.deepEqual(m.notes, [], 'nothing arranged');
+  assert.equal(m.problems.length, 1);
+  assert.match(m.problems[0].what, /^3 instances are closer than 5 mm with supports off\.$/);
+  assert.equal(m.problems[0].action.label, 'Arrange');
+  assert.equal(m.marked.size, 3);
+});
+
+test('Auto-orient with Alt of the selected instances only arranges again when it must, as before', async () => {
+  const page = await openPage();
+  await addParts(page, [['Tile.stl', tilePart()]]);
+  page.parts.setQuantity(keyNamed(page, 'Tile'), 3);
+  await enterLayout(page);
+  const tile = await standingTiles(page, [[100, 100], [130, 130], [250, 250]]);
+  page.layout.select(ofPart(page, tile)[0].id);
+  await page.layout.autoOrient(undefined, { only: true });   // the first flat, over the second
+  await settleAll(page);
+  assert.deepEqual(page.layout.model().notes.map((n) => n.what), ['Arranged the plate again to make room.']);
+  assert.deepEqual(page.layout.model().problems, []);
+});
+
+test('Auto-orient of instances of two parts selected: each part\'s instances lie their own part\'s best way, and nothing moves', async () => {
+  const page = await openPage();
+  await addParts(page, [['Tile.stl', tilePart()], ['Rod.stl', lyingRod()]]);
+  page.parts.setQuantity(keyNamed(page, 'Tile'), 3);
+  const rod = keyNamed(page, 'Rod');
+  page.parts.setQuantity(rod, 2);
+  await enterLayout(page);                     // the rods arrive standing on an end, their best way
+  const tile = await standingTiles(page, [[60, 60], [170, 160], [280, 260]]);
+  const rods = ofPart(page, rod);
+  page.layout.place([{ id: rods[0].id, x: 60, y: 200 }, { id: rods[1].id, x: 280, y: 100 }]);
+  await page.layout.endDrag();
+  await settleAll(page);
+  page.layout.select(rods[0].id);
+  await page.layout.model().link.run();        // Put back as modelled, carried to both rods: on their sides
+  await settleAll(page);
+  assert.ok(ofPart(page, rod).every((i) => lies(i, [0, 0, -1])), 'both rods on their sides');
+  const before = placed(page);
+  page.layout.select([ofPart(page, tile)[0].id, ofPart(page, rod)[1].id], 'set');
+  await page.layout.autoOrient();
+  await settleAll(page);
+  assert.ok(ofPart(page, tile).every((i) => lies(i, [0, 0, -1])), 'every tile flat');
+  assert.ok(ofPart(page, rod).every((i) => !lies(i, [0, 0, -1]) && Math.abs(downOf(i.lay)[1]) > 0.999), 'every rod standing on an end');
+  placed(page).forEach((now, n) => assert.deepEqual([now.x, now.y, now.angle], [before[n].x, before[n].y, before[n].angle]));
+});
+
+test('the link "Put back as modelled" carries to every instance of the part; with Alt only to the selected', async () => {
+  const page = await openPage();
+  await addParts(page, [['Rod.stl', lyingRod()]]);
+  const rod = keyNamed(page, 'Rod');
+  page.parts.setQuantity(rod, 3);
+  await enterLayout(page);
+  const [a] = ofPart(page, rod);
+  page.layout.select(a.id);
+  await page.layout.model().link.run({ only: true });
+  await settleAll(page);
+  assert.deepEqual(ofPart(page, rod).map((i) => lies(i, [0, 0, -1])), [true, false, false]);
+  page.layout.select(ofPart(page, rod)[1].id);
+  await page.layout.model().link.run();
+  await settleAll(page);
+  assert.deepEqual(ofPart(page, rod).map((i) => lies(i, [0, 0, -1])), [true, true, true]);
+});
+
+test('the too-tall message\'s Auto-orient carries to every instance of the part', async () => {
+  const page = await openPage();
+  await addParts(page, [['Rib.stl', boxPart('rib', [10, 10, 353])]]);   // modelled standing 353 mm tall
+  page.parts.setQuantity(keyNamed(page, 'Rib'), 2);
+  await enterLayout(page);                     // they arrive lying their best way, flat
+  const [a] = page.layout.model().instances;
+  await page.layout.layOnNormal(a.id, [0, 0, -1]);   // both stood up as modelled: too tall
+  await settleAll(page);
+  const tall = page.layout.model().problems.filter((p) => p.action?.label === 'Auto-orient');
+  assert.equal(tall.length, 2);
+  await tall[0].action.run();
+  await settleAll(page);
+  assert.deepEqual(page.layout.model().problems.filter((p) => /tall/.test(p.what)), []);
+  assert.ok(page.layout.model().instances.every((i) => !lies(i, [0, 0, -1])));
+});
+
+test('the pointer line of a patch and the Auto-orient tooltip say that a lay changes every instance and that Alt changes one', () => {
+  assert.equal(W.POINTER_PATCH('hull', 6.35, 'in', 1), 'Lay it on this face: 0.250 in tall');
+  assert.equal(W.POINTER_PATCH('hull', 6.35, 'in', 4), 'Lay all 4 on this face: 0.250 in tall · Alt-click: only this one');
+  assert.equal(W.POINTER_PATCH('box', 10, 'mm', 2), 'Lay both on this side: 10 mm tall · Alt-click: only this one');
+  assert.match(W.AUTO_ORIENT_TIP, /Alt-click: only the selected ones\.$/);
+  assert.ok(W.MORE_GESTURES.some((t) => /every instance of the part/.test(t) && /Alt/.test(t)));
+  for (const text of [W.AUTO_ORIENT_TIP, W.LINK_TIP, ...W.MORE_GESTURES]) assert.doesNotMatch(text, /student|mentor|team/i);
 });
 
 test('the Preview step\'s line that the plate was not sliced shows above the usual messages, grey, until the user leaves the step', async () => {
