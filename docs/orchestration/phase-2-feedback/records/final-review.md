@@ -401,3 +401,74 @@ Thu 12-03 00:35 PT.
 Suites run after the fix, Thu 12-03 00:35 PT: the slice service's fast suite (2,098 passed)
 and the user-words script ("ok"). No component talks differently, so the joined suite was not
 run.
+
+## Round 2, wizard
+
+Thu 12-03 00:20 to 01:10 PT. The decisions are numbered in
+[the round's record](wizard-r2.md#decisions-made); the pictures are in
+[look/wizard-r2](../look/wizard-r2/README.md).
+
+1. **The 3D view moves 8 px under a held drag at 680 px, panel scrolled to its end (blocking,
+   items 11 and 13).** Not reproduced as reported: with four spacers, and with four real parts
+   and a real mouse, at 680 px in a 900 px panel, the panel's height and the view stayed put.
+   The cause the finding names was confirmed, though: at the step's tallest, the figures
+   line's 8 px bottom margin lay outside the step (0.4 px between the step's bottom and the
+   line's, measured), so the kept height left it out. Done (`83a6a10`): the Layout step is
+   `display: flow-root`, which keeps that margin inside the step at every height, so the kept
+   height counts it whatever the step's last line. New browser test
+   `test_the_view_does_not_move_under_a_held_drag_when_a_message_goes_in_a_tall_panel_scrolled_to_its_end`
+   (320 and 680 px). It checks that the margin is inside the step at its tallest, which failed
+   before the change (0.44 and 0.39 px against 8), and that the panel's height and the view
+   stay put under a held drag as a message goes, at the release and after Arrange.
+2. **At 320 px the status line is cut short (minor, item 2).** True. Ruled to state it rather
+   than shorten the words (decision 3): the line is one line so that the view never moves, the
+   whole sentence is its tooltip and the red message under it, and new short sentences for
+   every problem would be a second set of words for one thing. Done (`26031c3`): the wizard's
+   guide, its details and decision 3 of
+   [the feedback review guide](../../../phase-2-feedback-review-guide.md) say the line is cut
+   with "…" at 320 px for most problems.
+3. **"This slice began again from the start." on a plate that was still waiting (minor,
+   item 21).** True. Done (`d1f2817`): the card says it only for a slice that had begun, that
+   is, a running report came for it, or its card already said so. A page that came back says
+   it when the cancelled report's time run is above 0. When the front server no longer knows
+   the slice, it cannot tell, so it does not say it (decision 4). Node tests seen failing
+   first: a waiting slice ended by a stop and one the front server no longer knows, both
+   without the line; a slice that had begun keeps it across a second stop; and a page that
+   came back to a waiting slice ended by a stop. The joined test of a stop during a waiting
+   slice now checks the card has no such line. The guide and the details say so.
+4. **Comments and a test name still say "New plate" (minor, item 1)**, with the finding
+   **"New plate" in comments, a method and test names (minor, item 1)**: the same finding
+   twice. True. Done (`79d156c`): the two comments, every test name and test comment
+   and two sentences of the details file say Remove all parts. The method `newPlate` keeps its
+   name, and its comment now says once that it is Remove all parts and begins the plate again
+   with a new plate_id (decision 5). "A new plate" in lowercase, a fresh plate, stays.
+5. **Removing one of two too-close parts leaves the Layout step broken (blocking, item 12).**
+   Reproduced in Node: the model threw `TypeError: Cannot read properties of undefined
+   (reading 'id')` at once. Done (`4a671d2`): every removal of instances (a part removed, a
+   quantity lowered) goes through one function that keeps the last check's answer for the
+   instances left, moves its indices to theirs and drops every problem naming a removed
+   instance (decision 1). The model is never worked out from a check older than the instance
+   list. A too-close problem whose instance is gone is also passed over as an off-plate one
+   already was. A listener that throws no longer stops the others or the change that told
+   them, so storing and the new check always run; its fault goes to the page's error event
+   through `reportError`, which the page's reports about itself hear (decision 2). Node tests
+   seen failing first: removing either of the two parts, with a listener reading the model at
+   every telling, leaves the model, the stored instances and `layoutProblem` those of the one
+   part left; a listener that throws stops nothing and its fault is raised. A browser test of
+   the same walk saw `layoutProblem` still naming the removed bracket before the fix:
+   `test_removing_one_of_two_too_close_parts_on_the_parts_step_frees_next_and_the_layout_step`.
+6. **The first spacing check of a part at the triangle limit takes 1.5 to 4 s (minor,
+   item 14).** True. Done (`f2caed9`): whether a side of an edge is covered is now asked once
+   for all the edges one above another that look the same from above. On the finding's comb
+   of 13,000 teeth the first check went from 3.5 to 3.8 s down to 1.0 to 1.9 s, measured with
+   its script on Node, the same answers. The column with uneven walls gains nothing, since its
+   edges all differ. The details and the guide now state this first-check cost beside the
+   check's times. Changing which side is asked made a shadow test fail, so the test suite
+   catches it.
+7. **The guide gives the estimate's error as "two to five times" (minor, item 15).** True.
+   Done (`f8f8976`): the sentence now says right only to within about a factor of two on the
+   plates it was fitted to, and five times over on a plate of 100 spacers.
+
+Suites run after the fixes, Thu 12-03 00:40 to 01:00 PT: the wizard's fast suite (1,388 page
+tests and 320 tool tests passed, at most 2 workers), its browser suite (347 passed) and the
+joined suite (92 passed in 18 min). The joined suite ran because one of its tests changed.

@@ -1,5 +1,5 @@
 .PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step \
-	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes look-panel-feedback look-panel-2 look-invalidation look-final-slice look-wizard-r1 measure-preview \
+	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes look-panel-feedback look-panel-2 look-invalidation look-final-slice look-wizard-r1 look-wizard-r2 measure-preview \
 	offered-faces trials trials-preview trials-geometry trials-parts trials-serve
 
 UV ?= uv
@@ -155,6 +155,13 @@ look-final-slice: build
 # sight), at 320 and 680 px, into docs/orchestration/phase-2-feedback/look/wizard-r1/.
 look-wizard-r1: build
 	$(PY) $(CURDIR)/tests_browser/look_wizard_r1.py
+
+# Pictures of the screens the final review's round 2 changed, at 320 and 680 px: a plate still
+# waiting when the slice service stops, without the line that the slice began again; a slice that
+# had begun, with it; the Layout step after one of two too-close parts was removed. Into
+# docs/orchestration/phase-2-feedback/look/wizard-r2/.
+look-wizard-r2: build
+	$(PY) $(CURDIR)/tests_browser/look_wizard_r2.py
 
 # Pictures of the screens the review of item 22 of the owner's phase 2 review changed (a part waited
 # for on the Preview step, the Send tab held after a slice that ended out of date, the configuration
