@@ -25,6 +25,8 @@ at, and the suites run.
 | [join](records/join.md) | all | The four lanes joined through pull requests #82 to #85, what joining found, the joined suite |
 | [invalidation-review](records/invalidation-review.md) | 22 | The review of every way a sliced file could be offered beside a plate it was not made of |
 | [rename-and-documents](records/rename-and-documents.md) | 9, 10, 25, 26, and the documents | The term "advanced settings" everywhere, the documents checked as a set, and the guide to the build |
+| [final-review](records/final-review.md) | the final review's findings | Each finding of the final review, round by round and area by area, and what was done |
+| [wizard-r1](records/wizard-r1.md) | 2, 11, 12, 13, 14, 20, 21, 22 | The final review's round 1 for the wizard: the Layout step's view that never moves, the Parts step's messages in sight, the Preview step's wait for the check |
 
 ## The pictures
 
@@ -32,5 +34,6 @@ Under [look/](look/), one folder for each batch that changed a screen, each with
 says what every picture shows, at panel widths of 320 px and 680 px:
 [front-1](look/front-1/README.md), [panel-1](look/panel-1/README.md),
 [panel-2](look/panel-2/README.md), [layout-1](look/layout-1/README.md),
-[layout-2](look/layout-2/README.md), [join](look/join/README.md) and
-[invalidation-review](look/invalidation-review/README.md).
+[layout-2](look/layout-2/README.md), [join](look/join/README.md),
+[invalidation-review](look/invalidation-review/README.md) and
+[wizard-r1](look/wizard-r1/README.md).

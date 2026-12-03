@@ -459,7 +459,8 @@ one long word wraps inside the box. `.step-holds` is a polite live region, so `d
 each message by what it says (`data-hold`) and leaves one already shown in its element and
 its place while others come or go: a message taken out and put back would be read out again.
 The Parts step's `.step-holds` is pinned at the top of `#wiz-body` while the list scrolls
-(`position: sticky`, at most 200 px tall, scrolling inside itself past that), so a quantity
+(`position: sticky`, covering the body's top padding, at most 200 px of messages tall,
+scrolling inside itself past that), so a quantity
 raised low in a long list that passes 150 instances shows its reason where the user is (test:
 `test_the_red_message_that_holds_next_comes_into_sight_when_a_quantity_low_in_the_list_makes_it`).
 On the Layout step, what holds Next is said at the top of the step by the one-line status

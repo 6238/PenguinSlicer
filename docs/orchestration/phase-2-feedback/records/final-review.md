@@ -153,3 +153,78 @@ can see, so no pictures.
 Suites run after the fixes: the front server's fast suite, 2,040 passed, twice on one
 worker and twice on two. The joined suite was not run: nothing in how the components talk
 changed.
+
+## Round 1, wizard
+
+Written Wed 12-02 23:18 PT. Each finding was checked against the code first; each real fault
+got a test seen failing for the right reason before the fix. Decisions and the suites are in
+[the batch's record](wizard-r1.md); pictures of the changed screens at 320 and 680 px are in
+[look/wizard-r1/](../look/wizard-r1/README.md).
+
+1. **The 3D view jumps by 87 to 105 px at the release of a turn or drag (blocking, item 11).**
+   Found true by reading: the messages above the view were held during a drag and drawn at
+   the release. Done: the status line above the view, one line whose height never changes,
+   now says what holds Next at the top in the red message's style; the red messages sit under
+   the view, where the mockup has them; everything is drawn at every movement; and the step
+   never grows shorter while the user is on it, so messages that go never pull a scrolled
+   panel down. Browser tests at 320 and 680 px hold the view's place on the screen through
+   several drags in a row (making, changing and ending a problem) and with the panel scrolled
+   to its end; the second was seen failing with the step's height not kept.
+2. **The Parts step's message out of sight (minor, item 2).** Found true (test failing at
+   y = -157 and -175 px). Done: the step's red messages are pinned at the top of the panel's
+   body while the list scrolls. Bringing the message into view by scrolling was tried first
+   and lost to the browser scrolling the focused field back into view after Tab.
+3. **The Preview tab after turning Supports on submits a plate the service refuses (minor,
+   item 14).** Found true: the tab is held by the check's last answer, and the check of the
+   wider spacing answers a moment after the change. Done: entering the Preview step, which
+   already waits for the check, submits nothing when the check holds the plate and goes to
+   the Layout step with "Not sliced: the layout needs a change first.". Node test seen failing
+   first (one submission).
+4. **The stale "Arranged 4 instances." beside a collision (minor, item 13).** Found true.
+   Done: a green note of what the wizard did goes at the user's first move or turn. Node tests
+   for a move and a turn, seen failing first.
+5. **"7.6 MB" for 7.5002 MB (minor, item 20).** Found as described, and not built: rounding up
+   is the contract's rule for every size a user reads, chosen so a file over a limit never
+   reads as the limit ("is 7.5 MB … takes parts up to 7.5 MB, so it was not added" would
+   contradict itself), and it is already decision 14 of
+   [the review guide](../../../phase-2-feedback-review-guide.md) for the owner to overrule.
+6. **"a new plate" in three Layout step sentences (minor, items 1 and 2)** and 11. **the same
+   in the slice service's remedies.** Already fixed by the slice round above ("print the rest
+   later"). The rest of 11, **"The slicer is restarting"**: not built. It is the one exception
+   the error report's contract allows, where the user waits during a deploy; it says why the
+   slice waits and names no part of the service. Added to the review guide's decisions to
+   overrule (decision 20).
+7. **Words lag the colour when red messages show at the press (minor, item 13).** Fixed by
+   finding 1: the status line and the messages are drawn at every movement whatever showed at
+   the press; a browser test drags a third instance onto a problem already shown and reads
+   the new words while held. The review guide's shortfall and decision 3 are rewritten.
+8. **Item 22's cases lack Brim (minor).** Done: the row "Settings: a quick change (Brim)"; it
+   passed at once, as the finding expected (the rule holds by construction).
+9. **A part removed while the join places new instances (minor, item 12).** Found true and
+   worse than read: a Node test removing either part while a join waits for a new instance's
+   place showed a layout failure to the user in both cases. Done: the removal runs in turn,
+   after the change running; a change that would next ask the worker about the removed part
+   (which the worker forgets at once) stops quietly before asking, or on a failed answer
+   while a part on the plate is no longer listed; the removal then tidies and checks the
+   plate, and the next join places what the quantities still want.
+10. **Whether the sliced plate stands, worked out at every reading (minor, item 22).** Done:
+    the answer is kept until the stored plate (a revision the storage module now gives), the
+    configuration or the slice followed changes. Node test seen failing first (seven readings
+    of the stored plate for six readings of the model); a change of the plate or of the
+    configuration is seen at the next reading.
+12. **The guide says the message appears at the moment the instances turn red (blocking,
+    item 13).** True of the old build. Now the build does what the sentence says; the
+    sentence names the status line at the top and the message under the view.
+13. **Guides say sentences never send the user to a person, and printer delivery uses old
+    words (blocking, item 21).** Found true. Done: the wizard's guide and details and the
+    slice service's guide state the two kinds of failure and the service's two sentences
+    naming the PenguinSlicer team; the wizard guide's row of work needed from printer delivery
+    is dropped.
+14. **150,000 triangles (blocking, item 20).** Done: 157,284.
+15. **"plate" not used for the user's work (minor).** Done: the guide says the panel does not
+    use "plate" broadly, and names the count line and "This plate is too large to slice." as
+    sentences that still say it.
+
+Suites run after the fixes: the wizard's fast suite (1,380 page tests and 320 tool tests
+passed), its browser suite (344 passed), both contract scripts ("ok"), and the joined suite
+(see [the batch's record](wizard-r1.md) for its count).
