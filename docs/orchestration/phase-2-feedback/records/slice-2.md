@@ -132,3 +132,129 @@ Every change is in `slice/`, but this record.
   shared plates did).
 - A part tucked wholly under another's overhang is refused: their shadows overlap, though
   nothing of them is near at any one height.
+
+## Review round 1
+
+Started Wed 12-02 by 18:14 PT, finished Wed 12-02 18:58 PT, on `feedback/slice`. Every
+finding was checked by hand before it was changed; each fault has a test that failed
+before its fix (by the mutant the reviewer named where the fault was a missing test).
+
+### Blocking findings
+
+1. **The sure-answer test does not test** (`plate._cells`). True: the property test drew
+   ends that were within 5 mm anyway. Added
+   `TestShortcuts.test_two_ends_more_than_the_spacing_apart_never_share_a_square`, 300 pairs
+   of ends more than 5 mm and up to 12 mm apart, anywhere within 300 mm of the origin, at any
+   angle: never in one square. The reviewer's mutant (side `limit * 1.3`) fails it at once;
+   the real code passes. Commit `1500173`.
+2. **The depth of the one-inside-the-other filter is untested.** True. Added
+   `TestTheRule.test_a_part_just_over_the_spacing_inside_anothers_overhang_is_too_close`:
+   a 4 mm box 10.5 mm from the ledge's block and 5.5 mm from its shelf's end, its every
+   corner only 5.5 mm inside the ledge's footprint, refused from either side. The box is
+   drawn at (60, 40) in its own file, far from its origin, so the anchors' place matters:
+   the depth mutant (`limit + 1.0`) and the reviewer's anchor shift (anchors moved by a
+   tenth of the footprint's centre) each fail both cases. Commit `1500173`.
+3. **A hostile plate makes the check take minutes.** True, and wider than the finding: a
+   second hostile plate (long thin triangles laid over a ring, 0.3 mm into its hole) made
+   the outlines' distance, not the containment, take 47 seconds for one pair even after the
+   containment was fixed, and GEOS's own prepared `dwithin` did not finish it in five
+   minutes. Fixed in three parts (commit `bc72769`):
+   - the containment asks one anchor for each square of side half the spacing of the other
+     footprint (`plate._contained`; exact, see decision R1), and only those deep inside the
+     footprint, now a look-up in the footprint moved in rather than a sum over every side
+     (a ring's hull of 2,000 sides against 39,321 anchors took 50 s in that sum alone);
+   - a point is asked of the triangles whose box holds it (`shadow.Triangles`, every box for
+     up to 8 points, an STR tree of the boxes for more), and the outlines' pairs come from
+     an STR tree of boxes and are measured together in numpy (`plate._paired_distances`);
+   - every check measures at most `plate.WORK_PAIRS`, 10,000,000 pairs (decision R2).
+   Tests: `TestTheContainmentWork` (four), `TestTheWorkBound` (six), and
+   `TestTriangles` in batches. Measured (Wed 12-02 18:39 to 18:42 PT, three runs, the
+   plates added to `slice/trials/nesting/measure_placement_check.py`): one ring and its dust
+   0.58 to 0.61 s (23.1 s and 1,957 MB before), 13 rings 3.44 to 3.64 s accepted (114 s
+   before), 72 rings 3.92 to 4.26 s refused once the bound runs out, one fan ring 2.31 to
+   2.56 s refused, 72 fan rings 2.84 to 3.17 s refused. The reviewer's own probe
+   (`probe_dust.py 36 39321 1` and `... 4`): 0.38 s and 0.48 s, accepted (13.4 s and
+   36.5 s before). The guide and the details file state the bound and these figures.
+
+### Minor findings
+
+4. Item 14 otherwise as the contract defines: no change.
+5. The 150-rotation plate: now 6.16 to 6.46 s (it was 6.28 to 6.87 s), still over the
+   guide's 5.8 s; the guide says so with the figure.
+6. The equivalent mutants: `uses >= 2` left (still correct, as the reviewer says). The
+   clockwise branch of the point-in-triangle test now has a test
+   (`TestTriangles.test_a_triangle_seen_from_below_holds_its_points_too`, an open surface
+   of one clockwise triangle, by both ways of finding boxes); the mutant fails it.
+7. One name for each thing: in the guide the footprint is "the shape of the turned part
+   seen from above with its hollows filled in", the shadow "the shape the whole part would
+   cast", and **outline** is named once, the kept edges, as in the details file; "a face of
+   its outline" (a turn's face) is now "a face of its convex hull", and the details file's
+   two "outline" of a first layer are now its "first-layer edge".
+8. Decision 7's "at most" against the contract's "less than": the contract is not this
+   lane's; under "Needed from another lane".
+9. `service._min_width` (pre-existing): fixed, since the fix is small. The width and the
+   diameter now come from rotating calipers, in time and memory that grow with the hull's
+   corners: a hull of 19,660 corners takes 0.04 s, and a cylinder of 19,660 sides uploads in
+   0.16 s under a 4 GB address-space limit. Tests: 40 random hulls either way round against
+   every pair measured, and a 3,000-corner hull under 5 MB of Python allocations (216 MB
+   before, which failed it). Commit `2b638a4`.
+10. No pictures: still nothing a user sees in `slice/`.
+
+### Decisions made in this round
+
+- R1. **Anchors closer than the spacing share their answer**, so one per square of side
+  `limit / 2` stands for them all. An anchor of j in i's shadow lies more than the limit from
+  i's outline (the two outlines are apart), so more than the limit inside the shadow; one not
+  in it lies more than the limit from the shadow. Two anchors closer than the limit cannot
+  differ. The square's diagonal is 0.71 times the limit, leaving 1.46 mm of the 5 mm for the
+  single-precision outline and the footprint's rounding, which are thousandths. This holds
+  across all of i's partners at once.
+- R2. **Past the work bound, a pair not yet found apart is too close.** Exactness on every
+  plate cannot be bounded in time: two outlines with many segments within a few millimetres
+  of each other cost their product, whatever the index. The bound is a count of pairs, not
+  a clock, so a plate gets the same answer on any machine and the tests are exact. The
+  answer past it is the footprints' (every pair measured has footprints within the spacing),
+  which never lets a pair closer than the spacing through, and names the pair with the usual
+  report. 10,000,000 is about two seconds of measuring, 34 times the heaviest made-up plate
+  (297,648) and 800 times the heaviest real one (12,236). No new error code: the refusal is
+  `slice.placement_too_close`.
+- R3. **The numpy distances replace GEOS's `dwithin` on the index path**, since GEOS's
+  answer cannot be counted before it is spent; their error is far inside the contract's
+  0.005 mm (the property test against GEOS still passes).
+- R4. **`_deep_inside` is the footprint moved in with mitred corners**, exactly the points
+  that far from every side of a convex polygon, and returns which points, not whether any.
+
+### Suites run in this round
+
+- Fast suite on 2 workers: seeds 5150 and 271828, 2,041 passed each (Wed 12-02 18:46 PT);
+  after the last fixes, 2,084 passed under coverage, 100 % of lines and branches (Wed 12-02
+  18:50 PT).
+- By hand: the reviewer's three mutants each fail the new tests; the squares' side made
+  `limit * 1.2` fails `test_anchors_more_than_the_spacing_apart_are_asked_apart`; the
+  out-of-work fallback removed fails three tests; the passed pairs not kept fails one; the
+  clockwise branch removed fails two.
+- Real Orca, under the lock, the whole of `tests_orca/`: 128 passed in 242 s (Wed 12-02
+  18:46 to 18:50 PT, at commit `8a540bd`); again at `2b638a4`, 128 passed in 235 s (Wed
+  12-02 18:51 to 18:55 PT).
+
+### Targets missed in this round
+
+- The 150-rotation plate stays over the guide's 5.8 s (6.16 to 6.46 s).
+- A hostile plate within the bound that also has the 150-rotation plate's fixed cost would
+  take their sum, about 8 seconds; not measured.
+
+### Needed from another lane
+
+- **The contracts** (integrator): [The spacing rule: shadows](../../../../contracts/plate-configuration.md#the-spacing-rule-shadows)
+  says a pair is too close when the computed distance is "less than the figure, with a
+  tolerance of 1e-6 mm"; the slice service decides "at most the figure less 1e-6 mm". The
+  two differ only at exactly that distance; the sentence could say so. And the contract
+  could say that past a bound on its work a check may decide a pair by its footprints
+  (decision R2), which the wizard's check need not do.
+
+### For the owner to look at
+
+- A plate made to defeat the check (tens of thousands of separate specks in a ring's hole,
+  more than a dozen times over) is now refused as too close after about four seconds,
+  though its shadows keep the spacing. No real part comes within a factor of 800 of the
+  bound.
