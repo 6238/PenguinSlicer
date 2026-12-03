@@ -1,0 +1,195 @@
+// Every sentence the wizard itself writes, held to the error report's rule "What a user never
+// reads" (contracts/error-report.md; phase 2 review, item 21): nothing of how the service works
+// inside, no role words, and every one of the wizard's own failures of the service in exactly the
+// service's words. The test walks every export of every sentence file: a string as it is, an
+// object or list through its values, a function called with sample arguments (and, for a file's
+// error reports, with each of its codes), so a sentence added to any of these files is walked
+// without a change here. The slice service's, the front server's and printer delivery's sentences
+// are theirs, shown unchanged, and tested in their own suites.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import * as geometryErrors from '../src/geometry/errors.js';
+import * as layoutSentences from '../src/layout-sentences.js';
+import * as previewErrors from '../src/preview/preview-errors.js';
+import * as printerSentences from '../src/printer-sentences.js';
+import * as resultSentences from '../src/result-sentences.js';
+import * as sentences from '../src/sentences.js';
+import * as serviceWords from '../src/service-words.js';
+import * as slicingSentences from '../src/slicing-sentences.js';
+
+export const SENTENCE_FILES = {
+  'sentences.js': sentences,
+  'slicing-sentences.js': slicingSentences,
+  'result-sentences.js': resultSentences,
+  'printer-sentences.js': printerSentences,
+  'layout-sentences.js': layoutSentences,
+  'service-words.js': serviceWords,
+  'geometry/errors.js': geometryErrors,
+  'preview/preview-errors.js': previewErrors,
+};
+
+// What a user never reads, as words: the contract's list (contracts/scripts/check_user_words.py
+// holds its unambiguous words, all of them here) and the rest of its items put as words.
+export const NEVER_READ = [
+  // the contract check's own words
+  /\brequests?\b/i, /\bdisk\b/i, /\bmemory\b/i, /\bcrash(?:ed|es)?\b/i, /\bfolders?\b/i, /\bworking files?\b/i,
+  /\bscratch\b/i, /\bbucket\b/i, /\bHTTP\b/i, /\bheaders?\b/i, /\bContent-Length\b/i, /\bneeds fixing\b/i,
+  /\bnot offered\b/i, /\bkilled\b/i, /\bexit (?:code|status)\b/i, /\bsignal\b/i, /\bserver started\b/i,
+  /\bprofiles? (?:could not|cannot) be read\b/i,
+  // the service needing anything, or something of it stopping or starting (but "The slicer is
+  // restarting." of the slice service stopping, the contract's one exception)
+  /\b(?:server|service|slicer)\s+needs\b/i,
+  /\b(?:server|service|slicer|process|program)\s+(?:crashed|restarted|stopped|started|failed|was killed)\b/i,
+  /\bthe (?:server|service) (?:is|was) restarting\b/i,
+  // the names of components, routes, codes, the wire's words
+  /\bslice service\b/i, /\bfront server\b/i, /\brelay\b/i, /\bdaemon\b/i, /\bworker\b/i, /\bAPI\b/, /\/api\//,
+  /\bJSON\b/, /\bstatus \d{3}\b/i, /\b(?:slice|front|delivery|wizard)\.[a-z_]+\b/,
+  /\bstore\b/i, /\bcache\b/i, /\bstack\b/i, /\bexception\b/i,
+  // role words (the one exception is "the PenguinSlicer team" of the service's words)
+  /\bstudents?\b/i, /\bmentors?\b/i, /\badministrators?\b/i, /\bteams?\b/i,
+];
+const TEAM = 'the PenguinSlicer team';
+const CODE = /^wizard\.[a-z_]+$/;
+
+// The words of `text` that a user must never read.
+export function forbidden(text) {
+  const plain = text.replaceAll(TEAM, '');
+  return NEVER_READ.filter((pattern) => pattern.test(plain)).map((pattern) => plain.match(pattern)[0]);
+}
+
+const SAMPLES = [['Bracket'], [2], [1], [true], [false], [0.5]];
+
+// Every string a value yields for a user to read, with where it came from; an error report's code
+// and detail are not for a user and are left out, its message and remedy walked.
+function walk(value, where, out, codes, seen = new Set()) {
+  if (typeof value === 'string') { out.push([where, value]); return; }
+  if (value === null || value === undefined || typeof value === 'number' || typeof value === 'boolean') return;
+  if (typeof value === 'function') {
+    const tries = [...SAMPLES.map(([sample]) => Array.from({ length: Math.max(1, value.length) }, () => sample))];
+    for (const code of codes) tries.push([code, 'a detail never shown']);
+    for (const args of tries) {
+      let result;
+      try { result = value(...args); } catch { continue; }
+      walk(result, `${where}(${args.map((a) => JSON.stringify(a)).join(', ')})`, out, codes, seen);
+    }
+    return;
+  }
+  if (typeof value === 'object') {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const [key, inner] of Object.entries(value)) {
+      if (key === 'detail' || key === 'code') continue;
+      walk(inner, `${where}.${key}`, out, codes, seen);
+    }
+  }
+}
+
+// Every error report the sentence files make, keyed by code.
+function reportsOf(value, out, codes, seen = new Set()) {
+  if (value === null || typeof value !== 'object' && typeof value !== 'function') return;
+  if (typeof value === 'function') {
+    const tries = [...SAMPLES.map(([sample]) => Array.from({ length: Math.max(1, value.length) }, () => sample))];
+    for (const code of codes) tries.push([code, 'a detail never shown']);
+    for (const args of tries) {
+      try { reportsOf(value(...args), out, codes, seen); } catch { /* a sample the function does not take */ }
+    }
+    return;
+  }
+  if (seen.has(value)) return;
+  seen.add(value);
+  if (typeof value.code === 'string' && CODE.test(value.code) && typeof value.message === 'string') out.push(value);
+  for (const inner of Object.values(value)) reportsOf(inner, out, codes, seen);
+}
+
+const codesOf = (module) => Object.values(module).filter((v) => typeof v === 'string' && CODE.test(v));
+
+function allSentences() {
+  const out = [];
+  for (const [file, module] of Object.entries(SENTENCE_FILES)) {
+    for (const [name, value] of Object.entries(module)) {
+      if (typeof value === 'string' && CODE.test(value)) continue;      // a code's name, not a sentence
+      walk(value, `${file} ${name}`, out, codesOf(module));
+    }
+  }
+  return out;
+}
+
+function allReports() {
+  const out = [];
+  for (const module of Object.values(SENTENCE_FILES)) for (const value of Object.values(module)) reportsOf(value, out, codesOf(module));
+  return out;
+}
+
+// The kind of each of the wizard's own codes, from the contract's table "The wizard's own".
+function wizardKinds() {
+  const contract = readFileSync(new URL('../../contracts/error-report.md', import.meta.url), 'utf8');
+  const table = contract.slice(contract.indexOf('### The wizard\'s own'), contract.indexOf('## Actions'));
+  const kinds = new Map();
+  for (const row of table.split('\n')) {
+    const cells = row.split('|').map((c) => c.trim());
+    if (cells.length < 3) continue;
+    const kind = cells[2].startsWith('The service\'s') ? 'service' : cells[2].startsWith('Can act on') ? 'user' : null;
+    if (kind) for (const [, code] of cells[1].matchAll(/`(wizard\.[a-z_]+)`/g)) kinds.set(code, kind);
+  }
+  return kinds;
+}
+
+test('the walk reaches the sentences of every file, and the ones a user reads most', () => {
+  const texts = allSentences().map(([, text]) => text);
+  assert.ok(texts.length > 300, `only ${texts.length} sentences walked`);
+  for (const known of ['Remove all parts', 'Waiting for the slicer', 'Download the sliced file', 'Unpair this printer', 'Arrange', serviceWords.SERVICE_WORDS.message]) {
+    assert.ok(texts.includes(known), known);
+  }
+});
+
+test('no sentence the wizard writes holds anything a user never reads', () => {
+  const faults = allSentences().flatMap(([where, text]) => forbidden(text).map((word) => `${where}: "${word}" in ${JSON.stringify(text)}`));
+  assert.deepEqual(faults, []);
+});
+
+test('the service\'s words are the contract\'s, character for character', () => {
+  const contract = readFileSync(new URL('../../contracts/error-report.md', import.meta.url), 'utf8');
+  const words = contract.slice(contract.indexOf('## The service\'s words'), contract.indexOf('## What a user never reads'));
+  assert.match(words, new RegExp(`\\| \`message\` \\| ${serviceWords.SERVICE_WORDS.message.replaceAll('.', '\\.')} \\|`));
+  assert.match(words, new RegExp(`\\| \`remedy\` \\| ${serviceWords.SERVICE_WORDS.remedy.replaceAll('.', '\\.')} \\|`));
+  assert.ok(Object.isFrozen(serviceWords.SERVICE_WORDS));
+});
+
+test('every one of the wizard\'s own codes is made by its sentence files, a failure of the service in exactly the service\'s words', () => {
+  const kinds = wizardKinds();
+  assert.equal(kinds.size, 13);
+  const made = new Map();
+  for (const report of allReports()) if (!made.has(report.code)) made.set(report.code, report);
+  assert.deepEqual([...made.keys()].sort(), [...kinds.keys()].sort());
+  for (const [code, report] of made) {
+    assert.equal(typeof report.retryable, 'boolean', code);
+    if (kinds.get(code) === 'service') {
+      assert.equal(report.message, serviceWords.SERVICE_WORDS.message, code);
+      assert.equal(report.remedy, serviceWords.SERVICE_WORDS.remedy, code);
+    } else {
+      assert.notEqual(report.message, serviceWords.SERVICE_WORDS.message, code);
+      assert.deepEqual(forbidden(`${report.message} ${report.remedy}`), [], code);
+    }
+  }
+});
+
+test('a limit is stated by the rule for sizes, never in bytes: a part over the limit reads in megabytes', () => {
+  const report = sentences.partOverSize('bracket.stl', 7_864_321, 7_864_320);
+  assert.equal(report.message, 'bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added.');
+  assert.doesNotMatch(report.message, /bytes|triangles/);
+});
+
+test('the check finds what it is for: each kind of word of the inside, planted, is caught', () => {
+  for (const planted of [
+    'The slicer crashed.', 'Free some disk space.', 'It ran out of memory.', 'The working files could not be written.',
+    'The server needs fixing.', 'Too many requests.', 'The slice service did not answer.', 'wizard.bad_answer happened.',
+    'The answer was not JSON.', 'It answered status 502.', 'Ask your mentor.',
+    'Tell the team.', 'The worker failed.', 'The process was killed.',
+  ]) assert.notDeepEqual(forbidden(planted), [], planted);
+  for (const allowed of [
+    serviceWords.SERVICE_WORDS.message, serviceWords.SERVICE_WORDS.remedy, 'The slicer is restarting; your plate will start when it is back.',
+    'The server is being slow. Your browser is retrying in 5 s.', 'Waiting for the slicer: 2 slices ahead of yours.',
+  ]) assert.deepEqual(forbidden(allowed), [], allowed);
+});

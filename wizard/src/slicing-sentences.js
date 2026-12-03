@@ -3,6 +3,8 @@
 // which the wizard puts into words from the figures it is sent, its buttons, and the page's own
 // failures there. Every other failure is an error report whose sentences are shown as they are.
 
+import { SERVICE_WORDS } from './service-words.js';
+
 // The slicing card.
 export const SLICING_GOES_ON = 'Slicing goes on if you step back; change the plate and it starts again.';
 export const WAITING_AHEAD = (ahead) => `Waiting for the slicer: ${ahead} slice${ahead === 1 ? '' : 's'} ahead of yours.`;
@@ -16,7 +18,9 @@ export const WAITED = 'waited';
 export const NO_NEWS_SINCE = (time) => `no news since ${time}`;
 export const LAST_HEARD = (stage) => `${stage} (last heard)`;
 export const RECONNECTED = (time) => `Reconnected at ${time}. The slice kept running; the progress below is up to date.`;
-export const SLICER_RESTARTED = 'The slicer restarted, so this slice began again.';
+// The slice started again by itself after its slice job was lost: what the user sees, never what
+// stopped or started inside the service (phase 2 review, item 21).
+export const SLICER_RESTARTED = 'This slice began again from the start.';
 
 // Coming back (wizard/README.md, "Coming back to running work"): the notifications of a page that
 // lost its state and finds its plate's slice still going, or finished; the mockup's words.
@@ -43,12 +47,13 @@ export const NOT_SLICED_SUPPORTS = (mm) => `Not sliced: with Supports on, instan
 export const EXPIRED_WHAT = 'This plate\'s slice has expired.';
 export const EXPIRED_TODO = 'A sliced plate is kept for two hours after it is sliced or after its last print ends. Slice it again to print it; your parts, layout and settings are unchanged.';
 
-// The page's own failures on the Preview step.
+// The page's own failures on the Preview step. A plate configuration over its size is the page's
+// fault (the page's plates always fit), a failure of the service in the service's words, its
+// figures in the detail only.
 export function plateConfigurationOverSize(bytes, cap) {
   return {
     code: 'wizard.plate_configuration_over_size',
-    message: `This plate's description is ${bytes.toLocaleString('en-US')} bytes, more than the ${cap.toLocaleString('en-US')} bytes one slice may send.`,
-    remedy: 'Remove some instances, or move some of them to a new plate, and slice again.',
+    ...SERVICE_WORDS,
     retryable: false,
     detail: `plate configuration ${bytes} bytes, cap ${cap}`,
   };

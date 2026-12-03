@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 
 import { createApi } from '../src/api.js';
 import { createGeometryClient } from '../src/geometry-client.js';
-import { MAX_PART_BYTES } from '../src/geometry/constants.js';
+import { MAX_PART_BYTES, MAX_PART_TRIANGLES } from '../src/geometry/constants.js';
 import { createParts, partName, partSetOf } from '../src/parts.js';
 import * as sentences from '../src/sentences.js';
 import { createStore } from '../src/state.js';
@@ -163,10 +163,17 @@ test('a quantity cannot be set past 150 or under 1, and is a whole number', asyn
 
 // ---- the page's own limits
 
-test('a file of 7,500,084 bytes is uploaded, and one of 7,500,085 is refused with the wizard\'s sentence and nothing sent', async () => {
+test('the limits are 7.5 MB of 1,048,576-byte megabytes and the most triangles a binary STL holds inside them', () => {
+  assert.equal(MAX_PART_BYTES, 7.5 * 1024 * 1024);
+  assert.equal(MAX_PART_TRIANGLES, 157_284);
+  assert.ok(84 + 50 * MAX_PART_TRIANGLES <= MAX_PART_BYTES);
+  assert.ok(84 + 50 * (MAX_PART_TRIANGLES + 1) > MAX_PART_BYTES);
+});
+
+test('the largest binary STL, 157,284 triangles, is uploaded, and a file of 7,864,321 bytes is refused with the wizard\'s sentence and nothing sent', async () => {
   const page = await openPage();
   const largest = largestFile();
-  assert.equal(largest.byteLength, MAX_PART_BYTES);
+  assert.equal(largest.byteLength, 7_864_284);
   await page.parts.addFiles([file('largest.stl', largest)]);
   await page.parts.idle();
   assert.equal(uploads(page.server).length, 1);
@@ -178,16 +185,24 @@ test('a file of 7,500,084 bytes is uploaded, and one of 7,500,085 is refused wit
   assert.equal(page.parts.rows().length, 1);
   assert.deepEqual(page.panel.notices.map(({ kind, what, todo }) => ({ kind, what, todo })), [{
     kind: 'error',
-    what: 'bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added.',
+    what: 'bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added.',
     todo: 'Your other parts are fine. Export it again from your CAD program at a coarser resolution.',
   }]);
+});
+
+test('a file of exactly 7,864,320 bytes passes the size check and is read; one byte more is refused unread', async () => {
+  const page = await openPage();
+  const at = unreadable('at.stl', MAX_PART_BYTES);
+  await page.parts.addFiles([at]);
+  assert.equal(at.reads, 1);
+  assert.equal(page.panel.notices.some((n) => n.what.startsWith('at.stl is')), false);
 });
 
 test('a part over the limit on an empty plate does not say the other parts are fine', async () => {
   const page = await openPage();
   await page.parts.addFiles([file('big.stl', filler(9_100_000))]);
   assert.deepEqual(page.panel.notices.map((n) => n.todo), ['Export it again from your CAD program at a coarser resolution.']);
-  assert.equal(page.panel.notices[0].what, 'big.stl is 9.1 MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added.');
+  assert.equal(page.panel.notices[0].what, 'big.stl is 8.7 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added.');
 });
 
 test('a file over the size limit is refused by its size alone, before its bytes are read', async () => {
@@ -196,7 +211,7 @@ test('a file over the size limit is refused by its size alone, before its bytes 
   await page.parts.addFiles([big]);
   assert.equal(big.reads, 0);
   assert.deepEqual(page.panel.notices.map(({ kind, what }) => ({ kind, what })), [{
-    kind: 'error', what: 'bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added.',
+    kind: 'error', what: 'bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added.',
   }]);
   assert.equal(uploads(page.server).length, 0);
 });
@@ -450,7 +465,8 @@ test('an answer that is not a part\'s record is the wizard\'s bad_answer, and th
   await page.parts.addFiles([file('odd.stl')]);
   await page.parts.idle();
   assert.deepEqual(page.parts.rows(), []);
-  assert.equal(page.panel.notices[0].what, 'odd: The server gave an answer this page cannot read.');
+  assert.equal(page.panel.notices[0].what, 'odd: Something went wrong inside PenguinSlicer.');
+  assert.equal(page.panel.notices[0].todo, 'Tell the PenguinSlicer team what you were doing when it happened.');
 });
 
 const BAD_RECORDS = [
@@ -472,7 +488,7 @@ for (const [what, spoil] of BAD_RECORDS) {
     await page.parts.addFiles([file('odd.stl', bytes)]);
     await page.parts.idle();
     assert.deepEqual(page.parts.rows(), []);
-    assert.equal(page.panel.notices[0].what, 'odd: The server gave an answer this page cannot read.');
+    assert.equal(page.panel.notices[0].what, 'odd: Something went wrong inside PenguinSlicer.');
   });
 }
 
@@ -521,7 +537,7 @@ test('a record naming another hash is uploaded once more; a second difference is
   assert.equal(uploads(page.server).length, 2);
   assert.deepEqual(page.parts.rows(), []);
   assert.deepEqual(page.reports.map((r) => [r.what, r.part_sha256]), [['page_failed', hex(bytes)]]);
-  assert.equal(page.panel.notices[0].what, 'h: The server gave an answer this page cannot read.');
+  assert.equal(page.panel.notices[0].what, 'h: Something went wrong inside PenguinSlicer.');
 });
 
 test('a record with the right hash and the other units is uploaded once more; a second difference is a page_failed report and the part is not added', async () => {
@@ -535,7 +551,7 @@ test('a record with the right hash and the other units is uploaded once more; a 
   assert.equal(uploads(page.server).length, 2);
   assert.deepEqual(page.parts.rows(), []);
   assert.deepEqual(page.reports.map((r) => [r.what, r.part_sha256]), [['page_failed', hex(bytes)]]);
-  assert.equal(page.panel.notices[0].what, 'u: The server gave an answer this page cannot read.');
+  assert.equal(page.panel.notices[0].what, 'u: Something went wrong inside PenguinSlicer.');
   await page.storage.written();
   assert.deepEqual(page.storage.plate().parts, []);
 });
@@ -590,7 +606,7 @@ test('a worker that fails as a whole leaves no part added, with the worker\'s ow
   await page.parts.addFiles([file('a.stl')]);
   await page.parts.idle();
   assert.deepEqual(page.parts.rows(), []);
-  assert.equal(page.panel.notices[0].what, 'a: PenguinSlicer could not work out the layout of this plate.');
+  assert.equal(page.panel.notices[0].what, 'a: Something went wrong inside PenguinSlicer.');
   assert.ok(!page.reports.some((r) => r.what === 'part_not_drawable'));
 });
 
@@ -819,5 +835,5 @@ test('every listener is told of each change', async () => {
 
 test('the sentences of the Parts step say no role words', () => {
   const all = Object.values(sentences).map((v) => JSON.stringify(typeof v === 'function' ? v('X', 2, 3) : v)).join(' ');
-  assert.doesNotMatch(all, /student|mentor|team/i);
+  assert.doesNotMatch(all.replaceAll('the PenguinSlicer team', ''), /student|mentor|team/i);
 });

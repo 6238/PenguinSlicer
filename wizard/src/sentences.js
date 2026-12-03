@@ -3,6 +3,10 @@
 // (wizard/README-details.md, "Who writes the sentences of a failure"). Every other failure is
 // an error report whose sentences the page shows as they are. The geometry's sentences are in
 // geometry/errors.js.
+import { SERVICE_WORDS } from './service-words.js';
+import { fileSize } from './units.js';
+
+export { SERVICE_WORDS };
 
 // The panel line's lasting use (the guide, "When the server is slow or cannot be reached").
 // A no-break space joins the figure to its unit, so a narrow panel never wraps between them.
@@ -17,16 +21,16 @@ export const TRY_AGAIN = 'Try again';
 export const ROW_SLOW = 'Taking longer than usual; still trying…';
 
 // An answer of the front server that the page cannot read: a body that is not JSON where the
-// contract says JSON, or a failure whose body is not an error report. A fault of the front
-// server, shown as a failure and not retried. Its detail is the path, the status and the first
-// BAD_ANSWER_BODY_CHARS characters of the body.
+// contract says JSON, or a failure whose body is not an error report. A failure of the service,
+// in the service's words, never retried by the page itself; `retryable` true, since the same
+// request may well be answered readably next time, so the Preview step offers Slice again. Its
+// detail is the path, the status and the first BAD_ANSWER_BODY_CHARS characters of the body.
 export const BAD_ANSWER_BODY_CHARS = 200;
 export function badAnswer(path, status, body) {
   return {
     code: 'wizard.bad_answer',
-    message: 'The server gave an answer this page cannot read.',
-    remedy: 'Reload the page to try again.',
-    retryable: false,
+    ...SERVICE_WORDS,
+    retryable: true,
     detail: `${path} answered ${status}: ${String(body).slice(0, BAD_ANSWER_BODY_CHARS)}`,
   };
 }
@@ -138,10 +142,13 @@ export function fileUnreadable(fileName, detail) {
 
 // The page's own checks before sending, each an error report of the wizard's own: the slice
 // service's three limits on a plate (contracts/plate-configuration.md, "Limits").
-export function partOverSize(fileName, megabytes, bytes, cap) {
+// The file's size and the limit both by the one rule for sizes (units.js, fileSize), with no
+// triangle count (phase 2 review, item 20): "bracket.stl is 9.1 MB. PenguinSlicer takes parts up to
+// 7.5 MB, so it was not added."
+export function partOverSize(fileName, bytes, cap) {
   return {
     code: 'wizard.part_over_size',
-    message: `${fileName} is ${megabytes} MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added.`,
+    message: `${fileName} is ${fileSize(bytes)}. PenguinSlicer takes parts up to ${fileSize(cap)}, so it was not added.`,
     remedy: 'Export it again from your CAD program at a coarser resolution.',
     retryable: false,
     detail: `${bytes} bytes, cap ${cap}`,

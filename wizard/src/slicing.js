@@ -55,22 +55,40 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const UNITS = new Set(['mm', 'in']);
 
 // The codes the page acts on by name (contracts/error-report.md, "Codes a user interface acts
-// on"), each with the wizard's buttons; every other code has those of the last row.
+// on"), each with the wizard's buttons; a failure of the service has Slice again when it is
+// retryable and no button when it is not; a code the page does not know has those of the last row.
 const ROWS = new Map([
   ...['slice.placement_off_plate', 'slice.placement_too_tall', 'slice.placement_too_close', 'slice.crosses_edge',
     'slice.nothing_on_plate', 'slice.left_off_plate', 'slice.too_many_instances', 'slice.too_many_parts',
-    'slice.part_too_large', 'slice.bad_plate_configuration', 'slice.orca_too_close', 'slice.rests_on_an_edge']
+    'slice.part_too_large', 'slice.orca_too_close', 'slice.rests_on_an_edge']
     .map((code) => [code, ['layout']]),
   ['slice.empty_layers', ['supports', 'layout']],
   ['slice.empty_layers_with_supports', ['parts']],
-  ...['slice.unknown_printer', 'slice.profiles_not_offered', 'slice.bad_overrides', 'slice.profile_unreadable',
+  ...['slice.unknown_printer', 'slice.profiles_not_offered', 'slice.bad_overrides',
     'wizard.plate_not_ready'].map((code) => [code, ['settings']]),
   ...['slice.no_layers', 'slice.print_empty', 'slice.output_too_large', 'front.sliced_file_too_large',
-    'slice.out_of_memory', 'wizard.plate_configuration_over_size'].map((code) => [code, ['parts']]),
+    'slice.out_of_memory'].map((code) => [code, ['parts']]),
   ['slice.timeout', ['again', 'parts']],
   ['slice.orca_failed', ['again', 'layout']],
 ]);
 const LAST_ROW = ['again', 'layout'];
+// The codes of the service's kind (contracts/error-report.md, "Every code and its kind"), whose
+// sentences are the service's words, written by the component that failed and shown as they are.
+// slice.part_missing is of the service's kind only without where.missing_parts.
+export const SERVICE_CODES = new Set([
+  'slice.no_user_key', 'slice.bad_plate_configuration', 'slice.profile_unreadable', 'slice.part_missing',
+  'slice.bad_units', 'slice.scratch_unwritable', 'slice.orca_missing', 'slice.orca_unstartable', 'slice.cancelled',
+  'slice.orca_crashed', 'slice.orca_killed', 'slice.no_output', 'slice.unreadable_output', 'slice.no_gcode',
+  'slice.output_unwritable', 'slice.unknown_job', 'slice.not_ready', 'slice.file_gone', 'slice.bad_request',
+  'slice.unexpected',
+  'front.not_from_wizard', 'front.sliced_file_not_ready', 'front.slice_unreachable', 'front.state_bucket_unreachable',
+  'front.unexpected', 'front.too_many_reports', 'front.bad_request', 'front.no_such_request',
+  'delivery.request_too_large',
+  'wizard.bad_answer', 'wizard.plate_configuration_over_size', 'wizard.layout_failed', 'wizard.preview_failed',
+  'wizard.preview_unreadable',
+]);
+export const isServiceFailure = (report) => SERVICE_CODES.has(report.code)
+  && !(report.code === 'slice.part_missing' && Array.isArray(report.where?.missing_parts) && report.where.missing_parts.length > 0);
 // The two failures about a gap with nothing under it, the only ones with folded Details.
 const GAP_CODES = new Set(['slice.empty_layers', 'slice.empty_layers_with_supports']);
 const LABELS = {
@@ -81,6 +99,7 @@ const LABELS = {
 // The buttons of a failed slice, [{id, label}]: the one for the report's action where the action
 // has one (enable_supports; slice_again), then the code's own, the first of them the primary.
 export function failureButtons(report) {
+  if (isServiceFailure(report)) return report.retryable === true ? [{ id: 'again', label: LABELS.again, primary: true }] : [];
   const ids = [];
   if (report.action === 'enable_supports') ids.push('supports');
   if (report.action === 'slice_again') ids.push('again');

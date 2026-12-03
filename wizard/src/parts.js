@@ -25,7 +25,6 @@ import {
   ARRIVED_LATE, JOINS_LATER, NAMED, OTHER_PARTS_FINE, READ_IN_REMINDER,
   badAnswer, fileUnreadable, partOverSize, tooManyInstances, tooManyParts,
 } from './sentences.js';
-import { megabytes } from './units.js';
 
 const UNITS = ['in', 'mm'];
 const NAME_CHARS = 200;
@@ -228,7 +227,7 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
     panel.notify({ kind: 'error', what: failure.message, todo: [rows.length ? OTHER_PARTS_FINE : null, failure.remedy].filter(Boolean).join(' '), key });
   }
 
-  const overSize = (label, size) => partOverSize(label, megabytes(size), size, MAX_PART_BYTES);
+  const overSize = (label, size) => partOverSize(label, size, MAX_PART_BYTES);
 
   async function addOne(part, label, source, gen) {
     const bytes = part.stl_bytes;

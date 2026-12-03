@@ -112,7 +112,8 @@ test('a sliced file that is not an archive, or whose G-code has no layers, is re
   assert.equal(notZip.reply.ok, false);
   assert.equal(notZip.reply.id, 7);
   assert.equal(notZip.reply.error.code, PREVIEW_UNREADABLE);
-  assert.equal(notZip.reply.error.message, 'PenguinSlicer could not read this plate\'s sliced file to draw its preview.');
+  assert.equal(notZip.reply.error.message, 'Something went wrong inside PenguinSlicer.');      // the service's words
+  assert.equal(notZip.reply.error.retryable, true);
   assert.match(notZip.reply.error.detail, /not a zip archive/);
   const empty = await prepare({ bytes: slicedOf(['M83', 'G1 X1 Y1 E1']), plate: null });
   assert.equal(empty.reply.error.code, PREVIEW_UNREADABLE);
@@ -156,8 +157,8 @@ test('a message the reading does not know, or without bytes, is the page\'s own 
   assert.match(noBytes.reply.error.detail, /bytes must be an ArrayBuffer/);
   const badPlate = await prepare({ bytes: slicedOf(LAYERS), plate: { instances: [{ ref: 'x', orientation: '+z', angle: 0, x: 0, y: 0 }], meshes: { a: corners([[0, 0, 0, 1, 0, 0, 0, 1, 0]]) } } });
   assert.equal(badPlate.reply.error.code, PREVIEW_FAILED);
-  assert.equal(badPlate.reply.error.message, 'PenguinSlicer could not draw the layer preview of this plate.');
-  assert.equal(badPlate.reply.error.remedy, 'Reload the page; your parts, layout and settings are kept in this browser.');
+  assert.equal(badPlate.reply.error.message, 'Something went wrong inside PenguinSlicer.');
+  assert.equal(badPlate.reply.error.remedy, 'Tell the PenguinSlicer team what you were doing when it happened.');
 });
 
 test('the reading\'s own code failing is the page\'s fault, with the error in its detail', async () => {

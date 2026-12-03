@@ -8,7 +8,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { RECONNECTED_LINE_S, SLICED_FILE_KEEP_S, STREAM_SILENT_S } from '../src/page-constants.js';
-import { failureButtons, createSlicing } from '../src/slicing.js';
+import { readFileSync } from 'node:fs';
+
+import { SERVICE_CODES, failureButtons, createSlicing, isServiceFailure } from '../src/slicing.js';
 import * as T from '../src/slicing-sentences.js';
 import { createStore } from '../src/state.js';
 import { errorReport, events, example, steps } from './fakes/front_server.js';
@@ -136,12 +138,12 @@ test('a second slice.part_missing is handled the same; a third is shown and repo
   assert.deepEqual(page.reports.map((r) => r.what), ['page_failed']);
 });
 
-test('slice.part_missing with no list of parts is a fault of the page, shown and reported', async () => {
+test('slice.part_missing with no list of parts is a fault of the page, a failure of the service, shown and reported', async () => {
   const page = await openPage();
   page.server.script('POST', '/api/slices', steps.report(errorReport('slice.part_missing'), { status: 422 }));
   await page.enter();
   assert.equal(page.view().kind, 'failed');
-  assert.deepEqual(page.view().actions.map((a) => a.id), ['again', 'layout']);
+  assert.deepEqual(page.view().actions.map((a) => a.id), []);                // not retryable: no button
   assert.deepEqual(page.reports.map((r) => r.what), ['page_failed']);
   assert.equal(page.server.made('POST', '/api/parts').length, 0);
 });
@@ -193,14 +195,18 @@ test('a missing part whose bytes the browser no longer holds shows the slice ser
   assert.equal(page.view().todo, missing.remedy);
 });
 
-test('a body over 1 MB is not sent: the wizard\'s own sentences, and Back to Parts', async () => {
+test('a body over 1 MB is not sent: a failure of the service in the service\'s words, its figures in the detail only, no button', async () => {
   const page = await openPage();
   await page.storage.update({ parts: page.storage.plate().parts.map((p) => ({ ...p, name: 'n' })), settings: { filament: 'PETG', profile: 'Structural', changes: { filename_format: 'x'.repeat(1_100_000) } } });
   await page.enter();
   assert.equal(page.submissions().length, 0);
-  assert.equal(page.view().kind, 'failed');
-  assert.equal(page.view().report.code, 'wizard.plate_configuration_over_size');
-  assert.deepEqual(page.view().actions.map((a) => a.id), ['parts']);
+  const view = page.view();
+  assert.equal(view.kind, 'failed');
+  assert.equal(view.report.code, 'wizard.plate_configuration_over_size');
+  assert.equal(view.what, 'Something went wrong inside PenguinSlicer.');
+  assert.equal(view.todo, 'Tell the PenguinSlicer team what you were doing when it happened.');
+  assert.match(view.report.detail, /^plate configuration \d+ bytes, cap 1048576$/);
+  assert.deepEqual(view.actions.map((a) => a.id), []);
 });
 
 test('a plate whose profile the configuration no longer offers is not sent: Back to Settings', async () => {
@@ -218,7 +224,8 @@ test('an accepted answer the page cannot use is the wizard\'s bad answer, shown 
   await page.enter();
   assert.equal(page.view().kind, 'failed');
   assert.equal(page.view().report.code, 'wizard.bad_answer');
-  assert.deepEqual(page.view().actions.map((a) => a.id), ['again', 'layout']);
+  assert.equal(page.view().what, 'Something went wrong inside PenguinSlicer.');
+  assert.deepEqual(page.view().actions.map((a) => a.id), ['again']);
 });
 
 // ---- no room to wait
@@ -591,17 +598,26 @@ test('a page opened on a plate changed since its stored slice submits the plate 
 // ---- when a slice fails
 
 const ROWS = [
-  [['slice.placement_off_plate', 'slice.placement_too_tall', 'slice.placement_too_close', 'slice.crosses_edge', 'slice.nothing_on_plate', 'slice.left_off_plate', 'slice.too_many_instances', 'slice.too_many_parts', 'slice.part_too_large', 'slice.bad_plate_configuration'], ['layout']],
+  [['slice.placement_off_plate', 'slice.placement_too_tall', 'slice.placement_too_close', 'slice.crosses_edge', 'slice.nothing_on_plate', 'slice.left_off_plate', 'slice.too_many_instances', 'slice.too_many_parts', 'slice.part_too_large'], ['layout']],
   [['slice.empty_layers'], ['supports', 'layout']],
   [['slice.empty_layers_with_supports'], ['parts']],
-  [['slice.unknown_printer', 'slice.profiles_not_offered', 'slice.bad_overrides', 'slice.profile_unreadable'], ['settings']],
+  [['slice.unknown_printer', 'slice.profiles_not_offered', 'slice.bad_overrides'], ['settings']],
   [['slice.orca_too_close'], ['layout']],
   [['slice.rests_on_an_edge'], ['layout']],
   [['slice.no_layers', 'slice.print_empty'], ['parts']],
   [['slice.timeout'], ['again', 'parts']],
   [['slice.output_too_large', 'front.sliced_file_too_large', 'slice.out_of_memory'], ['parts']],
   [['slice.orca_failed'], ['again', 'layout']],
-  [['slice.orca_crashed', 'slice.orca_killed', 'slice.orca_missing', 'slice.orca_unstartable', 'slice.no_output', 'slice.unreadable_output', 'slice.no_gcode', 'slice.output_unwritable', 'slice.scratch_unwritable', 'slice.unexpected', 'slice.some_new_failure', 'front.something_new'], ['again', 'layout']],
+  [['slice.some_new_failure', 'front.something_new'], ['again', 'layout']],
+];
+// The failures of the service a slice can meet (contracts/error-report.md, "Codes a user interface
+// acts on", its last rows): Slice again when retryable, no button when not, no Details, and the
+// sentences as the component wrote them (phase 2 review, item 21).
+const SERVICE_ON_A_SLICE = [
+  'slice.bad_plate_configuration', 'slice.profile_unreadable', 'slice.bad_units', 'slice.orca_crashed', 'slice.orca_killed',
+  'slice.orca_missing', 'slice.orca_unstartable', 'slice.no_output', 'slice.unreadable_output', 'slice.no_gcode',
+  'slice.output_unwritable', 'slice.scratch_unwritable', 'slice.unexpected', 'slice.part_missing',
+  'front.slice_unreachable', 'front.unexpected', 'wizard.bad_answer', 'wizard.plate_configuration_over_size',
 ];
 const LABELS = { supports: T.SUPPORTS_AND_SLICE, again: T.SLICE_AGAIN, layout: T.BACK_TO.layout, parts: T.BACK_TO.parts, settings: T.BACK_TO.settings };
 
@@ -642,6 +658,55 @@ for (const [codes, ids] of ROWS) {
       assert.equal(page.store.get().sliced, false);
     });
   }
+}
+
+test('a failure of the service has Slice again only when it is retryable, and no button when it is not', () => {
+  for (const code of SERVICE_ON_A_SLICE) {
+    assert.deepEqual(failureButtons(errorReport(code, { retryable: true })).map((b) => [b.id, b.label, b.primary]), [['again', T.SLICE_AGAIN, true]], code);
+    assert.deepEqual(failureButtons(errorReport(code, { retryable: false })), [], code);
+    // the report's action gives no button of its own on a failure of the service
+    assert.deepEqual(failureButtons(errorReport(code, { retryable: false, action: 'enable_supports' })), [], code);
+  }
+  // slice.part_missing naming its parts is the user's kind: the page sends them again; failed in the
+  // end, it has the last row's buttons
+  const named = errorReport('slice.part_missing', { where: { missing_parts: [{ ref: 'p1' }] } });
+  assert.equal(isServiceFailure(named), false);
+  assert.deepEqual(failureButtons(named).map((b) => b.id), ['again', 'layout']);
+});
+
+test('the wizard\'s set of the service\'s codes is the contract\'s, every one of them', () => {
+  const contract = readFileSync(new URL('../../contracts/error-report.md', import.meta.url), 'utf8');
+  const section = contract.slice(contract.indexOf('## Every code and its kind'), contract.indexOf('## Actions'));
+  const service = new Set();
+  for (const row of section.split('\n')) {
+    const cells = row.split('|').map((c) => c.trim());
+    if (cells.length > 2 && cells[2].startsWith('The service\'s')) for (const [, code] of cells[1].matchAll(/`([a-z]+\.[a-z_]+)`/g)) service.add(code);
+  }
+  // printer delivery's one failure of the service is named in prose, not in a table; and
+  // slice.part_missing is the service's without its list of parts
+  assert.match(section, /except `delivery\.request_too_large`, a failure\s+of\s+the service/);
+  service.add('delivery.request_too_large');
+  assert.match(section, /`slice\.part_missing` \| Can act on, with `where\.missing_parts`; the service's, without/);
+  service.add('slice.part_missing');
+  assert.deepEqual([...SERVICE_CODES].sort(), [...service].sort());
+});
+
+for (const code of SERVICE_ON_A_SLICE) {
+  test(`a slice that fails with ${code}, a failure of the service, shows the component's sentences as they are, no Details`, async () => {
+    const page = await openPage();
+    const error = errorReport(code, {
+      message: 'Something went wrong inside PenguinSlicer.', remedy: 'Tell the PenguinSlicer team what you were doing when it happened.',
+      retryable: true, orca_sentence: 'Object can\'t be printed for empty layer between 9.9 and 11.34.',
+    });
+    feedStream(page, events.progress(progress()), events.progress(failedReport(error)));
+    await page.enter();
+    const view = page.view();
+    assert.equal(view.kind, 'failed');
+    assert.equal(view.what, error.message);
+    assert.equal(view.todo, error.remedy);
+    assert.equal(view.details, null);
+    assert.deepEqual(view.actions.map((a) => a.id), ['again']);
+  });
 }
 
 test('slice.rests_on_an_edge, as the slice service answers it: Back to Layout and no Slice again', async () => {

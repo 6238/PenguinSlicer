@@ -195,7 +195,8 @@ def test_a_sliced_file_the_preview_cannot_read_is_an_amber_message_in_place_of_t
             break
         w.page.clock.run_for(50)
     box = w.page.locator(".preview-view-message .msg.warn")
-    assert box.locator(".what").inner_text() == "PenguinSlicer could not read this plate's sliced file to draw its preview."
+    assert box.locator(".what").inner_text() == "Something went wrong inside PenguinSlicer."   # the service's words
+    assert box.locator(".todo").inner_text() == "Tell the PenguinSlicer team what you were doing when it happened."
     assert box.locator("button").all_inner_texts() == ["Slice again"]
     assert not w.page.locator(".preview-view-box").is_visible()
     assert w.page.locator("#layer-readout").get_attribute("aria-busy") == "false"
