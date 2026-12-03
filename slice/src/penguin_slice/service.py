@@ -55,6 +55,7 @@ from pathlib import Path
 import numpy as np
 
 from . import limits
+from . import plate as placement_rules
 from .mesh import (MeshError, health_warnings, orientation_footprints, read_binary_stl, read_mesh, read_triangles,
                    turned_footprint)
 from .part_store import UNITS
@@ -489,22 +490,27 @@ def _shadows(instances, entries, meshes, regions):
 
     Each part's edges are paired once and each of its turns projected once, its outline and
     anchors kept for the turn about the footprint's centre, in single precision (to a few
-    hundred-thousandths of a millimetre); each part's mesh is then dropped. An instance's
-    outline is placed when asked for, and only its part near the instances it is tested
-    against is handed out. `holds` reads a part's triangles again and projects each turn it
-    is asked about once."""
+    hundred-thousandths of a millimetre); each part's mesh is then dropped. Past
+    plate.OUTLINE_SEGMENTS segments made in all, no more outline is made: plate._OutOfWork.
+    An instance's outline is placed when asked for, and only its part near the instances it
+    is tested against is handed out. `holds` reads a part's triangles again and projects
+    each turn it is asked about once."""
     by_part = {}
     for i in regions:
         instance = instances[i]
         by_part.setdefault(instance["ref"], {}).setdefault(turn_of(instance), []).append(i)
-    turned = {}
+    turned, made = {}, 0
     for ref, turns in by_part.items():
         mesh = meshes(ref)
         table = edge_table(mesh)
         for turn in turns:
             segments, anchors = outline(mesh, table, turn_matrix(turn))
+            made += len(segments)
+            if made > placement_rules.OUTLINE_SEGMENTS:
+                meshes.drop(ref)
+                raise placement_rules._OutOfWork()
             centre = np.asarray(entries[ref].footprints[turn]["offset"][:2], dtype=np.float64)
-            turned[ref, turn] = ((segments - centre).astype(np.float32), anchors - centre)
+            turned[ref, turn] = ((segments - centre).astype(np.float32), (anchors - centre).astype(np.float32))
         del table
         meshes.drop(ref)
 
@@ -517,7 +523,7 @@ def _shadows(instances, entries, meshes, regions):
         return near(placed(segments.astype(np.float64), *move(i)), regions[i])
 
     def anchors_of(i):
-        return placed(turned[instances[i]["ref"], turn_of(instances[i])][1], *move(i))
+        return placed(turned[instances[i]["ref"], turn_of(instances[i])][1].astype(np.float64), *move(i))
 
     def holds(asked, work):
         answers, by_turn = {}, {}

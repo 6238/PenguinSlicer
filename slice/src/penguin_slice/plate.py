@@ -196,9 +196,18 @@ INDEX_BATCH = 64
 # footprints within the spacing).
 WORK_PAIRS = 10_000_000
 
+# The most segments of outline one check makes, over every part and turn it projects
+# (slice/README-details.md, "The work bound"): what bounds the time and memory of making the
+# outlines, about 3 s and 200 MB at most. The heaviest plate made up for the worst case makes
+# 5,898,150 (150 dense corners each laid by a rotation of its own); one of 150 parts of
+# separate specks, each laid by a rotation of its own, would make 17.7 million. Past it, the
+# `shadows` of check_placement raises _OutOfWork and every near pair is decided by its
+# footprints.
+OUTLINE_SEGMENTS = 8_000_000
+
 
 class _OutOfWork(Exception):
-    """The check has measured WORK_PAIRS pairs."""
+    """The check has measured WORK_PAIRS pairs, or made OUTLINE_SEGMENTS segments of outline."""
 
 
 class _Work:
@@ -342,7 +351,8 @@ def check_placement(instances, parts, plate, shadows=None):
 
     `shadows(regions)` gives the Shadows of the instances `regions` names, {i: boxes}, the
     boxes ((minx, miny, maxx, maxy)) being where the instances it is tested against come
-    within the spacing, so only its outline inside them is needed. Without it every
+    within the spacing, so only its outline inside them is needed; it raises _OutOfWork past
+    OUTLINE_SEGMENTS, and every pair in `regions` is then too close. Without it every
     instance's shadow is its footprint's hull (hull_shadows)."""
     labels = instance_labels([parts[instance['ref']]['name'] for instance in instances])
     footprints = [parts[instance['ref']]['footprints'][turn_of(instance)] for instance in instances]
@@ -365,8 +375,11 @@ def check_placement(instances, parts, plate, shadows=None):
     for i, j, _ in pairs:
         regions.setdefault(i, []).append(_box(polygons[j], limit))
         regions.setdefault(j, []).append(_box(polygons[i], limit))
-    found = (shadows or hull_shadows(hulls))(regions)
-    close = _close_pairs(pairs, found, hulls, limit, _Work())
+    try:
+        found = (shadows or hull_shadows(hulls))(regions)
+    except _OutOfWork:          # past OUTLINE_SEGMENTS: every near pair is close, as its footprints are
+        found = None
+    close = {(i, j) for i, j, _ in pairs} if found is None else _close_pairs(pairs, found, hulls, limit, _Work())
     too_close = TOO_CLOSE_SUPPORTS_MESSAGE if plate.get('supports') else TOO_CLOSE_MESSAGE
     for i, j, _ in pairs:
         if (i, j) in close:

@@ -513,6 +513,43 @@ class TestTheWorkBound:
         assert report.where == {"part": "Corner", "instance": "Corner #1", "other_instance": "Corner #2"}
         assert report.message == "Corner #1 and Corner #2 are closer than 5 mm."
 
+    def test_past_the_outline_bound_every_near_pair_is_refused_by_its_footprints(self, tmp_path, monkeypatch):
+        """The corner's outline is 6 segments. Two nested corners in one turn make one
+        outline: they pass with a bound of 6 segments and are refused, by name, at 5. Laid by
+        two rotations (the same turn written two ways), they make two outlines, 12 segments."""
+        parts = Parts(tmp_path)
+        instances = [corner(100, 120), corner(115.01, 135.01)]
+        monkeypatch.setattr(plate, "OUTLINE_SEGMENTS", 6)
+        assert len(read(parts, instances).instances) == 2
+        monkeypatch.setattr(plate, "OUTLINE_SEGMENTS", 5)
+        report = pytest.raises(PlateConfigurationRefused, read, parts, instances).value
+        assert report.error_code == "slice.placement_too_close"
+        assert report.where == {"part": "Corner", "instance": "Corner #1", "other_instance": "Corner #2"}
+        assert report.message == "Corner #1 and Corner #2 are closer than 5 mm."
+        turned = [dict(instances[0], rotation=[1.0, 0.0, 0.0, 0.0]), dict(instances[1], rotation=[-1.0, 0.0, 0.0, 0.0])]
+        for instance in turned:
+            del instance["orientation"]
+        monkeypatch.setattr(plate, "OUTLINE_SEGMENTS", 12)
+        assert len(read(parts, turned).instances) == 2
+        monkeypatch.setattr(plate, "OUTLINE_SEGMENTS", 11)
+        assert pytest.raises(PlateConfigurationRefused, read, parts, turned).value.error_code == \
+            "slice.placement_too_close"
+
+    def test_no_outline_is_made_past_the_outline_bound(self, tmp_path, monkeypatch):
+        """Three nested corners in three turns: with a bound under one outline, the first
+        outline made is the last, and nothing is held for the others."""
+        made = []
+        real = service.outline
+        monkeypatch.setattr(service, "outline", lambda *args: made.append(1) or real(*args))
+        monkeypatch.setattr(plate, "OUTLINE_SEGMENTS", 5)
+        instances = [corner(100, 120), corner(115.01, 135.01), corner(130.02, 150.02)]
+        for instance, rotation in zip(instances[1:], ([1.0, 0.0, 0.0, 0.0], [-1.0, 0.0, 0.0, 0.0])):
+            del instance["orientation"]
+            instance["rotation"] = rotation
+        assert pytest.raises(PlateConfigurationRefused, read, Parts(tmp_path), instances).value.error_code == \
+            "slice.placement_too_close"
+        assert made == [1]
+
     @pytest.mark.parametrize("count", [1, shadow.DIRECT_POINTS + 1])
     def test_a_point_under_a_triangles_box_is_counted(self, count):
         """By looking at every box (a few points) and through the index (more)."""
