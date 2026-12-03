@@ -407,9 +407,15 @@ On the daemon's computer (Windows, macOS or Linux, on the printer's network):
 
 1. Install Python 3.11 or newer from python.org (on Windows, tick "Add python.exe to
    PATH").
-2. Get the code: download the repository, or `make -C delivery daemon-tarball` and copy
-   `dist/penguinslicer-daemon.tar.gz` across and unpack it. Then
-   `python -m pip install ./penguinslicer-daemon` (or `./delivery/daemon`), which also
+2. Install the daemon. The one command a user types, the one
+   [How to pair a printer](../docs/guides/how-to-pair-a-printer.md) gives, fetches `main`
+   as GitHub's zip archive and needs no git:
+   `python -m pip install "https://github.com/6238/PenguinSlicer/archive/refs/heads/main.zip#subdirectory=delivery/daemon"`
+   (tried on Linux into a fresh Python 3.12 environment on Wed 2026-12-02; untried on
+   Windows); adding `--force-reinstall` brings an installed daemon up to date. Otherwise
+   download the repository, or `make -C delivery daemon-tarball` and copy
+   `dist/penguinslicer-daemon.tar.gz` across and unpack it, then
+   `python -m pip install ./penguinslicer-daemon` (or `./delivery/daemon`). Each also
    installs the command `penguinslicer-daemon`.
 3. Pair, then run, with the same commands everywhere. `pair` needs PenguinSlicer's
    address the first time, the one the group opens PenguinSlicer at; there is no default:

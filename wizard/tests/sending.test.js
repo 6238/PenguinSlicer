@@ -102,6 +102,24 @@ test('the page the Send step links to is in the repository and tells a user from
   assert.match(page, /on every step/);
 });
 
+test('the page the Send step links to starts with what to do, names the Send step, writes out the install, and says nothing of the inside of the service', () => {
+  const page = readFileSync(new URL('../../docs/guides/how-to-pair-a-printer.md', import.meta.url), 'utf8');
+  const flat = page.replace(/\s+/g, ' ');
+  // the opening, up to the first section, says what pairing is and does, not what is unconfirmed
+  const opening = page.split('\n## ')[0];
+  assert.ok(opening.includes('Pairing joins your group to its printer'), 'the page opens with what pairing does');
+  assert.ok(opening.split(/\n\n/).length <= 5, 'the opening is short');
+  assert.match(flat, /PenguinSlicer's \*\*Send\*\* step/);
+  // the unconfirmed steps stand in one section at the end
+  const sections = [...page.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+  assert.equal(sections.at(-1), 'What has not been tried at a real printer');
+  // the install is one command a user can type
+  assert.match(page, /python -m pip install "https:\/\/github\.com\/6238\/PenguinSlicer\/archive\/refs\/heads\/main\.zip#subdirectory=delivery\/daemon"/);
+  assert.doesNotMatch(flat, /not yet written: until they are|builders/);
+  // nothing of the inside of the service, nor of one kind of user
+  assert.doesNotMatch(flat, /server|keys|school|Popcorn|6238 \(/);
+});
+
 test('a free printer, and one whose last print failed, take a plate: the plate-clear line above Send to its name, with the caret', () => {
   for (const name of ['printer-free.json', 'printer-failed.json']) {
     const v = view(status(name));

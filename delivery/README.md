@@ -103,8 +103,8 @@ network and to the relay over the internet.
 **The daemon opens no port.** It only ever calls out to the relay; nothing calls it. Two
 things follow. Nothing on the internet can reach the daemon's computer, so
 installing the daemon exposes that computer and its network to nothing new. And no one
-has to configure a router or a firewall to let traffic in, which on a school's network is
-often impossible. The cost is that the relay can never tell the daemon anything of its
+has to configure a router or a firewall to let traffic in, which on a network someone
+else runs is often impossible. The cost is that the relay can never tell the daemon anything of its
 own accord: it can only answer when the daemon asks. Everything in
 [How the relay tells a daemon to print](#how-the-relay-tells-a-daemon-to-print) follows
 from that.
@@ -148,12 +148,13 @@ services, for example) is not yet known
 **At the daemon's computer.** The administrator:
 
 1. installs Python, version 3.11 or newer;
-2. installs the daemon from a terminal window, from a download of the repository or
-   from a packed copy of the daemon alone;
+2. installs the daemon from a terminal window, with one command that fetches it from
+   PenguinSlicer's repository on GitHub (tried on Linux, not yet on Windows), or from a
+   download of the repository or a packed copy of the daemon alone;
 3. runs the daemon's pair command, also in a terminal. The daemon listens on the local
    network for five seconds for printers announcing themselves and lists those it
-   hears, to choose from by number. If it hears none, which is usual on a school's
-   network, it asks for the printer's address and serial number to be typed. It then
+   hears, to choose from by number. If it hears none, which is usual on a network that
+   keeps its computers apart, it asks for the printer's address and serial number to be typed. It then
    asks for the access code, connects to the printer and waits up to twenty seconds
    for the printer's first status document. A printer that does not answer gets the
    advice above (check the mode and the access code) and nothing is saved. On success
