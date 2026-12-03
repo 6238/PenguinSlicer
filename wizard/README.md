@@ -754,9 +754,12 @@ from Onshape…" (or "Uploading…"). The bar shows that something is happening 
 no duration: how long Onshape takes to export a part is unknown until phase 4. A part
 still arriving never holds Next. If it arrives
 after the user has moved on, it joins the plate on the Layout step, at once if the user is
-there and otherwise the next time that step is shown, and a notification on the step the
-user is on says so ("Gusset Plate arrived after you left the Parts step. It joins the
-plate when you go back to the Layout step.").
+there and otherwise the next time that step is shown, and a notification on the Settings or
+Send step says so ("Gusset Plate arrived after you left the Parts step. It joins the
+plate when you go back to the Layout step."). The Preview step never slices a plate whose
+parts are still arriving: it waits for them, its slicing card saying "Waiting for your parts
+to arrive", and they join the plate there at once, so that the sliced file holds every part
+the user added.
 
 Under the list one line counts what the plate holds, and how many parts are still
 arriving. The step is one column at every width: the upload area, the list of parts and
@@ -1256,6 +1259,23 @@ to a plate that is already sliced shows the result without slicing again. Leavin
 not stop the slice because the commonest reason to leave is to look at something and come
 back, and a slice thrown away is a wait repeated.
 
+**A sliced file is only ever offered beside the plate it was made from.** Whatever the user
+changes on the Parts step, the Settings step or the Layout step (a part added, removed or read
+again in other units, a quantity, Remove all parts, the filament, the profile, a quick change, any
+advanced setting, Reset all, an instance moved, turned or laid on another face, Auto-orient,
+Arrange, Turn it to fit), and whatever the configuration changes when it is read again, the
+sliced file of the plate as it was is no longer shown as the result, drawn in the layer
+preview, counted on the Send step, downloaded or sent to a printer, and the Send step is held,
+until the plate is sliced again. The wizard decides this at each use, by comparing the plate
+it would submit now with the plate it submitted, so no path round the steps can reach an old
+sliced file: a slice that finishes after the user changed the plate while it ran is not the
+plate's, and a change put back makes the old sliced file the plate's again, since its inputs
+are once more the user's. When the configuration read again on the Preview step changes the
+plate, the step slices it again by itself; on the Send step the page goes back to the Preview
+step, which does the same. Every input and every way it changes, each with the test that shows
+it, is listed in
+[the review of this rule](../docs/orchestration/phase-2-feedback/records/invalidation-review.md).
+
 So a slice ends without a result, other than by failing, for only two reasons a page can
 meet: the same plate's later slice replaced it, in which case the page is already
 following the later one; or the slice service was asked to stop, in which case the page
@@ -1273,6 +1293,7 @@ could not be reached
 | State of the slicing card | What the user sees |
 |---|---|
 | Waiting behind other slices | The ring is empty and the stage line reads "Waiting for the slicer: 2 slices ahead of yours." (or "1 slice ahead of yours."), updated as the number falls. The time waited counts up |
+| Waiting for parts still arriving | The ring is empty and the stage line reads "Waiting for your parts to arrive". The time waited counts up. Nothing is submitted until every part the user added has arrived |
 | Waiting while the slice service is stopping | The ring is empty and the stage line says that the slicer is restarting. The time waited counts up. The page submits the plate again by itself, for up to 300 seconds |
 | Slicing | The ring, the percentage, the stage and the time taken, as above |
 | The front server cannot be reached | The figures stop, and beside the time taken, in amber, "no news since 0:41". For a page that is only following progress this state begins when its progress stream counts as failed ([When the server is slow](#when-the-server-is-slow-or-cannot-be-reached)) |

@@ -1492,6 +1492,17 @@ The page fetches the file for the Preview step and for Download; from phase 5 th
 hands it to the daemon ([Running the relay](#running-the-relay-from-phase-5)). Each serving
 writes a log line.
 
+**A sliced file is asked for by its slice job alone, never by its plate.** No request names a
+plate; each slice job's file and record are kept under its own id (`sliced/<user_key>/<slice>`),
+so two slice jobs of one plate each answer their own file and details, a slice job a later one
+of the same plate replaced answers `409` `front.sliced_file_not_ready` whatever the later one
+stored, and a send hands the relay the file of the slice job it names. Which slice job is the
+plate's as it now stands is the wizard's to know (the wizard's
+[A sliced plate is the plate as it stands](../wizard/README-details.md#a-sliced-plate-is-the-plate-as-it-stands));
+the front server never answers a page with the file of an earlier plate configuration in
+place of the one it asked for (phase 2 review, item 22; `tests/test_no_old_sliced_file.py`,
+`tests/test_printer_send.py`).
+
 **As built** (`penguin_front.asking`, `summary` and `file`, on `reckon`):
 
 - A slice job with no sliced file that will ever be stored (one failed, a `failed` record

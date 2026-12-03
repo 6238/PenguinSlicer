@@ -1102,7 +1102,7 @@ mockup, under "Parts" in `css/panel.css`.
 | **Remove all parts** | A button on this step, under the line that counts the plate, shown while the plate holds parts, that empties the plate: the parts, the layout and the slice go, with a new `plate_id`; the filament, the profile and the changes stay. It asks first, in a confirmation in the same words: "Remove all parts?", with Cancel (first and focused) and Remove all (`REMOVE_ALL_PARTS`, `REMOVE_ALL_QUESTION`, `REMOVE_ALL`, `CANCEL`). No "plate" in the button or the confirmation (phase 2 review, item 1). A plate that is printing goes on printing and is then shown as a print, in the printer-status icon and the printer details, and no longer as this tab's plate. No count of plates is kept or shown | None: designed in the guide |
 | A row | The part's picture, name, size in its own units, quantity and a remove button; no refresh button (a part changed in Onshape is removed and added again). The quantity cannot be typed or clicked past 150 | [decision 18](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
 | A part arriving | Its row with a thin progress bar and "Arriving from Onshape…" or "Uploading…", its picture faded and its quantity not yet changeable. The bar promises no duration: it moves to and fro | [decision 15](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
-| A part still arriving when the user moves on | Never holds Next, even when it is the plate's only part. It joins the plate on the Layout step, at once if the user is there and otherwise the next time that step is shown, and a notification on the current step (Settings, Preview or Send) says "Gusset Plate arrived after you left the Parts step. It joins the plate when you go back to the Layout step." | [decision 5](../docs/mockups/print-wizard/DECISIONS.md#whole-panel), [decision 23](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
+| A part still arriving when the user moves on | Never holds Next, even when it is the plate's only part. It joins the plate on the Layout step, at once if the user is there and otherwise the next time that step is shown; the Preview step waits for it before it reads the plate, its slicing card saying "Waiting for your parts to arrive", and it joins the plate there at once (phase 2 review, item 22). A notification on the Settings or Send step says "Gusset Plate arrived after you left the Parts step. It joins the plate when you go back to the Layout step." | [decision 5](../docs/mockups/print-wizard/DECISIONS.md#whole-panel), [decision 23](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1), departed from |
 | A part whose upload gets no answer | Its row stays, since the part is already in the browser's storage; "Taking longer than usual; still trying…", in amber, after 4 seconds; after 300 seconds the row keeps the part and shares the panel line's Try again | [decision 17](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1), departed from |
 | Under the list | One line counting what the plate holds, and how many parts are still arriving: "No parts yet.", "2 parts, 5 instances on one plate.", "1 part, 1 instance on one plate; 1 more arriving." | |
 | What holds the user | At the top of the step, under its title, in `.step-holds`: the red messages of [The limits on a plate](#the-limits-on-a-plate) for too many instances and for a twenty-sixth part, in one style (`message` of kind `error`), the instance message first | None: the mockup put the instance message under the list; departed from on the owner's order ([departures on the owner's order](#departures-on-the-owners-order)) |
@@ -2367,15 +2367,15 @@ into the mockup's `#slice-card` (without `#btn-cancel`), `#preview-errors` and
   sliced, so entering the step submits it again with a new `submission_id`. With the
   fingerprint of the stored slice on a page that has none in hand, the stored slice is
   followed and nothing is submitted; a stored slice of another fingerprint is never followed.
-  Otherwise a new submission. The store's `sliced` follows the fingerprint after every change of the plate
-  (`plateChanged`, told by the Layout step, the Settings step, the Parts step and the store), and
-  is false while the stored instances do not make up the parts' quantities (`laidOut` in
-  `plate-configuration.js`): the Parts step changes only a part's quantity, and the Layout step
-  places or takes away instances only when it next joins them, so a quantity changed after
-  slicing holds a tab click to the Send step at once. Tested in `tests/slicing.test.js` (a
-  quantity raised, lowered and put back; a part added) and
-  `tests_browser/test_preview_step.py` (the Send tab held, then the Preview tab slicing the new
-  quantity past the Layout step).
+  Otherwise a new submission. Whether a sliced plate is the plate as it stands is
+  [A sliced plate is the plate as it stands](#a-sliced-plate-is-the-plate-as-it-stands).
+- **Parts still arriving** are waited for: the page's `ready()` (`main.js`) waits for the Parts
+  step's work (`parts.idle()`) before the Layout step's catching up, so that the plate read is
+  the plate with every part the user added; meanwhile, when the store counts a part arriving,
+  the card shows with its stage line "Waiting for your parts to arrive" (`WAITING_PARTS`) and the
+  time waited, over what the step showed, which comes back when the wait ends with nothing
+  newer. A part that arrives there joins the plate at once, so the Parts step's "arrived after
+  you left" notification is given on the Settings and Send steps only.
 - **Before sending,** a plate whose filament or profile the configuration does not hold is the
   wizard's `wizard.plate_not_ready` ("This plate cannot be sliced: its filament or profile is
   not one the configuration offers.", Back to Settings), and a body over
@@ -2424,6 +2424,37 @@ its red line at 300 s; `tests_browser/test_preview_step.py` draws the card, no r
 a failure in Chromium at 320 px, the sentences as text and the detail never shown;
 `make -C wizard look-preview-step` puts each state beside the mockup's at four widths
 ([the pictures](../docs/orchestration/phase-2/look/wizard-6/index.html)).
+
+### A sliced plate is the plate as it stands
+
+No use of a sliced file ever sees one made from inputs other than the ones the user now has
+(phase 2 review, item 22). Every use goes through `slicing.model()`: the result's figures
+(`result.preview`), the Send step's card (`result.send`), the layer preview's ghost and file
+(`result.ghost`, `result.file`), Download (`result.download`), Send to a printer
+(`sending.js`'s `doneSlice`) and the print card's failed print (`printing.js`). `model()` gives
+`done` only while the plate as it stands is the plate the sliced file was made of, worked out at
+that call (`stands()`): the same `plate_id` (so that Remove all parts, even with the same parts placed
+the same, is never the old plate's slice), its stored instances making up its parts' quantities
+(`laidOut`), and the same fingerprint of the plate configuration made now from the stored plate
+and the configuration in the store. Otherwise it gives `changed`, which every use treats as no
+sliced plate. A change put back makes the plate the sliced plate again, and the same sliced file
+is offered again, since its inputs are again the user's.
+
+- **The store's `sliced`,** which holds a tab click past the Preview step, follows the same rule:
+  worked out by `plateChanged` (told by the Layout step, the Settings step, the Parts step and
+  the store) after every change, and set by `stands()` when a slice ends, so that a slice that
+  ends after a change made while it ran never marks the plate sliced.
+- **A plate changed under the Preview step** (the configuration read again by the reload glyph,
+  the only change that step allows) is read again as entering the step reads it, and sliced;
+  each plate once, so that a plate that cannot be made to stand never loops. **Under the Send
+  step** the page goes to the Preview step, which does the same.
+- **Every input,** with each way it changes, and every use are tried in
+  `tests/invalidation.test.js`; `tests_browser/test_invalidation.py` shows the cases that need a
+  real page (a slice that ends after a move on the Layout step, the configuration read again on
+  the Send step, a part still arriving), and the joined suite's
+  `test_a_slice_that_ends_after_the_plate_changed_is_never_offered_and_send_is_held_until_it_is_sliced_again`
+  the first over the real servers. The cases, and what each showed, are in
+  [the review's record](../docs/orchestration/phase-2-feedback/records/invalidation-review.md).
 
 ### The result
 

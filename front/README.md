@@ -725,6 +725,12 @@ The front server enforces the rule itself, in three ways.
 - **From phase 5, a sliced file whose print is under way is kept;** its two hours are
   counted from the moment that print ends.
 
+A sliced file is always asked for as the file of one slice, never as "the plate's latest":
+each slice of a plate keeps its own file, so the front server never answers with the file of
+an earlier plate configuration in place of the one asked for. Which slice is the plate's as it
+now stands is the wizard's to know, and it offers a sliced file only beside the plate it was
+made from ([the wizard's guide](../wizard/README.md#slicing)).
+
 To know when a sliced file's last print ended, the front server relies on the relay's
 record of each **delivery job** (one sliced file on its way to one printer, from the
 send until the print ends): that record names the sliced file it used.

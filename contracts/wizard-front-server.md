@@ -650,8 +650,8 @@ same bytes under the same units answer the same record and count as a use. **Pha
 #### `POST /api/slices`
 
 **For:** slicing a plate: entering the Preview step with a plate not yet sliced as it stands,
-Slice again, and the page submitting again by itself
-([Slicing](../wizard/README.md#slicing)).
+Slice again, and the page submitting again by itself, also when the plate changes under the
+Preview or Send step ([Slicing](../wizard/README.md#slicing)).
 
 **Request.** The body is a [plate configuration](plate-configuration.md) in its phase 2 form:
 parts named by `sha256` and `units` with no files, the plate's `plate_id` and the submission's
