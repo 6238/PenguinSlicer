@@ -37,6 +37,7 @@ STATES = [
     ("advanced-top", "Advanced settings opened on the real table less the four not offered (items 8, 9, 27)"),
     ("advanced-scrolled", "Advanced settings scrolled into Speed: the section's name pinned, every control on one right edge (items 7, 8)"),
     ("layout-holds", "The Layout step: its red message under the toolbar, above the view, in the Parts step's style (item 2)"),
+    ("layout-beside", "The Layout step: an instance laid down with no free spot left waits beside the plate, and a red message says why Next is held (item 2)"),
 ]
 
 
@@ -160,6 +161,28 @@ def layout_pictures(browser, server, width):
     w.run(f"wizard.layoutStep.view().invalidate(); {FRAMES} {FRAMES}")
     w.run("document.getElementById('wiz-body').scrollTop = 0;")
     shoot(page, f"{width}-layout-holds.png")
+    page.close()
+
+    # an instance laid down on a face with no free spot left: it waits beside the plate, no problem
+    # names it, and its own red message says why Next is held, above the amber note
+    page = new_page(browser)
+    w = Wizard(page, server, width=width, height=HEIGHT, fake_clock=False)
+    w.run("wizard.store.set({configName: '6238 (Popcorn Penguins)'});")
+    w.page.check("#upload-units input[value=mm]")
+    choose(w, [("Slab.stl", box_stl(b"slab", (10.0, 250.0, 200.0)))])
+    settled(w, 1)
+    w.run("wizard.parts.setQuantity(wizard.parts.rows()[0].key, 2);")
+    w.page.click("#stepbar li[data-step=layout]")
+    w.until("return wizard.layoutStep.view() && wizard.layout.model().instances.length === 2 && wizard.layout.model().instances.every((i) => i.bounds);")
+    w.run("await wizard.layout.idle(); wizard.layout.selectAll(); await wizard.layout.model().link.run(); await wizard.layout.idle();")
+    ids = w.run("return wizard.layout.model().instances.map((i) => i.id);")
+    w.run("wizard.layout.place([{ id: arg[0], x: 170, y: 160 }, { id: arg[1], x: 240, y: 160 }]); "
+          "await wizard.layout.endDrag(); await wizard.layout.idle();", ids)
+    w.run("await wizard.layout.layOnNormal(arg, [-1, 0, 0]); await wizard.layout.idle(); wizard.layout.select([], 'set');", ids[1])
+    w.page.wait_for_selector("#layout-errors .msg.error")
+    w.run(f"wizard.layoutStep.view().invalidate(); {FRAMES} {FRAMES}")
+    w.run("document.getElementById('wiz-body').scrollTop = 0;")
+    shoot(page, f"{width}-layout-beside.png")
     page.close()
 
 

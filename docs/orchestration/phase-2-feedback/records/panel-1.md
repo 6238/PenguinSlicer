@@ -281,3 +281,64 @@ Suites after round 2:
 - `make -C wizard test-browser`, twice in random order (seeds 1428708004 and 3721876653,
   Wed 12-02 16:40 PT): 328 passed each time.
 - `contracts/scripts/check_user_words.py`: ok.
+
+## Review round 3
+
+Worked Wed 12-02 16:50 PT to Wed 12-02 17:20 PT. Each finding was checked against the code
+first; the real fault has a test that failed before its fix.
+
+**Blocking: on the Layout step Next was held with no red message. Confirmed.** In `layout.js`'s
+`holdsByNote` case (instances beside the plate that no problem names, such as one laid down on a
+face with no free spot left) the status is not ok but `problems` is empty, so round 2's
+`#wizard .layout-alert:not(.ok) { display: none }` hid the only red line and the only message
+left was the amber note. `layout.js` and `layout-sentences.js` are the Layout lane's, so the fix
+is in this lane's `panel/layout-step.js`.
+
+- R3-1. **Every hold is a red message.** `drawMessages` adds a red message in the Parts step's
+  style when instances wait beside the plate and no problem names any of them, by the same
+  rule as `holdsByNote`, in the status line's own sentence `DO_NOT_FIT(n)` ("1 instance does
+  not fit on the plate.") with no remedy button (the amber note under it explains the move,
+  and Arrange is in the toolbar); a click on it selects the instances beside the plate. The
+  status line stays hidden while not ok, which is now exactly while a red message shows. Test:
+  `tests_browser/test_layout_holds.py::test_an_instance_laid_down_with_no_room_holds_next_with_a_red_message_at_the_top[320, 680]`
+  (the reviewer's scratch case; it failed before the fix with 0 red messages at both widths).
+- R3-2. **What holds Next comes first.** The red messages, under "Fix this before Next:", now
+  come before the notes about moves (amber or green), so the messages that stop the user sit at
+  the top of the step as item 2 says and as the comment in `index.html` already said. No test
+  relied on the old order; the new test checks the heading is the first child.
+- R3-3. A Node test's stand-in for the layout's model (`tests/drawing-summaries.test.js`) lacked
+  `instances`, which the real model always has; it now carries an empty list.
+- The guide ("What is on the step") and the details file (the message table, the status line's
+  row, the paragraph on the Layout step's messages) say so. Pictures `320-layout-beside.png` and
+  `680-layout-beside.png` show the case (`make -C wizard look-panel-feedback`).
+
+**Minor findings.**
+
+1. Items 1, 3 to 9 and 27 built: no change needed.
+2. Hand mutations caught: no change needed.
+3. `test_a_focused_setting_is_never_hidden_under_the_pinned_heading[320]` passing without the
+   sticky band: **not changed.** It tests the scroll padding, which holds with or without the
+   band; the flush test covers the sticky itself, as the reviewer says. Together they cover both.
+4. `look-panel-feedback` missing from `.PHONY`: **fixed** in `wizard/Makefile`. The repository's
+   `CLAUDE.md` target list is the integration lane's: listed under "Needed from another lane".
+5. "advanced settings" as a plural in test names and comments: **fixed** to the singular in
+   `tests/settings.test.js` (three test names), `tests_browser/test_settings_step.py`, and the
+   comments in `settings.js`, `state.js`, `storage.js` and `panel/printer-icon.js`.
+6. Merge risk with the Layout lane over `index.html`, `layout-step.js` and `#layout-errors`:
+   still listed under "Needed from another lane"; round 3 adds `drawMessages`' order and its
+   copy of `holdsByNote`'s rule, which must follow any change the Layout lane makes to that rule.
+7. `PLAYWRIGHT_BROWSERS_PATH` when pytest is called directly: as recorded.
+
+**Needed from another lane (round 3).** The integration lane: name `look-panel-feedback` in the
+repository's `CLAUDE.md` list of the wizard's targets. The Layout lane: if `holdsByNote` in
+`layout.js` changes, `drawMessages` in `panel/layout-step.js` follows it (or the model could
+carry the beside hold itself, which would remove the copy of the rule).
+
+Suites after round 3 (Wed 12-02 17:00 to 17:20 PT):
+
+- `make -C wizard test-page` (random order, seed 3365246694): 1,290 run, 1,285 passed, the same
+  5 of the Layout lane failing (shared plates).
+- `make -C wizard test-tools`: 320 passed.
+- `make -C wizard test-browser` under `fb-browser.lock`, random order (seed 438541324): 330
+  passed (328 before, plus the new test at two widths).
+- `contracts/scripts/check_user_words.py`: ok.
