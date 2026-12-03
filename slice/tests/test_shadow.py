@@ -1,0 +1,366 @@
+"""The spacing rule measures shadows (contracts/plate-configuration.md, "The spacing rule:
+shadows"): the outline and anchors shadow.py finds, held to the shadow built the slow way
+(the union of every projected triangle), and the placement check that uses them, through
+service.read_plate_configuration."""
+import math
+
+import numpy as np
+import pytest
+import shapely
+import shapely.affinity
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from helpers import (CONTRACTS, FIXTURES, Parts, ball_stl, box_stl, cylinder_stl, l_prism_stl, mesh_stl, part_entry,
+                     phase_2)
+from penguin_slice import plate, service, shadow
+from penguin_slice.mesh import _hull, read_binary_stl, read_mesh, read_triangles
+from penguin_slice.service import PlateConfigurationRefused
+
+PARTS = CONTRACTS / "examples" / "parts"
+CORNER, RING, LEDGE, SPACER = ((PARTS / name).read_bytes() for name in ("corner.stl", "ring.stl", "ledge.stl",
+                                                                        "spacer.stl"))
+FRC = FIXTURES / "frc-parts"
+
+
+def union_shadow(mesh, matrix):
+    """The shadow by the contract's definition, built the slow way: the union of every
+    projected triangle (one seen edge on as its segment)."""
+    xy = (mesh.vertices @ np.asarray(matrix, dtype=np.float64).T)[:, :2]
+    pieces = [shapely.Polygon(t) if abs(shadow._cross(t[0:1], t[1:2], t[2])[0]) > 1e-12 else
+              shapely.LineString(t[[0, 1, 2]]).convex_hull for t in xy[mesh.faces]]
+    return shapely.union_all(pieces)
+
+
+def tilted(degrees_x, degrees_y):
+    ax, ay = math.radians(degrees_x), math.radians(degrees_y)
+    rx = ((1, 0, 0), (0, math.cos(ax), -math.sin(ax)), (0, math.sin(ax), math.cos(ax)))
+    ry = ((math.cos(ay), 0, math.sin(ay)), (0, 1, 0), (-math.sin(ay), 0, math.cos(ay)))
+    return [[sum(ry[i][k] * rx[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+SHAPES = {"box": box_stl(20, 30, 10), "l_prism": l_prism_stl(), "cylinder": cylinder_stl(), "ball": ball_stl(),
+          "corner": CORNER, "ring": RING, "ledge": LEDGE, "pulley": (FRC / "pulley-v3.stl").read_bytes(),
+          "inner_spacer": (FRC / "inner-spacer.stl").read_bytes()}
+TURNS = {"up": plate.ORIENTATION_MATRICES["+z"], "on_its_side": plate.ORIENTATION_MATRICES["+x"],
+         "tilted": tilted(25, -40)}
+
+
+class TestTheOutline:
+    @pytest.mark.parametrize("turn", sorted(TURNS))
+    @pytest.mark.parametrize("name", sorted(SHAPES))
+    def test_the_outline_holds_the_shadows_boundary_and_lies_in_the_shadow(self, name, turn):
+        mesh = read_mesh(SHAPES[name])
+        segments, anchors = shadow.outline(mesh, shadow.edge_table(mesh), TURNS[turn])
+        union = union_shadow(mesh, TURNS[turn])
+        lines = shapely.linestrings(segments)
+        # Every segment and anchor lies in the shadow.
+        assert shapely.distance(union, lines).max() < 1e-9
+        assert shapely.distance(union, shapely.points(anchors)).max() < 1e-9
+        # Every point of the shadow's boundary lies on a segment (GEOS's union leaves holes of
+        # no area where triangles meet, which are not the shadow's).
+        tree = shapely.STRtree(lines)
+        for polygon in getattr(union, "geoms", [union]):
+            if polygon.geom_type != "Polygon":          # a piece of triangles seen edge on
+                rings = [polygon]
+            else:
+                rings = [polygon.exterior] + [r for r in polygon.interiors if shapely.Polygon(r).area > 1e-6]
+            for ring in rings:
+                corners = shapely.points(shapely.get_coordinates(ring))
+                assert tree.query_nearest(corners, return_distance=True)[1].max() < 1e-9
+
+    def test_a_box_seen_from_above_is_its_four_sides(self):
+        mesh = read_mesh(box_stl(20, 30, 10))
+        segments, anchors = shadow.outline(mesh, shadow.edge_table(mesh), TURNS["up"])
+        assert sorted(map(tuple, segments.reshape(-1, 4).tolist())) == [
+            (0.0, 0.0, 0.0, 30.0), (0.0, 0.0, 20.0, 0.0), (0.0, 30.0, 20.0, 30.0), (20.0, 0.0, 20.0, 30.0)]
+        assert len(anchors) == 1
+
+    def test_the_edges_inside_an_l_are_left_out(self):
+        """The corner's top and bottom are fans of triangles: the edges between them lie inside
+        the L and are not kept; its six sides are."""
+        mesh = read_mesh(CORNER)
+        segments, _ = shadow.outline(mesh, shadow.edge_table(mesh), TURNS["up"])
+        assert len(segments) == 6
+
+    def test_a_ring_has_an_anchor_on_each_of_its_two_outlines(self):
+        mesh = read_mesh(RING)
+        _, anchors = shadow.outline(mesh, shadow.edge_table(mesh), TURNS["up"])
+        outer = shapely.box(*mesh.vertices[:, :2].min(axis=0), *mesh.vertices[:, :2].max(axis=0)).exterior
+        assert len(anchors) == 2
+        assert sorted(outer.distance(shapely.Point(a)) < 1e-9 for a in anchors) == [False, True]
+
+    def test_a_triangle_seen_edge_on_counts_as_its_segment(self):
+        """A square plate with a fin standing up from one edge, out beyond the square: an open
+        surface, so the fin's projection, a segment, is part of the shadow."""
+        vertices = [(0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 10, 0), (10, 5, 0), (20, 5, 0), (20, 5, 8)]
+        mesh = read_mesh(mesh_stl(vertices, [(0, 1, 2), (0, 2, 3), (4, 5, 6)]))
+        segments, _ = shadow.outline(mesh, shadow.edge_table(mesh), TURNS["up"])
+        assert ((10.0, 5.0), (20.0, 5.0)) in [tuple(map(tuple, s)) for s in segments.tolist()]
+
+    def test_read_mesh_joins_the_corners_as_read_binary_stl_does(self):
+        data = (FRC / "pulley-v3.stl").read_bytes()
+        fast, checked = read_mesh(data, 25.4), read_binary_stl(data, "Pulley", scale=25.4)
+        assert np.array_equal(fast.vertices, checked.vertices) and np.array_equal(fast.faces, checked.faces)
+        assert fast.triangles == checked.triangles
+
+
+class TestTriangles:
+    """A triangle and two seen edge on (an open surface)."""
+    STL = mesh_stl([(0, 0, 0), (10, 0, 0), (0, 10, 0), (20, 0, 0), (20, 0, 5), (20, 6, 9), (30, 0, 0), (40, 0, 0),
+                    (50, 0, 3)], [(0, 1, 2), (3, 4, 5), (6, 7, 8)])
+
+    @pytest.mark.parametrize("point, inside", [((1, 1), True), ((5, 5), True), ((0, 0), True), ((6, 6), False),
+                                               ((-1, 1), False), ((20, 3), False), ((35, 0), False), ((35, 1), False),
+                                               ((60, 60), False)])
+    def test_a_point_in_a_triangle_or_on_its_edge(self, point, inside):
+        """A triangle seen edge on holds no point: its edges are in the outline, which the
+        rule measures first."""
+        triangles = shadow.Triangles(read_triangles(self.STL), TURNS["up"])
+        assert triangles.hold_any(np.array([point], dtype=float)) is inside
+
+    def test_the_triangles_are_taken_about_a_centre(self):
+        triangles = shadow.Triangles(read_triangles(self.STL), TURNS["up"], centre=(10.0, 10.0, 0.0))
+        assert triangles.hold_any(np.array([[-9.0, -9.0]])) is True
+        assert triangles.hold_any(np.array([[1.0, 1.0]])) is False
+
+    def test_no_points_or_no_triangles_with_an_inside(self):
+        assert shadow.Triangles(read_triangles(self.STL), TURNS["up"]).hold_any(np.zeros((0, 2))) is False
+        flat = read_triangles(mesh_stl([(0, 0, 0), (10, 0, 0), (10, 0, 9)], [(0, 1, 2)]))
+        assert shadow.Triangles(flat, TURNS["up"]).hold_any(np.array([[5.0, 0.0]])) is False
+
+    def test_unplaced_undoes_placed(self):
+        points = np.array([[1.0, 2.0], [-3.0, 7.5]])
+        move = (plate._cos_sin(37), (4.0, -2.0, 0.0), 120.0, 80.0)
+        assert shadow.unplaced(shadow.placed(points, *move), *move) == pytest.approx(points, abs=1e-12)
+
+
+def read(parts, instances, supports=False, store_parts=(("corner", "Corner", CORNER),)):
+    """The plate configuration read against `parts` (helpers.Parts), its parts uploaded."""
+    for _, _, data in store_parts:
+        parts.add(data)
+    data = phase_2({key: (name, stl) for key, name, stl in store_parts}, instances,
+                   overrides={"enable_support": "1" if supports else "0"})
+    return parts.read(data)
+
+
+def corner(x, y, angle=0, ref="corner"):
+    return {"ref": ref, "orientation": "+z", "angle": angle, "x": x, "y": y}
+
+
+class TestTheRule:
+    """The corner (contracts/examples/parts/corner.stl) is an L 60 mm square with arms 10 mm
+    wide, centred on its footprint: the second corner moved by (s, s) lies s - 10 mm from the
+    first's arms, its footprint inside the first's."""
+
+    @pytest.mark.parametrize("step, accepted", [(15.01, True), (14.99, False), (25.0, True)])
+    def test_nested_corners_pass_by_their_true_outlines(self, tmp_path, step, accepted):
+        parts = Parts(tmp_path)
+        instances = [corner(100, 120), corner(100 + step, 120 + step)]
+        if accepted:
+            assert len(read(parts, instances).instances) == 2
+        else:
+            report = pytest.raises(PlateConfigurationRefused, read, parts, instances).value
+            assert report.where == {"part": "Corner", "instance": "Corner #1", "other_instance": "Corner #2"}
+            assert report.message == "Corner #1 and Corner #2 are closer than 5 mm."
+
+    def test_a_turned_corner_nested_from_the_other_side(self, tmp_path):
+        """Turned 180 degrees, the second corner faces the first: their arms interlock."""
+        parts = Parts(tmp_path)
+        # The first's arms run along x = 70..130, y = 90..100 and x = 70..80, y = 90..150; the
+        # second, turned, along x = 90..150 with y = 140..150 and x = 140..150: 40 mm apart.
+        assert len(read(parts, [corner(100, 120), corner(120, 120, angle=180)]).instances) == 2
+
+    @pytest.mark.parametrize("first_under", [True, False])
+    def test_a_part_wholly_under_anothers_overhang_is_too_close(self, tmp_path, first_under):
+        """A 4 mm box under the middle of the ledge's 20 mm shelf: its outline stays more than
+        5 mm from the ledge's, but it lies inside the ledge's shadow, 0 mm from it. Found from
+        either instance's side."""
+        parts = Parts(tmp_path)
+        small = box_stl(4, 4, 4)
+        ledge_footprint = read_binary_stl(LEDGE, "Ledge")
+        low, high = ledge_footprint.vertices.min(axis=0), ledge_footprint.vertices.max(axis=0)
+        centre = (low + high) / 2
+        # The shelf overhangs on the side of +x or -x: the 20 mm of the shadow the block does
+        # not stand on.
+        block = read_binary_stl(LEDGE, "Ledge").vertices
+        foot = block[block[:, 2] <= low[2] + 1e-6][:, 0]
+        shelf_x = (high[0] + foot.max()) / 2 if high[0] - foot.max() > 1 else (low[0] + foot.min()) / 2
+        x = 170.0 + shelf_x - centre[0]
+        instances = [{"ref": "box", "orientation": "+z", "angle": 0, "x": x, "y": 160.0}, corner(170, 160, ref="ledge")]
+        if not first_under:
+            instances.reverse()
+        report = pytest.raises(PlateConfigurationRefused, read, parts, instances,
+                               store_parts=(("ledge", "Ledge", LEDGE), ("box", "Box", small))).value
+        assert report.error_code == "slice.placement_too_close"
+        assert {report.where["instance"], report.where["other_instance"]} == {"Ledge #1", "Box #1"}
+
+    def test_a_spacer_in_a_rings_hole_passes(self, tmp_path):
+        parts = Parts(tmp_path)
+        instances = [corner(170, 160, ref="ring"), corner(170, 160, ref="spacer")]
+        # The hole is 60 by 50 mm, the spacer 40 by 30: 10 mm clear all round.
+        assert len(read(parts, instances, store_parts=(("ring", "Ring", RING), ("spacer", "Spacer", SPACER)))
+                   .instances) == 2
+
+    def test_supports_ask_twelve_mm_between_shadows(self, tmp_path):
+        parts = Parts(tmp_path)
+        assert len(read(parts, [corner(100, 120), corner(122.01, 142.01)], supports=True).instances) == 2
+        report = pytest.raises(PlateConfigurationRefused, read, parts, [corner(100, 120), corner(121.99, 141.99)],
+                               supports=True).value
+        assert report.message == ("Corner #1 and Corner #2 are closer than 12 mm, the room supports need between "
+                                  "instances.")
+
+
+class TestTheWork:
+    def test_only_instances_whose_footprints_come_near_are_read(self, tmp_path, monkeypatch):
+        """Instances far apart are decided by their footprints alone: no part file is read."""
+        reads = []
+        real = service.read_mesh
+        monkeypatch.setattr(service, "read_mesh", lambda data, scale: reads.append(len(data)) or real(data, scale))
+        parts = Parts(tmp_path)
+        read(parts, [corner(50, 50), corner(200, 200)])
+        assert reads == []
+        read(parts, [corner(100, 120), corner(115.01, 135.01), corner(250, 250)])
+        assert reads == [len(CORNER)]
+
+    def test_each_part_is_read_once_for_its_rotations_and_its_shadows(self, tmp_path, monkeypatch):
+        reads = []
+        real = service.read_mesh
+        monkeypatch.setattr(service, "read_mesh", lambda data, scale: reads.append(len(data)) or real(data, scale))
+        parts = Parts(tmp_path)
+        rotated = dict(corner(100, 120), rotation=[1.0, 0.0, 0.0, 0.0])
+        del rotated["orientation"]
+        read(parts, [rotated, corner(115.01, 135.01), corner(130.02, 150.02)])
+        assert reads == [len(CORNER)]
+
+    def test_only_the_outline_near_the_other_instances_is_kept(self, tmp_path, monkeypatch):
+        """Two discs of a hundred sides, 4 mm apart: each instance keeps only the outline
+        near the other, under half of its hundred sides."""
+        parts = Parts(tmp_path)
+        disc = cylinder_stl(10.0, 5.0, segments=100)
+        parts.add(disc)
+        data = phase_2({"disc": ("Disc", disc)}, [corner(100, 100, ref="disc"), corner(124, 100, ref="disc")])
+        kept = {}
+        real = plate.check_placement
+
+        def spy(instances, placing, plate_, shadows=None):
+            def recorded(regions):
+                found = shadows(regions)
+                kept.update({i: len(found.outline(i)) for i in regions})
+                return found
+            return real(instances, placing, plate_, shadows=recorded)
+        monkeypatch.setattr(service, "check_placement", spy)
+        assert pytest.raises(PlateConfigurationRefused, parts.read, data).value.error_code == \
+            "slice.placement_too_close"
+        assert set(kept) == {0, 1} and all(0 < count < 50 for count in kept.values())
+
+    def test_a_part_gone_from_the_store_when_its_shadow_is_needed_is_missing(self, tmp_path):
+        parts = Parts(tmp_path)
+        parts.add(CORNER)
+        parts.store.get(*next(iter(parts.store._entries))).path.unlink()
+        data = phase_2({"corner": ("Corner", CORNER)}, [corner(100, 120), corner(115.01, 135.01)])
+        report = pytest.raises(PlateConfigurationRefused, parts.read, data).value
+        assert report.error_code == "slice.part_missing"
+        assert report.where["missing_parts"] == [{"key": "corner", **{k: v for k, v in part_entry("Corner", CORNER)
+                                                                      .items() if k != "name"}}]
+
+
+class TestShortcuts:
+    """The cheap answers before a pair is measured: each is exact when it answers."""
+
+    @settings(max_examples=60, deadline=None)
+    @given(seed=st.integers(0, 2 ** 32 - 1))
+    def test_an_end_of_each_in_one_square_is_within_the_spacing(self, seed):
+        rng = np.random.default_rng(seed)
+        a, b = rng.uniform(0, 40, (20, 2, 2)), rng.uniform(20, 60, (20, 2, 2))
+        if not plate._cells(a, 5.0).isdisjoint(plate._cells(b, 5.0)):
+            assert plate._segment_distances(a, b) <= 5.0
+
+    def test_no_squares_far_off_any_plate_or_for_a_spacing_under_a_square(self):
+        far = np.array([[(2e6, 0.0), (2e6, 1.0)]])
+        assert plate._cells(far, 5.0) == set() and plate._cells(far / 1e6, 1.0) == set()
+
+    @pytest.mark.parametrize("point, depth, inside", [((5, 5), 4.9, True), ((5, 5), 5.0, False), ((1, 5), 0.5, True),
+                                                     ((1, 5), 1.0, False), ((11, 5), 0.0, False)])
+    def test_a_point_deep_inside_a_footprint(self, point, depth, inside):
+        square = [(0, 0), (10, 0), (10, 10), (0, 10), (0, 10)]          # a repeated corner is skipped
+        assert plate._deep_inside(square, np.array([point], dtype=float), depth) is inside
+
+    def test_nothing_is_deep_inside_a_footprint_of_no_area(self):
+        assert plate._deep_inside([(0, 0), (10, 0), (0, 0)], np.array([[5.0, 0.0]]), -1.0) is False
+
+    def test_past_eight_boxes_one_box_round_them_all(self):
+        segments = np.array([[(x, 0.0), (x + 1, 0.0)] for x in range(0, 100, 2)], dtype=float)
+        boxes = [(x, -1.0, x + 0.5, 1.0) for x in range(0, 90, 10)]            # nine boxes
+        assert len(shadow.near(segments, boxes[:8])) == 8
+        assert len(shadow.near(segments, boxes)) == 41
+
+    def test_nested_corners_never_read_their_triangles(self, tmp_path, monkeypatch):
+        """The corners' anchors (each piece's rightmost corner) are never deep inside the
+        other's footprint, so no triangles are read; the ledge's box is."""
+        reads = []
+        real = service._PartMeshes.triangles
+        monkeypatch.setattr(service._PartMeshes, "triangles", lambda self, ref: reads.append(ref) or real(self, ref))
+        read(Parts(tmp_path), [corner(100, 120), corner(115.01, 135.01), corner(130.02, 150.02)])
+        assert reads == []
+
+    def test_an_instance_far_off_the_plate_is_off_the_plate(self, tmp_path):
+        parts = Parts(tmp_path)
+        report = pytest.raises(PlateConfigurationRefused, read, parts, [corner(1e7, 1e7), corner(1e7 + 15.01,
+                                                                                               1e7 + 15.01)]).value
+        assert report.error_code == "slice.placement_off_plate"
+
+
+class TestOutlinesWithin:
+    """Two outlines are within a distance by every pair of segments compared, or through the
+    spatial index for many: both give GEOS's own distance's answer."""
+
+    @settings(max_examples=40, deadline=None)
+    @given(seed=st.integers(0, 2 ** 32 - 1), limit=st.floats(0.0, 8.0))
+    def test_both_ways_agree_with_geos(self, seed, limit):
+        rng = np.random.default_rng(seed)
+        a = rng.uniform(0, 60, (30, 2, 2))
+        b = rng.uniform(40, 100, (30, 2, 2))
+        exact = shapely.distance(shapely.multilinestrings(list(a)), shapely.multilinestrings(list(b)))
+        if abs(exact - limit) < 1e-9:
+            return
+        assert plate._segment_distances(a, b) == pytest.approx(exact, abs=1e-9)
+        direct = plate._outlines_within(a, b, limit)
+        indexed = plate._outlines_within(a, b, limit, direct_pairs=0)
+        assert direct == indexed == (exact <= limit)
+
+    def test_crossing_and_touching_segments_are_0_apart(self):
+        cross = np.array([[(0.0, 0.0), (10.0, 10.0)]]), np.array([[(0.0, 10.0), (10.0, 0.0)]])
+        touch = np.array([[(0.0, 0.0), (10.0, 0.0)]]), np.array([[(10.0, 0.0), (10.0, 5.0)]])
+        assert plate._segment_distances(*cross) == 0.0 and plate._segment_distances(*touch) == 0.0
+        assert plate._outlines_within(np.zeros((0, 2, 2)), touch[1], 1.0) is False
+
+
+class TestAgainstTheDefinition:
+    """Two corners at any angles and places: the check refuses them exactly when their
+    shadows, built the slow way, are closer than 5 mm (away from the band of 0.005 mm round
+    the figure where the contract lets two checks differ)."""
+
+    @settings(max_examples=60, deadline=None)
+    @given(angle=st.integers(0, 359), other=st.integers(0, 359), dx=st.floats(-70, 70), dy=st.floats(-70, 70))
+    def test_the_check_agrees_with_the_union_of_triangles(self, tmp_path_factory, angle, other, dx, dy):
+        mesh = read_mesh(CORNER)
+        offset = (mesh.vertices.min(axis=0) + mesh.vertices.max(axis=0)) / 2
+        first = shapely.affinity.translate(shapely.affinity.rotate(
+            shapely.affinity.translate(union_shadow(mesh, TURNS["up"]), -offset[0], -offset[1]), angle,
+            origin=(0, 0)), 170, 160)
+        second = shapely.affinity.translate(shapely.affinity.rotate(
+            shapely.affinity.translate(union_shadow(mesh, TURNS["up"]), -offset[0], -offset[1]), other,
+            origin=(0, 0)), 170 + dx, 160 + dy)
+        distance = first.distance(second)
+        if abs(distance - plate.SPACING_MM) < 0.005:
+            return
+        parts = Parts(tmp_path_factory.mktemp("plate"))
+        instances = [corner(170, 160, angle), corner(170 + dx, 160 + dy, other)]
+        try:
+            read(parts, instances)
+            refused = False
+        except PlateConfigurationRefused as exc:
+            assert exc.error_code == "slice.placement_too_close"
+            refused = True
+        assert refused == (distance < plate.SPACING_MM), distance

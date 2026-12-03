@@ -3,6 +3,7 @@
 The pure-Python slicer.stl_bounds stays for the sample part only; a part can be 157,284
 triangles (limits.MAX_PART_TRIANGLES), which numpy reads in a fraction of the time and memory.
 """
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -161,11 +162,27 @@ def read_binary_stl(data, name, source="the STL", scale=1.0):
     return mesh
 
 
+def read_triangles(data, scale=1.0):
+    """The triangles (m, 3, 3) of a binary STL that passed read_binary_stl when it arrived
+    (a part of the part store), read again without its checks, in millimetres by `scale`."""
+    count = _binary_triangle_count(data)
+    records = np.frombuffer(data, dtype=_TRIANGLE, count=count, offset=84)
+    return np.stack((records['v0'], records['v1'], records['v2']), axis=1).astype(np.float64) * scale
+
+
+def read_mesh(data, scale=1.0):
+    """The mesh of such a part (read_triangles), its corners joined as read_binary_stl joins
+    them."""
+    triangles = read_triangles(data, scale)
+    vertices, inverse = _unique_rows(triangles.reshape(-1, 3))
+    return Mesh(vertices, inverse.reshape(-1, 3), len(triangles))
+
+
 def _unique_rows(rows):
-    """np.unique(rows, axis=0, return_inverse=True) for an (n, 3) float array, the same
+    """np.unique(rows, axis=0, return_inverse=True) for an (n, k) float array, the same
     rows in the same order, by one lexsort instead of a sort of structured rows (about six
     times faster on a part at the triangle cap)."""
-    order = np.lexsort((rows[:, 2], rows[:, 1], rows[:, 0]))
+    order = np.lexsort(rows.T[::-1])
     ordered = rows[order]
     first = np.empty(len(ordered), dtype=bool)
     first[:1] = True
@@ -183,6 +200,12 @@ def _unique_pairs(pairs, count):
 
 def _components(edges, count):
     """The number of connected pieces among `count` vertices joined by `edges` (k x 2)."""
+    return int(len(np.unique(_component_roots(edges, count))))
+
+
+def _component_roots(edges, count):
+    """For each of `count` vertices joined by `edges` (k x 2), one vertex of its connected
+    piece, the same for every vertex of the piece."""
     parent = np.arange(count)
     a, b = edges[:, 0], edges[:, 1]
     while True:
@@ -199,7 +222,7 @@ def _components(edges, count):
                 break
             hooked = jumped
         if np.array_equal(hooked, parent):
-            return int(len(np.unique(parent)))
+            return parent
         parent = hooked
 
 
@@ -280,8 +303,31 @@ def part_size_mm(mesh):
     return {'x': round(x, 3), 'y': round(y, 3), 'z': round(z, 3)}
 
 
+def _hull_candidates(points):
+    """The points that may be corners of their convex hull: the lowest, rightmost, highest
+    and leftmost points and those outside the quadrilateral they make (Akl and Toussaint's
+    first step), so that the hull of a part's many points is found from few."""
+    points = np.asarray(points, dtype=np.float64)
+    if len(points) < 64:
+        return points
+    corners = points[[np.argmin(points[:, 1]), np.argmax(points[:, 0]), np.argmax(points[:, 1]),
+                      np.argmin(points[:, 0])]]
+    inside = np.ones(len(points), dtype=bool)
+    for k in range(4):
+        u, v = corners[k], corners[(k + 1) % 4]
+        length = math.hypot(v[0] - u[0], v[1] - u[1])
+        if length == 0:
+            continue
+        # A point on a side of the quadrilateral, or a nanometre outside it (a part's points
+        # turned in floating point), is no corner of the hull worth keeping: the hull's
+        # points are kept to a micrometre.
+        inside &= ((v[0] - u[0]) * (points[:, 1] - u[1]) - (v[1] - u[1]) * (points[:, 0] - u[0])) / length >= -1e-6
+    return np.vstack([corners, points[~inside]])
+
+
 def _hull(points):
     """Counterclockwise convex hull of 2D points, without the closing point."""
+    points = _hull_candidates(points)
     geometry = shapely.MultiPoint(points).convex_hull
     if geometry.geom_type != 'Polygon':         # every point on one line: its bounding box
         geometry = shapely.MultiPoint(points).envelope

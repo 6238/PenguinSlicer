@@ -361,7 +361,7 @@ class TestRead:
         monkeypatch.setattr(service, "_checked_part", lambda key, part, entry, plate: service.CheckedPart(
             name=part["name"], stl_path=entry.path, footprints={}, triangles=limits.MAX_PART_TRIANGLES,
             health={"volume_mm3": 1.0}))
-        monkeypatch.setattr(service, "check_placement", lambda *a: [])
+        monkeypatch.setattr(service, "check_placement", lambda *a, **k: [])
         instances = [{"ref": "box", "orientation": "+z", "angle": 0, "x": 100.0, "y": 100.0}] * limits.MAX_INSTANCES
         configuration = base.read(plate_configuration(instances=instances))
         assert configuration.triangles() == limits.MAX_INSTANCES * limits.MAX_PART_TRIANGLES == 23_592_600
@@ -589,14 +589,14 @@ class TestRead:
     def test_two_instances_with_one_rotation_read_the_part_once(self, base, monkeypatch):
         half = 0.5 ** 0.5
         reads = []
-        real = service.read_binary_stl
-        monkeypatch.setattr(service, "read_binary_stl", lambda *a, **k: reads.append(a[1]) or real(*a, **k))
+        real = service.read_mesh
+        monkeypatch.setattr(service, "read_mesh", lambda data, scale: reads.append(len(data)) or real(data, scale))
         data = plate_configuration()
         data["instances"][1] = {"ref": "box", "rotation": [half, 0.0, 0.0, half], "angle": 0, "x": 100.0, "y": 50.0}
         data["instances"][0] = {"ref": "box", "rotation": [half, 0.0, 0.0, half], "angle": 0, "x": 50.0, "y": 50.0}
         data["instances"][2] = {"ref": "box", "rotation": [1.0, 0.0, 0.0, 0.0], "angle": 0, "x": 150.0, "y": 50.0}
         base.read(data)
-        assert reads == ["Box"]
+        assert reads == [len(BOX)]
 
 
 class TestCheckPart:

@@ -55,10 +55,12 @@ from pathlib import Path
 import numpy as np
 
 from . import limits
-from .mesh import MeshError, health_warnings, orientation_footprints, read_binary_stl, turned_footprint
+from .mesh import (MeshError, health_warnings, orientation_footprints, read_binary_stl, read_mesh, read_triangles,
+                   turned_footprint)
 from .part_store import UNITS
-from .plate import (MARGIN_MM, ORIENTATIONS, TOO_CLOSE_SUPPORTS_REMEDY, check_placement, instance_labels,
-                    plate_from_printer, quaternion_matrix)
+from .plate import (MARGIN_MM, ORIENTATIONS, TOO_CLOSE_SUPPORTS_REMEDY, Shadows, _cos_sin, check_placement,
+                    instance_labels, plate_from_printer, quaternion_matrix, turn_matrix, turn_of)
+from .shadow import Triangles, edge_table, near, outline, placed, unplaced
 from .plate_3mf import delivered_file_name
 from .plate_configuration import CheckedPart, PlateConfiguration, run_plate_configuration
 from .print_config import (ProfileError, choose_profiles, load_catalog, printer_profile, supports_on,
@@ -419,25 +421,94 @@ def _checked_part(key, part, entry, plate):
                        sha256=entry.sha256, units=entry.units)
 
 
-def _place_rotations(instances, entries):
+class _PartMeshes:
+    """The meshes of one plate configuration's parts, each read from the part store at most
+    once while the plate is checked, in its units (mesh.read_mesh: the part passed every
+    check on a part when it arrived). A file gone from the part store meanwhile makes the
+    part missing."""
+
+    def __init__(self, entries):
+        self._entries = entries
+        self._meshes = {}
+
+    def __call__(self, ref):
+        if ref not in self._meshes:
+            self._meshes[ref] = read_mesh(self._read(ref), self._entries[ref].scale)
+        return self._meshes[ref]
+
+    def drop(self, ref):
+        """Forget a part's mesh, to free its memory."""
+        self._meshes.pop(ref, None)
+
+    def triangles(self, ref):
+        """The part's triangles (mesh.read_triangles), read again, not kept."""
+        return read_triangles(self._read(ref), self._entries[ref].scale)
+
+    def _read(self, ref):
+        part = self._entries[ref]
+        try:
+            return part.stl_path.read_bytes()
+        except OSError:
+            raise parts_missing([{"key": ref, "sha256": part.sha256, "units": part.units}]) from None
+
+
+def _place_rotations(instances, entries, meshes):
     """The footprint of each rotation an instance turns its part by, added to that part's
-    footprints under the rotation (plate.turn_of). The part's file is read once, in its
-    units; a file gone from the part store meanwhile makes the part missing."""
-    meshes = {}
+    footprints under the rotation (plate.turn_of)."""
     for instance in instances:
         if "rotation" not in instance:
             continue
         ref, turn = instance["ref"], tuple(instance["rotation"])
         part = entries[ref]
-        if turn in part.footprints:
-            continue
-        if ref not in meshes:
-            try:
-                data = part.stl_path.read_bytes()
-            except OSError:
-                raise parts_missing([{"key": ref, "sha256": part.sha256, "units": part.units}]) from None
-            meshes[ref] = read_binary_stl(data, part.name, source=str(part.stl_path), scale=part.scale)
-        part.footprints[turn] = turned_footprint(meshes[ref], quaternion_matrix(turn))
+        if turn not in part.footprints:
+            part.footprints[turn] = turned_footprint(meshes(ref), quaternion_matrix(turn))
+
+
+def _shadows(instances, entries, meshes, regions):
+    """The Shadows of the instances `regions` names (plate.check_placement's `shadows`).
+
+    Each part's edges are paired once and each of its turns projected once, its outline and
+    anchors kept for the turn about the footprint's centre, in single precision (to a few
+    hundred-thousandths of a millimetre); each part's mesh is then dropped. An instance's
+    outline is placed when asked for, and only its part near the instances it is tested
+    against is handed out. `holds` reads a part's triangles again and projects each turn it
+    is asked about once."""
+    by_part = {}
+    for i in regions:
+        instance = instances[i]
+        by_part.setdefault(instance["ref"], {}).setdefault(turn_of(instance), []).append(i)
+    turned = {}
+    for ref, turns in by_part.items():
+        mesh = meshes(ref)
+        table = edge_table(mesh)
+        for turn in turns:
+            segments, anchors = outline(mesh, table, turn_matrix(turn))
+            centre = np.asarray(entries[ref].footprints[turn]["offset"][:2], dtype=np.float64)
+            turned[ref, turn] = ((segments - centre).astype(np.float32), anchors - centre)
+        del table
+        meshes.drop(ref)
+
+    def move(i):
+        instance = instances[i]
+        return _cos_sin(instance["angle"]), (0.0, 0.0), instance["x"], instance["y"]
+
+    def outline_of(i):
+        segments, _ = turned[instances[i]["ref"], turn_of(instances[i])]
+        return near(placed(segments.astype(np.float64), *move(i)), regions[i])
+
+    def anchors_of(i):
+        return placed(turned[instances[i]["ref"], turn_of(instances[i])][1], *move(i))
+
+    def holds(asked):
+        found, by_turn = set(), {}
+        for i in asked:
+            by_turn.setdefault((instances[i]["ref"], turn_of(instances[i])), []).append(i)
+        for (ref, turn), indices in by_turn.items():
+            triangles = Triangles(meshes.triangles(ref), turn_matrix(turn), entries[ref].footprints[turn]["offset"])
+            found.update((i, j) for i in indices for j in asked[i]
+                         if triangles.hold_any(unplaced(anchors_of(j), *move(i))))
+        return found
+    return Shadows(outline_of, anchors_of, holds)
 
 
 def _normalised(instance):
@@ -490,15 +561,18 @@ def read_plate_configuration(data, find, environ=None):
     if missing:
         raise parts_missing(missing)
     entries = {ref: _checked_part(ref, parts[ref], found[ref], plate) for ref in used}
-    _place_rotations(instances, entries)
+    meshes = _PartMeshes(entries)
+    _place_rotations(instances, entries, meshes)
     volumes = [entries[c["ref"]].health["volume_mm3"] for c in instances]
-    placed = {ref: {"name": e.name, "footprints": e.footprints} for ref, e in entries.items()}
-    problems = check_placement(instances, placed, plate)
-    labels = instance_labels([placed[c["ref"]]["name"] for c in instances])
+    placing = {ref: {"name": e.name, "footprints": e.footprints} for ref, e in entries.items()}
+    problems = check_placement(instances, placing, plate,
+                               shadows=lambda regions: _shadows(instances, entries, meshes, regions))
+    del meshes
+    labels = instance_labels([placing[c["ref"]]["name"] for c in instances])
     if problems:
         first = problems[0]
         index = first["instances"][0]
-        where = {"part": placed[instances[index]["ref"]]["name"], "instance": labels[index]}
+        where = {"part": placing[instances[index]["ref"]]["name"], "instance": labels[index]}
         remedy = None
         if first["rule"] == "too_close":
             where["other_instance"] = labels[first["instances"][1]]
