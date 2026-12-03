@@ -192,6 +192,7 @@ function layShadow(topology, m, centre) {
   // it, so that the distances compare few edges.
   const kept = [];
   const seen = new Set();
+  const sides = new Map();
   for (let g = 0; g < groups; g++) {
     const a = lo[g], b = hi[g];
     const ex = px[b] - px[a], ey = py[b] - py[a];
@@ -208,13 +209,25 @@ function layShadow(topology, m, centre) {
     // triangle's edge) has triangles on one side at most; an edge of a triangle seen edge on has
     // none. Edges seen end on are points of other edges, but for a triangle seen end on from
     // every side, taken below.
-    const inside = (left || sideCovered(covering, px[a], py[a], px[b], py[b], -1))
-      && (right || sideCovered(covering, px[a], py[a], px[b], py[b], 1));
-    if (inside) continue;
-    // Edges one above another seen as one (the rings of a wall straight up): kept once.
+    // Edges one above another seen as one (the rings of a wall straight up): kept once, and
+    // whether a side of the edge is covered asked once for all of them, from the edge's ends in
+    // one order (the other order's side is the opposite one).
     const ka = `${px[a]},${py[a]}`, kb = `${px[b]},${py[b]}`;
-    const key = ka < kb ? `${ka},${kb}` : `${kb},${ka}`;
+    const forward = ka < kb;
+    const key = forward ? `${ka},${kb}` : `${kb},${ka}`;
     if (seen.has(key)) continue;
+    const covers = (side) => {
+      let known = sides.get(key);
+      if (!known) { known = new Map(); sides.set(key, known); }
+      const s = forward ? side : -side;
+      if (!known.has(s)) {
+        const [p, q] = forward ? [a, b] : [b, a];
+        known.set(s, sideCovered(covering, px[p], py[p], px[q], py[q], s));
+      }
+      return known.get(s);
+    };
+    const inside = (left || covers(-1)) && (right || covers(1));
+    if (inside) continue;
     seen.add(key);
     kept.push(g);
   }
