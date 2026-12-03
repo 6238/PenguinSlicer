@@ -195,6 +195,27 @@ class TestTheRule:
         assert report.error_code == "slice.placement_too_close"
         assert {report.where["instance"], report.where["other_instance"]} == {"Ledge #1", "Box #1"}
 
+    @pytest.mark.parametrize("first_under", [True, False])
+    def test_a_part_just_over_the_spacing_inside_anothers_overhang_is_too_close(self, tmp_path, first_under):
+        """The ledge (contracts/examples/parts/ledge.stl) is a block 20 mm long under x = 0..20
+        with a shelf over x = 20..40, 30 mm wide, centred at (170, 160): its shelf covers x =
+        170..190 on the plate, the block's wall at x = 170 and the shelf's end at x = 190 in its
+        outline. A 4 mm box at x = 180.5..184.5 stands 10.5 mm from the wall and 5.5 mm from
+        the shelf's end, its outline apart from the ledge's, its every corner only 5.5 mm
+        inside the ledge's footprint: it lies in the ledge's shadow and is refused. The box is
+        drawn far from its own origin, so that its anchors stand where the footprint's centre
+        puts them only if that centre is taken off exactly."""
+        parts = Parts(tmp_path)
+        instances = [{"ref": "box", "orientation": "+z", "angle": 0, "x": 182.5, "y": 160.0},
+                     corner(170, 160, ref="ledge")]
+        if not first_under:
+            instances.reverse()
+        box = box_stl(4, 4, 4, origin=(60.0, 40.0, 0.0))
+        report = pytest.raises(PlateConfigurationRefused, read, parts, instances,
+                               store_parts=(("ledge", "Ledge", LEDGE), ("box", "Box", box))).value
+        assert report.error_code == "slice.placement_too_close"
+        assert {report.where["instance"], report.where["other_instance"]} == {"Ledge #1", "Box #1"}
+
     def test_a_part_just_past_a_footprints_open_side_is_measured_by_the_shadow(self, tmp_path):
         """A 4 mm box 2.1 mm past the side of the corner's footprint that spans its hollow
         (the line x + y = 230 for a corner centred at (100, 120)), the footprints apart but
@@ -284,6 +305,16 @@ class TestShortcuts:
         a, b = rng.uniform(0, 40, (20, 2, 2)), rng.uniform(20, 60, (20, 2, 2))
         if not plate._cells(a, 5.0).isdisjoint(plate._cells(b, 5.0)):
             assert plate._segment_distances(a, b) <= 5.0
+
+    @settings(derandomize=True, database=None, max_examples=300, deadline=None)
+    @given(x=st.floats(-300, 300), y=st.floats(-300, 300), angle=st.floats(0, 2 * math.pi),
+           apart=st.floats(5.0 * (1 + 1e-9), 12.0))
+    def test_two_ends_more_than_the_spacing_apart_never_share_a_square(self, x, y, angle, apart):
+        """The square's side is what makes the answer sure: two ends further apart than the
+        spacing, by any amount up to 12 mm, never fall in one square."""
+        p = np.array([[(x, y), (x, y)]])
+        q = p + apart * np.array([math.cos(angle), math.sin(angle)])
+        assert plate._cells(p, 5.0).isdisjoint(plate._cells(q, 5.0))
 
     def test_no_squares_far_off_any_plate_or_for_a_spacing_under_a_square(self):
         far = np.array([[(2e6, 0.0), (2e6, 1.0)]])
