@@ -98,3 +98,58 @@ passed; wizard fast suite 1,373 page tests and 320 tool tests passed; both contr
 scripts "ok"; the joined suite (run because the receipt is part of how the front server
 and the slice service talk) 92 passed. The real-Orca suite was not run: no Orca call
 changed, only the wording one of its assertions checks.
+
+## Round 1, front
+
+Written Wed 12-02 22:43 PT. One finding answered with a ruling, two fixed. No change a user
+can see, so no pictures.
+
+1. **An earlier slice job's file is still served by its id after the plate changed and was
+   sliced again (minor, item 22).** Found as described: `GET /api/slices/<slice>/file` and
+   `/summary` answer each stored slice job with its own file and details for its two hours,
+   whatever later slice job of the same plate is stored, and a slice job whose plate changed
+   while it ran is stored like any other. Ruling: not built. (a) Item 22's scope for the
+   front server is that it "never answers a request for a plate's sliced file with one made
+   from an earlier plate configuration". No request names a plate; a request names a slice
+   job and is answered with that slice job's own file, never another's, which
+   `tests/test_no_old_sliced_file.py` holds. The owner's worry, "the user getting
+   out-of-date information", is about what the user is offered, and the finding itself
+   shows that in every case tried the wizard never offers, shows or sends an earlier slice
+   job's file: the only way to reach one is a hand-made request carrying an id that only the
+   user's own page ever held, for the user's own file, within its two hours. (b) The front
+   server does not know which slice jobs belong to one plate: its records hold the slice
+   job, the group and the description, not the plate's id. Retiring earlier slice jobs would
+   need the plate's id in every record, a search of the user's records each time a sliced
+   file is stored, and a rule for an earlier slice job whose file a print in progress still
+   keeps (phase 5's prints keep a file past its two hours); that is not a small fix, and it
+   would change the phase 5 rules for keeping a file, which nobody asked for. Left for the
+   owner to look at if a request by slice job is ever to mean "only the plate's latest".
+2. **The cookie cap's tests do not hold the line at 3,800 bytes (minor, item 24).** Found
+   true: both hand mutants (`< COOKIE_SIZE_LINE_BYTES + 200` in the first check, `<=` in the
+   search) passed the tests in `tests/test_identity.py` and `tests/test_groups.py`. Done:
+   `sealing_to` in `tests/test_identity.py` tunes the last group's name so the first groups
+   seal to a cookie of an exact size. `test_a_full_list_is_kept_whole_only_when_its_cookie_is_under_3800_bytes`
+   seals full lists of 3,798, 3,800, 3,802, 3,900 and 3,998 bytes: kept whole only at
+   3,798, one group fewer, under the line, otherwise.
+   `test_the_search_keeps_a_prefix_under_the_line_and_never_one_on_it` puts three more
+   groups after a first part of 3,798, 3,800 and 3,802 bytes: the search keeps that part only
+   at 3,798. 3,798 is the nearest size under the line a seal can make: an unpadded base64
+   text is never one character over a multiple of four, so 3,799 cannot be made. Seen
+   failing: the `+ 200` mutant fails four of the new cases (3,800 to 3,998), the search's
+   `<=` fails the search at 3,800, and the first check's `<=` fails the full list at 3,800;
+   `cookie.py` itself is unchanged. The details file's list of the cookie's tests says so.
+3. **The fast suite's time and count stated three ways (minor, item 25).** Found true, and
+   worse than stated: measured now, Wed 12-02 22:40 PT, at 2,040 tests (the eight new cases
+   above added) and a load of 2 to 3.5, `make -C front test` took 16.7 and 18.7 s on one
+   worker and `make -C front test-parallel` 11.1 and 11.8 s on two. The owner's 7 to 10 s
+   was measured at 1,028 tests; the time has doubled with the suite. Ruling: the owner's
+   ruling stands and nothing is built to make the suite faster, but no document says the
+   present time meets 7 to 10 s. Done: the front guide, the front details and the owner's
+   guide (item 25, "What falls short" and the suites table) give the same figures, 2,040
+   tests, 17 and 19 s on one worker, about 11 s on two, and say the time on one worker on
+   a machine with nothing else running is not measured. For the owner to look at: whether
+   17 to 19 s on one worker still counts as "seconds".
+
+Suites run after the fixes: the front server's fast suite, 2,040 passed, twice on one
+worker and twice on two. The joined suite was not run: nothing in how the components talk
+changed.
