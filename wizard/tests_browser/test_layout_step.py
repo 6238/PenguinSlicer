@@ -346,10 +346,8 @@ def test_shift_snaps_the_turn_to_45_degrees_mid_drag(page, front_server):
 
 def test_instances_turn_red_during_a_drag_with_the_message_at_the_top_and_back_at_once(page, front_server):
     """At every telling of the layout during a drag, the dragged instance is red exactly when the
-    status line at the top is red and names it (feedback item 13). The status line, green when
-    the press began, stays in its place and turns red there while the pointer is held, so the
-    view does not move under the pointer (feedback item 2); the red messages follow at the
-    release."""
+    status line at the top is red and names it (feedback item 13). The status line keeps its
+    place and its height, so the view does not move under the pointer (feedback item 2)."""
     w = open_layout(page, front_server, [spacer()], quantities={0: 2})
     w.run("wizard.layoutStep.view().topView(); " + FRAMES)
     a, b = w.run("return wizard.layout.model().instances.map((i) => ({ id: i.id, x: i.x, y: i.y }));")

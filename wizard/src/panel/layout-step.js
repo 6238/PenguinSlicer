@@ -54,33 +54,27 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
     b.addEventListener('click', run);
   }
 
-  // ---- the status line: a click on a red one scrolls to the messages
+  // ---- the status line: a click on a red one brings the messages under the view into sight
   const alert = $('#layout-alert');
-  alert.addEventListener('click', () => $('#layout-errors').scrollIntoView({ block: 'start' }));
+  alert.addEventListener('click', () => $('#layout-errors').scrollIntoView({ block: 'nearest' }));
 
-  // The status line and the messages sit above the view (feedback item 2), so a change in their
-  // height moves the view. While the pointer is held on the view (a drag, a turn by the handle)
-  // the messages are left as they are, and drawn again when it is let go: the view never moves
-  // under the pointer. The status line is one line whose height does not change: if it showed
-  // at the press (the plate was green), it is drawn at every change while held, and stays in its
-  // place when it turns red ('held'), so that its words always agree with the instances drawn
-  // red (feedback item 13). If the red messages showed at the press, they stay, and the status
-  // line stays hidden under them until the release.
-  let held = false;
-  let statusHeld = false;
-  $('#layout-view').addEventListener('pointerdown', () => {
-    held = true;
-    statusHeld = alert.classList.contains('ok');
-  }, true);
-  const letGo = () => {
-    if (!held) return;
-    held = false;
-    statusHeld = false;
-    alert.classList.remove('held');
-    if (store.get().step === 'layout') draw();
-  };
-  doc.addEventListener('pointerup', letGo, true);
-  doc.addEventListener('pointercancel', letGo, true);
+  // The view never moves on the page by itself (feedback items 11 and 13; the final review,
+  // round 1). Above it, only the status line, whose height never changes; under it, the selection
+  // line and the messages, which may grow and shrink. Growing under the view moves nothing above
+  // it; shrinking could, when the panel is scrolled to its end and the browser pulls the page
+  // down to fill it. So the step's height only grows while the user is on it: what the messages
+  // gave back is kept as room at the end of the step until the user next comes to it. Everything
+  // is drawn at every change, during a drag or a turn as well, so that the words always agree
+  // with the instances drawn red.
+  let floor = 0;
+  function keepHeight() {
+    const h = section.offsetHeight;
+    if (h > floor) { floor = h; section.style.minHeight = `${h}px`; }
+  }
+  function freeHeight() {
+    floor = 0;
+    section.style.minHeight = '';
+  }
 
   // A part's colour on the plate is its colour on the Parts step: by its place in the list.
   const colourOf = (key) => {
@@ -151,15 +145,11 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
 
   function draw() {
     const m = layout.model();
-    if (!held) {
-      drawStatus(m);
-      drawMessages(m);
-    } else if (statusHeld) {
-      drawStatus(m);
-      alert.classList.add('held');
-    }
+    drawStatus(m);
+    drawMessages(m);
     drawSelection(m);
     $('#layout-info').textContent = m.figures;
+    keepHeight();
   }
 
   // drawn at most once a frame: during a drag the layout changes on every pointer move
@@ -171,9 +161,7 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
   // Each use of the view, from showing the step to leaving it, sends one drawing summary.
   store.subscribe((state, before) => {
     if (state.step === 'layout' && before.step !== 'layout') {
-      held = false;
-      statusHeld = false;
-      alert.classList.remove('held');
+      freeHeight();
       ensureView();
       view?.beginUse();
       draw();

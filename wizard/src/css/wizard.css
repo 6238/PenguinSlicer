@@ -148,14 +148,15 @@ body { background: #f6f8fa; }
 #wizard .msg.closable .n-x { position: absolute; top: 4px; right: 4px; background: none; border: 0; color: var(--muted); font-size: 18px;
                              line-height: 1; cursor: pointer; padding: 0; width: 24px; height: 24px; }
 #wizard .msg.closable .n-x:hover { color: var(--ink); }
-/* The Layout step's red messages sit at the top of its step, under the toolbar and above the view.
-   While they show, the one-line status (which would only repeat the first of them) gives way to
-   them; for a plate that fits it says so in green. While a pointer held on the view takes the
-   plate from green to red, the status line stays in its place, red ('held'), until the release
-   draws the messages (panel/layout-step.js). */
-#wizard .layout-alert:not(.ok):not(.held) { display: none; }
+/* The Layout step: what holds Next is said at the top of the step by its status line, under the
+   toolbar and above the view, in the red message's style (its red edge at the left, its pale red
+   ground, its words bold and red); for a plate that fits the line says so in green. The line's
+   height never changes, so nothing above the view moves it on the page. The red messages with
+   their buttons sit under the view, as the mockup has them. */
+#wizard .layout-alert:not(.ok) { border-left: 4px solid var(--danger); padding-left: 8px; }
+#wizard .layout-alert:not(.ok) .first { font-weight: 600; }
 #wizard #layout-errors:empty { display: none; }
-#wizard #layout-errors { margin: 0 0 6px; }
+#wizard #layout-errors { margin: 6px 0; }
 #wizard #layout-errors > :first-child { margin-top: 0; }
 
 /* Items 3 and 4: the Parts step and the Settings step are one column at every width, at most
