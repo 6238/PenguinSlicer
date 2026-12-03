@@ -352,11 +352,15 @@ def test_a_printer_not_heard_from_yet_shows_its_line_and_send_is_off(page, print
 def test_no_printer_paired_names_no_printer_and_offers_download_and_the_link(page, printer_server):
     w = open_send_with(page, printer_server, example("printer-no-printer.json"))
     box = w.page.locator("#send-printer .msg.warn")
-    assert box.locator(".what").inner_text() == "No printer is paired with PenguinSlicer, so nothing can be sent."
-    assert box.locator(".todo").inner_text() == (
-        "Anyone in 6238 (Popcorn Penguins) can pair one: start the PenguinSlicer program on the computer beside the "
-        "printer and type the code it shows. Pair a printer. Meanwhile, download the file and print it from Orca Slicer "
-        "or Bambu Studio.")
+    assert box.locator(".what").inner_text() == "Sliced file cannot be sent directly to printer."
+    assert box.locator(".todo").inner_text() == "Follow these instructions to pair a printer with PenguinSlicer."
+    # the whole sentence is the link, to the page of instructions on GitHub, in a new tab (item 17)
+    link = box.locator(".todo a")
+    assert link.inner_text() == "Follow these instructions to pair a printer with PenguinSlicer."
+    assert link.get_attribute("href") == "https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md"
+    assert link.get_attribute("target") == "_blank"
+    assert link.get_attribute("rel") == "noopener"
+    assert "Orca" not in box.inner_text() and "Bambu" not in box.inner_text()
     assert w.page.locator("#final-action button").all_inner_texts() == ["Download the sliced file"]
     assert w.page.locator("#btn-do-caret").count() == 0
     assert w.page.locator(".clear-plate").count() == 0

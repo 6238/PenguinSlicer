@@ -137,18 +137,14 @@ BINARY_TRIANGLE_BYTES = 50    # 12 floats plus a uint16 attribute word
 PLATE_ARCHIVE = "plate" + ARCHIVE_SUFFIX
 
 SLICE_FAILED_MESSAGE = "The slicer could not slice this plate."
-# The debug log cannot tell which warning, if any, made a slice fail: a sound part on the
-# plate warns as well as a failing one does, and some failing parts warn of nothing. So
-# the warnings go after the general sentence, all of them, labelled as maybe unrelated.
-SLICE_FAILED_WARNED_MESSAGE = ("The slicer could not slice this plate. It also warned, though this may not be why it "
-                               "failed: {warnings}")
 UNSTARTABLE_MESSAGE = "The slicer could not be started."
 TIMEOUT_MESSAGE = "The slicer took too long on this plate."
 KILLED_MESSAGE = "Something on the server stopped the slicer before it finished."
 CRASHED_MESSAGE = "The slicer crashed while slicing this plate."
-OUT_OF_MEMORY_MESSAGE = "This plate is too large to slice: the slicer ran out of memory."
-MEMORY_CEILING_MESSAGE = ("This plate is too large to slice: the slicer needed more than the {ceiling_mb:,} MB "
-                          "of memory it may use.")
+# slice.out_of_memory: what the user can change is the plate; the memory, the ceiling and the
+# peak are the inside of the service, and the detail already holds them (the watchdog's
+# reading and the ceiling, the kernel's oom_kill count, or Orca's own words).
+OUT_OF_MEMORY_MESSAGE = "This plate is too large to slice."
 NO_LAYERS_MESSAGE = ("The slicer found no layers to print: a part's surface may have holes, or a part may be "
                      "too thin to slice.")
 PRINT_EMPTY_MESSAGE = ("The slicer found nothing it can print with these settings: a part may be thinner than "
@@ -867,7 +863,7 @@ def _peak_text(run):
 def _stop_error(run):
     """The exception for a stop the slice service sent to a running Orca."""
     if run.stopped == "memory":
-        return SliceError(MEMORY_CEILING_MESSAGE.format(ceiling_mb=run.memory_ceiling_kb // 1024),
+        return SliceError(OUT_OF_MEMORY_MESSAGE,
                           f"{_stop_detail(run)}: Orca's processes reached {_peak_text(run)}, over "
                           f"{_ceiling_text(run)}\n" + _tail(run.output, DETAIL_LINES - 1),
                           error_code="slice.out_of_memory", reason=MEMORY_STOP_REASON, run=run)
@@ -1019,10 +1015,12 @@ def orca_failure(run, output_dir, supports_on=None):
         return _too_close(SliceError(message, details, code, error_code=error_code, reason=reason, run=run),
                           output_dir, supports_on)
     if error_code == "slice.orca_failed":
-        # Orca's general failure: the warnings it reported while slicing are in its debug log only.
+        # Orca's general failure: the warnings it reported while slicing are in its debug log
+        # only. They go to the detail, never to the sentence: Orca's words reach a user on the
+        # two failures about a gap alone (contracts/error-report.md, Rules), and the debug log
+        # cannot tell which warning, if any, made the slice fail.
         logged = orca_log_warnings(output_dir)
         if logged:
-            message = SLICE_FAILED_WARNED_MESSAGE.format(warnings=" ".join(logged))
             first, _, rest = details.partition("\n")
             details = "\n".join([first] + [f"orca debug log warning: {w}" for w in logged] + [rest])
             reason = "\n".join([reason] + logged).strip()

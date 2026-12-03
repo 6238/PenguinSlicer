@@ -9,7 +9,7 @@
 // elsewhere, Escape, × or a second click on the icon; a click on details the pointer opened pins
 // them; a tap or Enter is a click (a touch pointer never opens them by resting). Opening them
 // closes the change details. The icon has no tooltip; its accessible name is the one sentence a
-// screen reader hears. In advanced mode the icon and its details move into advanced mode's own
+// screen reader hears. In advanced settings the icon and its details move into advanced settings' own
 // name line, as the mockup's do, so that the icon stays on top of every step.
 //
 // Below the details' rows (phase 5 item 4): with no printer paired, the pairing form (the field
@@ -302,7 +302,7 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
   });
   window.addEventListener('resize', place);
 
-  // Advanced mode fills the panel, header included: the icon and its details move into its name line.
+  // Advanced settings fill the panel, header included: the icon and its details move into its name line.
   function placeIcon(advanced) {
     if (!advBrand || advanced === inAdvanced) return;
     inAdvanced = advanced;
@@ -311,7 +311,7 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
     else { brandRow.append(icon); header.append(pop); }
   }
 
-  // drawn afresh only when the printer's status or advanced mode changes, so that nothing is
+  // drawn afresh only when the printer's status changes or advanced settings opens or closes, so that nothing is
   // replaced under the pointer for a change elsewhere in the panel
   function draw(state, before) {
     if (before && before.printerStatus === state.printerStatus && before.advanced === state.advanced) return;
@@ -324,12 +324,6 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
 
   return {
     open: () => open(true),
-    // The Send step's link Pair a printer: the details opened and pinned, the field focused when
-    // the form is there.
-    openPairing() {
-      open(true);
-      if (!form.hidden && !code.disabled) code.focus();
-    },
     close,
     isOpen,
   };

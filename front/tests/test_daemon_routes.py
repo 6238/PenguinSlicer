@@ -279,7 +279,7 @@ def test_over_http_a_body_just_under_the_web_servers_bound_reaches_the_relay_who
     assert status == 200 and len(served_relay.daemon_requests[0].body) == len(body)
 
 
-@pytest.mark.parametrize("length", [7_500_085, 7_500_094, 1_000_000_000])
+@pytest.mark.parametrize("length", [7_864_321, 7_864_330, 1_000_000_000])
 def test_over_http_a_body_over_the_web_servers_bound_is_refused_before_the_relay(
         running, length):
     # The one limit of the front server's own a daemon's request meets: the web server's

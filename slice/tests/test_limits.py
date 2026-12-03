@@ -12,8 +12,38 @@ from penguin_slice.plate_3mf import write_plate_3mf
 from penguin_slice.slicer import DEFAULT_TIMEOUT_S, _binary_triangle_count
 
 
-def test_part_bytes_follow_part_triangles():
-    assert limits.MAX_PART_BYTES == 7_500_084 == 84 + 50 * limits.MAX_PART_TRIANGLES
+def test_the_part_limits_are_7_5_mb_and_the_most_triangles_a_binary_stl_holds_within_it():
+    # The owner's feedback on the phase 2 review, item 20: 7.5 x 1,024 x 1,024 bytes, and the
+    # most triangles a binary STL (84 bytes, then 50 a triangle) holds within them.
+    assert limits.MAX_PART_BYTES == 7_864_320 == int(7.5 * 1024 * 1024)
+    assert limits.MAX_PART_TRIANGLES == 157_284
+    assert 84 + 50 * limits.MAX_PART_TRIANGLES == 7_864_284 <= limits.MAX_PART_BYTES
+    assert 84 + 50 * (limits.MAX_PART_TRIANGLES + 1) > limits.MAX_PART_BYTES
+
+
+class TestSizeWords:
+    """contracts/README.md, "Sizes a user reads": a kilobyte of 1,024 bytes and a megabyte of
+    1,048,576, rounded up to a tenth, the decimal only when it is not 0."""
+
+    @pytest.mark.parametrize("size, words", [
+        (0, "0 bytes"), (1, "1 byte"), (684, "684 bytes"), (1_000, "1,000 bytes"), (1_023, "1,023 bytes"),
+        (1_024, "1 kB"), (1_025, "1.1 kB"), (12_697, "12.4 kB"), (12_698, "12.5 kB"), (1_048_473, "1,023.9 kB"),
+        (1_048_474, "1 MB"), (1_048_576, "1 MB"), (1_048_577, "1.1 MB"),
+        (7_864_284, "7.5 MB"), (7_864_320, "7.5 MB"), (7_864_321, "7.6 MB"),
+        (52_428_800, "50 MB"), (52_428_801, "50.1 MB"), (53_791_948, "51.3 MB"), (53_791_949, "51.4 MB"),
+        (10_485_760_000, "10,000 MB"),
+    ])
+    def test_each_boundary(self, size, words):
+        assert limits.size_words(size) == words
+
+    def test_the_two_limits_read_as_the_owner_wrote_them(self):
+        assert limits.size_words(limits.MAX_PART_BYTES) == "7.5 MB"
+        assert limits.size_words(limits.MAX_SLICED_FILE_BYTES) == "50 MB"
+
+
+def test_the_sentences_of_size_state_the_limit_by_the_rule_for_sizes():
+    assert limits.TOO_DETAILED_BYTES_MESSAGE == "This part is too detailed to print here: it is larger than 7.5 MB."
+    assert limits.OUTPUT_TOO_LARGE_MESSAGE == "The sliced file of this plate is larger than the 50 MB a sliced file may be."
 
 
 def test_instance_and_part_caps():
@@ -24,7 +54,7 @@ def test_instance_and_part_caps():
 
 def test_sentences_follow_the_caps():
     assert limits.TOO_DETAILED_MESSAGE.format(name="Gear") == \
-        "Gear is too detailed to print here (over 150,000 triangles)."
+        "Gear is too detailed to print here (over 157,284 triangles)."
     assert limits.TOO_MANY_INSTANCES_MESSAGE.format(count=151) == \
         "This plate has 151 instances; the slicer takes up to 150 on one plate, so print the rest on a new plate."
     assert limits.TOO_MANY_PARTS_MESSAGE.format(count=26) == \

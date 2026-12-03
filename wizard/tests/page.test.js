@@ -90,8 +90,12 @@ test('every id of the page is one of the mockup\'s, in the mockup\'s order', () 
   const mockup = ids(readFileSync(join(MOCKUP, 'index.html'), 'utf8'));
   const ours = ids(html);
   assert.deepEqual(ours.filter((id) => !mockup.includes(id)), ['config-status', 'config-name', 'config-refresh']);
-  const shared = ours.filter((id) => mockup.includes(id));
+  // Moved on the owner's order (phase 2 review, item 2): the Layout step's messages sit above its
+  // view, right after the status line, where the mockup put them under it.
+  const moved = ['layout-errors'];
+  const shared = ours.filter((id) => mockup.includes(id) && !moved.includes(id));
   assert.deepEqual(shared, mockup.filter((id) => shared.includes(id)));
+  assert.equal(ours[ours.indexOf('layout-alert') + 1], 'layout-errors');
 });
 
 test('a reference to another site is caught in double quotes, single quotes or none', () => {

@@ -21,6 +21,7 @@ import pytest
 from helpers import FAILSAFE_S, TESTS, bounded, install_fake_orca, kill_fake, make_part
 from penguin_slice import slicer
 from penguin_slice.errors import error_report
+from penguin_slice.jobs import SERVICE_MESSAGE
 from penguin_slice.plate_3mf import write_plate_3mf
 from penguin_slice.slicer import OrcaExit, SliceCancelled, SliceError, Stop
 
@@ -38,6 +39,14 @@ def plate(tmp_path):
 def slice_with(tmp_path, monkeypatch, plate, mode, **kwargs):
     install_fake_orca(tmp_path, monkeypatch, mode)
     return slicer.slice_plate(plate, slicer.DEFAULT_PROFILES, tmp_path / "out", **kwargs)
+
+
+def evidence(report):
+    """A failure of the service's detail after its own sentence, which leads it; any other
+    report's detail whole."""
+    if report["message"] == SERVICE_MESSAGE:
+        return report["detail"].split("\n", 1)[1]
+    return report["detail"]
 
 
 def failure(tmp_path, monkeypatch, plate, mode, **kwargs):
@@ -162,7 +171,7 @@ class TestSignals:
         oom_counts(monkeypatch, 3, 4)
         _exc, report = failure(tmp_path, monkeypatch, plate, "sigkill")
         assert report["code"] == "slice.out_of_memory"
-        assert report["message"] == "This plate is too large to slice: the slicer ran out of memory."
+        assert report["message"] == "This plate is too large to slice."
         assert report["remedy"] == "Remove some instances or the largest part and print them on a new plate."
         assert report["retryable"] is False and report["action"] == "lower_quantities"
         assert report["detail"].startswith("ended by signal 9 (SIGKILL), not sent by the slice service; the "
@@ -179,22 +188,24 @@ class TestSignals:
         oom_counts(monkeypatch, before, after)
         _exc, report = failure(tmp_path, monkeypatch, plate, "sigkill")
         assert report["code"] == "slice.orca_killed"
-        assert report["message"] == "Something on the server stopped the slicer before it finished."
+        assert report["message"] == SERVICE_MESSAGE
         assert report["retryable"] is True
-        assert report["detail"].startswith(f"ended by signal 9 (SIGKILL), not sent by the slice service; {words}")
+        assert report["detail"].startswith("Something on the server stopped the slicer before it finished.\n")
+        assert evidence(report).startswith(f"ended by signal 9 (SIGKILL), not sent by the slice service; {words}")
 
     @pytest.mark.parametrize("mode, number", [("segv", 11), ("abort", 6)])
     def test_crash(self, tmp_path, monkeypatch, plate, mode, number):
         _exc, report = failure(tmp_path, monkeypatch, plate, mode)
         assert report["code"] == "slice.orca_crashed"
-        assert report["message"] == "The slicer crashed while slicing this plate."
+        assert report["message"] == SERVICE_MESSAGE
+        assert report["detail"].startswith("The slicer crashed while slicing this plate.\n")
         assert report["retryable"] is False
-        assert report["detail"].startswith(f"ended by signal {number} (")
+        assert evidence(report).startswith(f"ended by signal {number} (")
 
     def test_stopped_by_someone_else(self, tmp_path, monkeypatch, plate):
         _exc, report = failure(tmp_path, monkeypatch, plate, "sigterm")
         assert report["code"] == "slice.orca_killed"
-        assert report["message"] == "Something on the server stopped the slicer before it finished."
+        assert report["message"] == SERVICE_MESSAGE
         assert report["retryable"] is True
 
     def test_the_three_are_distinct(self, tmp_path, monkeypatch, plate):
@@ -328,8 +339,7 @@ class TestMemoryWatchdog:
         exc, report = self.stopped_failure(tmp_path, monkeypatch, plate, memory_ceiling_mb=900,
                                            on_progress=on_progress)
         assert report["code"] == "slice.out_of_memory"
-        assert report["message"] == ("This plate is too large to slice: the slicer needed more than the 900 MB of "
-                                     "memory it may use.")
+        assert report["message"] == "This plate is too large to slice."       # the ceiling is in the detail only
         assert report["retryable"] is False and report["action"] == "lower_quantities"
         assert report["detail"].startswith("stopped by the slice service (memory) with SIGTERM after ")
         assert ("Orca's processes reached a peak of 950,000 kB (the watchdog's high-water reading of Orca's "
@@ -353,7 +363,7 @@ class TestMemoryWatchdog:
         monkeypatch.setenv("PENGUIN_SLICE_MAX_PEAK_MB", "50")
         _seen, on_progress = self.readings(monkeypatch, [(60_000, 60_000)])
         _exc, report = self.stopped_failure(tmp_path, monkeypatch, plate, on_progress=on_progress)
-        assert report["code"] == "slice.out_of_memory" and "the 50 MB of memory" in report["message"]
+        assert report["code"] == "slice.out_of_memory" and "MB" not in report["message"]
         assert "over the ceiling of 51,200 kB" in report["detail"]
 
     def test_orca_under_the_ceiling_slices_and_its_peak_is_kept(self, tmp_path, monkeypatch, plate):
@@ -758,7 +768,7 @@ class TestAnOutsideSignalThenAStop:
                 stop.set(reason)
         exc, report = self.outcome(tmp_path, monkeypatch, plate, on_progress, stop)
         assert report["code"] == code
-        assert report["detail"].startswith(f"ended by signal {int(sig)} ({sig.name}), not sent by the slice service")
+        assert evidence(report).startswith(f"ended by signal {int(sig)} ({sig.name}), not sent by the slice service")
         assert f"the slice service had asked it to stop ({reason}) and sent SIGTERM, which is not what ended it" \
             in report["detail"]
 
@@ -808,7 +818,7 @@ class TestAnOutsideSignalThenAStop:
                 stop.set(reason)
         _exc, report = self.outcome(tmp_path, monkeypatch, plate, on_progress, stop, mode="hang")
         assert report["code"] == "slice.orca_killed"
-        assert report["detail"].startswith("ended by signal 15 (SIGTERM), not sent by the slice service")
+        assert evidence(report).startswith("ended by signal 15 (SIGTERM), not sent by the slice service")
         assert f"it was already ending when the slice service asked it to stop ({reason})" in report["detail"]
         assert probed == [self.pid(tmp_path)]
 
@@ -980,9 +990,9 @@ class TestOrcaExits:
 
     def test_an_orca_that_cannot_load_is_not_the_plates_fault(self, tmp_path, monkeypatch, plate):
         _exc, report = failure(tmp_path, monkeypatch, plate, "exit_127")
-        assert report["message"] == "The slicer could not be started."
-        assert report["remedy"] == ("Nothing on the plate can fix this: the server needs fixing before anything can be "
-                                    "sliced.")
+        assert (report["code"], report["message"], report["remedy"]) == (
+            "slice.orca_unstartable", SERVICE_MESSAGE, "Tell the PenguinSlicer team what you were doing when it happened.")
+        assert report["detail"].startswith("The slicer could not be started.\n")
         assert "error while loading shared libraries" in report["detail"]
 
     def test_general_failure_no_longer_claims_a_missing_flat_face(self, tmp_path, monkeypatch, plate):
@@ -999,14 +1009,13 @@ class TestOrcasDebugLog:
 
     WARNING = "It seems object Box #1 has floating regions. Please re-orient the object or enable support generation."
 
-    def test_a_general_failure_adds_the_logged_warning_labelled_as_maybe_unrelated(self, tmp_path, monkeypatch,
-                                                                                    plate):
+    def test_a_general_failure_puts_the_logged_warning_in_the_detail_only(self, tmp_path, monkeypatch, plate):
         # The log cannot tell which warning, if any, made the slice fail: a sound part beside a
         # failing one warns too (real Orca: a mushroom's "floating cantilever" beside a needle).
+        # And Orca's words reach a user on the two gap failures only (contracts/error-report.md).
         exc, report = failure(tmp_path, monkeypatch, plate, "general_warned")
         assert report["code"] == "slice.orca_failed"
-        assert report["message"] == ("The slicer could not slice this plate. It also warned, though this may not be "
-                                     f"why it failed: {self.WARNING}")
+        assert report["message"] == "The slicer could not slice this plate."
         assert report["remedy"] == "Try another orientation or other print settings, and slice again."
         lines = report["detail"].splitlines()
         assert lines[:3] == ["orca code -100", "exit code 156", f"orca debug log warning: {self.WARNING}"]
@@ -1022,10 +1031,10 @@ class TestOrcasDebugLog:
         (out / slicer.ORCA_LOG).write_text(line.format(mushroom) + line.format(self.WARNING) + line.format(mushroom))
         exc = slicer.orca_failure(OrcaExit(156, "run found error, return -100, exit..."), out)
         assert exc.error_code == "slice.orca_failed"
+        assert exc.message == "The slicer could not slice this plate."
         # Sorted, not in the log's order, which Orca's threads change from run to run.
-        assert exc.message == ("The slicer could not slice this plate. It also warned, though this may not be why it "
-                               f"failed: {self.WARNING} {mushroom}")
-        assert "It warned:" not in exc.message
+        assert [line for line in exc.details.splitlines() if line.startswith("orca debug log warning: ")] == [
+            f"orca debug log warning: {self.WARNING}", f"orca debug log warning: {mushroom}"]
 
     @pytest.mark.parametrize("code", sorted(c for c in slicer.ORCA_RETURN_CODES if c != -100))
     def test_a_failure_orca_names_by_its_return_code_ignores_the_log(self, tmp_path, code):

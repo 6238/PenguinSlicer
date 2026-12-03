@@ -1257,8 +1257,8 @@ test('a worker that has failed as a whole ends in its notification, never a froz
   await enterLayout(page);
   const notice = page.panel.notices.find((n) => n.key === 'layout:wizard.layout_failed');
   assert.ok(notice);
-  assert.equal(notice.what, 'PenguinSlicer could not work out the layout of this plate.');
-  assert.equal(notice.todo, 'Reload the page; your parts, layout and settings are kept in this browser.');
+  assert.equal(notice.what, 'Something went wrong inside PenguinSlicer.');           // the service's words
+  assert.equal(notice.todo, 'Tell the PenguinSlicer team what you were doing when it happened.');
 });
 
 test('the Preview step\'s line that the plate was not sliced shows above the usual messages, grey, until the user leaves the step', async () => {

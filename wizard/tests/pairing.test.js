@@ -213,7 +213,7 @@ test('a 201 whose printer the page cannot read, with no printer in the status af
   server.script('POST', PAIRING, steps.answer(201, { nothing: true }));
   assert.deepEqual(await pairing.pair('b6mq dn77'), { ok: false });
   assert.deepEqual(notices, []);
-  assert.equal(pairing.model().error, 'The server gave an answer this page cannot read. Reload the page to try again.');
+  assert.equal(pairing.model().error, 'Something went wrong inside PenguinSlicer. Tell the PenguinSlicer team what you were doing when it happened.');
 });
 
 test('a pairing whose success rests on the status, the group changed while the status was asked, takes nothing of it: no notification', async () => {

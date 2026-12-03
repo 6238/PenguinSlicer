@@ -1,20 +1,23 @@
 // The Parts step's drawing (wizard/README-details.md, "The Parts step"), into the mockup's markup
-// of the step (#parts-upload with #dropzone and #upload-units, #parts-list, #parts-total) and the
-// New plate button the guide adds. Its behaviour is parts.js's; this module draws its rows and
-// passes on what the user does. Every name and sentence is set as text, never as markup.
+// of the step (#parts-upload with #dropzone and #upload-units, #parts-list, #parts-total), the
+// holds at its top and the Remove all parts button the guide adds. Its behaviour is parts.js's;
+// this module draws its rows and passes on what the user does. Every name and sentence is set as
+// text, never as markup.
+//   - At the top, under the step's title, the red messages that hold the user: the one past 150
+//     instances, and each part refused for the limit on different parts, with its ×.
 //   - The upload area: a drop, a click or Enter or Space on it, which opens the file chooser.
 //   - The switch "Read STL files in: inches / millimetres", two radio buttons.
 //   - One row for each part: its picture, name, size in its own units, quantity and remove
 //     button; while it arrives, a thin bar and "Uploading…", or "Taking longer than usual; still
 //     trying…" once its upload is slow; under it, each warning in amber, and the amber line of a
 //     part the browser could not save.
-//   - Under the list, the line counting the plate, and the red message past 150 instances.
-//   - New plate, shown while the plate holds parts, which asks first.
+//   - Under the list, the line counting the plate.
+//   - Remove all parts, shown while the plate holds parts, which asks first.
 import { MAX_INSTANCES } from '../geometry/constants.js';
 import { partColour, partPicture } from '../part-picture.js';
 import {
-  INSTANCES_OF, KEEP_PLATE, NEW_PLATE, NEW_PLATE_QUESTION, NO_PARTS, PARTS_LINE, PART_NOT_SAVED, READ_STL_IN,
-  REMOVE_PART, ROW_SLOW, SIZE_TIP, UNIT_WORDS, UPLOADING, UPLOAD_PROMPT,
+  CANCEL, INSTANCES_OF, NO_PARTS, PARTS_LINE, PART_NOT_SAVED, READ_STL_IN, REMOVE_ALL, REMOVE_ALL_PARTS,
+  REMOVE_ALL_QUESTION, REMOVE_PART, ROW_SLOW, SIZE_TIP, UNIT_WORDS, UPLOADING, UPLOAD_PROMPT,
 } from '../sentences.js';
 import { formatSize } from '../units.js';
 import { el, message } from './telling.js';
@@ -35,12 +38,14 @@ export function createPartsStep(section, { parts, geometry, panel, window: win =
   const input = $('#f-upload');
   const list = $('#parts-list');
   const total = $('#parts-total');
-  const newPlate = $('.new-plate .btn');
+  const holds = $('.step-holds');
+  const removeAll = $('.remove-all .btn');
   const items = new Map();            // key: its <li>
   const pictures = new Map();         // "key colour": a canvas, or a promise of one
+  let shownHolds = null;              // what the holds say, so that they are drawn again only on a change
 
   dropzone.querySelector('p').textContent = UPLOAD_PROMPT;
-  newPlate.textContent = NEW_PLATE;
+  removeAll.textContent = REMOVE_ALL_PARTS;
 
   // ---- the switch
   const units = $('#upload-units');
@@ -85,10 +90,52 @@ export function createPartsStep(section, { parts, geometry, panel, window: win =
   });
 
   // Shown only while the plate holds parts, so it always asks first.
-  newPlate.addEventListener('click', async () => {
-    const go = await panel.tell.confirm(newPlate, { question: NEW_PLATE_QUESTION, go: NEW_PLATE, keep: KEEP_PLATE });
+  removeAll.addEventListener('click', async () => {
+    const go = await panel.tell.confirm(removeAll, { question: REMOVE_ALL_QUESTION, go: REMOVE_ALL, keep: CANCEL });
     if (go) await parts.newPlate();
   });
+
+  // The red messages that hold the user, at the top of the step: past 150 instances first, then
+  // each refused part, oldest first. Drawn again only when what they say changes, so that a
+  // close button keeps its focus.
+  function drawHolds() {
+    const problem = parts.instanceProblem();
+    const refusals = parts.refusals();
+    const key = JSON.stringify([problem && [problem.message, problem.remedy], refusals.map((r) => [r.key, r.message, r.remedy])]);
+    if (key === shownHolds) return;
+    shownHolds = key;
+    // Each message is known by what it says. One already shown keeps its element and its place:
+    // the box is a polite live region, and a message taken out and put back is read out again.
+    const shown = new Map([...holds.children].map((node) => [node.dataset.hold, node]));
+    const wanted = [];
+    if (problem) {
+      wanted.push([JSON.stringify(['instances', problem.message, problem.remedy]),
+        () => message({ kind: 'error', what: problem.message, todo: problem.remedy })]);
+    }
+    for (const r of refusals) {
+      wanted.push([JSON.stringify(['refused', r.key, r.message, r.remedy]), () => {
+        const box = message({ kind: 'error', what: r.message, todo: r.remedy, onClose: () => parts.dismissRefusal(r.key) });
+        box.dataset.refused = r.key;
+        return box;
+      }]);
+    }
+    // A refusal closed by the keyboard takes its focus with it: the focus goes to the next
+    // refusal's ×, else to the upload area, never to the page's body.
+    const focused = holds.contains(doc.activeElement) ? doc.activeElement : null;
+    const keep = new Set(wanted.map(([id]) => id));
+    for (const [id, node] of shown) if (!keep.has(id)) node.remove();
+    let at = holds.firstChild;
+    for (const [id, make] of wanted) {
+      let node = shown.get(id);
+      if (!node) { node = make(); node.dataset.hold = id; }
+      if (node === at) at = at.nextSibling;
+      else holds.insertBefore(node, at);
+    }
+    if (focused && !holds.contains(focused)) {
+      const next = holds.querySelector('.n-x');
+      (next || dropzone).focus();
+    }
+  }
 
   // ---- a row
   function picture(row, index, holder) {
@@ -184,11 +231,10 @@ export function createPartsStep(section, { parts, geometry, panel, window: win =
     total.replaceChildren(doc.createTextNode(rows.length
       ? PARTS_LINE(arrived.length, arrived.reduce((n, r) => n + r.quantity, 0), rows.length - arrived.length)
       : NO_PARTS));
-    const problem = parts.instanceProblem();
-    if (problem) total.append(message({ kind: 'error', what: problem.message, todo: problem.remedy }));
+    drawHolds();
     for (const [value, radio] of Object.entries(radios)) radio.checked = parts.units() === value;
-    // New plate empties a plate that holds parts; an empty plate has nothing to empty
-    newPlate.parentElement.hidden = rows.length === 0;
+    // Remove all parts empties a plate that holds parts; an empty plate has nothing to empty
+    removeAll.parentElement.hidden = rows.length === 0;
   }
 
   parts.subscribe(draw);

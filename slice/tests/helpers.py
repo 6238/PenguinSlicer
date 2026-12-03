@@ -241,6 +241,44 @@ class ManualTimer:
         self.fn()
 
 
+class BoundTimer:
+    """__main__.TIMER for a test, the bound of the wait for a stopping slice service's lines to
+    be gathered: it passes only when the test calls fire(). `made` holds every timer made, and
+    `any_started` is set when one is started; reset() clears both for a new test."""
+
+    made = []
+    any_started = threading.Event()
+
+    @classmethod
+    def reset(cls):
+        cls.made, cls.any_started = [], threading.Event()
+
+    def __init__(self, interval, function):
+        self.interval, self.function = interval, function
+        self.started = self.cancelled = False
+        self.daemon = False
+        BoundTimer.made.append(self)
+
+    def start(self):
+        self.started = True
+        BoundTimer.any_started.set()
+
+    def cancel(self):
+        self.cancelled = True
+
+    def fire(self):
+        if not self.cancelled:
+            self.function()
+
+
+class PassedBoundTimer(BoundTimer):
+    """A bound that has passed by the time it is started: for a serve that nothing gathers."""
+
+    def start(self):
+        super().start()
+        self.fire()
+
+
 class ManualTicks:
     """The sweeper's clock for a test (JobPool.start_sweeper(wait=...)): the sweeper waits on
     it for each interval, and the interval passes only when the test calls tick(); stop()

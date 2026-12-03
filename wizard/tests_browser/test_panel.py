@@ -357,11 +357,10 @@ def test_a_card_and_a_line(wizard):
 @pytest.mark.parametrize("answer, expected", [("go", True), ("keep", False), ("escape", False), ("elsewhere", False)])
 def test_a_confirmation_goes_ahead_only_on_its_button(wizard, answer, expected):
     w = wizard(320)
-    w.run("""const b = document.createElement('button'); b.id = 'new-plate'; b.className = 'btn small'; b.textContent = 'New plate';
+    w.run("""const b = document.createElement('button'); b.id = 'remove-all'; b.className = 'btn small'; b.textContent = 'Remove all parts';
              document.querySelector('section.step[data-step=parts]').append(b);
-             window.answer = wizard.panel.tell.confirm(b, {question: 'Start a new plate? The parts on this plate are dropped.',
-                                                            go: 'New plate', keep: 'Keep this plate'});""")
-    assert w.page.locator(".confirm-pop p").inner_text() == "Start a new plate? The parts on this plate are dropped."
+             window.answer = wizard.panel.tell.confirm(b, {question: 'Remove all parts?', go: 'Remove all', keep: 'Cancel'});""")
+    assert w.page.locator(".confirm-pop p").inner_text() == "Remove all parts?"
     box = w.page.locator(".confirm-pop").bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= 320
     if answer == "go":
@@ -378,12 +377,11 @@ def test_a_confirmation_goes_ahead_only_on_its_button(wizard, answer, expected):
 
 def test_a_confirmation_puts_its_keep_button_first_and_focused_so_enter_keeps_things(wizard):
     w = wizard(320)
-    w.run("""const b = document.createElement('button'); b.id = 'new-plate'; b.className = 'btn small'; b.textContent = 'New plate';
+    w.run("""const b = document.createElement('button'); b.id = 'remove-all'; b.className = 'btn small'; b.textContent = 'Remove all parts';
              document.querySelector('section.step[data-step=parts]').append(b);
-             window.answer = wizard.panel.tell.confirm(b, {question: 'Start a new plate? The parts and layout of this one are cleared.',
-                                                            go: 'New plate', keep: 'Keep this plate'});""")
-    assert w.page.locator(".confirm-pop .acts button").all_inner_texts() == ["Keep this plate", "New plate"]
-    assert w.page.evaluate("document.activeElement.textContent") == "Keep this plate"
+             window.answer = wizard.panel.tell.confirm(b, {question: 'Remove all parts?', go: 'Remove all', keep: 'Cancel'});""")
+    assert w.page.locator(".confirm-pop .acts button").all_inner_texts() == ["Cancel", "Remove all"]
+    assert w.page.evaluate("document.activeElement.textContent") == "Cancel"
     assert w.page.evaluate("document.activeElement.closest('.confirm-pop') !== null") is True
     w.page.keyboard.press("Enter")
     assert w.page.evaluate("window.answer") is False

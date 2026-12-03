@@ -17,11 +17,11 @@ export function stlFile(mesh, header = 'test part') {
 // A box `x` by `y` by `z`, its header `header`.
 export const boxFile = (header = 'box', [x, y, z] = [20, 10, 5]) => stlFile(box(x, y, z), header);
 
-// The largest part allowed, 150,000 triangles (7,500,084 bytes): a box's twelve triangles over
-// and over, a file the page reads.
+// The largest part allowed, 157,284 triangles (7,864,284 bytes, 36 under the 7,864,320 of 7.5 MB):
+// a box's twelve triangles over and over, a file the page reads.
 export function largestFile(header = 'largest') {
   const one = box(20, 10, 5);
-  const count = 150_000;
+  const count = 157_284;
   const positions = new Float64Array(count * 9);
   for (let t = 0; t < count; t++) positions.set(one.positions.subarray((t % 12) * 9, (t % 12) * 9 + 9), t * 9);
   return stlFile({ triangles: count, positions }, header);

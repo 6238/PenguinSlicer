@@ -1,21 +1,21 @@
-// The Settings step's drawing and advanced mode's (wizard/README-details.md, "The Settings step",
-// "Advanced mode"), into the mockup's markup: the step's #p-filament, #p-profile,
+// The Settings step's drawing and advanced settings' (wizard/README-details.md, "The Settings step",
+// "Advanced settings"), into the mockup's markup: the step's #p-filament, #p-profile,
 // #p-profile-clears, #p-overrides with its four menus, #adv-entry and #adv-effect, and #advanced.
 // Their behaviour is settings.js's; this module draws them and passes on what the user does.
 // Every name and sentence, Orca's words for a setting included, is set as text, never as markup.
 //   - The Filament menu with the chosen filament's colour beside it; the Profile menu, each
 //     profile's purpose its option's tooltip; the caution under it while there are changes.
-//   - The four quick changes; then either the Advanced mode button alone or the changes box: its
-//     heading, one line for each change, each a link that opens advanced mode at that setting,
-//     and the Advanced mode button.
-//   - Advanced mode, filling the panel: its header with Reset all, which asks first; below 480 px
+//   - The four quick changes; then either the Advanced settings button alone or the changes box: its
+//     heading, one line for each change, each a link that opens advanced settings at that setting,
+//     and the Advanced settings button.
+//   - Advanced settings, filling the panel: its header with Reset all, which asks first; below 480 px
 //     of panel an accordion of the table's sections, from 480 px a rail of them; each section's
 //     setting groups, each setting's control drawn from its kind; Back to Settings, the only way
 //     out. What it covers is inert while it is open. Which sections and setting groups are closed
 //     is kept here, in the page's memory only, for as long as the page is loaded.
 import { formatValue } from '../settings.js';
 import {
-  ADVANCED_MODE, ADVANCED_SUB, ALSO_QUICK, CHANGED_COUNT, COLLAPSE_ALL, EXPAND_ALL, IN_SECTION, KEEP_CHANGES,
+  ADVANCED_SETTINGS, ADVANCED_SUB, ALSO_QUICK, CHANGED_COUNT, COLLAPSE_ALL, EXPAND_ALL, IN_SECTION, KEEP_CHANGES,
   OPEN_AT, PROFILE_PURPOSE, PROFILE_WAS, RESET, RESET_ALL, RESET_ALL_QUESTION, RESET_TO,
 } from '../sentences.js';
 import { changeLine } from './summary.js';
@@ -60,7 +60,7 @@ function fillSelect(select, options, value) {
   select.value = value ?? '';
 }
 
-// createSettingsStep({root, settings, store, window}) draws the step and advanced mode, and keeps
+// createSettingsStep({root, settings, store, window}) draws the step and advanced settings, and keeps
 // them drawn. `root` is the panel, #wizard.
 export function createSettingsStep({ root, settings, store, window: win = globalThis }) {
   const doc = root.ownerDocument;
@@ -135,7 +135,7 @@ export function createSettingsStep({ root, settings, store, window: win = global
         item.append(link);
         list.append(item);
       }
-      const again = el('button', 'btn small', ADVANCED_MODE);
+      const again = el('button', 'btn small', ADVANCED_SETTINGS);
       again.type = 'button';
       again.id = 'adv-effect-btn';
       again.addEventListener('click', () => open(null));
@@ -143,11 +143,11 @@ export function createSettingsStep({ root, settings, store, window: win = global
     }
   }
 
-  // ---- advanced mode
+  // ---- advanced settings
   const closedSections = new Map();     // section: false when the user closed it
   const closedGroups = new Map();       // "section|group": false when closed
   let railSection = null;               // the rail's chosen section
-  let opener = null;                    // the setting whose line opened advanced mode, or null
+  let opener = null;                    // the setting whose line opened advanced settings, or null
   let target = null;                    // the setting to bring into sight when it opens
   let shown = false;
   let rows = new Map();                 // name: {row, input, entry}
@@ -271,6 +271,17 @@ export function createSettingsStep({ root, settings, store, window: win = global
     return { input, unit };
   }
 
+  // The unit after a control, in a column of one width so that every control keeps one right edge
+  // (phase 2 review, item 7): Orca's words, a unit that may also be a percentage on two lines,
+  // the unit and then "or %" ("mm/s", "or %").
+  function unitNode(unit) {
+    const node = el('span', 'unit');
+    const either = /^(.*) (or %)$/.exec(unit);
+    if (!either) { node.textContent = unit; return node; }
+    node.append(doc.createTextNode(either[1]), el('span', 'or', ` ${either[2]}`));
+    return node;
+  }
+
   function showValue(setting, input) {
     const value = settings.value(setting.name) ?? '';
     if (setting.kind === 'choice' && ![...input.options].some((o) => o.value === value)) {
@@ -291,7 +302,7 @@ export function createSettingsStep({ root, settings, store, window: win = global
     if (tip) label.title = tip;
     const ctl = el('div', 'ctl');
     const { input, unit } = control(setting);
-    ctl.append(input, el('span', 'unit', unit));
+    ctl.append(input, unitNode(unit));
     row.append(label, ctl);
     const drawn = { row, input, setting, kept: undefined };
     input.addEventListener('change', () => {
@@ -394,7 +405,7 @@ export function createSettingsStep({ root, settings, store, window: win = global
     }
   }
 
-  // Draws advanced mode's body again, keeping the list's scroll and the focus on the control of
+  // Draws advanced settings' body again, keeping the list's scroll and the focus on the control of
   // the same id.
   function render() {
     const kept = body.querySelector('.adv-list');

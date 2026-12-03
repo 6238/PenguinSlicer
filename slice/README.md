@@ -58,7 +58,7 @@ the slice service: [the plate configuration](../contracts/plate-configuration.md
 
 From phase 2 one thing comes out that belongs to no slice job: the **table of settings**,
 which describes each setting a plate configuration may replace, supplied with the names
-of the profiles a plate configuration may name. The wizard draws its advanced mode from
+of the profiles a plate configuration may name. The wizard draws its advanced settings from
 it ([Accept settings](#accept-settings)).
 
 ### Why it is a component of its own
@@ -130,7 +130,7 @@ warning travels with the part and into the summary of any sliced file made from 
 |---|---|---|
 | The file is empty, too short, cut off, padded, has no triangles, has a coordinate that is not a number, or is not an STL at all (an image, a PDF, a zip or 3MF, an HTML or JSON error page saved under the wrong name) | Refused: the file could not be read as a part | The user, from a slice that fails minutes later with a reason nobody can read, and Orca, from input that is not what it claims to be |
 | A text STL | Refused: a binary STL is needed | The strict reader: one format, whose length can be checked exactly against the count of triangles in its header |
-| More than 150,000 triangles, or more than 7,500,084 bytes (7.5 MB, a binary STL of exactly that many triangles) | Refused: too detailed | The time the slice service spends reading and checking one part, and the size of one upload |
+| More than 157,284 triangles, or more than 7.5 MB (7,864,320 bytes, a megabyte being 1,024 × 1,024 bytes); a binary STL of exactly 157,284 triangles is the largest part accepted, 36 bytes under 7.5 MB, so the two limits meet | Refused: too detailed | The time the slice service spends reading and checking one part, and the size of one upload |
 | 0.1 mm or less in every direction, or in one direction (flat) | Refused: too small, or flat | The user, from a part no nozzle can print |
 | Every triangle is a line or a point, or no triangle shares an edge with another, or the surface is closed but encloses no volume | Refused: nothing to print | The same |
 | Fits the printer in no orientation at any angle | Refused: too large | The user, before any layout work |
@@ -146,7 +146,8 @@ before any plate names a printer, so on arrival the test uses the largest printe
 profile catalog (the slice service's own list of Orca's profiles, described below; 340 by
 320 by 340 mm today), and it runs again against the plate's own printer when a plate names
 the part. A part too large for every printer is thus refused on the Parts step, and one too
-large only for the plate's own printer when the plate is submitted.
+large only for the plate's own printer when the plate is submitted. The owner ruled on Wed
+2026-12-02 that this test on arrival stays as built.
 
 Why the last three only warn: the pinned Orca slices an open box, an inside-out box, two
 shells, two boxes that pass through each other and a 2 by 1 by 0.5 mm block, and the
@@ -182,7 +183,8 @@ millimetres. The plate configuration carries the units of each part. The slice s
 never guesses units. It refuses a part that arrives without a units label, or
 with one that is neither inches nor millimetres, and it refuses a plate configuration
 that names a part without one. Taking a missing label as millimetres would slice a part
-in inches 25.4 times too small without a word.
+in inches 25.4 times too small without a word. The owner ruled on Wed 2026-12-02 that a
+part without a label is refused, as built.
 
 The reason for one place: if the browser rewrote the file, the bytes the slice service
 checked would not be the bytes the user chose, and the hash of its bytes, by which a part
@@ -198,7 +200,7 @@ same file under inches and under millimetres is two parts.
 The warning for a part with every side under 5 mm stays. With the label in place it points
 at a label that is probably wrong. It is not raised for a part labelled in inches: the
 warning exists to catch a file in inches read as millimetres, and a part labelled in
-inches cannot be that.
+inches cannot be that. The owner ruled on Wed 2026-12-02 that it stays so.
 
 ### Keep each part once: the part store
 
@@ -270,16 +272,16 @@ in a fixed order and stop at the first failure:
 5. **Its placement.** Every instance must lie inside the plate, stand no taller than the
    printer can print, and keep its distance from every other instance. An instance lies
    either with one of its part's six axes up or turned by a general rotation the page gives
-   it, so that a part can be laid on any face of its outline; the check, and the plate
-   given to Orca, turn it the same way.
+   it, so that a part can be laid on any face of its convex hull (the shape a sheet shrunk
+   round the part would take); the check, and the plate given to Orca, turn it the same way.
 
-A turn that lays a part on a face of its outline that is not a face of the part itself (the
+A turn that lays a part on a face of its convex hull that is not a face of the part itself (the
 face across the open corner of an L-shaped bracket, for one) can leave the part touching the
 plate only along edges or at points. Its first layer is then a few strips narrower than any
 line the printer lays down (about 0.2 mm wide for the bracket), and the pinned Orca refuses
 the plate, with supports off and with supports on, because the part has no first layer; it
-slices the plate with supports and a raft. The check accepts such a plate, since its outline
-is sound, and the wizard and the slice service agree on that. When Orca then refuses it, the
+slices the plate with supports and a raft. The check accepts such a plate, since it keeps
+every rule above, and the wizard and the slice service agree on that. When Orca then refuses it, the
 slice service names the instance and says that it touches the plate only along an edge or at
 a point, and what to do: lay the part on one of its own flat faces, or turn on supports with
 a raft. Orca writes its own reason nowhere the slice service can read, so the slice service
@@ -298,17 +300,71 @@ The placement rules, with what each protects:
 |---|---|---|
 | Every instance's footprint stays inside the printable area, less a margin | 3 mm margin | A print that starts at the very edge of the plate |
 | No instance is taller than the printer prints | The printer profile's height, 340 mm on every printer in the catalog today | A print that cannot finish |
-| Two instances' footprints keep apart, with supports off | 5 mm | Orca's refusal of instances whose paths meet. Every pair of real parts tried sliced 1 mm apart, so 5 mm keeps 4 mm to spare |
-| The same with supports on | 12 mm | The same refusal: Orca's tree supports spread beyond the part. 8.5 mm sliced every pair tried, so 12 mm keeps 3.5 mm to spare |
+| Two instances' shadows keep apart, with supports off | 5 mm | Orca's refusal of instances whose paths meet. Every pair of real parts tried sliced 1 mm apart side by side, and every nested plate tried sliced down to 1 mm between real parts, so 5 mm keeps 4 mm to spare |
+| The same with supports on | 12 mm | Supports that meet the other instance. Orca's tree supports stand on the plate under every overhang and spread beyond the part. Side by side, 8.5 mm sliced every pair tried; nested, 8.5 mm still sliced but two instances' supports crossed on the first layer, while 12 mm kept every support clear of the other part, of its shadow and of its supports |
 
-A footprint is the outline of the turned part seen from above (its convex hull). A plate
+An instance's **footprint** is the shape of the turned part seen from above with its
+hollows filled in: the shape a rubber band stretched round it would take.
+Its **shadow** is the shape the whole part would cast on the plate in light from straight
+overhead, the part's true shape seen from above: hollows and holes stay open, and an overhang
+counts as far as it reaches, at whatever height it is. The margin is measured on the
+footprint, which gives the same answer as the shadow there, since the printable area has no
+hollows. The spacing is measured between shadows, so L-shaped parts nest one in another's
+corner, a small part can stand in a ring's hole, and a part tucked wholly under another's
+overhang is refused, since the shadows overlap. A plate
 closer than the spacing is refused with a report naming both instances; with supports on
 the sentence says supports need the room. The spacing was measured on eight real parts with
-the default set of profiles (described below), and another part or setting may need more. So Orca may still refuse
+the default set of profiles (described below), side by side and nested, and another part or
+setting may need more. So Orca may still refuse
 a plate that passed, and then the report names the pair from Orca's own log, says supports
 are the likely cause when they are on, and offers spreading the instances out, turning
-supports off, or a new plate. A wizard that arranges the plate itself must leave 12 mm
-when supports are on.
+supports off, or a new plate. Orca also warns that a nested instance "is too close to
+others, and collisions may be caused" on plates it slices and that print well; that
+warning travels in the sliced file's summary like any other, and nothing is refused for it.
+
+The wizard's Arrange still packs footprints, not shadows: it never nests one part in
+another, and the plates it makes pass, since two footprints the spacing apart hold shadows
+at least as far apart. Nesting is done by hand. A wizard that arranges the plate itself must
+leave 12 mm between footprints when supports are on.
+
+**How the shadow is measured.** A part of 157,284 triangles makes a shadow that takes
+seconds to build as one shape, which is too slow for a plate of 150 instances. So the
+slice service never builds it. It measures the distance between two footprints first,
+which settles almost every pair: a shadow lies inside its footprint, so two footprints the
+spacing apart cannot hold shadows closer. For the pairs whose footprints come closer, it
+takes from the part's own surface the edges that can make the edge of the shadow (an edge
+where the surface folds over seen from above, an edge of a wall seen edge on, an edge of a
+hole in the surface), each part once and each way it is laid once. These edges are the
+part's **outline**, and the slice service measures the distance between the outlines of
+the two instances. Where the two footprints overlap and the outlines stay apart, it also
+asks whether one instance lies wholly inside the other's shadow. Every distance is within
+five thousandths of a millimetre of the exact one, the tolerance the contract allows both
+checks.
+
+The work of this check is bounded by three figures, whatever the parts and however they
+are laid out. Asking
+whether one instance lies inside another's shadow costs at most one question for each
+square of 2.5 mm of the other's footprint, however many separate pieces the instance is
+made of, since two pieces that close together always get the same answer. The check counts
+the pairs of edges and of triangles it measures, up to ten million, about two seconds of
+measuring. A part drawn to defeat the check (tens of thousands of separate specks in a
+ring's hole, or thousands of long thin triangles laid over one another a few millimetres
+from them) would need hundreds of millions. And it counts the edges of outline it takes
+from the parts, up to eight million, which bounds the time spent taking them to about three
+seconds and the memory they hold to about 200 MB: 150 instances of a part of separate
+specks, each laid a different way, would need nearly eighteen million, eleven seconds and
+over 700 MB. And it counts the edges of outline it moves into place and the pieces it
+gathers to ask about, up to forty million, about two seconds: each pair of instances whose
+footprints come near moves both outlines into place whole, so a plate of many instances
+whose footprints all overlap while their outlines stay apart would otherwise grow with the
+pairs times the outlines. 150 instances of a part made of three tiny clouds at the corners
+of a large triangle, laid 7 mm apart, would need over a billion, where 60 of them already
+took 47 seconds and ran out of memory before this figure was counted. Past any of the three
+figures, every pair of instances not yet found far enough apart is refused as too close,
+which is what their footprints say; the report names both instances as usual. Every plate
+of real parts the repository has needs under 13,000 pairs and 40,000 edges moved into
+place, and the heaviest plate made up for the worst case that is accepted under 300,000
+pairs, six million edges of outline and seventeen million edges moved into place.
 
 Two things are deliberately not checked before slicing: the memory a plate will need, and
 the triangles of the whole plate. No rule was found that refuses the plates Orca cannot
@@ -332,13 +388,19 @@ some just failing it, kept with the contracts and run by both components' tests.
 to a rule or a figure in either component then fails the other's tests until both agree
 ([the wizard's guide](../wizard/README.md#the-placement-rules-and-what-each-problem-says)).
 
-The set has thirteen plates. For the margin and the two spacings, and for an instance turned
+The set has twenty-one plates. For the margin and the two spacings, and for an instance turned
 at an angle and one laid on a slanted face, one plate is a hundredth of a millimetre inside
 the rule and one a hundredth outside it. For the height, a post exactly as tall as the
 printer prints passes, a post one millimetre taller fails, and the same taller post laid on
-its side passes. The positions on these plates are worked out by a small program with
-geometry of its own, not with the slice service's, so the slice service's check is held to
-an independent answer as well as to the wizard's. The slanted-face plates lay the part with a
+its side passes. Eight plates try shadows, again one a hundredth inside and one a hundredth
+outside each figure: two L-shaped corners nested one in the other's corner, with supports
+off and on; a small block in a ring's hole; and two blocks whose shelves overhang towards
+each other. The nested and ring plates that pass would be refused if footprints were
+measured, and the overhang plate that fails would pass if only the first layer were. The
+positions on these plates are worked out by small programs with geometry of their own, not
+with the slice service's, so the slice service's check is held to an independent answer as
+well as to the wizard's; the program that wrote the eight also measures every plate of the
+set on shadows, and the slice service's tests run it. The slanted-face plates lay the part with a
 turn whose reverse would lay it differently, and turn it about the vertical afterwards, so
 that a check which turns the part the wrong way round, or turns it about the vertical before
 laying it down, gets a different answer on one of them: those are the usual mistakes in such
@@ -348,6 +410,10 @@ plate is submitted exactly as it is, its setting for supports under Orca's own n
 answer is compared with the one the plate expects. The slanted-face plates are checked, never
 sliced: their face bridges the open corner of the bracket, which Orca cannot give a first
 layer without supports and a raft (see [Check a plate before it is sliced](#check-a-plate-before-it-is-sliced)).
+The four plates of nested parts that pass are sliced by the real Orca as well, and so are two
+of the real Elevator Block Tops nested like bricks 12.01 mm apart with supports on; all
+slice. Orca adds its warning that the nested instance is too close to others on the corners
+and the ring.
 
 Beside the plates, the wizard writes down every face it offers to lay each of the robot's
 eight real parts on, one pose for each. The slice service checks each pose two ways: without
@@ -357,10 +423,11 @@ supports off. The real Orca slices all 56 poses in a little over a minute. Befor
 left out the faces on which a part has no first layer, one of the 60 faces it then offered
 was refused by Orca.
 
-The slice service keeps the points of a footprint to a thousandth of a millimetre, so its
-distances can differ from the exact ones by under a thousandth; the hundredth between each
-plate and its rule's figure leaves room for that and for a wizard that computes with less
-precision.
+The slice service keeps the points of a footprint, and so where it puts each instance, to a
+thousandth of a millimetre, and an outline's points to a few hundred-thousandths, so its
+distances differ from the exact ones by under a thousandth; the contract allows each check
+five thousandths, and the hundredth between each plate and its rule's figure leaves room for
+both checks and for a wizard that computes with less precision.
 
 ### Offer profiles: the profile catalog
 
@@ -403,8 +470,8 @@ after an upgrade is open
 they are checked against, and the supplying of that table to the front server.*
 
 The slice service accepts **every setting Orca allows that is a parameter with a value**:
-a choice from a list, a number, a piece of text. At the pinned Orca 2.4.2 that is 338 of
-its 355 process settings. All of them are available in the wizard's advanced mode. It
+a choice from a list or a number. At the pinned Orca 2.4.2 that is 334 of its 355 process
+settings. All of them are available in the wizard's advanced settings. It
 refuses every setting that is **programmatic**, of which there are three kinds:
 
 - a setting that runs a program, such as a script Orca runs on the finished file;
@@ -418,11 +485,14 @@ on the finished file, the name Orca gives the sliced file (which the slice servi
 itself), and the printer commands written in at each change of what is being printed. The
 other custom printer commands belong to the printer profile and are refused with it.
 
-Fourteen more process settings are **not offered**: thirteen that Orca itself shows on no
+Eighteen more process settings are **not offered**: thirteen that Orca itself shows on no
 page of its process settings (among them the profile's own records of which printers it
-fits and what it was made from), so there is nowhere in advanced mode to show them, and one
+fits and what it was made from), so there is nowhere in advanced settings to show them; one
 that holds a whole table of figures, which no kind of entry in the table of settings can
-describe. They are refused like a programmatic setting.
+describe; and four that hold text in a form of Orca's own, which no entry can check: the
+profile's notes, the list of layers to make solid, and the two templates of infill angles.
+The owner left those four out on Wed 2026-12-02 rather than give them a limit of length.
+They are refused like a programmatic setting.
 
 **A setting replaces a value of the process profile only.** The process profile holds
 everything about how a part is printed: layers, walls, infill, supports, speeds. The
@@ -434,8 +504,7 @@ configuration.
 
 **Each value is checked before Orca runs.** Each value is written as Orca writes it in a
 profile. A choice is checked against its setting's list, a number against its form (a
-whole number, a decimal, a percentage with its sign) and its range, and a text against a
-greatest length, which is set from the longest text value in the profile catalog. A value
+whole number, a decimal, a percentage with its sign) and its range. A value
 that does not fit is refused with the setting named by Orca's own label, page and group
 ("Wall loops (Strength, Walls) must be at most 1000, not 1001."), so a value outside
 those limits fails at once and not minutes later inside Orca. The limits are only the ones
@@ -445,9 +514,9 @@ and that failure then carries Orca's own reason. A setting that is programmatic,
 the filament or printer profile, or simply not one of Orca's, is refused in the same way,
 named and with the reason. Every value each catalog profile itself gives passes the checks.
 
-The longest text value in the catalog is short: no catalog profile gives any of the four
-text settings a value, so each of them takes at most one character today. That follows
-the rule as written; a longer limit is a change to the rule.
+The table of settings can still describe a setting that holds a piece of text, checked
+against a greatest length set from the longest value in the profile catalog, for a setting
+a later Orca adds; at the pinned Orca no setting offered is of that kind.
 
 **Where a profile holds a value for each nozzle, Orca uses the first.** Bambu Lab's
 profiles give some speeds two values, one for the standard nozzle and one for the High
@@ -476,7 +545,7 @@ never written by hand: a program reads three of Orca's source files as data (the
 process settings, their definitions, and the pages Orca shows them on), and nothing of
 Orca's code is copied. The source is GitHub's archive of the version's release tag, checked
 against a checksum kept beside the version, so taking a new Orca version needs that
-version's source as well as its release. The table is about 380 kilobytes, about 35
+version's source as well as its release. The table is about 366 kilobytes, about 33
 compressed.
 
 Orca's source does not say which settings are programmatic, so each setting is
@@ -501,10 +570,10 @@ The table supplied holds the accepted settings only; a programmatic setting is n
 It is sent compressed when the caller can take it so, and anyone who can reach the slice
 service may ask for it, since it is the same for every user.
 
-The wizard's advanced mode is drawn from the table: it shows Orca's own labels, groups
-and explanations, so a user who knows Orca finds each setting where Orca has it
+The wizard's advanced settings are drawn from the table: they show Orca's own labels,
+groups and explanations, so a user who knows Orca finds each setting where Orca has it
 ([the wizard's guide](../wizard/README.md#advanced-mode)). Because the table comes from
-the slice service that will do the slicing, advanced mode offers exactly what the slice
+the slice service that will do the slicing, advanced settings offer exactly what the slice
 service accepts, and after a new Orca version new settings appear and removed ones vanish
 with no change to the wizard. What this costs is a new part of the HTTP interface, a
 contract for the shape of the table, and a wizard that draws each setting from its kind
@@ -512,13 +581,13 @@ and not from a design made by hand for that setting.
 
 ### Run one slice at a time, and let a few wait
 
-*Built today: one slice running and two waiting, fixed in the code; a plate's later slice
+*Built today: one slice running and four waiting, fixed in the code; a plate's later slice
 replacing its earlier one; a repeated submission answered with the first attempt's slice
 job; and a waiting slice job that says how many are ahead. To be built in phase 3: the two
 counts as settings of the slice service (a **setting of the slice service** is a value
 fixed when the slice service is deployed, not chosen by a user).*
 
-One Orca runs at a time, and two slice jobs may wait behind it. These three are the
+One Orca runs at a time, and four slice jobs may wait behind it. These five are the
 slice service's **places**. A further slice job is not accepted: its user is told the
 slicer is busy and to try again in a minute, and the page does not try again by itself. A
 slice job that is being ended early gives up its place at once, even though its Orca may
@@ -537,7 +606,7 @@ in use ([Unmeasured](#unmeasured)).
 **Everyone shares the places.** Nothing limits the slice jobs of one user. A user with
 the wizard open in several tabs, each with its own plate, may have a slice of each
 running or waiting, and one tab's slice never stops another's. One user can therefore
-hold all three places while everyone else is told the slicer is busy. That is accepted,
+hold all five places while everyone else is told the slicer is busy. That is accepted,
 and capacity is added if it proves too little.
 
 **A plate's later slice replaces its earlier one.** The page makes an id for each plate,
@@ -558,10 +627,13 @@ Orca is gone, because until then it holds the one Orca.
 
 How many may wait is a trade between two bad experiences: being told "busy, try again",
 and waiting behind slices that may each run to the time limit, the longest one Orca may
-run (240 seconds today). With one running and two waiting, the last in line can wait two
-full time limits before its own slice starts. Both counts become settings of the slice
-service in phase 3 and start at one and two, because how often two users
-slice at the same moment is not known.
+run (240 seconds today). The owner set four waiting on Wed 2026-12-02, so that the slice
+service does not turn away users it could have served. With one running and four waiting,
+the last in line waits for four slices before its own starts: about two and a quarter minutes
+behind four of the slowest plates measured (34.3 seconds each, 137 seconds in all), and in the worst case four
+full time limits, during which its slicing card says how many are ahead. Both counts
+become settings of the slice service in phase 3 and start at one and four, because how
+often several users slice at the same moment is not known.
 
 #### A plate configuration submitted twice
 
@@ -621,8 +693,12 @@ bar that moves in steps: on a large plate, generating G-code takes most of the t
 the bar sits at 75 percent longest.
 
 The seconds expected come from a rough estimate, right only to within about a factor of
-two (see [The estimates of memory and time](#the-estimates-of-memory-and-time)). A wizard
-should present it as a rough guide.
+two (see [The estimates of memory and time](#the-estimates-of-memory-and-time)). Every
+progress report carries them and every log line of the slice job records them, but no
+screen shows them: the owner ruled on Wed 2026-12-02 that an estimate wrong by two to five
+times would tell users a slice running normally was late, so the wizard shows the time
+elapsed only. They are kept so that a better estimate can be fitted in phase 3, and a time
+left can come back if it proves accurate.
 
 A stream with nothing new to say must not go silent, because the hosts in front of it
 close a quiet connection: Railway after five minutes without data, and Cloudflare after
@@ -862,10 +938,11 @@ ran in.
 
 One honesty rule governs failures. When Orca fails with only its general reason, the log
 may hold warnings, but it cannot say which warning, if any, caused the failure: a part
-that slices soundly warns too. So the sentence keeps the general failure and adds up to
-five warnings, labelled as possibly unrelated: "The slicer could not slice this plate. It
-also warned, though this may not be why it failed: ...". The slice service never states a
-reason Orca did not give.
+that slices soundly warns too. So the sentence keeps the general failure, "The slicer could
+not slice this plate.", and the warnings go to the log beside it, where support can read
+them; Orca's words reach a user only in the one place described under
+[Orca's own sentence in an error report](#orcas-own-sentence-in-an-error-report). The slice
+service never states a reason Orca did not give.
 
 Reading is bounded like everything else: no sentence, evidence or log line grows with
 what was sent.
@@ -877,11 +954,9 @@ of the archive must pass its checksum.
 
 A third guard follows them: **a sliced file is at most 50 MB.** A slice whose file is
 larger ends as a failed slice, with a sentence of the slice service's own, and the file is
-removed. The limit is 50 MB as the contracts count a megabyte, 1,048,576 bytes; the
-sentence gives it as 52.4 MB, in the megabytes of a million bytes in which the panel shows
-every file size, so that a user who has downloaded a file at the limit and read "52.4 MB"
-is told the same figure.
-The largest sliced file measured is 14.1 MB. The limit bounds what every preview,
+removed. Every size a user reads, in the slice service's sentences as on the panel, counts
+a megabyte as 1,024 × 1,024 bytes, so the limit is 52,428,800 bytes and its sentence says
+"50 MB", the figure the panel shows for a file at the limit. The largest sliced file measured is 14.1 MB. The limit bounds what every preview,
 download and print moves, and keeps each fetch of a sliced file well inside the 100 MB
 that Cloudflare allows one request. The front server refuses to store a larger file all
 the same, as a second defence
@@ -913,7 +988,7 @@ How far they can be trusted: not far.
 So the estimates decide nothing. The memory estimate refuses no plate; it is written to
 the log beside the measured peak and the ceiling, so that its error can be seen and the
 estimate improved. The time estimate is the "seconds expected" in each progress report and
-nothing else. Both are refitted on the hosted machine from the measurements phase 3 makes,
+in the log, and nothing else; no screen shows it. Both are refitted on the hosted machine from the measurements phase 3 makes,
 and extended to plates heavier than any measured so far.
 
 ### The same plate, sliced twice
@@ -969,22 +1044,45 @@ instances is not what protects the machine.
 
 There is no target for how long a slice may take beyond the time limit, and none for how
 long the check of an arriving part may take; the measured figures are 0.17 to 0.19 seconds
-to read all eight real parts and up to 5.8 seconds to accept the largest plate.
+to read all eight real parts and up to 5.8 seconds to accept the largest plate. Measuring
+the spacing between shadows keeps the check of a plate near that: every plate of the real
+parts is decided in hundredths of a second, and 150 instances of a made-up part of the most
+triangles a part may have, every triangle on its outline, nested so that every
+neighbouring pair must be measured, take 0.55 to 0.57 seconds, or 2.7 to 2.8 seconds when
+they are 25 different such parts. The slowest plate measured is the same 150 instances each
+laid by a turn of its own, which makes the slice service turn and look at the part 150
+times: 5.5 to 5.6 seconds, where the check on footprints alone took 6.5 seconds on it.
+Plates made to defeat the check, a part of 39,321 separate specks standing in the hole
+of a ring of 156,000 triangles, take 0.5 seconds for one ring, 3.2 to 3.3 seconds for 13
+rings (accepted), and 3.5 seconds for 72 rings, refused once the check has measured
+its ten million pairs; with long thin triangles laid over the ring as well, 2.2 to 2.6
+seconds, refused. Before the work was bounded the same plates took 23 seconds for one ring
+and nearly two minutes for 13, holding the request all that time. The worst case for the
+edges of outline is 150 instances of a part of 39,321 separate specks, each laid by a turn
+of its own: it is refused once the check has taken eight million edges, after 5.2 to 5.5
+seconds and with the slice service holding under 300 MB, where the check on footprints
+alone took 7.0 seconds on it; without that bound it took 15.4 seconds and 775 MB. The same
+150 instances laid flat are refused in 2.8 to 3.0 seconds, once the ten million pairs are
+measured. The worst case for the edges moved into place is the part of three tiny clouds
+at the corners of a large triangle, many instances 7 mm apart: 20 are accepted in 1.3 to
+1.4 seconds, and 40, 60 or 150 are refused once forty million edges have been moved, in
+under 1.8 seconds and 160 MB, where before that figure was counted 40 took 30 seconds and
+2 GB, and 60 ran out of memory after 47 seconds.
 
 | Limit | Figure | What it bounds, and where the figure comes from | How it is checked |
 |---|---|---|---|
 | Memory ceiling, today | 2,000 MB | The most memory one Orca may reach. Chosen from the measurements: the Popcorn Penguins' heaviest target plate is 585 MB under it. Twelve of the largest block with supports on, and about 95 pulleys or more, pass it and are stopped, with a new plate as the remedy | A real slice at a 100 MB ceiling shows the stop; a real slice at a ceiling 5 percent under the plate's own peak shows the spike is caught |
-| Memory ceiling, hosted | 6,000 MB, the figure to start from on the hosted service, chosen without a measurement there | The same, in the slice container. Railway allows the container 8 GB, and stops a container that passes it, which would take the waiting slice jobs too. 6,000 MB leaves 2 GB for the slice service itself, its checks on arriving parts and the operating system. By the measurements: 6,000 MB, plus the 502 MB Orca can rise between two readings, plus 400 MB for the slice service, is 6,902 MB, under the 8 GB with about 1,100 MB to spare (the sum is a calculation, not a measurement) | Phase 3's measurements on the slice container, which confirm the figure or change it ([Unmeasured](#unmeasured)) |
+| Memory ceiling, hosted | 6,000 MB, the figure to start from on the hosted service, chosen without a measurement there and accepted by the owner as that starting figure on Wed 2026-12-02; phase 3 still measures it | The same, in the slice container. Railway allows the container 8 GB, and stops a container that passes it, which would take the waiting slice jobs too. 6,000 MB leaves 2 GB for the slice service itself, its checks on arriving parts and the operating system. By the measurements: 6,000 MB, plus the 502 MB Orca can rise between two readings, plus 400 MB for the slice service, is 6,902 MB, under the 8 GB with about 1,100 MB to spare (the sum is a calculation, not a measurement) | Phase 3's measurements on the slice container, which confirm the figure or change it ([Unmeasured](#unmeasured)) |
 | Time limit | 240 seconds, until measured on the host | The longest one Orca may run. It must be long enough that every plate which would finish does finish, and no longer, because a slice that hangs holds up everyone behind it. 240 seconds is about seven times the slowest real plate measured (34.3 s) and about twenty-five times the largest plate of spacers (9.4 s). A plate near 6,000 MB will take longer than anything measured. After phase 3's measurements it is set at a few times the slowest plate that finishes | A test fires the timer by hand; no test waits |
 | Slices at once | 1 | Orcas running. Decided by memory, as above | A test with two stand-in Orcas, once it is a setting of the slice service |
-| Slice jobs waiting | 2 | Places behind the running slice, shared by all users with no limit for one user; one more slice job is told "busy". A starting figure, to be changed from what is seen in use | Tests fill the queue |
+| Slice jobs waiting | 4 | Places behind the running slice, shared by all users with no limit for one user; the fifth to arrive while four wait is told "busy". The owner's figure (Wed 2026-12-02), so that users the slice service could serve are not turned away; a starting figure, to be changed from what is seen in use | Tests fill the queue: four wait and the fifth is told "busy" |
 | Instances on a plate | 150 | The work of the placement check and of writing the plate, not memory. 100 spacers is the plate a user needs; 150 used a third of the 2,000 MB ceiling. No real plate came near it | Tests at 150 and 151 |
 | Different parts on a plate | 25 | The upload and the disk: 25 parts of 7.5 MB each is 187.5 MB. Not a measured limit | Tests |
-| One part | 150,000 triangles; 7,500,084 bytes | The time to read and check one part, and one upload. Reading all eight real parts (7 MB together) took 0.17 to 0.19 seconds | Tests at the limit and one over |
-| A plate configuration without its files | 1 MB, from phase 2; chosen without a measurement | The description alone, and with it all the settings of one plate together. No plate of 150 instances has been measured against it | Tests at the limit and one over |
+| One part | 157,284 triangles; 7.5 MB (7,864,320 bytes) | The time to read and check one part, and one upload. The owner set the limit on Wed 2026-12-02 so that the two limits meet, and ruled that the times measured with parts of 150,000 triangles, 4.9 percent fewer, stand without being measured again. Reading all eight real parts (7 MB together) took 0.17 to 0.19 seconds | Tests at each limit and one past it |
+| A plate configuration without its files | 1 MB, from phase 2; chosen without a measurement, and accepted by the owner on Wed 2026-12-02 | The description alone, and with it all the settings of one plate together. No plate of 150 instances has been measured against it | Tests at the limit and one over |
 | The text of one text setting | The length of the longest text value in the profile catalog, from phase 2 | What one setting can add to the profile written for Orca and to a line of the log. The figure is read from the catalog when the check is built | Tests at the limit and one over |
 | A sliced file | 50 MB | What each preview, download and print moves, and each fetch against the 100 MB Cloudflare allows one request. The largest measured is 14.1 MB | A test with a stand-in Orca that writes a larger file |
-| Margin, spacing, least size | 3 mm; 5 mm and 12 mm; 0.1 mm | See [Check a plate before it is sliced](#check-a-plate-before-it-is-sliced). The spacings are measured, with room to spare | The upstream check slices the tightest pairs exactly the spacing apart |
+| Margin, spacing, least size | 3 mm; 5 mm and 12 mm; 0.1 mm | See [Check a plate before it is sliced](#check-a-plate-before-it-is-sliced). The spacings are measured between shadows, side by side and nested, with room to spare | The upstream check slices the tightest pairs exactly the spacing apart, and the nested plates that pass by a hundredth of a millimetre |
 | A part in the part store | Two hours after last use; no count for one user | Disk, and how long a stranger's model rests on the server. The part store's overall limit on disk is what bounds the number of parts: 1,024 MB on one machine, a starting figure chosen without a measurement; the slice container's is not set ([Unmeasured](#unmeasured)) | Tests that move a clock; tests that fill a small limit and see the least recently used part go |
 | A slice job remembered | Two hours after it ends; its sliced file only until the front server has stored it | Memory of the slice service process | Tests that move a clock |
 | A quiet progress stream | Something sent at least every 15 seconds | Railway's 5 minutes and Cloudflare's 125 seconds without data, both theirs | A test |
@@ -994,8 +1092,10 @@ to read all eight real parts and up to 5.8 seconds to accept the largest plate.
 
 ### What the slice service itself costs
 
-The largest plate the checks accept is 150 instances of parts at 150,000 triangles each,
-22.5 million triangles in all. Measured with a stand-in for Orca, so that only the slice
+The largest plate the checks accept is 150 instances of parts at 157,284 triangles each,
+23.6 million triangles in all. It was measured at the earlier limit, 150 instances of
+150,000 triangles each, 22.5 million in all, and the owner ruled on Wed 2026-12-02 that the
+rise is too small to measure again. Measured with a stand-in for Orca, so that only the slice
 service's own work was counted: accepting and checking it took 1.8 to 5.8 seconds,
 building the plate for Orca took 24 to 28 seconds, the slice job's folder held 269 to
 448 MB, and the slice service's own memory peaked at 261 MB at most for one such plate at
@@ -1079,7 +1179,7 @@ the same sign-in as anyone else.
 - A parameter with a permitted value can still make a slice slow or heavy (very thin
   layers, solid infill). The memory ceiling and the time limit bound each slice.
 - One user can occupy the whole service. Nothing limits the slice jobs of one user, so
-  one user with a plate in each of three tabs can hold all three places, each for up to
+  one user with a plate in each of five tabs can hold all five places, each for up to
   the time limit, while everyone else is told the slicer is busy. Capacity is added if
   that proves too little. How fast one user may submit plates is limited by the front
   server, to 30 submissions a minute for each user
@@ -1106,29 +1206,44 @@ words, its exit, the measured peak) goes to the log and is never shown as it is,
 one exception described under
 [Orca's own sentence in an error report](#orcas-own-sentence-in-an-error-report).
 
+PenguinSlicer is a hosted service, and its sentences are those of one: a user reads what
+they can do something about, and nothing of how the service works inside. Every failure is
+one of two kinds ([the error report's contract](../contracts/error-report.md)). A failure
+the user can act on, something about the plate, a part, the settings or a busy slicer, says
+what is wrong and what to change, with no figure of the inside: "This plate is too large to
+slice." says enough, and the memory behind it goes to the log. A failure of the service,
+which nothing the user changes can fix, shows every user the same two sentences,
+"Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer team what you were
+doing when it happened.", with no action and no way of reaching the team spelled out. Its
+own account (files that cannot be written, a full disk, the slicer missing, crashed or
+stopped, a sliced file damaged, a question the page should never have sent) goes to the log
+with the failure's own code, first in its evidence, so whoever runs PenguinSlicer can still
+tell every failure apart from the log alone. The owner ruled this on Wed 2026-12-02. In the
+table below, "the service's words" means those two sentences.
+
 | What happened | What the user is told | What they can do |
 |---|---|---|
 | A part cannot be used | What is wrong with "this part" (it arrives without a name): not an STL, a text STL, too detailed, too small, flat, nothing to print, larger than any printer; or, when a plate names it, which part is larger than the plate's printer | Export the part again, or simplify it. This arrives on the Parts step and the part is not added |
-| A part arrives without its units, or the request without its user key | That the slicer was not told the units, or whose request it is: faults of the page or of the front server, never of the user | Choose the units and add the part again; or try again |
+| A part arrives without its units, or the request without its user key, or a plate that cannot be read | The service's words: faults of the page or of the front server, never of the user | Tell the team; the log says which |
 | The plate is not acceptable | Which instance is off the plate or too tall, or which two instances are closer than the spacing | Move them, press Arrange, turn supports off, or use a new plate |
-| A profile or setting is not accepted | To choose from the lists. From phase 2 a refused setting is named | Choose again |
+| A profile or setting is not accepted | To choose from the lists. A setting the slice service does not take is named ("cannot be changed here"), its reason going to the log; a value that does not fit is named with what it must be | Choose again |
 | Orca refuses settings that each passed the table of settings but do not work together or on this printer (a first layer higher than the nozzle is wide, for one) | That the slicer cannot use these print settings together on this printer, naming the settings the plate changes from its profile. Orca's own reason goes to the log only | Put one of those settings back to the profile's value; the wizard offers Back to Settings |
-| The slicer is busy: all three places are taken | "The slicer is busy, try again in a minute." | Slice again; the same plate may succeed unchanged. The page does not try again by itself |
-| The plate needs too much memory | "This plate is too large to slice: the slicer needed more than the 2,000 MB of memory it may use." | Fewer instances or a new plate; for a single instance, split or simplify the part |
+| The slicer is busy: all five places are taken | "The slicer is busy, try again in a minute." | Slice again; the same plate may succeed unchanged. The page does not try again by itself |
+| The plate needs too much memory | "This plate is too large to slice." The memory ceiling and the peak go to the log | Fewer instances or a new plate; for a single instance, split or simplify the part |
 | The slice ran out of time | "The slicer took too long on this plate." | The same remedies |
 | Orca found two instances' paths would meet | Which two, and that supports are the likely cause when they are on | Spread them out, turn supports off, or use a new plate |
 | A part has a gap with nothing under it | Which instance, and between which heights nothing would be printed. The error report also carries Orca's own sentence | Turn supports on, offered as the single action. With supports already on, the part must be repaired |
 | Nothing printable was found | That no layers were found (a surface with holes, a part too thin), or that the print is empty (a part thinner than the nozzle prints), naming the part when the plate has one | Repair the part in CAD, or check its size |
 | An instance lies partly or wholly off the plate in Orca's eyes | That it is not on the plate | Move it |
-| Orca failed and gave only a general reason | "The slicer could not slice this plate.", with Orca's warnings added and labelled as possibly unrelated | Act on a warning if one fits |
+| Orca failed and gave only a general reason | "The slicer could not slice this plate." Orca's warnings go to the log only | Try another orientation or other print settings |
 | Orca failed so, and an instance touches the plate only along an edge or at a point, too narrow there for one line of the first layer | Which instance, and that the slicer can give it no first layer | Lay the part on one of its own flat faces, or turn on supports with a raft (with supports already on, add a raft) |
-| Orca crashed, or something on the server killed it | That the slicer crashed, or was stopped before it finished | Slice again |
-| Orca finished but its file is missing, damaged or incomplete | That the sliced file is damaged or missing | Slice again |
-| The sliced file is larger than 50 MB | That the sliced file is too large, and how large it may be | Fewer instances or a new plate; for a single instance, split or simplify the part |
-| The server could not write into the slice job's folder (a full disk, for one) | That the slicer could not write its working files | Slice again in a few minutes; if it fails again, the server needs more free disk space |
-| Orca is missing from the server or will not start on it | That the slicer could not be started | Nothing on the plate can fix it: the server needs fixing |
-| An uploaded part cannot be kept (a full disk, for one), or arrives without its size | That the slicer could not keep the part, or was not told how large it is | Add the part again; if it fails again, the server needs fixing (more free disk space, for the first). This arrives on the Parts step |
-| The slice service has a bug | "The slicer failed unexpectedly." The full trace goes to the log | Slice again |
+| Orca crashed, or something on the server killed it | The service's words | Tell the team; where trying again may help, the wizard offers Slice again |
+| Orca finished but its file is missing, damaged or incomplete | The service's words | The same |
+| The sliced file is larger than 50 MB | That the sliced file is too large, and how large it may be ("50 MB") | Fewer instances or a new plate; for a single instance, split or simplify the part |
+| The server could not write into the slice job's folder (a full disk, for one), or could not save the sliced file, or could not read its own settings | The service's words | The same |
+| Orca is missing from the server or will not start on it | The service's words | Tell the team |
+| An uploaded part cannot be kept (a full disk, for one), or arrives without its size or cut off | The service's words, on the Parts step | Tell the team |
+| The slice service has a bug | The service's words. The full trace goes to the log | Tell the team |
 | The slice job is not known (it expired, or the slice service restarted) | From phase 2: if the slice was waiting or running and was submitted less than two hours ago, nothing, the page submits it again by itself. If it had finished, nothing: the page finds its sliced file through the front server, which keeps it until two hours after the slice ended or two hours after its last print ended, whichever is later. Once the sliced file itself has expired, the page keeps the plate and, on its Preview or Send step, says that the slice has expired | Nothing, or slice again |
 | A part is no longer in the part store (phase 2) | Nothing: the page uploads it again and submits again | Nothing |
 
@@ -1139,11 +1254,13 @@ the first, and of the second only what
 [What a user sees while the slice service stops](#what-a-user-sees-while-the-slice-service-stops)
 describes.
 
-The sentences call the slice service "the slicer" and the machine it runs on "the server".
-None names a person to ask: where nothing the user can change would help, the remedy says
-what the user can still do (slice again, or later) and then that the server needs fixing.
-Where a remedy is another plate, the sentences say "a new plate", the words of the wizard's
-panel.
+The sentences a user can act on call the slice service "the slicer", as in a busy slicer
+or one restarting. None names a person or a role; the one team named is the PenguinSlicer
+team of the service's words. Where a remedy is another plate, the sentences say "a new
+plate", the words of the wizard's panel. A test for every failure checks that the
+sentences say nothing of the inside (no disk, file or folder of the service's, memory,
+crash, request or "needs fixing"), and that its log line holds its code and its whole
+account.
 
 Two failures have a known weak spot. A part whose very first layer is empty because the
 part is too thin where it stands (a needle thinner than the nozzle prints, for example)
@@ -1196,8 +1313,11 @@ deployed continuously, so this happens while people are slicing. It does four th
 1. **It finishes the slice it is running,** bounded by the time limit, and keeps
    answering until the front server has fetched and stored that sliced file. Then it
    finishes writing the answers it is in the middle of, above all the one that tells the
-   front server its copy is deleted, waiting at most ten seconds for them, and exits, so
-   that the front server is never left asking again for an answer that was cut off.
+   front server its copy is deleted, waiting at most ten seconds for them, so that the
+   front server is never left asking again for an answer that was cut off. Then it goes on
+   answering until the front server has fetched every line of its log, for at most ten
+   seconds more ([no line is lost at a deploy](#the-log)), finishes writing the answer
+   that told it so, and exits.
 2. **It ends the slice jobs still waiting,** each ended early with the reason that the
    slice service was asked to stop, so that its page submits the plate again by itself.
 3. **It answers each new submission with an answer of its own,** different from "busy",
@@ -1267,7 +1387,7 @@ anything with. It keeps its most recent 10,000 lines in memory, each numbered an
 with the time to the thousandth of a second, and writes every line to its own output as
 well, so a line that falls out of memory before the front server fetches it is still in
 the host's log view; the front server is told how many it missed. The front server fetches
-up to 1,000 of the slice service's new lines at a time and writes them,
+the slice service's new lines every 5 seconds, up to 1,000 at a time, and writes them,
 with every other component's, into one file each minute, adding the user's group, which
 the slice service never knows. Every line carries the component that wrote it, so a
 reader of the one log can pick out the slice service's lines or read them among the
@@ -1275,6 +1395,23 @@ front server's in the order things happened. In phase 2 the files go into a fold
 the one machine, and from phase 3 into the log bucket. Where the log goes and how it is
 read is in [the architecture](../docs/architecture.md#reading-what-happened) and
 [the front server's guide](../front/README.md#the-log).
+
+**No line is lost at a deploy.** *Built today.* A slice service asked to stop, once its
+sliced files are collected and its last line written, goes on answering until the front
+server has fetched every line it wrote, and only then exits; a line written while it waits
+(a refused plate, for one) must be fetched too. It tells the front server it is stopping
+with every answer about its lines, and the front server then asks again at once, so the
+wait is normally a fraction of a second and at most about 5 seconds. The wait is bounded
+at 10 seconds, the front server's 5 seconds between fetches and 5 more for one late or
+failed fetch; past it the slice service writes a line saying how far the front server got
+and exits, and its last lines stay only in the host's own log view, for seven days. A
+front server that is itself restarting at that moment, or one of the previous version
+that fetches once a minute, meets that bound. A second request to stop ends the wait at
+once. So a deploy of the slice container loses no line from the log, and a crash of it
+loses at most the last 5 seconds' lines. The owner chose this on Wed 2026-12-02, together
+with the fetch every 5 seconds; whether a deploy on Railway loses no line in practice is
+tested in phase 3, where the time Railway allows a stopping container is measured
+([the architecture](../docs/architecture.md#the-slice-services-lines-at-a-deploy)).
 
 ## Taking a new Orca version
 
@@ -1370,7 +1507,8 @@ that leaves a branch unreached fails. Its rules:
 since a slice can take 1 to 2 GB. It slices the 100 spacers and the eight real parts,
 alone and on mixed plates, and holds the summary, the warnings and every instance's
 placement to the measured values. It pins Orca's stages, its codes, the wording the slice
-service reads, the debug log's format, the two spacings, the stop at the memory ceiling
+service reads, the debug log's format, the two spacings side by side and nested, the stop
+at the memory ceiling
 and the catching of the spike. It also keeps the stand-in honest, by comparing the
 stand-in's progress lines and log line with the real ones. It fails when the pinned Orca
 has a setting that is classified nowhere or when the table of settings is not the one its
@@ -1420,7 +1558,7 @@ hostile inputs are tried.
 - the table of settings, taken from Orca's source, with every setting classified, and
   supplied to the front server with the profile catalog's names;
 - slicing with Orca, with Orca's own stages and percentages as progress;
-- one slice at a time and two waiting, with "busy" beyond that;
+- one slice at a time and four waiting, with "busy" beyond that;
 - stopping a slice job at any stage, leaving no Orca and no files, with a request that
   cancels a slice job;
 - the memory watchdog at a ceiling of 2,000 MB, the one limit that is already a setting of the slice service;
@@ -1430,6 +1568,9 @@ hostile inputs are tried.
 - the upgrade command and the upstream check;
 - the shared set of plates for the two placement checks, the first piece of phase 2, run
   through the slice service's own interface;
+- the spacing measured between instances' shadows, their true shapes seen from above, so
+  that parts nested by hand pass, with the check's work bounded whatever the parts (the owner's
+  feedback on the phase 2 review);
 - a plate's later slice replacing its earlier one, by the id the page gives each plate;
 - a repeated submission answered with the first attempt's slice job;
 - the reason in the last progress report of a slice job ended early;
@@ -1542,8 +1683,8 @@ since the upload arrives there
 **How often two users slice at once.** *To be learned:* from the log in use, how often a
 slice job waits, for how long, and how often one is told the slicer is busy. The
 once-a-minute log line and the wait recorded on each slice job's last line are there to
-answer it. *Why it matters:* everyone shares three places, and one user may hold them
-all. *What depends on it:* the two counts, one running and two waiting, and the choice
+answer it. *Why it matters:* everyone shares five places, and one user may hold them
+all. *What depends on it:* the two counts, one running and four waiting, and the choice
 between one Orca and two
 ([Run one slice at a time, and let a few wait](#run-one-slice-at-a-time-and-let-a-few-wait)).
 
@@ -1571,35 +1712,6 @@ comparison.
 user meets it, or by a user. It is to be settled the first time Orca is upgraded, and
 nothing built before then depends on the answer. The front server's guide carries
 [the same item](../front/README.md#a-configuration-that-names-a-profile-the-catalog-has-lost).
-
-#### The slice service's last lines at a deploy
-
-*What it is.* At a deploy of the slice container, the lines the slice service wrote in the
-last minute before it stopped can be lost from the log: it exits without waiting for the
-front server's next gathering, which comes once a minute. The choice spans the slice
-service and the front server, so it is set out in full, with its options, their costs and a
-recommendation, in
-[the architecture](../docs/architecture.md#the-slice-services-lines-at-a-deploy). The front
-server's guide carries
-[the same item](../front/README.md#the-slice-services-last-lines-at-a-deploy).
-
-#### Proposals nobody has ruled on
-
-Five small rules of this guide are proposals: each is stated in the body as the design, and
-each is what is built until it is ruled on. Each can be changed without changing anything
-else of the design.
-
-- **The fit test on arrival uses the largest printer in the profile catalog,** since a part
-  arrives before any plate names a printer; the plate's own printer is tested again when a
-  plate names the part ([Check a part when it arrives](#check-a-part-when-it-arrives)).
-- **A part that arrives without a units label is refused,** rather than read as
-  millimetres ([Units](#units)).
-- **No warning that every side is under 5 mm for a part labelled in inches,** since the
-  warning exists to catch a file in inches read as millimetres ([Units](#units)).
-- **A plate configuration without its files is at most 1 MB,** chosen without a measurement
-  ([The limits](#the-limits)).
-- **The memory ceiling on the hosted service starts at 6,000 MB,** of the slice container's
-  8 GB, until phase 3's measurements confirm or change it ([The limits](#the-limits)).
 
 ### Known future work
 

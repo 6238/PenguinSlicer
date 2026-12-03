@@ -5,7 +5,7 @@ page (wizard/dist/, served by the fake front server) at 320, 480, 520 and 680 px
 of the step the mockup shows: empty; a part arriving; parts listed; a part with a warning on its
 row; a part that cannot be used, as a notification; a part whose upload is slow; parts past 150
 instances, with the red message. And, on the built page only, the screens the mockup never drew:
-New plate's confirmation, a part over the size limit, the twenty-sixth part and a part the page
+Remove all parts' confirmation, a part over the size limit, the twenty-sixth part and a part the page
 cannot draw. Written in pairs to docs/orchestration/phase-2/look/wizard-4/, with index.html,
 which shows each pair side by side.
 
@@ -44,10 +44,10 @@ STATES = [
     ("warning", "A part with a warning on its row, in amber"),
     ("notification", "A part that cannot be used, as a notification"),
     ("slow", "A part whose upload is slow, at 4 s"),
-    ("too-many", "Parts past 150 instances: the red message under the list, Next off"),
-    ("new-plate", "New plate's confirmation (designed in the guide; the mockup has none)"),
+    ("too-many", "Parts past 150 instances: the red message (the mockup: under the list; the wizard: at the top, the owner's order), Next off"),
+    ("remove-all", "Remove all parts' confirmation (designed in the guide; the mockup has none)"),
     ("over-size", "A part over the size limit (designed in the guide; the mockup has none)"),
-    ("twenty-sixth", "The twenty-sixth part (designed in the guide; the mockup has none)"),
+    ("twenty-sixth", "The twenty-sixth part, a red message at the top (designed in the guide; the mockup has none)"),
     ("not-drawable", "A part the page cannot draw (designed in the guide; the mockup has none)"),
 ]
 
@@ -235,17 +235,18 @@ def wizard_pictures(browser, server, width, words):
     qty = page.locator("#parts-list .part-qty").nth(0)
     qty.fill("150")
     qty.dispatch_event("change")
-    page.wait_for_selector("#parts-total .msg.error")
-    page.evaluate(SCROLL_DOWN)
+    # the wizard's red message is at the top of the step (the owner's order, phase 2 review, item 2)
+    page.wait_for_selector(".step-holds .msg.error")
+    page.evaluate("() => { document.getElementById('wiz-body').scrollTop = 0; }")
     shoot(page, f"{width}-too-many-wizard.png")
     qty.fill("1")
     qty.dispatch_event("change")
-    page.wait_for_function("() => !document.querySelector('#parts-total .msg')")
+    page.wait_for_function("() => !document.querySelector('.step-holds .msg')")
     page.evaluate("() => { document.getElementById('wiz-body').scrollTop = 0; }")
 
-    page.click("section.step[data-step=parts] .new-plate .btn")
+    page.click("section.step[data-step=parts] .remove-all .btn")
     page.wait_for_selector(".confirm-pop")
-    shoot(page, f"{width}-new-plate-wizard.png")
+    shoot(page, f"{width}-remove-all-wizard.png")
     page.keyboard.press("Escape")
 
     choose(page, "bracket.stl", b"\x00" * 9_100_000)
@@ -255,7 +256,7 @@ def wizard_pictures(browser, server, width, words):
 
     page.set_input_files("#f-upload", [{"name": f"Part {i}.stl", "mimeType": "application/octet-stream", "buffer": box_stl(f"p{i}".encode())}
                                        for i in range(22)])
-    until(page, "return wizard.parts.rows().length === 25 && document.querySelector('#notices .notice');")
+    until(page, "return wizard.parts.rows().length === 25 && document.querySelector('.step-holds .msg.error');")
     settled(page, 25)
     page.evaluate("() => document.getElementById('wiz-body').scrollTop = 0")
     shoot(page, f"{width}-twenty-sixth-wizard.png")

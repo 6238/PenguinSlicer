@@ -15,7 +15,9 @@ import threading
 import urllib.error
 import urllib.request
 
-from helpers import FAILSAFE_S, box_stl, install_fake_orca, open_gate, part_entry
+import pytest
+
+from helpers import FAILSAFE_S, BoundTimer, PassedBoundTimer, box_stl, install_fake_orca, open_gate, part_entry
 from penguin_slice import __main__ as cli
 from penguin_slice import jobs
 
@@ -121,6 +123,20 @@ def serve_with(tmp_path, monkeypatch, drive, on_return=lambda: None):
     return code, log, failure[0] if failure else None
 
 
+def gather(client, after=0):
+    """The front server's gathering (contracts/slice-http-interface.md, GET /log): ask again at
+    once while `more`, or while `stopping` with lines; the last ask is the receipt. The answers."""
+    answers = []
+    while True:
+        status, body = client.json("GET", f"/log?after={after}")
+        assert status == 200, body
+        answers.append(body)
+        if body["lines"]:
+            after = body["lines"][-1]["n"]
+        if not (body["more"] or (body["stopping"] and body["lines"])):
+            return answers
+
+
 def submitted(client, submission):
     assert client.request("POST", "/parts?units=mm", BOX, "application/octet-stream")[0] == 201
     status, body = client.json("POST", "/slices", plate(submission))
@@ -128,8 +144,17 @@ def submitted(client, submission):
     return body["job"]
 
 
+@pytest.fixture(autouse=True)
+def nothing_gathers(monkeypatch):
+    """A test that gathers no lines meets the bound at once (item 19); one that gathers sets
+    the bound to a BoundTimer that never fires by itself."""
+    monkeypatch.setattr(cli, "TIMER", PassedBoundTimer)
+
+
 def test_a_stop_while_orca_runs_finishes_the_slice_and_exits_once_its_file_is_deleted(tmp_path, monkeypatch):
     install_fake_orca(tmp_path, monkeypatch, "gate")
+    BoundTimer.reset()
+    monkeypatch.setattr(cli, "TIMER", BoundTimer)
     seen = {}
 
     def drive(client, log, returned):
@@ -149,6 +174,7 @@ def test_a_stop_while_orca_runs_finishes_the_slice_and_exits_once_its_file_is_de
         # The deletion itself ends the drain (the sweeper, which would also wake the wait,
         # is not started in this test).
         log.wait_for(event("slice_service_stopped", how="drained"))
+        gather(client)
     monkeypatch.setattr(jobs.JobPool, "start_sweeper", lambda self, *args, **kwargs: None)
     code, log, failure = serve_with(tmp_path, monkeypatch, drive)
     assert failure is None, failure
@@ -159,6 +185,57 @@ def test_a_stop_while_orca_runs_finishes_the_slice_and_exits_once_its_file_is_de
     assert (seen["file"], seen["listed"], seen["still_serving"]) == (200, True, True)
     assert seen["deleted"] == (200, {"job": seen["job"], "file": "deleted"})
     assert log.lines[-1] == {**log.lines[-1], "event": "slice_service_stopped", "how": "drained", "files_lost": []}
+
+
+def test_once_stopped_it_answers_until_every_line_is_gathered_then_exits(tmp_path, monkeypatch):
+    # The owner's feedback on the phase 2 review, item 19: a deploy loses no line of the slice
+    # service's. The bound is never reached here: the test's timer never fires.
+    BoundTimer.reset()
+    monkeypatch.setattr(cli, "TIMER", BoundTimer)
+    seen = {}
+
+    def drive(client, log, returned):
+        log.wait_for(event("slice_service_started"))           # written just after the server is made
+        first = gather(client)                                 # the front server's gathering so far
+        os.kill(os.getpid(), signal.SIGTERM)
+        stopped = log.wait_for(event("slice_service_stopped", how="drained"))
+        assert BoundTimer.any_started.wait(FAILSAFE_S)          # it is waiting for its lines
+        seen["still_serving"] = client.json("GET", "/settings-table")[0] == 200 and not returned.is_set()
+        seen["refused"] = client.json("POST", "/slices", plate("s9"))[1]["code"]      # one more line
+        seen["answers"] = gather(client, after=max(line["n"] for answer in first for line in answer["lines"]))
+        seen["stopped_n"] = stopped["n"]
+        seen["exited"] = returned.wait(FAILSAFE_S)
+    code, log, failure = serve_with(tmp_path, monkeypatch, drive)
+    assert failure is None, failure
+    assert code == 0 and seen["still_serving"] and seen["exited"]
+    assert seen["refused"] == "slice.stopping"
+    answers = seen["answers"]
+    assert all(answer["stopping"] for answer in answers)
+    received = [line for answer in answers for line in answer["lines"]]
+    assert [line["event"] for line in received][-2:] == ["slice_service_stopped", "slice_job"]
+    assert received[-1]["n"] == seen["stopped_n"] + 1 == log.lines[-1]["n"]      # the refusal's line, last
+    assert answers[-1]["lines"] == []                          # the receipt
+    assert BoundTimer.made[0].cancelled
+    assert not [line for line in log.lines if line.get("event") == "slice_service_lines_not_gathered"]
+
+
+def test_never_gathered_it_exits_at_the_bound_and_says_so(tmp_path, monkeypatch):
+    BoundTimer.reset()
+    monkeypatch.setattr(cli, "TIMER", BoundTimer)
+
+    def drive(client, log, returned):
+        os.kill(os.getpid(), signal.SIGTERM)
+        log.wait_for(event("slice_service_stopped", how="drained"))
+        assert BoundTimer.any_started.wait(FAILSAFE_S)
+        assert not returned.is_set()
+        BoundTimer.made[0].fire()                               # the 10 s pass with no gathering
+    code, log, failure = serve_with(tmp_path, monkeypatch, drive)
+    assert failure is None, failure
+    assert code == 0
+    assert BoundTimer.made[0].interval == cli.GATHER_BOUND_S == 10
+    last = log.lines[-1]
+    assert (last["event"], last["received"], last["last_line"]) == ("slice_service_lines_not_gathered", 0,
+                                                                    log.lines[-2]["n"])
 
 
 def test_the_answer_to_the_delete_that_ends_the_drain_is_written_before_serve_returns(tmp_path, monkeypatch):
@@ -182,7 +259,8 @@ def test_the_answer_to_the_delete_that_ends_the_drain_is_written_before_serve_re
         def held(environ, start_response):
             body = app(environ, start_response)
             if environ["REQUEST_METHOD"] == "DELETE" and environ["PATH_INFO"].endswith("/file"):
-                watch[0].wait_for(event("slice_service_stopped"))
+                # The drain is done once the body is made; serve writes slice_service_stopped
+                # only after the answers being written have ended, so it is not waited for here.
                 assert release.wait(FAILSAFE_S), "serve neither waited for the answer nor returned"
                 return _Closing(body, written)
             return body
@@ -217,6 +295,66 @@ def test_the_answer_to_the_delete_that_ends_the_drain_is_written_before_serve_re
     assert failure is None, failure
     assert code == 0
     assert not [line for line in log.lines if line.get("event") == "slice_service_answers_cut"]
+
+
+def test_the_answer_that_is_the_receipt_of_the_last_line_is_written_before_serve_returns(tmp_path, monkeypatch):
+    # Review round 1 of item 19: the GET /log whose `after` reaches the last line ends the wait
+    # for the gathering as soon as it is answered, before its answer is written. A serve that
+    # returned then would cut that answer, and the front server would see a failed gathering.
+    # Here the receipt's answer is held until serve starts its second wait for the answers
+    # being written (the first is before slice_service_stopped) or has returned, whichever
+    # comes first; as in the test of the DELETE above, it is released under the wait's lock,
+    # so only the handler's wake-up ends the wait, whose bound is set far past FAILSAFE_S.
+    BoundTimer.reset()
+    monkeypatch.setattr(cli, "TIMER", BoundTimer)
+    monkeypatch.setattr(cli, "STOP_ANSWERS_S", 3600)
+    written, release, at_return, waits = threading.Event(), threading.Event(), [], []
+    real, real_wait_idle = cli.make_server, cli.InFlight.wait_idle
+
+    def holding(host, port, app, **kwargs):
+        def held(environ, start_response):
+            body = app(environ, start_response)
+            if environ["PATH_INFO"] != "/log":
+                return body
+            data = b"".join(body)
+            getattr(body, "close", lambda: None)()
+            answer = json.loads(data)
+            if answer["stopping"] and not answer["lines"]:            # the receipt
+                assert release.wait(FAILSAFE_S), "serve neither waited for the answer nor returned"
+                return _Closing([data], written)
+            return [data]
+        return real(host, port, held, **kwargs)
+    monkeypatch.setattr(cli, "make_server", holding)
+
+    def waiting(self, seconds):
+        waits.append(self)
+        if len(waits) < 2:                    # the wait before slice_service_stopped
+            return real_wait_idle(self, seconds)
+        with self._changed:                   # the handler cannot end the answer until serve waits
+            release.set()
+            return real_wait_idle(self, seconds)
+    monkeypatch.setattr(cli.InFlight, "wait_idle", waiting)
+
+    def on_return():
+        at_return.append(written.is_set())
+        release.set()
+
+    def drive(client, log, returned):
+        os.kill(os.getpid(), signal.SIGTERM)
+        log.wait_for(event("slice_service_stopped", how="drained"))
+        assert BoundTimer.any_started.wait(FAILSAFE_S)          # it is waiting for its lines
+        assert gather(client)[-1]["lines"] == []
+        if not returned.wait(FAILSAFE_S):
+            with waits[-1]._changed:          # the backstop: wake serve so that the test can fail
+                waits[-1]._changed.notify_all()
+            raise AssertionError("serve's wait did not end when the receipt's answer ended")
+    code, log, failure = serve_with(tmp_path, monkeypatch, drive, on_return)
+    assert at_return == [True], "serve returned before the receipt's answer was written"
+    assert failure is None, failure
+    assert code == 0
+    assert BoundTimer.made[0].cancelled
+    assert not [line for line in log.lines if line.get("event") in ("slice_service_answers_cut",
+                                                                    "slice_service_lines_not_gathered")]
 
 
 def test_an_answer_still_being_written_past_the_bound_is_cut_and_logged(tmp_path, monkeypatch):

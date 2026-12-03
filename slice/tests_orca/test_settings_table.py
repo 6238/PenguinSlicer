@@ -18,7 +18,7 @@ H2S_06 = "Bambu Lab H2S 0.6 nozzle"
 # One of each kind and number form, each a value no catalog process gives (wall loops 5, ...).
 OVERRIDES = {"wall_loops": "5", "layer_height": "0.28", "sparse_infill_density": "35%",
              "initial_layer_line_width": "120%", "outer_wall_line_width": "0.65", "sparse_infill_pattern": "gyroid",
-             "enable_support": "1", "support_type": "tree(auto)", "brim_type": "no_brim", "extra_solid_infills": "7"}
+             "enable_support": "1", "support_type": "tree(auto)", "brim_type": "no_brim"}
 
 
 def test_the_source_is_the_pinned_versions():

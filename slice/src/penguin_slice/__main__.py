@@ -10,7 +10,9 @@ and SIGTERM (what a container host sends) are the same request to stop
 1. The first ends every waiting slice job early (cancel_reason "shutdown"), answers every new
    plate configuration slice.stopping, lets the running slice job run to its end, and keeps
    answering every request until no done slice job still holds a sliced file the front
-   server has not collected (DELETE /slices/<job>/file); then it exits 0.
+   server has not collected (DELETE /slices/<job>/file); then, its last line written, it
+   goes on answering until the front server has received every line it wrote (GET /log), at
+   most GATHER_BOUND_S, and exits 0.
 2. A second also ends the running slice job early ("shutdown") and exits 0 once Orca is gone,
    without waiting for any sliced file to be collected; such a file is lost with the process.
 
@@ -38,9 +40,15 @@ STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM)
 M_ARENA_MAX = -8          # glibc's mallopt parameter for the most malloc arenas
 MALLOC_ARENAS = 2         # the request threads' and the slice jobs' threads share these
 STOP, DRAINED = "stop", "drained"     # what run_until_stopped waits for, in its queue
+GATHERED, BOUND = "gathered", "bound"  # what wait_until_gathered waits for, in the same queue
 # Once stopped, the longest serve waits for the answers being written to finish (*proposed*):
 # every answer after the drain is short (each slice job has ended), so this bounds a hang.
 STOP_ANSWERS_S = 10
+# Once stopped, the longest serve waits for the front server to receive its last log line
+# (contracts/slice-http-interface.md, "Gathered before it exits"): the front server's interval
+# of 5 s, and 5 s for one late or failed gathering and the round trips.
+GATHER_BOUND_S = 10
+TIMER = threading.Timer       # the bound's timer; the fast suite replaces it
 # A message of the web server's own (werkzeug's), as a log line carries it, at most (*proposed*).
 HTTP_SERVER_MESSAGE_CHARS = 2000
 
@@ -114,10 +122,12 @@ def _on_signals(handler):
             signal.signal(sig, old)
 
 
-def run_until_stopped(pool, events, log):
+def run_until_stopped(pool, events, log, before_stopped=lambda: None):
     """Wait for the first STOP in `events` (a queue.SimpleQueue, which a signal handler may
     put into), then stop as the module says: "drained" once the pool is drained, or
-    "second_stop" at a second STOP. Either way the pool is shut down when it returns."""
+    "second_stop" at a second STOP. Either way the pool is shut down, and `before_stopped()`
+    has run (serve's wait for the answers being written) before the line
+    `slice_service_stopped` is written and it returns."""
     while events.get() != STOP:
         pass
     ended = pool.stop()
@@ -133,9 +143,41 @@ def run_until_stopped(pool, events, log):
             how = "second_stop"
             log({"event": "slice_service_stopping", "stop": 2})
     pool.shutdown()          # at a second stop, ends the running slice job early and waits until Orca is gone
+    before_stopped()
     lost = [entry["job"] for entry in pool.listing() if entry["file_on_disk"]]
     log({"event": "slice_service_stopped", "how": how, "files_lost": lost})
     return how
+
+
+def wait_until_gathered(buffer, events, log):
+    """Once stopped and drained, wait until the front server has received every log line in
+    `buffer` (log_buffer.LogBuffer.gathered: a GET /log whose `after` reaches the last line),
+    at most GATHER_BOUND_S on TIMER; a STOP in `events` (a second stop) ends the wait at once.
+    "gathered" (at once when every line is already received), "second_stop" (with the line
+    `slice_service_stopped`, `how` "second_stop") or "not_gathered" (with the line
+    `slice_service_lines_not_gathered`: the last line's number and the highest received)."""
+    if buffer.gathered():
+        return "gathered"
+    deadline = TIMER(GATHER_BOUND_S, lambda: events.put(BOUND))
+    deadline.daemon = True
+    deadline.start()
+    try:
+        buffer.when_gathered(lambda: events.put(GATHERED))
+        while True:
+            got = events.get()
+            if got == GATHERED:
+                if buffer.gathered():
+                    return "gathered"
+                buffer.when_gathered(lambda: events.put(GATHERED))      # a line written since
+            elif got == STOP:
+                log({"event": "slice_service_stopped", "how": "second_stop", "files_lost": []})
+                return "second_stop"
+            elif got == BOUND:
+                log({"event": "slice_service_lines_not_gathered", "last_line": buffer.last_line(),
+                     "received": buffer.received()})
+                return "not_gathered"
+    finally:
+        deadline.cancel()
 
 
 class InFlight:
@@ -205,14 +247,20 @@ def serve(args, stderr):
         listening = threading.Thread(target=server.serve_forever, name="slice-http", daemon=True)
         listening.start()
         log({"event": "slice_service_started", "host": args.host, "port": server.server_port, "pid": os.getpid()})
-        try:
-            run_until_stopped(pool, events, log)
-            # The answers being written are finished before the process exits: above all the
-            # front server's DELETE of the last sliced file, which is what drained it, and
-            # whose answer tells the front server its file is stored.
+        def answers_written():
             if not answering.wait_idle(STOP_ANSWERS_S):
                 log({"event": "slice_service_answers_cut", "answering": answering.answering(),
                      "waited_s": STOP_ANSWERS_S})
+        try:
+            # The answers being written are finished before slice_service_stopped: above all
+            # the front server's DELETE of the last sliced file, which is what drained it, and
+            # whose answer tells the front server its file is stored.
+            how = run_until_stopped(pool, events, log, before_stopped=answers_written)
+            if how == "drained":
+                # Then it goes on answering until the front server holds every line it wrote,
+                # and the answer that was the receipt is written before it exits.
+                wait_until_gathered(app.extensions["penguin_slice_log_buffer"], events, log)
+                answers_written()
         finally:
             server.shutdown()
             server.server_close()

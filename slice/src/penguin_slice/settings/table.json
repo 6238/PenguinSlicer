@@ -1961,17 +1961,6 @@
    "max": 360
   },
   {
-   "name": "sparse_infill_rotate_template",
-   "kind": "text",
-   "label": "Sparse infill rotation template",
-   "section": "Strength",
-   "group": "Infill",
-   "explanation": "Rotate the sparse infill direction per layer using a template of angles. Enter comma-separated degrees (e.g., '0,30,60,90'). Angles are applied in order by layer and repeat when the list ends. Advanced syntax is supported: '+5' rotates +5° every layer; '+5#5' rotates +5° every 5 layers. See the Wiki for details. When a template is set, the standard infill direction setting is ignored. Note: some infill patterns (e.g., Gyroid) control rotation themselves; use with care.",
-   "unit": "°",
-   "per_variant": false,
-   "max_length": 1
-  },
-  {
    "name": "skin_infill_density",
    "kind": "number",
    "label": "Skin infill density",
@@ -2236,17 +2225,6 @@
    "max": 360
   },
   {
-   "name": "solid_infill_rotate_template",
-   "kind": "text",
-   "label": "Solid infill rotation template",
-   "section": "Strength",
-   "group": "Infill",
-   "explanation": "This parameter adds a rotation of solid infill direction to each layer according to the specified template. The template is a comma-separated list of angles in degrees, e.g. '0,90'. The first angle is applied to the first layer, the second angle to the second layer, and so on. If there are more layers than angles, the angles will be repeated. Note that not all solid infill patterns support rotation.",
-   "unit": "°",
-   "per_variant": false,
-   "max_length": 1
-  },
-  {
    "name": "gap_fill_target",
    "kind": "choice",
    "label": "Apply gap fill",
@@ -2309,16 +2287,6 @@
      "label": "On"
     }
    ]
-  },
-  {
-   "name": "extra_solid_infills",
-   "kind": "text",
-   "label": "Insert solid layers",
-   "section": "Strength",
-   "group": "Advanced",
-   "explanation": "Insert solid infill at specific layers. Use N to insert every Nth layer, N#K to insert K consecutive solid layers every N layers (K is optional, e.g. '5#' equals '5#1'), or a comma-separated list (e.g. 1,7,9) to insert at explicit layers. Layers are 1-based.",
-   "per_variant": false,
-   "max_length": 1
   },
   {
    "name": "bridge_angle",
@@ -5186,16 +5154,6 @@
      "label": "On"
     }
    ]
-  },
-  {
-   "name": "notes",
-   "kind": "text",
-   "label": "Configuration notes",
-   "section": "Others",
-   "group": "Notes",
-   "explanation": "You can put here your personal notes. This text will be added to the G-code header comments.",
-   "per_variant": false,
-   "max_length": 1
   }
  ],
  "process_values": {
@@ -5320,7 +5278,6 @@
    "sparse_infill_pattern": "gyroid",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -5339,12 +5296,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -5536,8 +5491,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.08mm High Quality @BBL H2S 0.2 nozzle": {
    "layer_height": "0.08",
@@ -5660,7 +5614,6 @@
    "sparse_infill_pattern": "gyroid",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -5679,12 +5632,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -5876,8 +5827,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.10mm Standard @BBL H2S 0.2 nozzle": {
    "layer_height": "0.1",
@@ -6000,7 +5950,6 @@
    "sparse_infill_pattern": "crosshatch",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -6019,12 +5968,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -6216,8 +6163,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.12mm Balanced Quality @BBL H2S 0.2 nozzle": {
    "layer_height": "0.12",
@@ -6340,7 +6286,6 @@
    "sparse_infill_pattern": "crosshatch",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -6359,12 +6304,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -6556,8 +6499,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.12mm High Quality @BBL H2S": {
    "layer_height": "0.12",
@@ -6680,7 +6622,6 @@
    "sparse_infill_pattern": "gyroid",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -6699,12 +6640,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -6896,8 +6835,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.16mm High Quality @BBL H2S": {
    "layer_height": "0.16",
@@ -7020,7 +6958,6 @@
    "sparse_infill_pattern": "gyroid",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -7039,12 +6976,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -7236,8 +7171,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.16mm Standard @BBL H2S": {
    "layer_height": "0.16",
@@ -7360,7 +7294,6 @@
    "sparse_infill_pattern": "crosshatch",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -7379,12 +7312,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -7576,8 +7507,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.18mm Balanced Quality @BBL H2S 0.6 nozzle": {
    "layer_height": "0.18",
@@ -7700,7 +7630,6 @@
    "sparse_infill_pattern": "crosshatch",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -7719,12 +7648,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -7916,8 +7843,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.20mm High Quality @BBL H2S": {
    "layer_height": "0.2",
@@ -8040,7 +7966,6 @@
    "sparse_infill_pattern": "gyroid",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -8059,12 +7984,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -8256,8 +8179,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.20mm Standard @BBL H2S": {
    "layer_height": "0.2",
@@ -8380,7 +8302,6 @@
    "sparse_infill_pattern": "crosshatch",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -8399,12 +8320,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -8596,8 +8515,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.24mm Balanced Quality @BBL H2S 0.6 nozzle": {
    "layer_height": "0.24",
@@ -8720,7 +8638,6 @@
    "sparse_infill_pattern": "crosshatch",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -8739,12 +8656,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -8936,8 +8851,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.24mm Balanced Quality @BBL H2S 0.8 nozzle": {
    "layer_height": "0.24",
@@ -9060,7 +8974,6 @@
    "sparse_infill_pattern": "crosshatch",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -9079,12 +8992,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -9276,8 +9187,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.24mm Standard @BBL H2S": {
    "layer_height": "0.24",
@@ -9400,7 +9310,6 @@
    "sparse_infill_pattern": "crosshatch",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -9419,12 +9328,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -9616,8 +9523,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.30mm Standard @BBL H2S 0.6 nozzle": {
    "layer_height": "0.3",
@@ -9740,7 +9646,6 @@
    "sparse_infill_pattern": "crosshatch",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -9759,12 +9664,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -9956,8 +9859,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.32mm Balanced Quality @BBL H2S 0.8 nozzle": {
    "layer_height": "0.32",
@@ -10080,7 +9982,6 @@
    "sparse_infill_pattern": "crosshatch",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -10099,12 +10000,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -10296,8 +10195,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   },
   "0.40mm Standard @BBL H2S 0.8 nozzle": {
    "layer_height": "0.4",
@@ -10420,7 +10318,6 @@
    "sparse_infill_pattern": "crosshatch",
    "gyroid_optimized": "0",
    "infill_direction": "45",
-   "sparse_infill_rotate_template": "",
    "skin_infill_density": "15%",
    "skeleton_infill_density": "15%",
    "infill_lock_depth": "1.0",
@@ -10439,12 +10336,10 @@
    "infill_anchor": "400%",
    "internal_solid_infill_pattern": "monotonic",
    "solid_infill_direction": "45",
-   "solid_infill_rotate_template": "",
    "gap_fill_target": "nowhere",
    "filter_out_gap_fill": "0",
    "infill_wall_overlap": "15%",
    "align_infill_direction_to_model": "0",
-   "extra_solid_infills": "",
    "bridge_angle": "0",
    "internal_bridge_angle": "0",
    "relative_bridge_angle": "0",
@@ -10636,8 +10531,7 @@
    "gcode_add_line_number": "0",
    "gcode_comments": "0",
    "gcode_label_objects": "1",
-   "exclude_object": "0",
-   "notes": ""
+   "exclude_object": "0"
   }
  },
  "catalog": {

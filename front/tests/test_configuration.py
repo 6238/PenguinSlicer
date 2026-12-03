@@ -175,7 +175,7 @@ INVALID = [
     (1, "", b"\xff\xfe\x00"),
     (1, "", b"[1, 2]"),
     (1, "", b""),
-    # Nested deeper than Python's reader goes (40,000 bytes, under the 256 KB): not JSON.
+    # Nested deeper than Python's reader goes (40,000 bytes, under the 256 kB): not JSON.
     (1, "", b"[" * 20_000 + b"]" * 20_000),
     # 2: the format.
     (2, "format", changed(dropping("format"))),

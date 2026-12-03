@@ -68,6 +68,21 @@ hull that bridges a hollow, so that it touches the plate only along edges, is re
 pinned Orca unless supports and a raft are on, and the slice service says so
 (`slice.rests_on_an_edge`).
 
+**The owner's feedback on the phase 2 review** (built Wed 2026-12-02): four slice jobs
+waiting behind the running one (item 18, see
+[The places](#a-plates-slice-jobs-repeats-replacement-and-the-places)); a stop that goes on
+answering until the front server has gathered every log line, at most 10 s (item 19, see
+[Asked to stop](#asked-to-stop), step 5); a part of at most 7,864,320 bytes and 157,284
+triangles, and every size a user reads in megabytes of 1,048,576 bytes (item 20, see
+[Plate limits](#plate-limits)); the error reports' messages and remedies as the error
+report's contract gives them, the inside detail in the log line only (item 21, see
+[Error codes](#error-codes)); the four text settings neither offered nor accepted (item 27,
+see [The table of settings](#the-table-of-settings)); the seconds expected kept in every
+progress report and log line (item 15, under
+[Progress, cancellation and cleanup](#progress-cancellation-and-cleanup)); and the spacing
+rule measured between shadows, so that parts nested by hand pass (item 14, see
+[Shadows](#shadows) under [Plate limits](#plate-limits)).
+
 **Not built or not known:**
 
 - Orca 2.5.x cannot be taken yet (see
@@ -199,11 +214,12 @@ These are decided and explained elsewhere; the slice service is built to fit the
 - **The plan's standing requirements change.** The requirement Cleanup is amended for
   slice jobs: a slice job goes on when its page goes away, bounded by the time limit. How
   many slices run at once and how many may wait become settings in phase 3, starting at
-  one and two. See [the plan](../docs/plans/penguin-slicer-plan.md#standing-requirements). [D282, D290]
+  one and four. See [the plan](../docs/plans/penguin-slicer-plan.md#standing-requirements). [D282, D290]
 - **What every component logs.** Every error a user is shown, with its code, the user key
   and the job; every exception with its stack trace; every refusal; and once a minute a
   line with the memory held and the slices running and waiting. The front server fetches
-  the slice service's lines and writes them, with every other component's, into one file
+  the slice service's lines every 5 seconds, and a stopping slice service waits for them
+  to be fetched before it exits (at most 10 s), and writes them, with every other component's, into one file
   each minute, adding the group; every line carries the component that wrote it. See
   [the architecture, Reading what happened](../docs/architecture.md#reading-what-happened)
   and [the front server's guide](../front/README.md#the-log). [D182, D183, D184, D191, D196]
@@ -239,9 +255,9 @@ names are *proposed*:
 |---|---|---|
 | `PENGUIN_SLICE_TIME_LIMIT_S` | 240 | `limits.PLATE_SLICE_TIMEOUT_S` (240 s) |
 | `PENGUIN_SLICE_MAX_RUNNING` | 1 | `jobs.MAX_RUNNING` (1) |
-| `PENGUIN_SLICE_MAX_WAITING` | 2 | `jobs.MAX_QUEUED` (2) |
+| `PENGUIN_SLICE_MAX_WAITING` | 4 | `jobs.MAX_QUEUED` (4) |
 
-The hosted service starts with one running and two waiting, changed from what is seen in
+The hosted service starts with one running and four waiting, changed from what is seen in
 use. These stay settings because how many processors Railway gives the slice container,
 how long real plates take there and how often two users slice at the same moment are not
 yet known ([Unmeasured](README.md#unmeasured)). Tests: each setting's refusal of a bad value; a time limit set by the test
@@ -490,8 +506,10 @@ the stopping answer of [Submitting a plate configuration](../contracts/wizard-fr
    be collected; such a file is lost with the process (`files_lost` in the last log line), and
    its slice runs again when its page submits again. A third stop changes nothing.
 
-4. **Before it exits,** after either way of stopping, `serve` waits for the answers being
-   written to finish, at most `STOP_ANSWERS_S` (10 s, *proposed*): above all the answer to
+4. **Before its last line,** after either way of stopping, `serve` waits for the answers
+   being written to finish, at most `STOP_ANSWERS_S` (10 s, *proposed*), and only then
+   writes `slice_service_stopped` (`run_until_stopped(..., before_stopped=...)`): above all
+   the answer to
    the `DELETE /slices/<job>/file` that drained it, which tells the front server its copy is
    deleted; without it, the front server would ask again until a new slice service answered.
    The count is
@@ -504,11 +522,45 @@ the stopping answer of [Submitting a plate configuration](../contracts/wizard-fr
    `tests/test_serve_stop.py`, the answer that drains it (with the bound set far beyond
    the test's backstop, so a wait that only the bound ends fails, and no
    `slice_service_answers_cut` line) and the answer cut at the bound.
+5. **Gathered before it exits** (built Wed 2026-12-02, the owner's feedback on the phase 2
+   review, item 19;
+   [the contract](../contracts/slice-http-interface.md#gathered-before-it-exits)). After a
+   drained stop, `serve` goes on answering every request as while stopping until the front
+   server has received every line it wrote (`__main__.wait_until_gathered`): the receipt is a
+   `GET /log` whose `after` reaches the last line (`LogBuffer.gathered`), and a line written
+   while it waits (a refusal of a submission, for one) moves the last line on, so the wait
+   goes on until a receipt covers it. It then waits once more for the answers being written,
+   so that the receipt's own answer is written, and exits. The wait is bounded at
+   `GATHER_BOUND_S` (10 s, the contract's figure: the front server's interval of 5 s and 5 s
+   of margin), timed by `__main__.TIMER` (`threading.Timer`; the fast suite replaces it) from
+   the moment `slice_service_stopped` is written; past it, the line
+   `slice_service_lines_not_gathered` with `last_line` (the last line's `n`) and `received`
+   (the highest line a receipt reached, 0 for none) is written, and it exits. A second stop
+   ends the wait at once with `slice_service_stopped`, `how` `second_stop`. Every line already
+   received when the wait would start means no wait at all; under `serve` that cannot happen,
+   since `slice_service_stopped` is always a new line. A stop that is a second stop before
+   the drain exits as before, without this wait. Tests: `tests/test_cli.py`
+   `TestGatheredBeforeItExits` (the receipt ends the wait and cancels the bound; a line
+   written during the wait must be gathered too, a stale wake-up and the drain's late
+   wake-up checked again; never gathered, the bound and its line, with what was received and
+   with nothing received; a second stop; nothing to gather and no timer made; the bound is
+   10 s), and `tests/test_serve_stop.py`
+   `test_once_stopped_it_answers_until_every_line_is_gathered_then_exits` (the real `serve`:
+   after `slice_service_stopped` it still answers, a refused submission's line is the last
+   gathered, every answer says `stopping`, and it exits on the receipt with the bound
+   cancelled), `test_never_gathered_it_exits_at_the_bound_and_says_so` and
+   `test_the_answer_that_is_the_receipt_of_the_last_line_is_written_before_serve_returns`
+   (the receipt's answer held until `serve` waits the second time, with the bound of that
+   wait set far beyond the test's backstop, so a `serve` that returns without the wait, or
+   whose wait only its bound ends, fails). The other tests
+   of `serve` either gather the way the front server does (`gather`) or meet a bound that has
+   passed at once (`helpers.PassedBoundTimer`).
 
 The log lines: `slice_service_stopping` with `stop` 1, the ids of the waiting slice jobs it
 ended (`waiting_ended`) and whether the pool was drained at once; `slice_service_stopping`
 with `stop` 2 at a second stop; `slice_service_stopped` with `how` (`drained` or
-`second_stop`) and `files_lost`; and `slice_service_answers_cut` when answers are cut. Past the time Railway gives a stopping container, Railway
+`second_stop`) and `files_lost`, the last line but those of step 5; `slice_service_answers_cut`
+when answers are cut; and `slice_service_lines_not_gathered` at the bound of step 5. Past the time Railway gives a stopping container, Railway
 kills the process and Orca dies with it (`PR_SET_PDEATHSIG`). Open: how long Railway gives a
 stopping container, whether it starts the new one first, and how long a new slice service
 takes to start ([Unmeasured](README.md#unmeasured)). Tests: `tests/test_jobs.py`
@@ -633,7 +685,7 @@ printer when a plate configuration names the part. Answers, in the order they ar
 | 400 | No user key | `slice.no_user_key` |
 | 400 | No units label, or one that is neither `mm` nor `in` | `slice.bad_units` |
 | 400 | No `Content-Length` | `slice.bad_request` |
-| 413 | A `Content-Length` over `MAX_PART_BYTES` (7,500,084 bytes), refused before the body is read, exactly [examples/error-report-part-over-size.json](../contracts/examples/error-report-part-over-size.json); or over `MAX_PART_TRIANGLES` (150,000) | `slice.part_too_detailed` |
+| 413 | A `Content-Length` over `MAX_PART_BYTES` (7,864,320 bytes, 7.5 MB), refused before the body is read, exactly [examples/error-report-part-over-size.json](../contracts/examples/error-report-part-over-size.json) ("This part is too detailed to print here: it is larger than 7.5 MB."); or over `MAX_PART_TRIANGLES` (157,284) | `slice.part_too_detailed` |
 | 422 | A check refuses the part | `slice.part_unreadable`, `slice.part_not_binary`, `slice.part_too_small`, `slice.part_no_volume`, `slice.part_too_large` |
 | 500 | The part store cannot be written (a full disk, for one) | `slice.scratch_unwritable` |
 | 201 | The part passes and is kept in the part store | The part's record |
@@ -747,13 +799,14 @@ uploads nothing.
   key, its `sha256` and its `units`. When any is missing it answers one report, starting
   nothing (`service.parts_missing`): `slice.part_missing`, HTTP 422, `where` with `stage`
   `checking` and `missing_parts`, one object (`key`, `sha256`, `units`) for each missing
-  part in the order of `parts`; the message "The slicer no longer has 2 of this plate's
-  parts." ("one of this plate's parts" for one); `action` `refresh_parts`; `retryable`
-  false; `detail` the hashes and units
+  part in the order of `parts`; the message "2 of this plate's parts must be sent again."
+  ("One of this plate's parts must be sent again." for one); `action` `refresh_parts`;
+  `retryable` false; `detail` the hashes and units
   ([the contract's example](../contracts/examples/error-report-parts-missing.json)). The
   page uploads them again and submits again with the same `submission_id`; the user sees
   nothing. An instance whose `ref` names no key of `parts` keeps `slice.part_missing` with
-  no `missing_parts`, tested first. Each found part is then tested against the plate's own
+  no `missing_parts`, tested first: a fault of the page, so a failure of the service (see
+  [Error codes](#error-codes)). Each found part is then tested against the plate's own
   printer (`slice.part_too_large`, naming the part); the other checks on a part are not
   repeated, since what they found is kept with the part in the part store.
 - The answer is 202, `{job, plate_id, submission_id, progress, part_warnings}`
@@ -986,19 +1039,19 @@ plate with more warnings than are kept keeps the same ones every time. After a g
 the sliced file's summary carries every warning with `result.json`'s, the first 300
 (`slicer.plate_warnings`).
 When Orca fails with only its general reason (`slice.orca_failed`), the first 5 go into
-the sentence. The log cannot say which warning, if any, is why the slice failed:
-a part that slices soundly warns too, so on a plate where another part fails its warning
-is beside the point. So the sentence keeps the general failure and adds every warning
-found, labelled as possibly unrelated: "The slicer could not slice this plate. It also
-warned, though this may not be why it failed: It seems object Block #1 has floating
-regions. Please re-orient the object or enable support generation." (a 20 x 20 x 5 mm
-block on a stem 0.4 mm across: re-oriented, it prints). The limit, measured: a mushroom (a
-20 mm cap on a 3 mm stem) slices alone with the warning "It seems object Mushroom #1 has
-floating cantilever"; beside a needle that fails, the slice fails because of the needle,
-the needle is named nowhere, and the mushroom's warning is the only one the sentence can
-add (the real-Orca suite holds both plates). A log that is missing, unreadable or holds no
-such line leaves the general sentence, "The slicer could not slice this plate.": the
-service never states a reason of Orca's the log does not give. Some reasons reach no file at all. A part
+the `detail`, each as a line `orca debug log warning: <Orca's words>`, and never into the
+sentence, which stays "The slicer could not slice this plate.": Orca's words reach a user
+on the two failures about a gap only ([the contract's rules](../contracts/error-report.md#rules);
+the owner's feedback on the phase 2 review, item 21). The log cannot say which warning, if
+any, is why the slice failed: a part that slices soundly warns too, so on a plate where
+another part fails its warning is beside the point. For a 20 x 20 x 5 mm block on a stem
+0.4 mm across (re-oriented, it prints) the detail reads "orca debug log warning: It seems
+object Block #1 has floating regions. Please re-orient the object or enable support
+generation.". The limit, measured: a mushroom (a 20 mm cap on a 3 mm stem) slices alone
+with the warning "It seems object Mushroom #1 has floating cantilever"; beside a needle that
+fails, the slice fails because of the needle, the needle is named nowhere, and the
+mushroom's warning is the only one the detail holds (the real-Orca suite holds both
+plates). The service never states a reason of Orca's the log does not give. Some reasons reach no file at all. A part
 whose first layer is empty (a needle 0.3 mm across and 300 mm tall, thinner than the
 nozzle prints) fails as an error that the pinned Orca collects and loses (it prints
 `Errors` on stderr): neither `result.json` nor the debug log, even at `--debug 5`, holds
@@ -1050,9 +1103,10 @@ Built in phase 2
 [Settings in phase 2](../contracts/plate-configuration.md#settings-in-phase-2), passed on by
 the front server's [request for it](../contracts/wizard-front-server.md#the-table-of-settings)).
 The table, `src/penguin_slice/settings/table.json`, is generated, never written by hand, and
-checked in: `format` 1, `orca_version` `2.4.2`, 338 settings, the values of the 16 process
-profiles of the catalog and the catalog's names (4 printers, 136 filaments, 16 processes);
-378,740 bytes, 34,716 compressed.
+checked in: `format` 1, `orca_version` `2.4.2`, 334 settings, none of the kind `text`, the
+values of the 16 process profiles of the catalog and the catalog's names (4 printers, 136
+filaments, 16 processes); 374,608 bytes, 34,007 compressed (made again on Wed 2026-12-02 with
+`make settings-table` once the four text settings were classified not offered).
 
 **The source.** `SHA_SOURCE` in `scripts/install-orca.sh`, beside `ORCA_VERSION`, pins the
 SHA-256 of GitHub's archive of the version's tag
@@ -1117,10 +1171,10 @@ choices whose labels do not pair up, a default or a line it cannot read, or a ty
 table cannot hold. A line it cannot read in a definition no parameter needs is no error.
 
 **The classification.** `src/penguin_slice/settings/classification.json` classifies every
-process setting of the pinned Orca by hand, in one of three lists: `parameters` (338, the
-table's settings), `programmatic` (3) and `not_offered` (14), each of the last two with its
-reason, written to complete the sentence "The setting `<name>` cannot be changed: ...",
-which the refusal shows. Programmatic: `post_process` (runs a program), `filename_format`
+process setting of the pinned Orca by hand, in one of three lists: `parameters` (334, the
+table's settings), `programmatic` (3) and `not_offered` (18), each of the last two with its
+reason, which the refusal's `detail` carries ("override '<name>' is <list>: <reason>").
+Programmatic: `post_process` (runs a program), `filename_format`
 (names a file on the server: the sliced file's name, which the slice service sets) and
 `process_change_extrusion_role_gcode` (custom G-code). The other custom G-code
 (`machine_start_gcode`, `before_layer_change_gcode` and the rest) and every other setting
@@ -1131,8 +1185,13 @@ settings (`travel_speed_z`, `enforce_support_layers`, `raft_expansion`,
 `calib_flowrate_topinfill_special_order`, `ironing_expansion`, and the profile's own
 bookkeeping: `print_extruder_id`, `print_extruder_variant`, `compatible_printers`,
 `compatible_printers_condition`, `inherits`), which have no page or group to be shown
-under, and `small_area_infill_flow_compensation_model`, a list of figures no kind of entry
-can describe. The agent taking a new Orca version classifies every new setting before the
+under; `small_area_infill_flow_compensation_model`, a list of figures no kind of entry
+can describe; and the four settings that hold text in a form of Orca's own, which no entry
+can check, left out by the owner on Wed 2026-12-02 (the feedback on the phase 2 review,
+item 27): `notes` (free text kept with the profile), `extra_solid_infills` (a list of
+layers), `sparse_infill_rotate_template` and `solid_infill_rotate_template` (templates of
+angles). The kind `text` stays in the generator and the checks for a setting a later Orca
+adds. The agent taking a new Orca version classifies every new setting before the
 work is finished.
 
 **The route.** [`GET /settings-table`](../contracts/slice-http-interface.md#get-settings-table)
@@ -1159,10 +1218,12 @@ the checks). Each value is checked against its entry before Orca runs:
   `percent` a decimal with `%`; `decimal_or_percent` either; at most 40 characters
   (`MAX_NUMBER_CHARS`); then
   within `min` and `max` where the entry has them, a percentage's figure in percent;
-- a text must be no longer than its `max_length`, hold no control character (`\x00` to
+- a text, of a setting of the kind `text` that a later Orca may add (none at the pinned
+  Orca), must be no longer than its `max_length`, hold no control character (`\x00` to
   `\x1f`, `\x7f`) and no lone surrogate (U+D800 to U+DFFF, which a JSON `\ud800` escape
-  can carry and UTF-8 cannot write): "Insert solid layers (Strength, Advanced) cannot hold
-  a character that is not valid text."
+  can carry and UTF-8 cannot write): "<label> (<page>, <group>) cannot hold a character
+  that is not valid text." (tested on a table given one such setting,
+  `tests/test_settings_table.py`'s `text_table`).
 
 Every process profile's own value of every setting passes these checks. A setting the
 table does not hold, or a value that does not fit, refuses the plate configuration with
@@ -1170,11 +1231,14 @@ table does not hold, or a value that does not fit, refuses the plate configurati
 first problem and whose `detail` lists every one (at most 20, `DETAIL_PROBLEMS`, then how
 many more); a value shown is cut to 120 characters (`SHOWN_CHARS`). The setting is named
 by its label, page and group, "Wall loops (Strength, Walls) must be at most 1000, not
-1001."; one the table does not hold by its name: "The setting post_process cannot be
-changed: it runs a program (the post-processing scripts Orca runs on the finished file).",
-"The setting nozzle_temperature belongs to the filament or printer profile, which a plate
-cannot change." (the names of the default set's filament and printer profiles), "The
-setting wall_lops is not a print setting the slicer knows."; a name longer than 120
+1001."; one the table does not hold by its name, in one sentence whatever the reason
+(`settings_table.NOT_IN_TABLE_MESSAGE`, "The setting post_process cannot be changed
+here."), since the reasons speak of the inside of the service; the reason goes to the
+`detail`: "override 'post_process' is programmatic: it runs a program (...)", "override
+'travel_speed_z' is not_offered: ...", "override 'nozzle_temperature' is a filament or
+printer setting" (the names of the default set's filament and printer profiles),
+"override 'wall_lops' is not in the table of settings". No label of a setting outside the
+table is at hand, so its name is used. A name longer than 120
 characters, or holding a character that does not print (a line break, `\x85`, ` `),
 is shown as its quoted, escaped form. The remedy: "Change that
 setting to a value it takes, or back to the profile's, and slice again."
@@ -1205,7 +1269,7 @@ default printer, whose nozzle is the High Flow one, that profile prints its oute
 120 mm/s, not 500. The table gives 120, what Orca slices with. Five of the 16 process
 profiles hold such lists with different values (the five "Standard" profiles of 0.16, 0.20,
 0.24, 0.30 and 0.40 mm). The upstream check slices two profiles
-and finds every one of the 338 process values, and ten overrides of every kind, in the
+and finds every one of the 334 process values, and nine overrides of every kind, in the
 settings Orca writes into the sliced file (`Metadata/project_settings.config`).
 
 **Tests.** `tests/test_make_settings_table.py` runs the generator on
@@ -1246,8 +1310,8 @@ agree byte for byte. `slicer.slice_stl` slices it alone with the default set and
 [the wizard's placement rules](../wizard/README.md#the-placement-rules-and-what-each-problem-says).)
 The set's folder, file form, plates, parts and agreement are fixed in
 [Shared plates for the placement checks](../contracts/plate-configuration.md#shared-plates-for-the-placement-checks).
-`contracts/examples/placement/` holds 13 plates, one JSON file each with `description`,
-`plate_configuration` and `expected`:
+`contracts/examples/placement/` holds 21 plates, one JSON file each with `description`,
+`plate_configuration` and `expected`. The first 13, written by this component's script:
 
 | Rule | Passes | Fails |
 |---|---|---|
@@ -1257,6 +1321,17 @@ The set's folder, file form, plates, parts and agreement are fixed in
 | 12 mm apart, supports on | `spacing-supports-pass.json` (12.01 mm) | `spacing-supports-fail.json` (11.99 mm) |
 | A turned instance | `angle-pass.json` (a bracket at `angle` 37, 5.01 mm from one at 0) | `angle-fail.json` (4.99 mm) |
 | A rotation | `rotation-pass.json` (the bracket laid by `rotation` on its hull face across the L's open corner, at `angle` 15, 5.01 mm from a spacer) | `rotation-fail.json` (4.99 mm) |
+
+The other 8 try shadows ([Shadows](#shadows)) and are written by
+`contracts/scripts/make_nesting_plates.py`, with three parts of their own, `corner.stl`,
+`ring.stl` and `ledge.stl`:
+
+| Rule | Passes | Fails |
+|---|---|---|
+| Nested, supports off | `nested-pass.json` (two corners, the second moved diagonally into the first's hollow, footprints overlapping, shadows 5.01 mm apart) | `nested-fail.json` (4.99 mm) |
+| Nested, supports on | `nested-supports-pass.json` (12.01 mm) | `nested-supports-fail.json` (11.99 mm) |
+| In a ring's hole | `ring-pass.json` (a spacer 5.01 mm from the hole's nearest side) | `ring-fail.json` (4.99 mm) |
+| An overhang | `overhang-pass.json` (two ledges whose shelves face each other, shadows 5.01 mm apart, first layers 45.01 mm) | `overhang-fail.json` (shadows 4.99 mm, first layers 44.99 mm) |
 
 Every plate is a whole phase 2 plate configuration over the default set (no `printer`,
 `filament` or `process`), with `plate_id` and `submission_id` made by `uuid.uuid5` from the
@@ -1288,8 +1363,11 @@ uv run --project slice python slice/scripts/make_placement_parts.py
 and change both components' tests in the same commit
 ([the contracts' rules](../contracts/README.md#rules)).
 
-`tests/test_placement_plates.py` holds the set to the script's output byte for byte (the
-plates and the posts), each plate's `expected` to the contract's table, each file to the
+`tests/test_placement_plates.py` holds the set to the two scripts' output byte for byte
+(the plates, the posts and the three parts of the nested plates; the contract's script is
+loaded from its file, standard library only), runs the contract's script's own check of
+every plate on shadows (`check_every_plate`, what its `--check` prints), holds each plate's
+`expected` to the contract's table, each file to the
 contract's form (the phase 2 fields only, with the types the contract fixes: each part's
 `sha256` naming a file of `contracts/examples/parts/`, a `rotation` of 4 numbers and length 1
 or one of the six orientations, `angle` an integer from 0 to 359, `x` and `y` finite numbers),
@@ -1299,16 +1377,27 @@ comparing the error report's `code`, `instance` and `other_instance` with `expec
 instance with a `rotation` goes through the code's own placement of a rotation, and the
 code's `plate.quaternion_matrix` is held to the test's own copy of the contract's matrix.
 Each plate is sent as it is, its `enable_support` under Orca's own name. It also
-measures, from the footprints the code makes, that each plate's
-deciding distance is its figure plus or minus 0.01 mm. The footprints keep their points to
-0.001 mm (`mesh._footprint`), so the slice service's own distances are within about
-0.0007 mm of the script's; the 0.01 mm step covers that. It runs the two rotation plates
+measures that each plate's deciding distance is its figure plus or minus 0.01 mm: the
+margin from the footprints the code makes, a spacing from the shadows the code makes
+(`service._shadows` over the whole plate: 0 when one holds the other's anchor, else the
+outlines' distance). The footprints keep their centres to 0.001 mm (`mesh._footprint`), so
+the slice service's own distances are within about 0.0007 mm of the scripts'; the 0.01 mm
+step covers that. That the nested and ring plates that pass meet as footprints, and that
+the failing overhang plate's first layers (`mesh.first_layer_section` 0.1 mm up) are
+44.99 mm apart, are tested too, so each tries what it says. It runs the two rotation plates
 again with the rotation's inverse (the conjugate quaternion), and again with the angle
 applied before the rotation, and requires a different answer on at least one of them each
 time. With the check's tolerance
-`plate.EPS_MM` made 0.02 mm, the five failing plates of the spacings and the margin fail
-their test; made -0.02 mm, the six passing ones do. Beside the 13 plates the folder holds one
+`plate.EPS_MM` made 0.02 mm, the nine failing plates of the spacings and the margin fail
+their test; made -0.02 mm, the ten passing ones do. Beside the 21 plates the folder holds one
 folder, `offered-faces/`, the wizard's (below), and nothing else.
+
+The real-Orca suite slices the four nested plates that pass, and two real Elevator Block
+Tops nested like bricks (`trials/nesting/measure_nesting.py`'s `plate_real_brick`) 12.01 mm
+apart with supports on, and refuses them 11.99 mm apart before Orca runs
+(`tests_orca/test_nested_plates.py`). Every one slices; Orca adds "Corner #2 is too close to
+others, and collisions may be caused." to the nested corners and "Spacer #1 is too close to
+others, ..." to the ring, and "has floating cantilever" for both ledges, which are true.
 
 ### The faces the wizard offers
 
@@ -1375,16 +1464,38 @@ fails with empty layers, so its warning names it before the slice. Self-intersec
 not looked for. The fit test is a necessary condition (least width against the plate's
 short side, diameter against its diagonal, height), so a part it refuses truly fits
 nowhere; a long part that fits only turned towards the diagonal passes and the placement
-decides.
+decides. `service._min_width` finds both the least width and the diameter of each
+orientation's footprint by rotating calipers, in time and memory that grow with the hull's
+corners, not their pairs: a cylinder of 19,660 sides is checked in 0.04 s, where every pair
+of corners would hold gigabytes (`tests/test_service.py`
+`test_min_width_agrees_with_every_pair_measured`,
+`test_min_width_of_a_part_of_many_sides_keeps_its_memory`).
 
 ## Plate limits
 
 The limits that refuse a plate configuration before slicing are the instances
 (`MAX_INSTANCES`, 150), the different parts they use (`MAX_PARTS`, 25), the triangles and
-bytes of one part (`MAX_PART_TRIANGLES`, 150,000; `MAX_PART_BYTES`, 7,500,084 bytes,
-7.5 MB), and each part's size against the plate and the printer. Memory refuses
+bytes of one part (`MAX_PART_BYTES`, 7,864,320 bytes, 7.5 MB of 1,048,576 bytes;
+`MAX_PART_TRIANGLES`, 157,284, the most a binary STL holds within it: 84 + 50 x 157,284 =
+7,864,284 bytes), and each part's size against the plate and the printer. Memory refuses
 nothing before slicing, and neither do the triangles of the whole plate: the memory
-watchdog, not the instance count, is what protects the machine.
+watchdog, not the instance count, is what protects the machine. The owner set the two part
+limits on Wed 2026-12-02 (the feedback on the phase 2 review, item 20) and ruled that the
+measurements below, made with parts of 150,000 triangles, stand without being run again;
+they keep naming that figure. Tests:
+`tests/test_limits.py`
+`test_the_part_limits_are_7_5_mb_and_the_most_triangles_a_binary_stl_holds_within_it`;
+`tests/test_bad_stls.py` reads a dense part of exactly `MAX_PART_TRIANGLES` and refuses one
+of one more; `tests/test_web.py` reads an upload of exactly `MAX_PART_BYTES` and refuses one
+of one byte more before reading it.
+
+**Sizes a user reads.** Every size of a file in a sentence a user reads is written by
+`limits.size_words`, [the contracts' rule](../contracts/README.md#sizes-a-user-reads): bytes
+under 1,024, then kB of 1,024 bytes and MB of 1,048,576 bytes in tenths rounded up, the
+decimal only when it is not 0. The slice service states two sizes, both limits: "7.5 MB"
+(`limits.TOO_DETAILED_BYTES_MESSAGE`) and "50 MB" (`limits.OUTPUT_TOO_LARGE_MESSAGE`); a
+detail, for the log only, keeps its figures in bytes. Tests: `tests/test_limits.py`
+`TestSizeWords`, at every boundary the contract names.
 
 **A sliced file is at most 50 MB.** Built in phase 2
 ([Reading what Orca says](README.md#reading-what-orca-says), [The limits](README.md#the-limits)).
@@ -1392,9 +1503,9 @@ After the two guards of a good slice (every instance in the sliced file's list o
 every entry passing its checksum), `plate_configuration._check_size` fails a sliced file
 larger than `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes) with
 `slice.output_too_large` (stage `saving`, retryable false, no action): the slice service's
-own sentence ("The sliced file of this plate is larger than the 52.4 MB a sliced file may
-be.", the limit counted in megabytes of a million bytes, as the wizard shows every file
-size, so that it agrees with the size Download reads for a file at the limit), the remedy
+own sentence ("The sliced file of this plate is larger than the 50 MB a sliced file may
+be.", the limit written by `limits.size_words`, as the wizard writes every file size, so
+that it agrees with the size Download reads for a file at the limit), the remedy
 "Remove some instances, or move some of them to a new plate, and slice again." (on a plate
 of one instance, "Split the part in CAD into smaller pieces, or simplify it, and slice
 again.", since removing instances cannot help), and the file's size
@@ -1437,8 +1548,9 @@ million, about half that limit) passed every check, sliced for 27.9 s and were s
 the watchdog at 922 MB with `slice.out_of_memory`. No measurement shows a value that would
 refuse such a plate before the watchdog stops it and never refuse a plate that slices (25
 hubs of 20,000 triangles, 0.5 million, slice at 842 MB), so the watchdog decides. The
-placement check compares every pair (11,175 for 150 instances on one spot, a few
-hundredths of a second) and its refusal's detail lists at most 20 of the problems; the
+placement check compares every pair whose footprints come within the spacing (11,175 for
+150 instances on one spot; its time is under "The cost of the spacing rule" below) and its
+refusal's detail lists at most 20 of the problems; the
 time limit (`PLATE_SLICE_TIMEOUT_S`, 240 s) is about twenty-five times what 150 spacers
 take (9.4 s).
 
@@ -1509,16 +1621,16 @@ ceiling: at the default ceiling the twelve Bottom Inners with supports on were s
 `slice.out_of_memory` in each of two slices (after 25.4 and 28.1 s), whose remedy is a
 second plate. The ceiling was not raised for them (see "Sizing the host" below). Every check and
 every slice above accepted every part, and every instance landed where it was placed: its
-first-layer extrusions in the G-code lie within 0.47 mm of the part's own outline on the
-plate (`tests_orca/test_frc_parts.py`; Orca's `bbox_objects` includes the auto brim, up to
+first-layer extrusions in the G-code lie within 0.47 mm of the part's own first-layer edge
+on the plate (`tests_orca/test_frc_parts.py`; Orca's `bbox_objects` includes the auto brim, up to
 15 mm wide at the blocks).
 
-**Spacing.** Two instances' footprints must be `SPACING_MM` (5 mm) apart with supports
-off and `SPACING_SUPPORTS_MM` (12 mm) with supports on; a plate closer than that is
-refused before Orca runs (`slice.placement_too_close`, naming both instances; with
-supports on the sentence says supports need the room). Measured with the pinned Orca and
-the default set on Fri 2026-11-20 between 18:26 and 18:35 PT, pairs of the real parts side
-by side or one behind the other, the placement check left out, one slice each:
+**Spacing.** Two instances' shadows ([Shadows](#shadows)) must be `SPACING_MM` (5 mm)
+apart with supports off and `SPACING_SUPPORTS_MM` (12 mm) with supports on; a plate closer
+than that is refused before Orca runs (`slice.placement_too_close`, naming both instances;
+with supports on the sentence says supports need the room). Measured with the pinned Orca
+and the default set on Fri 2026-11-20 between 18:26 and 18:35 PT, pairs of the real parts
+side by side or one behind the other, the placement check left out, one slice each:
 
 - Supports off: every pair tried slices 1 mm apart (two Tops one behind the other, side by
   side, and turned 90°; two Bottom Inners; two Elevator Top Inners, also turned 90°; a Top
@@ -1532,19 +1644,258 @@ by side or one behind the other, the placement check left out, one slice each:
   slice at 8.5 and 9 mm, one behind the other refused at 5 and 7 mm and slice from 8 mm.
   Every other pair tried slices 5 mm apart (Tops side by side, and turned 90°; Bottom
   Inners and Carriages both ways; a Top in front of a Bottom Inner; an Elevator Top Inner
-  beside a Top; pulleys; clamps; a spacer). So 8.5 mm sliced every pair tried, and
-  `SPACING_SUPPORTS_MM` is 12 mm, 3.5 mm more.
+  beside a Top; pulleys; clamps; a spacer). So 8.5 mm sliced every pair tried side by
+  side.
+
+Nested parts were measured with the pinned Orca on Wed 2026-12-02 between 13:37 and
+13:56 PT ([the record of the measurement](../docs/orchestration/phase-2-feedback/records/measure-nesting.md),
+`trials/nesting/measure_nesting.py`): rows of L's each in the last one's corner, interlocked
+pairs, L-shaped tables needing supports, a part in a ring's hole, ledges overhanging towards
+each other and two real blocks nested like bricks. With supports off Orca sliced every one
+it was given, down to 1 mm between the shadows of real parts and 0.5 mm of test parts, so
+5 mm keeps 4 mm to spare. With supports on, Orca's supports stand on the plate under every
+overhang: at 12 mm between shadows no support touched another part, entered its shadow or
+met its supports, while at 8.5 mm Orca still sliced every nested plate but the supports of
+two bricked Tops, and of two ledges with short overhangs, crossed on the first layer. So
+`SPACING_SUPPORTS_MM` stays 12 mm, measured between shadows. Orca warns "<instance> is too
+close to others, and collisions may be caused." on nested plates it slices well (a part in a
+ring's hole, bricked blocks, nested corners); the warning is not a refusal and the rule does
+not follow it.
 
 The upstream check slices the tightest pairs exactly the spacing apart, 12 mm with supports
-on and 5 mm with them off (`test_the_placement_checks_spacing_is_enough_for_orca`), and
+on and 5 mm with them off (`test_the_placement_checks_spacing_is_enough_for_orca`), the four
+nested shared plates that pass, and two Tops nested like bricks 12.01 mm apart with supports
+on (`tests_orca/test_nested_plates.py`), and
 pins Orca's refusal of two Tops 5 mm apart with supports on and the log line that names
 them (`test_orca_names_the_pair_whose_supports_meet`). The spacing was measured on these
 parts at the default profiles; another part or setting may need more. When Orca still
 refuses a plate for closeness (`slice.orca_too_close`), the report names the pair from
 Orca's debug log, says the supports are the likely cause when they are on, and offers
 spreading the instances out (or Arrange), turning supports off, or a second plate. A user
-interface that arranges the plate must leave `SPACING_SUPPORTS_MM` when supports are on
-([plate-configuration.md](../contracts/plate-configuration.md)).
+interface that arranges the plate must leave `SPACING_SUPPORTS_MM` between footprints when
+supports are on ([plate-configuration.md](../contracts/plate-configuration.md)); the
+wizard's Arrange packs footprints, not shadows, and never nests.
+
+<a id="shadows"></a>**Shadows.** Built for the owner's feedback on the phase 2 review,
+item 14 ([The spacing rule: shadows](../contracts/plate-configuration.md#the-spacing-rule-shadows)).
+An instance's shadow is the union of its placed part's triangles projected onto the plate;
+the distance between two instances is the least distance between their shadows, 0 when they
+overlap. `plate.check_placement` decides it in three steps, every one exact but for the
+contract's tolerance:
+
+1. **Footprints first** (`plate._near_pairs`). An STR tree of the footprints' polygons
+   gives every pair whose footprints are at most `spacing - EPS_MM` apart, in order, and
+   whether the two footprints meet. A shadow lies inside its footprint, so every other pair
+   passes without more. For each instance in such a pair, `regions` gives the boxes round
+   its partners' footprints, widened by the spacing: only its outline inside them can
+   decide.
+2. **Outlines** (`shadow.py`). `shadow.edge_table` pairs a part's edges once
+   (`EdgeTable`: each edge's corners, its uses, and the normals of its first two triangles,
+   signed so that a turned normal's z is the doubled area seen from above with which the
+   triangle's third corner lies to the left of the edge; a turn preserves cross products,
+   so a turn costs one product with the matrix's third row and no projection of the
+   triangles); `shadow.outline` keeps every edge but one shared by exactly two triangles
+   whose third corners lie more than `shadow.FLAT_MM2` (1e-9 mm² of doubled area) on its two
+   opposite sides, which lies inside the shadow. Every kept edge lies in the shadow and the
+   shadow's boundary lies on the kept edges, so two shadows that do not overlap are exactly
+   as far apart as their outlines. Corners that fall on one point seen from above are joined
+   (`mesh._unique_rows`), edges of no length dropped and edges on one segment kept once; each
+   separate piece of the outline gets one anchor, its rightmost corner in the turned part's
+   own frame. `service._shadows` makes the outline once for each part and turn, keeps it
+   and its anchors about the footprint's centre in single precision (a few
+   hundred-thousandths of a millimetre at most), drops the part's mesh, stops at
+   `plate.OUTLINE_SEGMENTS` segments made in all (the work bound below), and places an instance's outline when asked
+   for, cut to its `regions` (`shadow.near`; past `shadow.NEAR_BOXES`, 8 boxes, the one box
+   round them all). `plate._close_pairs` then decides each pair: an end of each outline in
+   one square of a grid of side `limit / sqrt(2)` (`plate._cells`) is a sure answer, since
+   the square's diagonal is the limit; else the outlines are measured, every pair of
+   segments directly (`plate._segment_distances`) up to `plate.DIRECT_SEGMENT_PAIRS`
+   (20,000), beyond that through an STR tree of the boxes of the first instance's outline's
+   segments, kept while its pairs are measured: the other's segments are asked
+   `INDEX_BATCH` (64) at a time for the segments whose boxes come within the limit of theirs,
+   and those pairs are measured together (`plate._paired_distances`), so that crossing
+   outlines stop at the first batch.
+3. **One inside the other** (`plate._contained`). A pair whose footprints meet and whose
+   outlines stay apart is too close only if a whole piece of one's outline lies inside the
+   other's shadow, which that piece's anchor shows. An anchor of j in i's shadow lies more
+   than the limit from i's outline, so more than the limit inside the shadow and inside i's
+   footprint; one not in it lies more than the limit from the shadow, so the two lie more
+   than twice the limit apart. So two anchors closer than twice the limit share their
+   answer, whichever instances they belong to: each instance's anchors are gathered once in
+   a check and cut to one for each square of a grid of side `limit / 2` (its diagonal 0.71
+   times the limit, well within twice it; `plate._one_a_square`), the squares handed to i
+   by all its partners are cut to one a square again, and of those only the ones more than `limit - 0.01` mm inside i's footprint are
+   asked (`plate._deep_inside`, a look-up in the footprint moved in by that much with mitred
+   corners, which for a convex polygon is exactly the points that far from every side; the
+   0.01 mm for the footprint's points, kept to 0.001 mm). The others take the answer of the
+   one that stands for their square; only the owners of the points asked are kept, one
+   outer instance at a time. `Shadows.holds` asks them all at once:
+   `service._shadows` reads the part's triangles again (`mesh.read_triangles`, through
+   `_PartMeshes`, so a part gone from the part store meanwhile is `slice.part_missing` with
+   `missing_parts`) and projects each turn once (`shadow.Triangles`, triangles seen edge on
+   left out); a point costs the triangles whose box holds it, found by looking at every box
+   for up to `shadow.DIRECT_POINTS` (8) points and through an STR tree of the boxes, made
+   when first needed, `shadow.HOLD_BATCH` (8) points at a time, for more. A point in a
+   triangle, its edges included, means the shadows overlap.
+
+<a id="the-work-bound"></a>**The work bound.** One check measures at most
+`plate.WORK_PAIRS` (10,000,000) pairs: of a segment and a segment whose boxes come within the
+limit (step 2, each batch counted before it is measured, and the direct comparison counted
+whole), and of a point and a triangle whose box holds it (step 3). `plate._Work` counts them;
+past the figure it raises `plate._OutOfWork`, and `plate._close_pairs` makes every pair not
+yet found apart too close, as its footprints are (every pair measured has footprints within
+the spacing). The refusal is the usual `slice.placement_too_close`, naming the first such
+pair. A pair found apart before the work ran out stays passed. The figure is about two
+seconds of measuring on an aarch64 Linux machine; the heaviest plates the repository has
+use 12,236 (two Tops bricked), and the heaviest made up for the worst case 297,648 (150
+dense corners each laid by a rotation of its own).
+
+Making the outlines is bounded the same way. One check makes at most
+`plate.OUTLINE_SEGMENTS` (8,000,000) segments of outline over every part and turn it
+projects; `service._shadows` counts each outline as it is made and, past the figure, drops
+the part's mesh and raises `plate._OutOfWork`, which `plate.check_placement` takes as every
+pair whose footprints come within the spacing being too close, refused as
+`slice.placement_too_close` naming the first such pair. A turn costs about 10 ms for the
+part's edges and 0.33 µs for each segment it keeps, so the bound holds making the outlines to
+about 3 s and holding them to about 200 MB (16 bytes a segment and 8 an anchor), whatever the
+parts' triangles; without it, 150 turns of a part whose 157,284 triangles are all separate specks would
+make 17.7 million segments, 11 s and over 700 MB. The heaviest plates the repository has make
+9,437 (two Tops bricked; the others need no outline), and the heaviest made up for the worst case 5,898,150 (150 dense
+corners each laid by a rotation of its own, 39,321 a turn). Step 3's squares bound its questions by
+the area of the footprints, not by the number of pieces a part is made of: a part of 39,321
+separate specks 6 mm square in a ring's hole asks at most 16 points, where it would
+otherwise ask 39,321.
+
+Placing the outlines is bounded a third way, since its cost grows with the pairs times the
+outlines and neither figure above counts it. One check places at most `plate.PLACING_WORK`
+(40,000,000) segments and anchors (`Shadows.sizes` gives each instance's: its whole outline
+as made for its part and turn, before `shadow.near` cuts it, and its anchors). An instance's
+outline is placed once for its squares and once more for each pair it is measured in, the
+whole outline looked at each time; each instance's anchors are gathered once, and each
+partner whose shadow they are asked about is handed one for each square they hold.
+`plate._close_pairs` and `plate._contained` take each from a `_Work` of that figure before
+asking for it; past it, as for the pairs, every pair not yet found apart is too close, as
+its footprints are, refused as `slice.placement_too_close` naming the first such pair. The
+figure is about two seconds of placing on an aarch64 Linux machine, about 40 ns a segment
+(`plate._Outline` keeps each column of the segments' boxes on its own, so a box test is a
+few passes over contiguous columns). The plate it guards against is the lattice: 150
+instances of a part of 39,321 tetrahedra 0.03 mm across in three clouds 1 mm square at the
+corners of a triangle 150 mm across, on a grid 7 mm square, so that every footprint
+overlaps every other while the clouds stay 5.97 mm apart. No two outlines share a square
+and no two segments come near, so the bounds above count almost nothing, while its 11,175
+near pairs would place over a billion segments; before this bound 60 instances took 46.6 s
+and ran out of memory under a 4 GB limit, holding every partner's anchors at once. The
+heaviest plates the repository has place 37,773 (two Tops bricked; the others place none),
+and the heaviest made up for the worst case 19,699,821 (150 dusts 10 mm apart, refused by
+the pairs' bound) and, of those accepted, 16,829,816 (150 dense corners, 139 pairs, in any of
+their three forms); 20 instances of the lattice place 27,802,341 and are accepted, 40 and
+more are refused at the bound.
+
+A part's file is read once for its rotations' footprints and its outlines
+(`service._PartMeshes`, `mesh.read_mesh`: the corners joined as `read_binary_stl` joins
+them, without the checks the part passed when it arrived). Without a mesh (tests that give
+footprints only), `plate.hull_shadows` takes each footprint as its shadow. The margin rule
+keeps the footprint: the printable area is convex, so the footprint and the shadow give the
+same answer there. Tests: `tests/test_shadow.py` (the outline against the union of
+triangles built with shapely for nine parts, real and made up, in three turns; the box's
+four sides; the edges inside an L left out; a ring's two anchors; a triangle seen edge on;
+`Triangles`, a point at a time and in batches; the sure answers, among them a property test
+of 300 pairs of ends more than the spacing and up to 12 mm apart never sharing a square, and
+`_deep_inside`; nested corners by their true outlines passing at 5.01 mm and refused at
+4.99 mm; a box wholly under the ledge's shelf refused from either side, and one 5.5 mm and
+one 5.02 mm inside the shelf's end, drawn far from its own origin, refused from either side;
+a box just past the side of a corner's footprint that spans its hollow, passing; a spacer in
+a ring's hole; three instances in which the instance too close to one is that one's second partner, and
+in the other order its first; 12 mm with supports; the containment's questions, 1,000 anchors in a 2 mm square
+asked at most four times, anchors near the footprint's side never asked, each answer given
+to its own instance, and two anchors 5.2 mm apart asked apart; the work bound, pairs found
+apart before it runs out staying apart, a pair waiting to be asked inside refused, the
+nested corners turned 45 degrees passing with 24 pairs and refused with 23, each way of
+measuring counting its pairs; the outline bound, nested corners passing with 6 segments and
+refused by name with 5, in two turns with 12 and 11, and no outline made after the bound is
+passed; the outlines compared directly and through the index, to its
+last batch, against GEOS; only near instances' parts read; each part read once; the outline
+cut to its regions; the placing bound, four instances of a small lattice passing and refused
+by name at a third of their placing, having placed no more than the bound and one outline,
+each instance's anchors gathered once, and every anchor gathered and square handed on
+counted, to the last one; a part gone from the part store; and a property test of 60 random
+placements of two corners against the union of triangles),
+`tests/test_plate.py` (a footprint wholly inside another; the spatial index kept),
+`tests/test_mesh.py` (the hull from its candidates), `tests/test_placement_plates.py`.
+
+**The cost of the spacing rule.** Measured with `trials/nesting/measure_placement_check.py`
+through the HTTP interface (`POST /slices` alone, the parts uploaded first, no Orca run), on
+an aarch64 Linux machine with 8 CPUs shared with other work, each run in its own process:
+before the rule measured shadows (the code of commit `584c026`, footprints measured) on Wed
+2026-12-02 between 17:21 and 17:26 PT (load 2 to 3), three runs of each plate, and the two
+plates of 150 dusts by the review of Wed 2026-12-02 at 19:03 PT, one run each; with all
+three bounds on Wed 2026-12-02 between 19:34 and 19:38 PT (load 1 to 2), three runs of
+each made-up plate and one of each plate of real parts, of a ring and its dust, of a fan
+ring and its dust and of 150 dense corners on one spot. The footprint of a turn is found
+faster (`mesh._hull_candidates` keeps only the points that may be corners of the hull
+before shapely takes the hull), which pays for most of the outlines' cost on the plate of
+150 rotations. The peaks are each plate's own process:
+
+| Plate | Instances, parts | Footprints only: answer, `POST` (s) | Shadows: answer, `POST` (s) | Resident peak, footprints and shadows (MB) |
+|---|---|---|---|---|
+| The real parts, mixed, supports on | 8, 8 | accepted, 0.006 to 0.026 | accepted, 0.009 | 79, 78 |
+| four-each-a, supports on | 16, 8 | accepted, 0.009 to 0.014 | accepted, 0.013 | 79, 78 |
+| four-each-b, supports on | 16, 8 | accepted, 0.006 to 0.014 | accepted, 0.009 | 79, 78 |
+| Twelve Bottom Inners, supports off | 12, 1 | accepted, 0.001 to 0.004 | accepted, 0.003 | 71, 71 |
+| 150 pulleys (`full-pulleys`) | 150, 1 | accepted, 0.41 to 0.42 | accepted, 0.018 | 58, 57 |
+| Two Tops nested like bricks, 12.01 mm, supports on | 2, 1 | refused, 0.001 to 0.003 | accepted, 0.024 | 87, 87 |
+| Two Tops nested like bricks, 5.01 mm, supports off | 2, 1 | refused, 0.001 to 0.002 | accepted, 0.024 | 87, 87 |
+| 150 dense corners nested in chains | 150, 1 | refused, 0.007 to 0.009 | accepted, 0.55 to 0.57 | 139, 139 to 143 |
+| The same over 25 different dense corners, 6 each | 150, 25 | refused, 0.008 to 0.012 | accepted, 2.70 to 2.79 | 321, 340 to 345 |
+| 150 dense corners on one spot | 150, 1 | refused, 0.009 to 0.019 | refused, 0.35 | 139, 147 |
+| 150 dense corners nested, each laid by a rotation of its own | 150, 1 | refused, 6.52 to 6.55 | accepted, 5.48 to 5.62 | 151, 212 |
+| A ring and its dust (`rings-and-dust-1`) | 2, 2 | | accepted, 0.52 | 166 |
+| 13 rings and their dust | 26, 2 | | accepted, 3.23 to 3.27 | 171 |
+| 72 rings and their dust | 144, 2 | | refused, out of pairs, 3.52 to 3.53 | 177 |
+| A fan ring and its dust | 2, 2 | | refused, out of pairs, 2.24 | 153 |
+| 72 fan rings and their dust | 144, 2 | | refused, out of pairs, 2.52 to 2.62 | 172 to 175 |
+| 150 dusts 10 mm apart (`dust-150-flat`) | 150, 1 | refused, 0.02 | refused, out of pairs, 2.79 to 2.96 | 150, 278 |
+| 150 dusts, each laid by a rotation of its own (`dust-150-turns`) | 150, 1 | refused, 7.0 | refused, past the outline bound, 5.18 to 5.49 | 150, 275 to 276 |
+| 4 lattices on a grid 7 mm square (`lattice-4`) | 4, 1 | | accepted, 0.18 | 145 |
+| 20 lattices (`lattice-20`) | 20, 1 | | accepted, 1.27 to 1.44 | 149 |
+| 40 lattices (`lattice-40`) | 40, 1 | | refused, past the placing bound, 1.66 to 1.80 | 145 |
+| 60 lattices (`lattice-60`) | 60, 1 | | refused, past the placing bound, 1.67 to 1.78 | 145 |
+| 150 lattices (`lattice-150`) | 150, 1 | | refused, past the placing bound, 1.65 to 1.67 | 153 |
+
+The heaviest plates of real parts the repository has are decided in hundredths of a second,
+as before; 150 pulleys are faster than before, since the pairs of footprints now come from a
+spatial index rather than every pair measured. The made-up worst cases use dense corners:
+an L 24 mm square with arms 5 mm wide, its outline cut into 39,321 points so that it has
+exactly 157,284 triangles, the most a part may have, every one of them reaching the outline;
+150 of them nested in diagonal chains, every shadow 5.01 mm from its neighbours' while their
+footprints overlap, put every neighbouring pair through its outlines. The guide's figure for
+accepting the largest plate before was up to 5.8 seconds; every plate here stays under it.
+The slowest is the one of 150 rotations, which costs 150 footprints and 150 outlines of
+157,284 triangles each, 5.5 to 5.6 seconds, against 6.5 seconds before for its footprints
+alone. The dusts laid each by a rotation of their own are the worst case for making outlines (every
+triangle a separate speck, 117,963 segments a turn): the check stops at the outline bound
+after 68 of the 150 outlines and refuses the plate in 5.2 to 5.5 seconds, under the 7.0
+seconds the check on footprints alone took on it; without the bound it took 15.4 seconds and
+775 MB. The lattices are the worst case for placing outlines: before the placing bound, with
+the anchors of every partner held at once, 4 took 0.31 s, 20 took 6.9 s, 40 took 30.3 s and
+2,070 MB, and 60 took 46.6 s and ran out of memory at 3,246 MB under a 4 GB limit
+(`slice.unexpected`; measured by the review of Wed 2026-12-02 at about 19:20 PT); now 40 or
+more are refused in under 1.8 seconds and 153 MB.
+The resident peak is the whole process's, the uploads' checks included; the 25 parts' peak
+is mostly theirs.
+
+The hostile plates (`ring` and `dust` in the script) are made to defeat the check: a ring
+28 mm across with a hole 20 mm across, 156,000 triangles, its outer wall slightly conical
+and cut into bands, and in its hole a part of 39,321 separate tetrahedra 0.03 mm across on a
+grid 6 mm square (157,284 triangles), at least 5.76 mm from the ring, so that 39,321 anchors
+lie deep inside the ring's footprint and 118,000 short segments of outline lie within a few
+millimetres of the ring's; the fan ring adds 4,000 long thin triangles from the hole's edge
+to the outer edge a sixth of the way round, overlapping one another and reaching 0.3 mm into
+the hole, which brings 226 million pairs of segments within reach of the dust for one ring.
+One ring and its dust needs 733,800 pairs, so 13 rings pass under the work bound and 72 do
+not. Without the bound, the squares and the index (the code of commit `968c5c9`), one ring
+and its dust took 23.1 seconds and peaked at 1,957 MB, and 13 rings took 114 seconds; the
+fan ring took 46.8 seconds with the index and no bound.
 
 The warnings Orca gives for these parts are true, and none of the slice service's part
 warnings is. Every block and the Elevator Top Inner warn "has floating cantilever": in the
@@ -1585,7 +1936,7 @@ slices (`test_the_real_parts_slice_through_the_http_interface`): the summary (th
 exactly; the print time and the filament within 2 % of the measured values, which they
 kept to within 5 s and 0.01 g in every slice measured), the warnings (exactly the true
 ones, the same list every time) and the placements (every instance's first layer within
-1 mm of its outline, 0.47 mm measured). The prints are the same; the bytes are not.
+1 mm of its first-layer edge, 0.47 mm measured). The prints are the same; the bytes are not.
 
 **The cost of the largest plate to the slice service.** The largest plate configuration
 every check accepts has `MAX_INSTANCES` (150) instances of parts at `MAX_PART_TRIANGLES`
@@ -1636,9 +1987,8 @@ mark keeps the spike, and the sample after "All done, Success" (sent once the fi
 written, about 30 ms before Orca exits) reads it. When a sample's peak passes the memory
 ceiling, the setting `PENGUIN_SLICE_MAX_PEAK_MB` (2,000 MB by default), the watchdog stops
 Orca as a cancel does (SIGTERM to the group, SIGKILL after the grace time) and the slice
-fails with `slice.out_of_memory`: "This plate is too large to slice: the slicer needed
-more than the 2,000 MB of memory it may use.", with the peak, where it was read
-and the ceiling in the detail. A slice is reported out of memory only on that stop, on a
+fails with `slice.out_of_memory`: "This plate is too large to slice.", with no figure of
+the inside; the peak, where it was read and the ceiling are in the detail. A slice is reported out of memory only on that stop, on a
 kill with the kernel's `oom_kill` count (cgroup `memory.events`) risen, or when Orca
 prints `bad_alloc`; a kill with neither is `slice.orca_killed`.
 
@@ -1825,7 +2175,13 @@ release that changes `--pipe`) is not shown as still building the plate. Orca's 
 messages then refine it. Checking the parts happens before a slice job exists, when the
 plate configuration arrives. Every report carries `elapsed_s` and `expected_s`, the time
 model's estimate from the plate's volume, instances and supports
-(`limits.estimate_seconds`). The final states are `done`, `failed` (with the error report)
+(`limits.estimate_seconds`), and every `slice_job` log line of the slice job carries
+`expected_s` too (`PlateConfiguration.describe`). No user interface shows `expected_s`
+([the contract](../contracts/progress-report.md#a-slice-jobs-reports), the owner's feedback
+on the phase 2 review, item 15); it is kept to fit a better estimate in phase 3. Tests:
+`tests/test_jobs.py` `test_the_seconds_expected_stay_in_every_report_and_every_log_line`,
+`tests/test_web.py`
+`test_the_seconds_expected_are_in_every_report_and_every_log_line_of_the_slice_job`. The final states are `done`, `failed` (with the error report)
 and `cancelled` (ended early, with `cancel_reason`). A `cancelled` report keeps the `stage`
 and `stage_label` it was ended at, as
 [the contract's example](../contracts/examples/progress-report-replaced.json) does; a
@@ -1843,8 +2199,8 @@ stopped counts as running, since it still holds the one Orca until Orca is gone.
 slice job ends, whether it ran or waited, the pool works out `ahead` again for every waiting one
 (`JobPool._refresh_ahead`) and sends a new report (`sequence` plus one) to each whose count
 changed, and to no other. No report but a `queued` one carries `ahead`. With one running and
-two waiting, the waiting ones report 1 and 2; when the running one ends the first reports
-0 and the last 1, and when the first starts the last stays at 1. The stage words stay
+four waiting, the waiting ones report 1, 2, 3 and 4; when the running one ends the first
+reports 0 and the last 3, and when the first starts the last stays at 3. The stage words stay
 ("Waiting for the slicer").
 
 **Ending a slice job early.** `JobPool.cancel(job, reason)` ends a slice job early with one
@@ -1989,12 +2345,19 @@ millisecond, `2026-11-27T22:13:05.412Z`) and `"component": "slice"`, puts those 
 keeps a value JSON cannot hold as its words, keeps the most recent 10,000 lines
 (`log_buffer.LOG_BUFFER_LINES`, *proposed* and settled at that figure), and passes each line
 on to its sink: under `serve`, one JSON line on stderr, so a line dropped from a full buffer is
-still in the process's output. The answer is `200` `{process, lines, dropped, more}`: the
-lines numbered after `after`, oldest first, at most 1,000 (`log_buffer.LOG_ANSWER_LINES`);
-`process`, `p` and 8 random hexadecimal characters made when the process starts, so that a
-restarted process, which numbers from 1 again, is told apart; `dropped`, how many lines after
-`after` the buffer no longer holds; and `more`, whether lines remain after the last one in
-`lines`. `after` left out is 0; any run of ASCII digits is a whole number, leading zeros
+still in the process's output. The answer is `200` `{process, lines, dropped, more,
+stopping}`: the lines numbered after `after`, oldest first, at most 1,000
+(`log_buffer.LOG_ANSWER_LINES`); `process`, `p` and 8 random hexadecimal characters made when
+the process starts, so that a restarted process, which numbers from 1 again, is told apart;
+`dropped`, how many lines after `after` the buffer no longer holds; `more`, whether lines
+remain after the last one in `lines`; and `stopping`, `true` once the slice service process
+has been asked to stop (`JobPool.stopping`, read before the lines), on which the front server
+asks again at once when `lines` holds any. Every ask is also a receipt: the buffer keeps the
+highest `after` asked, counted no further than the last line written then
+(`LogBuffer.received`, so a front server asking with a number of the previous process's
+receipts nothing it has not read), and `LogBuffer.gathered` is true once it reaches the last
+line (`LogBuffer.last_line`); `LogBuffer.when_gathered` tells its caller once, at that receipt
+(see [Asked to stop](#asked-to-stop), step 5). `after` left out is 0; any run of ASCII digits is a whole number, leading zeros
 dropped, and one of more than 18 digits (`web.AFTER_DIGITS`), past any line a process
 writes, is read as eighteen nines; one that is not ASCII digits (`-1`, `+1`, `1.5`, `²`, empty)
 is refused `400` `slice.bad_request` ("The slicer was asked for its log after a line that is
@@ -2009,7 +2372,11 @@ lines over two answers with `more`; a full buffer that drops the oldest and coun
 time from the fake clock, the component and the user key of each request's line, over
 uploads, submissions, a repeat, refusals and a slice job's transitions; a new process's new
 `process` and numbering; a failing buffer that changes no answer; the shape of
-[the contract's example](../contracts/examples/slice-http/log.json).
+[the contract's example](../contracts/examples/slice-http/log.json); `TestTheReceipt`: an
+`after` that reaches the last line is the receipt and one short of it is not, a line written
+after the receipt is still to be gathered, an `after` past the last line counts only the
+lines written, a buffer with no line is gathered, `when_gathered` told once, and the route's
+`stopping` false before the stop and true after.
 
 ### A plate's slice jobs: repeats, replacement and the places
 
@@ -2019,8 +2386,9 @@ Built in phase 2
 [The plate and the submission](../contracts/plate-configuration.md#the-plate-and-the-submission)).
 [D97, D98, D295]
 
-**The places.** One slice job running and two waiting (`jobs.MAX_RUNNING`, `jobs.MAX_QUEUED`)
-are the slice service's three places, counted together over every user key: nothing limits
+**The places.** One slice job running and four waiting (`jobs.MAX_RUNNING`, `jobs.MAX_QUEUED`;
+four is the owner's figure, Wed 2026-12-02) are the slice service's five places, counted
+together over every user key: nothing limits
 the slice jobs of one user key. A slice job holds a place from its acceptance until it ends
 or is asked to end early; one being stopped holds none, though its Orca may run on for the
 moment it takes to stop (it still counts in `ahead`). A plate configuration that finds every
@@ -2062,7 +2430,12 @@ the same plate ends the earlier one while queued, while building its plate and w
 hanging fake Orca runs, each with `cancel_reason` `replaced` only once the work has stopped
 (the fake Orca's process gone); another plate of the same user key and another user key's
 same `plate_id` are untouched; with every place taken by one user key's slice jobs a changed
-plate is accepted and another plate refused `slice.busy`; a repeat answers the first
+plate is accepted and another plate refused `slice.busy`; with the default places, five
+slice jobs are accepted (one to run, four waiting with 1 to 4 ahead) and the sixth is
+refused `slice.busy` (`tests/test_jobs.py`
+`test_the_default_pool_takes_one_running_and_four_waiting_and_refuses_the_fifth_waiting`,
+`tests/test_web.py`
+`test_with_the_default_places_four_wait_behind_the_running_one_and_the_fifth_is_told_busy`); a repeat answers the first
 attempt's slice job and leaves its sequence of reports unbroken, before any check and with
 every place taken; a repeat after the first was refused is checked afresh; one
 `submission_id` under two user keys is two submissions; a refused change leaves the earlier
@@ -2076,8 +2449,9 @@ slice job as it was; the race of two attempts at once.
 | `service.py` | Checking a part on arrival; reading and checking a plate configuration, slicing it, the sliced file, scratch folders |
 | `part_store.py` | The part store: the user keys' folders, the two hours, the limit on disk, a slice job's hold on a part, the units' scales |
 | `errors.py` | The adapter from every exception to an error report, and every code |
-| `plate.py` | Orientations, instance placement and the rules a placement must pass |
+| `plate.py` | Orientations, instance placement and the rules a placement must pass, the spacing rule decided on shadows |
 | `mesh.py` | Reading a binary STL, the checks on its surface, the warnings, and a part's footprints |
+| `shadow.py` | An instance's shadow for the spacing rule: a part's outline and anchors seen from above, and its triangles for whether a point lies in it |
 | `plate_3mf.py` | The plate written as a 3MF for Orca, the sliced file's name, the name guard |
 | `plate_configuration.py` | One checked plate configuration and its description for the log; the slice job's work on it (the plate 3MF, the Orca run, the name guard) |
 | `print_config.py` | The profile catalog, the profile choice, the overrides written over the process profile and whether supports are on |
@@ -2094,6 +2468,37 @@ Every code the slice service produces, in the order of the checks. `tests/test_e
 produces each one on purpose, through the code that really raises it, and states the
 sentence, remedy, action, retryable flag and evidence its report must carry.
 
+**Two kinds.** Built Wed 2026-12-02 (the owner's feedback on the phase 2 review, item 21;
+[the error report's contract](../contracts/error-report.md#two-kinds-of-failure)). Each code
+is a failure the user can act on or a failure of the service, as the contract's table
+"Every code and its kind" gives it. The failures of the service are `errors.SERVICE_CODES`:
+`slice.no_user_key`, `slice.bad_plate_configuration`, `slice.profile_unreadable`,
+`slice.bad_units`, `slice.scratch_unwritable`, `slice.orca_missing`,
+`slice.orca_unstartable`, `slice.cancelled`, `slice.orca_crashed`, `slice.orca_killed`,
+`slice.no_output`, `slice.unreadable_output`, `slice.no_gcode`, `slice.output_unwritable`,
+`slice.unknown_job`, `slice.not_ready`, `slice.file_gone`, `slice.bad_request` and
+`slice.unexpected`; and `slice.part_missing` when it has no `missing_parts`
+(`errors.of_the_service`). For each of them `errors._report` gives the service's words,
+`jobs.SERVICE_MESSAGE` ("Something went wrong inside PenguinSlicer.") and
+`jobs.SERVICE_REMEDY` ("Tell the PenguinSlicer team what you were doing when it
+happened."), and no `action`, and moves the slice service's own sentence, the one given in
+the table below, to the head of the `detail`, before the evidence, so the log still tells
+every failure apart (`jobs._default_error`, the fallback when an error report cannot be
+made, gives the same). `retryable` keeps its value, so the wizard still offers Slice again
+where trying again may help. The upload's remedies (`service.UPLOAD_REMEDIES`) are for the
+failures the user can act on only. Every log line of a failure carries `error_code` and
+`error_detail`, the whole detail: the slice job's `failed` line (`jobs.JobPool`), a
+refusal's line at `POST /slices` and `POST /parts`, and `slice_http_refused` for any other
+answer of 400 or more. Tests (`tests/test_errors.py`): every slice code has the kind the
+contract's table gives it (read from the contract by its own check,
+`contracts/scripts/check_user_words.py`); for every code, a failure of the service carries
+exactly the service's words and no action and every other report holds no word of the
+contract's "What a user never reads"
+(`test_the_sentences_a_user_reads_say_nothing_of_the_inside`), and its log line holds its
+code and its whole detail (`test_the_log_line_of_each_failure_holds_its_code_and_its_detail`);
+[the contract's example of a failure of the service](../contracts/examples/error-report-service.json)
+is what `slice.orca_killed` gives but for the evidence after the detail's first line.
+
 | Code | Stage | When |
 |---|---|---|
 | `slice.no_user_key` | checking | A request about a part or a slice job without `X-Penguin-User-Key`, or with an empty one (HTTP 400): a fault of the front server's. |
@@ -2104,7 +2509,7 @@ sentence, remedy, action, retryable flag and evidence its report must carry.
 | `slice.profiles_not_offered` | checking | The filament or process is not in the catalog, does not fit the printer, or is not the default set's. |
 | `slice.bad_overrides` | checking | `overrides` is not an object, or names a setting the table of settings does not hold (programmatic, not offered, a filament or printer setting, a misspelling), or gives a value that does not fit its entry (see [Settings a plate configuration may replace](#settings-a-plate-configuration-may-replace)); the sentence names the first, the detail every one. Also Orca's return code -51, settings the table accepts that Orca refuses before it slices (a first layer higher than the nozzle is wide, for one): "The slicer cannot use these print settings together on this printer.", then "This plate changes First layer height and Sparse infill density from the profile." naming by their labels the settings whose values differ from what the process profile slices with (the table of settings' `process_values` for that profile, which holds Orca's default where the profile file holds none, then the profile file; the same number written otherwise, "0.240" for "0.24", is no change; `plate_configuration._same_value`; tests: `tests/test_errors.py` `TestSettingsOrcaRefuses`, exactly five named and a value in other words) (at most `plate_configuration.CHANGED_SETTINGS_NAMED`, 5, *proposed*, then "and N more"), with the remedy "Put that setting back to the profile's value, and slice again." (or "one of those settings"; with none changed, "Choose other print settings, and slice again."); `action` `choose_profiles`, so the wizard offers Back to Settings. Orca's own reason, which its debug log alone holds ("got error when validate: Layer height cannot exceed nozzle diameter.", `slicer.LOG_VALIDATE_RE`), goes into the detail ("orca validate error: ...") and the log's `orca_reason`, never into the sentence: the contract lets Orca's words reach a user on the two failures about a gap only. |
 | `slice.profile_unreadable` | checking | A profile file of the server's own (the catalog, a printer or process profile) is missing or not a profile; or its table of settings is ("The slicer could not read its table of settings.", HTTP 500 at `GET /settings-table`). |
-| `slice.part_missing` | checking | Parts the plate configuration names are not in the part store under the request's user key, their `sha256` and their `units` (HTTP 422): one report lists every one in `where.missing_parts` (`key`, `sha256`, `units`, in the order of `parts`), with `action` `refresh_parts`, the remedy "Add the parts again and slice again." and the hashes and units in the detail. Also, without `missing_parts`: an instance names a part the plate configuration does not list; or a part's file goes away after the checks, before the plate is written. |
+| `slice.part_missing` | checking | Parts the plate configuration names are not in the part store under the request's user key, their `sha256` and their `units` (HTTP 422): one report lists every one in `where.missing_parts` (`key`, `sha256`, `units`, in the order of `parts`), "2 of this plate's parts must be sent again.", with `action` `refresh_parts`, the remedy "Add the parts again and slice again." and the hashes and units in the detail. Also, without `missing_parts`, a failure of the service: an instance names a part the plate configuration does not list; or a part's file goes away after the checks, before the plate is written. |
 | `slice.bad_units` | checking | An upload whose `units` is missing or is neither `mm` nor `in` (HTTP 400). |
 | `slice.part_unreadable` | checking | An uploaded part is empty, is not an STL (an image, a zip or 3MF, a gzip, text such as an HTML or JSON error page), is cut off or padded, has no triangles, or has coordinates that are not finite (HTTP 422). |
 | `slice.part_not_binary` | checking | An uploaded part is an ASCII STL. |
@@ -2114,15 +2519,15 @@ sentence, remedy, action, retryable flag and evidence its report must carry.
 | `slice.part_too_large` | checking | An uploaded part, in its units, fits the largest printer of the profile catalog in no orientation; or, when a plate configuration names it, it fits that plate's printer in no orientation (`where.part` names it). |
 | `slice.placement_off_plate` | checking | A footprint leaves the printable area less the margin. |
 | `slice.placement_too_tall` | checking | An instance is taller than the printable height. |
-| `slice.placement_too_close` | checking | Two footprints are closer than `SPACING_MM` (5 mm), or `SPACING_SUPPORTS_MM` (12 mm) with supports on (see "Spacing"). The report names both instances (`where`: `instance`, `other_instance`); with supports on the sentence says supports need the room, and the remedy also offers turning supports off. The detail lists at most 20 such problems. |
+| `slice.placement_too_close` | checking | Two instances' shadows are closer than `SPACING_MM` (5 mm), or `SPACING_SUPPORTS_MM` (12 mm) with supports on (see "Spacing" and [Shadows](#shadows)). The report names both instances (`where`: `instance`, `other_instance`); with supports on the sentence says supports need the room, and the remedy also offers turning supports off. The detail lists at most 20 such problems. |
 | `slice.busy` | queued | The job queue is full. |
 | `slice.stopping` | queued | A new plate configuration after the slice service was asked to stop (HTTP 503, retryable): "The slicer is restarting.", the remedy "Your plate will be sliced as soon as the slicer is back.", exactly [the contract's example](../contracts/examples/slice-http/stopping.json). Never `slice.busy`. |
-| `slice.scratch_unwritable` | building | The plate 3MF, the process file or Orca's folders cannot be written (a full disk, a folder where an earlier run's sliced file was), or the HTTP interface cannot make a slice job's folder in its work folder or hold its parts there, or the part store cannot keep an uploaded part (HTTP 500). The upload's report has its own sentence (`web.PART_STORE_UNWRITABLE_MESSAGE`) and remedy (add the part again in a few minutes, or the server needs more free disk space). |
+| `slice.scratch_unwritable` | building | The plate 3MF, the process file or Orca's folders cannot be written (a full disk, a folder where an earlier run's sliced file was), or the HTTP interface cannot make a slice job's folder in its work folder or hold its parts there, or the part store cannot keep an uploaded part (HTTP 500). The upload's own sentence (`web.PART_STORE_UNWRITABLE_MESSAGE`, "The slicer could not keep this part.") leads its detail. |
 | `slice.orca_missing` | slicing | No Orca at `PENGUIN_SLICE_ORCA` or `tools/orca`. |
 | `slice.orca_unstartable` | slicing | Orca is there but will not start (not executable, another architecture), or exits 126 or 127 with no `result.json` (the loader could not load a library it needs). |
 | `slice.timeout` | slicing | Orca took longer than `PLATE_SLICE_TIMEOUT_S`; the service stopped it, and the stop is what ended Orca, before its sliced file was complete. On a plate of one instance the remedy is to simplify or split the part, with no action. |
 | `slice.cancelled` | slicing | The slice job was ended early (replaced, at shutdown, or by a requested cancel) and Orca is gone: the answer of its file and summary (HTTP 409). Its `cancelled` report itself carries no error report, only `cancel_reason`. |
-| `slice.out_of_memory` | slicing | The memory watchdog stopped Orca at the memory ceiling before its sliced file was complete (the detail holds the measured peak); or Orca was killed and the cgroup's `oom_kill` count rose (the kernel's out-of-memory killer); or Orca printed `bad_alloc`. On a plate of one instance the remedy is to split or simplify the part, with no action. |
+| `slice.out_of_memory` | slicing | "This plate is too large to slice.", with no figure. The memory watchdog stopped Orca at the memory ceiling before its sliced file was complete (the detail holds the measured peak and the ceiling); or Orca was killed and the cgroup's `oom_kill` count rose (the kernel's out-of-memory killer); or Orca printed `bad_alloc`. On a plate of one instance the remedy is to split or simplify the part, with no action. |
 | `slice.orca_crashed` | slicing | Orca died on a signal that means it failed (SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGTRAP, SIGSYS), also when a stop of the service's was asked at the same moment (the detail says so). |
 | `slice.orca_killed` | slicing | Something else stopped Orca with a signal the service did not send (SIGKILL with the `oom_kill` count unchanged or unreadable, SIGTERM, SIGINT and the rest), also when a stop of the service's was asked at the same moment or Orca ignored the service's SIGTERM (the detail says so). |
 | `slice.orca_too_close` | slicing | Orca's return code -101: Orca found that two instances' paths would meet, on a plate the placement check passed. The report names the pair from Orca's debug log when it is there (`where`: `instance`, `other_instance`; the detail lists up to 5 pairs); with supports on the sentence names the supports as the likely cause and the remedy offers turning supports off. The remedy always offers spreading the instances (or Arrange) and a new plate. |
@@ -2132,18 +2537,18 @@ sentence, remedy, action, retryable flag and evidence its report must carry.
 | `slice.no_layers` | slicing | Orca printed "No layers were detected." (an open or broken surface, a part too thin): repair in CAD. Names the part when the plate has one. |
 | `slice.print_empty` | slicing | Orca printed "The print is empty." (a part thinner than the nozzle prints): check size and thickness. Names the part when the plate has one. |
 | `slice.nothing_on_plate` | slicing | Orca's return code -50: no instance fully on the plate. |
-| `slice.orca_failed` | slicing | Any other non-zero exit, -100 without a reason the service recognises, or a code it does not know; Orca's words are in the detail. When Orca's debug log holds warnings it reported while slicing, the sentence adds them, labelled as possibly unrelated ("It also warned, though this may not be why it failed: ..."). |
+| `slice.orca_failed` | slicing | Any other non-zero exit, -100 without a reason the service recognises, or a code it does not know: "The slicer could not slice this plate."; Orca's words are in the detail. When Orca's debug log holds warnings it reported while slicing, the detail lists them ("orca debug log warning: ..."), never the sentence. |
 | `slice.rests_on_an_edge` | slicing | Orca's return code -100 with no reason the service recognises, on a plate where an instance touches the plate only along an edge or at a point (its part's own faces on the plate under 0.01 mm², and its section at the middle of the first layer nowhere as wide as one line of that layer), unless Orca's debug log warns of other instances only: the pinned Orca's reason, an empty first layer, reaches no file. The report names the first such instance (`where.instance`), the detail every one ("resting on no face of its own: ...") before Orca's words; the remedy lays the part on one of its own flat faces or turns on supports with a raft (with supports on, adds a raft); `action` `choose_orientation`. |
 | `slice.no_output` | slicing | Orca exited 0 without writing the sliced file. |
 | `slice.unreadable_output` | slicing | The sliced file is not a zip (also a directory entry asking for a zip version the reader does not know), an entry fails its checksum, a plate's sliced file has no `Metadata/plate_1.json`, or that entry has no list of objects. Worth retrying. |
 | `slice.no_gcode` | slicing | The sliced file has no `Metadata/plate_1.gcode`. |
 | `slice.left_off_plate` | slicing | Orca left an instance out of the sliced file. |
 | `slice.output_unwritable` | saving | The slice job's folder for its sliced file (`out/` in its folder under the work folder) cannot be made or written, or a folder there already has the sliced file's name. |
-| `slice.output_too_large` | saving | The sliced file is over `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes), the third guard after a good slice: a `failed` report, retryable false, no action, the slice service's own sentence ("The sliced file of this plate is larger than the 52.4 MB a sliced file may be."), the remedy fewer instances or a new plate (on a plate of one instance, to split or simplify the part); the detail holds the file's size and the limit. |
+| `slice.output_too_large` | saving | The sliced file is over `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes), the third guard after a good slice: a `failed` report, retryable false, no action, the slice service's own sentence ("The sliced file of this plate is larger than the 50 MB a sliced file may be."), the remedy fewer instances or a new plate (on a plate of one instance, to split or simplify the part); the detail holds the file's size and the limit. |
 | `slice.unknown_job` | fetching | The HTTP interface does not know the slice job (never, or expired, or accepted by another slice service process), or it is another user key's (answered exactly alike, and logged as a refusal). |
 | `slice.not_ready` | fetching | The sliced file or summary of a slice job that has not finished, or `DELETE /slices/<job>/file` on one (HTTP 409). |
 | `slice.file_gone` | fetching | The sliced file of a done slice job is no longer on the disk, or was deleted by `DELETE /slices/<job>/file` once the front server stored it (HTTP 410), for the file and the summary alike. |
-| `slice.bad_request` | fetching | The HTTP interface does not offer that path (404) or that method on it (405), or an upload has no Content-Length (400), or an upload's body ends before its Content-Length (400, "This part did not arrive whole."). The upload's report has its own sentence (`web.NO_LENGTH_MESSAGE`) and remedy (add the part again, or the server needs fixing), a fault of the front server's. |
+| `slice.bad_request` | fetching | The HTTP interface does not offer that path (404) or that method on it (405), or an upload has no Content-Length (400), or an upload's body ends before its Content-Length (400, "This part did not arrive whole." leading the detail). An upload without a Content-Length has its own sentence (`web.NO_LENGTH_MESSAGE`) leading the detail, a fault of the front server's. |
 | `slice.unexpected` | slicing | Anything else: a bug in the slice service; the detail keeps the traceback. |
 
 **A new plate.** Built in phase 2
@@ -2159,35 +2564,31 @@ plate" (`test_no_report_says_a_second_plate_and_another_plate_is_a_new_plate`).
 
 **Plain words.** The plan's standing requirement "Words", built in
 the final fixes of phase 2, since the wizard shows every sentence as it is. No sentence or
-remedy names a role ("student", "mentor", "team"), sends the user to a person, calls the
-slice service "the print server" or by its own name, or quotes a command of the code's:
-the slice service is "the slicer" and the machine it runs on "the server"
+remedy names a role ("student", "mentor", "team", but for "the PenguinSlicer team" of the
+service's words), sends the user to a person, calls the slice service "the print server" or
+by its own name, or quotes a command of the code's: the slice service is "the slicer"
 ([When things go wrong](README.md#when-things-go-wrong)). Where no change to the plate can
-help, the remedy says what the user can still do and then that the server needs fixing,
-the words of the upload's remedies: `errors.SERVER_REMEDY` ("Slice again; if it fails again,
-the server needs fixing.", on `slice.orca_killed`, `slice.no_output`,
-`slice.unreadable_output`, `slice.no_gcode` and `slice.unexpected`) and
-`errors.SERVER_BROKEN_REMEDY` ("Nothing on the plate can fix this: the server needs fixing
-before anything can be sliced.", on `slice.orca_missing` and `slice.orca_unstartable`).
-Test: `test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name`, over every
-code of `tests/test_errors.py`.
+help, the failure is one of the service and the user reads the service's words (see "Two
+kinds" above). Test: `test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name`,
+over every code of `tests/test_errors.py`.
 
 **The remedies of an upload.** A part refused when it arrives (`POST /parts`) was never
 added, and its report reaches the wizard's Parts step: its remedy is about adding the part
 (export it again, simplify it, check its units, as the guide's "When things go wrong" says),
 never about a slice, a mentor or the print server, and it carries no `action`. Every code
-`POST /parts` can answer has its remedy in `service.UPLOAD_REMEDIES`: `service.check_part`
-sets it on the part checks' `MeshError` and on a `ProfileError` of the server's own
-profiles (whose upload sentence is `service.UPLOAD_PROFILE_UNREADABLE_MESSAGE`, "The slicer
-could not read its printer settings, so it could not check this part."), and `web._for_upload`
-sets it on every other answer of the route (no user key, no units, no Content-Length, a
-Content-Length over the cap, a part store that cannot be written, a bug, and a body that
-ends before its Content-Length, which Flask answers as a 400 and whose sentence is
-`web.UPLOAD_NOT_WHOLE_MESSAGE`, "This part did not arrive whole.", under
-`slice.bad_request`). `errors.CODES`
+`POST /parts` can answer that the user can act on (a part too detailed, unreadable, not
+binary, too small, with no volume, too large) has its remedy in `service.UPLOAD_REMEDIES`,
+which `web._for_upload` sets on the answer; a failure of the service there (no user key, no
+units, no Content-Length, a part store that cannot be written, the server's own profiles
+unreadable, a bug, and a body that ends before its Content-Length, which Flask answers as a
+400) keeps the service's words, with its own sentence leading the detail:
+`service.UPLOAD_PROFILE_UNREADABLE_MESSAGE` ("The slicer could not read its printer
+settings, so it could not check this part."), `web.UPLOAD_NOT_WHOLE_MESSAGE` ("This part
+did not arrive whole.", under `slice.bad_request`) and the rest. `errors.CODES`
 keeps the slice's remedies for the same codes, for a part read again for a plate.
 `tests/test_errors.py` produces every one through the HTTP interface and asserts its remedy,
-that it has no action, and that no remedy says mentor, print server or slice.
+that it has no action, and that no remedy says mentor, print server or slice, nor any word a
+user never reads.
 
 For a failure Orca reports, the detail holds Orca's code, the exit status, Orca's own
 reasons (`error_string` and every `warning_message` from its `result.json`, the warnings

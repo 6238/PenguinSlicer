@@ -1,6 +1,8 @@
 """The shared set of plates for the two placement checks (contracts/plate-configuration.md,
 "Shared plates for the placement checks"): the slice service's placement check gives every
-plate's expected answer, and the set is exactly what scripts/make_placement_parts.py writes.
+plate's expected answer, and the set is exactly what scripts/make_placement_parts.py (the
+thirteen first plates and the posts) and contracts/scripts/make_nesting_plates.py (the eight
+plates of nested parts and their three parts) write.
 
 Each plate goes through the slice service's front door, as any plate does: its parts are
 uploaded with POST /parts and the plate is submitted with POST /slices, whose answer is
@@ -9,12 +11,14 @@ own placement of a rotation. Each plate is sent exactly as it is, its `enable_su
 its overrides under Orca's own name.
 """
 import hashlib
+import importlib.util
 import json
 import math
 import re
 from pathlib import Path
 
 import pytest
+import shapely
 from shapely.geometry import Polygon
 
 from helpers import CONTRACTS, Parts, submit, upload
@@ -22,12 +26,17 @@ from make_placement_parts import POSTS, make_plates, write_post
 from penguin_slice import plate, service
 from penguin_slice.errors import error_report
 from penguin_slice.jobs import JobPool
-from penguin_slice.mesh import orientation_footprints, read_binary_stl
+from penguin_slice.mesh import first_layer_section, orientation_footprints, read_binary_stl
+from penguin_slice.shadow import placed as placed_points
 from penguin_slice.web import create_app, slice_worker
 
 PLACEMENT = CONTRACTS / "examples" / "placement"
 PARTS = CONTRACTS / "examples" / "parts"
 PLATE_CONFIGURATION_DOC = (CONTRACTS / "plate-configuration.md").read_text()
+_NESTING = importlib.util.spec_from_file_location("make_nesting_plates",
+                                                  CONTRACTS / "scripts" / "make_nesting_plates.py")
+nesting = importlib.util.module_from_spec(_NESTING)
+_NESTING.loader.exec_module(nesting)
 
 # The plates the contract's table asks for, with the answer of each.
 EXPECTED = {
@@ -48,12 +57,25 @@ EXPECTED = {
     "rotation-pass.json": {"accepted": True},
     "rotation-fail.json": {"code": "slice.placement_too_close", "instance": "Bracket #1",
                            "other_instance": "Spacer #1"},
+    # The plates of nested parts (contracts/scripts/make_nesting_plates.py): each passing one
+    # fails if footprints are measured, the failing overhang passes if first layers are.
+    "nested-pass.json": {"accepted": True},
+    "nested-fail.json": {"code": "slice.placement_too_close", "instance": "Corner #1", "other_instance": "Corner #2"},
+    "nested-supports-pass.json": {"accepted": True},
+    "nested-supports-fail.json": {"code": "slice.placement_too_close", "instance": "Corner #1",
+                                  "other_instance": "Corner #2"},
+    "ring-pass.json": {"accepted": True},
+    "ring-fail.json": {"code": "slice.placement_too_close", "instance": "Ring #1", "other_instance": "Spacer #1"},
+    "overhang-pass.json": {"accepted": True},
+    "overhang-fail.json": {"code": "slice.placement_too_close", "instance": "Ledge #1", "other_instance": "Ledge #2"},
 }
 PLATES = sorted(EXPECTED)
+NESTED = sorted(name for name in PLATES if name.split("-")[0] in ("nested", "ring", "overhang"))
 
 # What each plate tries: the distance that decides it and the rule's figure, in mm.
 FIGURES = {"margin": plate.MARGIN_MM, "spacing": plate.SPACING_MM, "spacing-supports": plate.SPACING_SUPPORTS_MM,
-           "angle": plate.SPACING_MM, "rotation": plate.SPACING_MM}
+           "angle": plate.SPACING_MM, "rotation": plate.SPACING_MM, "nested": plate.SPACING_MM,
+           "nested-supports": plate.SPACING_SUPPORTS_MM, "ring": plate.SPACING_MM, "overhang": plate.SPACING_MM}
 PRINTABLE = {"min": (0.0, 0.0), "max": (340.0, 320.0), "height": 340.0}     # the default set's H2S
 
 
@@ -111,9 +133,9 @@ def answer(plate_configuration, directory):
                                         if k in report["where"]}}
 
 
-def placed(plate_configuration, directory):
-    """The plate's instances' hulls on the plate, from the footprints the code makes for each
-    (service's own steps 4 and 5 up to the placement rules, which this measures)."""
+def _checked(plate_configuration, directory):
+    """The plate's instances and its parts as the code checks them (service's own steps 4 and
+    5 up to the placement rules, which the callers measure), and its part meshes."""
     parts = Parts(directory)
     for path in PARTS.glob("*.stl"):
         parts.add(path.read_bytes())
@@ -121,8 +143,26 @@ def placed(plate_configuration, directory):
     entries = {ref: service._checked_part(ref, part, parts.find()(part["sha256"], part["units"]),
                                           service.largest_plate())
                for ref, part in plate_configuration["parts"].items()}
-    service._place_rotations(instances, entries)
+    meshes = service._PartMeshes(entries)
+    service._place_rotations(instances, entries, meshes)
+    return instances, entries, meshes
+
+
+def placed(plate_configuration, directory):
+    """The plate's instances' hulls on the plate, from the footprints the code makes for each."""
+    instances, entries, _ = _checked(plate_configuration, directory)
     return [plate.instance_hull(i, entries[i["ref"]].footprints[plate.turn_of(i)]) for i in instances]
+
+
+def shadow_distance(plate_configuration, directory):
+    """The distance between the plate's two instances' shadows, from the whole outlines the
+    code makes: 0 when a piece of one lies in the other, else the outlines' distance."""
+    instances, entries, meshes = _checked(plate_configuration, directory)
+    everywhere = [(-1e9, -1e9, 1e9, 1e9)]
+    found = service._shadows(instances, entries, meshes, {0: everywhere, 1: everywhere})
+    if any(held.any() for held in found.holds({0: found.anchors(1), 1: found.anchors(0)}, plate._Work()).values()):
+        return 0.0
+    return plate._segment_distances(found.outline(0), found.outline(1))
 
 
 class TestTheSet:
@@ -132,11 +172,21 @@ class TestTheSet:
         assert sorted(p.name for p in PLACEMENT.iterdir() if p.is_file()) == PLATES
         assert sorted(p.name for p in PLACEMENT.iterdir() if not p.is_file()) == ["offered-faces"]
 
-    def test_the_set_is_what_the_script_writes(self):
+    def test_the_set_is_what_the_two_scripts_write(self):
         written = make_plates()
-        assert sorted(written) == PLATES
+        files, nested = nesting._texts()
+        assert sorted(written) + sorted(path.name for path in nested) == sorted(set(PLATES) - set(NESTED)) + NESTED
         for name, text in written.items():
             assert (PLACEMENT / name).read_text() == text, name
+        for path, text in nested.items():
+            assert path.read_text() == text, path.name
+        for name, data in files.items():
+            assert (PARTS / name).read_bytes() == data, name
+
+    def test_the_contracts_own_check_measures_every_plate_on_shadows(self):
+        """contracts/scripts/make_nesting_plates.py --check measures all 21 plates on shadows
+        with geometry of its own: each gives its `expected`, 0.01 mm from its figure."""
+        assert nesting.check_every_plate() == []
 
     @pytest.mark.parametrize("name", PLATES)
     def test_each_plate_expects_what_the_contract_asks(self, name):
@@ -207,21 +257,40 @@ class TestThePlacementCheck:
 
     @pytest.mark.parametrize("name", [n for n in PLATES if not n.startswith("height")])
     def test_each_plate_is_a_hundredth_from_its_figure(self, tmp_path, name):
-        """The distance that decides the plate, measured from the placed footprints, is the
-        rule's figure plus 0.01 mm on a passing plate and less 0.01 mm on a failing one."""
-        hulls = placed(load(name)["plate_configuration"], tmp_path)
+        """The distance that decides the plate, measured from the placed footprints for the
+        margin and from the shadows the code makes for the spacing, is the rule's figure plus
+        0.01 mm on a passing plate and less 0.01 mm on a failing one."""
+        configuration = load(name)["plate_configuration"]
         rule = name.rsplit("-", 1)[0]
         if rule == "margin":
-            (hull,) = hulls
+            (hull,) = placed(configuration, tmp_path)
             measured = min(min(p[0] - PRINTABLE["min"][0], PRINTABLE["max"][0] - p[0],
                                p[1] - PRINTABLE["min"][1], PRINTABLE["max"][1] - p[1]) for p in hull)
         else:
-            first, second = hulls
-            measured = Polygon(first).distance(Polygon(second))
+            measured = shadow_distance(configuration, tmp_path)
         step = 0.01 if name.endswith("-pass.json") else -0.01
-        # The footprints keep their points to 0.001 mm (mesh._footprint), so a measure
-        # from them is within about 0.0007 mm of the exact distance the script set.
+        # The footprints keep their centres to 0.001 mm (mesh._footprint), so a measure from
+        # what the code places is within about 0.0007 mm of the exact distance the script set.
         assert measured == pytest.approx(FIGURES[rule] + step, abs=1e-3)
+
+    @pytest.mark.parametrize("name", [n for n in NESTED if n.endswith("-pass.json") and not n.startswith("overhang")])
+    def test_the_passing_nested_plates_fail_on_footprints(self, tmp_path, name):
+        """What the nested plates try: their footprints meet, so a check of footprints
+        refuses the plates the rule passes."""
+        first, second = placed(load(name)["plate_configuration"], tmp_path)
+        assert Polygon(first).intersects(Polygon(second))
+
+    def test_the_failing_overhang_plate_passes_on_first_layers(self, tmp_path):
+        """The ledges' first layers are 44.99 mm apart: a check of the first layer passes the
+        plate whose shadows are 4.99 mm apart."""
+        instances, entries, meshes = _checked(load("overhang-fail.json")["plate_configuration"], tmp_path)
+        offset = entries["ledge"].footprints["+z"]["offset"]
+        section = first_layer_section(meshes("ledge"), plate.ORIENTATION_MATRICES["+z"], 0.1)
+        layers = [shapely.transform(section, lambda points, i=i: placed_points(
+            points, plate._cos_sin(i["angle"]), offset, i["x"], i["y"])) for i in instances]
+        assert layers[0].distance(layers[1]) == pytest.approx(44.99, abs=1e-3)
+        assert shadow_distance(load("overhang-fail.json")["plate_configuration"], tmp_path) == \
+            pytest.approx(4.99, abs=1e-3)
 
     def test_the_tall_post_fails_standing_and_passes_laid_down(self):
         standing = load("height-fail.json")["plate_configuration"]
@@ -270,7 +339,8 @@ class TestThePlacementCheck:
     def test_the_pairs_differ_only_in_the_figure(self):
         """Each failing plate is its passing plate with one instance moved, and the supports
         plates differ from the plain ones only in enable_support and the distance."""
-        for rule in ("margin", "spacing", "spacing-supports", "angle", "rotation", "height"):
+        for rule in ("margin", "spacing", "spacing-supports", "angle", "rotation", "height", "nested",
+                     "nested-supports", "ring", "overhang"):
             passing = load(f"{rule}-pass.json")["plate_configuration"]
             failing = load(f"{rule}-fail.json")["plate_configuration"]
             for key in ("overrides",):
