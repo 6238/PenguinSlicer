@@ -1012,8 +1012,19 @@ have to discover that.
 The Layout step applies the slice service's own placement rules, so that a plate the
 wizard passes is a plate the slice service accepts. Every instance must sit at least 3 mm
 inside the plate's edge, stand no taller than the printer prints, and keep its distance
-from every other instance: 12 mm with supports on and 5 mm with them off, measured between
-the instances' outlines as they are turned. Next is off while any rule is broken.
+from every other instance: 12 mm with supports on and 5 mm with them off. Next is off while
+any rule is broken.
+
+The distance is measured between the instances' true outlines seen from above, as each lies
+and is turned: the shadow the whole part would cast on the plate from straight overhead,
+every height of it counted, its holes kept as holes. So parts can be nested by hand: a row
+of L-shaped brackets each tucked into the hollow of the last, or a small part standing in
+the hole of a ring, passes as long as what is printed of each stays the spacing from the
+others. A shelf that overhangs counts as far as it reaches, though nothing of it touches the
+plate, because supports stand under it with supports on, and the figures were measured that
+way with the real Orca. The 3 mm margin is measured on the part's convex outline, the shape
+a rubber band stretched round its shadow would take, which reaches the plate's straight
+edges exactly where the shadow does.
 
 | Problem | The message | Its button |
 |---|---|---|
@@ -1929,26 +1940,42 @@ tie. Instances that fit nowhere wait beside the plate. The pile sits in the plat
 because that is where the bed heats most evenly.
 
 What it costs: because it packs convex outlines, a curved or L-shaped part takes up its
-hollow side too, so two curved ribs cannot nest one inside the other. Packing true
-outlines would fix that and is a much larger piece of work; it is not planned. The two
-packers read a map of the plate in half-millimetre squares, each marked where an
-instance and half the spacing take room, so an arranged plate always passes the
-placement check, with at most about a millimetre more between instances than the
-spacing asks. In the worker in Chrome, on the machine without a graphics card, Arrange
+hollow side too, so Arrange never tucks one L into another or one curved rib inside the
+next. The placement check measures true outlines, so a user can nest by hand what Arrange
+does not, and the plate passes. Arrange packing true outlines is future work in
+[the plan](../docs/plans/penguin-slicer-plan.md), a much larger piece of work than packing
+convex outlines. The two packers read a map of the plate in half-millimetre squares, each
+marked where an instance's convex outline and half the spacing take room, so an arranged
+plate always passes the placement check, since a true outline lies inside its convex one,
+with at most about a millimetre more between instances than the spacing asks. In the worker in Chrome, on the machine without a graphics card, Arrange
 of 150 instances takes well under a tenth of a second: 150 small spacers all fit, and of
 a mix of 150 of the robot's real parts, 104 fit and the rest wait beside the plate.
 
-The **placement check** that colours the status line uses the same outlines and the same
-three rules the slice service applies when a plate arrives (3 mm inside the edge, the
-height limit, the spacing). It runs as the user drags, so it must be fast enough to run on
-every movement with 150 instances on the plate. The wizard's check and the slice service's
-must agree: a plate the wizard shows green and the slice service then refuses is a defect
-in one of them. Each measures an instance's outline in its own code, so the two are kept
-in agreement by one shared set of plates, some just passing and some just failing, that
-both components' tests run
+The **placement check** that colours the status line applies the same three rules the
+slice service applies when a plate arrives (3 mm inside the edge, the height limit, the
+spacing between true outlines). It runs as the user drags, so it must be fast enough to
+run on every movement with 150 instances on the plate. The wizard's check and the slice
+service's must agree: a plate the wizard shows green and the slice service then refuses is
+a defect in one of them. Each measures an instance's outlines in its own code, so the two
+are kept in agreement by one shared set of plates, some just passing and some just
+failing, among them nested corners, a part in a ring's hole and two shelves overhanging
+towards each other, that both components' tests run
 ([the slice service's guide](../slice/README.md#shared-plates-for-the-two-placement-checks)),
-and the wizard's check gives exactly the expected answer on every one of them. Each check
-of a plate of 150 instances during a drag takes a few milliseconds in the worker.
+and the wizard's check gives exactly the expected answer on every one of them.
+
+A true outline is costly to measure, with up to 150,000 triangles in a part, so the work is
+split by how often it is needed. The first time an instance of a part comes within the
+spacing of another instance's convex outline, the worker works out that part's outline as it lies, once: from its triangles it keeps only
+the edges on the outline, typically a few hundred to a few thousand, and a quick way of
+asking whether a point is inside. That takes under a tenth of a second for each of the
+robot's real parts and about a quarter of a second for the largest part allowed, in the
+worker, never holding the page. After that, a check compares only pairs whose convex
+outlines come within the spacing, and only the outline edges near each other; two outlines
+are also tested for one lying wholly inside the other, which no edge would show. On a plate
+of 150 small L-shaped parts nested by hand, a hundred nested pairs measured at every
+movement, each check answers in about 7 milliseconds, as on the plates of parts side by
+side; the real parts' mix answers in about 40 milliseconds, most of it carrying the plate to
+the worker and back.
 
 ### The layer preview, as a requirement
 
@@ -2111,7 +2138,7 @@ card are confirmed.
 | Faces found for a part | Patches appear within 100 ms of selecting an instance | Selecting feeling direct | Set here. Met: about a millisecond for the largest part allowed, its faces found when it arrived; about a quarter of a second (0.24 s) to find them from nothing | Timed on the real exported parts and the largest part allowed, in Chrome on the machine without a graphics card |
 | Auto-orient | A part lies its best way within one second of arriving | Parts arriving laid down, not jumping later | Set here. Met: at most 0.24 s for the largest part allowed as tried (a round hub of 150,000 triangles), and 0.15 to 0.67 s for it when measured again in Chromium on a machine shared with other builders, the slowest run a spike of that machine; at most 0.17 s for a real part. A part as large on which step 5 drops faces costs more, since the test for a first layer reads the whole part once for each face it drops: a twelve-pointed star bar of 144,000 triangles, its sides cut into thousands of thin strips, took at most 0.49 s on Node and 0.37 s in Chromium, an L-shaped bar as large at most 0.3 s on Node and 0.23 s in Chromium but for one run of twelve at 0.94 s, and a saw-toothed bar as large at most 0.33 s on Node and 0.55 s in Chromium | The same |
 | Arrange | Under 2 seconds for 150 instances | A button that feels like a button; anything longer would need progress and a way to cancel | Set here. Met: at most 0.03 s for 150 small spacers, all placed, and 0.044 s for a mix of 150 real parts | The same |
-| The placement check | Keeps up with a drag, with 150 instances on the plate | The status line telling the truth while the user moves things | Set here. Met: at most 4.1 ms for each check, against a frame's 100 ms at 10 frames a second | The same |
+| The placement check | Keeps up with a drag, with 150 instances on the plate | The status line telling the truth while the user moves things | Set here. Met, measuring true outlines: in Chrome's engine on the machine without a graphics card, each check during a drag answered in a median of 7 ms on 150 L-shaped parts nested by hand and 9 to 17 ms on the plates of parts side by side (about 40 ms on the real parts' mix, most of it carrying the plate to the worker and back), against a frame's 100 ms at 10 frames a second. The one slower answer is the first after an instance comes near another of a part whose true outline was never needed: up to a quarter of a second for the largest part allowed, once for each part and way it lies, in the worker, never holding the page | Timed by the Layout view's measure in Chrome, and a test comparing every distance with the definition |
 | The Layout view | At least 30 frames a second while an instance is dragged or the view turned, on the machine with a graphics card, and at least 10 on the one without, at the largest plate allowed: 150 instances of parts of up to 150,000 triangles | Dragging an instance feeling joined to the hand | Set here, the same figures as the layer preview, since the same hand does the dragging; a coarser look is allowed while the view moves. Measured without a graphics card, in Chromium: 150 instances of the robot's real parts dragged at 16 to 19 frames a second (a turn draws a frame only when it moves by a whole degree, so frames a second do not measure a turn; its frame times and the hold do), and 150 of the largest part allowed dragged at 14 to 42; with a graphics card, unmeasured | Timed in Chrome on both machines, and reported by the page in real use |
 | The layer preview | In Chrome, at least 30 frames a second on the machine with a graphics card and at least 10 on the one without, while the view is turned or the layer bar dragged, on a 14.1 MB sliced file and on a plate at the 150-instance limit; a simpler look allowed while moving | Inspecting a plate being possible at all on a machine that draws in software | Set here. Measured: the mockup's method took many seconds a frame without a graphics card; the method chosen in the first trial of phase 2 kept 10 to 20 there, with a thin margin on a busy machine ([The risks to try first](#the-risks-to-try-first-in-phase-2)), and the view built on it kept 15 to 20 in the wizard's own page, though on the heaviest plate it held the page for longer than the quarter of a second allowed in two runs of five, 0.25 and 0.34 seconds (the row "The main thread held", above); with a graphics card, unmeasured | Timed in Chrome on both machines, reported by the page in real use, and test renders |
 | The first layer drawn | Within 5 seconds of opening the Preview step on a sliced plate, with the print time and filament shown at once | The numbers a user plans around not waiting for the picture | Set here. Measured in the first trial without a graphics card: 1.5 to 2.7 seconds from fetching the sliced file to the first layers on the screen, the full look 2.4 to 8.5 seconds; the view as built, 0.8 to 1.7 seconds, the full look 1.5 to 6.5, both timed from the fetch of the sliced file before the view sat in the Preview step; from the opening of the step, with the result around the view, unmeasured | The same |
