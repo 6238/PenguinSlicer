@@ -656,7 +656,7 @@ test('an upload whose answer was lost is sent again and leaves one row', async (
 
 // ---- a part arriving after the user left
 
-for (const step of ['settings', 'preview', 'send']) {
+for (const step of ['settings', 'send']) {
   test(`a part arriving while the user is on the ${step} step says so in a notification`, async () => {
     const page = await openPage();
     page.server.script('POST', '/api/parts', steps.hold());
@@ -670,8 +670,9 @@ for (const step of ['settings', 'preview', 'send']) {
   });
 }
 
-test('a part arriving on the Parts step or the Layout step says nothing', async () => {
-  for (const step of ['parts', 'layout']) {
+// on the Preview step the plate waits for its parts, which join it at once (phase 2 review, item 22)
+test('a part arriving on the Parts step, the Layout step or the Preview step says nothing', async () => {
+  for (const step of ['parts', 'layout', 'preview']) {
     const page = await openPage();
     page.server.script('POST', '/api/parts', steps.hold());
     await page.parts.addFiles([file('x.stl')]);

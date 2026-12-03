@@ -99,8 +99,9 @@ const opened = openWizard({ api, store, panel, storage }).then(async (outcome) =
   return outcome;
 });
 // The Preview step: submitting and following a plate, and every slice failure; the plate is
-// read as it stands once the page has opened, its instances have followed the parts' quantities
-// (a tab click from the Parts step goes past the Layout step) and the Layout step's work is done.
+// read as it stands once the page has opened, the parts still arriving have arrived (or been
+// refused), its instances have followed the parts (a tab click from the Parts step goes past the
+// Layout step) and the Layout step's work is done.
 // Coming back: once opened on a stored plate, the page asks about its slice job and opens where the
 // user will want to be, saying nothing after its own reload for a new version or its own sign-in trip.
 // From phase 5 coming back tries the printer's row first: the user's own delivery job of the plate's
@@ -109,7 +110,7 @@ let printing = null;
 const slicing = createSlicing({
   api, clock: realClock, storage, store, settings, layout, panel, newId: () => randomId(),
   report: (what, fields) => reports.failure(what, fields),
-  ready: () => opened.then(() => layout.catchUp()).then(() => layout.idle()),
+  ready: () => opened.then(() => parts.idle()).then(() => layout.catchUp()).then(() => layout.idle()),
   back: () => opened.then((outcome) => (outcome.opened ? { quiet: Boolean(outcome.selfReload) || signIn.cameBack() } : null)),
   printer: { find: (slice) => printing.find(slice), resume: (found, how) => printing.resume(found, how) },
 });
@@ -141,7 +142,9 @@ const sendStep = createSendStep(document.querySelector('section.step[data-step="
   slicing, result, store, root: document.getElementById('wizard'), sending,
 });
 const printCard = createPrintCard(document.getElementById('wizard'), { printing, store, confirm });
-// a change to the plate makes a sliced plate unsliced, until it is the sliced plate again
+// a change to the plate makes a sliced plate unsliced, until it is the sliced plate again; a
+// sliced file is offered only beside the plate it was made of, worked out at each use
+// (slicing.js, model)
 for (const source of [layout, settings, parts, store]) source.subscribe(() => slicing.plateChanged());
 
 // Reloading for a new version: at a move between steps, or after RELOAD_IDLE_S without input, once

@@ -32,7 +32,10 @@ const NAME_CHARS = 200;
 const PAGE_FAULTS = new Set(['slice.bad_units', 'front.bad_request']);
 // The steps after the Parts step on which a part that arrives late is told in a notification; on
 // the Layout step it joins the plate at once.
-const LATE_STEPS = new Set(['settings', 'preview', 'send']);
+// The steps where a part that arrives does not join the plate at once. The Preview step waits for
+// the parts still arriving before it reads the plate, so a part arriving there joins it at once
+// (phase 2 review, item 22).
+const LATE_STEPS = new Set(['settings', 'send']);
 
 // A file's part's name: the file's name less a final ".stl" in any case, cut to 200 characters,
 // "part" when nothing is left (contracts/part-set.md).

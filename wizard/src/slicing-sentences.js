@@ -11,6 +11,8 @@ export const WAITING_AHEAD = (ahead) => `Waiting for the slicer: ${ahead} slice$
 export const WAITING = 'Waiting for the slicer';
 // proposed in the details: the slice service is stopping, as at a deploy
 export const RESTARTING = 'The slicer is restarting; your plate will start when it is back.';
+// A part is still arriving: the plate is read once it has arrived (phase 2 review, item 22).
+export const WAITING_PARTS = 'Waiting for your parts to arrive';
 export const ELAPSED = 'elapsed';
 export const WAITED = 'waited';
 // Beside the time elapsed, only while no news comes: the card shows no time left and nothing of
