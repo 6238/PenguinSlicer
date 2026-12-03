@@ -140,16 +140,16 @@ All in `.worktrees/fb-integrate` at the branch's head, on Wed 12-02 (PT).
 
 | Suite | Result | Time |
 |---|---|---|
-| `make -C slice test-parallel WORKERS=2`, random order, twice (19:47, 20:22) | 2,094 passed each time | 17.7 s, 16.6 s |
+| `make -C slice test-parallel WORKERS=2`, random order, twice (Wed 12-02 19:47 PT, Wed 12-02 20:22 PT) | 2,094 passed each time | 17.7 s, 16.6 s |
 | `make -C front test-parallel WORKERS=2`, twice | 2,028 passed each time | 12.6 s, 10.3 s |
 | `make -C delivery test-parallel` | 3 failed, 1,930 passed at joining; after the fix 1,936 passed, twice | 11.8 s; 9.5 s, 12.4 s |
 | `make -C wizard test` (page tests, random order; tools) | 1,335 and 320 passed, three times | about 10 s and 16 s |
 | `make -C wizard test-browser`, under the browser lock | 2 failed, 335 passed at joining (item 13's tests, above); after the fix 337 passed | 145 s; 137 s |
-| `make -C slice test-upstream`, under the real-Orca lock (20:05) | 128 passed | 217 s |
-| `make -C together test-orca` (takes the real-Orca lock itself), under the browser lock (20:22) | 3 passed | 38 s |
-| `make -C together test`, under the browser lock, first run (19:58 to 20:17) | 2 failed, 80 passed (the restart sentence; the 338 settings) | 1,138 s |
+| `make -C slice test-upstream`, under the real-Orca lock (Wed 12-02 20:05 PT) | 128 passed | 217 s |
+| `make -C together test-orca` (takes the real-Orca lock itself), under the browser lock (Wed 12-02 20:22 PT) | 3 passed | 38 s |
+| `make -C together test`, under the browser lock, first run (Wed 12-02 19:58 PT to Wed 12-02 20:17 PT) | 2 failed, 80 passed (the restart sentence; the 338 settings) | 1,138 s |
 | `make -C together test`, the changed files alone after the fixes | 16 passed; `tests/test_nesting.py` alone three times, 9 passed each | 39 s; about 5 s each |
-| `make -C together test`, whole, second run, under the browser lock (20:23 to 20:41) | 91 passed | 1,091 s |
+| `make -C together test`, whole, second run, under the browser lock (Wed 12-02 20:23 PT to Wed 12-02 20:41 PT) | 91 passed | 1,091 s |
 | `contracts/scripts/check_user_words.py` | ok | |
 
 ## Targets missed

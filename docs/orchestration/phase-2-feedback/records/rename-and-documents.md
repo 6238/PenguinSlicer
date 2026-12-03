@@ -118,14 +118,14 @@ grep -rniI "advanced mode" CLAUDE.md README.md docs/plans docs/architecture.md d
 
 Wed 12-02, Pacific time, in this worktree:
 
-- `make -C slice test-parallel WORKERS=2` (21:33): 2,094 passed, 14.4 s.
-- `make -C front test-parallel WORKERS=2` (21:33): 2,032 passed, 11.7 s.
-- `make -C delivery test-parallel` (21:33): 1,936 passed, 10.9 s.
-- `make -C wizard test` (21:32): 1,372 of 1,373 page tests passed, the one failing the panel's
-  style sheet against the mockup's (decision 1); after the file was put back (21:36): 1,373
-  page tests and 320 tools' tests passed.
+- `make -C slice test-parallel WORKERS=2` (Wed 12-02 21:33 PT): 2,094 passed, 14.4 s.
+- `make -C front test-parallel WORKERS=2` (Wed 12-02 21:33 PT): 2,032 passed, 11.7 s.
+- `make -C delivery test-parallel` (Wed 12-02 21:33 PT): 1,936 passed, 10.9 s.
+- `make -C wizard test` (Wed 12-02 21:32 PT): 1,372 of 1,373 page tests passed, the one failing
+  the panel's style sheet against the mockup's (decision 1); after the file was put back
+  (Wed 12-02 21:36 PT): 1,373 page tests and 320 tools' tests passed.
 - `contracts/scripts/check_user_words.py` and `contracts/scripts/make_nesting_plates.py --check`
-  (21:36): ok, ok.
+  (Wed 12-02 21:36 PT): ok, ok.
 - Links: every relative link and anchor in the files changed here was checked by a script; all
   land.
 - Not run: the browser suite and the joined suite, since no code changed after

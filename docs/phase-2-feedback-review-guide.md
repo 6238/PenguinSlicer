@@ -568,8 +568,9 @@ decisions, each numbered.
 
 ## How it was built and checked
 
-The build ran on Wed 2026-12-02, Pacific time, from about 13:37 to 21:45, in batches, each with
-its own record. First a measurement and the contracts: the nested parts sliced with the real
+The build ran on Wed 2026-12-02, Pacific time, from about 13:37 to 21:40, in batches, each with
+its own record; the final review's fixes followed from 22:09
+([the final review's record](orchestration/phase-2-feedback/records/final-review.md)). First a measurement and the contracts: the nested parts sliced with the real
 Orca ([measure-nesting](orchestration/phase-2-feedback/records/measure-nesting.md)), then the
 shared figures, words and plates every lane would build to
 ([contracts](orchestration/phase-2-feedback/records/contracts.md)). Then four lanes at once:
