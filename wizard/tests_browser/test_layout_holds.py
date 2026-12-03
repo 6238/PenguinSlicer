@@ -7,7 +7,7 @@ the view changes height, so the view never moves on the page when the messages a
 (the final review, round 1)."""
 import pytest
 
-from tests_browser.test_layout_step import FRAMES, open_layout, settle, spacer
+from tests_browser.test_layout_step import FRAMES, bracket, open_layout, settle, spacer
 from tests_browser.test_parts_step import box_stl
 
 # where the view is on the screen
@@ -137,6 +137,79 @@ def test_the_view_does_not_move_when_the_messages_under_it_go_with_the_panel_scr
     settle(w)
     assert w.page.locator("#layout-errors .msg.error").count() == 0
     assert w.run(VIEW_TOP) == top
+    assert w.problems == []
+
+
+@pytest.mark.parametrize("width", [320, 680])
+def test_the_view_does_not_move_under_a_held_drag_when_a_message_goes_in_a_tall_panel_scrolled_to_its_end(page, front_server, width):
+    """The final review, round 2: in a tall panel whose step fills its own kept height, the last
+    line's bottom margin counts in the panel's height only while the step's content fills it; the
+    kept height holds that margin too, so the panel's height and the view stay put under the pointer
+    as a message goes and at the release."""
+    w = open_layout(page, front_server, [spacer()], width=width, quantities={0: 4})
+    w.width(width, 900)
+    w.run("wizard.layoutStep.view().topView(); " + FRAMES)
+    a, b, c, d = w.run("return wizard.layout.model().instances.map((i) => ({ id: i.id, x: i.x, y: i.y }));")
+    # two problems: one too close, one across the plate's left edge
+    w.run("wizard.layout.place([{ id: arg[0], x: arg[1], y: arg[2] }, { id: arg[3], x: arg[4], y: arg[5] }]); await wizard.layout.endDrag();",
+          [b["id"], a["x"] + 20, a["y"] + 5, d["id"], -5, d["y"]])
+    settle(w)
+    assert w.page.locator("#layout-errors .msg.error").count() == 2
+    # the step at its tallest holds its last line's bottom margin within its own height, so the
+    # kept height counts it and nothing of the step reaches past it
+    inside, margin = w.run("const s = document.querySelector(arg); const last = s.lastElementChild; "
+                           "return [s.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom, parseFloat(getComputedStyle(last).marginBottom)];",
+                           "section.step[data-step=layout]")
+    assert margin > 0 and inside >= margin, (inside, margin)
+    w.run("const body = document.querySelector('#wiz-body'); body.scrollTop = body.scrollHeight; " + FRAMES)
+    assert w.run("return document.querySelector('#wiz-body').scrollTop;") > 0
+    top = w.run(VIEW_TOP)
+    height = w.run("return document.querySelector('#wiz-body').scrollHeight;")
+    # the one across the edge moved back, held: its message goes
+    w.run("wizard.layout.place([{ id: arg[0], x: arg[1], y: arg[2] }]);", [d["id"], d["x"], d["y"]])
+    w.until("return wizard.layout.model().problems.length === 1;")
+    w.run(FRAMES)
+    assert w.page.locator("#layout-errors .msg.error").count() == 1
+    assert w.run("return document.querySelector('#wiz-body').scrollHeight;") == height
+    assert w.run(VIEW_TOP) == top
+    w.run("await wizard.layout.endDrag();")
+    settle(w)
+    assert w.run(VIEW_TOP) == top
+    w.run("document.querySelector('#btn-arrange').click();")
+    settle(w)
+    assert w.page.locator("#layout-errors .msg.error").count() == 0
+    assert w.run(VIEW_TOP) == top
+    assert w.problems == []
+
+
+def test_removing_one_of_two_too_close_parts_on_the_parts_step_frees_next_and_the_layout_step(page, front_server):
+    """The final review, round 2: two instances too close, the user goes back to the Parts step
+    and removes one of the two parts, as the message's remedy allows. The Layout view, which reads
+    the layout at every change on any step, draws the one part left; nothing holds Next."""
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    w = open_layout(page, front_server, [spacer(), bracket()], width=320)
+    a, b = w.run("return wizard.layout.model().instances.map((i) => ({ id: i.id, x: i.x, y: i.y }));")
+    w.run("wizard.layout.place([{ id: arg[0], x: arg[1], y: arg[2] }]); await wizard.layout.endDrag();", [b["id"], a["x"] + 2, a["y"] + 2])
+    settle(w)
+    assert w.page.locator("#btn-next").is_disabled()
+    w.page.click("#stepbar li[data-step=parts]")
+    w.until("return wizard.store.get().step === 'parts';")
+    w.page.locator("#parts-list .remove").nth(1).click()
+    w.until("return wizard.parts.rows().length === 1;")
+    w.run("await wizard.parts.idle(); await wizard.layout.idle(); " + FRAMES)
+    assert w.run("return wizard.store.get().layoutProblem;") is None
+    assert w.run("return wizard.storage.plate().instances.length;") == 1
+    w.page.click("#stepbar li[data-step=layout]")
+    w.until("return wizard.store.get().step === 'layout';")
+    settle(w)
+    assert w.run("return wizard.layout.model().instances.map((i) => i.label);") == ["Spacer #1"]
+    assert w.page.locator("#layout-alert").inner_text() == "✓ Spacer #1 fits the plate."
+    assert w.page.locator("#layout-errors .msg.error").count() == 0
+    assert not w.page.locator("#btn-next").is_disabled()
+    w.page.click("#stepbar li[data-step=preview]")
+    w.until("return wizard.store.get().step === 'preview';")
+    assert errors == []
     assert w.problems == []
 
 
