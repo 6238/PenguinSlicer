@@ -1802,7 +1802,7 @@ triangles built with shapely for nine parts, real and made up, in three turns; t
 four sides; the edges inside an L left out; a ring's two anchors; a triangle seen edge on;
 `Triangles`, a point at a time and in batches; the sure answers, among them a property test
 of 300 pairs of ends more than the spacing and up to 12 mm apart never sharing a square, and
-`_deep_inside`; nested corners by their true outlines passing at 5.01 mm and refused at
+`_deep_inside`; nested corners by their shadows passing at 5.01 mm and refused at
 4.99 mm; a box wholly under the ledge's shelf refused from either side, and one 5.5 mm and
 one 5.02 mm inside the shelf's end, drawn far from its own origin, refused from either side;
 a box just past the side of a corner's footprint that spans its hollow, passing; a spacer in

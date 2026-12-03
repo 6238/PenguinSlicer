@@ -2052,8 +2052,8 @@ the faces on the way, so selecting an instance later only fetches the patches al
 
 ### Arrange and the placement check
 
-**Arrange** (`arrangePlate` in `geometry/arrange.js`) works on each instance's convex outline seen
-from above, as it lies and as it is turned (held by an outline of at most 32 corners), grown by half
+**Arrange** (`arrangePlate` in `geometry/arrange.js`) works on each instance's footprint, as it
+lies and as it is turned (held by an outline of at most 32 corners), grown by half
 the spacing and `ARRANGE_SLACK_MM` on each side; it never turns one. Whether a spot is free is read
 from a map of the printable area less the margin in squares `ARRANGE_CELL_MM` across, each marked
 when a grown outline touches it, so two instances whose grown outlines share no square are at least

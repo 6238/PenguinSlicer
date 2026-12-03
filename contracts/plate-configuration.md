@@ -562,7 +562,7 @@ printable height is the profile's
 
 2. **Footprint.** Seen from above, the turned part's footprint is the convex hull of its
    vertices. Its centre is the centre of the turned part's bounding box in x and y. (The
-   spacing rule measures the shadow, the true outline, not the footprint:
+   spacing rule measures the shadow, not the footprint:
    [The spacing rule: shadows](#the-spacing-rule-shadows).)
 3. **Angle and position.** The instance turns by `angle` about the vertical line through
    the footprint's centre, the centre goes to (`x`, `y`), and the instance's lowest point

@@ -919,8 +919,8 @@ all but the programmatic ones, those Orca itself does not offer, and those Pengu
 does not offer. Settings that run a program, name a file on the slice service's machine or
 hold custom G-code are not shown, and the slice service refuses them, since they would let
 a user run something on that machine. Four settings that hold a piece of text are not
-offered either, and nothing is shown for them: the profile's notes, "Insert solid layers"
-and the two infill rotation templates. Each holds text in a form of Orca's own (a list of
+offered either, and nothing is shown for them: the profile's notes, extra solid infill
+layers (Orca's label is "Insert solid layers") and the two infill rotation templates. Each holds text in a form of Orca's own (a list of
 layers, a template of angles) that no check here can read, and no profile of the catalog
 gives them a value; the owner left them out on Wed 2026-12-02. The slice service refuses a
 plate that sets one of them, as it refuses the others not offered.
@@ -1049,10 +1049,12 @@ From top to bottom:
 - **The selection line** under the view: with nothing selected, "90 instances on the
   plate, 10 beside it." An instance the user has dragged wholly off the plate is counted
   in neither, since it is on the plate no longer and the wizard did not put it beside the
-  plate; its own message names it. Wholly off means the rectangle around its footprint is
+  plate; its own message names it. Wholly off means the rectangle around its footprint
+  ([The placement rules](#the-placement-rules-and-what-each-problem-says) defines it) is
   clear of the plate, so an instance turned at a slant that sits just past a corner, its
   rectangle still over the plate's corner, is still counted on the plate. With one
-  instance selected, its name, footprint and height in its part's units; with several,
+  instance selected, its name, the size of its footprint and its height in its part's
+  units; with several,
   "5 instances move and turn together". Beside it, one link at
   most: "Lay it the best way" when the selection does not lie its best way, "Put back as
   modelled" when it has been laid down differently from the model, and nothing when it
@@ -1193,16 +1195,19 @@ inside the plate's edge, stand no taller than the printer prints, and keep its d
 from every other instance: 12 mm with supports on and 5 mm with them off. Next is off while
 any rule is broken.
 
-The distance is measured between the instances' true outlines seen from above, as each lies
-and is turned: the shadow the whole part would cast on the plate from straight overhead,
-every height of it counted, its holes kept as holes. So parts can be nested by hand: a row
-of L-shaped brackets each tucked into the hollow of the last, or a small part standing in
+Two shapes of an instance seen from above, as it lies and is turned, carry these rules. Its
+**shadow** is the shape the whole part would cast on the plate in light from straight
+overhead, the part's true shape seen from above: every height of it counted, its hollows and
+holes kept open. Its **footprint** is the shadow with its hollows filled in: the shape a
+rubber band stretched round it would take. A shadow always lies inside its footprint.
+
+The distance is measured between the instances' shadows. So parts can be nested by hand: a
+row of L-shaped brackets each tucked into the hollow of the last, or a small part standing in
 the hole of a ring, passes as long as what is printed of each stays the spacing from the
 others. A shelf that overhangs counts as far as it reaches, though nothing of it touches the
 plate, because supports stand under it with supports on, and the figures were measured that
-way with the real Orca. The 3 mm margin is measured on the part's convex outline, the shape
-a rubber band stretched round its shadow would take, which reaches the plate's straight
-edges exactly where the shadow does.
+way with the real Orca. The 3 mm margin is measured on the footprint, which reaches the
+plate's straight edges exactly where the shadow does.
 
 | Problem | The message | Its button |
 |---|---|---|
@@ -2140,8 +2145,7 @@ read, and each of the robot's real parts in under a fifth of a second.
 ### Arranging the plate
 
 Arrange places each instance's outline, as it lies and as it is turned, and never turns
-one. It works on the convex outline of each instance seen from above, as Orca does, grown
-by the spacing. Two simple packers run and the better result is kept:
+one. It works on each instance's footprint, as Orca does, grown by the spacing. Two simple packers run and the better result is kept:
 
 - a **shelf packer** takes the instances largest first and puts each at the first free spot
   scanning from the front-left corner, then slides the group to the plate's middle;
@@ -2153,21 +2157,21 @@ The result that leaves fewer instances beside the plate wins, the smaller pile b
 tie. Instances that fit nowhere wait beside the plate. The pile sits in the plate's middle
 because that is where the bed heats most evenly.
 
-What it costs: because it packs convex outlines, a curved or L-shaped part takes up its
+What it costs: because it packs footprints, a curved or L-shaped part takes up its
 hollow side too, so Arrange never tucks one L into another or one curved rib inside the
-next. The placement check measures true outlines, so a user can nest by hand what Arrange
-does not, and the plate passes. Arrange packing true outlines is future work in
+next. The placement check measures shadows, so a user can nest by hand what Arrange
+does not, and the plate passes. Arrange packing shadows is future work in
 [the plan](../docs/plans/penguin-slicer-plan.md), a much larger piece of work than packing
-convex outlines. The two packers read a map of the plate in half-millimetre squares, each
-marked where an instance's convex outline and half the spacing take room, so an arranged
-plate always passes the placement check, since a true outline lies inside its convex one,
+footprints. The two packers read a map of the plate in half-millimetre squares, each
+marked where an instance's footprint and half the spacing take room, so an arranged
+plate always passes the placement check, since a shadow lies inside its footprint,
 with at most about a millimetre more between instances than the spacing asks. In the worker in Chrome, on the machine without a graphics card, Arrange
 of 150 instances takes well under a tenth of a second: 150 small spacers all fit, and of
 a mix of 150 of the robot's real parts, 104 fit and the rest wait beside the plate.
 
 The **placement check** that colours the instances in trouble and writes the step's
 messages applies the same three rules the slice service applies when a plate arrives
-(3 mm inside the edge, the height limit, the spacing between true outlines). It runs as
+(3 mm inside the edge, the height limit, the spacing between shadows). It runs as
 the user drags, so it must be fast enough to run on every movement with 150 instances on
 the plate. The wizard's check and the slice service's must agree: a plate the wizard shows
 green and the slice service then refuses is a defect in one of them. Each measures an
@@ -2178,15 +2182,16 @@ run
 ([the slice service's guide](../slice/README.md#shared-plates-for-the-two-placement-checks)),
 and the wizard's check gives exactly the expected answer on every one of them.
 
-A true outline is costly to measure, with up to 157,284 triangles in a part, so the work is
+A shadow is costly to measure, with up to 157,284 triangles in a part, so the work is
 split by how often it is needed. The first time an instance of a part comes within the
-spacing of another instance's convex outline, the worker works out that part's outline as it lies, once: from its triangles it keeps only
-the edges on the outline, from a few dozen to a few thousand, and a quick way of
-asking whether a point is inside. That takes under a tenth of a second for each of the
-robot's real parts and about a quarter of a second for the largest part allowed, in the
-worker, never holding the page. After that, a check compares only pairs whose convex
-outlines come within the spacing, and only the outline edges near each other; two outlines
-are also tested for one lying wholly inside the other, which no edge would show. On a plate
+spacing of another instance's footprint, the worker works out that part's shadow as it
+lies, once: from its triangles it keeps only the edges on the shadow's outline, from a few
+dozen to a few thousand, and a quick way of asking whether a point is inside. That takes
+under a tenth of a second for each of the robot's real parts and about a quarter of a
+second for the largest part allowed, in the worker, never holding the page. After that, a
+check compares only pairs whose footprints come within the spacing, and only the shadows'
+edges near each other; two shadows are also tested for one lying wholly inside the other,
+which no edge would show. On a plate
 of 150 small L-shaped parts nested by hand, a hundred nested pairs measured at every
 movement, each check answers in about 7 milliseconds, as on the plates of parts side by
 side; the real parts' mix answers in about 40 milliseconds, most of it carrying the plate to
@@ -2357,7 +2362,7 @@ change, and each figure still names the 150,000 it was measured at.
 | Faces found for a part | Patches appear within 100 ms of selecting an instance | Selecting feeling direct | Set here. Met: about a millisecond for the largest part allowed, its faces found when it arrived; about a quarter of a second (0.24 s) to find them from nothing | Timed on the real exported parts and the largest part allowed, in Chrome on the machine without a graphics card |
 | Auto-orient | A part lies its best way within one second of arriving | Parts arriving laid down, not jumping later | Set here. Met: at most 0.24 s for the largest part allowed as tried (a round hub of 150,000 triangles), and 0.15 to 0.67 s for it when measured again in Chromium on a machine shared with other builders, the slowest run a spike of that machine; at most 0.17 s for a real part. A part as large on which step 5 drops faces costs more, since the test for a first layer reads the whole part once for each face it drops: a twelve-pointed star bar of 144,000 triangles, its sides cut into thousands of thin strips, took at most 0.49 s on Node and 0.37 s in Chromium, an L-shaped bar as large at most 0.3 s on Node and 0.23 s in Chromium but for one run of twelve at 0.94 s, and a saw-toothed bar as large at most 0.33 s on Node and 0.55 s in Chromium | The same |
 | Arrange | Under 2 seconds for 150 instances | A button that feels like a button; anything longer would need progress and a way to cancel | Set here. Met: at most 0.03 s for 150 small spacers, all placed, and 0.044 s for a mix of 150 real parts | The same |
-| The placement check | Keeps up with a drag, with 150 instances on the plate | The instances in trouble turning red while the user moves things | Set here. Met, measuring true outlines: in Chrome's engine on the machine without a graphics card, each check during a drag answered in a median of 7 ms on 150 L-shaped parts nested by hand and 9 to 17 ms on the plates of parts side by side (about 40 ms on the real parts' mix, most of it carrying the plate to the worker and back), against a frame's 100 ms at 10 frames a second. The one slower answer is the first after an instance comes near another of a part whose true outline was never needed: up to a quarter of a second for the largest part allowed, once for each part and way it lies, in the worker, never holding the page | Timed by the Layout view's measure in Chrome, and a test comparing every distance with the definition |
+| The placement check | Keeps up with a drag, with 150 instances on the plate | The instances in trouble turning red while the user moves things | Set here. Met, measuring shadows: in Chrome's engine on the machine without a graphics card, each check during a drag answered in a median of 7 ms on 150 L-shaped parts nested by hand and 9 to 17 ms on the plates of parts side by side (about 40 ms on the real parts' mix, most of it carrying the plate to the worker and back), against a frame's 100 ms at 10 frames a second. The one slower answer is the first after an instance comes near another of a part whose shadow was never needed: up to a quarter of a second for the largest part allowed, once for each part and way it lies, in the worker, never holding the page | Timed by the Layout view's measure in Chrome, and a test comparing every distance with the definition |
 | The Layout view | At least 30 frames a second while an instance is dragged or the view turned, on the machine with a graphics card, and at least 10 on the one without, at the largest plate allowed: 150 instances of parts of up to 157,284 triangles (measured at 150,000) | Dragging an instance feeling joined to the hand | Set here, the same figures as the layer preview, since the same hand does the dragging; a coarser look is allowed while the view moves. Measured without a graphics card, in Chromium: 150 instances of the robot's real parts dragged at 16 to 21 frames a second (a turn draws a frame only when it moves by a whole degree, so frames a second do not measure a turn; its frame times and the hold do), 150 of the largest part allowed dragged at 14 to 42, and 150 small L-shaped parts nested by hand at 52 to 54; with a graphics card, unmeasured: in first testing on Wed 2026-12-02 the owner found the Layout step "very good" in Chrome on a MacBook Air, with no figure, so the 30 frames a second at 150 instances is still unmeasured | Timed in Chrome on both machines, and reported by the page in real use |
 | The layer preview | In Chrome, at least 30 frames a second on the machine with a graphics card and at least 10 on the one without, while the view is turned or the layer bar dragged, on a 14.1 MB sliced file and on a plate at the 150-instance limit; a simpler look allowed while moving | Inspecting a plate being possible at all on a machine that draws in software | Set here. Measured: the mockup's method took many seconds a frame without a graphics card; the method chosen in the first trial of phase 2 kept 10 to 20 there, with a thin margin on a busy machine ([The risks to try first](#the-risks-to-try-first-in-phase-2)), and the view built on it kept 15 to 20 in the wizard's own page, though on the heaviest plate it held the page for longer than the quarter of a second allowed in two runs of five, 0.25 and 0.34 seconds (the row "The main thread held", above); with a graphics card, unmeasured | Timed in Chrome on both machines, reported by the page in real use, and test renders |
 | The first layer drawn | Within 5 seconds of opening the Preview step on a sliced plate, with the print time and filament shown at once | The numbers a user plans around not waiting for the picture | Set here. Measured in the first trial without a graphics card: 1.5 to 2.7 seconds from fetching the sliced file to the first layers on the screen, the full look 2.4 to 8.5 seconds; the view as built, 0.8 to 1.7 seconds, the full look 1.5 to 6.5, both timed from the fetch of the sliced file before the view sat in the Preview step; from the opening of the step, with the result around the view, unmeasured | The same |

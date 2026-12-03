@@ -215,22 +215,27 @@ pictures, [join](orchestration/phase-2-feedback/look/join/README.md) and
 
 Before anything changed, nested parts were sliced with the real Orca to learn what the item
 listed as not known. Orca slices nested parts with supports off at every gap tried, down to
-half a millimetre. With supports on, 12 mm between the parts' outlines seen from above keeps
+half a millimetre. With supports on, 12 mm between the parts' shadows (defined below) keeps
 every support clear of the other part, while 8.5 mm lets two parts' supports cross. So the
 figures stay 5 mm with supports off and 12 mm with supports on.
 
-The spacing is now measured between each instance's true outline seen from above, its shadow
-on the plate, in the wizard and in the slice service alike: a row of L-shaped parts nested
-5.01 mm apart passes, and at 4.99 mm the pair is named with its distance. The margin at the
-plate's edge keeps the outline a rubber band would make, which gives the same answer there.
-Arrange is not changed: it still packs the rubber-band outlines and never nests, as the owner
-decided; packing true outlines is in the plan as future work. A shared set of plates (nested
+Two shapes of an instance seen from above carry the rules. Its **shadow** is the shape the
+whole part would cast on the plate in light from straight overhead, its hollows and holes
+kept open; its **footprint** is the shadow with its hollows filled in, the shape a rubber
+band stretched round it would take. The spacing is now measured between shadows, in the
+wizard and in the slice service alike: a row of L-shaped parts nested 5.01 mm apart passes,
+and at 4.99 mm the pair is named with its distance. The margin at the plate's edge is
+measured on the footprint, which gives the same answer there. Arrange is not changed: it
+still packs footprints and never nests, as the owner decided; packing shadows is in the plan
+as future work. A shared set of plates (nested
 corners, a part in a ring's hole, parts overhanging towards each other) holds the two checks to
 the same answers, and the joined suite slices hand-nested corners through the real slice
 service.
 
-**Try:** add an L-shaped part with a quantity of three, nest them by hand on the Layout step,
-slice, and look at the warnings with the result.
+**Try:** add the L-shaped part `contracts/examples/parts/corner.stl` from the repository (an
+L 60 by 60 mm with arms 10 mm wide; on GitHub, its page's download button saves it) with a
+quantity of three, nest them by hand on the Layout step, slice, and look at the warnings
+with the result.
 Pictures: [layout-2](orchestration/phase-2-feedback/look/layout-2/README.md). Records:
 [measure-nesting](orchestration/phase-2-feedback/records/measure-nesting.md),
 [contracts](orchestration/phase-2-feedback/records/contracts.md),
@@ -245,9 +250,9 @@ Pictures: [layout-2](orchestration/phase-2-feedback/look/layout-2/README.md). Re
   warning and is shown as it comes.
 - A part tucked wholly under another's overhang is refused, though nothing of the two is near
   at any one height: seen from above their outlines overlap.
-- A plate made only to defeat the check (many large parts whose outer outlines all overlap
+- A plate made only to defeat the check (many large parts whose footprints all overlap
   while the parts stay apart) is refused as too close once the check's work passes a fixed
-  bound, without its true outlines being measured. No real plate comes within a factor of a
+  bound, without its shadows being measured. No real plate comes within a factor of a
   thousand of the bound.
 
 ### 15. The slicing card: no expected time
@@ -275,10 +280,15 @@ these instructions to pair a printer with PenguinSlicer.", the whole sentence a 
 page of instructions on GitHub, opened in a new tab. Download stays beside it. The sentence
 about Orca Slicer and Bambu Studio and the "Pair a printer" button are gone. Pairing itself
 stays in the printer details, opened from the printer-status icon at the top right of every
-step; the page of instructions, which already existed, now has a paragraph for a reader
-arriving from the Send step that says so.
+step. The page of instructions is [How to pair a printer](guides/how-to-pair-a-printer.md),
+which already existed. It now opens with what pairing does and a paragraph for a reader
+arriving from the Send step, gives the program's install as one command, and keeps what has
+not been tried at a real printer in one section at its end. The wizard's link opens the copy
+on `main` on GitHub, which has none of these changes until this branch is merged; until
+then, read the page here.
 
-**Try:** with no printer paired, slice a plate and open the Send step; follow the link.
+**Try:** with no printer paired, slice a plate and open the Send step; follow the link (it
+opens `main`'s copy, as above).
 Pictures: [panel-2](orchestration/phase-2-feedback/look/panel-2/README.md), the pair
 "no-printer". Record: [panel-2](orchestration/phase-2-feedback/records/panel-2.md).
 
@@ -329,7 +339,11 @@ no triangle count: the wizard says "bracket.stl is 7.6 MB. PenguinSlicer takes p
 7.5 MB". The measurements made with parts of 150,000 triangles were not run again,
 as the owner ordered, and each still names the figure it was measured at.
 
-**Try:** add a file just over 7.5 MB, and download a sliced file to see its size.
+**Try:** add a file just over 7.5 MB, and download a sliced file to see its size. No such
+part is in the repository; the wizard reads a file's size before its contents, so any file
+named `.stl` will do. In a terminal on the Mac,
+`dd if=/dev/zero of=$HOME/Desktop/big.stl bs=1024 count=7700` makes one of 7,884,800 bytes,
+which the wizard refuses as "big.stl is 7.6 MB.".
 Pictures: [panel-2](orchestration/phase-2-feedback/look/panel-2/README.md), the pairs
 "over-size" and "downloaded", and [front-1](orchestration/phase-2-feedback/look/front-1/README.md),
 the pairs "part-over-size" and "sliced-file-too-large". Records:
@@ -504,11 +518,11 @@ decisions, each numbered.
 7. **The handle moves off the face patches once only**, when they first show; afterwards it is
    drawn over them. Overruling: it would hop by itself, which the owner's statement of the feel
    forbids.
-8. **The spacing is measured on the whole part's outline seen from above**, not each layer's,
+8. **The spacing is measured on the whole part's shadow**, not each layer's outline,
    because supports stand on the plate under every overhang; and the figures stay 5 mm and
    12 mm. Overruling to a per-layer measure with supports off: a change of both checks and the
    contract; the measurement says it would be safe only with supports off.
-9. **Past a fixed bound on the check's work, near pairs are judged by their outer outlines and
+9. **Past a fixed bound on the check's work, near pairs are judged by their footprints and
    refused as too close**, so the check's time is bounded on any plate. Overruling: a hostile
    plate could hold the slice service for minutes.
 10. **The service's words are "Something went wrong inside PenguinSlicer." and "Tell the
