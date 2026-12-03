@@ -318,7 +318,7 @@ the default set of profiles (described below), side by side and nested, and anot
 setting may need more. So Orca may still refuse
 a plate that passed, and then the report names the pair from Orca's own log, says supports
 are the likely cause when they are on, and offers spreading the instances out, turning
-supports off, or a new plate. Orca also warns that a nested instance "is too close to
+supports off, or removing some and printing them later. Orca also warns that a nested instance "is too close to
 others, and collisions may be caused" on plates it slices and that print well; that
 warning travels in the sliced file's summary like any other, and nothing is refused for it.
 
@@ -847,8 +847,8 @@ The approach has three parts.
    last announcement comes once the sliced file is written, about 30 milliseconds before
    Orca exits, so the reading that follows it catches the final spike.
 3. **Stop Orca when the peak passes the memory ceiling.** The slice fails, and the user is
-   told the plate is too large to slice, with the ceiling named and a remedy of fewer
-   instances or a new plate (for a plate of a single instance, simplifying or splitting
+   told the plate is too large to slice, with the ceiling named and a remedy of removing
+   some instances and printing them later (for a plate of a single instance, simplifying or splitting
    the part).
 
 Why this approach: it needs nothing from the host but what any Linux gives, it measures
@@ -1071,7 +1071,7 @@ under 1.8 seconds and 160 MB, where before that figure was counted 40 took 30 se
 
 | Limit | Figure | What it bounds, and where the figure comes from | How it is checked |
 |---|---|---|---|
-| Memory ceiling, today | 2,000 MB | The most memory one Orca may reach. Chosen from the measurements: the Popcorn Penguins' heaviest target plate is 585 MB under it. Twelve of the largest block with supports on, and about 95 pulleys or more, pass it and are stopped, with a new plate as the remedy | A real slice at a 100 MB ceiling shows the stop; a real slice at a ceiling 5 percent under the plate's own peak shows the spike is caught |
+| Memory ceiling, today | 2,000 MB | The most memory one Orca may reach. Chosen from the measurements: the Popcorn Penguins' heaviest target plate is 585 MB under it. Twelve of the largest block with supports on, and about 95 pulleys or more, pass it and are stopped, with printing some instances later as the remedy | A real slice at a 100 MB ceiling shows the stop; a real slice at a ceiling 5 percent under the plate's own peak shows the spike is caught |
 | Memory ceiling, hosted | 6,000 MB, the figure to start from on the hosted service, chosen without a measurement there and accepted by the owner as that starting figure on Wed 2026-12-02; phase 3 still measures it | The same, in the slice container. Railway allows the container 8 GB, and stops a container that passes it, which would take the waiting slice jobs too. 6,000 MB leaves 2 GB for the slice service itself, its checks on arriving parts and the operating system. By the measurements: 6,000 MB, plus the 502 MB Orca can rise between two readings, plus 400 MB for the slice service, is 6,902 MB, under the 8 GB with about 1,100 MB to spare (the sum is a calculation, not a measurement) | Phase 3's measurements on the slice container, which confirm the figure or change it ([Unmeasured](#unmeasured)) |
 | Time limit | 240 seconds, until measured on the host | The longest one Orca may run. It must be long enough that every plate which would finish does finish, and no longer, because a slice that hangs holds up everyone behind it. 240 seconds is about seven times the slowest real plate measured (34.3 s) and about twenty-five times the largest plate of spacers (9.4 s). A plate near 6,000 MB will take longer than anything measured. After phase 3's measurements it is set at a few times the slowest plate that finishes | A test fires the timer by hand; no test waits |
 | Slices at once | 1 | Orcas running. Decided by memory, as above | A test with two stand-in Orcas, once it is a setting of the slice service |
@@ -1225,13 +1225,13 @@ table below, "the service's words" means those two sentences.
 |---|---|---|
 | A part cannot be used | What is wrong with "this part" (it arrives without a name): not an STL, a text STL, too detailed, too small, flat, nothing to print, larger than any printer; or, when a plate names it, which part is larger than the plate's printer | Export the part again, or simplify it. This arrives on the Parts step and the part is not added |
 | A part arrives without its units, or the request without its user key, or a plate that cannot be read | The service's words: faults of the page or of the front server, never of the user | Tell the team; the log says which |
-| The plate is not acceptable | Which instance is off the plate or too tall, or which two instances are closer than the spacing | Move them, press Arrange, turn supports off, or use a new plate |
+| The plate is not acceptable | Which instance is off the plate or too tall, or which two instances are closer than the spacing | Move them, press Arrange, turn supports off, or remove some and print them later |
 | A profile or setting is not accepted | To choose from the lists. A setting the slice service does not take is named ("cannot be changed here"), its reason going to the log; a value that does not fit is named with what it must be | Choose again |
 | Orca refuses settings that each passed the table of settings but do not work together or on this printer (a first layer higher than the nozzle is wide, for one) | That the slicer cannot use these print settings together on this printer, naming the settings the plate changes from its profile. Orca's own reason goes to the log only | Put one of those settings back to the profile's value; the wizard offers Back to Settings |
 | The slicer is busy: all five places are taken | "The slicer is busy, try again in a minute." | Slice again; the same plate may succeed unchanged. The page does not try again by itself |
-| The plate needs too much memory | "This plate is too large to slice." The memory ceiling and the peak go to the log | Fewer instances or a new plate; for a single instance, split or simplify the part |
+| The plate needs too much memory | "This plate is too large to slice." The memory ceiling and the peak go to the log | Remove some instances or the largest part and print them later; for a single instance, split or simplify the part |
 | The slice ran out of time | "The slicer took too long on this plate." | The same remedies |
-| Orca found two instances' paths would meet | Which two, and that supports are the likely cause when they are on | Spread them out, turn supports off, or use a new plate |
+| Orca found two instances' paths would meet | Which two, and that supports are the likely cause when they are on | Spread them out, turn supports off, or remove some and print them later |
 | A part has a gap with nothing under it | Which instance, and between which heights nothing would be printed. The error report also carries Orca's own sentence | Turn supports on, offered as the single action. With supports already on, the part must be repaired |
 | Nothing printable was found | That no layers were found (a surface with holes, a part too thin), or that the print is empty (a part thinner than the nozzle prints), naming the part when the plate has one | Repair the part in CAD, or check its size |
 | An instance lies partly or wholly off the plate in Orca's eyes | That it is not on the plate | Move it |
@@ -1239,7 +1239,7 @@ table below, "the service's words" means those two sentences.
 | Orca failed so, and an instance touches the plate only along an edge or at a point, too narrow there for one line of the first layer | Which instance, and that the slicer can give it no first layer | Lay the part on one of its own flat faces, or turn on supports with a raft (with supports already on, add a raft) |
 | Orca crashed, or something on the server killed it | The service's words | Tell the team; where trying again may help, the wizard offers Slice again |
 | Orca finished but its file is missing, damaged or incomplete | The service's words | The same |
-| The sliced file is larger than 50 MB | That the sliced file is too large, and how large it may be ("50 MB") | Fewer instances or a new plate; for a single instance, split or simplify the part |
+| The sliced file is larger than 50 MB | That the sliced file is too large, and how large it may be ("50 MB") | Remove some instances and print them later; for a single instance, split or simplify the part |
 | The server could not write into the slice job's folder (a full disk, for one), or could not save the sliced file, or could not read its own settings | The service's words | The same |
 | Orca is missing from the server or will not start on it | The service's words | Tell the team |
 | An uploaded part cannot be kept (a full disk, for one), or arrives without its size or cut off | The service's words, on the Parts step | Tell the team |
@@ -1582,7 +1582,9 @@ hostile inputs are tried.
 - the limit of 50 MB on a sliced file;
 - Orca's own sentence in the error reports of the two failures about a gap with nothing
   under it;
-- "a new plate" in every sentence whose remedy is another plate;
+- "print the rest later" (or "print them later") in every sentence whose remedy is to print
+  some instances another time, the wizard's words, and the two limits on instances and on
+  different parts said as what "can be printed together";
 - plain words in every sentence: none names a role or sends the user to a person, and the
   slice service is "the slicer";
 - finishing the running slice when asked to stop, ending the waiting ones, answering new

@@ -75,8 +75,8 @@ FRONT_REPORTS = {
         # (contracts/README.md, "Sizes a user reads"), as the slice service's own sentence
         # gives it.
         "message": "This plate's sliced file would be larger than 50 MB.",
-        "remedy": "Put fewer instances on the plate, or split its parts over two plates, and "
-                  "slice again.",
+        # The slice service's remedy for the same limit, word for word.
+        "remedy": "Remove some instances, print them later, and slice again.",
     },
     "front.slice_unknown": {
         "status": 404, "retryable": False, "kind": USER,

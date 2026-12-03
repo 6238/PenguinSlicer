@@ -919,7 +919,7 @@ test('Arrange that cannot fit everything says so, and offers to lay them the bes
   const [note] = m.notes;
   assert.equal(note.kind, 'error');
   assert.match(note.what, /^Arrange placed (\d+) of 30 instances; (\d+) instances do not fit and wait beside the plate\.$/);
-  assert.equal(note.todo, 'Arrange keeps how each instance lies. With 30 instances laid the best way, everything would fit. Or lower the quantities and print the rest on a new plate.');
+  assert.equal(note.todo, 'Arrange keeps how each instance lies. With 30 instances laid the best way, everything would fit. Or lower some quantities and print the rest later.');
   assert.deepEqual(note.actions.map((a) => a.label), ['Lay them the best way: all fit', 'Back to Parts']);
   assert.equal(m.status.ok, false);
   assert.match(m.status.first, /^\d+ instances do not fit on the plate\.$/);
@@ -1008,7 +1008,7 @@ test('an instance beside the plate that no message accounts for, on a page opene
   assert.deepEqual(again.layout.model().notes, []);
   const [problem] = again.layout.model().problems;
   assert.equal(problem.what, 'Slab #2 waits beside the plate: no spot on the plate is free for it.');
-  assert.equal(problem.todo, 'Press Arrange to make room, or lower the quantities and print the rest on a new plate.');
+  assert.equal(problem.todo, 'Press Arrange to make room, or lower some quantities and print the rest later.');
   assert.equal(problem.action.label, 'Arrange');
   assert.deepEqual(problem.instances, [ids(again)[1]]);
   assert.equal(statusOf(again).ok, false);
@@ -1023,7 +1023,7 @@ test('Arrange that cannot fit everything with every instance already lying its b
   await enterLayout(page);                     // they arrive flat, 200 by 250: one fits
   const [note] = page.layout.model().notes;
   assert.equal(note.what, 'Arrange placed 1 of 2 instances; 1 instance does not fit and waits beside the plate.');
-  assert.equal(note.todo, 'Lower the quantities and print the rest on a new plate, or turn or lay instances another way to make room.');
+  assert.equal(note.todo, 'Lower some quantities and print the rest later, or turn or lay instances another way to make room.');
   assert.deepEqual(note.actions.map((x) => x.label), ['Back to Parts']);
   await note.actions[0].run();
   assert.equal(page.store.get().step, 'parts');

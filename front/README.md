@@ -1448,7 +1448,7 @@ These are the front server's own.
 | The group's saved configuration is invalid | No error. The wizard works with the built-in default, and its header names the default | Whoever wrote the document reads what is wrong in the log |
 | The sliced file has expired | That it has expired | Slice the plate again |
 | There is no such sliced file of theirs | That it is not known | Slice the plate again |
-| A sliced file larger than 50 MB reached the front server | That the plate's sliced file would be larger than 50 MB. In practice the slice service ends such a slice first, with its own sentences | Put fewer instances on the plate, or use a new plate |
+| A sliced file larger than 50 MB reached the front server | That the plate's sliced file would be larger than 50 MB. In practice the slice service ends such a slice first, with its own sentences | Remove some instances, print them later, and slice again: the slice service's words for the same limit |
 | The user already holds four progress streams | The wizard's to design | Close a tab |
 | The slice service is stopping for a deploy | The slice shown as waiting, with words that the slicer is restarting | Nothing: the page submits again by itself, for up to 300 seconds |
 | The slice service did not answer | Nothing at first, then that the server is being slow | Nothing: the page retries |

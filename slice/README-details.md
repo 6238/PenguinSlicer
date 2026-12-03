@@ -57,8 +57,8 @@ server has stored it, and the route that lists the slice jobs (both under
 [Progress, cancellation and cleanup](#progress-cancellation-and-cleanup)); a sliced file of
 at most 50 MB (see [Plate limits](#plate-limits)); and Orca's own sentence on the two
 failures about a gap (see [Orca Slicer](#orca-slicer)). Items 14 to 18 finish phase 2: a
-stop that finishes the running slice (see [Asked to stop](#asked-to-stop)), "a new plate" in
-the sentences (see [Error codes](#error-codes)), the log the front server collects (under
+stop that finishes the running slice (see [Asked to stop](#asked-to-stop)), "print the rest
+later" in the sentences (see [Error codes](#error-codes)), the log the front server collects (under
 [Progress, cancellation and cleanup](#progress-cancellation-and-cleanup)), the shared plates
 through the HTTP interface (item 17), and the slice service's half of each row of the restart
 table (see
@@ -1506,7 +1506,7 @@ larger than `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes) with
 own sentence ("The sliced file of this plate is larger than the 50 MB a sliced file may
 be.", the limit written by `limits.size_words`, as the wizard writes every file size, so
 that it agrees with the size Download reads for a file at the limit), the remedy
-"Remove some instances, or move some of them to a new plate, and slice again." (on a plate
+"Remove some instances, print them later, and slice again." (on a plate
 of one instance, "Split the part in CAD into smaller pieces, or simplify it, and slice
 again.", since removing instances cannot help), and the file's size
 and the limit in the detail. The file is removed with the scratch folder. The front server
@@ -2530,7 +2530,7 @@ is what `slice.orca_killed` gives but for the evidence after the detail's first 
 | `slice.out_of_memory` | slicing | "This plate is too large to slice.", with no figure. The memory watchdog stopped Orca at the memory ceiling before its sliced file was complete (the detail holds the measured peak and the ceiling); or Orca was killed and the cgroup's `oom_kill` count rose (the kernel's out-of-memory killer); or Orca printed `bad_alloc`. On a plate of one instance the remedy is to split or simplify the part, with no action. |
 | `slice.orca_crashed` | slicing | Orca died on a signal that means it failed (SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGTRAP, SIGSYS), also when a stop of the service's was asked at the same moment (the detail says so). |
 | `slice.orca_killed` | slicing | Something else stopped Orca with a signal the service did not send (SIGKILL with the `oom_kill` count unchanged or unreadable, SIGTERM, SIGINT and the rest), also when a stop of the service's was asked at the same moment or Orca ignored the service's SIGTERM (the detail says so). |
-| `slice.orca_too_close` | slicing | Orca's return code -101: Orca found that two instances' paths would meet, on a plate the placement check passed. The report names the pair from Orca's debug log when it is there (`where`: `instance`, `other_instance`; the detail lists up to 5 pairs); with supports on the sentence names the supports as the likely cause and the remedy offers turning supports off. The remedy always offers spreading the instances (or Arrange) and a new plate. |
+| `slice.orca_too_close` | slicing | Orca's return code -101: Orca found that two instances' paths would meet, on a plate the placement check passed. The report names the pair from Orca's debug log when it is there (`where`: `instance`, `other_instance`; the detail lists up to 5 pairs); with supports on the sentence names the supports as the likely cause and the remedy offers turning supports off. The remedy always offers spreading the instances (or Arrange), or removing some and printing them later. |
 | `slice.crosses_edge` | slicing | Orca's return code -52: an instance partly off the plate beside others on it. |
 | `slice.empty_layers` | slicing | Orca refused empty layers with supports off: the report names the instance and the height, and offers `enable_supports`. |
 | `slice.empty_layers_with_supports` | slicing | The same with supports on: the part must be repaired, no action. |
@@ -2544,23 +2544,29 @@ is what `slice.orca_killed` gives but for the evidence after the detail's first 
 | `slice.no_gcode` | slicing | The sliced file has no `Metadata/plate_1.gcode`. |
 | `slice.left_off_plate` | slicing | Orca left an instance out of the sliced file. |
 | `slice.output_unwritable` | saving | The slice job's folder for its sliced file (`out/` in its folder under the work folder) cannot be made or written, or a folder there already has the sliced file's name. |
-| `slice.output_too_large` | saving | The sliced file is over `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes), the third guard after a good slice: a `failed` report, retryable false, no action, the slice service's own sentence ("The sliced file of this plate is larger than the 50 MB a sliced file may be."), the remedy fewer instances or a new plate (on a plate of one instance, to split or simplify the part); the detail holds the file's size and the limit. |
+| `slice.output_too_large` | saving | The sliced file is over `limits.MAX_SLICED_FILE_BYTES` (50 MB, 52,428,800 bytes), the third guard after a good slice: a `failed` report, retryable false, no action, the slice service's own sentence ("The sliced file of this plate is larger than the 50 MB a sliced file may be."), the remedy to remove some instances and print them later (on a plate of one instance, to split or simplify the part); the detail holds the file's size and the limit. |
 | `slice.unknown_job` | fetching | The HTTP interface does not know the slice job (never, or expired, or accepted by another slice service process), or it is another user key's (answered exactly alike, and logged as a refusal). |
 | `slice.not_ready` | fetching | The sliced file or summary of a slice job that has not finished, or `DELETE /slices/<job>/file` on one (HTTP 409). |
 | `slice.file_gone` | fetching | The sliced file of a done slice job is no longer on the disk, or was deleted by `DELETE /slices/<job>/file` once the front server stored it (HTTP 410), for the file and the summary alike. |
 | `slice.bad_request` | fetching | The HTTP interface does not offer that path (404) or that method on it (405), or an upload has no Content-Length (400), or an upload's body ends before its Content-Length (400, "This part did not arrive whole." leading the detail). An upload without a Content-Length has its own sentence (`web.NO_LENGTH_MESSAGE`) leading the detail, a fault of the front server's. |
 | `slice.unexpected` | slicing | Anything else: a bug in the slice service; the detail keeps the traceback. |
 
-**A new plate.** Built in phase 2
-([When things go wrong](README.md#when-things-go-wrong)). Every sentence whose remedy is
-another plate says "a new plate", the words of the wizard's panel, never "a second plate":
-the sentences and remedies of `slice.too_many_instances` and `slice.too_many_parts`
-(`limits.TOO_MANY_INSTANCES_MESSAGE`, `limits.TOO_MANY_PARTS_MESSAGE`, `errors.CODES`), the
-remedy of `slice.out_of_memory`, those of `slice.placement_too_close` and
-`slice.orca_too_close` with supports off and on (`plate.TOO_CLOSE_REMEDY`,
-`plate.TOO_CLOSE_SUPPORTS_REMEDY`), and that of `slice.output_too_large`. Tests: no report of
-`tests/test_errors.py` says "second plate", and exactly those six codes' remedies say "a new
-plate" (`test_no_report_says_a_second_plate_and_another_plate_is_a_new_plate`).
+**Print the rest later.** Built in phase 2, worded as the owner's phase 2 review (items 1
+and 2) has the wizard word it ([When things go wrong](README.md#when-things-go-wrong)). Every
+remedy that is to print some instances another time says "print the rest later" or "print
+them later", the words of the wizard's panel, never "a new plate" or "a second plate", since
+no button or step of the wizard has that name: the remedies of `slice.too_many_instances`
+("Lower some quantities and print the rest later.") and `slice.too_many_parts` ("Use fewer
+different parts and print the rest later."), whose sentences
+(`limits.TOO_MANY_INSTANCES_MESSAGE`, `limits.TOO_MANY_PARTS_MESSAGE`) say what "can be
+printed together" ("This plate has 151 instances; up to 150 can be printed together."); the
+remedy of `slice.out_of_memory`; those of `slice.placement_too_close` and
+`slice.orca_too_close` with supports off and on (`plate.TOO_CLOSE_REMEDY`, "Spread the
+instances out (or press Arrange), or remove some and print them later; then slice again.",
+and `plate.TOO_CLOSE_SUPPORTS_REMEDY`); and that of `slice.output_too_large`. Tests: no report
+of `tests/test_errors.py` says "new plate" or "second plate", and exactly those six codes'
+remedies say "later"
+(`test_no_report_says_new_plate_and_printing_another_time_is_later`).
 
 **Plain words.** The plan's standing requirement "Words", built in
 the final fixes of phase 2, since the wizard shows every sentence as it is. No sentence or

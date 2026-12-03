@@ -512,9 +512,10 @@ with each of the six ways drawn and a hostile sentence shown as text.
   only a move the wizard made that the user did not ask for.
 - **The Parts step's own words never call the user's work "a plate"**: Remove all parts and its
   confirmation, and the two limits' sentences, which say what "can be printed together" (the
-  owner's order, phase 2 review, items 1 and 2). Where a remedy is another plate in another
-  sentence (the slice service's, the Layout step's), it is "a new plate", never "a second
-  plate"; no plate is numbered.
+  owner's order, phase 2 review, items 1 and 2). Where a remedy is to print some instances
+  another time in another sentence (the slice service's, the Layout step's), it is "print the
+  rest later" or "print them later", never "a new plate" or "a second plate"; no plate is
+  numbered.
 
 ### Units
 
@@ -1621,7 +1622,7 @@ Orca's arranging may. Arrange and Auto-orient stay two buttons. When Arrange can
 everything and laying instances their best way would fit more, its message offers that as one
 button: "Arrange placed 12 of 16 instances; 4 instances do not fit and wait beside the plate.
 Arrange keeps how each instance lies. With 5 instances laid the best way, everything would
-fit. Or lower the quantities and print the rest on a new plate.", with **Lay them the best
+fit. Or lower some quantities and print the rest later.", with **Lay them the best
 way: all fit**.
 
 The wizard turns an instance about the vertical only when it has just laid it down itself and
@@ -2317,7 +2318,7 @@ false, no button for its `action`, and no Details (`failureButtons` in `wizard/s
 
 The sentences are the slice service's ([its list](../slice/README.md#when-things-go-wrong)); for
 example, too large reads "This plate is too large to slice.", with no figure of the service's,
-and its remedy of fewer instances or a new plate, or for a single instance to split or simplify
+and its remedy to remove some instances or the largest part and print them later, or for a single instance to split or simplify
 the part. There is no "plate too large" refusal before slicing (fake 9): a plate too heavy to
 slice ends as too large or too slow.
 
@@ -4107,7 +4108,7 @@ one slice job for each user, `cancel_reason`, the `plate_id` and `submission_id`
 `ahead`, units for each part, parts uploaded alone and named by hash, the general rotation of an
 instance, the table of settings with Orca's words and every setting it accepts as a change,
 `orca_sentence`, a slice ended when its file would be over 50 MB, the shared plates of the two
-placement checks and "a new plate" in the slice service's sentences. What is still to be built in
+placement checks and "print the rest later" in the slice service's sentences. What is still to be built in
 the other components, by phase or as known future work:
 
 | Needed | From | For |
@@ -4350,7 +4351,7 @@ wizard's fast suite checks. Parts that are not real are made by `wizard/trials/m
 (`make -C wizard trials-parts`), deterministic, into `wizard/trials/parts/`, committed, and the
 fast suite checks the committed files equal its output: `hub-150k.stl`, a closed hub (a
 surface of revolution, bore and all) of exactly 150,000 triangles (7,500,084 bytes, the largest
-part the plate configuration allowed when it was made, 4.9 percent under today's 157,284), the shape the slice service's
+part the plate configuration allowed when it was made, 4.9 percent under the 157,284 of the slice service as built), the shape the slice service's
 measurements used (a ring 40 mm across and 20 mm tall, a 12 mm bore, 3 mm fillets on its four
 edges, in near-square facets: 300 around by 250 along the cross-section, its flat base on
 z = 0), written in the wizard's own code; and `hex-spacer.stl`, the slice service's
@@ -4670,7 +4671,7 @@ M23, M25, M26 and the 11 px pointer line as the mockup has them. M18 is a depart
 | [decision 51](../docs/mockups/print-wizard/DECISIONS.md#units-version-6) | Uploads read in inches unless the configuration says millimetres, with a line of text and no control; a 3MF states its own units | Binary STL only; a switch beside the upload area, "Read STL files in: inches / millimetres", starting at the configuration's value and kept in the browser's storage ([The Parts step](#the-parts-step)) |
 | [decision 37](../docs/mockups/print-wizard/DECISIONS.md#send-step); fake 11 | A plate is numbered ("Plate 1, 16 instances, on Shop H2S"; "Downloaded the sliced file of Plate 1") | No plate is numbered and no count of plates is kept; the plate is named by what it holds ("16 instances, on Shop H2S"); a Remove all parts button starts afresh ([The Parts step](#the-parts-step), [After Send](#after-send)) |
 | [decision 30](../docs/mockups/print-wizard/DECISIONS.md#preview-step), [decision 31](../docs/mockups/print-wizard/DECISIONS.md#preview-step) | The slicing card has Cancel slice, disabled while the server cannot be reached; a cancelled slice has its message | No Cancel slice and no "cancelled by the user"; a slice ends without a result only when the same plate's later slice replaces it or the slice service is asked to stop ([The slicing card](#the-slicing-card)) |
-| [decision 32](../docs/mockups/print-wizard/DECISIONS.md#preview-step) | A timeout suggests a profile with thicker layers | Every failure's sentences are the slice service's, shown as they are (for a timeout: fewer instances or a new plate); Orca's sentence under Details on the two empty-layers failures, as the mockup has it, comes from the error report's `orca_sentence` ([When a slice fails](#when-a-slice-fails)) |
+| [decision 32](../docs/mockups/print-wizard/DECISIONS.md#preview-step) | A timeout suggests a profile with thicker layers | Every failure's sentences are the slice service's, shown as they are (for a timeout: try again, or slice fewer instances at once); Orca's sentence under Details on the two empty-layers failures, as the mockup has it, comes from the error report's `orca_sentence` ([When a slice fails](#when-a-slice-fails)) |
 | [decision 33](../docs/mockups/print-wizard/DECISIONS.md#preview-step), how the view draws | The layer preview drawn by the mockup's method | What must be achieved, the appearance, four requirements and stated targets; the method is found while building ([The layer preview](#the-layer-preview)) |
 | [decision 33](../docs/mockups/print-wizard/DECISIONS.md#preview-step), no combs and no show-through | At any viewing angle, with no exception for motion | A simpler look is allowed while the view is moving, the four colours kept; the rules hold for the view at rest ([The layer preview](#the-layer-preview)) |
 | [decision 45](../docs/mockups/print-wizard/DECISIONS.md#coming-back-to-running-work), [decision 46](../docs/mockups/print-wizard/DECISIONS.md#coming-back-to-running-work), [decision 47](../docs/mockups/print-wizard/DECISIONS.md#coming-back-to-running-work); [Requirements on printer delivery](../docs/mockups/print-wizard/DECISIONS.md#requirements-on-printer-delivery), item 3 | A refresh throws the page's state away and the server finds the user's work; with no slice, an empty Parts step | The browser's storage keeps the plate, with a plate for each tab; a page with parts and no slice opens on its stored step; work does not follow to another browser ([When a user comes back](#when-a-user-comes-back)) |

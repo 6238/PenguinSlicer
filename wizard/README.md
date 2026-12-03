@@ -427,8 +427,9 @@ that wrote it, and in its tests. Two consequences:
 
 States that are not failures are the wizard's to put into words, from the figures it is
 sent: a slice waiting behind others, a busy printer, a printer not heard from, a print
-that has gone quiet. From phase 2 the slice service's sentences say "a new plate" where a
-remedy is another plate, and they call the slice service "the slicer"
+that has gone quiet. From phase 2 the slice service's sentences say "print the rest later"
+(or "print them later") where a remedy is to print some instances another time, as the
+wizard's own do, and they call the slice service "the slicer"
 and the machine it runs on "the server", never naming a person to ask. Printer delivery's
 sentences still use the old words for people; changing them is known work in that
 component, needed by phase 5, and until it is done the wizard shows what they write.
@@ -1152,8 +1153,8 @@ Arrange and Auto-orient stay two buttons, since one moves and the other turns. B
 Arrange cannot fit everything and laying instances their best way would fit more, its
 message offers that as one button: "Arrange placed 12 of 16 instances; 4 instances do not
 fit and wait beside the plate. Arrange keeps how each instance lies. With 5 instances laid
-the best way, everything would fit. Or lower the quantities and print the rest on a new
-plate.", with **Lay them the best way: all fit**.
+the best way, everything would fit. Or lower some quantities and print the rest later.",
+with **Lay them the best way: all fit**.
 
 The wizard turns an instance about the vertical only when it has just laid it down itself
 and it is then too long for the plate. It is turned a quarter, an eighth or three eighths
@@ -1344,12 +1345,12 @@ is a fault in the part's mesh
 | A part has a gap with nothing under it (empty layers) | Which instance, and between which heights above the plate nothing would be printed; with supports off, to turn supports on, which is the single action; with supports already on, that the part itself must be repaired in CAD and added again. An example of the kind: "Gusset Plate #2 has empty layers at about 12.4 mm above the plate." Details, in both cases: where to look on the part, and Orca's own sentence with the heights | With supports off: **Turn on Supports and slice again**; Back to Layout. With supports on: Back to Parts |
 | A profile or setting is not accepted by the slice service | To choose from the lists. The page offers only what the configuration and the list of settings hold, so this is a configuration that names a profile the slice service does not have, or a disagreement between the wizard's list of settings and the slice service's | Back to Settings |
 | A plate the slice service cannot read as sent, or profiles it cannot read | The service's words: the page made the plate, so nothing the user changes mends it | **Slice again** when the same plate may succeed, otherwise none |
-| Two instances' paths would meet | Which two, and that supports are the likely cause when they are on; to spread them out, turn supports off or use a new plate | Back to Layout |
+| Two instances' paths would meet | Which two, and that supports are the likely cause when they are on; to spread them out, turn supports off, or remove some and print them later | Back to Layout |
 | An instance touches the plate only along an edge or at a point, so it has no first layer | Which instance; to lay the part on one of its own flat faces, or to turn supports on with a raft. This page leaves out the hull faces that fail this way with the default first layer (see [Finding the faces a part can lie on](#finding-the-faces-a-part-can-lie-on)), so the failure comes from a part laid on a bounding-box patch, which is not tested this way; from a first layer set wider or lower than the default's; from a face on the very edge of the rule, where the page's measure and the slice service's differ by a few hundredths of a millimetre; or from a plate laid out by another version of the page | Back to Layout |
 | Nothing printable was found | That no layers were found, or that the print is empty, naming the part when the plate has one; to repair the part in CAD or check its size | Back to Parts |
-| Too slow: the slice passed the slice service's time limit, today 240 seconds | "The slicer took too long on this plate.", and the remedies: fewer instances or a new plate | **Slice again**, since the slice service may only have been busy; Back to Parts |
-| The sliced file would be larger than 50 MB, the most that is kept for one plate | The slice service's own sentence: that the sliced file would be too large, and the remedy, fewer instances or a new plate. The slice service ends the slice | Back to Parts. Slice again is not offered, because the same plate would give the same file |
-| Too large: the slice passed the most the slice service allows one plate | "This plate is too large to slice.", with no figure of the service's. The remedy is the slice service's: fewer instances or a new plate; for a single instance, to split or simplify the part | Back to Parts. Slice again is not offered, because the same plate would fail the same way |
+| Too slow: the slice passed the slice service's time limit, 240 seconds | "The slicer took too long on this plate.", and the remedies: try again, or slice fewer instances at once | **Slice again**, since the slice service may only have been busy; Back to Parts |
+| The sliced file would be larger than 50 MB, the most that is kept for one plate | The slice service's own sentence: that the sliced file would be too large, and the remedy, to remove some instances and print them later. The slice service ends the slice | Back to Parts. Slice again is not offered, because the same plate would give the same file |
+| Too large: the slice passed the most the slice service allows one plate | "This plate is too large to slice.", with no figure of the service's. The remedy is the slice service's: remove some instances or the largest part and print them later; for a single instance, to split or simplify the part | Back to Parts. Slice again is not offered, because the same plate would fail the same way |
 | Orca failed with only a general reason | "The slicer could not slice this plate.", with nothing of Orca's own words, which go to the log | **Slice again**; Back to Layout |
 | Something went wrong inside the slice service: Orca crashed, was stopped or could not start, its sliced file is missing or damaged or could not be saved | The service's words, "Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer team what you were doing when it happened."; what went wrong goes to the log only | **Slice again** when the same plate may succeed sent again (Orca stopped from outside, a sliced file missing or damaged); otherwise no button |
 | A code the wizard does not know | Whatever the report says | **Slice again**; Back to Layout |
@@ -2278,7 +2279,7 @@ later slice, the report of a slice service asked to stop, the submission's own v
 answer while the slice service is stopping, the slice ended over 50 MB, units for each part,
 the general turn of an instance, the table of Orca's settings with every setting it accepts
 as a change, Orca's own sentence under Details, the shared plates of the two placement
-checks, "a new plate" in the slice service's sentences, and a slice that runs on without its
+checks, "print the rest later" in the slice service's sentences, and a slice that runs on without its
 page. What is left is in the table, each with the phase or the known future work it belongs
 to.
 

@@ -724,6 +724,8 @@ def test_a_sliced_file_over_the_limit_is_not_stored_and_reaches_the_page_failed(
     assert "sliced_file" not in failed
     assert failed["error"]["code"] == "front.sliced_file_too_large"
     assert failed["error"]["retryable"] is False
+    # The slice service's words for the same limit (the owner's phase 2 review, items 1 and 2).
+    assert failed["error"]["remedy"] == "Remove some instances, print them later, and slice again."
     with pytest.raises(NotFound):
         bucket.get(sliced.file_name(USER, "j1"))
     assert requests_of(standin, "DELETE", "/slices/j1/file")

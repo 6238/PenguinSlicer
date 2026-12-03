@@ -288,10 +288,10 @@ SPACED = [dict(TWO[0]), dict(TWO[1], x=80.0)]
 SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
 SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
 # Written out, not imported, so a change to the remedies fails a test.
-TOO_CLOSE_REMEDY = ("Spread the instances out (or press Arrange), or move some instances to a new plate, and "
+TOO_CLOSE_REMEDY = ("Spread the instances out (or press Arrange), or remove some and print them later; then "
                     "slice again.")
-TOO_CLOSE_SUPPORTS_REMEDY = ("Spread the instances out (or press Arrange), turn supports off, or move some instances "
-                             "to a new plate, and slice again.")
+TOO_CLOSE_SUPPORTS_REMEDY = ("Spread the instances out (or press Arrange), turn supports off, or remove some and "
+                             "print them later; then slice again.")
 ASCII_BOX = b"solid box\n facet normal 0 0 1\n  outer loop\n   vertex 0 0 0\n" + b" " * 100 + b"\nendsolid box\n"
 LOOSE = (FIXTURES / "bad_stls" / "single_triangle.stl").read_bytes()
 EMPTY_LAYERS = "Box #1 has nothing to print between 9.9 and 11.34 mm high, so the layers above would start in mid-air."
@@ -314,15 +314,14 @@ EXPECTED = {
         False, None, SERVICE_REMEDY, "it has no instances"),
     "slice.too_many_instances": Expected(
         lambda s: s.read(plate_configuration(instances=[TWO[0]] * 151)),
-        "This plate has 151 instances; the slicer takes up to 150 on one plate, so print the rest on a new plate.",
-        "checking", False, "lower_quantities", "Lower the quantities and print the rest on a new plate.",
+        "This plate has 151 instances; up to 150 can be printed together.",
+        "checking", False, "lower_quantities", "Lower some quantities and print the rest later.",
         "151 instances, cap 150"),
     "slice.too_many_parts": Expected(
         lambda s: s.read(plate_configuration(parts={f"p{i}": part_entry("Box", BOX) for i in range(26)},
                                              instances=[dict(TWO[0], ref=f"p{i}") for i in range(26)])),
-        "This plate uses 26 different parts; the slicer takes up to 25 on one plate, so print the rest on a new "
-        "plate.", "checking", False, None, "Use fewer different parts on this plate and print the rest on a new "
-        "plate.",
+        "This plate uses 26 different parts; up to 25 can be printed together.", "checking", False, None,
+        "Use fewer different parts and print the rest later.",
         "26 different parts, cap 25"),
     "slice.unknown_printer": Expected(
         lambda s: s.read(plate_configuration(printer="Nope")), "The printer 'Nope' is not one the slicer knows.", "checking",
@@ -410,7 +409,7 @@ EXPECTED = {
         "stopped by the slice service (cancel) with SIGTERM"),
     "slice.out_of_memory": Expected(
         over_the_memory_ceiling(SPACED), "This plate is too large to slice.", "slicing", False,
-        "lower_quantities", "Remove some instances or the largest part and print them on a new plate.",
+        "lower_quantities", "Remove some instances or the largest part and print them later.",
         "Orca's processes reached a peak of 2,099,200 kB (the watchdog's high-water reading of Orca's processes)"),
     "slice.orca_crashed": Expected(
         fake_orca("segv"), "The slicer crashed while slicing this plate.", "slicing", False, None, SERVICE_REMEDY,
@@ -474,7 +473,7 @@ EXPECTED = {
         "File exists"),
     "slice.output_too_large": Expected(
         output_too_large, "The sliced file of this plate is larger than the 50 MB a sliced file may be.", "saving",
-        False, None, "Remove some instances, or move some of them to a new plate, and slice again.",
+        False, None, "Remove some instances, print them later, and slice again.",
         "bytes, over the limit of 1 bytes"),
     "slice.unknown_job": Expected(
         through_the_web("progress"), "The slicer does not know this slice; it may have expired.", "fetching",
@@ -601,17 +600,19 @@ def test_the_log_line_of_each_failure_holds_its_code_and_its_detail(code, tmp_pa
     assert logged[-1]["error_detail"].startswith(report["detail"])
 
 
-# The codes whose remedy is another plate: they say "a new plate", the words of the wizard's
-# panel (item 15 of the details file's phase 2), never "a new plate".
-NEW_PLATE_CODES = ("slice.too_many_instances", "slice.too_many_parts", "slice.out_of_memory",
-                   "slice.placement_too_close", "slice.orca_too_close", "slice.output_too_large")
+# The codes whose remedy is to print some of the plate another time: they say "later", the
+# words of the wizard's panel (the owner's phase 2 review, items 1 and 2), never "new plate"
+# or "second plate", since no button or step has that name.
+PRINT_LATER_CODES = ("slice.too_many_instances", "slice.too_many_parts", "slice.out_of_memory",
+                     "slice.placement_too_close", "slice.orca_too_close", "slice.output_too_large")
 
 
 @pytest.mark.parametrize("code", list(EXPECTED))
-def test_no_report_says_a_second_plate_and_another_plate_is_a_new_plate(code, tmp_path, monkeypatch):
+def test_no_report_says_new_plate_and_printing_another_time_is_later(code, tmp_path, monkeypatch):
     _exc, report = produce(code, tmp_path, monkeypatch)
-    assert "second plate" not in report["message"] + " " + report["remedy"]
-    assert ("a new plate" in report["remedy"]) is (code in NEW_PLATE_CODES)
+    words = report["message"] + " " + report["remedy"]
+    assert "second plate" not in words and "new plate" not in words
+    assert ("later" in report["remedy"]) is (code in PRINT_LATER_CODES)
 
 
 @pytest.mark.parametrize("code", list(EXPECTED))
@@ -626,10 +627,10 @@ def test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name(code, t
     assert "`" not in words and "upgrade-orca" not in words          # no command of the code's
 
 
-def test_the_supports_remedy_of_two_instances_too_close_says_a_new_plate():
+def test_the_supports_remedy_of_two_instances_too_close_says_print_them_later():
     from penguin_slice import plate
     for remedy in (plate.TOO_CLOSE_REMEDY, plate.TOO_CLOSE_SUPPORTS_REMEDY):
-        assert "a new plate" in remedy and "second plate" not in remedy
+        assert "print them later" in remedy and "plate" not in remedy
 
 
 @pytest.mark.parametrize("code", list(EXPECTED))

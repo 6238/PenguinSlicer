@@ -93,10 +93,11 @@ TOO_DETAILED_MESSAGE = ("{name} is too detailed to print here "
                         f"(over {MAX_PART_TRIANGLES:,} triangles).")
 # An upload whose Content-Length is over the byte cap, refused before its body is read.
 TOO_DETAILED_BYTES_MESSAGE = f"This part is too detailed to print here: it is larger than {size_words(MAX_PART_BYTES)}."
-TOO_MANY_INSTANCES_MESSAGE = ("This plate has {count:,} instances; the slicer takes up to "
-                              f"{MAX_INSTANCES} on one plate, so print the rest on a new plate.")
-TOO_MANY_PARTS_MESSAGE = ("This plate uses {count:,} different parts; the slicer takes up to "
-                          f"{MAX_PARTS} on one plate, so print the rest on a new plate.")
+# The two limits say "printed together", as the wizard's do (the owner's phase 2 review, item 2).
+TOO_MANY_INSTANCES_MESSAGE = ("This plate has {count:,} instances; up to "
+                              f"{MAX_INSTANCES} can be printed together.")
+TOO_MANY_PARTS_MESSAGE = ("This plate uses {count:,} different parts; up to "
+                          f"{MAX_PARTS} can be printed together.")
 OUTPUT_TOO_LARGE_MESSAGE = ("The sliced file of this plate is larger than the "
                             f"{size_words(MAX_SLICED_FILE_BYTES)} a sliced file may be.")
 TOO_SMALL_MESSAGE ="{name} is too small to print ({x} x {y} x {z} mm)."

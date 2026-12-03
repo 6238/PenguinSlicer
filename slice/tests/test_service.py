@@ -322,8 +322,7 @@ class TestRead:
                      for i in range(limits.MAX_INSTANCES + 1)]
         error = refused(plate_configuration(instances=instances), base)
         assert error.error_code == "slice.too_many_instances"
-        assert error.message == ("This plate has 151 instances; the slicer takes up to 150 on one plate, so print "
-                                 "the rest on a new plate.")
+        assert error.message == "This plate has 151 instances; up to 150 can be printed together."
         assert error.details == "151 instances, cap 150"
 
     def test_the_reference_plate_of_100_spacers_is_accepted(self, base):
@@ -344,8 +343,7 @@ class TestRead:
         assert len(accepted.instances) == limits.MAX_INSTANCES
         error = refused(plate_configuration(parts=parts, instances=grid), base)
         assert (error.error_code, error.message) == (
-            "slice.too_many_instances", "This plate has 151 instances; the slicer takes up to 150 on one plate, so "
-                                        "print the rest on a new plate.")
+            "slice.too_many_instances", "This plate has 151 instances; up to 150 can be printed together.")
 
     def test_too_many_different_parts(self, base):
         parts = {f"p{i}": part_entry(f"P{i}", PEG) for i in range(limits.MAX_PARTS + 1)}
@@ -353,8 +351,7 @@ class TestRead:
                       "y": 20.0 + 15 * (i // 20)} for i in range(limits.MAX_PARTS + 1)]
         error = refused(plate_configuration(parts=parts, instances=instances), base)
         assert (error.error_code, error.details) == ("slice.too_many_parts", "26 different parts, cap 25")
-        assert error.message == ("This plate uses 26 different parts; the slicer takes up to 25 on one plate, so "
-                                 "print the rest on a new plate.")
+        assert error.message == "This plate uses 26 different parts; up to 25 can be printed together."
         parts.pop(f"p{limits.MAX_PARTS}")                       # 25 parts pass this check
         assert len(base.read(plate_configuration(parts=parts, instances=instances[:-1])).parts) == 25
 
@@ -710,7 +707,7 @@ class TestSlice:
         assert (report["code"], report["where"], report["retryable"]) == ("slice.output_too_large",
                                                                           {"stage": "saving"}, False)
         assert report["message"] == "The sliced file of this plate is larger than the 50 MB a sliced file may be."
-        assert report["remedy"] == "Remove some instances, or move some of them to a new plate, and slice again."
+        assert report["remedy"] == "Remove some instances, print them later, and slice again."
         assert "action" not in report
         assert f"{size:,} bytes, over the limit of {size - 1:,} bytes" in report["detail"]
         assert list(out.iterdir()) == []                  # the sliced file and the scratch are gone
