@@ -19,7 +19,7 @@ import { OrbitControls } from '../../vendor/three/examples/jsm/controls/OrbitCon
 
 import { createHoldMeter } from '../hold-meter.js';
 import * as W from '../layout-sentences.js';
-import { BAD, SELECTED, SELECTED_BAD, bodyColour } from './layout-colours.js';
+import { BAD, SELECTED, SELECTED_BAD, bodyColours } from './layout-colours.js';
 import { createFrameStats } from '../preview/frame-stats.js';
 import { createSweep, gripOf, placedShape, relFor, turnedAbout } from '../turning.js';
 
@@ -327,26 +327,19 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     if (!sized) resize();
   }
 
-  // An instance's body in the colour layout-colours.js gives it: the selection's blue while
-  // selected, red while the model marks it (a message names it), a darker red when both, else
-  // its part's own colour. `colours` holds each part's colour for one pass over the instances,
-  // asked once per part.
-  function paint(mesh, id, part, colours = new Map()) {
-    const bad = model.marked.has(id);
-    const selected = model.selected.includes(id);
-    if (!colours.has(part)) colours.set(part, colourOf(part));
-    mesh.material.color.set(bodyColour(colours.get(part), { bad, selected }));
+  // Each instance's body in the colour layout-colours.js gives it, for the whole model at once:
+  // the selection's blue while selected, red while the model marks it (a message names it), a
+  // darker red when both, else its part's own colour.
+  function paintAll() {
+    const colours = bodyColours(model, colourOf);
+    for (const [id, colour] of colours) meshes.get(id)?.material.color.set(colour);
   }
   // During a drag or a turn the meshes follow the pointer, not the model, so only the colours
   // follow it: an instance turns red in the same telling that shows the message at the top, and
   // back as soon as the rule holds again.
   function repaint(next = layout.model()) {
     model = next;
-    const colours = new Map();
-    for (const instance of model.instances) {
-      const mesh = meshes.get(instance.id);
-      if (mesh) paint(mesh, instance.id, instance.part, colours);
-    }
+    paintAll();
     invalidate();
   }
 
@@ -354,7 +347,6 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     model = next;
     if (model.printer) setPrinter(model.printer);
     const live = new Set();
-    const colours = new Map();
     for (const instance of model.instances) {
       const g = geometryOf(instance.part);
       if (!g) continue;
@@ -368,8 +360,8 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
         scene.add(mesh);
       }
       if (!(drag && drag.moving && drag.ids.has(instance.id))) placeMesh(mesh, instance);
-      paint(mesh, instance.id, instance.part, colours);
     }
+    paintAll();
     for (const [id, mesh] of meshes) {
       if (live.has(id)) continue;
       scene.remove(mesh);
@@ -929,5 +921,7 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
       }).filter(Boolean);
     },
     pointerLine: () => (tip.hidden ? '' : tip.textContent),
+    // the face patches as drawn: each one's colour, 0xrrggbb, and its opacity
+    patchLook: () => (patches ? patches.list.map((p) => ({ colour: p.mesh.material.color.getHex(), opacity: p.mesh.material.opacity })) : []),
   };
 }

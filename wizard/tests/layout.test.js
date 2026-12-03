@@ -1709,6 +1709,60 @@ test('Auto-orient of a selected instance lays every instance of its part its bes
   assert.deepEqual(page.layout.model().notes, [], 'nothing arranged');
 });
 
+test('instances that arrive by a raised quantity lie on the face the part\'s instances all share (the orchestrator\'s ruling on item 30)', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  const spacer = keyNamed(page, 'Spacer');
+  page.parts.setQuantity(spacer, 2);
+  await enterLayout(page);
+  await page.layout.layOnNormal(ofPart(page, spacer)[0].id, [1, 0, 0]);   // both stood on a side
+  await settleAll(page);
+  page.parts.setQuantity(spacer, 4);
+  await settleAll(page);
+  assert.equal(ofPart(page, spacer).length, 4);
+  assert.ok(ofPart(page, spacer).every((i) => lies(i, [1, 0, 0])), 'the two new ones on the same face');
+  assert.deepEqual(page.layout.model().problems, []);
+});
+
+test('instances that arrive when the part\'s instances lie on different faces lie the part\'s best way', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  const spacer = keyNamed(page, 'Spacer');
+  page.parts.setQuantity(spacer, 2);
+  await enterLayout(page);
+  const best = downOf(ofPart(page, spacer)[0].lay);
+  await page.layout.layOnNormal(ofPart(page, spacer)[0].id, [1, 0, 0], { only: true });
+  await settleAll(page);
+  page.parts.setQuantity(spacer, 3);
+  await settleAll(page);
+  assert.ok(lies(ofPart(page, spacer)[2], best), 'the new one its best way');
+});
+
+test('Auto-orient with a selection and no Alt arranges nothing, even when only the selected instances change', async () => {
+  const page = await openPage();
+  await addParts(page, [['Tile.stl', tilePart()], ['Spacer.stl', contractPart('spacer.stl')]]);
+  const tile = keyNamed(page, 'Tile');
+  page.parts.setQuantity(tile, 2);
+  await enterLayout(page);
+  const [a, b] = ofPart(page, tile);
+  const spacer = ofPart(page, keyNamed(page, 'Spacer'))[0];
+  // the first stood on an edge alone, beside the spacer; the second stays flat, its best way
+  await page.layout.layOnNormal(a.id, [1, 0, 0], { only: true });
+  await settleAll(page);
+  page.layout.place([{ id: a.id, x: spacer.x + 24, y: spacer.y }]);
+  await page.layout.endDrag();
+  await settleAll(page);
+  const before = placed(page);
+  page.layout.select(a.id);
+  await page.layout.autoOrient();                // flat again: over the spacer
+  await settleAll(page);
+  assert.ok(lies(ofPart(page, tile)[0], [0, 0, -1]));
+  assert.deepEqual(placed(page).map(({ x, y }) => [x, y]), before.map(({ x, y }) => [x, y]), 'nothing arranged');
+  assert.deepEqual(page.layout.model().notes, []);
+  assert.ok(page.layout.model().problems.length > 0, 'the problem is shown with its button');
+  void b;
+});
+
 test('Auto-orient carried to other instances arranges nothing: those then too close are marked, with Arrange', async () => {
   const page = await openPage();
   await addParts(page, [['Tile.stl', tilePart()]]);

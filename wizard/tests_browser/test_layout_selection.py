@@ -280,3 +280,80 @@ def test_auto_orient_lays_every_instance_of_the_selected_part_and_with_alt_only_
     settle(w)
     assert flat() == [True, True, True]
     assert w.problems == []
+
+
+def test_alt_is_read_when_the_pointer_button_is_released(page, front_server):
+    """Alt let go before the button: every instance of the part; Alt pressed only before the
+    release: the one clicked."""
+    w = open_layout(page, front_server, [spacer()], quantities={0: 3})
+    ids = [i["id"] for i in instances(w)]
+    before = lays(w)
+    patch = pickable_patch(w, ids[0])
+    p = w.page
+    p.mouse.move(patch["x"], patch["y"])
+    p.keyboard.down("Alt")
+    p.mouse.down()
+    p.keyboard.up("Alt")
+    p.mouse.up()
+    w.until("return arg.every(([id, lay]) => wizard.layout.model().instances.find((i) => i.id === id).lay.join() !== lay.join());",
+            [[i, before[i]] for i in ids])
+    settle(w)
+    after = lays(w)
+    patch = pickable_patch(w, ids[1])
+    p.mouse.move(patch["x"], patch["y"])
+    p.mouse.down()
+    p.keyboard.down("Alt")
+    p.mouse.up()
+    p.keyboard.up("Alt")
+    w.until("return wizard.layout.model().instances.find((i) => i.id === arg[0]).lay.join() !== arg[1].join();", [ids[1], after[ids[1]]])
+    settle(w)
+    now = lays(w)
+    assert now[ids[0]] == after[ids[0]] and now[ids[2]] == after[ids[2]]
+    assert w.problems == []
+
+
+@pytest.mark.parametrize("width", [320, 680])
+def test_the_face_patches_are_white_over_the_selected_blue(page, front_server, width):
+    w = open_layout(page, front_server, [BOXES[0]], width=width)
+    (a,) = [i["id"] for i in instances(w)]
+    pickable_patch(w, a)
+    settle(w)
+    look = w.run("return wizard.layoutStep.view().patchLook();")
+    assert look and all(p["colour"] == 0xFFFFFF and abs(p["opacity"] - 0.3) < 1e-9 for p in look), look
+    assert w.run("return wizard.layoutStep.view().colour(arg);", a) == SELECTED
+    # in the picture, the middle of a patch is still blue, whitened by the patch
+    patch = w.run("return wizard.layoutStep.view().patchesInSight().find((p) => p.pickable);")
+    seen = w.run("""
+        const v = wizard.layoutStep.view();
+        const { width: w, height: h, pixels: px } = v.snapshot();
+        const r = v.canvas.getBoundingClientRect();
+        const x = Math.round((arg.x - r.left) * w / r.width), y = Math.round(h - 1 - (arg.y - r.top) * h / r.height);
+        const k = (y * w + x) * 4;
+        return [px[k], px[k + 1], px[k + 2]];
+    """, patch)
+    assert seen[2] - seen[0] >= 40, f"still blue under the patch: {seen}"
+    assert seen[0] > 0x2F + 40, f"whitened by the patch: {seen}"
+    assert w.problems == []
+
+
+@pytest.mark.parametrize("lay", ["none", "one", "carried"])
+def test_the_view_draws_after_a_reload_that_follows_a_carried_lay(page, front_server, lay):
+    w = open_layout(page, front_server, [spacer()], quantities={0: 3})
+    ids = [i["id"] for i in instances(w)]
+    if lay != "none":
+        w.run("await wizard.layout.layOnNormal(arg[0], [1, 0, 0], { only: arg[1] });", [ids[0], lay == "one"])
+    settle(w)
+    stored = w.run("return wizard.layout.model().instances.map((i) => i.lay);")
+    w.run("await wizard.storage.written();")
+    w.reload()
+    for _ in range(200):
+        state = w.run("const v = wizard.layoutStep.view(); const m = wizard.layout.model(); return { step: wizard.store.get().step, n: m.instances.length, bounds: m.instances.map((i) => Boolean(i.bounds)), view: Boolean(v), frames: v ? v.frames() : null, rows: wizard.parts.rows().map((r) => [r.arriving, r.drawn]), ready: m.ready };")
+    print("DEBUG", state)
+    w.until("return wizard.store.get().step === 'layout' && wizard.layout.model().instances.length === 3 "
+            "&& wizard.layout.model().instances.every((i) => i.bounds) && wizard.layoutStep.view() && wizard.layoutStep.view().frames() > 0;")
+    settle(w)
+    assert w.run("return wizard.layout.model().instances.map((i) => i.lay);") == stored
+    from_above(w)
+    seen = read(w, [i["id"] for i in instances(w)])
+    assert all(kind(c) == "part" for c in seen["at"].values()), seen
+    assert w.problems == []

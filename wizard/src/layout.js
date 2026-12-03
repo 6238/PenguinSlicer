@@ -503,6 +503,18 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     return { id: nextId++, part: key, lay: best.lay.slice(), angle: 0, x: 0, y: 0 };
   }
 
+  // How an arriving instance of a part lies (the orchestrator's ruling on item 30): on the face
+  // every instance of the part already on the plate has down, when they all agree, laid there
+  // from the part's best way as a lay on a face lays it; otherwise, or with no instance yet, the
+  // part's best way. A part removed and added again has no instance left, so it arrives fresh.
+  function arrivingLay(key, best) {
+    const existing = instances.filter((i) => i.part === key);
+    if (!existing.length) return best.lay;
+    const down = downOf(existing[0].lay);
+    if (!existing.every((i) => sameFace(downOf(i.lay), down))) return best.lay;
+    return sameFace(downOf(best.lay), down) ? best.lay : layOnFace(best.lay, down);
+  }
+
   async function join() {
     const present = rows();
     const keys = new Set(present.map((r) => r.key));
@@ -524,7 +536,8 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       // the selection's link read it
       if (want === 0) continue;
       const { best } = await partInfo(row.key);
-      for (let k = have; k < want; k++) fresh.push(newInstance(row.key, best));
+      const lay = arrivingLay(row.key, best);
+      for (let k = have; k < want; k++) fresh.push(newInstance(row.key, { lay }));
     }
     selected = selected.filter((id) => byId(id));
     if (fresh.length === 0) {
@@ -732,11 +745,10 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
 
   // Auto-orient: the selected instances and every other instance of their parts (only the
   // selected ones with `only`, Alt held), or every instance when none is selected, laid their
-  // best way; one then too long for the plate is turned to fit. When every instance it laid was
-  // asked for (nothing selected, Alt held, or no other instance of the parts), and the plate then
-  // breaks a rule other than the height, it is arranged again and says so; when it laid other
-  // instances of the selected parts, nothing moves by itself, and the check marks any instance
-  // then too close or off the plate.
+  // best way; one then too long for the plate is turned to fit. Only with nothing selected, or
+  // with Alt held, and the plate then breaking a rule other than the height, is it arranged
+  // again, saying so; with a selection and no Alt nothing moves by itself, whether or not other
+  // instances changed, and the check marks any instance then too close or off the plate.
   function autoOrient(ids = selected, { only = false } = {}) {
     return inTurn(async () => {
       const asked = (ids.length ? ids : instances.map((i) => i.id)).map(byId).filter(Boolean);
@@ -744,11 +756,12 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       if (!only) for (const other of othersOfParts(asked)) chosen.add(other.id);
       const changing = new Set(instances.filter((i) => chosen.has(i.id) && !sameFace(downOf(i.lay), info.get(i.part).best.normal)).map((i) => i.id));
       if (!changing.size) { notes.lay = null; publish(); return; }
-      const carried = [...changing].some((id) => !asked.some((i) => i.id === id));
+      // a lay that carries (a selection, no Alt) arranges nothing (the owner's fourth answer)
+      const carries = ids.length > 0 && !only;
       instances = await bestLaid(instances, changing);
-      if (carried) await besideStill(instances.filter((i) => changing.has(i.id)));
+      if (carries) await besideStill(instances.filter((i) => changing.has(i.id)));
       await recheck();
-      const crowded = !carried && checked.problems.some((p) => p.rule !== 'too_tall');
+      const crowded = !carries && checked.problems.some((p) => p.rule !== 'too_tall');
       notes.lay = null;
       if (crowded) {
         await arrangeAll();
