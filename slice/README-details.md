@@ -77,9 +77,11 @@ triangles, and every size a user reads in megabytes of 1,048,576 bytes (item 20,
 [Plate limits](#plate-limits)); the error reports' messages and remedies as the error
 report's contract gives them, the inside detail in the log line only (item 21, see
 [Error codes](#error-codes)); the four text settings neither offered nor accepted (item 27,
-see [The table of settings](#the-table-of-settings)); and the seconds expected kept in every
+see [The table of settings](#the-table-of-settings)); the seconds expected kept in every
 progress report and log line (item 15, under
-[Progress, cancellation and cleanup](#progress-cancellation-and-cleanup)).
+[Progress, cancellation and cleanup](#progress-cancellation-and-cleanup)); and the spacing
+rule measured between shadows, so that parts nested by hand pass (item 14, see
+[Shadows](#shadows) under [Plate limits](#plate-limits)).
 
 **Not built or not known:**
 
@@ -1308,8 +1310,8 @@ agree byte for byte. `slicer.slice_stl` slices it alone with the default set and
 [the wizard's placement rules](../wizard/README.md#the-placement-rules-and-what-each-problem-says).)
 The set's folder, file form, plates, parts and agreement are fixed in
 [Shared plates for the placement checks](../contracts/plate-configuration.md#shared-plates-for-the-placement-checks).
-`contracts/examples/placement/` holds 13 plates, one JSON file each with `description`,
-`plate_configuration` and `expected`:
+`contracts/examples/placement/` holds 21 plates, one JSON file each with `description`,
+`plate_configuration` and `expected`. The first 13, written by this component's script:
 
 | Rule | Passes | Fails |
 |---|---|---|
@@ -1319,6 +1321,17 @@ The set's folder, file form, plates, parts and agreement are fixed in
 | 12 mm apart, supports on | `spacing-supports-pass.json` (12.01 mm) | `spacing-supports-fail.json` (11.99 mm) |
 | A turned instance | `angle-pass.json` (a bracket at `angle` 37, 5.01 mm from one at 0) | `angle-fail.json` (4.99 mm) |
 | A rotation | `rotation-pass.json` (the bracket laid by `rotation` on its hull face across the L's open corner, at `angle` 15, 5.01 mm from a spacer) | `rotation-fail.json` (4.99 mm) |
+
+The other 8 try shadows ([Shadows](#shadows)) and are written by
+`contracts/scripts/make_nesting_plates.py`, with three parts of their own, `corner.stl`,
+`ring.stl` and `ledge.stl`:
+
+| Rule | Passes | Fails |
+|---|---|---|
+| Nested, supports off | `nested-pass.json` (two corners, the second moved diagonally into the first's hollow, footprints overlapping, shadows 5.01 mm apart) | `nested-fail.json` (4.99 mm) |
+| Nested, supports on | `nested-supports-pass.json` (12.01 mm) | `nested-supports-fail.json` (11.99 mm) |
+| In a ring's hole | `ring-pass.json` (a spacer 5.01 mm from the hole's nearest side) | `ring-fail.json` (4.99 mm) |
+| An overhang | `overhang-pass.json` (two ledges whose shelves face each other, shadows 5.01 mm apart, first layers 45.01 mm) | `overhang-fail.json` (shadows 4.99 mm, first layers 44.99 mm) |
 
 Every plate is a whole phase 2 plate configuration over the default set (no `printer`,
 `filament` or `process`), with `plate_id` and `submission_id` made by `uuid.uuid5` from the
@@ -1350,8 +1363,11 @@ uv run --project slice python slice/scripts/make_placement_parts.py
 and change both components' tests in the same commit
 ([the contracts' rules](../contracts/README.md#rules)).
 
-`tests/test_placement_plates.py` holds the set to the script's output byte for byte (the
-plates and the posts), each plate's `expected` to the contract's table, each file to the
+`tests/test_placement_plates.py` holds the set to the two scripts' output byte for byte
+(the plates, the posts and the three parts of the nested plates; the contract's script is
+loaded from its file, standard library only), runs the contract's script's own check of
+every plate on shadows (`check_every_plate`, what its `--check` prints), holds each plate's
+`expected` to the contract's table, each file to the
 contract's form (the phase 2 fields only, with the types the contract fixes: each part's
 `sha256` naming a file of `contracts/examples/parts/`, a `rotation` of 4 numbers and length 1
 or one of the six orientations, `angle` an integer from 0 to 359, `x` and `y` finite numbers),
@@ -1361,16 +1377,27 @@ comparing the error report's `code`, `instance` and `other_instance` with `expec
 instance with a `rotation` goes through the code's own placement of a rotation, and the
 code's `plate.quaternion_matrix` is held to the test's own copy of the contract's matrix.
 Each plate is sent as it is, its `enable_support` under Orca's own name. It also
-measures, from the footprints the code makes, that each plate's
-deciding distance is its figure plus or minus 0.01 mm. The footprints keep their points to
-0.001 mm (`mesh._footprint`), so the slice service's own distances are within about
-0.0007 mm of the script's; the 0.01 mm step covers that. It runs the two rotation plates
+measures that each plate's deciding distance is its figure plus or minus 0.01 mm: the
+margin from the footprints the code makes, a spacing from the shadows the code makes
+(`service._shadows` over the whole plate: 0 when one holds the other's anchor, else the
+outlines' distance). The footprints keep their centres to 0.001 mm (`mesh._footprint`), so
+the slice service's own distances are within about 0.0007 mm of the scripts'; the 0.01 mm
+step covers that. That the nested and ring plates that pass meet as footprints, and that
+the failing overhang plate's first layers (`mesh.first_layer_section` 0.1 mm up) are
+44.99 mm apart, are tested too, so each tries what it says. It runs the two rotation plates
 again with the rotation's inverse (the conjugate quaternion), and again with the angle
 applied before the rotation, and requires a different answer on at least one of them each
 time. With the check's tolerance
-`plate.EPS_MM` made 0.02 mm, the five failing plates of the spacings and the margin fail
-their test; made -0.02 mm, the six passing ones do. Beside the 13 plates the folder holds one
+`plate.EPS_MM` made 0.02 mm, the nine failing plates of the spacings and the margin fail
+their test; made -0.02 mm, the ten passing ones do. Beside the 21 plates the folder holds one
 folder, `offered-faces/`, the wizard's (below), and nothing else.
+
+The real-Orca suite slices the four nested plates that pass, and two real Elevator Block
+Tops nested like bricks (`trials/nesting/measure_nesting.py`'s `plate_real_brick`) 12.01 mm
+apart with supports on, and refuses them 11.99 mm apart before Orca runs
+(`tests_orca/test_nested_plates.py`). Every one slices; Orca adds "Corner #2 is too close to
+others, and collisions may be caused." to the nested corners and "Spacer #1 is too close to
+others, ..." to the ring, and "has floating cantilever" for both ledges, which are true.
 
 ### The faces the wizard offers
 
@@ -1516,8 +1543,9 @@ million, about half that limit) passed every check, sliced for 27.9 s and were s
 the watchdog at 922 MB with `slice.out_of_memory`. No measurement shows a value that would
 refuse such a plate before the watchdog stops it and never refuse a plate that slices (25
 hubs of 20,000 triangles, 0.5 million, slice at 842 MB), so the watchdog decides. The
-placement check compares every pair (11,175 for 150 instances on one spot, a few
-hundredths of a second) and its refusal's detail lists at most 20 of the problems; the
+placement check compares every pair whose footprints come within the spacing (11,175 for
+150 instances on one spot; its time is under "The cost of the spacing rule" below) and its
+refusal's detail lists at most 20 of the problems; the
 time limit (`PLATE_SLICE_TIMEOUT_S`, 240 s) is about twenty-five times what 150 spacers
 take (9.4 s).
 
@@ -1592,12 +1620,12 @@ first-layer extrusions in the G-code lie within 0.47 mm of the part's own outlin
 plate (`tests_orca/test_frc_parts.py`; Orca's `bbox_objects` includes the auto brim, up to
 15 mm wide at the blocks).
 
-**Spacing.** Two instances' footprints must be `SPACING_MM` (5 mm) apart with supports
-off and `SPACING_SUPPORTS_MM` (12 mm) with supports on; a plate closer than that is
-refused before Orca runs (`slice.placement_too_close`, naming both instances; with
-supports on the sentence says supports need the room). Measured with the pinned Orca and
-the default set on Fri 2026-11-20 between 18:26 and 18:35 PT, pairs of the real parts side
-by side or one behind the other, the placement check left out, one slice each:
+**Spacing.** Two instances' shadows ([Shadows](#shadows)) must be `SPACING_MM` (5 mm)
+apart with supports off and `SPACING_SUPPORTS_MM` (12 mm) with supports on; a plate closer
+than that is refused before Orca runs (`slice.placement_too_close`, naming both instances;
+with supports on the sentence says supports need the room). Measured with the pinned Orca
+and the default set on Fri 2026-11-20 between 18:26 and 18:35 PT, pairs of the real parts
+side by side or one behind the other, the placement check left out, one slice each:
 
 - Supports off: every pair tried slices 1 mm apart (two Tops one behind the other, side by
   side, and turned 90°; two Bottom Inners; two Elevator Top Inners, also turned 90°; a Top
@@ -1611,19 +1639,134 @@ by side or one behind the other, the placement check left out, one slice each:
   slice at 8.5 and 9 mm, one behind the other refused at 5 and 7 mm and slice from 8 mm.
   Every other pair tried slices 5 mm apart (Tops side by side, and turned 90°; Bottom
   Inners and Carriages both ways; a Top in front of a Bottom Inner; an Elevator Top Inner
-  beside a Top; pulleys; clamps; a spacer). So 8.5 mm sliced every pair tried, and
-  `SPACING_SUPPORTS_MM` is 12 mm, 3.5 mm more.
+  beside a Top; pulleys; clamps; a spacer). So 8.5 mm sliced every pair tried side by
+  side.
+
+Nested parts were measured with the pinned Orca on Wed 2026-12-02 between 13:37 and
+13:56 PT ([the record of the measurement](../docs/orchestration/phase-2-feedback/records/measure-nesting.md),
+`trials/nesting/measure_nesting.py`): rows of L's each in the last one's corner, interlocked
+pairs, L-shaped tables needing supports, a part in a ring's hole, ledges overhanging towards
+each other and two real blocks nested like bricks. With supports off Orca sliced every one
+it was given, down to 1 mm between the shadows of real parts and 0.5 mm of test parts, so
+5 mm keeps 4 mm to spare. With supports on, Orca's supports stand on the plate under every
+overhang: at 12 mm between shadows no support touched another part, entered its shadow or
+met its supports, while at 8.5 mm Orca still sliced every nested plate but the supports of
+two bricked Tops, and of two ledges with short overhangs, crossed on the first layer. So
+`SPACING_SUPPORTS_MM` stays 12 mm, measured between shadows. Orca warns "<instance> is too
+close to others, and collisions may be caused." on nested plates it slices well (a part in a
+ring's hole, bricked blocks, nested corners); the warning is not a refusal and the rule does
+not follow it.
 
 The upstream check slices the tightest pairs exactly the spacing apart, 12 mm with supports
-on and 5 mm with them off (`test_the_placement_checks_spacing_is_enough_for_orca`), and
+on and 5 mm with them off (`test_the_placement_checks_spacing_is_enough_for_orca`), the four
+nested shared plates that pass, and two Tops nested like bricks 12.01 mm apart with supports
+on (`tests_orca/test_nested_plates.py`), and
 pins Orca's refusal of two Tops 5 mm apart with supports on and the log line that names
 them (`test_orca_names_the_pair_whose_supports_meet`). The spacing was measured on these
 parts at the default profiles; another part or setting may need more. When Orca still
 refuses a plate for closeness (`slice.orca_too_close`), the report names the pair from
 Orca's debug log, says the supports are the likely cause when they are on, and offers
 spreading the instances out (or Arrange), turning supports off, or a second plate. A user
-interface that arranges the plate must leave `SPACING_SUPPORTS_MM` when supports are on
-([plate-configuration.md](../contracts/plate-configuration.md)).
+interface that arranges the plate must leave `SPACING_SUPPORTS_MM` between footprints when
+supports are on ([plate-configuration.md](../contracts/plate-configuration.md)); the
+wizard's Arrange packs footprints, not shadows, and never nests.
+
+<a id="shadows"></a>**Shadows.** Built for the owner's feedback on the phase 2 review,
+item 14 ([The spacing rule: shadows](../contracts/plate-configuration.md#the-spacing-rule-shadows)).
+An instance's shadow is the union of its placed part's triangles projected onto the plate;
+the distance between two instances is the least distance between their shadows, 0 when they
+overlap. `plate.check_placement` decides it in three steps, every one exact but for the
+contract's tolerance:
+
+1. **Footprints first** (`plate._near_pairs`). An STR tree of the footprints' polygons
+   gives every pair whose footprints are at most `spacing - EPS_MM` apart, in order, and
+   whether the two footprints meet. A shadow lies inside its footprint, so every other pair
+   passes without more. For each instance in such a pair, `regions` gives the boxes round
+   its partners' footprints, widened by the spacing: only its outline inside them can
+   decide.
+2. **Outlines** (`shadow.py`). `shadow.edge_table` pairs a part's edges once
+   (`EdgeTable`: each edge's corners, its uses, its first two triangles with the sign that
+   gives the side of the edge each triangle's third corner lies on); `shadow.outline`
+   projects a turn of the part and keeps every edge but one shared by exactly two triangles
+   whose third corners lie more than `shadow.FLAT_MM2` (1e-9 mm² of doubled area) on its two
+   opposite sides, which lies inside the shadow. Every kept edge lies in the shadow and the
+   shadow's boundary lies on the kept edges, so two shadows that do not overlap are exactly
+   as far apart as their outlines. Corners that fall on one point seen from above are joined
+   (`mesh._unique_rows`), edges of no length dropped and edges on one segment kept once; each
+   separate piece of the outline gets one anchor, its rightmost corner in the turned part's
+   own frame. `service._shadows` makes the outline once for each part and turn, keeps it
+   about the footprint's centre in single precision (a few hundred-thousandths of a
+   millimetre at most), drops the part's mesh, and places an instance's outline when asked
+   for, cut to its `regions` (`shadow.near`; past `shadow.NEAR_BOXES`, 8 boxes, the one box
+   round them all). `plate._close_pairs` then decides each pair: an end of each outline in
+   one square of a grid of side `limit / sqrt(2)` (`plate._cells`) is a sure answer, since
+   the square's diagonal is the limit; else the outlines are measured, every pair of
+   segments directly (`plate._segment_distances`) up to `plate.DIRECT_SEGMENT_PAIRS`
+   (20,000), beyond that through an STR tree of the first instance's outline, kept while its
+   pairs are measured, asked `INDEX_BATCH` (256) segments at a time so that crossing outlines
+   stop at once.
+3. **One inside the other.** A pair whose footprints meet and whose outlines stay apart is
+   too close only if a whole piece of one's outline lies inside the other's shadow. That
+   piece is then more than the spacing inside the other's shadow, so inside its footprint
+   too: only an anchor more than `limit - 0.01` mm inside the other's footprint
+   (`plate._deep_inside`; the 0.01 mm for the footprint's points, kept to 0.001 mm) is asked
+   about, all at once (`Shadows.holds`). `service._shadows` then reads the part's triangles
+   again (`mesh.read_triangles`, through `_PartMeshes`, so a part gone from the part store
+   meanwhile is `slice.part_missing` with `missing_parts`) and projects each turn once
+   (`shadow.Triangles`, triangles seen edge on left out); an anchor in a triangle, its edges
+   included, means the shadows overlap.
+
+A part's file is read once for its rotations' footprints and its outlines
+(`service._PartMeshes`, `mesh.read_mesh`: the corners joined as `read_binary_stl` joins
+them, without the checks the part passed when it arrived). Without a mesh (tests that give
+footprints only), `plate.hull_shadows` takes each footprint as its shadow. The margin rule
+keeps the footprint: the printable area is convex, so the footprint and the shadow give the
+same answer there. Tests: `tests/test_shadow.py` (the outline against the union of
+triangles built with shapely for nine parts, real and made up, in three turns; the box's
+four sides; the edges inside an L left out; a ring's two anchors; a triangle seen edge on;
+`Triangles`; the sure answers and `_deep_inside`; nested corners by their true outlines
+passing at 5.01 mm and refused at 4.99 mm; a box wholly under the ledge's shelf refused from
+either side; a spacer in a ring's hole; 12 mm with supports; only near instances' parts read;
+each part read once; the outline cut to its regions; a part gone from the part store; and
+a property test of 60 random placements of two corners against the union of triangles),
+`tests/test_plate.py` (a footprint wholly inside another; the spatial index kept),
+`tests/test_mesh.py` (the hull from its candidates), `tests/test_placement_plates.py`.
+
+**The cost of the spacing rule.** Measured with `trials/nesting/measure_placement_check.py`
+through the HTTP interface (`POST /slices` alone, the parts uploaded first, no Orca run), on
+an aarch64 Linux machine with 8 CPUs shared with other work (load 2 to 3), three runs of each
+plate, before the rule measured shadows (the code of commit `584c026`, footprints measured)
+and after, on Wed 2026-12-02 between 17:21 and 17:26 PT. The footprint of a turn is found
+faster after (`mesh._hull_candidates` keeps only the points that may be corners of the hull
+before shapely takes the hull), which pays for most of the outlines' cost on the plate of
+150 rotations:
+
+| Plate | Instances, parts | Before: answer, `POST` (s) | After: answer, `POST` (s) | Resident peak, before and after (MB) |
+|---|---|---|---|---|
+| The real parts, mixed, supports on | 8, 8 | accepted, 0.006 to 0.026 | accepted, 0.003 to 0.010 | 79, 78 |
+| four-each-a, supports on | 16, 8 | accepted, 0.009 to 0.014 | accepted, 0.004 to 0.010 | 79, 78 |
+| four-each-b, supports on | 16, 8 | accepted, 0.006 to 0.014 | accepted, 0.005 to 0.011 | 79, 78 |
+| Twelve Bottom Inners, supports off | 12, 1 | accepted, 0.001 to 0.004 | accepted, 0.001 to 0.003 | 71, 71 |
+| 150 pulleys (`full-pulleys`) | 150, 1 | accepted, 0.41 to 0.42 | accepted, 0.010 to 0.017 | 58, 58 |
+| Two Tops nested like bricks, 12.01 mm, supports on | 2, 1 | refused, 0.001 to 0.003 | accepted, 0.020 to 0.023 | 87, 87 |
+| Two Tops nested like bricks, 5.01 mm, supports off | 2, 1 | refused, 0.001 to 0.002 | accepted, 0.020 to 0.023 | 87, 87 |
+| 150 dense corners nested in chains | 150, 1 | refused, 0.007 to 0.009 | accepted, 1.15 to 1.29 | 139, 142 |
+| The same over 25 different dense corners, 6 each | 150, 25 | refused, 0.008 to 0.012 | accepted, 3.29 to 3.88 | 321, 345 |
+| 150 dense corners on one spot | 150, 1 | refused, 0.009 to 0.019 | refused, 0.38 to 0.40 | 139, 151 |
+| 150 dense corners nested, each laid by a rotation of its own | 150, 1 | refused, 6.52 to 6.55 | accepted, 6.28 to 6.87 | 151, 217 |
+
+The heaviest plates of real parts the repository has are decided in hundredths of a second,
+as before; 150 pulleys are faster than before, since the pairs of footprints now come from a
+spatial index rather than every pair measured. The made-up worst cases use dense corners:
+an L 24 mm square with arms 5 mm wide, its outline cut into 39,321 points so that it has
+exactly 157,284 triangles, the most a part may have, every one of them reaching the outline;
+150 of them nested in diagonal chains, every shadow 5.01 mm from its neighbours' while their
+footprints overlap, put every neighbouring pair through its outlines. The guide's figure for
+accepting the largest plate before was up to 5.8 seconds; every plate here stays under it
+but the one of 150 rotations, which costs 150 footprints and 150 outlines of 157,284
+triangles each, 6.3 to 6.9 seconds, against 6.5 seconds before for its footprints alone.
+The resident peak is the whole process's, the uploads' checks included; the 25 parts' peak
+is mostly theirs.
 
 The warnings Orca gives for these parts are true, and none of the slice service's part
 warnings is. Every block and the Elevator Top Inner warn "has floating cantilever": in the
@@ -2177,8 +2320,9 @@ slice job as it was; the race of two attempts at once.
 | `service.py` | Checking a part on arrival; reading and checking a plate configuration, slicing it, the sliced file, scratch folders |
 | `part_store.py` | The part store: the user keys' folders, the two hours, the limit on disk, a slice job's hold on a part, the units' scales |
 | `errors.py` | The adapter from every exception to an error report, and every code |
-| `plate.py` | Orientations, instance placement and the rules a placement must pass |
+| `plate.py` | Orientations, instance placement and the rules a placement must pass, the spacing rule decided on shadows |
 | `mesh.py` | Reading a binary STL, the checks on its surface, the warnings, and a part's footprints |
+| `shadow.py` | An instance's shadow for the spacing rule: a part's outline and anchors seen from above, and its triangles for whether a point lies in it |
 | `plate_3mf.py` | The plate written as a 3MF for Orca, the sliced file's name, the name guard |
 | `plate_configuration.py` | One checked plate configuration and its description for the log; the slice job's work on it (the plate 3MF, the Orca run, the name guard) |
 | `print_config.py` | The profile catalog, the profile choice, the overrides written over the process profile and whether supports are on |
@@ -2246,7 +2390,7 @@ is what `slice.orca_killed` gives but for the evidence after the detail's first 
 | `slice.part_too_large` | checking | An uploaded part, in its units, fits the largest printer of the profile catalog in no orientation; or, when a plate configuration names it, it fits that plate's printer in no orientation (`where.part` names it). |
 | `slice.placement_off_plate` | checking | A footprint leaves the printable area less the margin. |
 | `slice.placement_too_tall` | checking | An instance is taller than the printable height. |
-| `slice.placement_too_close` | checking | Two footprints are closer than `SPACING_MM` (5 mm), or `SPACING_SUPPORTS_MM` (12 mm) with supports on (see "Spacing"). The report names both instances (`where`: `instance`, `other_instance`); with supports on the sentence says supports need the room, and the remedy also offers turning supports off. The detail lists at most 20 such problems. |
+| `slice.placement_too_close` | checking | Two instances' shadows are closer than `SPACING_MM` (5 mm), or `SPACING_SUPPORTS_MM` (12 mm) with supports on (see "Spacing" and [Shadows](#shadows)). The report names both instances (`where`: `instance`, `other_instance`); with supports on the sentence says supports need the room, and the remedy also offers turning supports off. The detail lists at most 20 such problems. |
 | `slice.busy` | queued | The job queue is full. |
 | `slice.stopping` | queued | A new plate configuration after the slice service was asked to stop (HTTP 503, retryable): "The slicer is restarting.", the remedy "Your plate will be sliced as soon as the slicer is back.", exactly [the contract's example](../contracts/examples/slice-http/stopping.json). Never `slice.busy`. |
 | `slice.scratch_unwritable` | building | The plate 3MF, the process file or Orca's folders cannot be written (a full disk, a folder where an earlier run's sliced file was), or the HTTP interface cannot make a slice job's folder in its work folder or hold its parts there, or the part store cannot keep an uploaded part (HTTP 500). The upload's own sentence (`web.PART_STORE_UNWRITABLE_MESSAGE`, "The slicer could not keep this part.") leads its detail. |

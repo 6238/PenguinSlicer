@@ -300,17 +300,45 @@ The placement rules, with what each protects:
 |---|---|---|
 | Every instance's footprint stays inside the printable area, less a margin | 3 mm margin | A print that starts at the very edge of the plate |
 | No instance is taller than the printer prints | The printer profile's height, 340 mm on every printer in the catalog today | A print that cannot finish |
-| Two instances' footprints keep apart, with supports off | 5 mm | Orca's refusal of instances whose paths meet. Every pair of real parts tried sliced 1 mm apart, so 5 mm keeps 4 mm to spare |
-| The same with supports on | 12 mm | The same refusal: Orca's tree supports spread beyond the part. 8.5 mm sliced every pair tried, so 12 mm keeps 3.5 mm to spare |
+| Two instances' shadows keep apart, with supports off | 5 mm | Orca's refusal of instances whose paths meet. Every pair of real parts tried sliced 1 mm apart side by side, and every nested plate tried sliced down to 1 mm between real parts, so 5 mm keeps 4 mm to spare |
+| The same with supports on | 12 mm | Supports that meet the other instance. Orca's tree supports stand on the plate under every overhang and spread beyond the part. Side by side, 8.5 mm sliced every pair tried; nested, 8.5 mm still sliced but two instances' supports crossed on the first layer, while 12 mm kept every support clear of the other part, of its shadow and of its supports |
 
-A footprint is the outline of the turned part seen from above (its convex hull). A plate
+An instance's **footprint** is the outline of the turned part seen from above with its
+hollows filled in: its convex hull, the shape a rubber band stretched round it would take.
+Its **shadow** is its true outline seen from above, the shape the whole part would cast on
+the plate in light from straight overhead: hollows and holes stay open, and an overhang
+counts as far as it reaches, at whatever height it is. The margin is measured on the
+footprint, which gives the same answer as the shadow there, since the printable area has no
+hollows. The spacing is measured between shadows, so L-shaped parts nest one in another's
+corner, a small part can stand in a ring's hole, and a part tucked wholly under another's
+overhang is refused, since the shadows overlap. A plate
 closer than the spacing is refused with a report naming both instances; with supports on
 the sentence says supports need the room. The spacing was measured on eight real parts with
-the default set of profiles (described below), and another part or setting may need more. So Orca may still refuse
+the default set of profiles (described below), side by side and nested, and another part or
+setting may need more. So Orca may still refuse
 a plate that passed, and then the report names the pair from Orca's own log, says supports
 are the likely cause when they are on, and offers spreading the instances out, turning
-supports off, or a new plate. A wizard that arranges the plate itself must leave 12 mm
-when supports are on.
+supports off, or a new plate. Orca also warns that a nested instance "is too close to
+others, and collisions may be caused" on plates it slices and that print well; that
+warning travels in the sliced file's summary like any other, and nothing is refused for it.
+
+The wizard's Arrange still packs footprints, not shadows: it never nests one part in
+another, and the plates it makes pass, since two footprints the spacing apart hold shadows
+at least as far apart. Nesting is done by hand. A wizard that arranges the plate itself must
+leave 12 mm between footprints when supports are on.
+
+**How the shadow is measured.** A part of 157,284 triangles makes a shadow whose outline
+takes seconds to build as one shape, which is too slow for a plate of 150 instances. So the
+slice service never builds it. It measures the distance between two footprints first,
+which settles almost every pair: a shadow lies inside its footprint, so two footprints the
+spacing apart cannot hold shadows closer. For the pairs whose footprints come closer, it
+takes from the part's own surface the edges that can make the edge of the shadow (an edge
+where the surface folds over seen from above, an edge of a wall seen edge on, an edge of a
+hole in the surface), each part once and each way it is laid once, and measures the
+distance between those of the two instances. Where the two footprints overlap and those
+edges stay apart, it also asks whether one instance lies wholly inside the other's shadow.
+Every distance is within five thousandths of a millimetre of the exact one, the tolerance the
+contract allows both checks.
 
 Two things are deliberately not checked before slicing: the memory a plate will need, and
 the triangles of the whole plate. No rule was found that refuses the plates Orca cannot
@@ -334,13 +362,19 @@ some just failing it, kept with the contracts and run by both components' tests.
 to a rule or a figure in either component then fails the other's tests until both agree
 ([the wizard's guide](../wizard/README.md#the-placement-rules-and-what-each-problem-says)).
 
-The set has thirteen plates. For the margin and the two spacings, and for an instance turned
+The set has twenty-one plates. For the margin and the two spacings, and for an instance turned
 at an angle and one laid on a slanted face, one plate is a hundredth of a millimetre inside
 the rule and one a hundredth outside it. For the height, a post exactly as tall as the
 printer prints passes, a post one millimetre taller fails, and the same taller post laid on
-its side passes. The positions on these plates are worked out by a small program with
-geometry of its own, not with the slice service's, so the slice service's check is held to
-an independent answer as well as to the wizard's. The slanted-face plates lay the part with a
+its side passes. Eight plates try shadows, again one a hundredth inside and one a hundredth
+outside each figure: two L-shaped corners nested one in the other's corner, with supports
+off and on; a small block in a ring's hole; and two blocks whose shelves overhang towards
+each other. The nested and ring plates that pass would be refused if footprints were
+measured, and the overhang plate that fails would pass if only the first layer were. The
+positions on these plates are worked out by small programs with geometry of their own, not
+with the slice service's, so the slice service's check is held to an independent answer as
+well as to the wizard's; the program that wrote the eight also measures every plate of the
+set on shadows, and the slice service's tests run it. The slanted-face plates lay the part with a
 turn whose reverse would lay it differently, and turn it about the vertical afterwards, so
 that a check which turns the part the wrong way round, or turns it about the vertical before
 laying it down, gets a different answer on one of them: those are the usual mistakes in such
@@ -350,6 +384,10 @@ plate is submitted exactly as it is, its setting for supports under Orca's own n
 answer is compared with the one the plate expects. The slanted-face plates are checked, never
 sliced: their face bridges the open corner of the bracket, which Orca cannot give a first
 layer without supports and a raft (see [Check a plate before it is sliced](#check-a-plate-before-it-is-sliced)).
+The four plates of nested parts that pass are sliced by the real Orca as well, and so are two
+of the real Elevator Block Tops nested like bricks 12.01 mm apart with supports on; all
+slice. Orca adds its warning that the nested instance is too close to others on the corners
+and the ring.
 
 Beside the plates, the wizard writes down every face it offers to lay each of the robot's
 eight real parts on, one pose for each. The slice service checks each pose two ways: without
@@ -359,10 +397,11 @@ supports off. The real Orca slices all 56 poses in a little over a minute. Befor
 left out the faces on which a part has no first layer, one of the 60 faces it then offered
 was refused by Orca.
 
-The slice service keeps the points of a footprint to a thousandth of a millimetre, so its
-distances can differ from the exact ones by under a thousandth; the hundredth between each
-plate and its rule's figure leaves room for that and for a wizard that computes with less
-precision.
+The slice service keeps the points of a footprint, and so where it puts each instance, to a
+thousandth of a millimetre, and an outline's points to a few hundred-thousandths, so its
+distances differ from the exact ones by under a thousandth; the contract allows each check
+five thousandths, and the hundredth between each plate and its rule's figure leaves room for
+both checks and for a wizard that computes with less precision.
 
 ### Offer profiles: the profile catalog
 
@@ -979,7 +1018,14 @@ instances is not what protects the machine.
 
 There is no target for how long a slice may take beyond the time limit, and none for how
 long the check of an arriving part may take; the measured figures are 0.17 to 0.19 seconds
-to read all eight real parts and up to 5.8 seconds to accept the largest plate.
+to read all eight real parts and up to 5.8 seconds to accept the largest plate. Measuring
+the spacing between shadows keeps the check of a plate within that: every plate of the real
+parts is decided in hundredths of a second, and 150 instances of a made-up part of the most
+triangles a part may have, every triangle reaching its outline, nested so that every
+neighbouring pair must be measured, take 1.2 to 1.3 seconds, or 3.3 to 3.9 seconds when they
+are 25 different such parts. The one plate measured over 5.8 seconds is the same 150
+instances each laid by a turn of its own, which makes the slice service turn and look at the
+part 150 times: 6.3 to 6.9 seconds, where the check before the change took 6.5 seconds on it.
 
 | Limit | Figure | What it bounds, and where the figure comes from | How it is checked |
 |---|---|---|---|
@@ -994,7 +1040,7 @@ to read all eight real parts and up to 5.8 seconds to accept the largest plate.
 | A plate configuration without its files | 1 MB, from phase 2; chosen without a measurement, and accepted by the owner on Wed 2026-12-02 | The description alone, and with it all the settings of one plate together. No plate of 150 instances has been measured against it | Tests at the limit and one over |
 | The text of one text setting | The length of the longest text value in the profile catalog, from phase 2 | What one setting can add to the profile written for Orca and to a line of the log. The figure is read from the catalog when the check is built | Tests at the limit and one over |
 | A sliced file | 50 MB | What each preview, download and print moves, and each fetch against the 100 MB Cloudflare allows one request. The largest measured is 14.1 MB | A test with a stand-in Orca that writes a larger file |
-| Margin, spacing, least size | 3 mm; 5 mm and 12 mm; 0.1 mm | See [Check a plate before it is sliced](#check-a-plate-before-it-is-sliced). The spacings are measured, with room to spare | The upstream check slices the tightest pairs exactly the spacing apart |
+| Margin, spacing, least size | 3 mm; 5 mm and 12 mm; 0.1 mm | See [Check a plate before it is sliced](#check-a-plate-before-it-is-sliced). The spacings are measured between shadows, side by side and nested, with room to spare | The upstream check slices the tightest pairs exactly the spacing apart, and the nested plates that pass by a hundredth of a millimetre |
 | A part in the part store | Two hours after last use; no count for one user | Disk, and how long a stranger's model rests on the server. The part store's overall limit on disk is what bounds the number of parts: 1,024 MB on one machine, a starting figure chosen without a measurement; the slice container's is not set ([Unmeasured](#unmeasured)) | Tests that move a clock; tests that fill a small limit and see the least recently used part go |
 | A slice job remembered | Two hours after it ends; its sliced file only until the front server has stored it | Memory of the slice service process | Tests that move a clock |
 | A quiet progress stream | Something sent at least every 15 seconds | Railway's 5 minutes and Cloudflare's 125 seconds without data, both theirs | A test |
@@ -1419,7 +1465,8 @@ that leaves a branch unreached fails. Its rules:
 since a slice can take 1 to 2 GB. It slices the 100 spacers and the eight real parts,
 alone and on mixed plates, and holds the summary, the warnings and every instance's
 placement to the measured values. It pins Orca's stages, its codes, the wording the slice
-service reads, the debug log's format, the two spacings, the stop at the memory ceiling
+service reads, the debug log's format, the two spacings side by side and nested, the stop
+at the memory ceiling
 and the catching of the spike. It also keeps the stand-in honest, by comparing the
 stand-in's progress lines and log line with the real ones. It fails when the pinned Orca
 has a setting that is classified nowhere or when the table of settings is not the one its
@@ -1479,6 +1526,8 @@ hostile inputs are tried.
 - the upgrade command and the upstream check;
 - the shared set of plates for the two placement checks, the first piece of phase 2, run
   through the slice service's own interface;
+- the spacing measured between instances' shadows, their true outlines seen from above, so
+  that parts nested by hand pass (the owner's feedback on the phase 2 review);
 - a plate's later slice replacing its earlier one, by the id the page gives each plate;
 - a repeated submission answered with the first attempt's slice job;
 - the reason in the last progress report of a slice job ended early;
