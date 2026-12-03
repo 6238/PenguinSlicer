@@ -239,6 +239,34 @@ def dust_plate(turns):
     return [data], _configuration({"dust": _part("Dust", data)}, instances)
 
 
+def lattice(count=39_321, cloud=1.0, size=0.03, reach=150.0):
+    """A part of `count` separate tetrahedra 0.03 mm across in three clouds 1 mm square at
+    the corners of a triangle 150 mm across (4 x count triangles, 157,284 at the default):
+    a footprint nearly as large as the plate allows, an outline of tens of thousands of
+    segments, and almost nothing of it near anything."""
+    per = count // 3
+    side = int(np.ceil(np.sqrt(per)))
+    xs = np.linspace(0, cloud, side)
+    grid = np.array([(x, y) for x in xs for y in xs][:per])
+    centres = np.concatenate([grid, grid + (reach, 0.0), grid + (0.0, reach)])
+    centres = np.concatenate([centres, grid[:count - len(centres)]])
+    base = np.array([[0, 0, 0], [size, 0, 0], [0, size, 0], [0, 0, 0.5]], dtype=float)
+    vertices = (base[None] + np.concatenate([centres, np.zeros((len(centres), 1))], axis=1)[:, None]).reshape(-1, 3)
+    faces = (np.array([[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]])[None] + 4 * np.arange(len(centres))[:, None, None])
+    return mesh_stl(vertices, faces.reshape(-1, 3), label=b"measure_placement_check lattice")
+
+
+def lattice_plate(count):
+    """`count` instances of the lattice on a grid 7 mm square, 10 to a row: every footprint
+    overlaps every other while the clouds stay 5.97 mm apart, so no two outlines share a
+    square and almost no pair of segments comes within the spacing, yet every pair is near
+    and each places a whole outline (the bound on the outlines placed, plate.PLACING_WORK)."""
+    data = lattice()
+    instances = [{"ref": "lattice", "orientation": "+z", "angle": 0,
+                  "x": 90.0 + (k % 10) * 7.0, "y": 90.0 + (k // 10) * 7.0} for k in range(count)]
+    return [data], _configuration({"lattice": _part("Lattice", data)}, instances)
+
+
 def frc_plate(name, supports):
     configuration = frc_parts.plate_configuration(frc_parts.PLATES[name])
     configuration["overrides"] = {"enable_support": "1" if supports else "0"}
@@ -274,6 +302,7 @@ PLATES = {
     "fan-rings-and-dust-72": lambda: ring_plate(72, fan=True),
     "dust-150-flat": lambda: dust_plate(False),
     "dust-150-turns": lambda: dust_plate(True),
+    **{f"lattice-{count}": (lambda c=count: lattice_plate(c)) for count in (4, 20, 40, 60, 150)},
 }
 
 
