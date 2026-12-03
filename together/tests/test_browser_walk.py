@@ -3,6 +3,8 @@ them out, slices them through the slice service, inspects the preview and downlo
 file from the Send step. The real wizard in Chromium, the real front server serving it with the
 development identity, the real slice service with the stand-in Orca."""
 
+import re
+
 import pytest
 
 from joined.plates import CLAMP_PLATE, PULLEY
@@ -26,7 +28,22 @@ def test_a_user_adds_parts_lays_them_out_slices_inspects_the_preview_and_downloa
     w.next("settings")
     w.next("layout")
     w.layout_settled(2)
+    slice_service.orca_mode("gate")
     w.next("preview")
+    # While it slices, the slicing card shows the percentage, the stage and the time elapsed,
+    # and no time left nor any word of an expected time (the owner's feedback on the phase 2
+    # review, item 15), though every report the slice service sends carries its seconds
+    # expected.
+    w.card_stage("Slicing the parts into layers")
+    assert re.fullmatch(r"\d+%", w.page.locator("#slice-pct").inner_text())
+    assert re.fullmatch(r"\d+:\d\d", w.page.locator("#slice-elapsed").inner_text())
+    assert w.page.locator("#slice-expected").inner_text() == ""
+    card = w.page.locator("#slice-card").inner_text().lower()
+    for words in ("left", "expected", "finishing", "longer"):
+        assert words not in card, card
+    assert all(line["expected_s"] > 0 for line in slice_service.lines("slice_job")
+               if line["state"] == "queued")
+    slice_service.release_orca()
     details = w.sliced()
     assert details["summary"]["instances"] == 2
 
@@ -39,6 +56,16 @@ def test_a_user_adds_parts_lays_them_out_slices_inspects_the_preview_and_downloa
     assert lower.startswith(f"{int(top) - 1} / {total}"), (first, lower)
 
     w.next("send")
+    # No printer is paired: the Send step says so in one heading and one linked sentence, to the
+    # instructions for pairing a printer on GitHub, opened in a new tab (item 17).
+    send = w.page.locator("#send-printer")
+    text = send.inner_text()
+    assert "Sliced file cannot be sent directly to printer." in text, text
+    link = send.locator("a", has_text="Follow these instructions to pair a printer with PenguinSlicer.")
+    assert link.get_attribute("href") == (
+        "https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md")
+    assert link.get_attribute("target") == "_blank"
+    assert "Orca Slicer" not in text and "Bambu Studio" not in text, text
     download, body = w.download()
     assert download.suggested_filename == details["file"]
     # The bytes downloaded are the ones the slice service's Orca made, and the front server's.

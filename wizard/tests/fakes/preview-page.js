@@ -32,7 +32,9 @@ export const doneReport = (sequence = 41, details = {}) => {
 };
 export const failedReport = (error, sequence = 30) => progress({ state: 'failed', error, sequence });
 
-export async function openPage({ step = 'layout', changes = {} } = {}) {
+// `ready`, when given, is the Preview step's wait before it reads the plate (main.js waits for the
+// parts still arriving and the Layout step's catching up); by default the Layout step's idle.
+export async function openPage({ step = 'layout', changes = {}, ready = null } = {}) {
   const clock = new FakeClock();
   const server = new FakeFrontServer();
   const records = new FakeRecords();
@@ -42,7 +44,9 @@ export async function openPage({ step = 'layout', changes = {} } = {}) {
   const api = createApi({ transport: server.transport, clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
   const reports = [];
   const report = (what, fields = {}) => { reports.push({ what, ...fields }); };
-  const storage = createStorage({ openRecords: () => records.open(), locks: new FakeLocks().forTab('A'), tab: new FakeTab(), clock, newId: () => 'plate-1', report });
+  // the tab's plate is plate-1; Remove all parts begins plate-2, plate-3…
+  let plates = 0;
+  const storage = createStorage({ openRecords: () => records.open(), locks: new FakeLocks().forTab('A'), tab: new FakeTab(), clock, newId: () => `plate-${(plates += 1)}`, report });
   const { plate, group } = await storage.begin({ user: ME.user.id, groups: ME.groups });
   await storage.addPart({ sha256: hex(A), units: 'mm', name: 'Bracket', quantity: 2, record: null }, A);
   await storage.addPart({ sha256: hex(B), units: 'in', name: 'Spacer', quantity: 1, record: null }, B);
@@ -72,7 +76,7 @@ export async function openPage({ step = 'layout', changes = {} } = {}) {
     notify: (n) => { const at = notices.findIndex((x) => x.key === n.key); if (at >= 0) notices.splice(at, 1); notices.push(n); },
     dropNotice: (key) => { const at = notices.findIndex((x) => x.key === key); if (at >= 0) notices.splice(at, 1); },
   };
-  const slicing = createSlicing({ api, clock, storage, store, settings, layout, panel, report, newId, random: () => 0.5 });
+  const slicing = createSlicing({ api, clock, storage, store, settings, layout, panel, report, newId, random: () => 0.5, ...(ready ? { ready } : {}) });
   const saved = [];
   const meshes = new Map();
   const geometry = { mesh: (key) => meshes.get(key) ?? null };

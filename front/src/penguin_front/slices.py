@@ -29,7 +29,7 @@ from flask import request
 from . import sliced
 from .context import context
 from .description import describe_bytes
-from .errors import FrontError
+from .errors import SERVICE_MESSAGE, SERVICE_REMEDY, FrontError
 from .identity import acts_for_group, current_group, signed_in
 from .parts import passed
 from .slice_client import SliceUnreachable, json_object, refusal, user_key_header
@@ -46,18 +46,20 @@ def register(app):
     app.add_url_rule("/api/slices", "submit_slice", submit, methods=["POST"])
 
 
-def over_size(detail):
+def over_size(evidence):
     """The slice service's own report for a plate configuration over the limit, exactly as
     contracts/examples/error-report-plate-configuration-over-size.json holds it for a
-    `Content-Length` of 1,048,577 bytes."""
+    `Content-Length` of 1,048,577 bytes: a failure of the service (the page's plates always
+    fit), so the service's words, and in the detail the slice service's own sentence, then
+    the `evidence`."""
     return {
         "code": "slice.bad_plate_configuration",
-        "message": "This plate configuration could not be read: it is larger than 1,048,576 "
-                   "bytes.",
+        "message": SERVICE_MESSAGE,
         "where": {"stage": "checking"},
-        "remedy": "Lay out the plate again and send a new slice.",
+        "remedy": SERVICE_REMEDY,
         "retryable": False,
-        "detail": detail,
+        "detail": "This plate configuration could not be read: it is larger than "
+                  f"{MAX_PLATE_CONFIGURATION_BYTES:,} bytes.\n{evidence}",
     }
 
 

@@ -35,6 +35,9 @@ importing their code.
   a test says how the next slice goes (sliced, refused by Orca, held until the test lets it
   go) without starting the slice service again; a test marked `keep_sliced` also has the
   wrapper keep a copy of each sliced file the stand-in writes, to compare with a download.
+  The stand-in writes each instance's name and place into the G-code, so the sliced files of
+  two plates differ by their bytes: the tests of a plate changed during or after its slice
+  check that the download is the changed plate's sliced file, never the out-of-date one.
   A test can also have the wrapper pad each sliced file to an exact size
   (`joined/pad_sliced.py`, one more member of the archive, stored), so that the limit on a
   sliced file is tried across the seam: a file of exactly 52,428,800 bytes is done and
@@ -54,7 +57,7 @@ importing their code.
   on each request, and the progress stream read as the browser reads it.
 - **The wizard** (`joined/browser.py`) is the real one, in Chromium through Playwright for
   Python, headless, drawing in software. A test acts as a user does (the file chooser, the
-  buttons, advanced mode's fields, the layer bar, Download) and reads the wizard's state only
+  buttons, advanced settings' fields, the layer bar, Download) and reads the wizard's state only
   to know when a step has settled. The page runs on its own clock, since the servers are real
   processes with no fake clock.
 
@@ -72,7 +75,7 @@ importing their code.
   `joined/printer.py`'s `OFFER_S`), but for the test of a code typed across a restart, which
   needs the thirty; its sync every 10 s while a print runs; and its telemetry every 10 s and at
   its stop. A test marked `upload_rate` has the simulated printer read an upload at that many
-  bytes a second (`--upload-bytes-per-second`), with the sliced file padded to 8 MiB, so that the
+  bytes a second (`--upload-bytes-per-second`), with the sliced file padded to 8 MB, so that the
   share of a plate sent is seen rising. One timer of the relay's is waited through: a print goes
   quiet 40 s after the daemon's last word.
 - **The daemon's story in the log** (`tests/test_printer.py`): every event of daemon
@@ -91,8 +94,8 @@ importing their code.
   read as data). No secret, and no folder of the daemon's computer, is in any line.
 - **A daemon of the previous version** (`joined/printer.py`'s `PreviousDaemon`): the daemon as
   it was at the commit that first built the relay as the contract's `Relay` (version 1.0.0),
-  its package taken from the repository's history with `git archive` and run ahead of today's
-  from printer delivery's environment, with its own `pair` and `run`. It pairs from its code
+  its package taken from the repository's history with `git archive` and run ahead of the package as
+  built in printer delivery's environment, with its own `pair` and `run`. It pairs from its code
   (offered every 30 s, its own rhythm), comes back after a restart of the front server, and
   prints a plate sent to it, against the real front server.
 - **The printer in the browser** (`joined/wizard_printer.py`): the icon's word and the print
@@ -102,6 +105,20 @@ importing their code.
   server during a print, every Printing card the page draws, from the percent shown before
   the stop to the end of the print, has a percent: the card keeps its last figures until the
   daemon's next sync brings new ones.
+
+- **The queue, sizes, the last lines at a stop, nested parts and the Send step's link:** one slice running and four
+  waiting, the fifth told the slicer is busy, unchanged by the front server
+  (`tests/test_failures.py`); a part refused by the front server from 7,864,321 bytes with the
+  slice service's own report, "7.5 MB" counted in megabytes of 1,048,576 bytes, and the largest
+  part's size let through to the slice service; a stopping slice service that exits only once
+  the front server has gathered its last lines, every one of them then in the front server's
+  log folder, each once (`tests/test_log.py`); the shared plates of nested parts answered by the
+  real slice service as the contract expects, and three corners nested by hand that the
+  wizard shows green and the slice service slices, then one moved too close that the wizard
+  holds back and the slice service refuses for the same pair (`tests/test_nesting.py`); and,
+  in the walk, a slicing card with no time left and no word of an expected time, and the Send
+  step's one-line message with its link to the pairing instructions when no printer is paired
+  (`tests/test_browser_walk.py`).
 
 Every wait is on an event: a line a server writes when it listens or when something
 happens, a report on a progress stream, a process ending, the page reaching a state it is

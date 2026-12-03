@@ -149,7 +149,7 @@ delivery.
 [What is undecided or unmeasured](README.md#what-is-undecided-or-unmeasured) that bears on
 phase 5 is built on its recommendation until the owner rules, as the contracts fix it; each
 line below that names one says **Built meanwhile:** and what is built. The items that wait
-for a measurement are built on today's figures, each a setting, so that the measurement
+for a measurement are built on the guide's present figures, each a setting, so that the measurement
 changes a value and not the code.
 
 **Tests.** The tests listed under each "*Tests:*" are derived from the guide; the guide
@@ -332,7 +332,7 @@ when the connection drops mid-way, up to three attempts (see
 [The sliced file](#the-sliced-file)).
 
 Each of these waits for a measurement, in the guide. What is built until it is made is
-today's figures and rules, each figure a setting, and the measurement changes the value
+the guide's present figures and rules, each figure a setting, and the measurement changes the value
 ("Built meanwhile" below):
 
 - **Built meanwhile:** [Whether Cloudflare challenges a daemon](README.md#whether-cloudflare-challenges-a-daemon):
@@ -407,9 +407,15 @@ On the daemon's computer (Windows, macOS or Linux, on the printer's network):
 
 1. Install Python 3.11 or newer from python.org (on Windows, tick "Add python.exe to
    PATH").
-2. Get the code: download the repository, or `make -C delivery daemon-tarball` and copy
-   `dist/penguinslicer-daemon.tar.gz` across and unpack it. Then
-   `python -m pip install ./penguinslicer-daemon` (or `./delivery/daemon`), which also
+2. Install the daemon. The one command a user types, the one
+   [How to pair a printer](../docs/guides/how-to-pair-a-printer.md) gives, fetches `main`
+   as GitHub's zip archive and needs no git:
+   `python -m pip install "https://github.com/6238/PenguinSlicer/archive/refs/heads/main.zip#subdirectory=delivery/daemon"`
+   (tried on Linux into a fresh Python 3.12 environment on Wed 2026-12-02; untried on
+   Windows); adding `--force-reinstall` brings an installed daemon up to date. Otherwise
+   download the repository, or `make -C delivery daemon-tarball` and copy
+   `dist/penguinslicer-daemon.tar.gz` across and unpack it, then
+   `python -m pip install ./penguinslicer-daemon` (or `./delivery/daemon`). Each also
    installs the command `penguinslicer-daemon`.
 3. Pair, then run, with the same commands everywhere. `pair` needs PenguinSlicer's
    address the first time, the one the group opens PenguinSlicer at; there is no default:
@@ -1265,7 +1271,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.pairing_code_unknown` | `pair`: a typed code that no daemon offers now, of another group's record, already used, mistyped or not a code; the same answer for each (`404`) | yes |
 | `delivery.already_paired` | `pair`: a code typed for a group that already has a paired-printer record, naming its printer (`409`) | no |
 | `delivery.unpair_while_printing` | `unpair` while a delivery job of the group has not ended, naming the printer (`409`) | yes |
-| `delivery.request_too_large` | A request body over 65,536 bytes, from a daemon or a caller | no |
+| `delivery.request_too_large` | A request body over 65,536 bytes, from a daemon or a caller; the one failure of the service among these codes, so its sentence and remedy are exactly [the service's words](../contracts/error-report.md#the-services-words) | no |
 | `delivery.job_not_picked_up` | Not collected within 3 min (`JOB_PENDING_TIMEOUT_SECONDS`) | yes |
 | `delivery.job_not_confirmed` | Collected, but the start gate was not asked within 15 min (`JOB_HANDED_OUT_TIMEOUT_SECONDS`); the gate is then shut, so it never started | yes |
 | `delivery.cancelled` | Cancelled before the start | yes |
@@ -1403,8 +1409,8 @@ The relay itself makes what the page's contract requires around a delivery job:
   not a wrong code, so that typings in flight together cannot pass it). Each refusal is `429`
   `delivery.rate_limited` with `Retry-After` in whole seconds from 1 to 60, its `remedy`
   "Wait N seconds, then try again." up to 30 and "Wait a minute, then try again." from 31,
-  and its message naming what was limited: "Too many requests about the printer.", "Too
-  many requests about your print.", "Too many wrong codes." or "Too many sends and other
+  and its message naming what was limited: "Too many questions about the printer.", "Too
+  many questions about your print.", "Too many wrong codes." or "Too many sends and other
   changes to the printer.". `subscribe` counts toward no limit, as the contract says
   ([Following a delivery job](../contracts/relay-caller.md#following-a-delivery-job)); the
   `delivery_unknown` line of a refused id cuts it to 64 characters (`MAX_ID_CHARS`), as
@@ -2628,7 +2634,7 @@ requests counted apart from the status requests, the guide's recommendation unde
 *Error report:* `429` `delivery.rate_limited` on every request of the page's that the
 contract limits, with `Retry-After` in whole seconds from 1 to 60, its `remedy` "Wait N
 seconds, then try again." up to 30 and "Wait a minute, then try again." from 31, and its
-message naming what was limited: "Too many requests about the printer.", "Too many requests
+message naming what was limited: "Too many questions about the printer.", "Too many questions
 about your print.", "Too many wrong codes." or "Too many sends and other changes to the
 printer.". A daemon's route answers `429` `{"error": "Too Many Requests: N per 1 minute"}`
 with `Retry-After`, with a `daemon_request` line whose `code` is `rate_limited`.
@@ -3117,7 +3123,7 @@ fields in their order, and the contract's example line is written as it stands; 
 fixture files' exchanges answer as written; a field not in its row and an event not in the
 list are dropped and counted, at most one `telemetry_unknown` a minute; a text over its
 length is cut, a trace kept from its newest end; an error sent without a token with every
-text at its length in four-byte characters (about 35 KB as the log writes it) is written
+text at its length in four-byte characters (about 35 kB as the log writes it) is written
 with its own fields at most 2,048 bytes and the newest frame of its trace kept; an ASCII
 error with a 300-character message and a 2,000-character trace of frames loses outermost
 frames only, its kind, message and `where` whole; with a trace of one frame, once the
@@ -3286,7 +3292,7 @@ With `--upload-bytes-per-second BYTES` it reads an upload no faster than that (`
 its own stop; none by default), so that an upload over loopback lasts long enough for its share
 sent (`current.sent_percent`) to be seen; the upload's file must be larger than the kernel's
 buffers on loopback hold for the share to rise rather than jump to 100
-(`simulator/tests/test_upload_pace.py`; the joined suite pads its sliced file to 8 MiB).
+(`simulator/tests/test_upload_pace.py`; the joined suite pads its sliced file to 8 MB).
 
 **Every sequence is invented**, from the one real status document recorded (its fields
 in the hardware test notes; the fixture `running_as_reported_by_h2s`) and what the notes
@@ -3452,7 +3458,7 @@ that led to it and the thread:
 - `asyncio.sleep` (and `asyncio.tasks.sleep`, the same function under its module's
   name) of more than nothing, called from printer delivery's files, is recorded
   and only yields to the event loop (`Guard._asyncio_sleep`); `asyncio.sleep(0)` is a
-  yield, not a wait, and is left alone. No code of printer delivery uses asyncio today.
+  yield, not a wait, and is left alone. As built, no code of printer delivery uses asyncio.
 - What a thread left running records after its test's check fails the next test's start
   (`GUARD.start`, from the `no_wall_clock` fixture) with `A thread left running after
   <the earlier test> ended waited on or read the wall clock`; what one records after the

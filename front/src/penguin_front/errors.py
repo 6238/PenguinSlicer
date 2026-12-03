@@ -2,84 +2,93 @@
 are those of contracts/wizard-front-server.md, "The front server's error reports").
 
 Each code the front server produces has its status, whether it may be retried unchanged,
-and its two sentences here. The sentences say "your CAD program", never "Onshape", since a
-sentence written on a server cannot know whether the page is inside Onshape; they name
-nothing of the front server's insides. A code is added here in the commit that first
-produces it, with a test that produces it on purpose (README-details.md, "Error reports").
+and its kind (contracts/error-report.md, "Two kinds of failure"):
+
+- **A failure the user can act on** (`USER`) has its own `message` and `remedy`, which say
+  "your CAD program", never "Onshape", since a sentence written on a server cannot know
+  whether the page is inside Onshape, and nothing of the inside of the service.
+- **A failure of the service** (`SERVICE`) shows every user the same two sentences,
+  `SERVICE_MESSAGE` and `SERVICE_REMEDY`. Its own sentence, `own`, which says what went
+  wrong, goes to the `detail` only, as its first line, before the evidence; so support reads
+  the same words in the log as before, and the log alone tells the codes apart.
+
+A code is added here in the commit that first produces it, with a test that produces it on
+purpose (README-details.md, "Error reports").
 """
+
+#: The service's words (contracts/error-report.md, "The service's words"), character for
+#: character, for every failure of the service.
+SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
+SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
+
+USER = "user"
+SERVICE = "service"
 
 FRONT_REPORTS = {
     "front.bad_request": {
-        "status": 400, "retryable": False,
-        "message": "The server could not read this request.",
-        "remedy": "Reload the page and try again; if it happens again, PenguinSlicer needs "
-                  "fixing.",
+        "status": 400, "retryable": False, "kind": SERVICE,
+        "own": "The server could not read this request.",
     },
     "front.no_such_request": {
-        "status": 404, "retryable": False,
-        "message": "The server does not offer this request.",
-        "remedy": "Reload the page; if it happens again, PenguinSlicer needs fixing.",
+        "status": 404, "retryable": False, "kind": SERVICE,
+        "own": "The server does not offer this request.",
     },
     "front.unexpected": {
-        "status": 500, "retryable": True,
-        "message": "Something went wrong on the server.",
-        "remedy": "Your work is kept; try again in a moment.",
+        "status": 500, "retryable": True, "kind": SERVICE,
+        "own": "Something unexpected failed inside the front server.",
     },
     "front.not_signed_in": {
-        "status": 401, "retryable": False,
+        "status": 401, "retryable": False, "kind": USER,
         "message": "You are not signed in to PenguinSlicer in this browser.",
         "remedy": "Sign in again; your parts, layout and settings are kept in this browser.",
     },
     "front.group_not_allowed": {
-        "status": 403, "retryable": False,
+        "status": 403, "retryable": False, "kind": USER,
         "message": "This was asked for a group your sign-in does not include.",
         "remedy": "Choose one of your own groups and try again.",
     },
     "front.configuration_changed": {
-        "status": 409, "retryable": False,
+        "status": 409, "retryable": False, "kind": USER,
         "message": "Someone else changed the configuration before this change was saved, "
                    "so it was not saved.",
         "remedy": "Reload the configuration and make the change again.",
     },
     "front.configuration_invalid": {
-        "status": 422, "retryable": False,
+        "status": 422, "retryable": False, "kind": USER,
         # The message names the first rule broken; this is its frame (configuration.py).
         "message": "The configuration was not saved, because it breaks a rule.",
         "remedy": "Correct the configuration and save it again.",
     },
     "front.slice_unreachable": {
-        "status": 503, "retryable": True,
-        "message": "The slicer is not answering.",
-        "remedy": "Your work is kept; try again in a moment.",
+        "status": 503, "retryable": True, "kind": SERVICE,
+        "own": "The slice service is not answering.",
     },
     "front.state_bucket_unreachable": {
-        "status": 503, "retryable": True,
-        "message": "The server could not reach the store where it keeps configurations and "
-                   "sliced files.",
-        "remedy": "Your work is kept; try again in a moment.",
+        "status": 503, "retryable": True, "kind": SERVICE,
+        "own": "The server could not reach the store where it keeps configurations and "
+               "sliced files.",
     },
     "front.sliced_file_too_large": {
         # Never an answer's status: it reaches a page as the `error` of a `failed` report.
-        "status": None, "retryable": False,
-        # 52.4 MB: the limit (52,428,800 bytes) in the megabytes of a million bytes in which
-        # the wizard shows every file size, as the slice service's own sentence gives it.
-        "message": "This plate's sliced file is larger than 52.4 MB, too large to keep.",
-        "remedy": "Put fewer instances on the plate, or split its parts over two plates, and "
-                  "slice again.",
+        "status": None, "retryable": False, "kind": USER,
+        # 50 MB: the limit, 52,428,800 bytes, by the rule for sizes a user reads
+        # (contracts/README.md, "Sizes a user reads"), as the slice service's own sentence
+        # gives it.
+        "message": "This plate's sliced file would be larger than 50 MB.",
+        # The slice service's remedy for the same limit, word for word.
+        "remedy": "Remove some instances, print them later, and slice again.",
     },
     "front.slice_unknown": {
-        "status": 404, "retryable": False,
+        "status": 404, "retryable": False, "kind": USER,
         "message": "The server knows of no such slice.",
         "remedy": "Slice the plate again.",
     },
     "front.sliced_file_not_ready": {
-        "status": 409, "retryable": False,
-        "message": "This plate's sliced file is not ready yet.",
-        "remedy": "Wait for the slice to finish; if it happens again, PenguinSlicer needs "
-                  "fixing.",
+        "status": 409, "retryable": False, "kind": SERVICE,
+        "own": "This plate's sliced file is not ready yet.",
     },
     "front.sliced_file_expired": {
-        "status": 410, "retryable": False,
+        "status": 410, "retryable": False, "kind": USER,
         # From phase 5 the sentence names both halves of the rule, as
         # contracts/examples/wizard-front/printer-send-expired.json holds it.
         "message": "This plate's slice has expired: a sliced file is kept for two hours "
@@ -88,12 +97,12 @@ FRONT_REPORTS = {
     },
     "front.delivery_unknown": {
         # As contracts/examples/wizard-front/printer-delivery-unknown.json holds it.
-        "status": 404, "retryable": False,
+        "status": 404, "retryable": False, "kind": USER,
         "message": "The server knows of no such print.",
         "remedy": "Look at the printer's status at the top of the panel.",
     },
     "front.too_many_streams": {
-        "status": 429, "retryable": True,
+        "status": 429, "retryable": True, "kind": USER,
         # From phase 5 a print's stream counts with the slices' toward the four.
         "message": "You are following more slices and prints at once than the server "
                    "allows: four.",
@@ -102,28 +111,42 @@ FRONT_REPORTS = {
     },
     "front.too_many_reports": {
         # The page drops the report; no user is shown it.
-        "status": 429, "retryable": False,
-        "message": "This page sent more reports about itself than the server takes in a "
-                   "minute.",
-        "remedy": "Nothing needs doing: the page goes on without sending this one.",
+        "status": 429, "retryable": False, "kind": SERVICE,
+        "own": "This page sent more reports about itself than the server takes in a minute.",
     },
     "front.too_many_requests": {
-        "status": 429, "retryable": True,
+        "status": 429, "retryable": True, "kind": USER,
         "message": "This browser sent parts or plates faster than the server takes them.",
         "remedy": "Your work is kept; it is sent again by itself in a moment.",
     },
 }
 
 
+def sentences(code):
+    """The `message` and `remedy` a user reads for `code`: the service's words for a failure
+    of the service, the code's own otherwise."""
+    entry = FRONT_REPORTS[code]
+    if entry["kind"] == SERVICE:
+        return SERVICE_MESSAGE, SERVICE_REMEDY
+    return entry["message"], entry["remedy"]
+
+
 def error_report(code, detail, where=None, action=None, message=None):
     """The error report for `code`, with `detail` for the server log; `message`, when given,
     in place of the code's own sentence, for a report that says what in particular went
-    wrong."""
+    wrong (a failure the user can act on only). A failure of the service carries the
+    service's words, and its `detail` begins with the code's own sentence."""
     entry = FRONT_REPORTS[code]
-    report = {"code": code, "message": message or entry["message"]}
+    shown, remedy = sentences(code)
+    if entry["kind"] == SERVICE:
+        if message is not None:
+            raise ValueError(f"{code} is a failure of the service: its message is the "
+                             "service's words")
+        detail = f"{entry['own']}\n{detail}" if detail else entry["own"]
+    report = {"code": code, "message": message or shown}
     if where:
         report["where"] = where
-    report["remedy"] = entry["remedy"]
+    report["remedy"] = remedy
     if action:
         report["action"] = action
     report["retryable"] = entry["retryable"]

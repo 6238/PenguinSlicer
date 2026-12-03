@@ -23,6 +23,12 @@ FAILSAFE_S = 10
 BOX = box_stl(20, 20, 10)
 EXAMPLES = CONTRACTS / "examples"
 HEADERS = {USER_KEY_HEADER: USER_KEY}
+# A failure of the service (contracts/error-report.md): the user reads these, and the slice
+# service's own sentence leads the detail.
+SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
+SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
+NOT_READ = "This plate configuration could not be read: "
+TOO_LARGE_TO_READ = NOT_READ + "it is larger than 1,048,576 bytes.\n"
 
 
 class ImmediateExecutor:
@@ -122,8 +128,10 @@ class TestUserKey:
         assert answer.status_code == 400
         body = answer.get_json()
         assert_error_report(body, "slice.no_user_key")
-        assert body["detail"] == f"{method.upper()} {path.split('?')[0]} " + \
+        assert body["detail"] == "The slicer was not told whose request this is.\n" + \
+            f"{method.upper()} {path.split('?')[0]} " + \
             ("without X-Penguin-User-Key" if key is None else "with an empty X-Penguin-User-Key")
+        assert (body["message"], body["remedy"]) == (SERVICE_MESSAGE, SERVICE_REMEDY)
         assert [(e.get("error_code"), e.get("http_status")) for e in logs] == [("slice.no_user_key", 400)]
 
     def test_the_report_is_the_contracts_example(self, work):
@@ -146,7 +154,8 @@ class TestUserKey:
         assert theirs.get_json()["code"] == "slice.unknown_job"
         assert [(e["event"], e["job"], e["user_key"], e["error_code"], e["error_detail"]) for e in logs] == \
             [("slice_http_refused", job_id, "user-b", "slice.unknown_job", "a slice job of another user key"),
-             ("slice_http_refused", "jnever", "user-b", "slice.unknown_job", "job 'jnever'")]
+             ("slice_http_refused", "jnever", "user-b", "slice.unknown_job",
+              "The slicer does not know this slice; it may have expired.\njob 'jnever'")]
         assert client.get(f"/slices/{job_id}{route}", headers=HEADERS).status_code == 200
 
     def test_a_cancel_of_another_user_keys_slice_job_is_unknown_and_changes_nothing(self, work):
@@ -207,7 +216,7 @@ class TestUpload:
         body = answer.get_json()
         assert_error_report(body, "slice.bad_units")
         assert (body["message"], body["detail"]) == (
-            "The slicer was not told whether this part is in millimetres or inches.", detail)
+            SERVICE_MESSAGE, "The slicer was not told whether this part is in millimetres or inches.\n" + detail)
         assert logs[-1]["state"] == "refused" and logs[-1]["error_code"] == "slice.bad_units"
 
     @pytest.mark.parametrize("data, code, status", [
@@ -345,6 +354,23 @@ class TestSubmit:
         first = submit(client, plate_configuration()).get_json()
         second = submit(client, plate_configuration()).get_json()      # a new submission_id of its own
         assert first["progress"]["state"] == second["progress"]["state"] == "done" and first["job"] != second["job"]
+
+    def test_the_seconds_expected_are_in_every_report_and_every_log_line_of_the_slice_job(self, tmp_path,
+                                                                                           monkeypatch, work):
+        # The owner's feedback on the phase 2 review, item 15: kept and logged, shown by no page.
+        install_fake_orca(tmp_path, monkeypatch, "ok")
+        client, pool, logs = app_with(work, executor=HeldExecutor())
+        body = submit(client, plate_configuration()).get_json()
+        expected = body["progress"]["expected_s"]
+        assert isinstance(expected, float) and expected > 0
+        pool._executor.run_next()
+        reports = [json.loads(raw[len("data: "):]) for raw in
+                   client.get(f"/slices/{body['job']}/events", headers=HEADERS).get_data(as_text=True).splitlines()
+                   if raw.startswith("data: ")]
+        assert reports[-1]["state"] == "done" and reports[-1]["expected_s"] == expected
+        lines = [line for line in logs if line.get("event") == "slice_job" and line.get("job") == body["job"]]
+        assert [line["state"] for line in lines] == ["queued", "running", "done"]
+        assert all(line["expected_s"] == expected for line in lines)
 
     def test_a_slice_job_holds_its_parts_so_their_removal_does_not_touch_it(self, tmp_path, monkeypatch, work):
         install_fake_orca(tmp_path, monkeypatch, "ok")
@@ -519,7 +545,8 @@ class TestRefusals:
         assert answer.status_code == 400
         body = answer.get_json()
         assert_error_report(body, "slice.bad_plate_configuration")
-        assert body["detail"] == "it is a multipart form, not a JSON body"
+        assert body["detail"] == NOT_READ + "it is a multipart form, not a JSON body.\n" \
+                                            "it is a multipart form, not a JSON body"
         assert logs[-1]["state"] == "refused"
 
     def test_a_multipart_body_over_the_cap_is_refused_as_multipart(self, work):
@@ -528,14 +555,15 @@ class TestRefusals:
         answer = client.post("/slices", headers=HEADERS, data=b"{}" + b" " * 1_048_576,
                              content_type="multipart/form-data; boundary=b")
         assert answer.status_code == 400
-        assert answer.get_json()["detail"] == "it is a multipart form, not a JSON body"
+        assert answer.get_json()["detail"].endswith("\nit is a multipart form, not a JSON body")
 
     @pytest.mark.parametrize("raw", [b"{not json", b"[" * 100_000, b"", b"\xff\xfe"])
     def test_a_body_that_is_not_json(self, work, raw):
         client, _pool, _logs = app_with(work)
         answer = client.post("/slices", data=raw, headers=HEADERS, content_type="application/json")
         assert answer.status_code == 400
-        assert answer.get_json()["message"] == "This plate configuration could not be read: it is not JSON."
+        assert answer.get_json()["message"] == SERVICE_MESSAGE
+        assert answer.get_json()["detail"].startswith(NOT_READ + "it is not JSON.\n")
 
     def test_a_refused_plate_configuration_leaves_nothing(self, work):
         client, _pool, _logs = app_with(work)
@@ -577,6 +605,17 @@ class TestRefusals:
         assert_error_report(answer.get_json(), "slice.busy")
         assert len(job_folders(work)) == 2
 
+    def test_with_the_default_places_four_wait_behind_the_running_one_and_the_fifth_is_told_busy(self, work):
+        # The owner's feedback on the phase 2 review, item 18: one running, four waiting.
+        client, _pool, _logs = app_with(work, executor=HeldExecutor())
+        answers = [submit(client, plate_configuration(plate_id=f"plate-{n}")) for n in range(1, 6)]
+        assert [a.status_code for a in answers] == [202] * 5
+        assert [a.get_json()["progress"]["ahead"] for a in answers] == [0, 1, 2, 3, 4]
+        refused = submit(client, plate_configuration(plate_id="plate-6"))
+        assert refused.status_code == 503
+        assert_error_report(refused.get_json(), "slice.busy")
+        assert len(job_folders(work)) == 5
+
     def test_the_most_bytes_are_accepted_and_one_more_refused_before_it_is_read(self, work):
         client, _pool, _logs = app_with(work, executor=HeldExecutor())
         body = json.dumps(plate_configuration())
@@ -595,7 +634,7 @@ class TestRefusals:
         client, _pool, _logs = app_with(work)
         answer = streamed(client, "/slices", b" " * (limits.MAX_PLATE_CONFIGURATION_BYTES + 1), "application/json")
         assert answer.status_code == 413
-        assert answer.get_json()["detail"] == "plate configuration of 1,048,577 bytes, cap 1,048,576"
+        assert answer.get_json()["detail"] == TOO_LARGE_TO_READ + "plate configuration of 1,048,577 bytes, cap 1,048,576"
 
     def test_a_body_without_a_length_within_the_limit_is_read(self, work):
         client, _pool, _logs = app_with(work, executor=HeldExecutor())
@@ -607,7 +646,8 @@ class TestRefusals:
         client, _pool, logs = app_with(work)
         answer = streamed(client, "/slices", b" " * (MAX_BODY_BYTES + 1000), "application/json")
         assert answer.status_code == 413
-        assert answer.get_json()["detail"] == f"plate configuration of {MAX_BODY_BYTES:,} bytes, cap 1,048,576"
+        assert answer.get_json()["detail"] == TOO_LARGE_TO_READ + \
+            f"plate configuration of {MAX_BODY_BYTES:,} bytes, cap 1,048,576"
         assert logs[-1]["state"] == "refused"
 
 
@@ -1090,14 +1130,14 @@ class TestReplacementAndRepeat:
 
     def test_with_every_place_taken_by_one_user_key_a_changed_plate_is_accepted_and_another_refused(self, work):
         client, pool, _logs = app_with(work, executor=HeldExecutor())
-        jobs = [submit(client, plate_configuration(plate_id=f"plate-{n}")).get_json()["job"] for n in (1, 2, 3)]
-        refused = submit(client, plate_configuration(plate_id="plate-4"))
+        jobs = [submit(client, plate_configuration(plate_id=f"plate-{n}")).get_json()["job"] for n in range(1, 6)]
+        refused = submit(client, plate_configuration(plate_id="plate-6"))
         assert (refused.status_code, refused.get_json()["code"]) == (503, "slice.busy")
         changed = submit(client, plate_configuration(plate_id="plate-2"))
         assert changed.status_code == 202
         assert pool.get(jobs[1])["cancel_reason"] == "replaced"
-        assert [pool.get(j)["state"] for j in (jobs[0], jobs[2])] == ["queued", "queued"]
-        assert changed.get_json()["progress"]["ahead"] == 2
+        assert [pool.get(j)["state"] for j in (jobs[0], *jobs[2:])] == ["queued"] * 4
+        assert changed.get_json()["progress"]["ahead"] == 4
 
     def test_a_refused_change_leaves_the_earlier_slice_job_as_it_was(self, work):
         client, pool, _logs = app_with(work, executor=HeldExecutor())
@@ -1309,7 +1349,8 @@ class TestEveryAnswerIsAnErrorReport:
         assert answer.headers["Cache-Control"] == "no-store"
         body = answer.get_json()
         assert_error_report(body, "slice.bad_request")
-        assert body["message"] == f"The slicer does not offer {method.upper()} {path}."
+        assert body["message"] == SERVICE_MESSAGE
+        assert body["detail"].startswith(f"The slicer does not offer {method.upper()} {path}.\n")
 
     @pytest.mark.parametrize("method, path, status", [("get", "/nothing", 404), ("put", "/slices", 405),
                                                       ("post", "/slices/jx/file", 405)])
@@ -1319,8 +1360,8 @@ class TestEveryAnswerIsAnErrorReport:
         stamps = ("n", "time", "component")            # the log buffer's own
         assert [{k: v for k, v in e.items() if k not in stamps} for e in logs] == [{"event": "slice_http_refused", "method": method.upper(), "path": path, "job": None,
                          "user_key": USER_KEY, "http_status": status, "error_code": "slice.bad_request",
-                         "error_detail": f"HTTP {status} " + ("Not Found" if status == 404 else
-                                                              "Method Not Allowed")}]
+                         "error_detail": f"The slicer does not offer {method.upper()} {path}.\nHTTP {status} " +
+                                         ("Not Found" if status == 404 else "Method Not Allowed")}]
 
     @pytest.mark.parametrize("method, route", [("get", ""), ("get", "/events"), ("get", "/file"),
                                                ("get", "/summary"), ("delete", ""), ("delete", "/file")])

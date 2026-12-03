@@ -159,7 +159,8 @@ class TestTheRoute:
         answer = client.get("/log", query_string={"after": after})
         body = answer.get_json()
         assert (answer.status_code, body["code"]) == (400, "slice.bad_request")
-        assert body["message"] == "The slicer was asked for its log after a line that is not a whole number."
+        assert body["message"] == "Something went wrong inside PenguinSlicer."          # the front server's fault
+        assert body["detail"].startswith("The slicer was asked for its log after a line that is not a whole number.\n")
 
     def test_a_new_process_answers_a_new_process_id_and_numbers_from_one(self, tmp_path):
         first, _pool, _buffer = app_with_buffer(tmp_path / "work")
@@ -197,6 +198,78 @@ class TestTheRoute:
         monkeypatch.setattr(LogBuffer, "read", lambda self, after: 1 / 0)
         answer = client.get("/log?after=0")
         assert (answer.status_code, answer.get_json()["code"]) == (500, "slice.unexpected")
+
+
+class TestTheReceipt:
+    """contracts/slice-http-interface.md, "Gathered before it exits": a GET /log whose `after`
+    reaches the last line written tells the slice service that every line up to it is held."""
+
+    def test_an_after_that_reaches_the_last_line_is_the_receipt(self):
+        buffer = filled(3)
+        assert not buffer.gathered() and buffer.received() == 0
+        buffer.read(0, limit=2)                           # hands out lines 1 and 2
+        buffer.read(2)                                    # receives 2, hands out line 3
+        assert not buffer.gathered() and buffer.received() == 2
+        buffer.read(3)
+        assert buffer.gathered() and (buffer.received(), buffer.last_line()) == (3, 3)
+
+    def test_a_line_written_after_the_receipt_is_still_to_be_gathered(self):
+        buffer = filled(3)
+        buffer.read(0)
+        buffer.read(3)
+        buffer({"event": "slice_http_refused"})
+        assert not buffer.gathered() and buffer.last_line() == 4
+
+    @pytest.mark.parametrize("after", [3, 500, 10 ** 18 - 1])
+    def test_an_after_this_process_never_handed_out_is_no_receipt(self, after):
+        # The front server's first asking of a new process carries the previous process's
+        # cursor: it receives none of this process's lines, which it has never been sent.
+        buffer = filled(3)
+        assert buffer.read(after)["lines"] == []
+        assert not buffer.gathered() and buffer.received() == 0
+        buffer.read(0)                                    # asked again from 0, as the front server does
+        buffer.read(3)
+        assert buffer.gathered() and buffer.received() == 3
+
+    def test_an_after_past_the_lines_handed_out_counts_none_of_them(self):
+        buffer = filled(5)
+        buffer.read(0, limit=2)                           # lines 1 and 2 handed out
+        buffer.read(4)                                    # 4 was never handed out
+        assert buffer.received() == 0
+        buffer.read(2)
+        assert buffer.received() == 2
+
+    def test_a_buffer_with_no_line_is_gathered(self):
+        assert filled(0).gathered()
+
+    def test_when_gathered_is_told_once_at_the_receipt(self):
+        buffer, told = filled(2), []
+        buffer.when_gathered(lambda: told.append("gathered"))
+        buffer.read(0, limit=1)
+        buffer.read(1)
+        assert told == []
+        buffer.read(2)
+        buffer.read(2)
+        assert told == ["gathered"]
+
+    def test_when_gathered_on_a_gathered_buffer_is_told_at_once(self):
+        buffer, told = filled(2), []
+        buffer.read(0)
+        buffer.read(2)
+        buffer.when_gathered(lambda: told.append("gathered"))
+        assert told == ["gathered"]
+
+    def test_the_route_says_stopping_once_the_slice_service_is_asked_to_stop(self, tmp_path):
+        client, pool, buffer = app_with_buffer(tmp_path / "work")
+        buffer({"event": "slice_job", "state": "running"})
+        assert client.get("/log?after=0").get_json()["stopping"] is False
+        pool.stop()
+        body = client.get("/log?after=0").get_json()
+        assert body["stopping"] is True and [line["n"] for line in body["lines"]] == [1]
+        assert not buffer.gathered()
+        assert client.get("/log?after=1").get_json() == {"process": buffer.process, "lines": [], "dropped": 0,
+                                                          "more": False, "stopping": True}
+        assert buffer.gathered()
 
 
 class TestEveryLineCarriesItsUserKey:

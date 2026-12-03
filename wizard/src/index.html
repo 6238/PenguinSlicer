@@ -13,7 +13,7 @@
 <body>
 <!-- The panel: the mockup's markup (docs/mockups/print-wizard/index.html, version 8) from
      #wizard down, as far as the panel as a whole, the Settings step's and the Parts step's
-     bodies and advanced mode; each other step's body comes with its step. The printer-status
+     bodies and advanced settings; each other step's body comes with its step. The printer-status
      icon and its details are phase 5's: the icon shows the grey dot and "…" until the printer's
      status is known, and is hidden against a front server without the printer's requests. -->
 <div id="wizard">
@@ -66,12 +66,16 @@
         <label><span>Brim</span><select id="ov-brim"></select></label>
       </fieldset>
       <div class="adv-entry" id="adv-entry">
-        <button type="button" class="btn small" id="btn-advanced">Advanced mode</button>
+        <button type="button" class="btn small" id="btn-advanced">Advanced settings</button>
       </div>
       <div id="adv-effect" class="adv-effect" hidden></div>
     </section>
     <section class="step" data-step="parts">
       <h2>Parts</h2>
+      <!-- the messages that hold the user on this step, at its top in one style (the owner's
+           order, phase 2 review, item 2): too many instances, and a part refused for the limit
+           on different parts -->
+      <div class="step-holds" aria-live="polite"></div>
       <!-- outside Onshape: the upload area, binary STL only, and beside it the switch that says
            how the next files are read (designed in the guide); inside Onshape's panel, from
            phase 4, the mockup's #parts-onshape prompt in its place -->
@@ -85,8 +89,8 @@
       <div id="parts-messages" aria-live="polite"></div>
       <ul id="parts-list" aria-live="polite"></ul>
       <p class="hint" id="parts-total"></p>
-      <!-- New plate (designed in the guide) -->
-      <div class="new-plate"><button type="button" class="btn small"></button></div>
+      <!-- Remove all parts (designed in the guide) -->
+      <div class="remove-all"><button type="button" class="btn small"></button></div>
     </section>
     <section class="step" data-step="layout" hidden>
       <h2>Layout</h2>
@@ -103,6 +107,8 @@
           <ul id="layout-more"></ul>
         </div>
       </div>
+      <!-- the status line: what holds Next, at the top of the step in the red message's style
+           (feedback item 2), one line whose height never changes, so the view never moves -->
       <button type="button" id="layout-alert" class="layout-alert ok" disabled></button>
       <div id="layout-view" class="gl-view">
         <div class="view-btns" aria-label="View">
@@ -115,6 +121,8 @@
         <div id="layout-selection" class="hint"></div>
       </div>
       <div id="layout-orient" class="layout-orient hint" hidden></div>
+      <!-- the messages under the view, as the mockup has them: the red ones that hold Next first,
+           after "Fix this before Next:", each with its button -->
       <div id="layout-errors" aria-live="polite"></div>
       <p class="hint" id="layout-info"></p>
     </section>
@@ -197,11 +205,11 @@
     </div>
   </footer>
 
-  <!-- advanced mode: fills the whole panel; the printer-status icon joins its name line in phase 5 -->
+  <!-- advanced settings: fills the whole panel; the printer-status icon joins its name line in phase 5 -->
   <div id="advanced" class="advanced" hidden>
     <div class="brand-row adv-brand" id="adv-brand"><div class="brand">PenguinSlicer</div></div>
     <div class="adv-head">
-      <div class="adv-title"><strong>Advanced mode</strong><span id="adv-sub"></span></div>
+      <div class="adv-title"><strong>Advanced settings</strong><span id="adv-sub"></span></div>
       <button type="button" class="btn small" id="adv-reset-all">Reset all</button>
     </div>
     <!-- below 480 px of panel an accordion of the sections; from 480 px a rail of sections -->

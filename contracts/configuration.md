@@ -11,7 +11,7 @@ which uploaded files are read, and the printer whose plate the Layout step draws
 The document holds no secret: no token, key or pairing code. Which daemon is the group's
 is the paired-printer record's business, written only by pairing
 ([How a group and a daemon are paired](../delivery/README.md#how-a-group-and-a-daemon-are-paired)); the configuration names
-only the Orca profile to slice for. The settings a user can change in advanced mode, and
+only the Orca profile to slice for. The settings a user can change in advanced settings, and
 the names of the profiles the slice service knows, come from the slice service in the
 [table of settings](settings-table.md), not from the configuration.
 
@@ -53,7 +53,7 @@ values.
 The three Orca names and the overrides are exactly what goes into a plate configuration's
 `printer`, `filament`, `process` and `overrides` when the user slices with this profile and
 has changed nothing ([From a profile to a plate configuration](plate-configuration.md#from-a-profile-to-a-plate-configuration)).
-In advanced mode the profile's value of a setting is its override when it has one, and
+In advanced settings the profile's value of a setting is its override when it has one, and
 otherwise the process profile's own value from the table of settings; a user's change is a
 departure from that value.
 
@@ -67,7 +67,8 @@ name is gone from the document falls back to the first filament or the first pro
 The front server checks a group's document each time it reads it. A document is invalid
 when any of these holds:
 
-1. it is larger than 256 KB (*proposed*; the default is under 2 KB), is not JSON, or is
+1. it is larger than 256 kB, 262,144 bytes (*proposed*; the default is under 2 kB), written
+   in a sentence by [the rule for sizes](README.md#sizes-a-user-reads), is not JSON, or is
    not a JSON object;
 2. `format` is missing, or is a number this front server does not know;
 3. a field is missing that the tables above require, or a field appears that they do not

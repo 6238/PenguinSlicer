@@ -1,6 +1,6 @@
 {
   "code": "delivery.rate_limited",
-  "message": "Too many requests about your print.",
+  "message": "Too many questions about your print.",
   "remedy": "Wait a minute, then try again.",
   "retryable": true,
   "detail": "120 requests for delivery job j5b20e7c4 from this user in the last minute, the limit; retry after 45 s"

@@ -26,7 +26,7 @@ Run first on Fri 2026-11-27 (Pacific time), and again on Sat 2026-11-28 once the
 a part has no first layer were no longer offered (step 5 of
 [Finding the faces a part can lie on](../../README.md#finding-the-faces-a-part-can-lie-on)); the
 results, pictures and figures here are the second run's. Both on an aarch64 Linux machine
-without a graphics card, 8 processors and 12 GiB of memory as its cgroup gives them, shared with
+without a graphics card, 8 processors and 12 GB of memory as its cgroup gives them, shared with
 other work, in Chromium 159 headless.
 
 | Time | Target | Worst of five runs |

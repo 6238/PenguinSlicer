@@ -16,7 +16,7 @@ from flask import g, redirect, request
 from .answers import target_path
 from .context import context
 from .cookie import (COOKIE_EXTEND_AFTER_S, COOKIE_LIFETIME_S, COOKIE_NAME,
-                     COOKIE_SIZE_LINE_BYTES, Identity)
+                     COOKIE_SIZE_LINE_BYTES, Identity, cookie_size)
 from .errors import FrontError
 
 #: The development identity's four fixed values (README-details.md, "Running phase 2 on one
@@ -125,16 +125,23 @@ def _cut(value):
 
 
 def set_cookie_for(response, identity):
-    """Set the cookie holding `identity` on `response`, writing a line when it is large."""
+    """Set the cookie holding `identity` on `response`: its groups cut, in their order, to
+    those that keep the cookie under its line (`CookieKey.seal_fitted`), with a line
+    `groups_dropped` when any is dropped, and a line `cookie_large` when the cookie still
+    reaches the line (a first group that alone passes it)."""
     ctx = context()
-    value = ctx["cookie_key"].seal(identity)
+    value, kept = ctx["cookie_key"].seal_fitted(identity)
     hosted = ctx["settings"].base_url.startswith("https://")
     response.set_cookie(COOKIE_NAME, value, max_age=COOKIE_LIFETIME_S, path="/",
                         httponly=True, secure=hosted, samesite="None" if hosted else "Lax")
-    size = len(COOKIE_NAME) + 1 + len(value)
-    if size > COOKIE_SIZE_LINE_BYTES:
+    size = cookie_size(value)
+    dropped = len(identity.groups) - len(kept.groups)
+    if dropped:
+        ctx["log"].write("groups_dropped", user_key=identity.user_id, kept=len(kept.groups),
+                         dropped=dropped, bytes=size)
+    if size >= COOKIE_SIZE_LINE_BYTES:
         ctx["log"].write("cookie_large", bytes=size, user_key=identity.user_id,
-                         groups=len(identity.groups))
+                         groups=len(kept.groups))
     return response
 
 

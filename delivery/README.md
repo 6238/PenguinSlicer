@@ -1,7 +1,7 @@
 # Printer delivery
 
 Printer delivery takes a sliced file and gets it printed on a Bambu Lab printer, and says
-at every moment how that is going. Only one printer is known to it today: **the H2S**,
+at every moment how that is going. As built, only one printer is known to it: **the H2S**,
 the Bambu Lab H2S of FRC Team 6238, the first printer. Whether any other model is
 supported is undecided ([Which printers are supported](#which-printers-are-supported)).
 This guide is for the person who decides whether
@@ -103,8 +103,8 @@ network and to the relay over the internet.
 **The daemon opens no port.** It only ever calls out to the relay; nothing calls it. Two
 things follow. Nothing on the internet can reach the daemon's computer, so
 installing the daemon exposes that computer and its network to nothing new. And no one
-has to configure a router or a firewall to let traffic in, which on a school's network is
-often impossible. The cost is that the relay can never tell the daemon anything of its
+has to configure a router or a firewall to let traffic in, which on a network someone
+else runs is often impossible. The cost is that the relay can never tell the daemon anything of its
 own accord: it can only answer when the daemon asks. Everything in
 [How the relay tells a daemon to print](#how-the-relay-tells-a-daemon-to-print) follows
 from that.
@@ -148,12 +148,13 @@ services, for example) is not yet known
 **At the daemon's computer.** The administrator:
 
 1. installs Python, version 3.11 or newer;
-2. installs the daemon from a terminal window, from a download of the repository or
-   from a packed copy of the daemon alone;
+2. installs the daemon from a terminal window, with one command that fetches it from
+   PenguinSlicer's repository on GitHub (tried on Linux, not yet on Windows), or from a
+   download of the repository or a packed copy of the daemon alone;
 3. runs the daemon's pair command, also in a terminal. The daemon listens on the local
    network for five seconds for printers announcing themselves and lists those it
-   hears, to choose from by number. If it hears none, which is usual on a school's
-   network, it asks for the printer's address and serial number to be typed. It then
+   hears, to choose from by number. If it hears none, which is usual on a network that
+   keeps its computers apart, it asks for the printer's address and serial number to be typed. It then
    asks for the access code, connects to the printer and waits up to twenty seconds
    for the printer's first status document. A printer that does not answer gets the
    advice above (check the mode and the access code) and nothing is saved. On success
@@ -240,8 +241,9 @@ is typed until the daemon collects its token, normally under half a minute.
 
 **What a user sees.** With no printer paired, the printer-status icon reads "No
 printer" and the printer details hold the pairing form. The Send step has no form of its
-own and offers no Send: it says that no printer is paired with PenguinSlicer, links to
-the printer details, and offers the download of the sliced file. Once a right code is
+own and offers no Send: it says that the sliced file cannot be sent directly to the
+printer, links to the instructions for pairing a printer, which say that the code is typed
+in the printer details, and offers the download of the sliced file. Once a right code is
 typed the form goes, and the icon shows a grey dot and "…" until the daemon's first
 sync, within about half a minute. The form, its words and what it shows for a wrong
 code are the wizard's ([its guide](../wizard/README.md#pairing-a-printer)).
@@ -504,7 +506,7 @@ whose sentence says what is in the way:
 | The printer is printing or has a paused print | Which file, and how far through when known | Yes, when it is free |
 | The printer reports a state this version does not know | That its state is not understood; the raw value goes to the log | Yes |
 | Another delivery job is already on its way | That a print is already being sent | Yes, when it has ended |
-| Too many requests | To wait a moment | Yes |
+| Too many questions or sends in a short time | To wait a moment | Yes |
 
 A printer is **free**, for a send, when it reports no print, or reports that its last
 print ended, well or badly. A printer whose print finished is free at once: the printer
@@ -1258,7 +1260,7 @@ Other risks accepted:
   an unpairing) can offer a code of her own under it, type it into her own group, and so
   keep the real daemon from pairing until her group unpairs. She gains nothing of the
   other group's: no print, no sliced file. The remedy is the daemon's to make a new id,
-  which it does not do by itself today.
+  which as built it does not do by itself.
 - **The stand-in caller signs everyone in.** The stand-in caller, with which printer
   delivery is tried alone on one machine, listens only on that machine, over plain HTTP,
   and treats every request as signed in. It must never be given a network address: anyone who reached it could

@@ -324,25 +324,106 @@ def test_sealed_text_that_is_not_a_json_object_is_no_sign_in(clock):
     assert key.open(key.seal_bytes(b"\xff not json"), clock.now()) is None
 
 
-@too_large
-def test_the_cookie_of_a_user_with_sixty_groups_of_80_character_names_is_set_and_its_size_said(
+def set_for(app, identity):
+    """The answer `set_cookie_for` makes for `identity`."""
+    from penguin_front.identity import set_cookie_for
+
+    with app.test_request_context("/"):
+        response = app.response_class("")
+        set_cookie_for(response, identity)
+    return response
+
+
+def many_groups(count, name_chars=80, tokens_chars=40, used_at=0):
+    return Identity("5f0c2a9e1b7d4c3a8e6f1234", "A" * 80,
+                    tuple((f"{n:024x}", chr(65 + n % 26) * name_chars) for n in range(count)),
+                    {"access": "a" * tokens_chars, "refresh": "r" * tokens_chars}, used_at)
+
+
+def test_the_cookie_of_a_user_with_sixty_groups_of_80_character_names_keeps_the_first_that_fit(
         tmp_path, clock, capsys):
     log = Lines()
     app = front(tmp_path, clock, log)
-    many = Identity("5f0c2a9e1b7d4c3a8e6f1234", "A" * 80,
-                    tuple((f"{n:024x}", chr(65 + n % 26) * 80) for n in range(60)),
-                    {"access": "a" * 40, "refresh": "r" * 40}, int(clock.now()))
-    with app.test_request_context("/"):
-        from penguin_front.identity import set_cookie_for
-        response = app.response_class("")
-        set_cookie_for(response, many)
-    header = cookie_header(response)
-    size = len(header.split(";", 1)[0])
-    [line] = log.events("cookie_large")
-    assert line["bytes"] == size and size > COOKIE_SIZE_LINE_BYTES
-    assert line["user_key"] == "5f0c2a9e1b7d4c3a8e6f1234" and line["groups"] == 60
+    many = many_groups(60, used_at=int(clock.now()))
+    size = len(cookie_header(set_for(app, many)).split(";", 1)[0])
+    assert size < COOKIE_SIZE_LINE_BYTES and log.events("cookie_large") == []
+    [line] = log.events("groups_dropped")
+    assert line["user_key"] == "5f0c2a9e1b7d4c3a8e6f1234"
+    assert line["kept"] + line["dropped"] == 60 and line["dropped"] > 0
     with capsys.disabled():
-        print(f"\nthe cookie of a user with sixty groups of 80-character names: {size} bytes")
+        print(f"\nsixty groups of 80-character names: {line['kept']} kept, a cookie of "
+              f"{size} bytes")
+
+
+@too_large
+def test_a_first_group_that_alone_passes_the_line_is_kept_and_its_size_said(tmp_path, clock):
+    # contracts/wizard-front-server.md, "`GET /api/me`": the first group is always kept, so a
+    # sign-in never ends with no group; the cookie's size is then said.
+    log = Lines()
+    app = front(tmp_path, clock, log)
+    huge = many_groups(3, tokens_chars=1_500, used_at=int(clock.now()))
+    response = set_for(app, huge)
+    size = len(cookie_header(response).split(";", 1)[0])
+    opened = CookieKey(KEY).open(cookie_value(response), clock.now())
+    assert opened.groups == huge.groups[:1]
+    [line] = log.events("cookie_large")
+    assert line["bytes"] == size and size > COOKIE_SIZE_LINE_BYTES and line["groups"] == 1
+    assert log.events("groups_dropped")[0]["dropped"] == 2
+
+
+def sealing_to(size, extra=0):
+    """A user whose first groups seal to a cookie (`name=value`) of exactly `size` bytes, the
+    last of those groups' name being tuned to hit it, followed by `extra` more groups. A
+    sealed cookie's length depends on the fields alone, never on the nonce, so the size holds
+    for every seal."""
+    from penguin_front.cookie import cookie_size
+
+    key = CookieKey(KEY)
+    base = many_groups(1)
+    for count in range(1, 60):
+        fixed = tuple((f"{n:024x}", chr(65 + n % 26) * 80) for n in range(count - 1))
+        for name_chars in range(1, 160):
+            tuned = (f"{count - 1:024x}", "T" * name_chars)
+            first = Identity(base.user_id, base.user_name, fixed + (tuned,), base.tokens, 0)
+            reached = cookie_size(key.seal(first))
+            if reached == size:
+                more = tuple((f"{count + n:024x}", "X" * 80) for n in range(extra))
+                return Identity(base.user_id, base.user_name, first.groups + more,
+                                base.tokens, 0), count
+            if reached > size:
+                break
+    raise AssertionError(f"no list of groups seals to a cookie of exactly {size} bytes")
+
+
+# The line at 3,800 bytes held exactly (the final review of the phase 2 feedback, item 24):
+# 3,798 is the largest cookie under the line a seal can make (a base64 text is never one
+# character over a multiple of four, so 3,799 cannot be made), 3,800 is on the line.
+
+@pytest.mark.parametrize("size, kept_whole", [
+    (3_798, True), (3_800, False), (3_802, False), (3_900, False), (3_998, False)])
+def test_a_full_list_is_kept_whole_only_when_its_cookie_is_under_3800_bytes(size, kept_whole):
+    from penguin_front.cookie import cookie_size
+
+    identity, count = sealing_to(size)
+    value, kept = CookieKey(KEY).seal_fitted(identity)
+    if kept_whole:
+        assert kept.groups == identity.groups and cookie_size(value) == size
+    else:
+        assert kept.groups == identity.groups[:count - 1]
+        assert cookie_size(value) < COOKIE_SIZE_LINE_BYTES
+
+
+@pytest.mark.parametrize("size, kept_count", [(3_798, 0), (3_800, -1), (3_802, -1)])
+def test_the_search_keeps_a_prefix_under_the_line_and_never_one_on_it(size, kept_count):
+    # The first groups seal to `size`, and three more follow, so the full list is past the
+    # line and the search decides between the prefix and one group fewer.
+    from penguin_front.cookie import cookie_size
+
+    identity, count = sealing_to(size, extra=3)
+    value, kept = CookieKey(KEY).seal_fitted(identity)
+    assert kept.groups == identity.groups[:count + kept_count]
+    assert cookie_size(value) < COOKIE_SIZE_LINE_BYTES
+    assert (cookie_size(value) == size) == (kept_count == 0)
 
 
 def test_the_development_identitys_cookie_is_well_under_the_size_line(client, log):

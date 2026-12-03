@@ -120,7 +120,8 @@ can download a sliced file; when both are present they must be equal. Each reque
 whether it acts for a group.
 
 The front server accepts the current group only when the cookie lists it among the user's
-groups. A request that acts for a group and names none, or names one the cookie does not list,
+groups. The cookie lists as many of them as keep it under 3,800 bytes, in Onshape's order,
+and always the first ([`GET /api/me`](#who-the-user-is)). A request that acts for a group and names none, or names one the cookie does not list,
 is answered `403` with `front.group_not_allowed`, and the refusal is logged. On that answer the
 page takes the first group of `/api/me` and says so
 ([A user in several groups](../wizard/README.md#a-user-in-several-groups-outside-onshape)).
@@ -500,7 +501,7 @@ groups the others. The front server answers from the cookie, without calling Ons
 |---|---|
 | `user.id` | The user's Onshape id, which is also the user key. The page keeps it beside its stored work, and clears the stored work when a different id signs in at the browser |
 | `user.name` | The user's name as Onshape gives it |
-| `groups` | At least one. Each group's `id` (the value of `X-PenguinSlicer-Group`) and `name`, as Onshape gives it, in a fixed order; "the first of the user's groups" is the first of this list. A user in no company or classroom has one group, their own, named by their name |
+| `groups` | At least one. Each group's `id` (the value of `X-PenguinSlicer-Group`) and `name`, as Onshape gives it, in a fixed order; "the first of the user's groups" is the first of this list. A user in no company or classroom has one group, their own, named by their name. The list is the groups the cookie carries: the front server keeps the user's groups in the order Onshape gives them for as long as the cookie stays under 3,800 bytes, drops the rest, and writes a log line naming how many it dropped when it drops any; the first group is always kept, even when it alone takes the cookie past 3,800 bytes, so that a sign-in never ends with no group. A dropped group is a group the cookie does not list: it cannot be chosen, and a request naming it is answered `front.group_not_allowed` |
 
 In phase 2 the answer is the development identity's made-up user and group.
 
@@ -565,7 +566,7 @@ the one this request carries, the answer is `200` with the current `revision`. *
 
 ### `GET /api/settings-table`
 
-**For:** advanced mode, the changes box and the plate summary, which are drawn from the table
+**For:** advanced settings, the changes box and the plate summary, which are drawn from the table
 of settings; and the plate's size and height, from the printer the configuration names. The
 page asks for it when the page opens, since the Layout step takes the plate's size and height
 from it and the plate summary and the changes box take each profile's values from it; it asks
@@ -597,18 +598,18 @@ not assumed to equal the configuration's `upload_units`. The body is the part's 
 the part set's `stl_bytes` exactly, with `Content-Type: application/octet-stream` and a
 `Content-Length`. Neither the page nor the front server changes a byte.
 
-The page checks the size itself first and sends nothing over 7,500,084 bytes (the plate
-configuration's [limit for one part](plate-configuration.md#limits-in-phase-2)). The front
-server refuses a larger `Content-Length` before reading the body, with the slice service's own
-report for that limit, and passes the rest through to the slice service in pieces with the user
-key and the label.
+The page checks the size itself first and sends nothing over 7,864,320 bytes, "7.5 MB" (the
+plate configuration's [limit for one part](plate-configuration.md#limits)). The front
+server refuses a `Content-Length` over that limit, 7,864,321 bytes or more, before reading the
+body, with the slice service's own report for that limit, and passes the rest through to the
+slice service in pieces with the user key and the label.
 
 **Answers.**
 
 | Status | When | Body |
 |---|---|---|
 | `201` | The part passes the checks and is kept in the part store | The part's record, below |
-| `413` | Over 7,500,084 bytes, or over 150,000 triangles | `slice.part_too_detailed` |
+| `413` | Over 7,864,320 bytes, or over 157,284 triangles | `slice.part_too_detailed` |
 | `422` | The slice service's checks refuse the part: not readable as a part, a text STL, too small or flat, nothing to print, too large for every printer of the catalog | The slice service's report (`slice.part_unreadable`, `slice.part_not_binary`, `slice.part_too_small`, `slice.part_no_volume`, `slice.part_too_large`). The page shows it as a notification and does not add the part ([A part that cannot be used](../wizard/README.md#a-part-that-cannot-be-used)) |
 | `400` | No units label, or one that is neither `mm` nor `in` | `slice.bad_units` |
 | `400` | No `Content-Length` | `front.bad_request` |
@@ -649,8 +650,8 @@ same bytes under the same units answer the same record and count as a use. **Pha
 #### `POST /api/slices`
 
 **For:** slicing a plate: entering the Preview step with a plate not yet sliced as it stands,
-Slice again, and the page submitting again by itself
-([Slicing](../wizard/README.md#slicing)).
+Slice again, and the page submitting again by itself, also when the plate changes under the
+Preview or Send step ([Slicing](../wizard/README.md#slicing)).
 
 **Request.** The body is a [plate configuration](plate-configuration.md) in its phase 2 form:
 parts named by `sha256` and `units` with no files, the plate's `plate_id` and the submission's
@@ -668,7 +669,7 @@ slice service's report for that limit.
 | `202` | Accepted, or a repeat of a submission already accepted | The slice job, below | Keeps the slice job's id and the time it submitted in the browser's storage, and opens its progress stream |
 | `422` | The plate configuration names parts the part store does not hold | `slice.part_missing`, with `where.missing_parts` ([Parts missing from the part store](plate-configuration.md#parts-missing-from-the-part-store)) | Uploads those parts again and submits again with the same `submission_id`, showing nothing |
 | `422` or `400` | The plate is refused by the slice service's checks: its form, its size, its profiles or settings, a part too large for the plate's printer, its placement | The slice service's report (`slice.bad_plate_configuration`, `slice.too_many_instances`, `slice.too_many_parts`, `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides`, `slice.part_too_large`, `slice.placement_off_plate`, `slice.placement_too_tall`, `slice.placement_too_close`) | Shows it ([When a slice fails](../wizard/README.md#when-a-slice-fails)) |
-| `503` | **The busy answer:** one slice running and two waiting, no more may wait | `slice.busy`, "The slicer is busy, try again in a minute." | An amber message with Slice again; never retries by itself |
+| `503` | **The busy answer:** one slice running and four waiting, no more may wait | `slice.busy`, "The slicer is busy, try again in a minute." | An amber message with Slice again; never retries by itself |
 | `503` | **The stopping answer:** the slice service has been asked to stop, as at a deploy, and takes no new slice job | `slice.stopping`, `retryable` true | Shows the slice as waiting, with a stage line that the slicer is restarting, and submits again by itself with the same `submission_id`, for up to 300 seconds; past them, the panel line says the server could not be reached |
 | `429` | The user is submitting faster than the front server allows (the figure is the builder's) | `front.too_many_requests`, with `Retry-After` | A quiet retry |
 | `503` | The slice service does not answer | `front.slice_unreachable` | A quiet retry |
@@ -1559,7 +1560,12 @@ after which the relay gives a print up starts again at a restart.
 
 Each is an [error report](error-report.md). The sentences are the front server's own; they say
 "your CAD program", never "Onshape", since a sentence written on a server cannot know whether
-the page is inside Onshape. "Quiet retry" is defined under
+the page is inside Onshape. Each code is of one of the error report's two kinds
+([Every code and its kind](error-report.md#every-code-and-its-kind)): a failure of the
+service (`front.bad_request`, `front.no_such_request`, `front.not_from_wizard`,
+`front.sliced_file_not_ready`, `front.slice_unreachable`, `front.state_bucket_unreachable`,
+`front.too_many_reports`, `front.unexpected`) carries the service's words and says what went
+wrong only in its `detail`. "Quiet retry" is defined under
 [Retrying](#retrying-and-why-every-request-is-safe-to-repeat).
 
 | Code | Status | When | `retryable` | The page |

@@ -9,6 +9,17 @@ body { background: #f6f8fa; }
 /* The panel line's lasting use (designed in the guide): amber while the browser retries, with
    its link Retry now; red, the line's own colour, once the server could not be reached, with
    its button Try again. */
+/* The panel line is drawn over the top of the body, hanging from the header's lower edge, so the
+   header keeps its height when the line comes and when it goes, whatever its number of lines,
+   and nothing under it moves (the final review, round 3: the Layout step's view never moves on
+   the page by itself). A press passes through the line to what is under it, but for its link and
+   button, so the user's next move reaches the view at once. */
+#wizard .step-why {
+  position: absolute; top: 100%; left: 0; right: 0; margin: 0; padding: 4px 14px 5px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+  box-shadow: 0 2px 4px rgba(31, 35, 40, 0.08); pointer-events: none;
+}
+#wizard .step-why button { pointer-events: auto; }
 #wizard .step-why.slow { color: var(--warn); }
 #wizard .step-why .linkish { font-size: inherit; line-height: inherit; }
 #wizard .step-why .btn.small { margin-left: 2px; padding: 1px 8px; }
@@ -44,8 +55,8 @@ body { background: #f6f8fa; }
 /* The amber line of a part the browser could not save. */
 .part-item .sub .not-saved { margin: 0; color: var(--warn); }
 .part-item .sub .not-saved + .msg, .part-item .sub .msg + .not-saved { margin-top: 6px; }
-/* New plate, under the line that counts the plate (designed in the guide). */
-.new-plate { margin-top: 4px; }
+/* Remove all parts, under the line that counts the plate (designed in the guide). */
+.remove-all { margin-top: 4px; }
 
 /* The Settings step: the chosen filament's colour beside its name, inside the Filament menu's box
    (the guide's departure from decision 10). */
@@ -53,7 +64,7 @@ body { background: #f6f8fa; }
 #wizard .filament-swatch { position: absolute; left: 10px; top: 50%; width: 12px; height: 12px; margin-top: -6px;
                            border-radius: 3px; border: 1px solid rgba(31, 35, 40, 0.3); pointer-events: none; }
 #wizard .filament-pick.has-colour select { padding-left: 30px; }
-/* Advanced mode: a number that may be a percentage, and a text, which a number field cannot hold,
+/* Advanced settings: a number that may be a percentage, and a text, which a number field cannot hold,
    in the number field's look. */
 #wizard .adv-row .ctl input.num-text { width: 78px; padding: 4px 6px; font-size: 13px; text-align: right; }
 #wizard .adv-row .ctl input.text-value { width: 150px; padding: 4px 6px; font-size: 13px; }
@@ -106,13 +117,10 @@ body { background: #f6f8fa; }
 .pstat-pop .pp-unpair-line { margin-top: 4px; }
 .pstat-pop .pp-unpair-line.pp-error { color: var(--danger); }
 
-/* The Send step with a printer: the message of no printer paired holds the link Pair a printer
-   in its sentence. */
-#wizard .msg .todo .linkish { font-size: inherit; }
 /* Send's caret and its menu (the mockup's split button): the menu's items are the mockup's. */
 #wizard #do-menu[hidden] { display: none; }
 
-/* Reset all's confirmation sits over advanced mode. */
+/* Reset all's confirmation sits over advanced settings. */
 .advanced .confirm-pop { z-index: 60; }
 
 /* A confirmation (designed in the guide): a small box joined to the pressed control, in the
@@ -135,3 +143,90 @@ body { background: #f6f8fa; }
 #wizard .print-card .pc-stop:disabled, #wizard .pstat-pop .pp-stop:disabled { color: var(--muted); cursor: default; text-decoration: none; }
 #wizard .pstat-pop .pp-stop { font-size: 12px; }
 .pstat-pop .pp-stop-box { margin-top: 4px; }
+
+/* ==== Departures from the mockup on the owner's order (phase 2 review, Wed 2026-12-02). Each is
+   listed in the guide's and the details file's account of departures. ==== */
+
+/* Item 2: a message that holds the user on a step is a red message (.msg.error) at the top of the
+   step, under its title. A message for something that happened once has a ×, as a notification. */
+#wizard .step-holds:empty { display: none; }
+#wizard .step-holds { margin: 0 0 12px; }
+/* The Parts step's red messages stay in sight while its list scrolls (the final review, round 1): a
+   quantity raised low in a long list that passes the limit shows its reason where the user is. They
+   are pinned at the top of the panel's scrolling body on the step's own background, covering the
+   body's 14 px of padding there (the box reaches 12 px up into the title's margin, which its own
+   padding gives back), and at most 200 px of messages tall, scrolling inside themselves past that. */
+#wizard section.step[data-step="parts"] .step-holds { position: sticky; top: -14px; z-index: 4; background: var(--bg);
+  margin-top: -12px; padding-top: 12px; max-height: 212px; overflow-y: auto; }
+#wizard .step-holds .msg:first-child { margin-top: 0; }
+/* A message or notification may hold a part's name, which may be one long word (a CAD export's
+   name with underscores): it breaks anywhere rather than run past the box's edge. */
+#wizard .msg, #wizard .notice { overflow-wrap: anywhere; }
+#wizard .msg.closable { position: relative; padding-right: 30px; }
+#wizard .msg.closable .n-x { position: absolute; top: 4px; right: 4px; background: none; border: 0; color: var(--muted); font-size: 18px;
+                             line-height: 1; cursor: pointer; padding: 0; width: 24px; height: 24px; }
+#wizard .msg.closable .n-x:hover { color: var(--ink); }
+/* The Layout step: what holds Next is said at the top of the step by its status line, under the
+   toolbar and above the view, in the red message's style (its red edge at the left, its pale red
+   ground, its words bold and red); for a plate that fits the line says so in green. The line's
+   height never changes, so nothing above the view moves it on the page. The red messages with
+   their buttons sit under the view, as the mockup has them. */
+#wizard .layout-alert:not(.ok) { border-left: 4px solid var(--danger); padding-left: 8px; }
+#wizard .layout-alert:not(.ok) .first { font-weight: 600; }
+#wizard #layout-errors:empty { display: none; }
+#wizard #layout-errors { margin: 6px 0; }
+#wizard #layout-errors > :first-child { margin-top: 0; }
+/* The step holds its last line's bottom margin within its own height, so the height the step keeps
+   while the user is on it counts that margin too, and the panel never grows shorter under the view. */
+#wizard section.step[data-step="layout"]:not([hidden]) { display: flow-root; }
+
+/* Items 3 and 4: the Parts step and the Settings step are one column at every width, at most
+   480 px wide, held at the left. The 3D views and their cards keep the panel's full width. */
+#wizard section.step[data-step="parts"], #wizard section.step[data-step="settings"] { max-width: 480px; }
+@container wiz (min-width: 480px) {
+  #wizard .setup-grid { display: block; }
+  #wizard .print-overrides { grid-template-columns: 1fr; }
+}
+@container wiz (min-width: 680px) {
+  #wizard #parts-list { display: block; }
+}
+
+/* Item 5: every menu of the panel draws its own chevron, 12 px from its right edge, with room
+   before it, in place of the browser's, which sits close to the edge. */
+#wizard select {
+  appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%235a6570' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 8px; padding-right: 34px;
+}
+#wizard .adv-row .ctl select { background-position: right 8px center; background-size: 10px 7px; padding-right: 24px; }
+/* In a high-contrast mode the page is drawn in the system's colours and the grey chevron above
+   could vanish: each menu goes back to the browser's own, drawn in those colours. */
+@media (forced-colors: active) {
+  #wizard select, #wizard .adv-row .ctl select { appearance: auto; -webkit-appearance: auto; background-image: none; }
+}
+
+/* Item 7: in advanced settings every value box and menu keeps one right edge: the unit after it
+   has one width whatever it says; a unit that may also be a percentage takes two lines, the unit
+   and then "or %". */
+#wizard .adv-row .unit { flex: none; width: 38px; min-width: 38px; line-height: 1.15; white-space: nowrap; }
+#wizard .adv-row .unit .or { display: block; }
+
+/* Item 8: the three levels of advanced settings. The section's heading is a tinted band across its
+   card, pinned in sight while its rows scroll (below 480 px); from 480 px the rail names the
+   section, and the chosen section's name stays pinned at the top of its column. A setting group's
+   heading is another kind of text: small capitals, muted, semi-bold, its changed count beside it,
+   no rule under it, more space above than below. Its chevron and the rows are as they were. */
+#wizard .adv-sec-head { background: var(--panel-2); border-radius: 5px; }
+#wizard .adv-sec.open .adv-sec-head { border-radius: 5px 5px 0 0; position: sticky; top: -10px; z-index: 3; }
+#wizard .adv-col-top { position: sticky; top: -4px; z-index: 3; background: var(--bg); padding-bottom: 4px; }
+/* Pinned flush with the list's top (above it, the list's padding: 10 px for the accordion, 4 px
+   beside the rail; a row would show through it), and a setting reached by the
+   keyboard is scrolled clear of the pinned heading: the list keeps the heading's height free at
+   its top when it scrolls a control into sight. */
+#wizard .adv-list { scroll-padding-top: 44px; }
+#wizard .adv-sub, #wizard .adv-sec-body .adv-grp .adv-sub, #wizard .adv-sec-body .adv-grp.open:last-child .adv-sub {
+  border-bottom: 0; padding: 14px 0 2px; margin: 0;
+  font-size: 13px; font-weight: 600; font-variant-caps: all-small-caps; letter-spacing: 0.05em; color: var(--muted);
+}
+#wizard .adv-sub .ct { font-weight: 600; font-size: 13px; }
+#wizard .adv-sub:hover { color: var(--accent); }

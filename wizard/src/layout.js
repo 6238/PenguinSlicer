@@ -18,6 +18,7 @@
 // their best way (auto-orient) and say nothing; the first instances of a plate are arranged, and
 // those that join a plate already laid out each take the free spot nearest the others' middle.
 import { MARGIN_MM, MAX_INSTANCES, SPACING_MM, SPACING_SUPPORTS_MM } from './geometry/constants.js';
+import { turnedOutline } from './geometry/outline.js';
 import { instanceLabels, supportsOn } from './geometry/placement.js';
 import { instanceTurn, layOnFace, rotateVector } from './geometry/turn.js';
 import * as W from './layout-sentences.js';
@@ -97,11 +98,12 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   let selected = [];
   let nextId = 1;
   const info = new Map();          // part key -> {best: {lay, normal}, patches, height}
-  let checked = { problems: [], bounds: [], heights: [], fits: new Map(), at: -1 };
+  let checked = { problems: [], bounds: [], heights: [], shapes: [], fits: new Map(), at: -1 };
   // `slice`: the Preview step's line above the usual message, that the plate was not sliced
   let notes = { lay: null, arrange: null, slice: null };
   const parked = new Set();        // ids of the instances the wizard put beside the plate
   let version = 0;                 // moves on with every change of the instances
+  let drops = 0;                   // moves on with every removal of instances (dropInstances)
   let checking = null;             // the check in flight
   let queue = Promise.resolve();
   const work = new Set();
@@ -117,6 +119,9 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   const spacingNow = () => (supports() ? SPACING_SUPPORTS_MM : SPACING_MM);
 
   function failed(err) {
+    // a change overtaken by a part's removal stops quietly: the removal, next in turn, forgets
+    // the part and checks the plate again
+    if (err && err.superseded) return;
     const report = err && err.report;
     if (!report) throw err;
     panel.notify({ kind: 'error', what: report.message, todo: report.remedy, key: `layout:${report.code}` });
@@ -144,7 +149,15 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   let revision = 0;
   let cached = null;
   const changed = () => { revision += 1; };
-  function tell() { changed(); for (const l of listeners) l(); }
+  // A listener that throws stops neither the others nor the change that told them: its fault is
+  // raised as the page's error event (reportError), which the page's reports about itself hear.
+  const raise = (err) => (globalThis.reportError ? globalThis.reportError(err) : queueMicrotask(() => { throw err; }));
+  function tell() {
+    changed();
+    for (const l of listeners) {
+      try { l(); } catch (err) { raise(err); }
+    }
+  }
 
   // ---- the plate configuration the worker is asked about
   function plateMessage(list = instances) {
@@ -170,6 +183,18 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     };
   }
 
+  // The plate configuration for a question to the worker. A part removed on the Parts step is
+  // forgotten by the worker at once and by the layout in turn (forgetRemoved), so a change still
+  // running when the part goes would ask about a part the worker no longer holds: it stops here
+  // instead, before asking, and the removal that follows it in turn tidies the plate.
+  const superseded = () => Object.assign(new Error('a part was removed while the layout changed'), { superseded: true });
+  const listedKeys = () => new Set(parts.rows().map((r) => r.key));
+  function askAbout(list = instances) {
+    const listed = listedKeys();
+    if (list.some((i) => !listed.has(i.part))) throw superseded();
+    return plateMessage(list);
+  }
+
   // The instance moved and turned as the worker's answer says. The answer carries the contract's
   // fields, whose `angle` may hold a quarter turn the lay was made of (an orientation followed by
   // whole degrees), so only the change from the angle sent is taken.
@@ -187,16 +212,26 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     return list.map((i, n) => `${rowOf(i.part)?.name ?? 'part'} #${counted[n].split(' #').pop()}`);
   }
 
-  async function ask(question) {
+  // `about`: the part keys the question is about, by default those of the plate's instances. A
+  // question about a part removed while it was asked fails in the worker, which forgets the part
+  // at once: that is the removal overtaking the change, not a failure.
+  async function ask(question, about = null) {
     const answer = await question;
-    if (!answer.ok) throw Object.assign(new Error(answer.error.detail), { report: answer.error });
+    if (!answer.ok) {
+      const listed = listedKeys();
+      const keys = about ?? instances.map((i) => i.part);
+      if (keys.some((k) => !listed.has(k))) throw superseded();
+      throw Object.assign(new Error(answer.error.detail), { report: answer.error });
+    }
     return answer.result;
   }
 
   // ---- the part's best way and its patches, found once for each part
   async function partInfo(key) {
     if (!info.has(key)) {
-      const orient = await ask(geometry.orient(key));
+      if (!listedKeys().has(key)) throw superseded();
+      const orient = await ask(geometry.orient(key), [key]);
+      if (!listedKeys().has(key)) throw superseded();
       info.set(key, { best: { lay: orient.lay, normal: orient.normal }, patches: null });
     }
     return info.get(key);
@@ -204,8 +239,40 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
 
   async function patchesOf(key) {
     const known = await partInfo(key);
-    if (!known.patches) known.patches = (await ask(geometry.faces(key))).patches;
+    if (!known.patches) {
+      if (!listedKeys().has(key)) throw superseded();
+      known.patches = (await ask(geometry.faces(key), [key])).patches;
+    }
     return known.patches;
+  }
+
+  // Takes the instances of `goneIds` off the plate. The last check's answer is kept for the
+  // instances left, its indices moved to theirs, and its problems about a removed instance
+  // dropped, so that the model is never worked out from a check older than the instance list:
+  // the problems of the instances left stay shown until the check asked after this answers.
+  function dropInstances(goneIds) {
+    if (!goneIds.size) return;
+    const kept = [];
+    instances.forEach((i, n) => { if (!goneIds.has(i.id)) kept.push(n); });
+    const to = new Map(kept.map((old, n) => [old, n]));
+    const pick = (list) => (list && list.length ? kept.map((old) => list[old]) : list);
+    checked = {
+      ...checked,
+      problems: checked.problems
+        .filter((q) => q.instances.every((n) => to.has(n)))
+        .map((q) => ({ ...q, instances: q.instances.map((n) => to.get(n)) })),
+      bounds: pick(checked.bounds),
+      heights: pick(checked.heights),
+      shapes: pick(checked.shapes),
+      fits: new Map([...checked.fits].filter(([n]) => to.has(n)).map(([n, fit]) => [to.get(n), fit])),
+    };
+    instances = kept.map((n) => instances[n]);
+    for (const id of goneIds) parked.delete(id);
+    selected = selected.filter((id) => !goneIds.has(id));
+    // a check in flight answers about the list before: it is not taken (runCheck) but asked again
+    drops += 1;
+    version += 1;
+    changed();
   }
 
   // ---- the placement check, after every change; during a drag, the latest positions only
@@ -216,14 +283,24 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     return checking;
   }
 
+  // An answer about an instance list from before a removal names instances by their old numbers:
+  // it is never taken, and the check is asked again about the instances left.
+  const outdated = (cut) => drops !== cut;
   async function runCheck() {
     for (;;) {
       const at = version;
-      const message = plateMessage();
+      const cut = drops;
+      const message = askAbout();
+      const angles = instances.map((i) => wholeAngle(i.angle));
       if (!message.printer || instances.length === 0) {
-        checked = { problems: [], bounds: [], heights: [], fits: new Map(), at };
+        checked = { problems: [], bounds: [], heights: [], shapes: [], fits: new Map(), at };
       } else {
-        const result = await ask(geometry.check(message));
+        const answer = await ask(geometry.check(message));
+        if (outdated(cut)) continue;
+        // each outline as the instance lies at its own angle 0: the answer's is at the contract's
+        // angle 0, which differs from the instance's by any quarter turn the lay was made of
+        const shapes = answer.shapes.map((s, n) => turnedOutline(s, message.plateConfiguration.instances[n].angle - angles[n]));
+        const result = { ...answer, shapes };
         // what each instance too long for the plate as it is turned would need: whether some
         // turn fits it (never its own angle, at which it is too long)
         const fits = new Map();
@@ -234,6 +311,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
           const fit = await ask(geometry.fit(message, i));
           fits.set(i, { turns: fit.fits });
         }
+        if (outdated(cut)) continue;
         checked = { ...result, fits, at };
       }
       if (version === at) break;
@@ -307,7 +385,8 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
         out.push({ kind: 'error', ...W.TOO_TALL(list[n], problem.height, units, p.height), instances: [instance.id], action: { label: W.AUTO_ORIENT, run: () => autoOrient([instance.id]) } });
       }
     }
-    const close = checked.problems.filter((q) => q.rule === 'too_close' && !besideIndex(q.instances[0]) && !besideIndex(q.instances[1]));
+    const close = checked.problems.filter((q) => q.rule === 'too_close'
+      && !besideIndex(q.instances[0]) && !besideIndex(q.instances[1]));
     if (close.length === 1) {
       const [a, b] = close[0].instances;
       out.push({ kind: 'error', ...W.TOO_CLOSE_TWO(list[a], list[b], close[0].distance, spacing, sup), instances: [instances[a].id, instances[b].id], action: { label: W.ARRANGE, run: () => arrange() } });
@@ -357,7 +436,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     const names = labels();
     return {
       ready: Boolean(p) && loaded,
-      instances: instances.map((i, n) => ({ ...i, label: names[n], beside: Boolean(besideIndex(n)), bounds: checked.bounds[n] || null, height: checked.heights[n] ?? null })),
+      instances: instances.map((i, n) => ({ ...i, label: names[n], beside: Boolean(besideIndex(n)), bounds: checked.bounds[n] || null, height: checked.heights[n] ?? null, shape: checked.shapes[n] || null })),
       selected: selected.slice(),
       marked,
       status,
@@ -423,21 +502,25 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   async function join() {
     const present = rows();
     const keys = new Set(present.map((r) => r.key));
-    let changed = false;
-    const before = instances.filter((i) => keys.has(i.part));
-    if (before.length !== instances.length) changed = true;
-    instances = before;
-    const fresh = [];
+    // the instances of a part no longer listed, and those past a lowered quantity, the last first
+    const goneIds = new Set(instances.filter((i) => !keys.has(i.part)).map((i) => i.id));
     for (const row of present) {
       const have = instances.filter((i) => i.part === row.key);
       const want = Math.min(row.quantity, MAX_INSTANCES);
-      for (let k = have.length - 1; k >= want; k--) { instances.splice(instances.indexOf(have[k]), 1); changed = true; }
+      for (let k = have.length - 1; k >= want; k--) goneIds.add(have[k].id);
+    }
+    const changed = goneIds.size > 0;
+    dropInstances(goneIds);
+    const fresh = [];
+    for (const row of present) {
+      const have = instances.filter((i) => i.part === row.key).length;
+      const want = Math.min(row.quantity, MAX_INSTANCES);
       // every part on the plate has its best way known, those of a page opened again included,
       // whose stored instances already make up the quantity: Auto-orient, Arrange's offer and
       // the selection's link read it
       if (want === 0) continue;
       const { best } = await partInfo(row.key);
-      for (let k = have.length; k < want; k++) fresh.push(newInstance(row.key, best));
+      for (let k = have; k < want; k++) fresh.push(newInstance(row.key, best));
     }
     selected = selected.filter((id) => byId(id));
     if (fresh.length === 0) {
@@ -452,7 +535,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     const turnFor = new Map();
     for (const instance of fresh) {
       if (!turnFor.has(instance.part)) {
-        const message = plateMessage([instance]);
+        const message = askAbout([instance]);
         const sent = message.plateConfiguration.instances[0];
         turnFor.set(instance.part, message.printer ? fitAngle(instance, await ask(geometry.fit(message, 0)), sent) : 0);
       }
@@ -467,7 +550,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       for (const instance of fresh) {
         instances.push({ ...instance, x: middle[0], y: middle[1] });
         const last = instances.length - 1;
-        const message = plateMessage();
+        const message = askAbout();
         const outcome = await ask(geometry.settle(message, last));
         instances[last] = fromAnswer(instances[last], outcome.instance, message.plateConfiguration.instances[last]);
         markParked([instances[last]], () => outcome.how === 'beside');
@@ -492,7 +575,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   // ---- Arrange and what offers it
   async function arrangeAll({ say = true } = {}) {
     if (!printer() || instances.length === 0) return null;
-    const message = plateMessage();
+    const message = askAbout();
     const result = await ask(geometry.arrange(message));
     instances = instances.map((i, n) => fromAnswer(i, result.plateConfiguration.instances[n], message.plateConfiguration.instances[n]));
     markParked(instances, (_, n) => !result.placed[n]);
@@ -528,7 +611,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     const notBest = instances.filter((i) => !sameFace(downOf(i.lay), info.get(i.part).best.normal));
     if (!notBest.length) return null;
     const trial = await bestLaid(instances, new Set(notBest.map((i) => i.id)));
-    const result = await ask(geometry.arrange(plateMessage(trial)));
+    const result = await ask(geometry.arrange(askAbout(trial)));
     const left = result.placed.filter((ok) => !ok).length;
     return left < parked ? { changed: notBest.length, parked: left } : null;
   }
@@ -539,7 +622,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     const out = list.map((i) => (ids.has(i.id) ? { ...i, lay: layOnFace(i.lay, info.get(i.part).best.normal) } : { ...i }));
     for (let n = 0; n < out.length; n++) {
       if (!ids.has(out[n].id)) continue;
-      const message = plateMessage(out);
+      const message = askAbout(out);
       out[n].angle = fitAngle(out[n], await ask(geometry.fit(message, n)), message.plateConfiguration.instances[n]);
     }
     return out;
@@ -568,7 +651,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     const outcomes = [];
     for (const instance of changed) {
       const n = instances.indexOf(instance);
-      const message = plateMessage();
+      const message = askAbout();
       const outcome = await ask(geometry.settle(message, n));
       instances[n] = fromAnswer(instance, outcome.instance, message.plateConfiguration.instances[n]);
       markParked([instances[n]], () => outcome.how === 'beside');
@@ -630,7 +713,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       const list = ids.map(byId).filter(Boolean);
       for (const instance of list) {
         const n = instances.indexOf(instance);
-        const message = plateMessage();
+        const message = askAbout();
         instance.angle = fitAngle(instance, await ask(geometry.fit(message, n)), message.plateConfiguration.instances[n]);
       }
       const result = await arrangeAll();
@@ -679,6 +762,10 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       instance.y = m.y;
       if (m.angle !== undefined) instance.angle = m.angle;
     }
+    // a green note of what the wizard did ("Arranged 16 instances.") goes at the user's first move
+    // or turn: from then on the plate is the user's, and the note would stand beside a problem
+    // the user may be making
+    if (notes.lay && notes.lay.kind === 'ok') notes.lay = null;
     recheck();
     tell();
   }
@@ -714,7 +801,28 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       if (instances.length) recheck();
     }
   });
-  parts.subscribe(() => { if (on() && loaded) track(inTurn(join)); });
+  // A part taken off the Parts step (removed, or every part by Remove all parts) is forgotten whatever
+  // step the user is on: its instances, their turn, lie and place, in memory and in the stored
+  // plate, so that the same part added again arrives as one never seen before. A part still
+  // listed, arriving or not, keeps its instances. It runs in turn, as every other change of the
+  // instances does: a join still placing new instances finishes first, and then the removed
+  // part's instances, those it just placed included, are forgotten.
+  async function forgetRemoved() {
+    const listed = new Set(parts.rows().map((r) => r.key));
+    for (const key of [...info.keys()]) if (!listed.has(key)) info.delete(key);
+    const gone = instances.filter((i) => !listed.has(i.part));
+    if (!gone.length) return;
+    dropInstances(new Set(gone.map((i) => i.id)));
+    // published, so that what holds Next is that of the instances left from the first telling
+    publish();
+    await persist();
+    await recheck();
+  }
+  parts.subscribe(() => {
+    if (!loaded) return;
+    track(inTurn(forgetRemoved));
+    if (on()) track(inTurn(join));
+  });
 
   return {
     model,
@@ -750,7 +858,10 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     arrange,
     turnToFit,
     layAllBestWay,
-    patches: (id) => { const i = byId(id); return i ? patchesOf(i.part) : Promise.resolve([]); },
+    patches: (id) => {
+      const i = byId(id);
+      return i ? patchesOf(i.part).catch((err) => { if (err.superseded) return []; throw err; }) : Promise.resolve([]);
+    },
     plateAngle: (id) => { const i = byId(id); return i ? plateAngle(i) : 0; },
     // Resolves once nothing is being joined, checked, laid or arranged: for the tests, an event.
     async idle() { while (work.size) await Promise.allSettled([...work]); },

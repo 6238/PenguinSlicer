@@ -55,9 +55,10 @@ line breaks); [examples/part-set.json](examples/part-set.json) is that form.
   label, and only the slice service applies the scale
   ([Units](../slice/README.md#units)). The hash by which the part is known is therefore the
   hash of the bytes the user chose.
-- **At most 7.5 MB a part.** A part's bytes are at most 7,500,084 bytes, a binary STL of
-  150,000 triangles (the plate configuration's
-  [limits](plate-configuration.md#limits)). The wizard checks the size before uploading
+- **At most 7.5 MB a part.** A part's bytes are at most 7,864,320 bytes (7.5 x 1,024 x 1,024,
+  read "7.5 MB" by [the rule for sizes](README.md#sizes-a-user-reads)), and a binary STL of
+  157,284 triangles, the most a part may have, is the largest that fits (the plate
+  configuration's [limits](plate-configuration.md#limits)). The wizard checks the size before uploading
   and does not add a larger part; whether the Onshape integration exports such a part again
   more coarsely by itself is for phase 4's design.
 - **One part, one row.** The wizard knows a part by its hash and its units together. A part

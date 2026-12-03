@@ -67,7 +67,7 @@ from flask import Flask, Response, g, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 
 from . import limits, part_store, settings_table
-from .errors import error_report, report_for_code
+from .errors import error_report, of_the_service, report_for_code
 from .jobs import FINAL, JobPool, QueueFull, RepeatedSubmission, SafeLog, Stopping, exception_text
 from .log_buffer import LogBuffer
 from .mesh import MeshError
@@ -131,9 +131,11 @@ def _parts_named(data, limit=LOGGED_ENTRIES):
 
 
 def _for_upload(body):
-    """An answer to POST /parts: the remedy of service.UPLOAD_REMEDIES (about adding the part,
-    never about a slice) and no action, whatever answered it."""
-    body["remedy"] = UPLOAD_REMEDIES.get(body["code"], UPLOAD_REMEDIES["slice.unexpected"])
+    """An answer to POST /parts: no action, whatever answered it, and for a failure the user
+    can act on the remedy of service.UPLOAD_REMEDIES (about adding the part, never about a
+    slice); a failure of the service keeps the service's words."""
+    if not of_the_service(body["code"], body.get("where")):
+        body["remedy"] = UPLOAD_REMEDIES.get(body["code"], body["remedy"])
     body.pop("action", None)
     return body
 
@@ -255,11 +257,11 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     @app.errorhandler(HTTPException)
     def not_offered(error):
         # No such path (404), a method a path does not take (405), and the rest of Flask's own.
-        body = report_for_code("slice.bad_request", NOT_OFFERED_MESSAGE.format(method=request.method,
-                                                                               path=request.path[:80]),
-                               f"HTTP {error.code} {error.name}")
-        if uploading():          # POST /parts is offered: Flask's error is about its body (one cut off)
-            body["message"] = UPLOAD_NOT_WHOLE_MESSAGE
+        # POST /parts is offered: there Flask's error is about its body (one cut off).
+        own = UPLOAD_NOT_WHOLE_MESSAGE if uploading() else \
+            NOT_OFFERED_MESSAGE.format(method=request.method, path=request.path[:80])
+        body = report_for_code("slice.bad_request", own, f"HTTP {error.code} {error.name}")
+        if uploading():
             _for_upload(body)
         log_answered(body, error.code)
         return jsonify(body), error.code
@@ -291,7 +293,7 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
             log_upload("refused", 400, _for_upload(body))
         else:
             log({"event": "slice_http_refused", "path": request.path[:80], "user_key": None, "http_status": 400,
-                 "error_code": body["code"], "error_detail": detail})
+                 "error_code": body["code"], "error_detail": body["detail"]})
         return jsonify(body), 400
 
     @app.post("/parts")
@@ -307,7 +309,7 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
             body, status = report_for_code("slice.bad_request", NO_LENGTH_MESSAGE, "upload without Content-Length"), 400
         elif length > limits.MAX_PART_BYTES:
             body, status = report_for_code("slice.part_too_detailed",
-                                           limits.TOO_DETAILED_BYTES_MESSAGE.format(name="This part"),
+                                           limits.TOO_DETAILED_BYTES_MESSAGE,
                                            f"upload Content-Length {length:,} bytes, cap {limits.MAX_PART_BYTES:,}"), 413
         else:
             try:
@@ -512,7 +514,10 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
         after = request.args.get("after", "0")
         if not WHOLE_NUMBER.fullmatch(after):
             return _report("slice.bad_request", BAD_AFTER_MESSAGE, f"GET /log with after {after[:40]!r}", 400)
-        return jsonify(buffer.read(_after(after)))
+        # `stopping` first: a front server that sees it with lines asks again at once, and that
+        # ask is the receipt a stopping slice service waits for ("Gathered before it exits").
+        stopping = pool.stopping()
+        return jsonify({**buffer.read(_after(after)), "stopping": stopping})
 
     @app.get("/slices")
     def every_slice_job():

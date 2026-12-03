@@ -19,7 +19,8 @@ result. It gives no time estimates. Where something is open, it says so.
   [the relay and its caller](../../contracts/relay-caller.md) says.
 - **Built and tested:** the slice service (built and tested for one slice service process)
   and printer delivery (tested against the simulated printer only, never against the real
-  H2S). **Built for phase 2 and awaiting the owner's review:** the wizard, all five steps,
+  H2S). **Built for phase 2, reviewed by the owner on Wed 2026-12-02, and the review's
+feedback built ([its guide](../phase-2-feedback-review-guide.md)):** the wizard, all five steps,
   and the front server, with the slice service extended for them and the joined suite
   walking the phase's whole path in a browser over the two servers; only the tests that
   run a previous release's page and slice service against the new front server wait, for
@@ -58,7 +59,7 @@ result. It gives no time estimates. Where something is open, it says so.
 | [The part set](../../contracts/part-set.md) | The contracts' list | The parts the Onshape integration or a file upload hands the wizard |
 | [The wizard and the front server](../../contracts/wizard-front-server.md) | The architecture | Every request the wizard makes of the front server and every answer |
 | [The configuration](../../contracts/configuration.md) | The contracts' list | What a group's configuration holds, with an example for writing one by hand |
-| [The table of settings](../../contracts/settings-table.md) | The contracts' list | The settings the slice service accepts, with Orca's labels, groups and explanations, for the wizard's advanced mode |
+| [The table of settings](../../contracts/settings-table.md) | The contracts' list | The settings the slice service accepts, with Orca's labels, groups and explanations, for the wizard's advanced settings |
 | [The plate configuration](../../contracts/plate-configuration.md) | The contracts' list | What the wizard, through the front server, asks the slice service to slice |
 | [The sliced file](../../contracts/sliced-file.md) | The contracts' list | What the slice service returns, and what printer delivery receives |
 | [The slice service's HTTP interface](../../contracts/slice-http-interface.md) | The contracts' list | Every request the front server makes of the slice service and every answer |
@@ -115,7 +116,7 @@ code.
 | **wizard** | The component that is the step-by-step user interface, the code in the browser: the Parts, Settings, Layout, Preview and Send steps. |
 | **front server** | The component, and the one process, that the internet reaches: everything behind the wizard's address, standing between the browser and the slice service, the stores, Onshape and the relay. |
 | **group** | The users who share one configuration and one printer: one Onshape company or classroom, or a user who belongs to none. |
-| **advanced mode** | The wizard's view that fills the panel with every slicing setting. |
+| **advanced settings** | The wizard's view that fills the panel with every slicing setting. |
 | **printer-status icon** | The small pill in the wizard's header that shows the printer's state. |
 | **mockup** | A click-through imitation of the wizard that runs entirely in the browser, with nothing real behind it. |
 | **Onshape integration** | The component that makes PenguinSlicer work inside Onshape: the Onshape app and its panel, the exchange with Onshape's page about the document, the element and what is selected, and the export of the selected parts with the document's units, handed to the wizard as a part set. |
@@ -235,10 +236,16 @@ Each code is listed in its component's details file and has a test
 that produces it on purpose. People read errors, so an error says more than a screen
 does: what went wrong and whatever is specific to this error and helps to understand or
 fix it (which part, what about it, where to look), with no generic troubleshooting and
-nothing of PenguinSlicer's internals.
+nothing of PenguinSlicer's internals. PenguinSlicer is a hosted service and speaks as one: a
+failure the user can act on says what to change, with no figure of the inside, and every
+failure of the service, whatever its cause, shows a user the same two sentences, which name
+the PenguinSlicer team, while its own code and full detail go to the log
+([Two kinds of failure](../../contracts/error-report.md#two-kinds-of-failure)).
 
 **Words.** No sentence a user sees says "student", "mentor" or "team": PenguinSlicer is
-used by people who are not FRC teams. Where a difference in permissions must be named, the
+used by people who are not FRC teams. The one exception is "the PenguinSlicer team", the
+people who run the service, named in the sentences of a failure of the service
+([The service's words](../../contracts/error-report.md#the-services-words)). Where a difference in permissions must be named, the
 word is "administrator". Every component's sentences meet this, printer delivery's and
 the text its daemon prints included, and a test of printer delivery reads its sentences
 and every line its daemon prints for the three words.
@@ -246,7 +253,8 @@ and every line its daemon prints for the three words.
 **Progress.** Every job that can take more than a few seconds sends progress reports from
 start to finish: the stage, how far through when that can be known (never invented), the
 time taken so far and the time expected. A client that connects late gets the current
-progress report at once.
+progress report at once. The time expected of a slice is a rough estimate that is logged and
+not shown to a user ([A slice job's reports](../../contracts/progress-report.md#a-slice-jobs-reports)).
 
 **Cancellation.** Every long job can be stopped at any moment by the component that runs
 it. Stopping ends the work itself (the Orca process, the upload), not only the reporting
@@ -288,7 +296,7 @@ preferred, because every patch is paid for again at each new upstream version. A
 patch is reasonable when it is needed to reach a goal, whether for an error, for progress
 or for a minor feature. Each patch is a file against a named version with a note, applied
 by the upgrade command. Patching Orca means building it from source, so each such patch is
-the owner's decision. There is no patch today, to Orca or to the printer library.
+the owner's decision. As built there is no patch, to Orca or to the printer library.
 
 An implementer may read Orca's source to understand its algorithms and methods, and never
 copies its code: Orca is licensed under the AGPL and PenguinSlicer under the MIT licence,
@@ -312,10 +320,13 @@ and tries hostile inputs.
 
 ## Where things stand
 
-As of Sun 2026-11-29:
+As of Wed 2026-12-02:
 
-- **Phase 2 is built and awaits the owner's review.** Its "Done when" is the owner's to
-  declare, from [the guide for the owner](../phase-2-review-guide.md) that ends the phase.
+- **Phase 2 is built and reviewed.** The owner reviewed it on Wed 2026-12-02 from
+  [the guide for the owner](../phase-2-review-guide.md); the feedback, in
+  [the owner's review feedback](../phase-2-review-feedback.md), is built, and
+  [the guide to the feedback's build](../phase-2-feedback-review-guide.md) says what to look
+  at. Its "Done when" is the owner's to declare.
 - **The slice service** is brought up to the standing requirements, Deploys included as
   far as one machine can show it: its half of each row of the table of what a restart of
   the slice container does is built and tested, and what hosting adds is phase 3's. It is
@@ -352,7 +363,7 @@ As of Sun 2026-11-29:
   six ways of telling, tooltips), matched to the mockup at each width; who the user is and
   the configuration, the browser's storage with a plate for each tab, and the worker's
   reading of a part and its picture; the Parts step; the Layout step; the Settings step
-  with advanced mode; the Preview step's submitting, following and every slice failure,
+  with advanced settings; the Preview step's submitting, following and every slice failure,
   with progress streams; the layer preview, on the first trial's method, with the result
   around it; a sliced plate that expires; the Send step with Download as its one button,
   so that the phase's whole path can be walked against a fake front server; coming back to
@@ -409,7 +420,12 @@ repository as the reference; its behaviour is the guide's; and for the Layout an
 steps, where both are silent, Orca's behaviour is the model. The direction for the
 wizard stands: keep the conventions of PenguinCAM's CNC wizard and its look unless
 additive manufacturing is distinctly different; make the common case short, since most
-prints use one filament and one of a few profiles; keep every slicing setting reachable;
+prints use one filament and one of a few profiles; keep reachable every slicing setting
+that is a parameter whose value can be checked, leaving out only those that run a program,
+name a file or hold custom G-code, those Orca does not offer, such as text in a form of
+Orca's own, and the four free-text settings (notes, extra solid infill layers and the two
+infill rotation templates), which the owner left out on Wed 2026-12-02, so that advanced
+settings offers 334 settings at the pinned Orca 2.4.2 ([the table of settings](../../contracts/settings-table.md#how-it-is-made));
 and bring over what is needed from Orca's Prepare tab (arranging parts on the plate) and
 Preview tab (inspecting the sliced file layer by layer).
 
@@ -488,11 +504,6 @@ in the wizard; the rest of it waits for phase 5.
   guide's recommendation or proposal is built until it is answered:
   - what a quick change's menu shows when the profile's value is not on it
     ([the wizard's guide](../../wizard/README.md#a-quick-change-whose-value-is-not-on-its-menu));
-  - the five proposals of the slice service's guide nobody has ruled on
-    ([Proposals nobody has ruled on](../../slice/README.md#proposals-nobody-has-ruled-on));
-  - whether a deploy of the slice container may keep losing up to a minute of the slice
-    service's lines from the log bucket
-    ([the architecture](../architecture.md#the-slice-services-lines-at-a-deploy));
   - for the second trial, round parts exported from Onshape at its coarse and fine settings,
     which only the owner can supply; until they arrive the trial uses the real parts in the
     repository ([how the trials are run](../../wizard/README-details.md#how-the-trials-and-measurements-are-run));
@@ -518,8 +529,9 @@ in the wizard; the rest of it waits for phase 5.
 - **Settled by the guides and the contracts,** for what the wizard needs of the slice
   service:
   - Settings: the slice service accepts every setting Orca allows that is a parameter
-    with a value, and the wizard's advanced mode offers them all; it refuses the settings
-    that run a program, name a file on the server or carry custom G-code
+    with a value it can check, and the wizard's advanced settings offers them all; it refuses
+    the settings that run a program, name a file on the server or carry custom G-code, and
+    those Orca does not offer, the four that hold text in a form of Orca's own among them
     ([the slice service's guide](../../slice/README.md#accept-settings)). The slice
     service supplies the table of settings, with Orca's own labels, groups and
     explanations, and the front server passes it to the wizard
@@ -580,14 +592,20 @@ because it has the three things the design needs of its object store
     server is read by the new one. (Its rule for an installed daemon applies from phase 5.)
   - The command that reads the log bucket, the check that runs after each deploy, and the
     hosting itself, which is new.
+  - Tests on the hosted service showing that a deploy which updates both the front server
+    and the slice service loses no log line in practice: every line each wrote around the
+    deploy is in the log bucket
+    ([The slice service's lines at a deploy](../architecture.md#the-slice-services-lines-at-a-deploy)).
+    The slice service's wait for its lines to be gathered, at most 10 seconds, must fit
+    inside the time Railway allows a stopping container, which this phase measures first.
 - **First, what Railway does at a deploy,** since the standing requirement on deploys
   rests on it: whether one of the two containers can be deployed without the other, and
   how long a stopping container is given.
 - **Then the measurements that set the limits:** plates of rising weight sliced on the
   slice container, each measured for memory and time, which set the memory ceiling, the
   time limit and the estimates ([the slice service's guide](../../slice/README.md#unmeasured)). Every
-  measurement so far is from aarch64 Linux and from plates far lighter than the proposed
-  ceiling.
+  measurement so far is from aarch64 Linux and from plates far lighter than the starting
+  ceiling of 6,000 MB.
 - **Onshape's allowance of calls.** The owner intends to make the Onshape app public;
   until then its calls count against a yearly allowance, and development and testing
   with users must fit inside it with room to spare. The figures and the count are in
@@ -748,7 +766,10 @@ Not part of the phases, and in no order.
 
 | Item | Why it waits, or what it needs |
 |---|---|
-| **Taking Orca 2.5.x** | Orca 2.5.x packs the Bambu Lab profiles in a file the script building the profile catalog cannot read yet, so the slice service stays on Orca 2.4.2 until it can; the size of the work is unknown until the format is examined. |
+| **Taking Orca 2.5.x** | Orca 2.5.x packs the Bambu Lab profiles in a file the script building the profile catalog cannot read yet, so the slice service stays on Orca 2.4.2 until it can; the size of the work is unknown until the format is examined. Taking it includes checking by slicing whether it prints at the High Flow nozzle's speeds (see the next item). |
+| **Profiles for the real printer** | The profile catalog and the default configuration use Orca's stock Bambu Lab profiles for now; profiles made for the Popcorn Penguins' own H2S replace them. That work must settle the High Flow speeds: the printer has High Flow nozzles, and five of the sixteen stock process profiles give some walls and infill a faster speed for the High Flow nozzle that the pinned Orca 2.4.2 does not use, slicing at the standard nozzle's speed instead (outer wall 120 mm/s, not 500, at 0.30 mm), so the real profiles must print at the High Flow speeds. Orca's own release notes for 2.5.0 and 2.5.1, read on Wed 2026-12-02, say that 2.5 brings from Bambu Studio a choice of Standard or High Flow for each nozzle, with speeds and motion limits set for each flow type, and that 2.5.1 keeps Standard and High Flow values apart in the process and printer settings; this is not verified, since nobody has sliced with Orca 2.5 here and the notes do not list which speeds are kept for each nozzle. The speeds are checked by slicing when Orca 2.5 is taken and again when the real profiles are made ([the owner's feedback on the phase 2 review, item 28](../phase-2-review-feedback.md#28-the-high-flow-speeds-orca-does-not-use-to-be-raised-when-the-real-profiles-are-made)). |
+| **Arrange packing shadows** | Arrange packs each instance's footprint, so it never nests one part in another's hollow, while the placement check measures shadows and lets a user nest parts by hand ([The spacing rule: shadows](../../contracts/plate-configuration.md#the-spacing-rule-shadows) defines the two). Packing shadows would let Arrange nest parts too; it is a much larger piece of work than packing footprints. |
+| **A better estimate of slicing time** | The slice service's estimate of a slice's seconds is right only to within about a factor of two on the plates it was fitted to and five times over on the 100 spacers, so the wizard shows no time left; the estimate is still logged. Fitted again to the slices logged on the hosted service, a time left could come back if it proves accurate ([A slice job's reports](../../contracts/progress-report.md#a-slice-jobs-reports)). |
 | **Moving the daemon to Rust or Go**, as one lightweight executable | Checked against the simulated printer, the tests built here and the telemetry protocol. |
 | **Returning to PenguinCAM** | A possible direction, not decided, which the design keeps open ([The repository](#the-repository)). |
 | **Edit screens for the configuration** | A feature of their own, in no phase yet, with a design spec of their own. Until they exist the configurations are a fixed set: the built-in default and documents the owner puts into the state bucket by hand, following the annotated example in [its contract](../../contracts/configuration.md). |

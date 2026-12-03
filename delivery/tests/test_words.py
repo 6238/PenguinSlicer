@@ -22,7 +22,9 @@ from penguin_delivery_relay import deliveries, errors
 
 DELIVERY = os.path.normpath(os.path.join(os.path.dirname(__file__), '..'))
 EXAMPLES = os.path.normpath(os.path.join(DELIVERY, '..', 'contracts', 'examples'))
-OLD_WORDS = re.compile(r'student|mentor|team', re.IGNORECASE)
+#: "team" is allowed only in the phrase "the PenguinSlicer team" of the service's words
+#: (contracts/error-report.md), which names who runs PenguinSlicer, never a user.
+OLD_WORDS = re.compile(r'student|mentor|(?<!the PenguinSlicer )team', re.IGNORECASE)
 #: The code a user or an administrator meets: the two halves, the together run and the
 #: simulated printer, which print to a person's screen by hand.
 CODE_FOLDERS = ('relay/penguin_delivery_relay', 'daemon/penguin_delivery_daemon',
@@ -108,6 +110,12 @@ def test_the_scan_finds_a_planted_word(tmp_path):
     assert found == ['a mentor', 'ask your Team: ']
 
 
+def test_only_the_penguinslicer_team_is_allowed():
+    assert not OLD_WORDS.search('Tell the PenguinSlicer team what you were doing when it happened.')
+    assert OLD_WORDS.search('Tell your team.')
+    assert OLD_WORDS.search('a PenguinSlicer team')
+
+
 def test_the_scan_reads_a_module_docstring_that_help_shows(tmp_path):
     """A command whose `--help` prints its module's docstring (`description=__doc__`) shows
     that docstring to a person: the scan reads it."""
@@ -128,6 +136,37 @@ def test_no_code_sentence_remedy_or_stage_label_says_the_old_words():
     texts += [words for _name, words in pr.PRINTER_STAGES.values()]
     texts += list(errors.PRINTER_ERROR_MEANINGS.values())
     assert texts and [t for t in texts if OLD_WORDS.search(t)] == []
+
+
+CONTRACTS = os.path.normpath(os.path.join(DELIVERY, '..', 'contracts'))
+
+
+def services_words():
+    """The two sentences of contracts/error-report.md's table "The service's words"."""
+    with open(os.path.join(CONTRACTS, 'error-report.md'), encoding='utf-8') as handle:
+        text = handle.read()
+    section = text.split("## The service's words", 1)[1].split('\n## ', 1)[0]
+    return dict(re.findall(r'^\| `(message|remedy)` \| (.+?) \|$', section, re.MULTILINE))
+
+
+def test_a_request_too_large_is_a_failure_of_the_service_in_the_services_words():
+    """contracts/error-report.md, "Printer delivery's": `delivery.request_too_large` is the one
+    code of printer delivery that is a failure of the service, so it carries exactly the
+    service's words."""
+    words = services_words()
+    assert set(words) == {'message', 'remedy'}
+    report = errors.report_for_code('delivery.request_too_large')
+    assert (report['message'], report['remedy']) == (words['message'], words['remedy'])
+
+
+#: contracts/error-report.md, "What a user never reads": the word "request" in any sense.
+REQUEST_WORD = re.compile(r'\brequests?\b', re.IGNORECASE)
+
+
+def test_no_code_sentence_or_remedy_says_request():
+    texts = [(code_name, code.message) for code_name, code in errors.CODES.items()]
+    texts += [(code_name, code.remedy) for code_name, code in errors.CODES.items()]
+    assert [t for t in texts if REQUEST_WORD.search(t[1])] == []
 
 
 def template(message):

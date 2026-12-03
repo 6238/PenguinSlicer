@@ -1,5 +1,5 @@
 .PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step \
-	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes measure-preview \
+	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes look-panel-feedback look-panel-2 look-invalidation look-final-slice look-wizard-r1 look-wizard-r2 look-wizard-r3 measure-preview \
 	offered-faces trials trials-preview trials-geometry trials-parts trials-serve
 
 UV ?= uv
@@ -128,10 +128,53 @@ look-print-card: build
 look-final-fixes: build
 	$(PY) $(CURDIR)/tests_browser/look_final_fixes.py
 
-# Pictures of the Settings step and advanced mode beside the mockup's, in each state the mockup
+# Pictures of the Settings step and advanced settings beside the mockup's, in each state the mockup
 # shows, at 320, 480, 520 and 680 px, into docs/orchestration/phase-2/look/wizard-5a/.
 look-settings-step: build
 	$(PY) $(CURDIR)/tests_browser/look_settings_step.py
+
+# Pictures of the screens the owner's phase 2 review changed on the Parts step, the Settings step
+# and in advanced settings, at 320 and 680 px, into docs/orchestration/phase-2-feedback/look/panel-1/.
+look-panel-feedback: build
+	$(PY) $(CURDIR)/tests_browser/look_panel_feedback.py
+
+# Pictures of the screens batch panel-2 of the owner's phase 2 review changed (the slicing card, the
+# sizes, a failure of the service, the Send step with no printer paired), at 320 and 680 px, into
+# docs/orchestration/phase-2-feedback/look/panel-2/.
+look-panel-2: build
+	$(PY) $(CURDIR)/tests_browser/look_panel_2.py
+
+# Pictures of the screens whose words the final review's round 1 changed for the slice service
+# ("print the rest later": two Preview failures and an instance beside the plate), at 320 and
+# 680 px, into docs/orchestration/phase-2-feedback/look/final-slice/.
+look-final-slice: build
+	$(PY) $(CURDIR)/tests_browser/look_final_slice.py
+
+# Pictures of the screens the final review's round 1 for the wizard changed (the Layout step's
+# status line at the top and messages under the view, the Parts step's red message kept in
+# sight), at 320 and 680 px, into docs/orchestration/phase-2-feedback/look/wizard-r1/.
+look-wizard-r1: build
+	$(PY) $(CURDIR)/tests_browser/look_wizard_r1.py
+
+# Pictures of the screens the final review's round 2 changed, at 320 and 680 px: a plate still
+# waiting when the slice service stops, without the line that the slice began again; a slice that
+# had begun, with it; the Layout step after one of two too-close parts was removed. Into
+# docs/orchestration/phase-2-feedback/look/wizard-r2/.
+look-wizard-r2: build
+	$(PY) $(CURDIR)/tests_browser/look_wizard_r2.py
+
+# Pictures of the screens the final review's round 3 changed, at 320 and 680 px: the Layout step
+# with a tab held, the panel line drawn over the top of the step. Into
+# docs/orchestration/phase-2-feedback/look/wizard-r3/.
+look-wizard-r3: build
+	$(PY) $(CURDIR)/tests_browser/look_wizard_r3.py
+
+# Pictures of the screens the review of item 22 of the owner's phase 2 review changed (a part waited
+# for on the Preview step, the Send tab held after a slice that ended out of date, the configuration
+# read again on the Send step), at 320 and 680 px, into
+# docs/orchestration/phase-2-feedback/look/invalidation-review/.
+look-invalidation: build
+	$(PY) $(CURDIR)/tests_browser/look_invalidation.py
 
 # The two opening trials of phase 2, each its own entry point: both run, even when the
 # first fails, and the target fails when either does.

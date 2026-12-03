@@ -100,7 +100,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     # Started by the running server too: what the slice service holds, found again at start.
     ctx["collector"] = Collector(clock=clock, slice_client=ctx["slice"],
                                  bucket=ctx["state_bucket"], follower=ctx["follower"], log=log)
-    # And the gathering of the slice service's log lines, once a minute.
+    # And the gathering of the slice service's log lines, every 5 seconds (LOG_GATHER_S).
     ctx["gatherer"] = Gatherer(clock=clock, slice_client=ctx["slice"],
                                bucket=ctx["state_bucket"], follower=ctx["follower"], log=log)
     for part in (pages, identity, configuration, settings_table, parts, slices, asking,

@@ -5,8 +5,10 @@ plate, slices them with Orca on a server and sends the sliced file to the printe
 first users are FRC teams, and it is not limited to them.
 
 Where the work stands and what comes next is in [the plan](docs/plans/penguin-slicer-plan.md):
-phase 2, the wizard and the front server on one machine with the slice service, is built
-and awaits the owner's review, from [the guide for the owner's review](docs/phase-2-review-guide.md).
+phase 2, the wizard and the front server on one machine with the slice service, is built;
+the owner reviewed it from [the guide for the owner's review](docs/phase-2-review-guide.md)
+on Wed 2026-12-02, and what that review asked for is built and described in
+[the guide to the review's feedback](docs/phase-2-feedback-review-guide.md).
 Phase 5's printer work is built and joined on one machine against a simulated printer,
 and unproven at the real printer, the Bambu Lab H2S; it awaits the owner's review too, from
 [the guide for the owner's review of the printer work](docs/printer-review-guide.md), read

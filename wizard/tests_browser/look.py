@@ -217,11 +217,11 @@ def wizard_pictures(browser, server, width, words):
     shoot(page, f"{width}-card-wizard.png", "#look-card")
 
     run(page, """wizard.store.set({step: 'parts'});
-                 const b = document.createElement('button'); b.id = 'look-new-plate'; b.className = 'btn small'; b.textContent = 'New plate';
+                 const b = document.createElement('button'); b.id = 'look-remove-all'; b.className = 'btn small'; b.textContent = 'Remove all parts';
                  document.querySelector('section.step[data-step=parts]').append(b);
-                 wizard.panel.tell.confirm(b, {question: 'Start a new plate? The parts on this plate are dropped.', go: 'New plate', keep: 'Keep this plate'});""")
+                 wizard.panel.tell.confirm(b, {question: 'Remove all parts?', go: 'Remove all', keep: 'Cancel'});""")
     page.wait_for_selector(".confirm-pop")
-    shoot(page, f"{width}-confirmation-wizard.png", "#look-new-plate", ".confirm-pop")
+    shoot(page, f"{width}-confirmation-wizard.png", "#look-remove-all", ".confirm-pop")
     page.close()
 
 

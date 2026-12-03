@@ -92,6 +92,10 @@ test('every id of the page is one of the mockup\'s, in the mockup\'s order', () 
   assert.deepEqual(ours.filter((id) => !mockup.includes(id)), ['config-status', 'config-name', 'config-refresh']);
   const shared = ours.filter((id) => mockup.includes(id));
   assert.deepEqual(shared, mockup.filter((id) => shared.includes(id)));
+  // The Layout step: the status line above the view, the messages under it, as in the mockup
+  // (the final review, round 1: nothing above the view changes height).
+  assert.equal(ours[ours.indexOf('layout-alert') + 1], 'layout-view');
+  assert.equal(ours[ours.indexOf('layout-errors') + 1], 'layout-info');
 });
 
 test('a reference to another site is caught in double quotes, single quotes or none', () => {

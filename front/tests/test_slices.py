@@ -393,9 +393,10 @@ def test_each_refusal_of_the_plate_reaches_the_page_unchanged(app, client, stand
 
 
 def test_the_busy_answer_reaches_the_page_unchanged(app, client, standin):
-    for n in range(3):
+    # One running and four waiting: the fifth waiting is told busy.
+    for n in range(5):
         assert submit(client, plate(plate_id=f"p{n}", submission_id=f"s{n}")).status_code == 202
-    answer = submit(client, plate(plate_id="p3", submission_id="s3"))
+    answer = submit(client, plate(plate_id="p5", submission_id="s5"))
     assert answer.status_code == 503
     report = answer.get_json()
     assert report["code"] == "slice.busy" and report["retryable"] is True

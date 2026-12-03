@@ -1,7 +1,8 @@
 # Table of settings
 
 *Built in phase 2: the slice service supplies it, the front server passes it on and the
-wizard's advanced mode offers its settings.*
+wizard's advanced settings offer its settings. The four text settings are not offered, and
+the table holds 334 settings.*
 
 The **table of settings** describes every setting a plate configuration may change: each
 setting of Orca's that is a parameter with a value, with what Orca allows for it, Orca's own
@@ -10,11 +11,11 @@ catalog's names: the printer, filament and process profiles the slice service ca
 with, and each printer's plate. The [slice service](../slice/README.md#accept-settings)
 holds the table, checks every plate configuration's settings against it and supplies it;
 the [front server](../front/README.md#the-list-of-settings-and-the-profile-catalogs-names)
-asks the slice service for it and passes it to the [wizard](../wizard/README.md#advanced-mode)
+asks the slice service for it and passes it to the [wizard](../wizard/README.md#advanced-settings)
 unchanged, keeping no copy from one start to the next, so that the table always matches the
 slice service that is running.
 
-The wizard draws advanced mode from it: the sections, the setting groups, the labels and
+The wizard draws advanced settings from it: the sections, the setting groups, the labels and
 explanations, and a control for each setting made from its kind. The changes box, the change
 details and the plate summary take the profile's value of a setting from it, and the Layout
 step takes the plate's size and height from the printer it names.
@@ -31,8 +32,11 @@ step takes the plate's size and height from the printer it names.
   names a file on the server, and custom G-code are classified as programmatic and left
   out. So are the settings of the filament and printer profiles, which a plate configuration
   may not replace, and the process settings Orca does not offer: those it shows on no page
-  of its process settings (the profile's own bookkeeping among them), and the one that holds
-  a list of values, which no entry's kind can describe. Each process setting of the pinned
+  of its process settings (the profile's own bookkeeping among them), the one that holds
+  a list of values, which no entry's kind can describe, and the four that hold text in a form
+  of Orca's own, which no entry can check: `notes` (free text kept with the profile),
+  `extra_solid_infills` (a list of layers), `sparse_infill_rotate_template` and
+  `solid_infill_rotate_template` (templates of angles). Each process setting of the pinned
   Orca is classified, as a parameter, as programmatic or as not offered, by the person or
   agent doing the work; the programmatic and the not offered are listed in the slice
   service's folder by name, each with its reason. A setting classified nowhere fails the
@@ -41,6 +45,8 @@ step takes the plate's size and height from the printer it names.
 - **What the table holds is what the slice service accepts.** A setting is in the table
   exactly when a plate configuration may set it, and a value is accepted exactly when it
   fits the setting's entry ([Settings in phase 2](plate-configuration.md#settings-in-phase-2)).
+  A plate configuration that sets a setting not offered, the four text settings among them,
+  is refused as one that sets a programmatic setting is (`slice.bad_overrides`).
 
 ## Fields
 
@@ -59,7 +65,7 @@ step takes the plate's size and height from the printer it names.
 | `name` | string | yes | Orca's own name for the setting, the key a plate configuration's `overrides` uses (`sparse_infill_density`). |
 | `kind` | string | yes | `"choice"`, `"number"` or `"text"`. |
 | `label` | string | yes | Orca's label for the setting, as Orca shows it ("Sparse infill density"). |
-| `section` | string | yes | The page of Orca's process settings it is on ("Strength"), which is advanced mode's section. |
+| `section` | string | yes | The page of Orca's process settings it is on ("Strength"), which is the section of advanced settings. |
 | `group` | string | yes | The setting group it is in on that page ("Sparse infill"). |
 | `explanation` | string | yes | Orca's explanation of the setting, its tooltip in Orca, as Orca wrote it. Empty when Orca has none. |
 | `unit` | string | no | Orca's word for the unit shown after the value ("mm", "mm/s", "%"). Left out when Orca shows none. |
@@ -69,6 +75,10 @@ step takes the plate's size and height from the printer it names.
 | `min` | number | no | With `kind` `"number"`: the least value Orca allows, when it sets one. For a percentage, in percent. |
 | `max` | number | no | With `kind` `"number"`: the greatest value Orca allows, when it sets one. |
 | `max_length` | integer | with `kind` `"text"` | The most characters the value may hold: the length of the longest text value of that setting in the profile catalog, and never less than 1. |
+
+The kind `"text"` stays in the format, for a setting a later Orca version may add, though at
+the pinned Orca 2.4.2 no setting of the table is of that kind once the four text settings are
+not offered.
 
 A field not listed for an entry's kind is left out of that entry.
 
@@ -85,7 +95,7 @@ first value of the list, the standard nozzle's, whatever the printer's nozzle, a
 first value is the one given. Every process profile of `catalog.processes` has an entry, and
 every entry holds every setting of `settings`.
 
-What the wizard shows as **the profile's value** of a setting (in advanced mode's "Profile
+What the wizard shows as **the profile's value** of a setting (in advanced settings' "Profile
 0.24 mm · Reset" and in the change details) is the configuration profile's own override of
 that setting when it has one, and otherwise this value of its process profile
 ([the configuration](configuration.md#profile)).
@@ -120,9 +130,9 @@ figures, and the placement checks of the wizard and of the slice service use the
   Orca's own, compared exactly. A setting's `label`, `section`, `group`, `explanation` and a
   choice's `label` are Orca's words, in English, shown as they are; PenguinSlicer writes none
   of them, except the "Off" and "On" of an on-and-off setting.
-- **338 settings.** The pinned Orca 2.4.2 has 355 process settings, of which 338 are
-  parameters; the table with every process profile's values is 379 kilobytes, 35 compressed,
-  and it is served compressed.
+- **334 settings.** The pinned Orca 2.4.2 has 355 process settings, of which 334 are
+  parameters, 3 programmatic and 18 not offered; the table with every process profile's
+  values is about 366 kB, about 34 kB compressed, and it is served compressed.
 - **A format number.** A change that a wizard of the previous version could not read takes
   a new `format`; a field added with a meaning when it is left out does not.
 

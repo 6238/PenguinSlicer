@@ -294,3 +294,96 @@ def test_every_request_that_acts_for_a_group_checks_it(tmp_path, clock, header, 
             assert code == "front.group_not_allowed", (method, rule)
             refusals += 1
     assert len(log.events("refused")) == refusals
+
+
+# A user in very many groups (the owner's feedback on the phase 2 review, item 24): the
+# cookie keeps the groups in Onshape's order while it stays under 3,800 bytes.
+
+def signed_in_as(monkeypatch, tmp_path, clock, identity, log):
+    """A front server whose development identity is `identity`, signed in through
+    `/signin` as the page's trip does."""
+    from penguin_front import identity as identity_module
+
+    monkeypatch.setattr(identity_module, "DEV_IDENTITY", identity)
+    app = front(tmp_path, clock, log)
+    client = app.test_client()
+    sign_in(client)
+    return app, client
+
+
+def crowded(count, name_chars=80, tokens_chars=40):
+    """A user in `count` groups of `name_chars`-character names, with tokens of
+    `tokens_chars` characters, in Onshape's order."""
+    return Identity("5f0c2a9e1b7d4c3a8e6f1234", "A User",
+                    tuple((f"{n:024x}", f"{n:03d} " + "g" * (name_chars - 4))
+                          for n in range(count)),
+                    {"access": "a" * tokens_chars, "refresh": "r" * tokens_chars}, 0)
+
+
+def cookie_size(client):
+    value = client.get_cookie(COOKIE_NAME).value
+    return len(COOKIE_NAME) + 1 + len(value)
+
+
+@pytest.mark.parametrize("count, name_chars, tokens_chars", [
+    (80, 80, 40), (200, 40, 40), (60, 20, 40), (40, 80, 1_000), (30, 40, 1_200)])
+def test_a_user_in_more_groups_than_fit_signs_in_with_the_first_that_fit(
+        monkeypatch, tmp_path, clock, count, name_chars, tokens_chars):
+    from penguin_front.cookie import COOKIE_SIZE_LINE_BYTES
+
+    log = Lines()
+    many = crowded(count, name_chars, tokens_chars)
+    _app, client = signed_in_as(monkeypatch, tmp_path, clock, many, log)
+    me = client.get("/api/me").get_json()
+    kept = [(g["id"], g["name"]) for g in me["groups"]]
+    # Onshape's order, the first ones, as many as keep the cookie under the line, and not
+    # one more: the next group would have taken it to the line or past it.
+    assert 1 <= len(kept) < count and tuple(kept) == many.groups[:len(kept)]
+    assert cookie_size(client) < COOKIE_SIZE_LINE_BYTES
+    one_more = CookieKey(KEY).seal(Identity(many.user_id, many.user_name,
+                                            many.groups[:len(kept) + 1], many.tokens,
+                                            int(clock.now())))
+    assert len(COOKIE_NAME) + 1 + len(one_more) >= COOKIE_SIZE_LINE_BYTES
+    [line] = log.events("groups_dropped")
+    assert line == {"event": "groups_dropped", "user_key": many.user_id, "kept": len(kept),
+                    "dropped": count - len(kept), "bytes": cookie_size(client)}
+    assert log.events("cookie_large") == []
+
+
+def test_a_user_in_more_groups_than_fit_uses_the_groups_kept_and_not_the_dropped(
+        monkeypatch, tmp_path, clock):
+    log = Lines()
+    many = crowded(80)
+    _app, client = signed_in_as(monkeypatch, tmp_path, clock, many, log)
+    kept = client.get("/api/me").get_json()["groups"]
+    last_kept, first_dropped = kept[-1]["id"], many.groups[len(kept)][0]
+    answer = client.get("/api/configuration", headers={"X-PenguinSlicer-Group": last_kept})
+    assert answer.status_code == 200
+    assert answer.get_json()["source"] == "default"
+    refused = client.get("/api/configuration",
+                         headers={"X-PenguinSlicer-Group": first_dropped})
+    assert refused.status_code == 403
+    assert refused.get_json()["code"] == "front.group_not_allowed"
+    [line] = log.events("refused")
+    assert line["why"] == "a group the cookie does not list"
+
+
+def test_a_user_in_a_few_groups_keeps_them_all_and_no_line_is_written(monkeypatch, tmp_path,
+                                                                      clock):
+    log = Lines()
+    few = crowded(3, 80, 1_000)
+    _app, client = signed_in_as(monkeypatch, tmp_path, clock, few, log)
+    assert len(client.get("/api/me").get_json()["groups"]) == 3
+    assert log.events("groups_dropped") == []
+
+
+def test_a_cookie_moved_on_keeps_the_same_groups_and_drops_none_again(monkeypatch, tmp_path,
+                                                                     clock):
+    log = Lines()
+    _app, client = signed_in_as(monkeypatch, tmp_path, clock, crowded(80), log)
+    before = client.get("/api/me").get_json()["groups"]
+    clock.advance(2 * 86_400)
+    answer = client.get("/api/me")
+    assert any(v.startswith(COOKIE_NAME + "=") for v in answer.headers.getlist("Set-Cookie"))
+    assert client.get("/api/me").get_json()["groups"] == before
+    assert len(log.events("groups_dropped")) == 1

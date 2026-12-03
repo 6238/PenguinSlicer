@@ -103,7 +103,7 @@ export const TOO_TALL = (name, height, units, limit) => ({
 // joined a full plate, or a page opened again): the wizard's own words.
 export const WAITS_BESIDE = (name) => ({
   what: `${name} waits beside the plate: no spot on the plate is free for it.`,
-  todo: 'Press Arrange to make room, or lower the quantities and print the rest on a new plate.',
+  todo: 'Press Arrange to make room, or lower some quantities and print the rest later.',
 });
 export const TURN_TO_FIT = 'Turn it to fit';
 
@@ -118,8 +118,8 @@ export const BESIDE_TODO = (n) => `No spot on the plate is free for ${n === 1 ? 
 export const ARRANGED = (n) => `Arranged ${plural(n, 'instance', 'instances')}.`;
 export const ARRANGED_AGAIN = 'Arranged the plate again to make room.';
 export const ARRANGE_PARTIAL = (placed, parked) => `Arrange placed ${placed} of ${placed + parked} instances; ${plural(parked, 'instance does', 'instances do')} not fit and ${parked === 1 ? 'waits' : 'wait'} beside the plate.`;
-export const ARRANGE_PARTIAL_OFFER = (changed, allFit) => `Arrange keeps how each instance lies. With ${plural(changed, 'instance', 'instances')} laid the best way, ${allFit ? 'everything would fit' : 'more would fit'}. Or lower the quantities and print the rest on a new plate.`;
-export const ARRANGE_PARTIAL_TODO = 'Lower the quantities and print the rest on a new plate, or turn or lay instances another way to make room.';
+export const ARRANGE_PARTIAL_OFFER = (changed, allFit) => `Arrange keeps how each instance lies. With ${plural(changed, 'instance', 'instances')} laid the best way, ${allFit ? 'everything would fit' : 'more would fit'}. Or lower some quantities and print the rest later.`;
+export const ARRANGE_PARTIAL_TODO = 'Lower some quantities and print the rest later, or turn or lay instances another way to make room.';
 export const LAY_THEM_BEST = (allFit, more) => `Lay them the best way: ${allFit ? 'all fit' : `${more} more fit`}`;
 export const BACK_TO_PARTS = 'Back to Parts';
 export const LAID_BEST_AND_ARRANGED = (n, placed, all) => `Laid ${plural(n, 'instance', 'instances')} the best way and arranged again: ${all ? 'every instance now fits.' : `${plural(placed, 'instance fits', 'instances fit')} now.`}`;

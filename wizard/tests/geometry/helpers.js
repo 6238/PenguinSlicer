@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { convexHull } from '../../src/geometry/hull.js';
 import { readBinaryStl } from '../../src/geometry/stl.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -22,6 +23,10 @@ export const readRealPart = (file) => readBinaryStl(bufferOf(join(REAL_PARTS, fi
 export const readMadePart = (file) => readBinaryStl(bufferOf(join(MADE_PARTS, file)), 'mm');
 export const readContractPart = (file) => readBinaryStl(bufferOf(join(CONTRACT_PARTS, file)), 'mm');
 export const fileBuffer = bufferOf;
+
+// A part as the placement check takes it (placement.js, checkPlate): its hull's corners and its
+// triangles.
+export const geometryOf = (mesh) => ({ points: convexHull(mesh.positions).points, positions: mesh.positions });
 
 // Every way `hull` could fail to be the convex hull of `points`: a point outside a face, a
 // face whose neighbour does not share its edge, a face with no area. Empty when it is valid.

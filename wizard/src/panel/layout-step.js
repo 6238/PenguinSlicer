@@ -54,9 +54,27 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
     b.addEventListener('click', run);
   }
 
-  // ---- the status line: a click on a red one scrolls to the messages
+  // ---- the status line: a click on a red one brings the messages under the view into sight
   const alert = $('#layout-alert');
-  alert.addEventListener('click', () => $('#layout-errors').scrollIntoView({ block: 'start' }));
+  alert.addEventListener('click', () => $('#layout-errors').scrollIntoView({ block: 'nearest' }));
+
+  // The view never moves on the page by itself (feedback items 11 and 13; the final review,
+  // round 1). Above it, only the status line, whose height never changes; under it, the selection
+  // line and the messages, which may grow and shrink. Growing under the view moves nothing above
+  // it; shrinking could, when the panel is scrolled to its end and the browser pulls the page
+  // down to fill it. So the step's height only grows while the user is on it: what the messages
+  // gave back is kept as room at the end of the step until the user next comes to it. Everything
+  // is drawn at every change, during a drag or a turn as well, so that the words always agree
+  // with the instances drawn red.
+  let floor = 0;
+  function keepHeight() {
+    const h = section.offsetHeight;
+    if (h > floor) { floor = h; section.style.minHeight = `${h}px`; }
+  }
+  function freeHeight() {
+    floor = 0;
+    section.style.minHeight = '';
+  }
 
   // A part's colour on the plate is its colour on the Parts step: by its place in the list.
   const colourOf = (key) => {
@@ -106,14 +124,21 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
       return node;
     };
     const act = (a) => ({ label: a.label, onClick: (e) => { e.stopPropagation(); a.run(); } });
+    // What holds Next comes first, every piece of it a red message (feedback item 2). An instance
+    // beside the plate that no problem names (one laid down, or turned, with no free spot left)
+    // holds Next too (layout.js's rule, which no problem then names), so it gets a red message of
+    // its own, in the status line's words.
+    const holds = m.problems.map((p) => ({ what: p.what, todo: p.todo, actions: p.action ? [act(p.action)] : [], instances: p.instances }));
+    const beside = m.instances.filter((i) => i.beside).map((i) => i.id);
+    if (beside.length && m.problems.every((p) => !p.instances.some((id) => beside.includes(id)))) {
+      holds.push({ what: W.DO_NOT_FIT(beside.length), actions: [], instances: beside });
+    }
+    if (holds.length) {
+      out.push(el('div', 'hint fix-first', W.FIX_THESE(holds.length)));
+      for (const h of holds) out.push(selecting(message({ kind: 'error', what: h.what, todo: h.todo, actions: h.actions }), h.instances));
+    }
     for (const note of m.notes) {
       out.push(selecting(message({ kind: note.kind, what: note.what, todo: note.todo, actions: (note.actions || []).map(act) }), note.kind === 'ok' ? null : note.instances));
-    }
-    if (m.problems.length) {
-      out.push(el('div', 'hint fix-first', W.FIX_THESE(m.problems.length)));
-      for (const p of m.problems) {
-        out.push(selecting(message({ kind: 'error', what: p.what, todo: p.todo, actions: p.action ? [act(p.action)] : [] }), p.instances));
-      }
     }
     box.replaceChildren(...out);
   }
@@ -121,9 +146,10 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
   function draw() {
     const m = layout.model();
     drawStatus(m);
-    drawSelection(m);
     drawMessages(m);
+    drawSelection(m);
     $('#layout-info').textContent = m.figures;
+    keepHeight();
   }
 
   // drawn at most once a frame: during a drag the layout changes on every pointer move
@@ -135,6 +161,7 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
   // Each use of the view, from showing the step to leaving it, sends one drawing summary.
   store.subscribe((state, before) => {
     if (state.step === 'layout' && before.step !== 'layout') {
+      freeHeight();
       ensureView();
       view?.beginUse();
       draw();

@@ -1,5 +1,5 @@
 """Phase 2's "Done when" with the real Orca, in a browser: a small real part added from its STL
-file in the wizard, laid out by the wizard, one setting changed in advanced mode, the plate
+file in the wizard, laid out by the wizard, one setting changed in advanced settings, the plate
 configuration the page made sliced by the pinned Orca through the slice service, the layer
 preview drawing the real sliced file and the layer bar changing it, and the file downloaded
 from the Send step. Under the real-Orca lock (`make -C together test-orca`)."""
@@ -21,7 +21,7 @@ SLICE_BACKSTOP_MS = 120_000
 
 @pytest.mark.keep_sliced
 def test_a_plate_the_page_made_is_sliced_by_the_real_orca_and_drawn_and_downloaded(wizard, slice_service):
-    # At 320 px advanced mode lists every section in one column.
+    # At 320 px advanced settings lists every section in one column.
     w = wizard(width=320, height=900)
     w.add_parts([PULLEY])
     w.next("settings")
@@ -59,7 +59,7 @@ def test_a_plate_the_page_made_is_sliced_by_the_real_orca_and_drawn_and_download
         assert archive.testzip() is None
         used = json.loads(archive.read("Metadata/project_settings.config"))
         objects = json.loads(archive.read("Metadata/plate_1.json"))["bbox_objects"]
-    # The setting changed in advanced mode is the one the real Orca sliced with.
+    # The setting changed in advanced settings is the one the real Orca sliced with.
     assert used["sparse_infill_density"] == "35%"
     assert [o["name"] for o in objects] == ["pulley-v3 #1"]
     assert w.problems == []

@@ -7,23 +7,18 @@
 //   wizard.preview_failed         the preview's own code failed, or its worker did: a fault of
 //                                 the page's own;
 //   wizard.preview_not_drawable   the browser has no 3D drawing (WebGL 2) to draw it with.
-// The sliced file itself is not in question in any of them, so each remedy keeps Download.
+// The first two are failures of the service, in the service's words (contracts/error-report.md):
+// `retryable` true, since a new slice (Slice again, for the first) or reloading the page (the
+// second) may mend them. The third is the user's to mend, and its remedy keeps Download.
+import { SERVICE_WORDS } from '../service-words.js';
 
 export const PREVIEW_UNREADABLE = 'wizard.preview_unreadable';
 export const PREVIEW_FAILED = 'wizard.preview_failed';
 export const PREVIEW_NOT_DRAWABLE = 'wizard.preview_not_drawable';
 
 const SENTENCES = {
-  [PREVIEW_UNREADABLE]: {
-    message: 'PenguinSlicer could not read this plate\'s sliced file to draw its preview.',
-    remedy: 'Slice the plate again; the sliced file can still be downloaded on the Send step.',
-    retryable: false,
-  },
-  [PREVIEW_FAILED]: {
-    message: 'PenguinSlicer could not draw the layer preview of this plate.',
-    remedy: 'Reload the page; your parts, layout and settings are kept in this browser.',
-    retryable: true,
-  },
+  [PREVIEW_UNREADABLE]: { ...SERVICE_WORDS, retryable: true },
+  [PREVIEW_FAILED]: { ...SERVICE_WORDS, retryable: true },
   [PREVIEW_NOT_DRAWABLE]: {
     message: 'This browser cannot draw the layer preview: its 3D drawing is turned off or missing.',
     remedy: 'Turn on hardware acceleration in the browser\'s settings, or use a current Chrome; the sliced file can still be downloaded on the Send step.',

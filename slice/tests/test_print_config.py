@@ -111,7 +111,7 @@ class TestOverrides:
         # Once the only overrides; now they are no setting of Orca's.
         with pytest.raises(OverrideError) as caught:
             validate_overrides({"infill": 20})
-        assert caught.value.message == "The setting infill is not a print setting the slicer knows."
+        assert caught.value.message == "The setting infill cannot be changed here."
 
     def test_write_process_with_overrides(self, tmp_path):
         out = write_process_with_overrides(DEFAULT_PROFILES.process, {"wall_loops": "4"}, tmp_path / "process.json")

@@ -17,7 +17,6 @@ from front_helpers import Lines, environ, shut
 from penguin_front import following, sliced
 from penguin_front.app import create_app
 from penguin_front.buckets import BucketUnavailable, FolderBucket, NotFound
-from penguin_front.errors import FRONT_REPORTS
 from penguin_front.following import Follower, held_back, reports_of
 from penguin_front.keeping import Keeping
 from penguin_front.records import read_record, write_record
@@ -725,6 +724,8 @@ def test_a_sliced_file_over_the_limit_is_not_stored_and_reaches_the_page_failed(
     assert "sliced_file" not in failed
     assert failed["error"]["code"] == "front.sliced_file_too_large"
     assert failed["error"]["retryable"] is False
+    # The slice service's words for the same limit (the owner's phase 2 review, items 1 and 2).
+    assert failed["error"]["remedy"] == "Remove some instances, print them later, and slice again."
     with pytest.raises(NotFound):
         bucket.get(sliced.file_name(USER, "j1"))
     assert requests_of(standin, "DELETE", "/slices/j1/file")
@@ -737,14 +738,6 @@ def test_a_sliced_file_over_the_limit_is_not_stored_and_reaches_the_page_failed(
         assert line["size_bytes"] == len(FILE)
     else:
         assert len(FILE) - 1 < line["size_bytes"] <= len(FILE)
-
-
-def test_the_sentence_of_a_sliced_file_too_large_gives_the_limit_in_the_megabytes_a_user_reads():
-    # The wizard shows every file size in megabytes of a million bytes, to one decimal, so the
-    # sentence counts the limit the same way: "52.4 MB", as the slice service's sentence does.
-    figure = f"{sliced.MAX_SLICED_FILE_BYTES / 1_000_000:.1f} MB"
-    assert figure == "52.4 MB"
-    assert f"larger than {figure}" in FRONT_REPORTS["front.sliced_file_too_large"]["message"]
 
 
 def test_a_sliced_file_at_the_limit_is_stored(app, standin, bucket):

@@ -278,8 +278,8 @@ test('an answer to /api/me the page cannot use is the wizard\'s own report, show
   const a = await openPage(b, 'A');
   assert.equal(a.opened.opened, false);
   assert.equal(a.panel.notices.length, 1);
-  assert.equal(a.panel.notices[0].what, 'The server gave an answer this page cannot read.');
-  assert.equal(a.panel.notices[0].todo, 'Reload the page to try again.');
+  assert.equal(a.panel.notices[0].what, 'Something went wrong inside PenguinSlicer.');
+  assert.equal(a.panel.notices[0].todo, 'Tell the PenguinSlicer team what you were doing when it happened.');
   assert.equal(b.server.made('GET', '/api/me').length, 1);
 });
 
@@ -289,7 +289,7 @@ test('a configuration the page cannot use is the wizard\'s own report, shown', a
   const a = await openPage(b, 'A');
   assert.equal(a.opened.opened, true);
   assert.equal(a.store.get().configName, null);
-  assert.deepEqual(a.panel.notices.map((n) => n.what), ['The server gave an answer this page cannot read.']);
+  assert.deepEqual(a.panel.notices.map((n) => n.what), ['Something went wrong inside PenguinSlicer.']);
 });
 
 test('a table of settings refused with a report shows its sentences; the configuration is still read', async () => {

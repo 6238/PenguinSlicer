@@ -9,18 +9,21 @@ slices measured on an aarch64 Linux machine (slice/README-details.md, "Plate lim
 import os
 import re
 
-# One part. The triangle cap bounds the time to read and check a part, not Orca's memory.
-MAX_PART_TRIANGLES = 150_000
-MAX_PART_BYTES = 84 + 50 * MAX_PART_TRIANGLES     # a binary STL of exactly that many triangles
+# One part: 7.5 MB (7.5 x 1,024 x 1,024 bytes), and the most triangles a binary STL (84 bytes,
+# then 50 a triangle) holds within it, 7,864,284 bytes, so the two limits meet (the owner's
+# feedback on the phase 2 review, item 20). The triangle cap bounds the time to read and check
+# a part, not Orca's memory; that time was measured at 150,000 triangles.
+MAX_PART_BYTES = 7_864_320
+MAX_PART_TRIANGLES = (MAX_PART_BYTES - 84) // 50     # 157,284
 
 # One plate, one plate configuration. Hex shaft spacers in a grid (slice/README-details.md, "Plate
 # limits"): 100 peaked at 488 to 513 MB, 150 at 643 to 649 MB, 196 at 815 to 829 MB. Larger
 # parts cost more an instance (a real 19 mm pulley of 4,608 triangles about 20 MB, so 150 of
 # them pass 2.5 GB); the memory watchdog, not this count, is what protects the machine.
 MAX_INSTANCES = 150
-# Distinct parts the instances use. Not a measured limit: it bounds the upload (instances of
-# one part share one STL file, so the upload is MAX_PARTS x MAX_PART_BYTES at most), and is
-# what the old cap of 25 instances already implied. There is no cap on the triangles of the
+# Distinct parts the instances use. Not a measured limit: it bounds the parts one plate makes
+# the service hold (instances of one part share one uploaded part, each uploaded by itself
+# within MAX_PART_BYTES). There is no cap on the triangles of the
 # whole plate: none was measured to refuse a plate the watchdog would have stopped without
 # also refusing plates that slice, so the watchdog alone decides.
 MAX_PARTS = 25
@@ -69,20 +72,34 @@ TIME_SUPPORTS_FACTOR = 1.3
 MEASURE_STOP_MB = 3 * 1024                        # 3 GB: the memory watchdog's ceiling while measuring
 MEASURE_MAX_SECONDS = 180
 
-# The sentences, one per limit. {name} is filled in by the caller.
+
+
+def size_words(size):
+    """A size of a file as a user reads it (contracts/README.md, "Sizes a user reads"): bytes
+    under 1,024; else kilobytes of 1,024 bytes, then megabytes of 1,048,576 bytes, in tenths
+    rounded up, with the decimal only when it is not 0 ("7.5 MB", "50 MB", "1,023.9 kB")."""
+    if size < 1024:
+        return "1 byte" if size == 1 else f"{size:,} bytes"
+    tenths, unit = (10 * size + 1023) // 1024, "kB"
+    if tenths >= 10_240:
+        tenths, unit = (10 * size + 1_048_575) // 1_048_576, "MB"
+    whole, tenth = divmod(tenths, 10)
+    return f"{whole:,}.{tenth} {unit}" if tenth else f"{whole:,} {unit}"
+
+
+# The sentences, one per limit. {name} is filled in by the caller. A limit of size is stated by
+# size_words, never in bytes.
 TOO_DETAILED_MESSAGE = ("{name} is too detailed to print here "
                         f"(over {MAX_PART_TRIANGLES:,} triangles).")
 # An upload whose Content-Length is over the byte cap, refused before its body is read.
-TOO_DETAILED_BYTES_MESSAGE = ("{name} is too detailed to print here "
-                              f"(over {MAX_PART_BYTES:,} bytes, the size of {MAX_PART_TRIANGLES:,} triangles).")
-TOO_MANY_INSTANCES_MESSAGE = ("This plate has {count:,} instances; the slicer takes up to "
-                              f"{MAX_INSTANCES} on one plate, so print the rest on a new plate.")
-TOO_MANY_PARTS_MESSAGE = ("This plate uses {count:,} different parts; the slicer takes up to "
-                          f"{MAX_PARTS} on one plate, so print the rest on a new plate.")
-# The limit in the megabytes a user reads on the panel (a million bytes, to one decimal, as the
-# wizard shows every file size), not the contracts' 50 MB of 1,048,576 bytes: "52.4 MB".
+TOO_DETAILED_BYTES_MESSAGE = f"This part is too detailed to print here: it is larger than {size_words(MAX_PART_BYTES)}."
+# The two limits say "printed together", as the wizard's do (the owner's phase 2 review, item 2).
+TOO_MANY_INSTANCES_MESSAGE = ("This plate has {count:,} instances; up to "
+                              f"{MAX_INSTANCES} can be printed together.")
+TOO_MANY_PARTS_MESSAGE = ("This plate uses {count:,} different parts; up to "
+                          f"{MAX_PARTS} can be printed together.")
 OUTPUT_TOO_LARGE_MESSAGE = ("The sliced file of this plate is larger than the "
-                            f"{MAX_SLICED_FILE_BYTES / 1_000_000:.1f} MB a sliced file may be.")
+                            f"{size_words(MAX_SLICED_FILE_BYTES)} a sliced file may be.")
 TOO_SMALL_MESSAGE ="{name} is too small to print ({x} x {y} x {z} mm)."
 TOO_THIN_MESSAGE = "{name} is flat: it is {thickness} mm thick, too thin to print."
 MIN_PART_EXTENT_MM = 0.1                          # a part must be more than this in every direction

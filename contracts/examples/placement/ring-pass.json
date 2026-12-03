@@ -1,0 +1,41 @@
+{
+  "description": "A spacer inside a ring's hole, 5.01 mm from the hole's nearest side, supports off",
+  "plate_configuration": {
+    "plate_id": "55d6c768-28b8-500d-9feb-21233e182a7d",
+    "submission_id": "95fbcec4-bb49-5666-8b91-28c4687fd757",
+    "parts": {
+      "ring": {
+        "name": "Ring",
+        "sha256": "b65f47b5b9551ded7b428fd5ebf5cfffd1d19dd8cf79d6f4523564bde5b6c1a0",
+        "units": "mm"
+      },
+      "spacer": {
+        "name": "Spacer",
+        "sha256": "fb78e3c785af625f95c6c8d63c60354f5bcea552bc5bdf670a0f006ab8608f0d",
+        "units": "mm"
+      }
+    },
+    "instances": [
+      {
+        "ref": "ring",
+        "orientation": "+z",
+        "angle": 0,
+        "x": 170.0,
+        "y": 160.0
+      },
+      {
+        "ref": "spacer",
+        "orientation": "+z",
+        "angle": 0,
+        "x": 165.01,
+        "y": 160.0
+      }
+    ],
+    "overrides": {
+      "enable_support": "0"
+    }
+  },
+  "expected": {
+    "accepted": true
+  }
+}

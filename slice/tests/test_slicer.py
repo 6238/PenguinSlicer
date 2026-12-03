@@ -360,7 +360,8 @@ class TestReadSummary:
             read_summary(archive, out)
         report = error_report(caught.value)
         assert (report["code"], report["message"], report["retryable"]) == (
-            "slice.unreadable_output", "The sliced file the slicer wrote is damaged.", True)
+            "slice.unreadable_output", "Something went wrong inside PenguinSlicer.", True)
+        assert report["detail"].startswith("The sliced file the slicer wrote is damaged.\n")
         assert "NotImplementedError" in report["detail"] and "23.5" in report["detail"]
 
     def test_archive_without_gcode_entry_names_contents(self, out):
@@ -600,7 +601,7 @@ class TestPlateSlice:
             with pytest.raises(SliceError) as caught:
                 slicer.slice_plate(model, slicer.DEFAULT_PROFILES, out)
         assert (caught.value.error_code, caught.value.message) == (
-            "slice.out_of_memory", "This plate is too large to slice: the slicer ran out of memory.")
+            "slice.out_of_memory", "This plate is too large to slice.")
 
     @pytest.mark.parametrize("returncode, error_code", [
         (-signal.SIGKILL, "slice.orca_killed"), (-signal.SIGSEGV, "slice.orca_crashed"),

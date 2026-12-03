@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The look of the Settings step and advanced mode beside the mockup's: pictures of the whole panel
+"""The look of the Settings step and advanced settings beside the mockup's: pictures of the whole panel
 of the mockup (docs/mockups/print-wizard, version 8, standalone) and of the built page (wizard/dist/,
 served by the fake front server) at 320, 480, 520 and 680 px, in each state the mockup shows: the
-step with no change; the step with two quick changes (the caution, the changes box); advanced mode
-with those changes (the accordion below 480 px, the rail from 480 px); advanced mode with a
+step with no change; the step with two quick changes (the caution, the changes box); advanced settings
+with those changes (the accordion below 480 px, the rail from 480 px); advanced settings with a
 section or setting group closed; a value refused where it is typed; Reset all asking first. Written
 in pairs to docs/orchestration/phase-2/look/wizard-5a/, with index.html, which shows each pair side
 by side.
@@ -37,10 +37,10 @@ WIDTHS = [320, 480, 520, 680]
 HEIGHT = 760
 PRINTER = "Bambu Lab H2S 0.6 nozzle"
 STATES = [
-    ("step", "The Settings step with no change: Filament, Profile, the four quick changes, Advanced mode"),
+    ("step", "The Settings step with no change: Filament, Profile, the four quick changes, Advanced settings"),
     ("changed", "Two quick changes: the caution under the Profile menu and the changes box"),
-    ("advanced", "Advanced mode with those changes: the accordion below 480 px, the rail from 480 px"),
-    ("closed", "Advanced mode with a section (below 480 px) or a setting group (from 480 px) closed"),
+    ("advanced", "Advanced settings with those changes: the accordion below 480 px, the rail from 480 px"),
+    ("closed", "Advanced settings with a section (below 480 px) or a setting group (from 480 px) closed"),
     ("refused", "A value out of range refused where it is typed"),
     ("reset-all", "Reset all asking first (the mockup: the button armed; the guide: a confirmation)"),
 ]
@@ -223,7 +223,7 @@ def write_index():
         ".pair{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}figure{margin:0}"
         "img{border:1px solid #d0d7de;display:block}figcaption{color:#5a6570;font-size:12px;margin-top:4px}"
         "h3{font-size:14px;margin:24px 0 8px}</style></head><body>"
-        "<h1>The Settings step and advanced mode beside the mockup</h1>"
+        "<h1>The Settings step and advanced settings beside the mockup</h1>"
         "<p>Each pair is the mockup's whole panel (left) and the built page's (right) at the same width, in the same state. "
         "The built page is given a configuration and a table of settings made from the mockup's own sample of settings and "
         "profiles. Made by <code>make -C wizard look-settings-step</code>.</p>" + "".join(rows) + "</body></html>",

@@ -88,6 +88,9 @@ deep to read included (`400`), looked at in that order — which is refused
 `slice.bad_plate_configuration` as at any other time, since the body is read before the
 repeat is looked for); every other request is answered as usual until the process exits
 ([the slice service's details, "Asked to stop"](../slice/README-details.md#asked-to-stop)).
+Once its sliced files are collected, a stopping slice service goes on answering, in the same
+way, until its log lines have been gathered, for at most 10 seconds
+([Gathered before it exits](#gathered-before-it-exits)).
 
 **Old and new versions together.** From phase 3 the front server and the slice service are
 deployed apart, so a change to this contract may only add: a new request, a new optional query
@@ -110,7 +113,7 @@ through in pieces with the user key ([`POST /api/parts`](wizard-front-server.md#
 | Status | When | Body |
 |---|---|---|
 | `201` | The part passes the checks and is kept in the part store | The part's record |
-| `413` | A `Content-Length` over 7,500,084 bytes, refused before the body is read; or more than 150,000 triangles | `slice.part_too_detailed`, exactly [examples/error-report-part-over-size.json](examples/error-report-part-over-size.json) for the first case |
+| `413` | A `Content-Length` over 7,864,320 bytes (`MAX_PART_BYTES`), refused before the body is read; or more than 157,284 triangles (`MAX_PART_TRIANGLES`) | `slice.part_too_detailed`, exactly [examples/error-report-part-over-size.json](examples/error-report-part-over-size.json) for the first case |
 | `422` | A check refuses the part | `slice.part_unreadable`, `slice.part_not_binary`, `slice.part_too_small`, `slice.part_no_volume`, `slice.part_too_large` (against the largest printer of the profile catalog) |
 | `400` | No units label, or one that is neither `mm` nor `in` | `slice.bad_units` |
 | `400` | No `Content-Length` | `slice.bad_request` |
@@ -144,7 +147,7 @@ phase 2 form, `Content-Type: application/json`, at most 1,048,576 bytes, with no
 | `400` | Not JSON, a multipart body, or a field missing, unknown or of a bad form | `slice.bad_plate_configuration` |
 | `422` | Parts the part store does not hold under this user key | `slice.part_missing`, with `where.missing_parts` ([Parts missing from the part store](plate-configuration.md#parts-missing-from-the-part-store)) |
 | `422` | Another check refuses it | `slice.too_many_instances`, `slice.too_many_parts`, `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides`, `slice.profile_unreadable`, `slice.part_missing` (an instance naming no key of `parts`), `slice.part_too_large` (against the plate's own printer), `slice.placement_off_plate`, `slice.placement_too_tall`, `slice.placement_too_close` |
-| `503` | One slice running and two waiting: no more may wait | `slice.busy`, `retryable` true |
+| `503` | One slice running and four waiting: no more may wait | `slice.busy`, `retryable` true |
 | `503` | The slice service has been asked to stop | `slice.stopping`, `retryable` true |
 | `400` | No user key | `slice.no_user_key` |
 | `500` | The slice job's folder cannot be made, or a bug | `slice.scratch_unwritable`, `slice.unexpected` |
@@ -268,7 +271,8 @@ this slice service runs, `gzip`-encoded (`Content-Encoding: gzip`) when the requ
 
 ### `GET /log?after=<n>`
 
-**For:** the front server, which gathers the slice service's log lines about once a minute
+**For:** the front server, which gathers the slice service's log lines every 5 seconds, and at
+once again after an answer with `more` true, or with `stopping` true and at least one line,
 and writes them with every other component's into the log
 ([the front server's details](../front/README-details.md#the-log)). The slice service holds no
 credential to store anything itself.
@@ -285,6 +289,7 @@ this process, `0` for none (left out, it is `0`). Any other `after` is answered 
 | `lines` | array | The lines after `n`, oldest first, at most 1,000 in one answer; each is one log line as written, with the field `n` added |
 | `dropped` | integer | How many lines after `n` were dropped from the buffer before they were asked for; 0 when none. They are still in the process's standard error |
 | `more` | boolean | `true` when lines remain after the last one in `lines`; the front server asks again at once |
+| `stopping` | boolean | `true` once the slice service process has been asked to stop, `false` before. When it is `true` and `lines` holds at least one line, the front server asks again at once with `after` set to the last line's `n`, which tells the slice service that those lines were received ([Gathered before it exits](#gathered-before-it-exits)). A front server that does not know the field ignores it |
 
 `n` counts the lines of the process from 1. The slice service keeps the most recent 10,000
 lines in memory; an older one is dropped and counted. Every line carries `n`, `time` (UTC,
@@ -302,6 +307,40 @@ traceback of a thread outside any request or a warning of its `warnings` module,
 reach standard error as plain text, outside the log the front server collects. See [examples/slice-http/log.json](examples/slice-http/log.json): two lines of a
 slice job, then one of the process stopping.
 
+#### Gathered before it exits
+
+A stopping slice service exits only once the front server has received every line it wrote,
+so that a deploy of the slice container loses none of its lines from the log bucket:
+
+1. Once it is drained (its sliced files are collected and nothing waits or runs) and the
+   answers being written have ended, it writes its last line, `slice_service_stopped`. From
+   then on it waits for its lines to be gathered, answering every request as while stopping:
+   `POST /slices` with `503` `slice.stopping`, every other request as usual.
+2. **The receipt.** A `GET /log` whose `after` is at least the `n` of the last line the
+   process has written tells the slice service that the front server holds every line up to
+   it. An `after` counts as a receipt only when it is no greater than the highest `n` the
+   process has handed out in an earlier answer: a larger one is a cursor of another process
+   (the front server's first asking of a new process carries the previous process's `after`,
+   and it asks again from `0` once it sees the changed `process`), and receives nothing. The
+   slice service answers that request, then exits as soon as the answer has been
+   written. A line written while it waits (a refusal of a request, for one) moves the last
+   line on, and the wait goes on until a receipt covers it.
+3. **The bound.** It waits at most 10 seconds from writing `slice_service_stopped`: the
+   gathering's interval of 5 seconds, and a margin of 5 seconds for one late or failed
+   gathering and the answers' round trips. Past the bound it writes the line
+   `slice_service_lines_not_gathered`, with `last_line` (its last line's `n`) and
+   `received` (the highest `after` it was asked with that counted as a receipt, by step 2;
+   `0` for none), and exits; that line
+   and any line not gathered reach only its standard error, and so Railway's log view. A
+   front server that is itself stopping or restarting, or one of a previous version that
+   gathers every 60 seconds and ignores `stopping`, meets the bound.
+4. **A second stop** ends the wait at once: `slice_service_stopped` with `how`
+   `second_stop` is written and the process exits without waiting for a receipt.
+
+With the front server asking every 5 seconds and again at once on `stopping`, the wait for a
+receipt adds at most about 5 seconds to a deploy of the slice container, inside the time
+Railway allows a stopping container, which phase 3 measures.
+
 ## Error codes
 
 The codes of this interface, with the status each is answered with. The others, those of the
@@ -315,7 +354,7 @@ checks and of a slice, are listed in the slice service's details file
 | `slice.bad_units` | `400` | An upload whose units label is missing or is neither `mm` nor `in` |
 | `slice.bad_plate_configuration` | `400`, `413` | A plate configuration that is not JSON, is multipart, breaks its form, or is over 1,048,576 bytes (`413`; a multipart body is `400` whatever its size) |
 | `slice.stopping` | `503` | A new plate configuration while the slice service has been asked to stop; `retryable` true. Never `slice.busy` |
-| `slice.output_too_large` | in a `failed` report | The sliced file would be over 50 MB; stage `saving`, `retryable` false; its sentence is the slice service's own, and its remedy fewer instances or a new plate |
+| `slice.output_too_large` | in a `failed` report | The sliced file would be over 50 MB; stage `saving`, `retryable` false; its sentence is the slice service's own, and its remedy to remove some instances and print them later |
 | `slice.file_gone` | `410` | The sliced file or its summary after the sliced file was deleted, or a sliced file gone from the disk |
 | `slice.not_ready` | `409` | The sliced file, its summary or its deletion asked of a slice job that has not finished |
 | `slice.unknown_job` | `404` | A slice job never known, expired, of another process, or of another user key |
@@ -331,7 +370,7 @@ In [examples/slice-http/](examples/slice-http/):
 | [slices-list.json](examples/slice-http/slices-list.json) | The answer to `GET /slices` holding one running and one done slice job |
 | [events.txt](examples/slice-http/events.txt) | A progress stream from its first event to its final one |
 | [file-deleted.json](examples/slice-http/file-deleted.json) | The answer to `DELETE /slices/<job>/file` |
-| [log.json](examples/slice-http/log.json) | The answer to `GET /log?after=41` |
+| [log.json](examples/slice-http/log.json) | The answer to `GET /log?after=41` from a slice service just asked to stop (`stopping` true) |
 | [no-user-key.json](examples/slice-http/no-user-key.json) | The error report for a request without the user key |
 | [stopping.json](examples/slice-http/stopping.json) | The error report answered to a submission while the slice service stops |
 

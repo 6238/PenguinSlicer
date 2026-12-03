@@ -1,7 +1,7 @@
 // The plate configuration the page makes (src/plate-configuration.js; wizard/README-details.md,
 // "Submitting a plate"; contracts/plate-configuration.md, "To be built"): built from the stored
 // plate, the Settings step's changes and the Layout step's instances, exactly in the contract's
-// phase 2 form, checked against the contract's example and the thirteen shared plates.
+// phase 2 form, checked against the contract's example and the twenty-one shared plates.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -163,13 +163,13 @@ test('the body\'s size is counted in bytes of UTF-8, against the 1 MB of one sub
   assert.equal(MAX_PLATE_CONFIGURATION_BYTES, 1_048_576);
 });
 
-// The thirteen shared plates: each plate's instances, kept in the stored plate's form, come back
+// The twenty-one shared plates: each plate's instances, kept in the stored plate's form, come back
 // from the page as the plate gives them: the same orientation or rotation, angle and position.
 const PLACEMENT = join(EXAMPLES, 'placement');
 const SHARED = readdirSync(PLACEMENT).filter((f) => f.endsWith('.json'));
 
-test('there are thirteen shared plates', () => {
-  assert.equal(SHARED.length, 13);
+test('there are twenty-one shared plates', () => {
+  assert.equal(SHARED.length, 21);
 });
 
 for (const name of SHARED) {

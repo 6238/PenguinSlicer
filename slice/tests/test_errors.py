@@ -22,6 +22,24 @@ from penguin_slice.jobs import JobFailure, JobPool, QueueFull
 from penguin_slice.service import slice_plate_configuration
 from penguin_slice.slicer import OrcaExit
 
+def _contract_check():
+    """contracts/scripts/check_user_words.py, the error report's contract's own check: the kind
+    of every code, the service's words and the words a user never reads, read from the
+    contract itself."""
+    import importlib.util
+    path = CONTRACTS / "scripts" / "check_user_words.py"
+    spec = importlib.util.spec_from_file_location("check_user_words", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+CHECK = _contract_check()
+ERROR_REPORT_DOC = (CONTRACTS / "error-report.md").read_text()
+KIND = CHECK.kinds(ERROR_REPORT_DOC)                 # code -> "service" or "user"
+SERVICE_WORDS = CHECK.service_words(ERROR_REPORT_DOC)  # {"message": ..., "remedy": ...}
+NEVER_READ_RE = CHECK.NEVER_READ_RE
+
 REQUIRED = {"code": str, "message": str, "remedy": str, "retryable": bool, "detail": str}
 OPTIONAL = {"where": dict, "action": str, "orca_sentence": str}
 # The two failures about a gap with nothing under it, the only ones whose report carries
@@ -48,6 +66,7 @@ class Scene:
         self.parts = Parts(tmp_path)
         self.parts.add(BOX)
         self.out = tmp_path / "out"
+        self.buffers = []
 
     def read(self, data):
         return self.parts.read(data)
@@ -61,7 +80,13 @@ class Scene:
     def web(self, executor=None):
         from penguin_slice.web import create_app, slice_worker
         pool = JobPool(slice_worker, executor=executor or mock.Mock(), error_report=error_report)
-        return create_app(self.tmp / "work", pool, start_sweeper=False).test_client(), pool
+        app = create_app(self.tmp / "work", pool, start_sweeper=False)
+        self.buffers.append(app.extensions["penguin_slice_log_buffer"])
+        return app.test_client(), pool
+
+    def log_lines(self):
+        """Every line the HTTP interfaces this scene made have written."""
+        return [line for buffer in self.buffers for line in buffer.read(0)["lines"]]
 
     def orca_exit(self, returncode, return_code=None, archive=None):
         """Orca replaced at slicer.run_process: it writes result.json and the archive."""
@@ -258,13 +283,15 @@ def bug_in_the_pipeline(scene):
 TWO = [{"ref": "box", "orientation": "+z", "angle": 0, "x": 50.0, "y": 50.0},
        {"ref": "box", "orientation": "+z", "angle": 0, "x": 70.0, "y": 50.0}]
 SPACED = [dict(TWO[0]), dict(TWO[1], x=80.0)]
-SERVER = "Slice again; if it fails again, the server needs fixing."
-SERVER_BROKEN = "Nothing on the plate can fix this: the server needs fixing before anything can be sliced."
+# A failure of the service: the user reads the service's words, and the slice service's own
+# sentence (an Expected's `message` for these codes) leads its detail, for the log.
+SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
+SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
 # Written out, not imported, so a change to the remedies fails a test.
-TOO_CLOSE_REMEDY = ("Spread the instances out (or press Arrange), or move some instances to a new plate, and "
+TOO_CLOSE_REMEDY = ("Spread the instances out (or press Arrange), or remove some and print them later; then "
                     "slice again.")
-TOO_CLOSE_SUPPORTS_REMEDY = ("Spread the instances out (or press Arrange), turn supports off, or move some instances "
-                             "to a new plate, and slice again.")
+TOO_CLOSE_SUPPORTS_REMEDY = ("Spread the instances out (or press Arrange), turn supports off, or remove some and "
+                             "print them later; then slice again.")
 ASCII_BOX = b"solid box\n facet normal 0 0 1\n  outer loop\n   vertex 0 0 0\n" + b" " * 100 + b"\nendsolid box\n"
 LOOSE = (FIXTURES / "bad_stls" / "single_triangle.stl").read_bytes()
 EMPTY_LAYERS = "Box #1 has nothing to print between 9.9 and 11.34 mm high, so the layers above would start in mid-air."
@@ -281,21 +308,20 @@ class Expected:
 EXPECTED = {
     "slice.no_user_key": Expected(
         no_user_key, "The slicer was not told whose request this is.", "checking", False, None,
-        "Try again; if it happens again, the server needs fixing.", "POST /parts without X-Penguin-User-Key"),
+        SERVICE_REMEDY, "POST /parts without X-Penguin-User-Key"),
     "slice.bad_plate_configuration": Expected(
         lambda s: s.read(plate_configuration(instances=[])), "This plate configuration could not be read: it has no instances.", "checking",
-        False, None, "Lay out the plate again and send a new slice.", "it has no instances"),
+        False, None, SERVICE_REMEDY, "it has no instances"),
     "slice.too_many_instances": Expected(
         lambda s: s.read(plate_configuration(instances=[TWO[0]] * 151)),
-        "This plate has 151 instances; the slicer takes up to 150 on one plate, so print the rest on a new plate.",
-        "checking", False, "lower_quantities", "Lower the quantities and print the rest on a new plate.",
+        "This plate has 151 instances; up to 150 can be printed together.",
+        "checking", False, "lower_quantities", "Lower some quantities and print the rest later.",
         "151 instances, cap 150"),
     "slice.too_many_parts": Expected(
         lambda s: s.read(plate_configuration(parts={f"p{i}": part_entry("Box", BOX) for i in range(26)},
                                              instances=[dict(TWO[0], ref=f"p{i}") for i in range(26)])),
-        "This plate uses 26 different parts; the slicer takes up to 25 on one plate, so print the rest on a new "
-        "plate.", "checking", False, None, "Use fewer different parts on this plate and print the rest on a new "
-        "plate.",
+        "This plate uses 26 different parts; up to 25 can be printed together.", "checking", False, None,
+        "Use fewer different parts and print the rest later.",
         "26 different parts, cap 25"),
     "slice.unknown_printer": Expected(
         lambda s: s.read(plate_configuration(printer="Nope")), "The printer 'Nope' is not one the slicer knows.", "checking",
@@ -313,14 +339,16 @@ EXPECTED = {
         "override 'wall_loops' is '5.5', not of the form integer"),
     "slice.profile_unreadable": Expected(
         profile_unreadable, "The slicer could not read its settings for this printer.", "checking", False,
-        None, "Slice again later; if it fails again, the server needs fixing.", "JSONDecodeError"),
+        None, SERVICE_REMEDY, "JSONDecodeError"),
+    # Without missing_parts (an instance naming no part of the plate configuration): the page's
+    # fault, a failure of the service; with them, below, one the user can act on.
     "slice.part_missing": Expected(
         lambda s: s.read(plate_configuration(parts={})), "An instance on the plate names a part this plate configuration does not include.",
-        "checking", False, "refresh_parts", "Load the parts again and send a new slice.",
+        "checking", False, None, SERVICE_REMEDY,
         "instance 0 names part 'box', which parts does not list"),
     "slice.bad_units": Expected(
         bad_units, "The slicer was not told whether this part is in millimetres or inches.", "checking", False, None,
-        "Choose millimetres or inches for the part and add it again.", "units 'cm', not 'mm' or 'in'"),
+        SERVICE_REMEDY, "units 'cm', not 'mm' or 'in'"),
     # The part checks run when a part is added, on the Parts step: their remedies are about
     # adding it (service.UPLOAD_REMEDIES); the same codes from a slice are tested below.
     "slice.part_unreadable": Expected(
@@ -330,9 +358,9 @@ EXPECTED = {
         lambda s: stl(s, ASCII_BOX), "The file for this part is a text STL; the slicer needs a binary STL.",
         "checking", False, None, "Export the part again as a binary STL and add it again.", "bytes of ASCII STL"),
     "slice.part_too_detailed": Expected(
-        oversize, "This part is too detailed to print here (over 7,500,084 bytes, the size of 150,000 triangles).",
+        oversize, "This part is too detailed to print here: it is larger than 7.5 MB.",
         "checking", False, None, "Export the part with a coarser tessellation, or simplify it, and add it again.",
-        "upload Content-Length 7,500,085 bytes, cap 7,500,084"),
+        "upload Content-Length 7,864,321 bytes, cap 7,864,320"),
     "slice.part_too_small": Expected(
         lambda s: stl(s, box_stl(0.05, 0.05, 0.05)), "This part is too small to print (0.05 x 0.05 x 0.05 mm).",
         "checking", False, None, "Check the part's units and size, and add it again.",
@@ -365,33 +393,30 @@ EXPECTED = {
         "Your plate will be sliced as soon as the slicer is back.",
         "asked to stop; finishing the running slice job before exiting"),
     "slice.scratch_unwritable": Expected(
-        disk_full, "The slicer could not write its working files.", "building", True, None,
-        "Slice again in a few minutes; if it fails again, the server needs more free disk space.",
+        disk_full, "The slicer could not write its working files.", "building", True, None, SERVICE_REMEDY,
         "No space left on device"),
     "slice.orca_missing": Expected(
-        orca_missing, "The slicer could not be started.", "slicing", False, None, SERVER_BROKEN,
+        orca_missing, "The slicer could not be started.", "slicing", False, None, SERVICE_REMEDY,
         "Orca Slicer is missing at "),
     "slice.orca_unstartable": Expected(
-        lambda s: s.slice(), "The slicer could not be started.", "slicing", False, None, SERVER_BROKEN,
+        lambda s: s.slice(), "The slicer could not be started.", "slicing", False, None, SERVICE_REMEDY,
         "Permission denied"),
     "slice.timeout": Expected(
         timeout, "The slicer took too long on this plate.", "slicing", True, "lower_quantities",
         "Try again, or slice fewer instances at once.", "orca code timeout\nstopped by the slice service (timeout)"),
     "slice.cancelled": Expected(
-        cancelled, "The slice was cancelled.", "slicing", True, None, "Send the slice again when you want it.",
+        cancelled, "The slice was cancelled.", "slicing", True, None, SERVICE_REMEDY,
         "stopped by the slice service (cancel) with SIGTERM"),
     "slice.out_of_memory": Expected(
-        over_the_memory_ceiling(SPACED), "This plate is too large to slice: the slicer needed more than the 2,000 MB "
-                                         "of memory it may use.", "slicing", False,
-        "lower_quantities", "Remove some instances or the largest part and print them on a new plate.",
+        over_the_memory_ceiling(SPACED), "This plate is too large to slice.", "slicing", False,
+        "lower_quantities", "Remove some instances or the largest part and print them later.",
         "Orca's processes reached a peak of 2,099,200 kB (the watchdog's high-water reading of Orca's processes)"),
     "slice.orca_crashed": Expected(
-        fake_orca("segv"), "The slicer crashed while slicing this plate.", "slicing", False, None,
-        "Try another orientation or other print settings; if it crashes again, check the part in CAD.",
+        fake_orca("segv"), "The slicer crashed while slicing this plate.", "slicing", False, None, SERVICE_REMEDY,
         "ended by signal 11 (SIGSEGV), not sent by the slice service"),
     "slice.orca_killed": Expected(
         fake_orca("sigterm"), "Something on the server stopped the slicer before it finished.", "slicing",
-        True, None, SERVER, "ended by signal 15 (SIGTERM), not sent by the slice service"),
+        True, None, SERVICE_REMEDY, "ended by signal 15 (SIGTERM), not sent by the slice service"),
     "slice.orca_too_close": Expected(
         fake_orca("refuse"), "Two instances are too close together: the slicer found that their paths would meet.",
         "slicing", False, "arrange", TOO_CLOSE_REMEDY,
@@ -432,40 +457,38 @@ EXPECTED = {
         "orca code -100\nresting on no face of its own: Box #1\nexit code 156\norca error_string: Failed slicing"),
     "slice.no_output": Expected(
         fake_orca("no_output"), "The slicer finished without writing the sliced file.", "slicing", True, None,
-        SERVER, ""),
+        SERVICE_REMEDY, ""),
     "slice.unreadable_output": Expected(
-        fake_orca("truncated"), "The sliced file the slicer wrote is damaged.", "slicing", True, None, SERVER,
+        fake_orca("truncated"), "The sliced file the slicer wrote is damaged.", "slicing", True, None, SERVICE_REMEDY,
         "plate.gcode.3mf is not a zip archive"),
     "slice.no_gcode": Expected(
         lambda s: s.orca_exit(0, archive=no_gcode), "The sliced file the slicer wrote has no G-code in it.", "slicing",
-        True, None, SERVER, "archive entries:\nMetadata/slice_info.config"),
+        True, None, SERVICE_REMEDY, "archive entries:\nMetadata/slice_info.config"),
     "slice.left_off_plate": Expected(
         fake_orca("drop"), "A part was left off the plate.", "slicing", False, "arrange",
         "Move every instance fully onto the plate, or press Arrange, and slice again.",
         "expected 1 objects, found 0; missing ['Box #1']; unexpected []"),
     "slice.output_unwritable": Expected(
-        output_is_a_file, "The slicer could not save the sliced file.", "saving", False, None,
-        "Slice again in a few minutes; if it fails again, the server needs fixing.",
+        output_is_a_file, "The slicer could not save the sliced file.", "saving", False, None, SERVICE_REMEDY,
         "File exists"),
     "slice.output_too_large": Expected(
-        output_too_large, "The sliced file of this plate is larger than the 52.4 MB a sliced file may be.", "saving",
-        False, None, "Remove some instances, or move some of them to a new plate, and slice again.",
+        output_too_large, "The sliced file of this plate is larger than the 50 MB a sliced file may be.", "saving",
+        False, None, "Remove some instances, print them later, and slice again.",
         "bytes, over the limit of 1 bytes"),
     "slice.unknown_job": Expected(
         through_the_web("progress"), "The slicer does not know this slice; it may have expired.", "fetching",
-        False, None, "Send the slice again.", "job 'j0000'"),
+        False, None, SERVICE_REMEDY, "job 'j0000'"),
     "slice.not_ready": Expected(
-        through_the_web("file"), "The sliced file is not ready yet.", "fetching", True, None,
-        "Wait for the slice to finish, then fetch the sliced file.", "is queued"),
+        through_the_web("file"), "The sliced file is not ready yet.", "fetching", True, None, SERVICE_REMEDY,
+        "is queued"),
     "slice.file_gone": Expected(
         through_the_web("gone"), "The slicer no longer has the sliced file.", "fetching", False, None,
-        "Send the slice again.", "FileNotFoundError"),
+        SERVICE_REMEDY, "FileNotFoundError"),
     "slice.bad_request": Expected(
         through_the_web("nothing"), "The slicer does not offer GET /nothing.", "fetching", False, None,
-        "Try again; if it happens again, the server needs fixing.",
-        "HTTP 404 Not Found"),
+        SERVICE_REMEDY, "HTTP 404 Not Found"),
     "slice.unexpected": Expected(
-        bug_in_the_pipeline, "The slicer failed unexpectedly.", "slicing", False, None, SERVER,
+        bug_in_the_pipeline, "The slicer failed unexpectedly.", "slicing", False, None, SERVICE_REMEDY,
         "ZeroDivisionError: division by zero"),
 }
 
@@ -473,8 +496,12 @@ EXPECTED = {
 def produce(code, tmp_path, monkeypatch):
     """The error report for `code`: from the exception its producer raises, or the report
     a producer that goes through the HTTP interface returns."""
+    return produce_in(Scene(tmp_path, monkeypatch), code)
+
+
+def produce_in(scene, code):
     try:
-        returned = EXPECTED[code].producer(Scene(tmp_path, monkeypatch))
+        returned = EXPECTED[code].producer(scene)
     except Exception as exc:
         return exc, error_report(exc)
     assert isinstance(returned, dict), f"{code}: the producer neither raised nor returned a report"
@@ -505,7 +532,13 @@ def test_failure_produces_its_code(code, tmp_path, monkeypatch):
     expected = EXPECTED[code]
     assert report["code"] == code
     assert_report_shape(report)
-    assert report["message"] == expected.message
+    if of_the_service(report):
+        # The service's words for the user; the slice service's own sentence leads the detail.
+        assert (report["message"], report["remedy"]) == (SERVICE_MESSAGE, SERVICE_REMEDY) == \
+            (SERVICE_WORDS["message"], SERVICE_WORDS["remedy"])
+        assert report["detail"].startswith(expected.message)
+    else:
+        assert report["message"] == expected.message
     assert report["where"]["stage"] == expected.stage
     assert report["retryable"] is expected.retryable
     assert report.get("action") == expected.action
@@ -514,34 +547,90 @@ def test_failure_produces_its_code(code, tmp_path, monkeypatch):
     assert report.get("orca_sentence") == (ORCAS_GAP_SENTENCE if code in ORCA_SENTENCE_CODES else None)
 
 
-# The codes whose remedy is another plate: they say "a new plate", the words of the wizard's
-# panel (item 15 of the details file's phase 2), never "a new plate".
-NEW_PLATE_CODES = ("slice.too_many_instances", "slice.too_many_parts", "slice.out_of_memory",
-                   "slice.placement_too_close", "slice.orca_too_close", "slice.output_too_large")
+def of_the_service(report):
+    """Whether the contract makes this report a failure of the service (contracts/error-report.md,
+    "Every code and its kind"): `slice.part_missing` only without `missing_parts`."""
+    if report["code"] == "slice.part_missing":
+        return not report.get("where", {}).get("missing_parts")
+    return KIND[report["code"]] == "service"
+
+
+def test_every_code_has_the_kind_the_contract_gives_it():
+    from penguin_slice.errors import SERVICE_CODES
+    slice_kinds = {code: kind for code, kind in KIND.items() if code.startswith("slice.")}
+    assert set(slice_kinds) == set(CODES)
+    assert set(SERVICE_CODES) == {code for code, kind in slice_kinds.items() if kind == "service"}
 
 
 @pytest.mark.parametrize("code", list(EXPECTED))
-def test_no_report_says_a_second_plate_and_another_plate_is_a_new_plate(code, tmp_path, monkeypatch):
+def test_the_sentences_a_user_reads_say_nothing_of_the_inside(code, tmp_path, monkeypatch):
+    """The owner's feedback on the phase 2 review, item 21: a failure of the service shows the
+    service's words and no action; every other holds no word of "What a user never reads"."""
     _exc, report = produce(code, tmp_path, monkeypatch)
-    assert "second plate" not in report["message"] + " " + report["remedy"]
-    assert ("a new plate" in report["remedy"]) is (code in NEW_PLATE_CODES)
+    if of_the_service(report):
+        assert (report["message"], report["remedy"]) == (SERVICE_WORDS["message"], SERVICE_WORDS["remedy"])
+        assert "action" not in report
+    else:
+        for field in ("message", "remedy"):
+            assert not NEVER_READ_RE.search(report[field]), (field, report[field])
+
+
+@pytest.mark.parametrize("code", list(EXPECTED))
+def test_the_log_line_of_each_failure_holds_its_code_and_its_detail(code, tmp_path, monkeypatch):
+    """Whoever runs PenguinSlicer reads the inside of every failure in the log: its own code and
+    its whole detail, the slice service's own sentence first for a failure of the service. A
+    report answered through the HTTP interface is in that request's line; a raised one is in
+    the failed slice job's line (jobs.JobPool's log)."""
+    scene = Scene(tmp_path, monkeypatch)
+    exc, report = produce_in(scene, code)
+    if exc is None:
+        lines = scene.log_lines()
+    else:
+        lines = []
+
+        def fails(job_id, payload, context):
+            raise exc
+        pool = JobPool(fails, executor=ImmediateExecutor(), error_report=error_report, log=lines.append)
+        pool.submit()
+    if isinstance(exc, slicer.SliceCancelled):
+        assert lines[-1]["state"] == "cancelled"          # never an error report: its reason instead
+        return
+    logged = [line for line in lines if line.get("error_code") == code]
+    assert logged, lines
+    assert logged[-1]["error_detail"].startswith(report["detail"])
+
+
+# The codes whose remedy is to print some of the plate another time: they say "later", the
+# words of the wizard's panel (the owner's phase 2 review, items 1 and 2), never "new plate"
+# or "second plate", since no button or step has that name.
+PRINT_LATER_CODES = ("slice.too_many_instances", "slice.too_many_parts", "slice.out_of_memory",
+                     "slice.placement_too_close", "slice.orca_too_close", "slice.output_too_large")
+
+
+@pytest.mark.parametrize("code", list(EXPECTED))
+def test_no_report_says_new_plate_and_printing_another_time_is_later(code, tmp_path, monkeypatch):
+    _exc, report = produce(code, tmp_path, monkeypatch)
+    words = report["message"] + " " + report["remedy"]
+    assert "second plate" not in words and "new plate" not in words
+    assert ("later" in report["remedy"]) is (code in PRINT_LATER_CODES)
 
 
 @pytest.mark.parametrize("code", list(EXPECTED))
 def test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name(code, tmp_path, monkeypatch):
     """The plan's standing requirement "Words": no sentence a user sees says student, mentor or
-    team; and none calls the slice service "the print server" or by its internal name, since
-    the wizard shows every sentence as it is. "The slicer" and "the server" are the words."""
+    team, but for "the PenguinSlicer team" of the service's words; and none calls the slice
+    service "the print server" or by its internal name, since the wizard shows every sentence as
+    it is. "The slicer" and "the server" are the words."""
     _exc, report = produce(code, tmp_path, monkeypatch)
-    words = report["message"] + " " + report["remedy"]
+    words = (report["message"] + " " + report["remedy"]).replace("the PenguinSlicer team", "")
     assert not re.search(r"student|mentor|\bteam|print server|slice service|ask an? ", words, re.I), words
     assert "`" not in words and "upgrade-orca" not in words          # no command of the code's
 
 
-def test_the_supports_remedy_of_two_instances_too_close_says_a_new_plate():
+def test_the_supports_remedy_of_two_instances_too_close_says_print_them_later():
     from penguin_slice import plate
     for remedy in (plate.TOO_CLOSE_REMEDY, plate.TOO_CLOSE_SUPPORTS_REMEDY):
-        assert "a new plate" in remedy and "second plate" not in remedy
+        assert "print them later" in remedy and "plate" not in remedy
 
 
 @pytest.mark.parametrize("code", list(EXPECTED))
@@ -816,7 +905,9 @@ class TestRestsOnAnEdge:
             scene.slice(plate_configuration(instances=instances, overrides={"enable_support": "0"}))
         report = error_report(caught.value)
         assert report["code"] == "slice.orca_failed"
-        assert "Box #1 has floating regions" in report["message"]
+        # Orca's warning goes to the detail only: its words reach a user on the two gap failures alone.
+        assert report["message"] == "The slicer could not slice this plate."
+        assert "Box #1 has floating regions" in report["detail"]
 
     def test_orcas_debug_log_naming_the_instance_on_an_edge_is_explained(self, tmp_path, monkeypatch):
         scene = Scene(tmp_path, monkeypatch)
@@ -894,21 +985,21 @@ def part_store_full(scene):
 UPLOAD_EXPECTED = {
     "no_content_length": ("slice.bad_request", Expected(
         upload_without_a_length, "The slicer was not told how large this part is.", "fetching", False, None,
-        "Add the part again; if it happens again, the server needs fixing.", "upload without Content-Length")),
+        SERVICE_REMEDY, "upload without Content-Length")),
     "part_store_full": ("slice.scratch_unwritable", Expected(
-        part_store_full, "The slicer could not keep this part.", "building", True, None,
-        "Add the part again in a few minutes; if it fails again, the server needs more free disk space.",
+        part_store_full, "The slicer could not keep this part.", "building", True, None, SERVICE_REMEDY,
         "No space left on device")),
 }
 
 
 @pytest.mark.parametrize("case", list(UPLOAD_EXPECTED))
-def test_an_upload_failure_says_what_to_do_about_the_upload(case, tmp_path, monkeypatch):
+def test_an_upload_failure_of_the_service_keeps_its_own_sentence_in_the_detail(case, tmp_path, monkeypatch):
     code, expected = UPLOAD_EXPECTED[case]
     report = expected.producer(Scene(tmp_path, monkeypatch))
     assert report["code"] == code
     assert_report_shape(report)
-    assert report["message"] == expected.message
+    assert report["message"] == SERVICE_MESSAGE
+    assert report["detail"].startswith(expected.message + "\n")
     assert report["where"]["stage"] == expected.stage
     assert report["retryable"] is expected.retryable
     assert report.get("action") == expected.action
@@ -952,14 +1043,13 @@ def bug_while_a_part_arrives(scene):
 
 # Every code POST /parts can answer, through the HTTP interface, with the remedy a user reads
 # on the Parts step (slice/README.md, "When things go wrong": export the part again, simplify
-# it, check its units). Written out, not imported, so a change to them fails a test.
+# it, check its units), or the service's words for a failure of the service. Written out, not
+# imported, so a change to them fails a test.
 UPLOAD_ANSWERS = {
-    "no_user_key": ("slice.no_user_key", no_user_key, "Try again; if it happens again, the server needs fixing."),
-    "bad_units": ("slice.bad_units", bad_units, "Choose millimetres or inches for the part and add it again."),
-    "no_content_length": ("slice.bad_request", upload_without_a_length,
-                          "Add the part again; if it happens again, the server needs fixing."),
-    "cut_off": ("slice.bad_request", cut_off_upload,
-                "Add the part again; if it happens again, the server needs fixing."),
+    "no_user_key": ("slice.no_user_key", no_user_key, SERVICE_REMEDY),
+    "bad_units": ("slice.bad_units", bad_units, SERVICE_REMEDY),
+    "no_content_length": ("slice.bad_request", upload_without_a_length, SERVICE_REMEDY),
+    "cut_off": ("slice.bad_request", cut_off_upload, SERVICE_REMEDY),
     "content_length_over_cap": ("slice.part_too_detailed", oversize,
                                 "Export the part with a coarser tessellation, or simplify it, and add it again."),
     "triangles_over_cap": ("slice.part_too_detailed", over_the_triangle_cap,
@@ -973,19 +1063,17 @@ UPLOAD_ANSWERS = {
                   "Make the part a closed solid in CAD, export it again and add it again."),
     "too_large": ("slice.part_too_large", web_upload(box_stl(500, 500, 500)),
                   "Check the part's units, or split the part in CAD so each piece fits, and add the pieces."),
-    "part_store_full": ("slice.scratch_unwritable", part_store_full,
-                        "Add the part again in a few minutes; if it fails again, the server needs more free disk "
-                        "space."),
-    "profiles_unreadable": ("slice.profile_unreadable", profiles_unreadable_on_upload,
-                            "Add the part again later; if it fails again, the server needs fixing."),
-    "bug": ("slice.unexpected", bug_while_a_part_arrives,
-            "Add the part again; if it fails again, the server needs fixing."),
+    "part_store_full": ("slice.scratch_unwritable", part_store_full, SERVICE_REMEDY),
+    "profiles_unreadable": ("slice.profile_unreadable", profiles_unreadable_on_upload, SERVICE_REMEDY),
+    "bug": ("slice.unexpected", bug_while_a_part_arrives, SERVICE_REMEDY),
 }
 
 
 def test_upload_answers_cover_every_code_post_parts_answers():
+    from penguin_slice.errors import SERVICE_CODES
     from penguin_slice.service import UPLOAD_REMEDIES
-    assert {code for code, _p, _r in UPLOAD_ANSWERS.values()} == set(UPLOAD_REMEDIES)
+    codes = {code for code, _p, _r in UPLOAD_ANSWERS.values()}
+    assert codes - set(SERVICE_CODES) == set(UPLOAD_REMEDIES)
 
 
 @pytest.mark.parametrize("case", list(UPLOAD_ANSWERS))
@@ -998,18 +1086,22 @@ def test_every_upload_refusal_says_what_to_do_on_the_parts_step(case, tmp_path, 
     assert_report_shape(report)
     assert report["remedy"] == remedy
     assert "action" not in report
-    assert not re.search(r"mentor|print server|slic", report["remedy"], re.I)
+    assert not re.search(r"mentor|print server|\bslic", report["remedy"], re.I)
     assert not re.search(r"mentor|student|team|print server|slice again|new slice", report["message"], re.I)
+    assert not NEVER_READ_RE.search(report["message"] + " " + report["remedy"])
 
 
 def test_an_upload_cut_off_says_the_part_did_not_arrive_whole(tmp_path, monkeypatch):
     report = cut_off_upload(Scene(tmp_path, monkeypatch))
-    assert (report["message"], report["detail"]) == ("This part did not arrive whole.", "HTTP 400 Bad Request")
+    assert (report["message"], report["detail"]) == (SERVICE_MESSAGE,
+                                                     "This part did not arrive whole.\nHTTP 400 Bad Request")
 
 
-def test_the_upload_message_for_unreadable_profiles_is_about_the_part(tmp_path, monkeypatch):
+def test_the_upload_detail_for_unreadable_profiles_is_about_the_part(tmp_path, monkeypatch):
     report = profiles_unreadable_on_upload(Scene(tmp_path, monkeypatch))
-    assert report["message"] == "The slicer could not read its printer settings, so it could not check this part."
+    assert report["message"] == SERVICE_MESSAGE
+    assert report["detail"].startswith(
+        "The slicer could not read its printer settings, so it could not check this part.\n")
     assert "Expecting property name" in report["detail"]
 
 
@@ -1033,12 +1125,14 @@ def test_a_part_code_from_a_slice_keeps_the_slices_remedy(code):
 
 
 def test_the_three_ways_orca_can_end_on_a_signal_are_distinct(tmp_path, monkeypatch):
-    """A kill for memory, a crash, a stop by someone else, and the service's own stops."""
+    """A kill for memory, a crash, a stop by someone else, and the service's own stops: told
+    apart by their codes and, for the three of the service, by their detail's first line."""
     reports = {code: produce(code, tmp_path / code, monkeypatch)[1]
                for code in ("slice.orca_crashed", "slice.orca_killed", "slice.timeout", "slice.cancelled",
                             "slice.out_of_memory")}       # last: its producer replaces the memory reader
-    assert len({r["message"] for r in reports.values()}) == 5
-    assert len({r["remedy"] for r in reports.values()}) == 5
+    assert len({r["code"] for r in reports.values()}) == 5
+    assert len({r["detail"].splitlines()[0] for r in reports.values()}) == 5
+    assert len({r["message"] for r in reports.values()}) == 3      # the service's words, and two of their own
 
 
 def test_orca_refusal_detail_leads_with_orca_code(tmp_path, monkeypatch):
@@ -1099,8 +1193,8 @@ def test_a_table_of_settings_that_cannot_be_read(tmp_path, monkeypatch):
             scene.read(plate_configuration(overrides={"wall_loops": "3"}))
         report = error_report(caught.value)
         assert_report_shape(report)
-        assert (report["code"], report["message"]) == ("slice.profile_unreadable",
-                                                       "The slicer could not read its table of settings.")
+        assert (report["code"], report["message"]) == ("slice.profile_unreadable", SERVICE_MESSAGE)
+        assert report["detail"].startswith("The slicer could not read its table of settings.\n")
         assert "JSONDecodeError" in report["detail"] and report["where"] == {"stage": "checking"}
         from penguin_slice.web import create_app, slice_worker
         logs = []
@@ -1214,8 +1308,8 @@ def test_job_failure_reports_the_failure_that_caused_it(tmp_path):
 
 def test_job_failure_without_a_cause_is_unexpected_and_keeps_its_words():
     report = error_report(JobFailure("The worker gave up.", "worker said no"))
-    assert (report["code"], report["message"]) == ("slice.unexpected", "The slicer failed unexpectedly.")
-    assert report["detail"] == "JobFailure: The worker gave up.\nworker said no"
+    assert (report["code"], report["message"]) == ("slice.unexpected", SERVICE_MESSAGE)
+    assert report["detail"] == "The slicer failed unexpectedly.\nJobFailure: The worker gave up.\nworker said no"
 
 
 def test_mesh_error_with_an_unknown_sentence_is_still_a_part_report():
@@ -1226,13 +1320,14 @@ def test_mesh_error_with_an_unknown_sentence_is_still_a_part_report():
 
 
 def test_unexpected_detail_names_the_exception():
-    assert error_report(KeyError("plate"))["detail"] == "KeyError: 'plate'"
+    assert error_report(KeyError("plate"))["detail"] == "The slicer failed unexpectedly.\nKeyError: 'plate'"
 
 
 def test_an_unexpected_detail_never_grows_without_bound():
     # A bug whose message carries what a caller sent: the detail is cut.
     detail = error_report(KeyError("k" * 300_000))["detail"]
-    assert detail.startswith("KeyError: 'kkk") and detail.endswith(" [cut]") and len(detail) <= 2010
+    own = "The slicer failed unexpectedly.\n"
+    assert detail.startswith(own + "KeyError: 'kkk") and detail.endswith(" [cut]") and len(detail) <= 2010 + len(own)
 
 
 def test_queue_full_is_retryable():
@@ -1262,3 +1357,13 @@ def test_contract_example_is_a_report_the_service_produces(tmp_path, monkeypatch
     same = ("code", "remedy", "action", "retryable")
     assert {k: report.get(k) for k in same} == {k: example.get(k) for k in same}
     assert example["detail"].splitlines()[:2] == ["orca code -100", "exit code 156"]
+
+
+def test_the_contracts_example_of_a_failure_of_the_service_is_what_the_code_produces(tmp_path, monkeypatch):
+    """contracts/examples/error-report-service.json, slice.orca_killed: the service's words, and
+    what went wrong in the detail only. The report equals the file but for the evidence after
+    the detail's first line (the stand-in Orca is stopped by SIGTERM, the example's by SIGKILL)."""
+    example = json.loads((CONTRACTS / "examples" / "error-report-service.json").read_text())
+    _exc, report = produce(example["code"], tmp_path, monkeypatch)
+    assert {k: v for k, v in report.items() if k != "detail"} == {k: v for k, v in example.items() if k != "detail"}
+    assert report["detail"].splitlines()[0] == example["detail"].splitlines()[0]

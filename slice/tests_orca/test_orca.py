@@ -627,8 +627,7 @@ def test_the_memory_watchdog_stops_a_real_orca_at_the_ceiling(tmp_path, heavy_pl
     report = error_report(caught.value)
     print(f"\n[orca] memory watchdog at 100 MB: {json.dumps(report)}")
     assert report["code"] == "slice.out_of_memory"
-    assert report["message"] == ("This plate is too large to slice: the slicer needed more than the 100 MB of "
-                                 "memory it may use.")
+    assert report["message"] == "This plate is too large to slice."      # the ceiling is in the detail only
     assert report["detail"].startswith("stopped by the slice service (memory) with SIGTERM")
     assert "over the ceiling of 102,400 kB" in report["detail"]
     assert orca_processes_in(out) == []
@@ -708,7 +707,8 @@ def test_an_orca_that_cannot_load_its_libraries_is_unstartable(tmp_path, monkeyp
     exc, report = slice_failure(one_instance_plate(tmp_path, box_stl(), "Box"), DEFAULT_PROFILES, tmp_path / "out")
     print(f"\n[orca] without its libraries: {json.dumps(report)}")
     assert report["code"] == "slice.orca_unstartable"
-    assert report["detail"].startswith("exit code 127: Orca did not start")
+    assert report["message"] == "Something went wrong inside PenguinSlicer."      # a failure of the service
+    assert report["detail"].startswith("The slicer could not be started.\nexit code 127: Orca did not start")
     assert "error while loading shared libraries" in report["detail"]
 
 
@@ -732,10 +732,9 @@ def test_orcas_reason_for_a_general_failure_is_read_from_its_debug_log(tmp_path)
     print(f"\n[orca] block on a stem: {json.dumps(report)}")
     assert (exc.code, report["code"]) == (-100, "slice.orca_failed")
     warning = "It seems object Block #1 has floating regions. Please re-orient the object or enable support generation."
-    assert report["message"] == ("The slicer could not slice this plate. It also warned, though this may not be why "
-                                 f"it failed: {warning}"), \
+    assert report["message"] == "The slicer could not slice this plate."     # Orca's words in the detail only
+    assert f"orca debug log warning: {warning}" in report["detail"], \
         "the debug log's format changed: fix slicer.LOG_WARNING_RE and tests/fake_orca.py's LOG_WARNING"
-    assert f"orca debug log warning: {warning}" in report["detail"]
     assert slicer.LOG_WARNING_RE.search(fake_orca.LOG_WARNING.format(name="Block #1"))     # the stand-in's line
 
 
@@ -795,9 +794,9 @@ def test_a_sound_parts_warning_is_not_given_as_the_reason_another_part_failed(tm
     assert (exc.code, report["code"]) == (-100, "slice.orca_failed")
     warning = ("It seems object Mushroom #1 has floating cantilever. Please re-orient the object or enable support "
                "generation.")
-    assert report["message"] == slicer.SLICE_FAILED_WARNED_MESSAGE.format(warnings=warning) == (
-        f"The slicer could not slice this plate. It also warned, though this may not be why it failed: {warning}")
-    assert "Needle" not in report["message"]                     # the needle's reason reaches no file
+    assert report["message"] == slicer.SLICE_FAILED_MESSAGE == "The slicer could not slice this plate."
+    assert f"orca debug log warning: {warning}" in report["detail"]
+    assert "Needle" not in report["detail"]                      # the needle's reason reaches no file
 
 
 def test_a_ball_that_prints_is_not_blamed_for_the_block_on_a_stem(tmp_path):
@@ -818,7 +817,8 @@ def test_a_ball_that_prints_is_not_blamed_for_the_block_on_a_stem(tmp_path):
     _stages, report, _data, _summary = through_the_http_interface(tmp_path / "both", both, [ball, block])
     print(f"\n[orca] a ball beside a block on a stem: {report['state']} {report.get('error')}")
     assert report["state"] == "failed" and report["error"]["code"] == "slice.orca_failed", report.get("error")
-    assert "Ball" not in report["error"]["message"] and "Block #1 has floating regions" in report["error"]["message"]
+    assert report["error"]["message"] == "The slicer could not slice this plate."
+    assert "Ball" not in report["error"]["detail"] and "Block #1 has floating regions" in report["error"]["detail"]
 
 
 def test_the_reference_plate_of_100_spacers(tmp_path):

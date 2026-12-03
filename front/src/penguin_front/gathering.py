@@ -2,9 +2,12 @@
 contracts/slice-http-interface.md, "`GET /log?after=<n>`").
 
 The front server is the only thing that writes to the log bucket, so it gathers the slice
-service's lines for it: about once a minute (`LOG_GATHER_S`) it asks `GET /log?after=<n>`,
-passing back the last `n` it received, and asks again at once while the answer says `more`
-and held a line it kept.
+service's lines for it: every 5 seconds (`LOG_GATHER_S`) it asks `GET /log?after=<n>`,
+passing back the last `n` it received, and asks again at once while the answer held a line
+it kept and says `more`, or says `stopping`: a stopping slice service waits to exit until an
+asking's `after` reaches its last line, the receipt (contracts/slice-http-interface.md,
+"Gathered before it exits"). An answer without `stopping`, from a slice service of the
+previous version, is read as not stopping.
 The lines it receives are kept by the log (`Log.gather`) for the minute's file, each with the
 group added: the group noted beside its slice job, by the following while the slice job is
 followed, or else in the slice job's record in the state bucket. A line whose slice job
@@ -33,13 +36,15 @@ from .every import Every
 from .records import UnreadableRecord, read_record, write_record
 from .slice_client import SliceUnreachable, json_object
 
-#: About once a minute the slice service's lines are gathered.
-LOG_GATHER_S = 60
+#: Every 5 seconds the slice service's lines are gathered, so that a crash of the slice
+#: container loses at most 5 seconds of them, and a stopping slice service, which waits for
+#: its lines to be gathered, waits at most about that long.
+LOG_GATHER_S = 5
 #: Where the gathering stopped, in the state bucket.
 CURSOR = "log-cursor/slice.json"
 CURSOR_KIND = "log_cursor"
 #: The most answers one gathering asks for (*proposed*): at 1,000 lines an answer, ten times
-#: the 10,000 lines the slice service keeps. The rest waits for the next minute.
+#: the 10,000 lines the slice service keeps. The rest waits for the next gathering.
 MAX_ASKS = 100
 #: The groups remembered by slice job, so that a record is read once (*proposed*).
 GROUPS_KEPT = 10_000
@@ -97,7 +102,7 @@ class Gatherer:
         self._gathered = 0
         for _ask in range(MAX_ASKS):
             try:
-                process, lines, dropped, more = self._ask(self._after)
+                process, lines, dropped, more, stopping = self._ask(self._after)
             except _NotTheLog as exc:
                 if not self._unavailable:
                     self._log.write("slice_log_unavailable", why=str(exc), after=self._after)
@@ -133,8 +138,10 @@ class Gatherer:
             self._log.gather(kept)
             self._gathered += len(kept)
             # An answer that kept no line leaves `after` where it was: asked again, the slice
-            # service would answer the same, so the rest waits for the next minute.
-            if not more or not kept:
+            # service would answer the same, so the rest waits for the next gathering. A
+            # stopping slice service is asked again at once after a line kept, so that the
+            # next asking's `after` is its receipt of those lines.
+            if not kept or not (more or stopping):
                 return
 
     def _ask(self, after):
@@ -149,12 +156,14 @@ class Gatherer:
             raise _NotTheLog("GET /log answered with what is not the log")
         process, lines = answer.get("process"), answer.get("lines")
         dropped, more = answer.get("dropped"), answer.get("more")
+        # `stopping` is left out by a slice service of the previous version: not stopping.
+        stopping = answer.get("stopping", False)
         if not isinstance(process, str) or not process or not isinstance(lines, list) \
                 or not isinstance(dropped, int) or isinstance(dropped, bool) or dropped < 0 \
-                or not isinstance(more, bool):
+                or not isinstance(more, bool) or not isinstance(stopping, bool):
             raise _NotTheLog("GET /log answered with what is not the log: "
                              f"{raw.body[:200]!r}")
-        return process, lines, dropped, more
+        return process, lines, dropped, more, stopping
 
     # Placing a line in its group.
 
@@ -198,7 +207,7 @@ class Gatherer:
 
     def _read_cursor(self):
         """Read where an earlier front server stopped, once; False when the state bucket
-        does not answer, so that this minute gathers nothing rather than lines again."""
+        does not answer, so that this gathering takes nothing rather than lines again."""
         if self._cursor_read:
             return True
         try:

@@ -1,6 +1,6 @@
 {
   "code": "slice.part_missing",
-  "message": "The slicer no longer has 2 of this plate's parts.",
+  "message": "2 of this plate's parts must be sent again.",
   "where": {
     "stage": "checking",
     "missing_parts": [

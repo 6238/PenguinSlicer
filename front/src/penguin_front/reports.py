@@ -41,7 +41,7 @@ REPORTS_PER_USER_PER_MINUTE = 30
 #: is a UUID of 36 characters).
 PAGE_CHARS = 64
 #: The largest report read (*proposed*): a whole report with its longest strings is under
-#: 2 KB, so a body larger than this is no honest report and is refused before it is read.
+#: 2 kB, so a body larger than this is no honest report and is refused before it is read.
 MAX_REPORT_BYTES = 16_384
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 

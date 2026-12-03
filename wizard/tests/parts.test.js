@@ -1,7 +1,7 @@
 // The Parts step's behaviour without a browser window (src/parts.js; wizard/README-details.md,
 // "The Parts step"): a part set from files, one part one row, the page's own limits,
 // POST /api/parts and each refusal and warning, a part the page cannot draw, a part arriving
-// after the user left, New plate, removing a part, the switch that says how STL files are read,
+// after the user left, Remove all parts, removing a part, the switch that says how STL files are read,
 // and a refreshed page taking up its stored parts. The pages here run on the fake front server,
 // the fake clock, the fakes of the browser's storage and locks, and the real worker's code in
 // the test's own thread.
@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 
 import { createApi } from '../src/api.js';
 import { createGeometryClient } from '../src/geometry-client.js';
-import { MAX_PART_BYTES } from '../src/geometry/constants.js';
+import { MAX_PART_BYTES, MAX_PART_TRIANGLES } from '../src/geometry/constants.js';
 import { createParts, partName, partSetOf } from '../src/parts.js';
 import * as sentences from '../src/sentences.js';
 import { createStore } from '../src/state.js';
@@ -163,10 +163,17 @@ test('a quantity cannot be set past 150 or under 1, and is a whole number', asyn
 
 // ---- the page's own limits
 
-test('a file of 7,500,084 bytes is uploaded, and one of 7,500,085 is refused with the wizard\'s sentence and nothing sent', async () => {
+test('the limits are 7.5 MB of 1,048,576-byte megabytes and the most triangles a binary STL holds inside them', () => {
+  assert.equal(MAX_PART_BYTES, 7.5 * 1024 * 1024);
+  assert.equal(MAX_PART_TRIANGLES, 157_284);
+  assert.ok(84 + 50 * MAX_PART_TRIANGLES <= MAX_PART_BYTES);
+  assert.ok(84 + 50 * (MAX_PART_TRIANGLES + 1) > MAX_PART_BYTES);
+});
+
+test('the largest binary STL, 157,284 triangles, is uploaded, and a file of 7,864,321 bytes is refused with the wizard\'s sentence and nothing sent', async () => {
   const page = await openPage();
   const largest = largestFile();
-  assert.equal(largest.byteLength, MAX_PART_BYTES);
+  assert.equal(largest.byteLength, 7_864_284);
   await page.parts.addFiles([file('largest.stl', largest)]);
   await page.parts.idle();
   assert.equal(uploads(page.server).length, 1);
@@ -178,16 +185,24 @@ test('a file of 7,500,084 bytes is uploaded, and one of 7,500,085 is refused wit
   assert.equal(page.parts.rows().length, 1);
   assert.deepEqual(page.panel.notices.map(({ kind, what, todo }) => ({ kind, what, todo })), [{
     kind: 'error',
-    what: 'bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added.',
+    what: 'bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added.',
     todo: 'Your other parts are fine. Export it again from your CAD program at a coarser resolution.',
   }]);
+});
+
+test('a file of exactly 7,864,320 bytes passes the size check and is read; one byte more is refused unread', async () => {
+  const page = await openPage();
+  const at = unreadable('at.stl', MAX_PART_BYTES);
+  await page.parts.addFiles([at]);
+  assert.equal(at.reads, 1);
+  assert.equal(page.panel.notices.some((n) => n.what.startsWith('at.stl is')), false);
 });
 
 test('a part over the limit on an empty plate does not say the other parts are fine', async () => {
   const page = await openPage();
   await page.parts.addFiles([file('big.stl', filler(9_100_000))]);
   assert.deepEqual(page.panel.notices.map((n) => n.todo), ['Export it again from your CAD program at a coarser resolution.']);
-  assert.equal(page.panel.notices[0].what, 'big.stl is 9.1 MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added.');
+  assert.equal(page.panel.notices[0].what, 'big.stl is 8.7 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added.');
 });
 
 test('a file over the size limit is refused by its size alone, before its bytes are read', async () => {
@@ -196,7 +211,7 @@ test('a file over the size limit is refused by its size alone, before its bytes 
   await page.parts.addFiles([big]);
   assert.equal(big.reads, 0);
   assert.deepEqual(page.panel.notices.map(({ kind, what }) => ({ kind, what })), [{
-    kind: 'error', what: 'bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB (150,000 triangles), so it was not added.',
+    kind: 'error', what: 'bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added.',
   }]);
   assert.equal(uploads(page.server).length, 0);
 });
@@ -241,11 +256,58 @@ test('the twenty-sixth different part is refused with the wizard\'s sentence, an
   await page.parts.addFiles([file('Gusset Plate.stl')]);
   assert.equal(page.parts.rows().length, 25);
   assert.equal(uploads(page.server).length, 25);
-  assert.deepEqual(page.panel.notices.map(({ kind, what, todo }) => ({ kind, what, todo })), [{
-    kind: 'error', what: 'A plate takes up to 25 different parts, so Gusset Plate was not added.', todo: 'Remove a part, or print it on a new plate.',
+  // a message that holds the user, at the top of the step: no notification
+  assert.deepEqual(page.panel.notices, []);
+  assert.deepEqual(page.parts.refusals().map(({ code, message, remedy }) => ({ code, message, remedy })), [{
+    code: 'wizard.too_many_parts',
+    message: 'Up to 25 different parts can be printed together, so Gusset Plate was not added.',
+    remedy: 'Remove a part to make room, or print it later.',
   }]);
   await page.parts.addFiles([file('p3 again.stl', boxFile('p3.stl'))]);
   assert.equal(page.parts.rows()[3].quantity, 2);
+});
+
+test('the refusal of a twenty-sixth part goes when closed, when a part is removed, at Remove all parts, and when the user leaves the step', async () => {
+  const page = await openPage();
+  await page.parts.addFiles(Array.from({ length: 25 }, (_, i) => file(`p${i}.stl`)));
+  const refuse = async (name) => { await page.parts.addFiles([file(`${name}.stl`)]); };
+  await refuse('Gusset Plate');
+  await refuse('Bracket');
+  assert.deepEqual(page.parts.refusals().map((r) => r.message.split(', so ')[1]), ['Gusset Plate was not added.', 'Bracket was not added.']);
+  // a second refusal of the same part replaces its first
+  await refuse('Bracket');
+  assert.equal(page.parts.refusals().length, 2);
+  page.parts.dismissRefusal(page.parts.refusals()[0].key);
+  assert.deepEqual(page.parts.refusals().map((r) => r.message.split(', so ')[1]), ['Bracket was not added.']);
+  // a part removed: there is room now, so the refusal is no longer true
+  await page.parts.remove(page.parts.rows()[0].key);
+  assert.deepEqual(page.parts.refusals(), []);
+  await refuse('p0');
+  await refuse('Bracket');
+  assert.equal(page.parts.refusals().length, 1);
+  page.store.set({ step: 'settings' });
+  assert.deepEqual(page.parts.refusals(), []);
+  page.store.set({ step: 'parts' });
+  await refuse('Bracket');
+  assert.equal(page.parts.refusals().length, 1);
+  await page.parts.newPlate();
+  assert.deepEqual(page.parts.refusals(), []);
+});
+
+test('a refusal told to the drawing: the listeners hear it come and go', async () => {
+  const page = await openPage();
+  await page.parts.addFiles(Array.from({ length: 25 }, (_, i) => file(`p${i}.stl`)));
+  // what the listeners saw, call by call: the number of refusals at each telling
+  const seen = [];
+  page.parts.subscribe(() => { seen.push(page.parts.refusals().length); });
+  await page.parts.addFiles([file('Gusset Plate.stl')]);
+  // the refusal's coming was told: a listener saw it there
+  assert.ok(seen.includes(1), `seen ${JSON.stringify(seen)}`);
+  const before = seen.length;
+  page.parts.dismissRefusal(page.parts.refusals()[0].key);
+  // its going was told: the last telling sees none
+  assert.ok(seen.length > before);
+  assert.equal(seen.at(-1), 0);
 });
 
 test('parts that together pass 150 instances give the wizard\'s red message, and the store holds Next', async () => {
@@ -260,12 +322,12 @@ test('parts that together pass 150 instances give the wizard\'s red message, and
   page.parts.setQuantity(b.key, 13);
   const problem = page.parts.instanceProblem();
   assert.equal(problem.code, 'wizard.too_many_instances');
-  assert.equal(problem.message, 'This plate would hold 163 instances.');
-  assert.equal(problem.remedy, 'Up to 150 instances per plate; print the rest on a new plate.');
+  assert.equal(problem.message, '163 instances are too many to print together.');
+  assert.equal(problem.remedy, 'Up to 150 can be printed together. Lower some quantities and print the rest later.');
   assert.equal(page.store.get().plate.instances, 163);
   page.parts.setQuantity(b.key, 1);
   assert.equal(page.store.get().plate.instances, 151);
-  assert.equal(page.parts.instanceProblem().message, 'This plate would hold 151 instances.');
+  assert.equal(page.parts.instanceProblem().message, '151 instances are too many to print together.');
 });
 
 test('a part still arriving that takes the plate past 150 instances gives the red message while it arrives', async () => {
@@ -282,7 +344,7 @@ test('a part still arriving that takes the plate past 150 instances gives the re
   assert.deepEqual(page.store.get().plate, { ...page.store.get().plate, instances: 150, arrivingInstances: 1 });
   const problem = page.parts.instanceProblem();
   assert.equal(problem.code, 'wizard.too_many_instances');
-  assert.equal(problem.message, 'This plate would hold 151 instances.');
+  assert.equal(problem.message, '151 instances are too many to print together.');
   request.held.release();
   await page.parts.idle();
 });
@@ -403,7 +465,8 @@ test('an answer that is not a part\'s record is the wizard\'s bad_answer, and th
   await page.parts.addFiles([file('odd.stl')]);
   await page.parts.idle();
   assert.deepEqual(page.parts.rows(), []);
-  assert.equal(page.panel.notices[0].what, 'odd: The server gave an answer this page cannot read.');
+  assert.equal(page.panel.notices[0].what, 'odd: Something went wrong inside PenguinSlicer.');
+  assert.equal(page.panel.notices[0].todo, 'Tell the PenguinSlicer team what you were doing when it happened.');
 });
 
 const BAD_RECORDS = [
@@ -425,7 +488,7 @@ for (const [what, spoil] of BAD_RECORDS) {
     await page.parts.addFiles([file('odd.stl', bytes)]);
     await page.parts.idle();
     assert.deepEqual(page.parts.rows(), []);
-    assert.equal(page.panel.notices[0].what, 'odd: The server gave an answer this page cannot read.');
+    assert.equal(page.panel.notices[0].what, 'odd: Something went wrong inside PenguinSlicer.');
   });
 }
 
@@ -474,7 +537,7 @@ test('a record naming another hash is uploaded once more; a second difference is
   assert.equal(uploads(page.server).length, 2);
   assert.deepEqual(page.parts.rows(), []);
   assert.deepEqual(page.reports.map((r) => [r.what, r.part_sha256]), [['page_failed', hex(bytes)]]);
-  assert.equal(page.panel.notices[0].what, 'h: The server gave an answer this page cannot read.');
+  assert.equal(page.panel.notices[0].what, 'h: Something went wrong inside PenguinSlicer.');
 });
 
 test('a record with the right hash and the other units is uploaded once more; a second difference is a page_failed report and the part is not added', async () => {
@@ -488,7 +551,7 @@ test('a record with the right hash and the other units is uploaded once more; a 
   assert.equal(uploads(page.server).length, 2);
   assert.deepEqual(page.parts.rows(), []);
   assert.deepEqual(page.reports.map((r) => [r.what, r.part_sha256]), [['page_failed', hex(bytes)]]);
-  assert.equal(page.panel.notices[0].what, 'u: The server gave an answer this page cannot read.');
+  assert.equal(page.panel.notices[0].what, 'u: Something went wrong inside PenguinSlicer.');
   await page.storage.written();
   assert.deepEqual(page.storage.plate().parts, []);
 });
@@ -543,7 +606,7 @@ test('a worker that fails as a whole leaves no part added, with the worker\'s ow
   await page.parts.addFiles([file('a.stl')]);
   await page.parts.idle();
   assert.deepEqual(page.parts.rows(), []);
-  assert.equal(page.panel.notices[0].what, 'a: PenguinSlicer could not work out the layout of this plate.');
+  assert.equal(page.panel.notices[0].what, 'a: Something went wrong inside PenguinSlicer.');
   assert.ok(!page.reports.some((r) => r.what === 'part_not_drawable'));
 });
 
@@ -593,7 +656,7 @@ test('an upload whose answer was lost is sent again and leaves one row', async (
 
 // ---- a part arriving after the user left
 
-for (const step of ['settings', 'preview', 'send']) {
+for (const step of ['settings', 'send']) {
   test(`a part arriving while the user is on the ${step} step says so in a notification`, async () => {
     const page = await openPage();
     page.server.script('POST', '/api/parts', steps.hold());
@@ -607,8 +670,9 @@ for (const step of ['settings', 'preview', 'send']) {
   });
 }
 
-test('a part arriving on the Parts step or the Layout step says nothing', async () => {
-  for (const step of ['parts', 'layout']) {
+// on the Preview step the plate waits for its parts, which join it at once (phase 2 review, item 22)
+test('a part arriving on the Parts step, the Layout step or the Preview step says nothing', async () => {
+  for (const step of ['parts', 'layout', 'preview']) {
     const page = await openPage();
     page.server.script('POST', '/api/parts', steps.hold());
     await page.parts.addFiles([file('x.stl')]);
@@ -619,7 +683,7 @@ test('a part arriving on the Parts step or the Layout step says nothing', async 
   }
 });
 
-// ---- removing a part, New plate
+// ---- removing a part, Remove all parts
 
 test('removing a part drops its row, its bytes and its stored entry, stops its upload and the worker forgets it', async () => {
   const page = await openPage();
@@ -639,7 +703,7 @@ test('removing a part drops its row, its bytes and its stored entry, stops its u
   assert.deepEqual(page.panel.notices, []);
 });
 
-test('New plate empties the plate with a new plate_id, keeps the filament, profile and changes, and stops every upload', async () => {
+test('Remove all parts empties the plate with a new plate_id, keeps the filament, profile and changes, and stops every upload', async () => {
   const page = await openPage();
   await page.storage.update({ settings: { filament: 'PLA', profile: 'Draft', changes: { wall_loops: '5' } } });
   await page.parts.addFiles([file('a.stl')]);
@@ -662,7 +726,7 @@ test('New plate empties the plate with a new plate_id, keeps the filament, profi
   assert.deepEqual(page.parts.rows(), []);
 });
 
-test('a part still being added when New plate is pressed does not land on the new plate', async () => {
+test('a part still being added when Remove all parts is pressed does not land on the new plate', async () => {
   let release = null;
   const page = await openPage(browser(), {
     hash: async (bytes) => { if (!release) await new Promise((r) => { release = r; }); return hex(bytes); },
@@ -678,7 +742,7 @@ test('a part still being added when New plate is pressed does not land on the ne
   assert.deepEqual(page.storage.plate().parts, []);
 });
 
-test('a part still being kept in the browser\'s storage when New plate is pressed is never uploaded', async () => {
+test('a part still being kept in the browser\'s storage when Remove all parts is pressed is never uploaded', async () => {
   const page = await openPage();
   let release = null;
   let reached = null;
@@ -772,5 +836,5 @@ test('every listener is told of each change', async () => {
 
 test('the sentences of the Parts step say no role words', () => {
   const all = Object.values(sentences).map((v) => JSON.stringify(typeof v === 'function' ? v('X', 2, 3) : v)).join(' ');
-  assert.doesNotMatch(all, /student|mentor|team/i);
+  assert.doesNotMatch(all.replaceAll('the PenguinSlicer team', ''), /student|mentor|team/i);
 });

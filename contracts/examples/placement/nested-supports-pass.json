@@ -1,0 +1,36 @@
+{
+  "description": "Two L-shaped corners nested one in the other's hollow, their footprints overlapping and their shadows 12.01 mm apart, supports on",
+  "plate_configuration": {
+    "plate_id": "a2fa02f2-77ed-525f-8973-11066da25fa0",
+    "submission_id": "303c6a87-48ea-507c-bca8-387a21f506b4",
+    "parts": {
+      "corner": {
+        "name": "Corner",
+        "sha256": "bcdcdfb89a03b7f9a53c832bc5b27cd2ab12f3706615216a6412545aac0a0543",
+        "units": "mm"
+      }
+    },
+    "instances": [
+      {
+        "ref": "corner",
+        "orientation": "+z",
+        "angle": 0,
+        "x": 100.0,
+        "y": 120.0
+      },
+      {
+        "ref": "corner",
+        "orientation": "+z",
+        "angle": 0,
+        "x": 122.01,
+        "y": 142.01
+      }
+    ],
+    "overrides": {
+      "enable_support": "1"
+    }
+  },
+  "expected": {
+    "accepted": true
+  }
+}

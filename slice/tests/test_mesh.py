@@ -191,9 +191,9 @@ def test_triangle_cap():
     data = b" " * 80 + struct.pack("<I", count) + bytes(50 * count)
     with pytest.raises(MeshError) as caught:
         read_binary_stl(data, "Gear", source="gear.stl")
-    assert caught.value.message == "Gear is too detailed to print here (over 150,000 triangles)."
+    assert caught.value.message == "Gear is too detailed to print here (over 157,284 triangles)."
     assert (caught.value.error_code, caught.value.details) == ("slice.part_too_detailed",
-                                                               "gear.stl: 150,001 triangles, cap 150,000")
+                                                               "gear.stl: 157,285 triangles, cap 157,284")
 
 
 def test_tiny_part_refused_at_the_limit_and_accepted_above_it():
@@ -380,6 +380,23 @@ def test_opposite_orientations_mirror():
     assert footprints["+z"]["height"] == footprints["-z"]["height"]
     assert signed_area(minus) > 0
     assert len(plus) > 60                   # a 64-segment cylinder's hull
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_the_hull_from_its_candidates_is_the_hull_of_every_point(seed):
+    """The quadrilateral of the extreme points drops points inside it or on its sides,
+    never a corner of the hull: clouds, points on a grid (many on the quadrilateral's
+    sides) and many points along one line."""
+    import numpy as np
+    import shapely
+    rng = np.random.default_rng(seed)
+    clouds = [rng.normal(size=(500, 2)) * (1 + seed), np.round(rng.uniform(0, 10, (500, 2))),
+              np.stack([np.linspace(0, 10, 300), np.linspace(0, 10, 300) * 0.5], axis=1)]
+    for points in clouds:
+        expected = shapely.MultiPoint(points).convex_hull
+        if expected.geom_type != "Polygon":
+            expected = shapely.MultiPoint(points).envelope
+        assert shapely.Polygon(_hull(points)).equals(expected)
 
 
 def test_hull_of_collinear_points_is_their_box():

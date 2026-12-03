@@ -20,6 +20,13 @@
 //   done    the plate is sliced: the sliced file's details (asked for when the done report lacks
 //           them), from which the result, the layer preview and the Send step are drawn; the page
 //           counts the details' expires_in_s on its own clock from the moment they arrived
+//   changed a sliced plate that is no longer the plate as it stands: its sliced file is out of
+//           date, and nothing of it is shown, previewed, downloaded or sent. Worked out at each
+//           call of model(), from the stored plate and the configuration, so that no use of a
+//           sliced file can see one made from other inputs (phase 2 review, item 22). It is done
+//           again when a change is put back
+//
+// While a part is still arriving the step waits for it before it reads the plate, the card saying so.
 //   expired the sliced plate has expired: a grey message with Slice again, on the Preview and Send
 //           steps, in the wizard's sentence at the moment of expiry, or in the front server's when a
 //           request was refused first as expired; the page does not slice again by itself
@@ -51,27 +58,44 @@ export const STAGES = [
   ['reading_result', 'Reading the sliced file'],
 ];
 const STAGE_INDEX = new Map(STAGES.map(([stage], i) => [stage, i]));
-const LATE_FACTOR = 1.3;              // the mockup's: past 1.3 times the time expected, "taking longer"
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const UNITS = new Set(['mm', 'in']);
 
 // The codes the page acts on by name (contracts/error-report.md, "Codes a user interface acts
-// on"), each with the wizard's buttons; every other code has those of the last row.
+// on"), each with the wizard's buttons; a failure of the service has Slice again when it is
+// retryable and no button when it is not; a code the page does not know has those of the last row.
 const ROWS = new Map([
   ...['slice.placement_off_plate', 'slice.placement_too_tall', 'slice.placement_too_close', 'slice.crosses_edge',
     'slice.nothing_on_plate', 'slice.left_off_plate', 'slice.too_many_instances', 'slice.too_many_parts',
-    'slice.part_too_large', 'slice.bad_plate_configuration', 'slice.orca_too_close', 'slice.rests_on_an_edge']
+    'slice.part_too_large', 'slice.orca_too_close', 'slice.rests_on_an_edge']
     .map((code) => [code, ['layout']]),
   ['slice.empty_layers', ['supports', 'layout']],
   ['slice.empty_layers_with_supports', ['parts']],
-  ...['slice.unknown_printer', 'slice.profiles_not_offered', 'slice.bad_overrides', 'slice.profile_unreadable',
+  ...['slice.unknown_printer', 'slice.profiles_not_offered', 'slice.bad_overrides',
     'wizard.plate_not_ready'].map((code) => [code, ['settings']]),
   ...['slice.no_layers', 'slice.print_empty', 'slice.output_too_large', 'front.sliced_file_too_large',
-    'slice.out_of_memory', 'wizard.plate_configuration_over_size'].map((code) => [code, ['parts']]),
+    'slice.out_of_memory'].map((code) => [code, ['parts']]),
   ['slice.timeout', ['again', 'parts']],
   ['slice.orca_failed', ['again', 'layout']],
 ]);
 const LAST_ROW = ['again', 'layout'];
+// The codes of the service's kind (contracts/error-report.md, "Every code and its kind"), whose
+// sentences are the service's words, written by the component that failed and shown as they are.
+// slice.part_missing is of the service's kind only without where.missing_parts.
+export const SERVICE_CODES = new Set([
+  'slice.no_user_key', 'slice.bad_plate_configuration', 'slice.profile_unreadable', 'slice.part_missing',
+  'slice.bad_units', 'slice.scratch_unwritable', 'slice.orca_missing', 'slice.orca_unstartable', 'slice.cancelled',
+  'slice.orca_crashed', 'slice.orca_killed', 'slice.no_output', 'slice.unreadable_output', 'slice.no_gcode',
+  'slice.output_unwritable', 'slice.unknown_job', 'slice.not_ready', 'slice.file_gone', 'slice.bad_request',
+  'slice.unexpected',
+  'front.not_from_wizard', 'front.sliced_file_not_ready', 'front.slice_unreachable', 'front.state_bucket_unreachable',
+  'front.unexpected', 'front.too_many_reports', 'front.bad_request', 'front.no_such_request',
+  'delivery.request_too_large',
+  'wizard.bad_answer', 'wizard.plate_configuration_over_size', 'wizard.layout_failed', 'wizard.preview_failed',
+  'wizard.preview_unreadable',
+]);
+export const isServiceFailure = (report) => SERVICE_CODES.has(report.code)
+  && !(report.code === 'slice.part_missing' && Array.isArray(report.where?.missing_parts) && report.where.missing_parts.length > 0);
 // The two failures about a gap with nothing under it, the only ones with folded Details.
 const GAP_CODES = new Set(['slice.empty_layers', 'slice.empty_layers_with_supports']);
 const LABELS = {
@@ -82,6 +106,7 @@ const LABELS = {
 // The buttons of a failed slice, [{id, label}]: the one for the report's action where the action
 // has one (enable_supports; slice_again), then the code's own, the first of them the primary.
 export function failureButtons(report) {
+  if (isServiceFailure(report)) return report.retryable === true ? [{ id: 'again', label: LABELS.again, primary: true }] : [];
   const ids = [];
   if (report.action === 'enable_supports') ids.push('supports');
   if (report.action === 'slice_again') ids.push('again');
@@ -143,6 +168,8 @@ export function createSlicing({
   const pauses = new Set();
   let parked = null;
   let checking = false;
+  let stood = null;             // whether the plate stood as `current` when plateChanged last looked
+  let readAgain = null;         // the plate the Preview step last read again by itself (plateChanged)
   const listeners = new Set();
 
   const tell = () => { for (const listener of listeners) listener(); };
@@ -155,6 +182,30 @@ export function createSlicing({
 
   function setSliced(value) {
     if (store.get().sliced !== value) store.set({ sliced: value });
+  }
+
+  // Whether the plate as it stands now is the plate `current` was made from: the same plate (its
+  // plate_id, so that the plate Remove all parts begins never has the old plate's slice), its instances making up its
+  // parts' quantities, and the same plate configuration less its ids and local time. Asked at each
+  // use, from the stored plate and the configuration, so that a sliced file is only ever shown,
+  // previewed, downloaded or sent beside the plate it was made from (phase 2 review, item 22). The
+  // answer is kept until the stored plate (its revision), the configuration or `current` next
+  // changes, since it is asked several times at every telling and draw, and working it out builds
+  // and fingerprints the whole plate configuration.
+  let standing = null;          // {revision, configuration, current, answer}
+  function stands() {
+    if (!current || !current.body) return false;
+    const revision = storage.revision();
+    const { configuration } = store.get();
+    if (standing && standing.revision === revision && standing.configuration === configuration && standing.current === current) return standing.answer;
+    const plate = storage.plate();
+    let answer = false;
+    if (plate.plate_id === current.body.plate_id && laidOut(plate)) {
+      const built = plateConfiguration({ plate, configuration, plateId: plate.plate_id, submissionId: 'probe', now: clock.now() });
+      answer = Boolean(built.configuration) && fingerprint(built.configuration) === current.fingerprint;
+    }
+    standing = { revision, configuration, current, answer };
+    return answer;
   }
 
   // ---- ending work that a newer decision replaces
@@ -232,6 +283,12 @@ export function createSlicing({
     else fail(answer.report);
   }
 
+  // Whether the slice the card follows had begun: a running report came for it, or its card already
+  // said the slice began again. Only such a slice, ended by a restart of the slice service and
+  // submitted again, has its card say "This slice began again from the start."; a plate still
+  // waiting had never started (the final review, round 2).
+  const began = () => Boolean(card && (card.began || card.restarted));
+
   function newCard({ since, restarted }) {
     card = {
       phase: 'queued', report: null, since, arrivedAt: since, fraction: null, lastKnown: 0, unknown: false,
@@ -276,6 +333,7 @@ export function createSlicing({
       card.report = r;
     } else {
       card.phase = 'running';
+      card.began = true;
       card.report = r;
       card.arrivedAt = now;
       if (typeof r.fraction === 'number' && Number.isFinite(r.fraction)) card.fraction = Math.min(1, Math.max(0, r.fraction));
@@ -303,7 +361,8 @@ export function createSlicing({
       tell();
     } else if (r.state === 'done') {
       stopFollowing();
-      setSliced(true);
+      // a plate changed while it was sliced is not sliced by the slice that ends after the change
+      setSliced(stands());
       show({ kind: 'done', report: r, details: null, slice: current.id, body: current.body });
       if (isDetails(r.sliced_file)) takeDetails(r.sliced_file);
       else askDetails(mine);
@@ -315,7 +374,7 @@ export function createSlicing({
       stopFollowing();
       // asked to stop before it ran: the page submits the plate again by itself; replaced by the
       // same plate's later slice: that one is already followed
-      if (r.cancel_reason === 'shutdown') slice({ restarted: true });
+      if (r.cancel_reason === 'shutdown') slice({ restarted: began() || r.elapsed_s > 0 });
     }
   }
 
@@ -328,7 +387,7 @@ export function createSlicing({
       // submits again by itself; two hours or more, it has expired, and the page does not slice
       // again by itself: the expired message, in the wizard's sentence, and entering the step
       // again slices
-      if (clock.now() - current.submittedMs < SLICED_FILE_KEEP_S * 1000) slice({ restarted: true });
+      if (clock.now() - current.submittedMs < SLICED_FILE_KEEP_S * 1000) slice({ restarted: began() });
       else expire(null);
       return;
     }
@@ -562,7 +621,7 @@ export function createSlicing({
     if (found) {
       const r = answer.ok && answer.body ? answer.body.progress : null;
       stopFollowing();
-      setSliced(true);
+      setSliced(stands());
       show({ kind: 'done', report: isProgress(r) && r.job === current.id ? r : null, details: null, slice: current.id, body: current.body });
       if (isProgress(r) && r.job === current.id && r.state === 'done' && isDetails(r.sliced_file)) takeDetails(r.sliced_file);
       else askDetails(mine, { quietly: true });
@@ -574,10 +633,11 @@ export function createSlicing({
     if (!answer.ok) {
       const r = answer.report;
       if (r.code === 'front.slice_unknown') {
-        // by the time the page kept when it submitted: a slice service that restarted, or expired
+        // by the time the page kept when it submitted: a slice service that restarted, or expired;
+        // a page come back does not know whether the slice had begun, so its card does not say so
         if (clock.now() - current.submittedMs < SLICED_FILE_KEEP_S * 1000) {
           toPreview();
-          slice({ restarted: true });
+          slice({ restarted: false });
           took();
         } else expiredBack(null);
       } else if (r.code === EXPIRED_CODE) expiredBack(r);
@@ -607,11 +667,11 @@ export function createSlicing({
       toPreview();
       onReport(mine, r);
     } else if (r.state === 'cancelled') {
-      // asked to stop before it ran: submitted again by itself, the card saying the slicer
-      // restarted; replaced by a later slice job the stored plate does not name (its acceptance
-      // was lost to the refresh): the plate as it stands submitted again
+      // asked to stop: submitted again by itself, the card saying the slice began again when it
+      // had begun (its report counts time run); replaced by a later slice job the stored plate
+      // does not name (its acceptance was lost to the refresh): the plate as it stands submitted again
       toPreview();
-      slice({ restarted: r.cancel_reason === 'shutdown' });
+      slice({ restarted: r.cancel_reason === 'shutdown' && r.elapsed_s > 0 });
     } else {
       toPreview();
       fail(badAnswer(path, answer.status, JSON.stringify(answer.body)));
@@ -636,8 +696,23 @@ export function createSlicing({
     return coming;
   }
 
+  // While a part is still arriving the plate cannot be read as it stands: ready() waits for it, and
+  // the slicing card says so meanwhile, over what the step showed, which comes back when the wait
+  // ends unless something newer took its place.
+  function showArriving() {
+    const over = view;
+    newCard({ since: clock.now(), restarted: false });
+    card.phase = 'parts';
+    view = { kind: 'card' };
+    tell();
+    return over;
+  }
+  const isArriving = () => view.kind === 'card' && card !== null && card.phase === 'parts';
+
   async function enter() {
+    const over = (store.get().plate.arriving ?? 0) > 0 && view.kind !== 'card' ? showArriving() : null;
     await ready();
+    if (over && isArriving()) { view = over; card = null; tell(); }
     await cameBack();
     if (store.get().step !== 'preview') return;        // left again before the plate could be read
     if (backRun !== null) {
@@ -657,10 +732,19 @@ export function createSlicing({
     const fp = fingerprint(built.configuration);
     // slicing or sliced as it stands: nothing changes; a failed plate, or one that found no room to
     // wait, is not sliced, so it is submitted again (wizard/README.md, "Slicing")
-    if (current && current.fingerprint === fp && (view.kind === 'card' || view.kind === 'done')) return;
+    if ((view.kind === 'card' || view.kind === 'done') && !isArriving() && stands()) return;
     const kept = storage.plate().slice;
     if (!current && kept && typeof kept.id === 'string' && kept.fingerprint === fp && Number.isFinite(kept.submitted_ms)) {
       resume(kept, built.configuration);
+      return;
+    }
+    // A step tab is held by the Layout step's problem as the store has it at the click; a change
+    // that makes one (Supports turned on, widening the spacing) is checked by the worker a moment
+    // later, so the click may come first. ready() waits for that check: a plate it holds is not
+    // submitted, and the user is taken to the Layout step, where its messages say why.
+    if (store.get().layoutProblem) {
+      layout.notSliced(T.NOT_SLICED_LAYOUT);
+      panel.goTo('layout');
       return;
     }
     await slice();
@@ -677,21 +761,17 @@ export function createSlicing({
     const stalled = c.lost;
     const elapsed = elapsedS(now);
     const r = c.report;
+    // The card shows no time left and nothing of the seconds expected, which are too rough an
+    // estimate to tell a user (phase 2 review, item 15); the line beside the time elapsed says
+    // only that no news has come.
     let stage;
-    let left = '';
-    let late = false;
+    let news = '';
     if (c.phase === 'stopping') stage = T.RESTARTING;
+    else if (c.phase === 'parts') stage = T.WAITING_PARTS;
     else if (c.phase === 'queued') stage = r && Number.isInteger(r.ahead) && r.ahead > 0 ? T.WAITING_AHEAD(r.ahead) : (r?.stage_label || T.WAITING);
-    else {
-      stage = r.stage_label || (STAGE_INDEX.has(r.stage) ? STAGES[STAGE_INDEX.get(r.stage)][1] : '');
-      if (typeof r.expected_s === 'number' && r.expected_s > 0) {
-        late = elapsed > r.expected_s * LATE_FACTOR;
-        const remaining = r.expected_s - elapsed;
-        left = late ? T.LONGER_THAN(clockText(r.expected_s)) : remaining > 1 ? T.ABOUT_LEFT(clockText(remaining)) : T.FINISHING;
-      }
-    }
+    else stage = r.stage_label || (STAGE_INDEX.has(r.stage) ? STAGES[STAGE_INDEX.get(r.stage)][1] : '');
     if (stalled) {
-      left = T.NO_NEWS_SINCE(clockText(c.lastNewsS));
+      news = T.NO_NEWS_SINCE(clockText(c.lastNewsS));
       if (c.phase === 'running') stage = T.LAST_HEARD(stage);
     }
     const running = c.phase === 'running';
@@ -711,9 +791,8 @@ export function createSlicing({
       stage,
       elapsed: clockText(elapsed),
       elapsedWord: running ? T.ELAPSED : T.WAITED,
-      left,
-      late,
-      stalled: stalled || late,
+      news,
+      stalled,
       stages,
       line: T.SLICING_GOES_ON,
       conn,
@@ -753,7 +832,13 @@ export function createSlicing({
           actions: failureButtons(r).map((b) => ({ ...b, run: act(b.id) })),
         };
       }
-      if (view.kind === 'done') return { kind: 'done', report: view.report, details: view.details, slice: view.slice, body: view.body };
+      // a sliced plate is offered only while the plate as it stands is the plate it was made of;
+      // otherwise its sliced file is out of date, and nothing of it is shown, previewed,
+      // downloaded or sent until the plate is sliced again
+      if (view.kind === 'done') {
+        if (!stands()) return { kind: 'changed' };
+        return { kind: 'done', report: view.report, details: view.details, slice: view.slice, body: view.body };
+      }
       if (view.kind === 'expired') {
         return {
           kind: 'expired', report: view.report, what: view.what, todo: view.todo,
@@ -766,14 +851,27 @@ export function createSlicing({
     // The plate may have changed (a part, an instance, a setting): it is sliced only while it is the
     // plate the sliced file was made of. Worked out after the change has been told to everyone, so
     // that a store listener is never handed an older state after a newer one.
+    // A plate changed under the Preview step (the configuration read again) is read again as it
+    // stands, as entering the step reads it: its new instances placed, then sliced; under the Send
+    // step, which has nothing to show without the sliced plate, the page goes to the Preview step,
+    // which does the same. Each plate is read again by itself once, so that a plate that cannot be
+    // made to stand never loops.
     plateChanged() {
-      if (view.kind !== 'done' || !current || checking) return;
+      if (!current || checking || (view.kind !== 'done' && view.kind !== 'card') || isArriving()) return;
       checking = true;
       queueMicrotask(() => {
         checking = false;
-        if (view.kind !== 'done' || !current) return;
+        if (!current || (view.kind !== 'done' && view.kind !== 'card') || isArriving()) return;
+        const now = stands();
+        if (view.kind === 'done') setSliced(now);
+        if (now !== stood) { stood = now; tell(); }
+        if (now) return;
+        const plate = storage.plate();
         const built = make('probe');
-        setSliced(laidOut(storage.plate()) && Boolean(built.configuration) && fingerprint(built.configuration) === current.fingerprint);
+        const what = JSON.stringify([current.id, plate.plate_id, laidOut(plate), built.configuration ? fingerprint(built.configuration) : built.problem]);
+        const { step } = store.get();
+        if (step === 'preview' && what !== readAgain) { readAgain = what; enter(); }
+        else if (step === 'send' && view.kind === 'done') store.set({ step: 'preview' });
       });
     },
     enter,

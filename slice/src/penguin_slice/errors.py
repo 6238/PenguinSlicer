@@ -1,15 +1,21 @@
 """The adapter from the slice service's exceptions to an error report
 (contracts/error-report.md).
 
-Each exception the slice service raises carries its error code (`error_code`), its
-sentence for the user (`message`), the evidence for the log (`details`) and, when
-known, the part, instance or height (`where`). The adapter adds the `remedy`, the `action`,
-`retryable` and the stage from CODES, and, on the two failures about a gap
-(ORCA_SENTENCE_CODES), Orca's own sentence. The remedies of CODES are a slice's; an upload
-(POST /parts) answers with service.UPLOAD_REMEDIES instead, and no action. Orca's return codes and their error codes are in
-slicer.ORCA_RETURN_CODES, the one table of them.
+Each exception the slice service raises carries its error code (`error_code`), its own
+sentence (`message`), the evidence for the log (`details`) and, when known, the part,
+instance or height (`where`). The adapter adds the `remedy`, the `action`, `retryable` and
+the stage from CODES, and, on the two failures about a gap (ORCA_SENTENCE_CODES), Orca's own
+sentence. The remedies of CODES are a slice's; an upload (POST /parts) answers with
+service.UPLOAD_REMEDIES instead, and no action. Orca's return codes and their error codes are
+in slicer.ORCA_RETURN_CODES, the one table of them.
+
+Every code is of one of the contract's two kinds. A failure the user can act on keeps its own
+sentence and remedy. A failure of the service (SERVICE_CODES, and slice.part_missing without
+`missing_parts`) shows a user the service's words, the same for all of them, and no action;
+its own sentence leads its `detail`, which keeps the evidence after it, so the log alone tells
+the failures apart.
 """
-from .jobs import GENERIC_FAILURE, JobFailure, QueueFull, Stopping, exception_text
+from .jobs import GENERIC_FAILURE, SERVICE_MESSAGE, SERVICE_REMEDY, JobFailure, QueueFull, Stopping, exception_text
 from .mesh import MeshError
 from .plate import TOO_CLOSE_REMEDY
 from .print_config import ProfileError
@@ -21,37 +27,39 @@ from .slicer import UNSTARTABLE_MESSAGE, SliceCancelled, SliceError
 BUSY_MESSAGE = "The slicer is busy, try again in a minute."
 # A submission while the slice service stops (contracts/examples/slice-http/stopping.json).
 STOPPING_MESSAGE = "The slicer is restarting."
-# The remedies of a failure no change to the plate can fix: what the user can do (slice again,
-# later), then that "the server needs fixing", the words of the upload's remedies
-# (service.UPLOAD_REMEDIES). No sentence names a person to ask or the slice service itself.
-SERVER_REMEDY = "Slice again; if it fails again, the server needs fixing."
-SERVER_BROKEN_REMEDY = "Nothing on the plate can fix this: the server needs fixing before anything can be sliced."
 REEXPORT_REMEDY = "Export the part again and send a new slice."
+
+# The failures of the service (contracts/error-report.md, "Every code and its kind"). Their
+# remedy in CODES is the service's, which _report gives them all.
+SERVICE_CODES = (
+    "slice.no_user_key", "slice.bad_plate_configuration", "slice.profile_unreadable", "slice.bad_units",
+    "slice.scratch_unwritable", "slice.orca_missing", "slice.orca_unstartable", "slice.cancelled",
+    "slice.orca_crashed", "slice.orca_killed", "slice.no_output", "slice.unreadable_output", "slice.no_gcode",
+    "slice.output_unwritable", "slice.unknown_job", "slice.not_ready", "slice.file_gone", "slice.bad_request",
+    "slice.unexpected",
+)
 
 # code -> (stage, retryable, action, remedy). Every code the slice service can produce;
 # slice/README-details.md lists the same codes in this order, and tests/test_errors.py produces
 # each on purpose and states what its report must say.
 CODES = {
-    "slice.no_user_key": ("checking", False, None,
-                          "Try again; if it happens again, the server needs fixing."),
-    "slice.bad_plate_configuration": ("checking", False, None,
-                                      "Lay out the plate again and send a new slice."),
+    "slice.no_user_key": ("checking", False, None, SERVICE_REMEDY),
+    "slice.bad_plate_configuration": ("checking", False, None, SERVICE_REMEDY),
     "slice.too_many_instances": ("checking", False, "lower_quantities",
-                                 "Lower the quantities and print the rest on a new plate."),
+                                 "Lower some quantities and print the rest later."),
     "slice.too_many_parts": ("checking", False, None,
-                             "Use fewer different parts on this plate and print the rest on a new plate."),
+                             "Use fewer different parts and print the rest later."),
     "slice.unknown_printer": ("checking", False, None,
                               "Choose a printer from the list, and slice again."),
     "slice.profiles_not_offered": ("checking", False, "choose_profiles",
                                    "Choose a filament and print settings from the lists and slice again."),
     "slice.bad_overrides": ("checking", False, "choose_profiles",
                             "Change that setting to a value it takes, or back to the profile's, and slice again."),
-    "slice.profile_unreadable": ("checking", False, None,
-                                 "Slice again later; if it fails again, the server needs fixing."),
-    "slice.part_missing": ("checking", False, "refresh_parts",
-                           "Load the parts again and send a new slice."),
-    "slice.bad_units": ("checking", False, None,
-                        "Choose millimetres or inches for the part and add it again."),
+    "slice.profile_unreadable": ("checking", False, None, SERVICE_REMEDY),
+    # With missing_parts (service.parts_missing, its own remedy) the user can act on it; without,
+    # an instance names a part its plate configuration does not list: a failure of the service.
+    "slice.part_missing": ("checking", False, "refresh_parts", SERVICE_REMEDY),
+    "slice.bad_units": ("checking", False, None, SERVICE_REMEDY),
     "slice.part_unreadable": ("checking", False, "refresh_parts", REEXPORT_REMEDY),
     "slice.part_not_binary": ("checking", False, None,
                               "Export the part again as a binary STL and send a new slice."),
@@ -73,21 +81,16 @@ CODES = {
                    "Wait a minute and slice again."),
     "slice.stopping": ("queued", True, None,
                        "Your plate will be sliced as soon as the slicer is back."),
-    "slice.scratch_unwritable": ("building", True, None,
-                                 "Slice again in a few minutes; if it fails again, the server needs more free disk "
-                                 "space."),
-    "slice.orca_missing": ("slicing", False, None, SERVER_BROKEN_REMEDY),
-    "slice.orca_unstartable": ("slicing", False, None, SERVER_BROKEN_REMEDY),
+    "slice.scratch_unwritable": ("building", True, None, SERVICE_REMEDY),
+    "slice.orca_missing": ("slicing", False, None, SERVICE_REMEDY),
+    "slice.orca_unstartable": ("slicing", False, None, SERVICE_REMEDY),
     "slice.timeout": ("slicing", True, "lower_quantities",
                       "Try again, or slice fewer instances at once."),
-    "slice.cancelled": ("slicing", True, None,
-                        "Send the slice again when you want it."),
+    "slice.cancelled": ("slicing", True, None, SERVICE_REMEDY),
     "slice.out_of_memory": ("slicing", False, "lower_quantities",
-                            "Remove some instances or the largest part and print them on a new plate."),
-    "slice.orca_crashed": ("slicing", False, None,
-                           "Try another orientation or other print settings; if it crashes again, check the part "
-                           "in CAD."),
-    "slice.orca_killed": ("slicing", True, None, SERVER_REMEDY),
+                            "Remove some instances or the largest part and print them later."),
+    "slice.orca_crashed": ("slicing", False, None, SERVICE_REMEDY),
+    "slice.orca_killed": ("slicing", True, None, SERVICE_REMEDY),
     "slice.orca_too_close": ("slicing", False, "arrange", TOO_CLOSE_REMEDY),
     "slice.crosses_edge": ("slicing", False, "arrange",
                            "Move the instance fully onto the plate, or press Arrange, and slice again."),
@@ -109,24 +112,19 @@ CODES = {
     "slice.rests_on_an_edge": ("slicing", False, "choose_orientation",
                                "Lay the part on one of its own flat faces, or turn on supports with a raft, and "
                                "slice again."),
-    "slice.no_output": ("slicing", True, None, SERVER_REMEDY),
-    "slice.unreadable_output": ("slicing", True, None, SERVER_REMEDY),
-    "slice.no_gcode": ("slicing", True, None, SERVER_REMEDY),
+    "slice.no_output": ("slicing", True, None, SERVICE_REMEDY),
+    "slice.unreadable_output": ("slicing", True, None, SERVICE_REMEDY),
+    "slice.no_gcode": ("slicing", True, None, SERVICE_REMEDY),
     "slice.left_off_plate": ("slicing", False, "arrange",
                              "Move every instance fully onto the plate, or press Arrange, and slice again."),
-    "slice.output_unwritable": ("saving", False, None,
-                                "Slice again in a few minutes; if it fails again, the server needs fixing."),
+    "slice.output_unwritable": ("saving", False, None, SERVICE_REMEDY),
     "slice.output_too_large": ("saving", False, None,
-                               "Remove some instances, or move some of them to a new plate, and slice again."),
-    "slice.unknown_job": ("fetching", False, None,
-                          "Send the slice again."),
-    "slice.not_ready": ("fetching", True, None,
-                        "Wait for the slice to finish, then fetch the sliced file."),
-    "slice.file_gone": ("fetching", False, None,
-                        "Send the slice again."),
-    "slice.bad_request": ("fetching", False, None,
-                          "Try again; if it happens again, the server needs fixing."),
-    "slice.unexpected": ("slicing", False, None, SERVER_REMEDY),
+                               "Remove some instances, print them later, and slice again."),
+    "slice.unknown_job": ("fetching", False, None, SERVICE_REMEDY),
+    "slice.not_ready": ("fetching", True, None, SERVICE_REMEDY),
+    "slice.file_gone": ("fetching", False, None, SERVICE_REMEDY),
+    "slice.bad_request": ("fetching", False, None, SERVICE_REMEDY),
+    "slice.unexpected": ("slicing", False, None, SERVICE_REMEDY),
 }
 
 # The two failures about a gap with nothing under it: the only codes whose report carries
@@ -144,8 +142,20 @@ def report_for_code(code, message, detail="", where=None, remedy=None):
     return _report(code, message, detail, where, remedy)
 
 
+def of_the_service(code, where=None):
+    """Whether a report of `code` (about `where`) is a failure of the service."""
+    if code == "slice.part_missing":
+        return not (where or {}).get("missing_parts")
+    return code in SERVICE_CODES
+
+
 def _report(code, message, detail="", where=None, remedy=None, no_action=False):
     stage, retryable, action, default_remedy = CODES[code]
+    if of_the_service(code, where):
+        # The user reads the service's words; the slice service's own sentence leads the
+        # detail, before the evidence, for whoever reads the log.
+        detail = f"{message}\n{detail}" if detail else message
+        message, remedy, no_action = SERVICE_MESSAGE, SERVICE_REMEDY, True
     report = {"code": code, "message": message, "where": dict(where or {}, stage=stage),
               "remedy": remedy or default_remedy, "retryable": retryable, "detail": detail}
     if action and not no_action:

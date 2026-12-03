@@ -28,8 +28,18 @@ from front_fakes import Announcer, FakeClock, LoopbackServer
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
 
-MAX_PART_BYTES = 7_500_084
+#: The slice service's limits (contracts/plate-configuration.md, "Limits"): a part of at most
+#: 7.5 MB of 1,048,576 bytes, a plate configuration of at most 1 MB.
+MAX_PART_BYTES = 7_864_320
 MAX_PLATE_CONFIGURATION_BYTES = 1_048_576
+#: One slice job running and four waiting; the fifth is told busy.
+PLACES = 5
+#: How long a stopping slice service waits for its lines to be gathered, from its last line
+#: `slice_service_stopped` (contracts/slice-http-interface.md, "Gathered before it exits").
+GATHER_BOUND_S = 10
+#: The service's words (contracts/error-report.md, "The service's words").
+SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
+SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
 FINAL_STATES = ("done", "failed", "cancelled")
 ID_CHARACTERS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
 INCH_MM = 25.4
@@ -62,11 +72,19 @@ def _report(code, message, remedy, detail, retryable=False, stage="checking", **
                  "remedy": remedy, "retryable": retryable, "detail": detail}, **extra)
 
 
+def _service(code, own, evidence, retryable=False, stage="checking"):
+    """A failure of the service: the service's words, and the slice service's own sentence
+    first in the detail, then the evidence (contracts/error-report.md)."""
+    return _report(code, SERVICE_MESSAGE, SERVICE_REMEDY, f"{own}\n{evidence}",
+                   retryable=retryable, stage=stage)
+
+
 def _unknown(job):
-    # The slice service's own sentence and remedy (slice/src/penguin_slice/web.py, errors.py).
-    return Refusal(404, _report("slice.unknown_job", "The slicer does not know this slice; it may have expired.",
-                                "Send the slice again.", f"no slice job {job} for this user key",
-                                stage="fetching"))
+    # A failure of the service: answered to the front server only, which reaches a page with
+    # codes of its own.
+    return Refusal(404, _service("slice.unknown_job",
+                                 "The slicer does not know this slice; it may have expired.",
+                                 f"no slice job {job} for this user key", stage="fetching"))
 
 
 @dataclass
@@ -121,7 +139,6 @@ class SliceStandIn:
         self.refusals = 0
         self.next_job_ids = []
         self.expected_s = 75
-        self.stopping = False
         #: True: a slice job with nothing ahead starts before its `202` is made, which then
         #: carries its latest report, `running`, as the real slice service's often does.
         self.starts_at_once = False
@@ -129,6 +146,7 @@ class SliceStandIn:
         self.log_page = 1_000
         self.settings_table = (EXAMPLES / "settings-table.json").read_bytes()
         self._lock = threading.RLock()
+        self._stop_lock = threading.Lock()
         self._next_answers = []
         self._generation = 0
         self._reset_process()
@@ -143,13 +161,81 @@ class SliceStandIn:
         self.parts = {}
         self._log_lines = []
         self._log_count = 0
+        self.stopping = False
+        #: The stop's wait for its lines to be gathered (contracts/slice-http-interface.md,
+        #: "Gathered before it exits"): waiting from `slice_service_stopped` until a
+        #: `GET /log` whose `after` reaches the last line, or `GATHER_BOUND_S` on the clock.
+        self.waiting_for_receipt = False
+        #: The highest `after` the log was asked with (the receipt's figure).
+        self.received = 0
+        #: True once the process has exited and stopped listening.
+        self.exited = False
+        #: How the process ended: "receipt", "bound" or "second_stop".
+        self.exit_reason = None
+        self._wait_ended = threading.Event()
 
     def restart(self):
         """A restarted slice service process: it knows none of the earlier one's slice jobs,
         parts or log lines, and its log numbering begins again at 1."""
         with self._lock:
+            self._wait_ended.set()
             self._reset_process()
             self._generation += 1
+        self.clock.wake()
+        self.changes.announce()
+
+    # Asked to stop, as at a deploy.
+
+    def ask_to_stop(self):
+        """A stop, as Railway's at a deploy: the first makes the process stopping (new
+        submissions answered `slice.stopping`); a second while it stops ends it at once,
+        waiting for no receipt."""
+        with self._lock:
+            if self.exited:
+                return
+            if not self.stopping:
+                self.stopping = True
+                self.log_line("slice_service_stopping", stop=1, waiting_ended=[],
+                              drained=False)
+                return
+            self.log_line("slice_service_stopping", stop=2)
+            self.log_line("slice_service_stopped", how="second_stop", files_lost=[])
+        self._exit("second_stop")
+
+    def drained(self):
+        """Its sliced files collected and nothing waiting or running: it writes its last
+        line, `slice_service_stopped`, and waits for its lines to be gathered, at most
+        `GATHER_BOUND_S` seconds on the clock."""
+        with self._lock:
+            assert self.stopping and not self.waiting_for_receipt and not self.exited
+            self.log_line("slice_service_stopped", how="drained", files_lost=[])
+            self.waiting_for_receipt = True
+            ended = self._wait_ended
+        threading.Thread(target=self._wait_for_receipt, args=(ended,), daemon=True,
+                         name="standin-receipt").start()
+
+    def _wait_for_receipt(self, ended):
+        if self.clock.sleep(GATHER_BOUND_S, ended):
+            return
+        with self._lock:
+            if ended.is_set():
+                return
+            self.log_line("slice_service_lines_not_gathered", last_line=self._log_count,
+                          received=self.received)
+        self._exit("bound")
+
+    def _exit(self, reason):
+        """The process exits: it stops listening, so every connection is refused."""
+        with self._lock:
+            if self._wait_ended.is_set() and self.exit_reason is not None:
+                return
+            self.exit_reason = reason
+            self.waiting_for_receipt = False
+            self._wait_ended.set()
+        self.clock.wake()
+        self.stop()
+        with self._lock:
+            self.exited = True
         self.changes.announce()
 
     def start(self):
@@ -162,8 +248,12 @@ class SliceStandIn:
     def stop(self):
         with self._lock:
             self._generation += 1
+            # A stop's wait for its receipt ends with the server (no thread left asleep).
+            self._wait_ended.set()
+        self.clock.wake()
         self.changes.announce()
-        self._server.stop()
+        with self._stop_lock:
+            self._server.stop()
 
     def unreachable(self):
         """Stop listening: every connection is refused until `reachable`."""
@@ -274,18 +364,17 @@ class SliceStandIn:
         def not_offered(exc):
             what = "a path the interface does not offer" if exc.code == 404 \
                 else "a method this path does not take"
-            return Response(json.dumps(_report(
+            return Response(json.dumps(_service(
                 "slice.bad_request", "The slicer was sent a request it does not take.",
-                "Try again; if it happens again, the server needs fixing.",
                 f"{request.method} {request.path}: {what}")), exc.code,
                 mimetype="application/json")
 
         def user_key():
             key = request.headers.get("X-Penguin-User-Key", "")
             if not key:
-                raise Refusal(400, _report(
+                # As contracts/examples/slice-http/no-user-key.json holds it.
+                raise Refusal(400, _service(
                     "slice.no_user_key", "The slicer was not told whose request this is.",
-                    "Try again; if it happens again, the server needs fixing.",
                     f"{request.method} {request.path} without X-Penguin-User-Key"))
             return key
 
@@ -327,15 +416,14 @@ class SliceStandIn:
     def _upload(self, key):
         units = request.args.get("units")
         if units not in ("mm", "in"):
-            raise Refusal(400, _report(
+            # A failure of the service: the page always sends the units.
+            raise Refusal(400, _service(
                 "slice.bad_units", "The slicer was not told the part's units.",
-                "Choose millimetres or inches for the part and add it again.",
                 f"units {units!r}"))
         length = request.content_length
         if length is None:
-            raise Refusal(400, _report(
+            raise Refusal(400, _service(
                 "slice.bad_request", "The slicer was sent a part without its size.",
-                "Try again; if it happens again, the server needs fixing.",
                 "upload without Content-Length"))
         if length > MAX_PART_BYTES:
             raise Refusal(413, example("error-report-part-over-size.json")
@@ -358,9 +446,10 @@ class SliceStandIn:
             raise _bad_plate("a multipart form, not a JSON body")
         length = request.content_length or 0
         if length > MAX_PLATE_CONFIGURATION_BYTES:
-            raise Refusal(413, example("error-report-plate-configuration-over-size.json")
-                          | {"detail": f"plate configuration Content-Length {length:,} "
-                                       f"bytes, cap {MAX_PLATE_CONFIGURATION_BYTES:,}"})
+            own = example("error-report-plate-configuration-over-size.json")
+            raise Refusal(413, own | {"detail": own["detail"].split("\n", 1)[0] + "\n"
+                                      f"plate configuration Content-Length {length:,} bytes, "
+                                      f"cap {MAX_PLATE_CONFIGURATION_BYTES:,}"})
         body = request.get_data()
         try:
             json.loads(body)
@@ -387,10 +476,10 @@ class SliceStandIn:
                 raise Refusal(422, _parts_missing(missing))
             live = [r for r in self.jobs.values() if not r.ended]
             replaced = [r for r in live if r.user_key == key and r.plate_id == plate["plate_id"]]
-            if len(live) - len(replaced) >= 3:
+            if len(live) - len(replaced) >= PLACES:
                 raise Refusal(503, _report(
                     "slice.busy", "The slicer is busy with other plates.",
-                    "Slice again in a few minutes.", "one slice running and two waiting",
+                    "Slice again in a few minutes.", "one slice running and four waiting",
                     retryable=True, stage="queued"))
             for record in replaced:
                 record.progress = dict(record.progress, state="cancelled",
@@ -482,14 +571,14 @@ class SliceStandIn:
             raise Refusal(409, record.progress.get("error") or _report(
                 "slice.orca_failed", "The slice failed.", "Slice again.", "failed"))
         if state == "cancelled":
-            raise Refusal(409, _report("slice.cancelled", "This slice was stopped.",
-                                       "Slice the plate again.", "cancelled"))
+            raise Refusal(409, _service("slice.cancelled", "This slice was stopped.",
+                                        "cancelled"))
         if state != "done":
-            raise Refusal(409, _report("slice.not_ready", "This slice has not finished.",
-                                       "Wait for the slice to finish.", f"state {state}"))
+            raise Refusal(409, _service("slice.not_ready", "This slice has not finished.",
+                                        f"state {state}"))
         if record.file is None:
-            raise Refusal(410, _report("slice.file_gone", "This sliced file is gone.",
-                                       "Slice the plate again.", "deleted"))
+            raise Refusal(410, _service("slice.file_gone", "This sliced file is gone.",
+                                        "deleted"))
 
     def _file(self, record):
         self._not_ready(record)
@@ -514,8 +603,8 @@ class SliceStandIn:
     def _delete_file(self, record):
         state = record.progress.get("state")
         if state not in FINAL_STATES:
-            raise Refusal(409, _report("slice.not_ready", "This slice has not finished.",
-                                       "Wait for the slice to finish.", f"state {state}"))
+            raise Refusal(409, _service("slice.not_ready", "This slice has not finished.",
+                                        f"state {state}"))
         with self._lock:
             record.file = None
         self.changes.announce()
@@ -534,20 +623,30 @@ class SliceStandIn:
         # leading zeros dropped, and one of more than 18 digits is past every line.
         after = request.args.get("after", "0")
         if not after.isascii() or not after.isdigit():
-            raise Refusal(400, _report(
+            raise Refusal(400, _service(
                 "slice.bad_request",
                 "The slicer was asked for its log after a line that is not a whole number.",
-                "Try again; if it happens again, the server needs fixing.",
                 f"GET /log with after {after[:40]!r}"))
         digits = after.lstrip("0") or "0"
         after = int(digits) if len(digits) <= 18 else 10 ** 18 - 1
         with self._lock:
+            self.received = max(self.received, after)
             lines = [line for line in self._log_lines if line["n"] > after]
             oldest = self._log_lines[0]["n"] if self._log_lines else self._log_count + 1
             dropped = max(0, oldest - after - 1)
             page = lines[:self.log_page]
-            return {"process": self.process, "lines": page, "dropped": dropped,
-                    "more": len(lines) > len(page)}
+            answer = {"process": self.process, "lines": page, "dropped": dropped,
+                      "more": len(lines) > len(page), "stopping": self.stopping}
+            receipt = self.waiting_for_receipt and after >= self._log_count
+        response = Response(json.dumps(answer), 200, mimetype="application/json")
+        if receipt:
+            # The receipt: every line it wrote is held by the front server. It exits as soon
+            # as this answer has been written.
+            response.call_on_close(lambda: threading.Thread(
+                target=self._exit, args=("receipt",), daemon=True,
+                name="standin-exit").start())
+        self.changes.announce()
+        return response
 
 
 def _measure(body, units):
@@ -579,9 +678,8 @@ def _measure(body, units):
 
 
 def _bad_plate(why):
-    return Refusal(400, _report(
-        "slice.bad_plate_configuration", "This plate configuration could not be read.",
-        "Lay out the plate again and send a new slice.", why))
+    return Refusal(400, _service(
+        "slice.bad_plate_configuration", "This plate configuration could not be read.", why))
 
 
 def _plate_configuration(body):
@@ -613,7 +711,8 @@ def _submission_id(body):
 
 def _parts_missing(missing):
     report = example("error-report-parts-missing.json")
-    report["message"] = f"The slicer no longer has {len(missing)} of this plate's parts."
+    report["message"] = "One of this plate's parts must be sent again." if len(missing) == 1 \
+        else f"{len(missing)} of this plate's parts must be sent again."
     report["where"]["missing_parts"] = missing
     report["detail"] = "missing from the part store: " + ", ".join(
         f"{m['sha256']} ({m['units']})" for m in missing)

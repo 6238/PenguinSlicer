@@ -9,7 +9,8 @@
 //   arrange  {plateConfiguration, geometry, printer, supports}
 //   check    {plateConfiguration, geometry, printer, supports}  the problems, in the slice
 //                                       service's order, and each instance's footprint
-//                                       `bounds` ([x0, y0, x1, y1] on the plate) and `heights`
+//                                       `bounds` ([x0, y0, x1, y1] on the plate), `heights`
+//                                       and `shapes` (its outline at angle 0, about its centre)
 //   settle   {plateConfiguration, geometry, printer, supports, index}  after a lay-down: where
 //                                       instance `index` goes, the others where they stand
 //                                       ({how, instance}, arrange.js settleInstance)
@@ -27,7 +28,7 @@ import { coarseCopy } from './coarse.js';
 import { GeometryError, LAYOUT_FAILED, errorReport } from './errors.js';
 import { autoOrient } from './orient.js';
 import { analysePart } from './part.js';
-import { checkPlate, placedOutlines, plateOf } from './placement.js';
+import { checkPlate, placedOutlines, plateOf, pointsOf, turnedFootprint } from './placement.js';
 import { MAX_PICTURE_PX, MIN_PICTURE_PX, drawPicture } from './picture.js';
 import { readBinaryStl } from './stl.js';
 import { ORIENTATION_MATRICES, instanceTurn } from './turn.js';
@@ -86,8 +87,9 @@ const patchSummary = (p) => ({
 
 export function createGeometry() {
   const parts = new Map();
-  // Footprints by each read part's hull corners (placement.js, turnedFootprint): a part read
-  // again or forgotten leaves none of its old footprints behind.
+  // Footprints by each read part's hull corners (placement.js, turnedFootprint), and shadows by
+  // its triangles (shadow.js): a part read again or forgotten leaves none of its old footprints
+  // or shadows behind.
   const footprints = new WeakMap();
 
   const partOf = (key) => {
@@ -105,7 +107,12 @@ export function createGeometry() {
     }
     return [part, computed];
   };
-  const pointsFor = (geometry) => Object.fromEntries(Object.entries(geometry).map(([ref, key]) => [ref, analysed(key)[0].analysis.hull.points]));
+  // each part key's hull corners and triangles, as checkPlate takes them
+  const partsFor = (geometry) => Object.fromEntries(Object.entries(geometry).map(([ref, key]) => {
+    const { analysis } = analysed(key)[0];
+    return [ref, { points: analysis.hull.points, positions: analysis.mesh.positions }];
+  }));
+  const pointsFor = (geometry) => pointsOf(partsFor(geometry));
   const plateFor = (message) => plateOf(message.printer, Boolean(message.supports));
 
   const ops = {
@@ -134,17 +141,22 @@ export function createGeometry() {
     },
     check(m) {
       checkInstances(m.plateConfiguration, m.geometry);
-      const points = pointsFor(m.geometry);
+      const parts = partsFor(m.geometry);
+      const points = pointsOf(parts);
       const placed = placedOutlines(m.plateConfiguration, points, footprints);
       return [{
-        problems: checkPlate(m.plateConfiguration, points, plateFor(m), footprints),
+        problems: checkPlate(m.plateConfiguration, parts, plateFor(m), footprints),
         bounds: placed.map((p) => p.bounds), heights: placed.map((p) => p.height),
+        // each instance's outline as it lies, at angle 0, about its footprint's centre: the
+        // coarse outline holding its footprint, the same at every angle of the instance, which
+        // the Layout view turns with it (its selection's outline and its rotation handle)
+        shapes: m.plateConfiguration.instances.map((i) => turnedFootprint({ ...i, angle: 0 }, points, footprints).coarse),
       }, []];
     },
     settle(m) {
       checkInstances(m.plateConfiguration, m.geometry);
       checkIndex(m);
-      return [settleInstance(m.plateConfiguration, pointsFor(m.geometry), plateFor(m), m.index, footprints), []];
+      return [settleInstance(m.plateConfiguration, partsFor(m.geometry), plateFor(m), m.index, footprints), []];
     },
     fit(m) {
       checkInstances(m.plateConfiguration, m.geometry);

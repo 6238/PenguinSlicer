@@ -1,11 +1,11 @@
 """The settings a user changes, across both seams: the real table of settings, which the front
-server passes from the slice service to the wizard, read by the wizard's advanced mode and by
+server passes from the slice service to the wizard, read by the wizard's advanced settings and by
 the slice service's check of a plate configuration's overrides. Neither half can show this
 alone: the wizard's own tests read a hand-written table of nine settings, and the HTTP half of
 the joined suite sends only the configuration's own overrides
 (docs/orchestration/phase-2/seam-wizard-front.md, "Which scenarios the joined suite adds").
 
-- A user changes settings in advanced mode and slices: the slice service receives each in
+- A user changes settings in advanced settings and slices: the slice service receives each in
   Orca's form.
 - For every setting of the real table, at its bounds and just past them: what the wizard lets
   a user set is what the slice service accepts, and what it refuses the slice service refuses.
@@ -18,8 +18,8 @@ from joined.plates import CLAMP_PLATE, Placed, first_profile, plate
 NOT_HELD = {"sha256": "0" * 64, "units": "mm"}
 
 
-def test_settings_changed_in_advanced_mode_reach_the_slice_service_in_orcas_form(wizard, slice_service):
-    # At 320 px advanced mode lists every section in one column (from 480 px, one at a time).
+def test_settings_changed_in_advanced_settings_reach_the_slice_service_in_orcas_form(wizard, slice_service):
+    # At 320 px advanced settings lists every section in one column (from 480 px, one at a time).
     w = wizard(width=320, height=900)
     w.add_parts([CLAMP_PLATE])
     w.next("settings")
@@ -50,7 +50,7 @@ def test_settings_changed_in_advanced_mode_reach_the_slice_service_in_orcas_form
 
 
 #: For each setting of the table the page holds, the texts a user may type or pick at its
-#: bounds and just past them, each with the wizard's own verdict (advanced mode's check, the
+#: bounds and just past them, each with the wizard's own verdict (advanced settings' check, the
 #: one its field applies) and the value it would send.
 VERDICTS = """
 const table = wizard.store.get().settingsTable;
@@ -60,8 +60,6 @@ for (const e of table.settings) {
   const tries = [];
   if (e.kind === 'choice') {
     tries.push(...e.choices.map((c) => c.value), 'not-one-of-its-choices');
-  } else if (e.kind === 'text') {
-    tries.push('x'.repeat(e.max_length), 'x'.repeat(e.max_length + 1), 'a\\nb');
   } else {
     if ('min' in e) tries.push(asNumber(e, e.min), asNumber(e, e.min - 1));
     if ('max' in e) tries.push(asNumber(e, e.max), asNumber(e, e.max + 1));
@@ -83,7 +81,10 @@ def test_every_setting_at_its_bounds_is_accepted_by_the_slice_service_exactly_wh
     w = wizard()
     verdicts = w.run(VERDICTS)
     table = w.run("return wizard.store.get().settingsTable;")
-    assert len({v["name"] for v in verdicts}) == len(table["settings"]) == 338
+    # 334 settings: the four text settings are left out of the table, so out of advanced
+    # settings (the owner's feedback on the phase 2 review, item 27).
+    assert len({v["name"] for v in verdicts}) == len(table["settings"]) == 334
+    assert [e["name"] for e in table["settings"] if e["kind"] == "text"] == []
     profile = first_profile(w.run("return wizard.store.get().configuration;"))
     # A plate naming a part the part store does not hold: the slice service checks the
     # overrides first, so a setting it accepts is answered `slice.part_missing` and one it

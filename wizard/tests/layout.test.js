@@ -24,7 +24,8 @@ import { stlFile } from './fakes/stl.js';
 import { FakeLocks, FakeRecords, FakeTab } from './fakes/storage.js';
 import { InThreadWorker } from './fakes/worker.js';
 import { box, cylinder, rotationX, turned } from './geometry/shapes.js';
-import { CONTRACT_PARTS } from './geometry/helpers.js';
+import { CONTRACT_PARTS, REAL_PARTS } from './geometry/helpers.js';
+import { createSweep, gripOf, pivotOf, placedShape, relFor, turnedAbout } from '../src/turning.js';
 
 const ME = example('wizard-front/me.json');
 const TABLE = example('settings-table.json');
@@ -251,6 +252,43 @@ test('a part that arrives while the user is on the Layout step joins the plate a
   assert.deepEqual(page.layout.model().problems, []);
 });
 
+// The final review, round 1: a part removed while the join still places new instances is forgotten
+// in turn, after the join; the join's instance is never another's, and nothing of the removed part
+// is stored.
+for (const removed of ['Bracket.stl', 'Spacer.stl']) {
+  test(`a part removed (${removed}) while the Layout step's join waits on a new instance's place leaves the others whole`, async () => {
+    const page = await openPage();
+    await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+    await enterLayout(page);
+    page.store.set({ step: 'parts' });
+    await addParts(page, [['Bracket.stl', contractPart('bracket.stl')]]);
+    page.parts.setQuantity(page.parts.rows()[0].key, 3);
+    await settleAll(page);
+    page.worker.hold('settle');
+    page.store.set({ step: 'layout' });
+    // the join has asked where its first new instance goes, and waits
+    for (let k = 0; k < 50 && !page.worker.posted.some((p) => p.message.op === 'settle'); k++) await settle();
+    assert.ok(page.worker.posted.some((p) => p.message.op === 'settle'), 'the join asked for a place');
+    page.store.set({ step: 'parts' });
+    await page.parts.remove(page.parts.rows().find((r) => r.name === removed.replace('.stl', '')).key);
+    page.worker.release();
+    await settleAll(page);
+    assert.deepEqual(page.panel.notices, [], 'no failure is shown');
+    const kept = removed === 'Bracket.stl' ? 'Spacer' : 'Bracket';
+    const labels = page.layout.model().instances.map((i) => i.label);
+    assert.ok(labels.every((l) => l.startsWith(`${kept} #`)), labels.join(', '));
+    const key = page.parts.rows()[0].key;
+    assert.ok(page.storage.plate().instances.every((i) => i.part === key), 'nothing of the removed part is stored');
+    assert.ok(page.layout.model().instances.every((i) => i.part === key));
+    // on the step again the plate holds exactly the kept part's quantity, every place a number
+    await enterLayout(page);
+    const want = removed === 'Bracket.stl' ? 3 : 1;
+    assert.equal(page.layout.model().instances.length, want);
+    assert.ok(page.layout.model().instances.every((i) => Number.isFinite(i.x) && Number.isFinite(i.y)));
+    assert.equal(page.storage.plate().instances.length, want);
+  });
+}
+
 test('a removed part\'s instances leave the plate', async () => {
   const page = await openPage();
   await addParts(page, [['Spacer.stl', contractPart('spacer.stl')], ['Bracket.stl', contractPart('bracket.stl')]]);
@@ -259,6 +297,422 @@ test('a removed part\'s instances leave the plate', async () => {
   await page.parts.remove(page.parts.rows()[0].key);
   await enterLayout(page);
   assert.deepEqual(page.layout.model().instances.map((i) => i.label), ['Bracket #1']);
+});
+
+// The final review, round 2: the Layout view reads the model at every telling, on any step. A part
+// removed while two instances are too close is told before the plate is checked again, so the
+// model is never worked out from a check older than the instance list.
+for (const removed of ['Bracket', 'Spacer']) {
+  test(`removing one of two too-close parts (${removed}) on the Parts step leaves the model, the stored plate and what holds Next those of the part left`, async () => {
+    const page = await openPage();
+    await addParts(page, [['Spacer.stl', contractPart('spacer.stl')], ['Bracket.stl', contractPart('bracket.stl')]]);
+    await enterLayout(page);
+    const [a, b] = page.layout.model().instances;
+    await moveTo(page, b.id, a.x, a.y);
+    assert.equal(page.layout.model().problems.length, 1, 'the two are too close');
+    assert.ok(page.store.get().layoutProblem);
+    const seen = [];
+    page.layout.subscribe(() => { seen.push(page.layout.model().instances.length); });
+    page.store.set({ step: 'parts' });
+    await settleAll(page);
+    await page.parts.remove(page.parts.rows().find((r) => r.name === removed).key);
+    await settleAll(page);
+    const kept = removed === 'Bracket' ? 'Spacer' : 'Bracket';
+    assert.deepEqual(page.layout.model().instances.map((i) => i.label), [`${kept} #1`]);
+    assert.deepEqual(page.layout.model().problems, []);
+    assert.equal(page.layout.model().status.ok, true);
+    assert.equal(page.storage.plate().instances.length, 1);
+    assert.equal(page.store.get().layoutProblem, null);
+    assert.ok(seen.includes(1), 'the listener saw the instance list without the removed part');
+    assert.deepEqual(page.panel.notices, []);
+  });
+}
+
+// The final review, round 3: a check still in flight when a part is removed answers about the old
+// instance list; it is never taken, and the model told between the removal and the next check's
+// answer is the last check kept for the instances left (dropInstances).
+test('a check in flight when a part is removed is not taken: at every telling the model names only the instances left, with their own marks and bounds', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')], ['Bracket.stl', contractPart('bracket.stl')], ['Box.stl', boxPart('box', [20, 20, 10])]]);
+  await enterLayout(page);
+  const [a, b, c] = page.layout.model().instances;
+  await moveTo(page, a.id, 60, 60);
+  await moveTo(page, b.id, 60, 60);
+  await moveTo(page, c.id, 250, 250);
+  assert.deepEqual(problemWhats(page).length, 1, 'the Spacer and the Bracket are too close');
+  const boxBounds = inst(page, 2).bounds;
+  page.store.set({ step: 'parts' });
+  await settleAll(page);
+  // a check asked (the settings changed), its answer worked out at once and delivered late
+  page.worker.hold('check', { workedOut: true });
+  page.layout.settingsChanged();
+  for (let k = 0; k < 50 && !page.worker.posted.some((p) => p.message.op === 'check' && page.worker.holding?.length); k++) await settle();
+  assert.equal(page.worker.holding.length, 1, 'the check is in flight');
+  const seen = [];
+  const look = () => {
+    const m = page.layout.model();
+    seen.push({ labels: m.instances.map((i) => i.label), problems: m.problems.map((p) => p.what), marked: [...m.marked], bounds: m.instances.map((i) => i.bounds), held: page.store.get().layoutProblem });
+  };
+  page.layout.subscribe(look);
+  const releasePuts = page.b.records.holdPuts();
+  const removing = page.parts.remove(page.parts.rows().find((r) => r.name === 'Spacer').key);
+  for (let k = 0; k < 50 && page.layout.model().instances.length !== 2; k++) await settle();
+  assert.equal(page.layout.model().instances.length, 2, 'the Spacer\'s instance is off the plate');
+  look();
+  page.worker.release();
+  for (let k = 0; k < 10; k++) await settle();
+  look();
+  releasePuts();
+  await removing;
+  await settleAll(page);
+  look();
+  for (const s of seen) {
+    assert.deepEqual(s.labels, ['Bracket #1', 'Box #1']);
+    assert.deepEqual(s.problems, [], JSON.stringify(s));
+    assert.deepEqual(s.marked, []);
+    assert.equal(s.held, null);
+    assert.deepEqual(s.bounds[1], boxBounds, 'the Box keeps its own bounds');
+  }
+  assert.deepEqual(page.panel.notices, []);
+});
+
+test('removing the first of three instances, the second and third too close, keeps their problem, marks and bounds at the first telling', async () => {
+  const page = await openPage();
+  await addParts(page, [['Box.stl', boxPart('box', [20, 20, 10])], ['Spacer.stl', contractPart('spacer.stl')], ['Bracket.stl', contractPart('bracket.stl')]]);
+  await enterLayout(page);
+  const [a, b, c] = page.layout.model().instances;
+  await moveTo(page, a.id, 250, 250);
+  await moveTo(page, b.id, 60, 60);
+  await moveTo(page, c.id, 60, 60);
+  const before = page.layout.model();
+  assert.equal(before.problems.length, 1);
+  const kept = before.instances.slice(1).map((i) => ({ bounds: i.bounds, height: i.height, shape: i.shape }));
+  const what = before.problems[0].what;
+  page.store.set({ step: 'parts' });
+  await settleAll(page);
+  page.worker.hold('check');
+  let first = null;
+  page.layout.subscribe(() => {
+    if (first) return;
+    const m = page.layout.model();
+    first = { labels: m.instances.map((i) => i.label), problems: m.problems.map((p) => [p.what, p.instances]), marked: [...m.marked].sort(), figures: m.instances.map((i) => ({ bounds: i.bounds, height: i.height, shape: i.shape })) };
+  });
+  await page.parts.remove(page.parts.rows().find((r) => r.name === 'Box').key);
+  for (let k = 0; k < 50 && !first; k++) await settle();
+  assert.ok(first, 'told of the removal');
+  assert.deepEqual(first.labels, ['Spacer #1', 'Bracket #1']);
+  assert.deepEqual(first.problems, [[what, [b.id, c.id]]]);
+  assert.deepEqual(first.marked, [b.id, c.id].sort());
+  assert.deepEqual(first.figures, kept);
+  page.worker.release();
+  await settleAll(page);
+  assert.equal(page.layout.model().problems.length, 1);
+});
+
+test('removing a part before an instance too long for the plate keeps its Turn it to fit at the first telling', async () => {
+  const page = await openPage();
+  await addParts(page, [['Box.stl', boxPart('box', [20, 20, 7])], ['Rib.stl', boxPart('rib', [353, 10, 10])]]);
+  await enterLayout(page);
+  page.layout.place([{ id: inst(page, 1).id, x: 170, y: 160, angle: 0 }]);
+  await page.layout.endDrag();
+  await settleAll(page);
+  const [problem] = page.layout.model().problems;
+  assert.equal(problem.action.label, 'Turn it to fit');
+  page.store.set({ step: 'parts' });
+  await settleAll(page);
+  page.worker.hold('check');
+  let first = null;
+  page.layout.subscribe(() => {
+    if (first) return;
+    first = page.layout.model().problems.map((p) => [p.what, p.todo, p.action?.label ?? null]);
+  });
+  await page.parts.remove(page.parts.rows().find((r) => r.name === 'Box').key);
+  for (let k = 0; k < 50 && !first; k++) await settle();
+  assert.deepEqual(first, [[problem.what, problem.todo, 'Turn it to fit']]);
+  page.worker.release();
+  await settleAll(page);
+});
+
+test('a listener that throws stops neither the other listeners nor the removal\'s storing and check', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')], ['Bracket.stl', contractPart('bracket.stl')]]);
+  await enterLayout(page);
+  const [a, b] = page.layout.model().instances;
+  await moveTo(page, b.id, a.x, a.y);
+  page.store.set({ step: 'parts' });
+  await settleAll(page);
+  // the browser's reportError, which raises the page's error event that its reports about itself hear
+  const thrown = [];
+  globalThis.reportError = (err) => thrown.push(err);
+  try {
+    page.layout.subscribe(() => { throw new Error('a listener failed'); });
+    let later = 0;
+    page.layout.subscribe(() => { later += 1; });
+    await page.parts.remove(page.parts.rows().find((r) => r.name === 'Bracket').key);
+    await settleAll(page);
+    assert.ok(later > 0, 'the later listener was told');
+    assert.equal(page.storage.plate().instances.length, 1);
+    assert.equal(page.store.get().layoutProblem, null);
+    assert.ok(thrown.length > 0 && thrown.every((e) => e.message === 'a listener failed'), 'the listener\'s fault is still raised');
+  } finally {
+    delete globalThis.reportError;
+  }
+});
+
+// ---- what the plate remembers of an instance's turn and lie when the parts change
+// (feedback item 12): a part removed, or every part by Remove all parts, is forgotten; a part kept is not.
+
+const placed = (page) => page.layout.model().instances.map(({ part, lay, angle, x, y }) => ({ part, lay, angle, x, y }));
+
+// The instances a part never seen before arrives as: the same file on a page of its own.
+async function freshLayout(files) {
+  const page = await openPage();
+  await addParts(page, files);
+  await enterLayout(page);
+  return placed(page);
+}
+
+// Turns the first instance 30 degrees in place and lays it on another face, as the rotation
+// handle and a face's patch do, and leaves the step.
+async function turnAndLayFirst(page) {
+  const [first] = page.layout.model().instances;
+  page.layout.place([{ id: first.id, x: first.x, y: first.y, angle: first.angle + 30 }]);
+  await page.layout.endDrag();
+  await settleAll(page);
+  await page.layout.layOnNormal(first.id, [1, 0, 0]);
+  await settleAll(page);
+  page.store.set({ step: 'parts' });
+  await settleAll(page);
+}
+
+test('Remove all parts forgets every instance\'s turn: the same file added again arrives as a part never seen before', async () => {
+  const files = [['Bracket.stl', contractPart('bracket.stl')]];
+  const fresh = await freshLayout(files);
+  const page = await openPage();
+  await addParts(page, files);
+  await enterLayout(page);
+  await turnAndLayFirst(page);
+  assert.notDeepEqual(placed(page), fresh, 'the instance was turned');
+  await page.parts.newPlate();
+  await addParts(page, files);
+  await enterLayout(page);
+  assert.deepEqual(placed(page), fresh);
+  assert.deepEqual(page.storage.plate().instances, fresh.map(({ part, lay, angle, x, y }) => ({ part, lay, angle, x, y })));
+});
+
+test('a part removed on the Parts step and added again arrives fresh, the Layout step not shown in between', async () => {
+  const files = [['Bracket.stl', contractPart('bracket.stl')]];
+  const fresh = await freshLayout(files);
+  const page = await openPage();
+  await addParts(page, files);
+  await enterLayout(page);
+  await turnAndLayFirst(page);
+  await page.parts.remove(page.parts.rows()[0].key);
+  await settleAll(page);
+  assert.deepEqual(page.storage.plate().instances, [], 'the stored plate forgets it at once');
+  await addParts(page, files);
+  await enterLayout(page);
+  assert.deepEqual(placed(page), fresh);
+});
+
+test('a part removed and added again on a page opened in between arrives fresh', async () => {
+  const files = [['Bracket.stl', contractPart('bracket.stl')]];
+  const fresh = await freshLayout(files);
+  const b = browser();
+  const page = await openPage(b);
+  await addParts(page, files);
+  await enterLayout(page);
+  await turnAndLayFirst(page);
+  await page.parts.remove(page.parts.rows()[0].key);
+  await addParts(page, files);
+  await settleAll(page);
+  await page.storage.written();
+  b.locks.closeTab('A');
+  const again = await openPage(b);
+  await again.parts.idle();
+  again.store.set({ step: 'layout' });
+  await settleAll(again);
+  assert.deepEqual(placed(again), fresh);
+});
+
+test('a changed quantity keeps the existing instances\' turn, lie and place', async () => {
+  const page = await openPage();
+  await addParts(page, [['Bracket.stl', contractPart('bracket.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  await turnAndLayFirst(page);
+  const before = placed(page);
+  page.parts.setQuantity(page.parts.rows()[0].key, 3);
+  await enterLayout(page);
+  assert.deepEqual(placed(page).slice(0, 2), before);
+  page.store.set({ step: 'parts' });
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  assert.deepEqual(placed(page), before);
+});
+
+test('a different part added keeps the existing instances\' turn, lie and place', async () => {
+  const page = await openPage();
+  await addParts(page, [['Bracket.stl', contractPart('bracket.stl')]]);
+  await enterLayout(page);
+  await turnAndLayFirst(page);
+  const before = placed(page);
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  await enterLayout(page);
+  assert.deepEqual(placed(page).slice(0, 1), before);
+  assert.equal(placed(page).length, 2);
+});
+
+// ---- the rotation handle turns the part itself (feedback item 11), as the view drives it:
+// the pivot, the sweep and the handle's place from turning.js, each turn a drag of place() then
+// endDrag(), as the view's pointer makes it
+
+const realPart = (name) => {
+  const bytes = readFileSync(join(REAL_PARTS, name));
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+};
+const selection = (page) => page.layout.model().instances.filter((i) => page.layout.model().selected.includes(i.id));
+const GAP = 4;
+
+// One drag of the handle: the pointer from its angle round the pivot at the press, through
+// `deg` degrees in `steps` moves. Returns the handle where it was at the release.
+async function turnByHandle(page, deg, steps = 6) {
+  const sel = selection(page);
+  const grip = gripOf(sel, page.rel, GAP);
+  const a0 = Math.atan2(grip.end[1] - grip.pivot[1], grip.end[0] - grip.pivot[0]);
+  const sweep = createSweep(a0);
+  const start = sel.map(({ id, x, y, angle }) => ({ id, x, y, angle }));
+  for (let k = 1; k <= steps; k++) {
+    sweep.to(a0 + (deg * k * Math.PI) / (180 * steps));
+    page.layout.place(turnedAbout(start, grip.pivot, sweep.degrees()));
+  }
+  await settleAll(page);
+  const atRelease = gripOf(selection(page), page.rel, GAP);
+  await page.layout.endDrag();
+  await settleAll(page);
+  return { atPress: grip, atRelease };
+}
+
+async function realPlate(quantity = 1) {
+  const page = await openPage();
+  await addParts(page, [['Elevator Block Carriage.stl', realPart('elevator-block-carriage.stl')]]);
+  if (quantity > 1) page.parts.setQuantity(page.parts.rows()[0].key, quantity);
+  await enterLayout(page);
+  page.layout.selectAll();
+  page.rel = relFor(Math.PI / 2, selection(page)[0].angle);
+  return page;
+}
+const where = (page) => selection(page).map(({ x, y, angle }) => ({ x, y, angle }));
+const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
+
+test('the handle\'s turn: ten turns of 9 degrees end as one of 90 degrees, in place and angle, on a real part of no symmetry', async () => {
+  const small = await realPlate();
+  const large = await realPlate();
+  const before = where(small);
+  for (let k = 0; k < 10; k++) await turnByHandle(small, 9);
+  await turnByHandle(large, 90);
+  assert.deepEqual(where(small), where(large));
+  // turned in place: its centre, a point of the part, has not moved
+  assert.deepEqual(where(small).map(({ x, y }) => ({ x, y })), before.map(({ x, y }) => ({ x, y })));
+  assert.equal(where(small)[0].angle, (before[0].angle + 90) % 360);
+});
+
+test('the handle\'s turn: the part turns through the angle the pointer sweeps round the pivot, the pivot does not move, and the handle stays where the pointer left it', async () => {
+  const page = await realPlate();
+  const part = selection(page)[0];
+  assert.ok(part.shape && part.shape.length >= 3, 'the outline is known');
+  for (const deg of [37, -12, 200]) {
+    const angle0 = selection(page)[0].angle;
+    const { atPress, atRelease } = await turnByHandle(page, deg);
+    assert.equal(selection(page)[0].angle, ((angle0 + deg) % 360 + 360) % 360);
+    assert.deepEqual(atRelease.pivot, atPress.pivot);
+    // the handle at the release: on the pointer's line from the pivot, at the same distance as
+    // at the press, the part's reach that way being the same
+    const a = Math.atan2(atRelease.end[1] - atRelease.pivot[1], atRelease.end[0] - atRelease.pivot[0]);
+    const a0 = Math.atan2(atPress.end[1] - atPress.pivot[1], atPress.end[0] - atPress.pivot[0]);
+    const swept = ((a - a0) * 180) / Math.PI;
+    assert.ok(near(((swept - deg) % 360 + 540) % 360 - 180, 0, 1e-6), `${swept} against ${deg}`);
+    assert.ok(near(atRelease.reach, atPress.reach, 1e-6), `${atRelease.reach} against ${atPress.reach}`);
+    // and after the release (the angle kept, the check run on it) it is where it was at release
+    const after = gripOf(selection(page), page.rel, GAP);
+    assert.ok(near(after.end[0], atRelease.end[0], 1e-9) && near(after.end[1], atRelease.end[1], 1e-9), JSON.stringify([after, atRelease]));
+  }
+});
+
+test('the selection\'s outline turns with the part and is the same at the release as during the turn', async () => {
+  const page = await realPlate();
+  const [part] = selection(page);
+  const start = [{ id: part.id, x: part.x, y: part.y, angle: part.angle }];
+  page.layout.place(turnedAbout(start, pivotOf(start), 33));
+  await settleAll(page);
+  const during = placedShape(selection(page)[0]);
+  await page.layout.endDrag();
+  await settleAll(page);
+  const after = placedShape(selection(page)[0]);
+  assert.equal(after.length, during.length);
+  after.forEach(([x, y], k) => assert.ok(near(x, during[k][0], 1e-9) && near(y, during[k][1], 1e-9)));
+  // and it is the part's own outline turned: every corner the same distance from the centre
+  const r = (o) => o.map(([x, y]) => Math.hypot(x - part.x, y - part.y));
+  r(after).forEach((d, k) => assert.ok(near(d, r(placedShape(part))[k], 1e-9)));
+});
+
+test('the selection\'s outline lies on the footprint for an instance laid on any face, at any turn: the lay\'s own quarter turn is taken out', async () => {
+  // a lay on +z or -z carries a quarter turn about the vertical; were the check's outline not
+  // turned back by it, the outline and the handle would be drawn a quarter turn off the part
+  const page = await realPlate();
+  const [{ id }] = selection(page);
+  const normals = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  for (const normal of normals) {
+    await page.layout.layOnNormal(id, normal);
+    await settleAll(page);
+    for (const deg of [0, 37, 90]) {
+      const [part] = selection(page);
+      const start = [{ id, x: part.x, y: part.y, angle: part.angle }];
+      page.layout.place(turnedAbout(start, pivotOf(start), deg));
+      await page.layout.endDrag();
+      await settleAll(page);
+      const [now] = selection(page);
+      const outline = placedShape(now);
+      const xs = outline.map(([x]) => x), ys = outline.map(([, y]) => y);
+      const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      // the outline is the check's coarse one, 32 sides drawn round the hull: it holds the
+      // footprint and reaches past it by well under a millimetre on this part (a quarter turn
+      // off would be 5 to 13 mm)
+      const out = [now.bounds[0] - box[0], now.bounds[1] - box[1], box[2] - now.bounds[2], box[3] - now.bounds[3]];
+      out.forEach((d) => assert.ok(d > -0.05 && d < 1,
+        `laid on ${normal}, turned ${deg}: outline's box ${box} against the footprint's ${now.bounds}`));
+    }
+  }
+});
+
+test('several instances turn about their group\'s one steady centre: ten turns of 9 degrees end as one of 90', async () => {
+  const small = await realPlate(3);
+  const large = await realPlate(3);
+  assert.equal(selection(small).length, 3);
+  // the middle of the instances' centres, worked out here, not by the code under test
+  const start = selection(small);
+  const centre = [start.reduce((s, i) => s + i.x, 0) / start.length, start.reduce((s, i) => s + i.y, 0) / start.length];
+  for (let k = 0; k < 10; k++) {
+    const { atPress, atRelease } = await turnByHandle(small, 9);
+    assert.ok(near(atPress.pivot[0], centre[0], 1e-9) && near(atPress.pivot[1], centre[1], 1e-9));
+    assert.ok(near(atRelease.pivot[0], centre[0], 1e-9) && near(atRelease.pivot[1], centre[1], 1e-9));
+  }
+  await turnByHandle(large, 90);
+  const a = where(small), b = where(large);
+  a.forEach((p, n) => {
+    assert.equal(p.angle, b[n].angle);
+    assert.ok(near(p.x, b[n].x, 1e-9) && near(p.y, b[n].y, 1e-9), JSON.stringify([p, b[n]]));
+  });
+});
+
+test('the sweep follows the pointer round more than a whole turn, in whole degrees, and Shift snaps to 45', () => {
+  const sweep = createSweep(3);
+  for (let k = 1; k <= 40; k++) sweep.to(3 + (k * 400 * Math.PI) / (180 * 40));
+  assert.equal(sweep.degrees(), 400);
+  assert.equal(sweep.degrees(true, 10), 395);
+  const back = createSweep(-3);
+  back.to(-3 - (12.4 * Math.PI) / 180);
+  assert.equal(back.degrees(), -12);
 });
 
 test('the stored layout is taken up when the page opens again, every instance where it was', async () => {
@@ -645,6 +1099,29 @@ test('Arrange keeps a 37 degree instance at 37 degrees and says how many it arra
   assert.deepEqual(page.layout.model().problems, []);
 });
 
+// The final review, round 1: a green note of what the wizard did goes at the user's first move or
+// turn, from the first movement, so it never stands beside a problem the user has made since.
+for (const how of ['moved', 'turned']) {
+  test(`the green note "Arranged 3 instances." goes once the user has ${how} an instance`, async () => {
+    const page = await openPage();
+    await addParts(page, [['Bracket.stl', contractPart('bracket.stl')]]);
+    page.parts.setQuantity(page.parts.rows()[0].key, 3);
+    await enterLayout(page);
+    await page.layout.arrange();
+    await settleAll(page);
+    assert.deepEqual(page.layout.model().notes.map((n) => n.what), ['Arranged 3 instances.']);
+    const [a, b] = page.layout.model().instances;
+    // during the drag, before it ends
+    if (how === 'moved') page.layout.place([{ id: a.id, x: b.x, y: b.y }]);
+    else page.layout.place([{ id: a.id, x: a.x, y: a.y, angle: a.angle + 10 }]);
+    assert.deepEqual(page.layout.model().notes, []);
+    await page.layout.endDrag();
+    await settleAll(page);
+    assert.deepEqual(page.layout.model().notes, []);
+    if (how === 'moved') assert.equal(page.layout.model().problems.length, 1);
+  });
+}
+
 test('Arrange that cannot fit everything says so, and offers to lay them the best way when that would fit all', async () => {
   const page = await openPage();
   await addParts(page, [['Rod.stl', lyingRod()]]);
@@ -662,7 +1139,7 @@ test('Arrange that cannot fit everything says so, and offers to lay them the bes
   const [note] = m.notes;
   assert.equal(note.kind, 'error');
   assert.match(note.what, /^Arrange placed (\d+) of 30 instances; (\d+) instances do not fit and wait beside the plate\.$/);
-  assert.equal(note.todo, 'Arrange keeps how each instance lies. With 30 instances laid the best way, everything would fit. Or lower the quantities and print the rest on a new plate.');
+  assert.equal(note.todo, 'Arrange keeps how each instance lies. With 30 instances laid the best way, everything would fit. Or lower some quantities and print the rest later.');
   assert.deepEqual(note.actions.map((a) => a.label), ['Lay them the best way: all fit', 'Back to Parts']);
   assert.equal(m.status.ok, false);
   assert.match(m.status.first, /^\d+ instances do not fit on the plate\.$/);
@@ -751,7 +1228,7 @@ test('an instance beside the plate that no message accounts for, on a page opene
   assert.deepEqual(again.layout.model().notes, []);
   const [problem] = again.layout.model().problems;
   assert.equal(problem.what, 'Slab #2 waits beside the plate: no spot on the plate is free for it.');
-  assert.equal(problem.todo, 'Press Arrange to make room, or lower the quantities and print the rest on a new plate.');
+  assert.equal(problem.todo, 'Press Arrange to make room, or lower some quantities and print the rest later.');
   assert.equal(problem.action.label, 'Arrange');
   assert.deepEqual(problem.instances, [ids(again)[1]]);
   assert.equal(statusOf(again).ok, false);
@@ -766,7 +1243,7 @@ test('Arrange that cannot fit everything with every instance already lying its b
   await enterLayout(page);                     // they arrive flat, 200 by 250: one fits
   const [note] = page.layout.model().notes;
   assert.equal(note.what, 'Arrange placed 1 of 2 instances; 1 instance does not fit and waits beside the plate.');
-  assert.equal(note.todo, 'Lower the quantities and print the rest on a new plate, or turn or lay instances another way to make room.');
+  assert.equal(note.todo, 'Lower some quantities and print the rest later, or turn or lay instances another way to make room.');
   assert.deepEqual(note.actions.map((x) => x.label), ['Back to Parts']);
   await note.actions[0].run();
   assert.equal(page.store.get().step, 'parts');
@@ -1000,8 +1477,8 @@ test('a worker that has failed as a whole ends in its notification, never a froz
   await enterLayout(page);
   const notice = page.panel.notices.find((n) => n.key === 'layout:wizard.layout_failed');
   assert.ok(notice);
-  assert.equal(notice.what, 'PenguinSlicer could not work out the layout of this plate.');
-  assert.equal(notice.todo, 'Reload the page; your parts, layout and settings are kept in this browser.');
+  assert.equal(notice.what, 'Something went wrong inside PenguinSlicer.');           // the service's words
+  assert.equal(notice.todo, 'Tell the PenguinSlicer team what you were doing when it happened.');
 });
 
 test('the Preview step\'s line that the plate was not sliced shows above the usual messages, grey, until the user leaves the step', async () => {

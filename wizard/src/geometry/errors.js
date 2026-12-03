@@ -5,7 +5,9 @@
 //                             STL, a part that is flat or encloses nothing);
 //   wizard.layout_failed      the page asked the worker for something it cannot do (a part it
 //                             was never given, a message it does not know), or the layout code
-//                             failed: a fault of the page's own.
+//                             failed: a fault of the page's own, a failure of the service, in
+//                             the service's words (contracts/error-report.md).
+import { SERVICE_WORDS } from '../service-words.js';
 
 export const PART_NOT_DRAWABLE = 'wizard.part_not_drawable';
 export const LAYOUT_FAILED = 'wizard.layout_failed';
@@ -16,11 +18,7 @@ const SENTENCES = {
     remedy: 'Export the part again as a binary STL and add it again.',
     retryable: false,
   },
-  [LAYOUT_FAILED]: {
-    message: 'PenguinSlicer could not work out the layout of this plate.',
-    remedy: 'Reload the page; your parts, layout and settings are kept in this browser.',
-    retryable: true,
-  },
+  [LAYOUT_FAILED]: { ...SERVICE_WORDS, retryable: true },
 };
 
 export function errorReport(code, detail) {

@@ -285,7 +285,7 @@ mode. **Settles:** the second half of [the printer's required mode](../../delive
 
 - **A small plate:** the pulley in this repository,
   [contracts/examples/parts/real/pulley-v3.stl](../../contracts/examples/parts/real/pulley-v3.stl),
-  in millimetres. It slices in seconds to a file of about 110 KB.
+  in millimetres. It slices in seconds to a file of about 110 kB.
 - **A usual plate:** parts that slice to about 14 MB, the usual size measured so far.
 - **The largest plate:** parts that slice to close to 50 MB, the largest a plate may be.
 
@@ -925,7 +925,7 @@ start from power-on.
 
 ### 6.4 The usual and the largest plate
 
-*Partly tried: the commands ran against the simulated printer reading the upload at 256 KiB a
+*Partly tried: the commands ran against the simulated printer reading the upload at 256 kB a
 second (its `--upload-bytes-per-second 262144`), with a plate of the repository's eight real
 parts that sliced to 3.8 MB: the card's share rose 41%, 53%, 60%, 68%, 76%, 82%, 89%, 96%,
 100%, one step a second, the icon read "Sending 76%" and then "Sending 100%", and the
@@ -948,7 +948,7 @@ share rising. **Settles:** "fetch and upload times of a 14 MB and a 50 MB sliced
 
 ### 6.5 Cancel during the upload
 
-*Partly tried: against the simulated printer reading the upload at 256 KiB a second, with
+*Partly tried: against the simulated printer reading the upload at 256 kB a second, with
 the 3.8 MB plate of 6.4, Cancel sending was pressed with the card at 53% and took effect at
 60%: the card went within a second and the notice and the daemon's lines below appeared as
 written. The simulated printer keeps no part of an upload it did not finish, so the daemon

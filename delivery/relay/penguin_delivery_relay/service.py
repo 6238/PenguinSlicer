@@ -1029,7 +1029,7 @@ class Relay:
         retry = self._hit('status', asker, self.settings.status_per_minute)
         if retry is None:
             return None
-        return self._limited(call, asker, retry, 'Too many requests about the printer.',
+        return self._limited(call, asker, retry, 'Too many questions about the printer.',
                              f'{self.settings.status_per_minute} status requests from this '
                              'user in the last minute, the limit')
 
@@ -1628,7 +1628,7 @@ class Relay:
         retry = self._hit('progress', asker, self.settings.progress_per_minute)
         if retry is not None:
             return self._limited('delivery', asker, retry,
-                                 'Too many requests about your print.',
+                                 'Too many questions about your print.',
                                  f'{self.settings.progress_per_minute} requests for delivery '
                                  f'job {delivery_id} from this user in the last minute, the '
                                  'limit')

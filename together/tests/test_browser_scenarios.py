@@ -10,6 +10,9 @@ Chromium over the real front server and the real slice service with the stand-in
   again, and shows that slice job's result.
 """
 
+import io
+import zipfile
+
 import pytest
 
 from joined.plates import CLAMP_PLATE, PULLEY
@@ -19,6 +22,15 @@ SLICING_MESH = "Slicing the parts into layers"
 
 def slice_job_lines(slice_service, state):
     return [line for line in slice_service.lines("slice_job") if line["state"] == state]
+
+
+def placed(sliced_file):
+    """The line the stand-in Orca writes into a sliced file's G-code naming each instance and
+    its place: what tells one plate's sliced file from another's by its bytes."""
+    with zipfile.ZipFile(io.BytesIO(sliced_file)) as zf:
+        gcode = zf.read("Metadata/plate_1.gcode").decode()
+    [line] = [line for line in gcode.splitlines() if line.startswith("; fake orca plate: ")]
+    return line
 
 
 def test_a_failed_slice_shows_the_slice_services_own_sentences_and_its_action_slices_again(
@@ -118,6 +130,47 @@ def test_a_plate_changed_while_slicing_and_after_replaces_its_slice_and_shows_th
     assert download.suggested_filename == third["file"]
     made = slice_service.sliced_files()
     assert len(made) == 2 and body == made[-1]
+    # The download is the moved plate's sliced file, not the one before the move: the stand-in
+    # Orca writes each instance's place into the G-code (phase 2 review, item 22).
+    assert placed(body) != placed(made[0])
+    # The front server answers each slice job's own sliced file's details, and the replaced one
+    # none: it never answers with those of another plate configuration.
+    asked = {job: w.run("""
+        const r = await fetch(`/api/slices/${arg}/summary`, { headers: { 'X-PenguinSlicer-Group': wizard.store.get().group } });
+        return r.ok ? (await r.json()).sliced_file.slice : r.status;""", job)
+        for job in (first["job"], second["slice"], third["slice"])}
+    assert asked == {first["job"]: 409, second["slice"]: second["slice"], third["slice"]: third["slice"]}
+    assert w.problems == []
+
+
+@pytest.mark.keep_sliced
+def test_a_slice_that_ends_after_the_plate_changed_is_never_offered_and_send_is_held_until_it_is_sliced_again(
+        wizard, slice_service):
+    # phase 2 review, item 22: the slice ends while the user, having moved an instance, is on
+    # the Layout step; its sliced file is the plate as it was, and nothing offers it
+    slice_service.orca_mode("gate")
+    w = wizard()
+    w.to_preview([CLAMP_PLATE, PULLEY])
+    w.card_stage(SLICING_MESH)
+    [first] = slice_job_lines(slice_service, "running")
+    w.go("layout")
+    move_first_instance(w, 5.0)
+    slice_service.orca_mode("ok")
+    slice_service.release_orca()
+    w.until("return wizard.slicing.model().kind === 'changed';", what="the old slice ended, out of date")
+    assert w.run("return wizard.store.get().sliced;") is False
+    w.page.click("#stepbar li[data-step=send]")
+    assert w.page.locator("#step-why").inner_text() == "Preview first: the plate is not sliced yet."
+    assert w.step() == "layout"
+    w.go("preview")
+    second = w.sliced(other_than=first["job"])
+    assert second["slice"] != first["job"]
+    w.next("send")
+    download, body = w.download()
+    assert download.suggested_filename == second["file"]
+    # Its bytes are the moved plate's sliced file, never the out-of-date one's.
+    old, new = slice_service.sliced_files()
+    assert body == new and placed(body) != placed(old)
     assert w.problems == []
 
 

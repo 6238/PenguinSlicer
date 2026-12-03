@@ -91,8 +91,9 @@ def assert_error_report(answer, code, status):
         assert isinstance(report[field], kind), field
     assert report["code"] == code
     assert report["retryable"] is FRONT_REPORTS[code]["retryable"]
-    assert "Onshape" not in report["message"] + report["remedy"]
-    assert not re.search(r"student|mentor|team", report["message"] + report["remedy"], re.I)
+    shown = (report["message"] + report["remedy"]).replace("the PenguinSlicer team", "")
+    assert "Onshape" not in shown
+    assert not re.search(r"student|mentor|team", shown, re.I)
     return report
 
 
@@ -193,7 +194,7 @@ def test_an_exception_inside_is_front_unexpected_and_its_trace_goes_to_the_log(c
 @pytest.mark.parametrize("status", [400, 411, 413, 431])
 def test_a_request_the_web_framework_refuses_is_front_bad_request(client, status):
     report = assert_error_report(client.get(f"/test/abort/{status}"), "front.bad_request", 400)
-    assert report["detail"].startswith(str(status))
+    assert report["detail"].split("\n", 1)[1].startswith(str(status))
 
 
 @pytest.mark.parametrize("status", [500, 503])
@@ -209,10 +210,10 @@ def test_each_unexpected_failure_has_its_own_incident(client, log):
 
 def test_a_front_error_raised_by_a_handler_is_answered_as_its_report(client, log):
     report = assert_error_report(client.get("/test/refuse"), "front.bad_request", 400)
-    assert report["detail"] == "a refusal planted by the test"
+    detail = "The server could not read this request.\na refusal planted by the test"
+    assert report["detail"] == detail
     assert log.lines[-1] == {"event": "error", "code": "front.bad_request", "status": 400,
-                             "method": "GET", "path": "/test/refuse",
-                             "detail": "a refusal planted by the test"}
+                             "method": "GET", "path": "/test/refuse", "detail": detail}
 
 
 def test_the_page_version_is_written_in_the_line_when_it_has_the_versions_form(client, log):
@@ -225,7 +226,7 @@ def test_the_page_version_is_written_in_the_line_when_it_has_the_versions_form(c
 @pytest.mark.parametrize("code", sorted(FRONT_REPORTS))
 def test_every_report_of_the_front_server_has_its_fields_and_its_contract_status(code):
     report = error_report(code, "a detail")
-    assert set(report) >= set(REQUIRED) and report["detail"] == "a detail"
+    assert set(report) >= set(REQUIRED) and report["detail"].endswith("a detail")
     contract = CONTRACT.read_text().split("## The front server's error reports", 1)[1]
     row = re.search(rf"^\| `{re.escape(code)}` \| (`\d+`|\(in a report\)) \| [^|]+ \| "
                     r"(true|false) \|", contract, re.M)

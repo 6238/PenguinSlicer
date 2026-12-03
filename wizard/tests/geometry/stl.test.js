@@ -8,6 +8,7 @@ import { readBinaryStl } from '../../src/geometry/stl.js';
 import { GeometryError } from '../../src/geometry/errors.js';
 import { MAX_PART_BYTES } from '../../src/geometry/constants.js';
 import { fileBuffer, REAL_PARTS } from './helpers.js';
+import { largestFile } from '../fakes/stl.js';
 
 function stl(triangles, { count = triangles.length, extra = 0 } = {}) {
   const buf = new ArrayBuffer(84 + 50 * triangles.length + extra);
@@ -72,7 +73,14 @@ test('a file with no triangles cannot be drawn', () => {
 });
 
 test('a file over the size limit is refused before it is read', () => {
-  assert.match(refusal(new ArrayBuffer(MAX_PART_BYTES + 1)), /7500085 bytes/);
+  assert.match(refusal(new ArrayBuffer(MAX_PART_BYTES + 1)), /7864321 bytes/);
+});
+
+test('a header of 157,285 triangles is over the limit; the largest binary STL, 157,284, is read', () => {
+  const over = new ArrayBuffer(84 + 50 * 157_284);              // within the bytes; the header says one more
+  new DataView(over).setUint32(80, 157_285, true);
+  assert.match(refusal(over), /157285 triangles, over the limit of 157284/);
+  assert.equal(readBinaryStl(largestFile(), 'mm').triangles, 157_284);
 });
 
 test('a header claiming more triangles than the limit is refused, whatever the length says', () => {
