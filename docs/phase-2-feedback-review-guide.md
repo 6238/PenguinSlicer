@@ -3,8 +3,8 @@
 The owner reviewed phase 2 on Wed 2026-12-02, from
 [the guide for the owner's review](phase-2-review-guide.md), and gave 28 items of feedback,
 kept in the owner's words in [the owner's review feedback](phase-2-review-feedback.md). Every
-item was built in one build, on the evening of Wed 2026-12-02 (Pacific time), on the branch
-that carries this guide. This guide says, item by item, what was built, what to look at or try
+item was built in one build on the branch that carries this guide, from about 13:37 on Wed
+2026-12-02 to about 01:30 on Thu 2026-12-03 (Pacific time), the final review's fixes included. This guide says, item by item, what was built, what to look at or try
 in the running copy at http://localhost:6238/, and what falls short. Then it gathers in one
 place what falls short or was not done, the decisions the builders made that the owner may
 want to overrule, and how the build was made and checked.
@@ -47,13 +47,23 @@ found that messages above the view moved it by up to 105 px at the release of a 
 instance left beside the plate with no free spot also has its red message, so Next is never
 held without one. The Preview step's failures were already of this style and at the top.
 
+The same words, without "plate", run through every sentence that asks the user to print some
+instances another time: the two limits say what "can be printed together", and the remedy is to
+"print the rest later" or "print them later". That holds on the Layout step ("Press Arrange to
+make room, or lower some quantities and print the rest later."), in Arrange's offer when not
+every instance fits, in the slice service's sentences (too many instances or parts, out of
+memory, instances too close, a sliced file too large) and in the front server's refusal of a
+sliced file over 50 MB (decision 1).
+
 **Try:** on the Parts step, add eight parts, scroll to the last and raise its quantity past
 150 together, and add a twenty-sixth part; on the Layout step, drag one instance onto another,
 then away again, several times.
 Pictures: [panel-1](orchestration/phase-2-feedback/look/panel-1/README.md), the pairs
 "parts-holds", "layout-holds" and "layout-beside", taken before the final review's change, and
 [wizard-r1](orchestration/phase-2-feedback/look/wizard-r1/README.md) for the screens as they
-are now. Records: [panel-1](orchestration/phase-2-feedback/records/panel-1.md) (three review
+are now; [final-slice](orchestration/phase-2-feedback/look/final-slice/README.md) for the
+words "print the rest later" on the Layout step, in Arrange's offer and in two of the Preview
+step's failures. Records: [panel-1](orchestration/phase-2-feedback/records/panel-1.md) (three review
 rounds), [join](orchestration/phase-2-feedback/records/join.md) and
 [the final review's](orchestration/phase-2-feedback/records/final-review.md).
 
@@ -173,7 +183,8 @@ pointer. The view now never moves on the page (item 2 says how).
 **Try:** turn one real part several times in a row with small and large turns, then several
 parts at once. Whether it feels right is the owner's to judge.
 Pictures: [layout-1](orchestration/phase-2-feedback/look/layout-1/README.md), the "turn-one"
-and "turn-group" pictures before, during and after. Record:
+and "turn-group" pictures before, during and after, taken again after the final review's
+change, so they show the screen as it is now. Record:
 [layout-1](orchestration/phase-2-feedback/records/layout-1.md).
 
 **Falls short:** the dashed outline is hard to see under a flat part seen from above.
@@ -205,7 +216,8 @@ just made.
 **Try:** drag an instance onto its neighbour and back without letting go; then, with one
 problem showing, drag a third instance onto them.
 Pictures: [layout-1](orchestration/phase-2-feedback/look/layout-1/README.md), the "drag-red"
-pictures, [join](orchestration/phase-2-feedback/look/join/README.md) and
+pictures, and [join](orchestration/phase-2-feedback/look/join/README.md), both taken again
+after the final review's change, so they show the screens as they are now, and
 [wizard-r1](orchestration/phase-2-feedback/look/wizard-r1/README.md). Records:
 [layout-1](orchestration/phase-2-feedback/records/layout-1.md),
 [join](orchestration/phase-2-feedback/records/join.md) and
@@ -395,6 +407,10 @@ same sliced file again without slicing. The Preview step waits for parts still a
 card saying "Waiting for your parts to arrive". When the configuration is read again and
 changes the plate, the page slices again by itself, moving from the Send step to the Preview
 step if need be. The front server never answers one slice job's request with another's file.
+It does still answer each earlier slice job of a plate, by that slice job's id, with that slice
+job's own sliced file for its two hours, a slice job whose plate changed while it ran included;
+the wizard never offers such a file, so only a request made by hand with an id only the user's
+own page held reaches it (decision 28).
 
 **Try:** slice a plate; while it slices, move an instance on the Layout step, then take the
 Send tab. Then add a large part and go straight to the Preview step.
@@ -483,6 +499,11 @@ says to check them by slicing. Record:
 - **No pictures of printer delivery's reworded sentences** (decision 23 gives their words):
   they were the contracts' example files already, which the wizard's browser suite answers
   with.
+- **An earlier slice job's sliced file is still served by its id** (item 22): the owner asked
+  that there be "no way we're serving up an old slice file after the user's made changes to
+  the inputs", and the item's statement of what is asked says an out-of-date sliced file is
+  "neither shown as current nor served". The wizard never shows or offers one, but the front server answers a request naming an earlier slice job
+  of the plate with that slice job's file for its two hours (decision 28).
 - **Two tabs on one stored plate without the browser's locks** (a page served over plain HTTP
   from another machine) are not tested; each tab still offers only the slice of its own plate.
 
@@ -493,7 +514,11 @@ decisions, each numbered.
 
 1. **The words of item 1: "Remove all parts", "Remove all parts?", "Remove all" and
    "Cancel"; and "printed together" in the limit messages of item 2.** Short, and free of
-   "plate". Overruling: new words in the wizard's sentences and their tests.
+   "plate". The same words run through the Layout step, Arrange's offer, the slice service and
+   the front server: every remedy that asks the user to print some instances another time says
+   "print the rest later" or "print them later" (item 2;
+   [the pictures](orchestration/phase-2-feedback/look/final-slice/README.md)). Overruling: new
+   words in the wizard's, the slice service's and the front server's sentences and their tests.
 2. **The one style of item 2 is the red message, under the step's title.** The guide already
    defined a red message as what holds the user, and two of the three were already in it.
    Overruling to the notification's card, or above the title: a change of the panel's styles.
@@ -604,12 +629,31 @@ decisions, each numbered.
     paths**, such as `filaments[0].colour`: they are read by the administrator, who wrote the
     configuration, and are not the inside of the service. Overruling: each rule's sentence
     names its field in words, a change of the front server's sentences and tests.
+28. **An earlier slice job of a plate still answers by its id for its two hours** (item 22).
+    The front server answers a request for a slice job's sliced file or its details with that
+    slice job's own, never another's, and keeps every finished slice job's file for its two
+    hours, a slice job whose plate changed while it ran included; only a slice job replaced
+    while it waited has no file. The wizard offers a sliced file only beside the plate it was
+    made of, and no way round that from the page was found, so an earlier file is reached only
+    by a request made by hand with an id that only the user's own page held, for the user's own
+    file. Why not retire them: the front server's records hold the slice job, the group and the
+    description, not the plate, so it cannot tell which slice jobs belong to one plate.
+    Overruling: the plate's id in every slice job's record, a search of the user's records
+    each time a sliced file is stored, and a rule for an earlier slice job whose file a print in
+    progress still keeps, since a print keeps its file past the two hours; a change of the
+    front server and of [the contract of the wizard and the front
+    server](../contracts/wizard-front-server.md), with their tests.
 
 ## How it was built and checked
 
-The build ran on Wed 2026-12-02, Pacific time, from about 13:37 to 21:40, in batches, each with
-its own record; the final review's fixes followed from 22:09
-([the final review's record](orchestration/phase-2-feedback/records/final-review.md)). First a measurement and the contracts: the nested parts sliced with the real
+The build ran in batches, each with its own record, from about 13:37 to 21:40 on Wed
+2026-12-02, Pacific time; the final review's fixes followed in two rounds, from 22:09 that
+evening to about 01:30 on Thu 2026-12-03
+([the final review's record](orchestration/phase-2-feedback/records/final-review.md); the
+wizard's rounds have their own records, [wizard-r1](orchestration/phase-2-feedback/records/wizard-r1.md)
+and [wizard-r2](orchestration/phase-2-feedback/records/wizard-r2.md), and pictures,
+[wizard-r1](orchestration/phase-2-feedback/look/wizard-r1/README.md) and
+[wizard-r2](orchestration/phase-2-feedback/look/wizard-r2/README.md)). First a measurement and the contracts: the nested parts sliced with the real
 Orca ([measure-nesting](orchestration/phase-2-feedback/records/measure-nesting.md)), then the
 shared figures, words and plates every lane would build to
 ([contracts](orchestration/phase-2-feedback/records/contracts.md)). Then four lanes at once:
@@ -629,21 +673,24 @@ was fixed ([join](orchestration/phase-2-feedback/records/join.md)). Then the rev
 last the term and the documents as a set
 ([rename-and-documents](orchestration/phase-2-feedback/records/rename-and-documents.md)).
 
-The suites on the final code, each passing:
+The last run of each suite, each passing (Pacific time):
 
-| Suite | Tests | When (Wed 2026-12-02, Pacific) |
+| Suite | Tests | When |
 |---|---|---|
-| The slice service's fast suite, two workers | 2,094 | 21:33 |
-| The front server's fast suite, two workers | 2,040 | 22:41 |
-| Printer delivery's fast suite, two workers | 1,936 | 21:33 |
-| The wizard's page tests and tools' tests | 1,373 and 320 | 21:36 |
-| The wizard's browser suite | 340 | 20:55 to 21:20 |
-| The joined suite | 92 | 20:55 to 21:20 |
-| The slice service with the real Orca | 128 | 19:41 to 19:45 |
-| The joined walks with the real Orca | 3 | 20:22 |
-| The contracts' two checks (the words a user reads, the shared plates) | ok | 21:36 |
+| The slice service's fast suite, two workers | 2,098 | Thu 12-03 01:13 |
+| The front server's fast suite, two workers | 2,040 | Thu 12-03 01:13 |
+| Printer delivery's fast suite, two workers | 1,936 | Thu 12-03 01:13 |
+| The wizard's page tests and tools' tests | 1,388 and 320 | Thu 12-03 01:12 |
+| The wizard's browser suite | 347 | Thu 12-03 00:40 to 01:00 |
+| The joined suite | 92 | Thu 12-03 00:40 to 01:00 |
+| The slice service with the real Orca | 128 | Thu 12-03 00:02 to 00:06 |
+| The joined walks with the real Orca | 3 | Thu 12-03 01:09 |
+| The contracts' two checks (the words a user reads, the shared plates) | ok | Thu 12-03 01:12 |
 
-The changes after the browser and joined suites ran were to documents and comments only.
+After the browser suite and the joined suite last ran, nothing changed but documents, the
+descriptions of two picture scripts and the pictures they made. After the slice service
+with the real Orca last ran, the slice service changed only in a comment over one limit and the
+comment of the fast test of it; no call of Orca changed.
 How to run them again:
 
 ```
