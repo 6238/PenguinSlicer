@@ -256,7 +256,7 @@ test('slice.stopping: the card waits with the restarting line, the same value is
   assert.equal(page.view().kind, 'card');
   assert.equal(page.card().stage, T.RESTARTING);
   assert.equal(page.card().fraction, 0);
-  assert.equal(page.card().left, '');
+  assert.equal(page.card().news, '');
   await page.clock.advance(5 * S);
   assert.equal(page.card().elapsed, '0:05');
   assert.equal(page.card().elapsedWord, T.WAITED);
@@ -304,32 +304,50 @@ test('slicing: the percentage, the stage in words, the times and the stages with
   assert.equal(card.stage, 'Generating infill');
   assert.equal(card.elapsed, '0:31');
   assert.equal(card.elapsedWord, T.ELAPSED);
-  assert.equal(card.left, T.ABOUT_LEFT('0:43'));
+  assert.equal(card.news, '');
   assert.equal(card.stages.length, 13);
   assert.deepEqual(card.stages.slice(6, 9).map((s) => [s.label, s.state]), [['Generating walls', 'done'], ['Generating infill', 'now'], ['Checking and generating supports', '']]);
   assert.equal(card.line, T.SLICING_GOES_ON);
   await page.clock.advance(10 * S);
   card = page.card();
   assert.equal(card.elapsed, '0:41');
-  assert.equal(card.left, T.ABOUT_LEFT('0:33'));
+  assert.equal(card.news, '');
   feed.send(events.progress(progress({ stage: 'exporting', stage_label: 'Writing the sliced file', fraction: 0.97, elapsed_s: 74.5, sequence: 30 })));
   await page.clock.advance(0);
-  assert.equal(page.card().left, T.FINISHING);
-  feed.send(events.progress(progress({ stage: 'exporting', stage_label: 'Writing the sliced file', fraction: 0.98, elapsed_s: 98, sequence: 31 })));
-  await page.clock.advance(0);
-  assert.equal(page.card().left, T.LONGER_THAN('1:15'));
-  assert.equal(page.card().late, true);
-  assert.equal(page.card().stalled, true);
+  assert.equal(page.card().stage, 'Writing the sliced file');
+  assert.equal(page.card().pct, '97%');
 });
 
-test('waiting behind others: the ring empty, how many are ahead as it falls, the time waited counting up and no time left', async () => {
+// The seconds expected are a rough estimate, wrong by two to five times (phase 2 review, item 15):
+// the card shows no time left, no "finishing" and no "taking longer", near the estimate or far past it.
+test('the card shows nothing of the seconds expected: no time left near the end, nothing late far past it', async () => {
+  const page = await openPage();
+  const feed = feedStream(page, events.progress(progress()));
+  page.server.script('POST', '/api/slices', steps.answer(202, accepted()));
+  await page.enter();
+  feed.send(events.progress(progress({ stage: 'exporting', stage_label: 'Writing the sliced file', fraction: 0.97, elapsed_s: 74.5, sequence: 30 })));
+  await page.clock.advance(0);
+  assert.equal(page.card().news, '');
+  feed.send(events.progress(progress({ stage: 'exporting', stage_label: 'Writing the sliced file', fraction: 0.98, elapsed_s: 400, sequence: 31 })));
+  await page.clock.advance(0);
+  const card = page.card();
+  assert.equal(card.news, '');
+  assert.equal(card.stalled, false);
+  assert.equal(card.elapsed, '6:40');
+  assert.equal(card.pct, '98%');
+  assert.equal('late' in card, false);
+  assert.equal('left' in card, false);
+  assert.equal(JSON.stringify(card).match(/expected|left|finishing|longer/i), null);
+});
+
+test('waiting behind others: the ring empty, how many are ahead as it falls, the time waited counting up', async () => {
   const page = await openPage();
   const feed = feedStream(page);
   await page.enter();
   assert.equal(page.card().stage, T.WAITING_AHEAD(2));
   assert.equal(page.card().fraction, 0);
   assert.equal(page.card().pct, '');
-  assert.equal(page.card().left, '');
+  assert.equal(page.card().news, '');
   assert.equal(page.card().stages[0].state, 'now');
   await page.clock.advance(12 * S);
   assert.equal(page.card().elapsed, '0:12');
@@ -358,7 +376,7 @@ test('a running report without elapsed_s: the time taken counts from the card\'s
   assert.equal(page.card().elapsed, '0:00');
   await page.clock.advance(5 * S);
   assert.equal(page.card().elapsed, '0:05');
-  assert.equal(page.card().left, T.ABOUT_LEFT('1:10'));
+  assert.equal(page.card().news, '');
 });
 
 test('a report about another slice job than the one followed changes nothing', async () => {
@@ -380,7 +398,7 @@ test('the front server cannot be reached: the figures stop and the time-left lin
   let card = page.card();
   assert.equal(first.aborted, true);
   assert.equal(card.stalled, true);
-  assert.equal(card.left, T.NO_NEWS_SINCE('0:31'));           // the last report's moment
+  assert.equal(card.news, T.NO_NEWS_SINCE('0:31'));           // the last report's moment
   assert.equal(card.elapsed, '1:26');                          // the time taken goes on counting
   assert.equal(card.stage, T.LAST_HEARD('Generating infill'));
   assert.equal(card.pct, '42%');
@@ -409,7 +427,7 @@ test('another request failing for 20 s also stops the card\'s figures', async ()
   assert.equal(page.card().stalled, false);
   await page.clock.advance(1 * S);
   assert.equal(page.card().stalled, true);
-  assert.match(page.card().left, /^no news since /);
+  assert.match(page.card().news, /^no news since /);
 });
 
 test('the slice service asked to stop ends a waiting slice: the page submits again by itself with a new value, the card starts again with its line', async () => {

@@ -11,9 +11,8 @@ export const WAITING = 'Waiting for the slicer';
 export const RESTARTING = 'The slicer is restarting; your plate will start when it is back.';
 export const ELAPSED = 'elapsed';
 export const WAITED = 'waited';
-export const ABOUT_LEFT = (time) => `about ${time} left`;
-export const FINISHING = 'finishing';
-export const LONGER_THAN = (time) => `taking longer than the expected ${time}`;
+// Beside the time elapsed, only while no news comes: the card shows no time left and nothing of
+// the seconds expected (phase 2 review, item 15).
 export const NO_NEWS_SINCE = (time) => `no news since ${time}`;
 export const LAST_HEARD = (stage) => `${stage} (last heard)`;
 export const RECONNECTED = (time) => `Reconnected at ${time}. The slice kept running; the progress below is up to date.`;

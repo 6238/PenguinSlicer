@@ -75,7 +75,7 @@ def test_entering_the_step_submits_the_plate_and_the_card_waits_behind_others_wi
     assert w.page.locator("#slice-card").is_visible()
     assert w.page.locator("#slice-stage").inner_text() == "Waiting for the slicer: 2 slices ahead of yours."
     assert w.page.locator("#slice-pct").inner_text() == ""
-    assert w.page.locator("#slice-expected").inner_text() == ""
+    assert w.page.locator("#slice-news").inner_text() == ""
     assert w.page.locator(".slice-times").inner_text().startswith("0:00 waited")
     assert w.page.locator("#slice-stages li").count() == 13
     assert w.page.locator("#slice-stages li.now").inner_text() == "Waiting for the slicer"
@@ -95,7 +95,8 @@ def test_slicing_draws_the_ring_the_stage_the_times_and_the_current_stage(page, 
     w.page.clock.run_for(1000)
     assert w.page.locator("#slice-pct").inner_text() == "42%"
     assert w.page.locator("#slice-stage").inner_text() == "Generating infill"
-    assert w.page.locator(".slice-times").inner_text() == "0:32 elapsed · about 0:42 left"
+    # the time elapsed only: no time left, though the report carries the seconds expected (item 15)
+    assert w.page.locator(".slice-times").inner_text() == "0:32 elapsed"
     assert w.page.locator("#slice-stages li.now").inner_text() == "Generating infill"
     assert w.page.locator("#slice-stages li.done").count() == 7
     width = w.page.evaluate("document.getElementById('slice-bar-fill').style.width")

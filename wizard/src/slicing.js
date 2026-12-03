@@ -51,7 +51,6 @@ export const STAGES = [
   ['reading_result', 'Reading the sliced file'],
 ];
 const STAGE_INDEX = new Map(STAGES.map(([stage], i) => [stage, i]));
-const LATE_FACTOR = 1.3;              // the mockup's: past 1.3 times the time expected, "taking longer"
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const UNITS = new Set(['mm', 'in']);
 
@@ -677,21 +676,16 @@ export function createSlicing({
     const stalled = c.lost;
     const elapsed = elapsedS(now);
     const r = c.report;
+    // The card shows no time left and nothing of the seconds expected, which are too rough an
+    // estimate to tell a user (phase 2 review, item 15); the line beside the time elapsed says
+    // only that no news has come.
     let stage;
-    let left = '';
-    let late = false;
+    let news = '';
     if (c.phase === 'stopping') stage = T.RESTARTING;
     else if (c.phase === 'queued') stage = r && Number.isInteger(r.ahead) && r.ahead > 0 ? T.WAITING_AHEAD(r.ahead) : (r?.stage_label || T.WAITING);
-    else {
-      stage = r.stage_label || (STAGE_INDEX.has(r.stage) ? STAGES[STAGE_INDEX.get(r.stage)][1] : '');
-      if (typeof r.expected_s === 'number' && r.expected_s > 0) {
-        late = elapsed > r.expected_s * LATE_FACTOR;
-        const remaining = r.expected_s - elapsed;
-        left = late ? T.LONGER_THAN(clockText(r.expected_s)) : remaining > 1 ? T.ABOUT_LEFT(clockText(remaining)) : T.FINISHING;
-      }
-    }
+    else stage = r.stage_label || (STAGE_INDEX.has(r.stage) ? STAGES[STAGE_INDEX.get(r.stage)][1] : '');
     if (stalled) {
-      left = T.NO_NEWS_SINCE(clockText(c.lastNewsS));
+      news = T.NO_NEWS_SINCE(clockText(c.lastNewsS));
       if (c.phase === 'running') stage = T.LAST_HEARD(stage);
     }
     const running = c.phase === 'running';
@@ -711,9 +705,8 @@ export function createSlicing({
       stage,
       elapsed: clockText(elapsed),
       elapsedWord: running ? T.ELAPSED : T.WAITED,
-      left,
-      late,
-      stalled: stalled || late,
+      news,
+      stalled,
       stages,
       line: T.SLICING_GOES_ON,
       conn,
