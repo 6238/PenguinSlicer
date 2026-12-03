@@ -1537,19 +1537,40 @@ other key is designed for this step. A touch screen works for every click; the g
 designed for a mouse.
 
 **The rotation handle** ([decision 62](../docs/mockups/print-wizard/DECISIONS.md#the-rotation-handle-version-7)):
-a round handle beside the selection that turns it about the vertical. A press fixes, for the
-whole drag, the pivot (the middle of the selection's box), the handle's distance and its
-side; while dragged the handle stays on that circle and turns through the same angle as the
-selection, never hopping sides. Each instance turns rigidly about the pivot. The mesh moves
-before the frame is drawn, so the handle and the selection box never lead it. Turning is
-free; a readout beside the handle shows the first selected instance's orientation on the
-plate ("↺ 37°"). Holding Shift snaps that orientation to multiples of 45°, taking effect at
-once when pressed or let go mid-drag; in a selection the first instance snaps and the others
-turn by the same angle. The handle is drawn over everything and moves out of the way of the
-face patches in sight, only while no drag is going on
-([decision 49](../docs/mockups/print-wizard/DECISIONS.md#lay-on-face-faces-on-the-hull-version-5)).
-When a drag ends each instance's angle is kept to a whole degree, the form the plate
-configuration takes, and the placement check runs on that kept angle.
+a round handle beside the selection that turns it about the vertical. The user turns the part
+itself, never a box round it: everything about the handle is fixed to the selected
+instances and turns with them.
+
+- **The pivot** is a point of the selection that a turn does not move: for one instance its
+  footprint's centre (`x`, `y`, the centre of the box of the part as it lies, which the
+  contract turns the instance about), for several the middle of their centres. Several small
+  turns end exactly as one large one.
+- **The handle** sits on a direction fixed to the selection (counted from the first selected
+  instance's angle), `GAP_PX` (28 px) outside the selection's outline that way, joined to the
+  outline by a stem. Its distance from the pivot is therefore the same at every angle, and
+  after a turn it is where the pointer left it, with no jump at the release.
+- **The turn** follows the pointer: the selection turns through the angle the pointer sweeps
+  round the pivot, any number of times round, in whole degrees (the form the plate
+  configuration takes, so nothing changes when the drag ends). Each instance turns rigidly
+  about the pivot.
+- **The selection's outline** is each selected instance's outline as it lies, dashed, turned
+  and moved with it: the coarse outline (at most 32 corners) that holds its footprint, which
+  the worker's placement check returns for each instance at angle 0 (`shapes`). It never
+  reshapes itself at the release.
+- **Nothing moves by itself.** A new selection, or a lay-down within it, puts the handle at
+  the back of the selection. Once the face patches of one selected instance are in sight it
+  takes, once, the first direction in steps of 45° whose spot covers none of them; never
+  during a drag, never while the pointer is on it, and never once the user has pressed on it
+  (`handleSettled()` in the view's test hooks). After that the handle moves only as the
+  selection turns or moves. A press on the view focuses it without scrolling the panel, so
+  the plate never slides from under the pointer at the press.
+
+The mesh moves before the frame is drawn, so the handle and the outline never lead it. A
+readout beside the handle shows the first selected instance's orientation on the plate
+("↺ 37°"). Holding Shift snaps that orientation to multiples of 45° (to the nearest whole
+degree), taking effect at once when pressed or let go mid-drag; in a selection the first
+instance snaps and the others turn by the same angle. The handle is drawn over everything.
+When a drag ends each instance's angle is stored and the placement check runs on it.
 
 ### Laying an instance on a face
 
@@ -1618,8 +1639,13 @@ The slice service's own rules
 ([Checks](../contracts/plate-configuration.md#checks), step 5), so that a plate the wizard
 passes is one the slice service accepts: every instance's footprint at least `MARGIN_MM`
 (3 mm) inside the printable area, no instance taller than the printable height, and
-`SPACING_SUPPORTS_MM` (12 mm) between footprints with supports on, `SPACING_MM` (5 mm) off,
-measured between the outlines as they are turned. Supports are on exactly as the plate
+`SPACING_SUPPORTS_MM` (12 mm) between shadows with supports on, `SPACING_MM` (5 mm) off. An
+instance's *shadow* is its part's true outline seen from above as it lies and is turned, the
+union of all its triangles projected onto the plate, holes kept and overhangs counted as far
+as they reach; its *footprint* is the convex hull of that, which the margin, the centre and
+Arrange use ([The spacing rule: shadows](../contracts/plate-configuration.md#the-spacing-rule-shadows)).
+So parts nested by hand pass when their shadows keep the spacing, though their footprints
+overlap. Supports are on exactly as the plate
 configuration's contract says: `enable_support` `"1"` among the changes, or the profile's
 value `"1"` ([decision 57](../docs/mockups/print-wizard/DECISIONS.md#arrange-spacing-version-6)).
 Next is off while any rule is broken.
@@ -1632,6 +1658,24 @@ Next is off while any rule is broken.
 | Longer or wider than the plate takes as it is turned | "Shooter Hood Rib #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm. Turn it to fit turns it and arranges the plate again." Where it still stands on the plate, the message opens with "not fully on the plate" and goes on with the same sentences | **Turn it to fit**, in place of Arrange: turns it as on arrival and arranges again |
 | A part that fits the plate at no turn | The same first sentence, then "Lay it down another way." | None |
 | Too tall | "Shooter Hood Rib #1 stands 352.7 mm (13.885 in) tall; the printer prints up to 340 mm. Lay it down another way, or press Auto-orient." | Auto-orient |
+
+**Red while dragging.** The check runs on every movement of a drag or a turn (`place`), on
+the latest positions only. Every telling of the layout during a drag repaints the meshes'
+colours from the model's `marked` (`repaint` in `layout-view.js`, the colours only: the
+dragged meshes follow the pointer, not the model), in the same telling that sets the status
+line at the top, so an instance a problem names turns red when the message appears and back
+when the rule holds again, before the drop. Measured with `make -C wizard measure-layout`
+before and after this was built: [the record of batch layout-1](../docs/orchestration/phase-2-feedback/records/layout-1.md).
+
+**What the layout remembers when the parts change.** `layout.js` listens to the Parts step
+on every step, not only on the Layout step: a part no longer among the Parts step's rows
+(removed, or every part by New plate) takes its instances out of the layout at once, with
+their lay, angle and place, their selection, their mark of waiting beside the plate and the
+part's best way, and the stored plate's `instances` are written without them
+(`forgetRemoved`). The same part added again therefore arrives fresh, laid by auto-orient as
+a part never seen before. A part still listed, arriving or not, keeps its instances: a
+changed quantity keeps the existing instances' lay, angle and place, and adding a different
+part keeps every existing instance's.
 
 An instance Arrange left beside the plate has no message of its own (Arrange's message counts
 it), except one too long or too wide as turned, which has its row above and is not counted by
@@ -1652,10 +1696,16 @@ each problem row reached on purpose with its sentence and button; Turn it to fit
 arranges; Arrange keeps a 37° instance at 37°; Arrange's partial message and its button; each
 of the four turning moments; a lay-down that moves to a free spot and one that waits beside;
 supports turned on leaves positions unchanged and shows the too-close message; messages about
-moves go on leaving the step; Delete, Ctrl+D, Ctrl+Z and Ctrl+Y do nothing; the rotation handle
-stays on its circle through a drag and Shift snaps the orientation; F, Ctrl+1, Ctrl+A and Escape
-do what the table says; a lay-down answered before the worker returns the faces shows no
-patches and then the patches.
+moves go on leaving the step; Delete, Ctrl+D, Ctrl+Z and Ctrl+Y do nothing; the rotation handle:
+ten turns of 9° end as one of 90° in place and angle on a real part of no symmetry, and on
+three instances turned about their group's centre, the pivot unchanged across turns, the handle
+after the release where it was at the release and on the pointer's line, the outline the same at
+the release as during the turn, and Shift snapping the orientation; instances red during a drag
+exactly while the message at the top shows; F, Ctrl+1, Ctrl+A and Escape do what the table
+says; a lay-down answered before the worker returns the faces shows no patches and then the
+patches; New plate, and a part removed and added again (with and without a page opened in
+between), bring the part back fresh, while a changed quantity and a different part added keep
+the existing instances' lay, angle and place.
 
 **As built.** The step's behaviour is `createLayout` in `wizard/src/layout.js` (`model`,
 `subscribe`, `resume`, `select` with `'only'`, `'toggle'`, `'set'`, `'all'` and `'none'`, `place`
@@ -1745,12 +1795,22 @@ message with no offer, several instances laid down at once (moved and beside), t
 Auto-orient arranging again for an instance left across an edge, a move that is not a number,
 the selection line and its link, the patches found once, a lay-down answered before the worker
 returns the faces (the worker's `faces` held by the fake worker's `hold('faces')`: no patches
-until it answers, then the patches), and a worker that has failed. `tests/geometry/settle.test.js` and
+until it answers, then the patches), a worker that has failed, the rotation handle's geometry
+(`wizard/src/turning.js`: `pivotOf`, `turnedAbout`, `placedShape`, `gripOf`, `createSweep`,
+driven through `place` and `endDrag` on the real part `elevator-block-carriage.stl`: ten turns of
+9° against one of 90°, alone and three together, the pivot, the handle at and after the release,
+the outline, the sweep past a whole turn and Shift), and what the layout remembers when the parts
+change (New plate, a part removed and added again, with a page opened in between, a quantity
+changed, a different part added). `tests/geometry/settle.test.js` and
 `tests/geometry/coarse.test.js` for the geometry it added. `tests_browser/test_layout_step.py` in
 Chromium on the real clock (the view draws on animation frames, which a paused fake clock never
 runs): the view draws and fills roughly the expected part of the view, a drag moves an instance
 and its problem shows its message and Arrange fixes it, a click selects and a click on empty plate
-clears, the rotation handle stays on its circle and Shift snaps mid-drag, a patch lays an
+clears, the rotation handle on a real part (the pivot fixed, the handle at a steady distance
+and on the pointer's line, after the release where it was at the release, the outline unchanged
+at the release, the angle the pointer swept), three instances turned about their group's centre,
+Shift snapping mid-drag, the instances red during a drag at every telling exactly while the
+status line is red and back at once, a patch lays an
 instance down with the pointer line, the four keys and Delete, Ctrl+D, Ctrl+Z, Ctrl+Y and
 Backspace doing nothing, the help, the seven widths with no sideways scroll and the view square
 then 4:3, and a malformed file of the largest size ending in its notification with the main thread
@@ -1761,7 +1821,21 @@ makes a problem, the messages coming at the let-go.
 `make -C wizard look-layout-step` writes the mockup's Layout step beside the built one at 320, 480,
 520 and 680 px in each state the mockup shows into `docs/orchestration/phase-2/look/wizard-5b/`,
 and `make -C wizard measure-layout` the view's frame rate at 150 instances into
-`docs/orchestration/phase-2/look/wizard-5b/frame-rate.json`.
+`docs/orchestration/phase-2/look/wizard-5b/frame-rate.json` (run directly with a path as its one
+argument, `tests_browser/measure_layout.py` writes there instead), on four plates: the real mix,
+`hub-150k.stl` and `hex-spacer.stl` arranged, and 150 L's of 16 mm with 4 mm arms that the script
+writes and nests by hand in rows of three, 5.5 mm apart between shadows (`nested_status` records
+that the status line passes it), with each placement check during the drag timed from the
+question to the answer. The view counts a frame only
+when something changed, and a turn changes in whole degrees, so a turn that sweeps few degrees
+draws few frames: for a turn, read the frame times and the hold, not the frames a second.
+`tests_browser/look_layout_turning.py <folder>` writes pictures of the rotation handle before,
+during and after a turn of one real part and of three, and of an instance red mid-drag, at 320
+and 680 px; `tests_browser/look_layout_nesting.py <folder>` pictures of the contract's corners
+nested by hand (passing, and one pair too close), the same after Arrange, and a spacer in a ring's
+hole, at 320 and 680 px. The browser tests of nesting: three corners nested 5.5 mm apart passing
+and a pair at 4 mm named with its distance, and a spacer in a ring's hole passing at 10 mm clear
+and named at 4 mm.
 
 ## The geometry, in a worker
 
@@ -1973,14 +2047,20 @@ packer (largest first, every free spot on a `PILE_GRID_MM` grid near the pile, t
 none is free there, scored by the pile's area, how square it stays and how near the middle, the
 best refined at `PILE_REFINE_MM`, the pile centred). Fewer instances left beside the plate wins;
 the smaller pile breaks a tie. An instance left beside the plate is put to its right, clear of it.
-A curved or L-shaped part takes up its hollow side too; packing true outlines is not planned. On
-the second trial's two plates of 150 instances the shelf packer won both times.
+A curved or L-shaped part takes up its hollow side too, so Arrange never nests; a user nests by
+hand, which the placement check passes, and Arrange packing shadows is future work in
+[the plan](../docs/plans/penguin-slicer-plan.md). A shadow lies inside its footprint, so
+footprints kept the spacing apart hold shadows at least as far apart, and an arranged plate
+passes the check on shadows. On the second trial's two plates of 150 instances the shelf packer
+won both times.
 
-**The placement check** uses the same outlines and the three rules of the slice service, with
-the footprint and its centre exactly as the plate configuration's
+**The placement check** applies the three rules of the slice service: the margin and the height
+on the footprint and its centre exactly as the plate configuration's
 [Coordinates](../contracts/plate-configuration.md#coordinates) define them (the convex hull of
 the turned part's vertices seen from above, its centre the centre of the turned part's bounding
-box), and runs on every movement of a drag with up to 150 instances. The wizard's check and the
+box), and the spacing between shadows as
+[The spacing rule: shadows](../contracts/plate-configuration.md#the-spacing-rule-shadows)
+defines them; it runs on every movement of a drag with up to 150 instances. The wizard's check and the
 slice service's are kept in agreement by one shared set of plates, some just passing and some
 just failing, kept with the contracts and run by both components' tests
 ([Shared plates for the two placement checks](../slice/README.md#shared-plates-for-the-two-placement-checks)).
@@ -1995,19 +2075,58 @@ plate the wizard shows green and the slice service refuses is a defect in one of
 instance across the margin, then every one too tall, then every pair too close, `i < j`), each
 `{rule, instances}` with what the Layout step's messages need: the `edges` crossed (`left`,
 `right`, `front`, `back`) and the footprint's `size` for `off_plate`, the `height` for
-`too_tall`, the `distance` for `too_close`. Footprints are kept for each part and turn, keyed by
-the part's hull corners as read and never by the plate configuration's part key (which means
-nothing beyond one plate configuration: a key may come to point at another part read under
-another key, or at a part read again in other units), so a check never answers from the
-footprint of a part the key pointed at before; pairs are
-compared only when their bounds come within the spacing, and two outlines are measured exactly
-only when their 32-corner outlines are closer than the spacing. Whether two outlines overlap is
-decided by separating axes with both outlines projected on each edge's normal, so that an edge
-between two corners a rounding apart, which points any way at all, never sets one outline apart
-from another that lies inside it (tests in `tests/geometry/placement.test.js`: such an outline
-by hand, and a pulley laid over the middle of an elevator block, the plate the slice service
-refused on the walk with the real Orca). Instances are named as the slice service names them
-(`instanceLabels`).
+`too_tall`, the `distance` (between shadows) for `too_close`. It takes `parts`, mapping each
+part key to `{points, positions}`: the hull's corners, from which footprints are made, and the
+triangles, from which shadows are (`pointsOf(parts)` gives the corners alone, which `arrangePlate`,
+`placeNear`, `turnToFit` and `placedOutlines` take). Footprints are kept for each part and turn,
+keyed by the part's hull corners as read, and shadows keyed by its triangles as read, never by
+the plate configuration's part key (which means nothing beyond one plate configuration: a key
+may come to point at another part read under another key, or at a part read again in other
+units), so a check never answers from the footprint or shadow of a part the key pointed at
+before, and a part forgotten takes both with it. Pairs are compared only when their bounds come
+within the spacing, then only when their 32-corner outlines and then their footprints are closer
+than the spacing (a shadow lies inside its footprint, which lies inside the 32-corner outline);
+only those pairs have their shadows measured. Whether two footprints overlap is decided by
+separating axes with both outlines projected on each edge's normal, so that an edge between two
+corners a rounding apart, which points any way at all, never sets one outline apart from another
+that lies inside it (tests in `tests/geometry/placement.test.js`: such an outline by hand, and a
+pulley laid over the middle of an elevator block, the plate the slice service refused on the walk
+with the real Orca). Instances are named as the slice service names them (`instanceLabels`).
+
+**Shadows** (`geometry/shadow.js`). No union of triangles is built. The distance between two
+shadows that do not meet is the least distance between their *edges*: the projected triangle
+edges less every edge with triangles of non-zero projected area on both of its sides (no part of
+the outline: every point inside it is inside the shadow), less every edge whose other side the
+shadow's triangles cover all along (the edge moved `SIDE_MM`, 1e-5 mm, that way and clipped to
+each triangle near it, the pieces joining from end to end), less edges seen as the same segment
+from above (the rings of a straight wall). What is left holds the whole outline, and every point
+of it is in the shadow, so the least distance between two instances' edges is the distance
+between their shadows whenever they do not meet. Shadows that meet with no edge near another are
+found by *marks*, one corner of each connected run of edges, tested inside the other shadow's
+triangles: if two shadows overlap, some whole run of one lies inside the other. Worked out:
+- once for each part (`topologyOf`): its corners with repeats joined, each edge with the third
+  corner of every triangle that has it, and whether it is closed and wound one way (every edge
+  in exactly two triangles, once each way round);
+- once for each part and lie (`layShadow`, about the footprint's centre): the triangles that
+  cover the shadow seen from above (for a closed part those facing up alone, which cover it all,
+  half the triangles; otherwise every triangle not seen edge on), with a grid of up to
+  `TRIANGLE_GRID_MAX` (256) squares a side for the test of a point; the edges; the marks; a
+  triangle seen end on from every side is a mark of its own;
+- once for each part, lie and angle (`turnedShadow`), the last `ANGLES_KEPT` (16) angles kept:
+  the edges turned, in a grid of squares the spacing across.
+`shadowDistance` takes the edges of the instance with fewer and, for each, compares only the
+other's edges in the squares within the least distance found so far (at first the spacing), each
+once, with an exact segment-to-segment distance (0 when they cross); then the marks of each in
+the other. It answers the distance when it is under the spacing, else a figure not under it. The
+first check that measures a part's shadow in a lie pays for `layShadow`: on Node 194 ms for
+`hub-150k.stl`, 43 to 131 ms for the larger real parts, under 15 ms for the smaller; the real
+parts keep 447 to 2,861 edges of 4,608 to 39,054 triangles, `hub-150k.stl` 600 of 150,000.
+Tests in `tests/geometry/shadow.test.js`: the owner's row of nested L's passing at 5.01 mm and the
+pair at 4.99 mm named with its distance, the same at 12 mm with supports on, a part standing on
+another's middle (0, either order), a part in a frame's hole and in its solid, an overhang, a part
+not closed with a fin seen edge on, an open box, an arranged plate of L's and real parts passing,
+and 150 random pairs of closed and open parts in every lie and angle whose named distance is
+within 1e-6 mm of the exact definition computed over every pair of projected triangles.
 
 **The worker's messages** (`geometry/messages.js`, run by `geometry.worker.js`; the tests run the
 same messages in their own thread): `read` (`key`, `buffer`, `units`; answers the triangles, the
@@ -2019,11 +2138,14 @@ and `supports`), `picture` (`key`, `px` a whole number from `MIN_PICTURE_PX` 16 
 premultiplied, as a transferred `Uint8ClampedArray`), `forget`, and for the Layout step `settle`
 and `fit` (the `check` fields with `index`, one instance of the plate configuration: where it
 goes after a lay-down, `{how: 'fits' | 'moved' | 'turned' | 'beside', instance}`, every other
-instance where it stands, and the first of a quarter, an eighth and three eighths of a turn that
+instance where it stands, `fits` when the placement check passes it where it lies (shadows, so a
+part nested by hand stays nested) and a spot found as Arrange finds one, on footprints, and the first of a quarter, an eighth and three eighths of a turn that
 makes it fit the plate, `{fits, angle}`; `settleInstance`, `placeNear` and `turnToFit` in
 `geometry/arrange.js`) and `coarse` (`key`, `maxTriangles`; a coarse copy for drawing, its corners
 a transferred `Float32Array`). `check` also answers each instance's footprint `bounds` and
-`heights`. Each answer is `{id, ok: true, result}` or `{id, ok: false, error, fault}`,
+`heights`, and its `shapes`: the coarse outline holding its footprint at the contract's angle 0,
+about the footprint's centre, the same at every angle, which `layout.js` turns into the outline
+as the instance itself lies at its angle 0 for the rotation handle and the selection's outline. Each answer is `{id, ok: true, result}` or `{id, ok: false, error, fault}`,
 the error an error report of the wizard's own and `fault` whose it is (`part`, `page` or `layout`,
 by which the worker's client reports it: [What the wizard reports about itself](#what-the-wizard-reports-about-itself)):
 
@@ -3975,7 +4097,7 @@ the other components, by phase or as known future work:
 | Tooltip delay; printer details close | 150 ms; 300 ms | The mockup | Fake clock |
 | Quiet retrying; retrying in all | 20 s; 300 s, waits doubling 1 to 30 s | The guide | Fake clock |
 | A progress stream counted as failed | 20 s failing to reopen, 45 s open and silent | The guide | Fake clock, fake front server |
-| The main thread held | Never over 250 ms, any step, any plate up to the limits, on the machine without a graphics card | Set; measured for reading a part and drawing its picture: at most 12 ms in Chromium on that machine, `hub-150k.stl` included; for a malformed file of the largest size, under 250 ms; while dragging at 150 instances (missed), 0.28 to 0.29 s for the real mix, 0.21 to 0.23 s for 150 spacers and 0.07 to 0.09 s for 150 of `hub-150k.stl` drawn coarse (`make -C wizard measure-layout`, three runs on Sat 2026-11-28 with coarse copies at rest from 250,000 triangles, the machine's load average 1.5 to 4.4; the hold is the two frames at rest a press draws back to back, before the drag moves; with coarse copies at rest from 500,000 it was 0.39 to 0.49 s); the layer preview on `blocks-12-supports` (`make -C wizard measure-preview`, five runs on Sat 2026-11-28), the longest hold by the heartbeat over loading, turning and dragging the bar was 205, 251 (loading), 340 (turning), 235 (loading) and 155 ms (loading), so missed in two runs of five | Measured by the page in tests and real use |
+| The main thread held | Never over 250 ms, any step, any plate up to the limits, on the machine without a graphics card | Set; measured for reading a part and drawing its picture: at most 12 ms in Chromium on that machine, `hub-150k.stl` included; for a malformed file of the largest size, under 250 ms; while dragging at 150 instances (missed), 0.28 to 0.29 s for the real mix, 0.21 to 0.23 s for 150 spacers and 0.07 to 0.09 s for 150 of `hub-150k.stl` drawn coarse (`make -C wizard measure-layout`, three runs on Sat 2026-11-28 with coarse copies at rest from 250,000 triangles, the machine's load average 1.5 to 4.4; the hold is the two frames at rest a press draws back to back, before the drag moves; with coarse copies at rest from 500,000 it was 0.39 to 0.49 s); in six runs on Wed 2026-12-02 on a machine shared with other builders, load average 2.3 to 5.3: 0.27 to 0.46 s for the real mix, 0.22 to 0.27 s for the spacers, 0.22 to 0.26 s for 150 L's nested by hand, 0.09 to 0.10 s for `hub-150k.stl`; the layer preview on `blocks-12-supports` (`make -C wizard measure-preview`, five runs on Sat 2026-11-28), the longest hold by the heartbeat over loading, turning and dragging the bar was 205, 251 (loading), 340 (turning), 235 (loading) and 155 ms (loading), so missed in two runs of five | Measured by the page in tests and real use |
 | A part's row says it is slow | 4 s | The mockup | Fake clock |
 | One part; different parts; instances | 7.5 MB (7,864,320 bytes) and 157,284 triangles; 25; 150 | The slice service's | One over each |
 | Storage in the browser | 25 parts of 7.5 MB for each tab's plate | Met for one tab in headless Chromium on the machine without a graphics card: stored and read back after a refresh, none refused; several tabs' full plates, and Chrome on the Mac, unmeasured | A full plate stored and reloaded |
@@ -3983,8 +4105,8 @@ the other components, by phase or as known future work:
 | Faces found | Patches within 100 ms of selecting | Met: at most 1.1 ms for `hub-150k.stl` in the worker in Chromium on the machine without a graphics card, the faces having been found on arrival; found from nothing, 241 ms for it and at most 92 ms for a real part (the trial run again on Sat 2026-11-28 with step 5 of finding the faces, which adds up to about 17 ms on Node for a real part) | The second trial, `make -C wizard trials-geometry` |
 | Auto-orient | Best way within 1 s of arriving | Met: at most 236 ms for `hub-150k.stl` from the file to its best way, faces included, in the second trial; measured again from the STL's bytes on Sat 2026-11-28 on a machine shared with other builders, 156 to 434 ms on Node over three sessions (24 runs) and 153 to 669 ms in Chromium 159 in a module worker over six runs (the slowest runs taken as spikes of the shared machine, since the hub drops no face); at most 170 ms for a real part. A part as large on which step 5 drops faces costs more, since step 5 reads the whole part once for each face it drops. On Node, from the mesh to its best way, on a machine shared with other builders (Sat 2026-11-28): a twelve-pointed star prism (radii 50 and 30 mm, 100 mm long) with its sides cut into 3,000 strips along its length (144,048 triangles, 12 faces dropped) 311 to 390 ms, into 600 strips (28,848) 59 to 113 ms; the L of `first-layer.test.js` 100 mm long cut into 12,000 strips (144,008, one face dropped) 204 to 299 ms; `hub-150k.stl` 248 to 330 ms. Measured again from the STL's bytes to the best way, on the same day: on Node (the star and the L over three sessions, 22 runs each; the saw over two, eleven runs) the star 275 to 494 ms, the L 149 to 258 ms and a saw bar of 20 pointed teeth cut into 1,700 strips (146,282 triangles, one face dropped) 252 to 333 ms; in Chromium 159, in a module worker, the star 244 to 372 ms, the L 171 to 940 ms (one run of twelve at 940 ms; the others under 230 ms) and the saw 214 to 550 ms | The same; the L cut into 600 strips in `first-layer.test.js` bounds the work of step 5's even-odd search |
 | Arrange | Under 2 s for 150 instances | Met: at most 30 ms for 150 of `hex-spacer.stl` (all placed) and 44 ms for a mix of 150 real parts (104 placed, the rest beside the plate) | The same |
-| The placement check | Keeps up with a drag at 150 instances | Met: at most 4.1 ms for each check of a drag at 150 instances, against one frame of 100 ms at 10 frames a second | The same |
-| The Layout view | 30 frames a second with a graphics card, 10 without, while dragging or turning, at 150 instances of parts up to 150,000 triangles | Met without a graphics card, with the coarse copies while moving: 150 instances of the real mix dragged at 16 to 19 and turned at 17 to 20, 150 of `hub-150k.stl` dragged at 14 to 42, 150 of `hex-spacer.stl` at 34 to 47, over seven runs on a shared machine (19 to 20, 41 to 42 and 46 to 47 in the three runs of Sat 2026-11-28); the main thread held 0.28 to 0.29 s at the start of a drag on the real mix, 0.21 to 0.23 s on the spacers and 0.07 to 0.09 s on `hub-150k.stl` (missed on the real mix; The main thread held, above). With a graphics card, unmeasured | `make -C wizard measure-layout`, in Chromium; on the Mac, Chrome; reported in real use |
+| The placement check | Keeps up with a drag at 150 instances | Met, the spacing between shadows: on Node, after a part's shadow is first worked out, each check of 150 instances 0.1 to 2 ms (the real mix, the spacers, `hub-150k.stl` arranged) and about 1 ms on 150 small L's nested in rows of three (100 nested pairs measured on shadows); in Chromium, from the question to the answer during a drag (`measure-layout`, three runs on Wed 2026-12-02), a median of 6.5 to 6.6 ms on the nested L's, 9 to 17 ms on the spacers and `hub-150k.stl`, 42 ms on the real mix, against one frame of 100 ms at 10 frames a second. The first answer after a pair of a part not yet measured comes near is slower, by the part's shadow worked out once for that lie: on Node 194 ms for `hub-150k.stl`, 43 to 131 ms for the robot's larger real parts, under 15 ms for the smaller; in Chromium up to 243 ms for `hub-150k.stl` | `measure-layout`; `tests/geometry/shadow.test.js` for the answers |
+| The Layout view | 30 frames a second with a graphics card, 10 without, while dragging or turning, at 150 instances of parts up to 150,000 triangles | Met without a graphics card, with the coarse copies while moving: 150 instances of the real mix dragged at 16 to 21 (17 to 21 in the six runs of Wed 2026-12-02; 150 L's nested by hand at 52 to 54) (a turn's frames a second are not a measure of it, since the view draws a turn only at each whole degree: [The placement rules, and what each problem says](#the-placement-rules-and-what-each-problem-says), on `measure-layout`), 150 of `hub-150k.stl` dragged at 14 to 42, 150 of `hex-spacer.stl` at 34 to 47, over seven runs on a shared machine (19 to 20, 41 to 42 and 46 to 47 in the three runs of Sat 2026-11-28); the main thread held 0.28 to 0.29 s at the start of a drag on the real mix, 0.21 to 0.23 s on the spacers and 0.07 to 0.09 s on `hub-150k.stl` (missed on the real mix; The main thread held, above). With a graphics card, unmeasured | `make -C wizard measure-layout`, in Chromium; on the Mac, Chrome; reported in real use |
 | The layer preview | 30 with a graphics card, 10 without, while turning or dragging the layer bar, on a 14.1 MB sliced file and at 150 instances; a simpler look while moving | Without a graphics card, method C of the first trial: 10 to 20 typical on the three plates (10.0 turning at `blocks-12-supports`); the view as built, in the page (`make -C wizard measure-preview`): 15 to 20 typical turning and dragging the bar on the three plates, 8.6 to 12 worst, the main thread held at most 205 ms (heartbeat) and 197 ms (longest task) in the first run, and on `blocks-12-supports` up to 340 ms by the heartbeat over five runs (The main thread held, above); with one, unmeasured | Timed in Chrome on both machines; reported in real use; test renders |
 | The first layer drawn | Within 5 s, print time and filament at once | The first trial, method C: 1.5 to 2.7 s from fetching the sliced file to the first frame with toolpaths (the look while moving; the full look 2.4 to 8.5 s); the view as built: 0.8 to 1.7 s (the full look 1.5 to 6.5 s), both timed from the fetch by `make -C wizard measure-preview`, which shows the view alone; from the opening of the Preview step with the result around the view, unmeasured, as are the frame rates and the memory in the step | The same |
 | The page's memory | Under 1 GB at the largest plate with the preview of a 14.1 MB sliced file | The first trial, method C: 839 MiB at that plate (the page's and the graphics process's peaks, `VmHWM` in KiB divided by 1,024); the view as built, in the wizard's page: 992 to 1,016 MiB over five runs on Sat 2026-11-28, under `PAGE_MEMORY_MB`'s 1,024 MiB by 8 to 32 MiB, so met with almost no margin; counted in decimal megabytes the same runs are 1,040 to 1,065 MB, over a decimal gigabyte | Measured in Chrome at that plate |

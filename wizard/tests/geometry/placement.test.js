@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 import { checkPlate, expectedAnswer, footprint, instanceLabels, plateOf, supportsOn } from '../../src/geometry/placement.js';
 import { convexHull } from '../../src/geometry/hull.js';
-import { CONTRACT_PARTS, PLACEMENT_PLATES, REAL_PARTS, fileBuffer, readContractPart } from './helpers.js';
+import { CONTRACT_PARTS, PLACEMENT_PLATES, REAL_PARTS, fileBuffer, geometryOf, readContractPart } from './helpers.js';
 import { containsPoint, distance, simplified } from '../../src/geometry/outline.js';
 import { readBinaryStl } from '../../src/geometry/stl.js';
 import { box, prism, regularPolygon } from './shapes.js';
@@ -21,25 +21,25 @@ function partsByHash() {
   const out = {};
   for (const file of readdirSync(CONTRACT_PARTS).filter((f) => f.endsWith('.stl'))) {
     const sha = createHash('sha256').update(readFileSync(join(CONTRACT_PARTS, file))).digest('hex');
-    out[sha] = convexHull(readContractPart(file).positions).points;
+    out[sha] = geometryOf(readContractPart(file));
   }
   return out;
 }
 
 const plates = readdirSync(PLACEMENT_PLATES).filter((f) => f.endsWith('.json')).sort();
-const hulls = partsByHash();
+const byHash = partsByHash();
 
-test('the shared set has its thirteen plates', () => {
-  assert.equal(plates.length, 13);
+test('the shared set has its twenty-one plates', () => {
+  assert.equal(plates.length, 21);
 });
 
 for (const file of plates) {
   test(`shared plate ${file}: the expected answer exactly`, () => {
     const { plate_configuration: pc, expected } = JSON.parse(readFileSync(join(PLACEMENT_PLATES, file), 'utf8'));
-    const points = Object.fromEntries(Object.entries(pc.parts).map(([key, part]) => [key, hulls[part.sha256]]));
-    for (const [key, p] of Object.entries(points)) assert.ok(p, `no part file for ${key}`);
+    const parts = Object.fromEntries(Object.entries(pc.parts).map(([key, part]) => [key, byHash[part.sha256]]));
+    for (const [key, p] of Object.entries(parts)) assert.ok(p, `no part file for ${key}`);
     const plate = plateOf(H2S, supportsOn(pc, '0'));
-    const problems = checkPlate(pc, points, plate);
+    const problems = checkPlate(pc, parts, plate);
     assert.deepEqual(expectedAnswer(problems, instanceLabels(pc)), expected);
   });
 }
@@ -79,7 +79,7 @@ test('the height rule is judged to a hundredth: exactly the printable height pas
       parts: { post: { name: 'Post' } },
       instances: [{ ref: 'post', orientation: '+z', angle: 0, x: 170, y: 160 }],
     },
-    { post: convexHull(box(10, 10, height).positions).points }, plateOf(H2S, false),
+    { post: geometryOf(box(10, 10, height)) }, plateOf(H2S, false),
   );
   assert.deepEqual(at(340), []);
   const problems = at(340.01);
@@ -88,7 +88,7 @@ test('the height rule is judged to a hundredth: exactly the printable height pas
 });
 
 test('the problems come in the slice service\'s order: every edge, then every height, then every pair', () => {
-  const points = { post: convexHull(box(10, 10, 341).positions).points };
+  const parts = { post: geometryOf(box(10, 10, 341)) };
   const pc = {
     parts: { post: { name: 'Post' } },
     instances: [
@@ -97,7 +97,7 @@ test('the problems come in the slice service\'s order: every edge, then every he
       { ref: 'post', orientation: '+x', angle: 0, x: 1, y: 300 },
     ],
   };
-  const problems = checkPlate(pc, points, plateOf(H2S, false));
+  const problems = checkPlate(pc, parts, plateOf(H2S, false));
   assert.deepEqual(problems.map((p) => [p.rule, p.instances]), [
     ['off_plate', [2]], ['too_tall', [0]], ['too_tall', [1]], ['too_close', [0, 1]],
   ]);
@@ -105,7 +105,7 @@ test('the problems come in the slice service\'s order: every edge, then every he
 });
 
 test('a problem carries what the Layout step\'s messages need: the edges crossed, the distance, the size', () => {
-  const points = { block: convexHull(box(40, 20, 10).positions).points };
+  const parts = { block: geometryOf(box(40, 20, 10)) };
   const pc = {
     parts: { block: { name: 'Block' } },
     instances: [
@@ -114,7 +114,7 @@ test('a problem carries what the Layout step\'s messages need: the edges crossed
       { ref: 'block', orientation: '+z', angle: 0, x: 243.5, y: 160 },
     ],
   };
-  const problems = checkPlate(pc, points, plateOf(H2S, false));
+  const problems = checkPlate(pc, parts, plateOf(H2S, false));
   const off = problems.find((p) => p.rule === 'off_plate');
   assert.deepEqual(off.edges, ['left']);
   const close = problems.find((p) => p.rule === 'too_close');
@@ -125,10 +125,10 @@ test('a problem carries what the Layout step\'s messages need: the edges crossed
 test('each of the four edges of the margin is reached on purpose: on the line passes, a hundredth over fails, naming that edge', () => {
   // A 40 x 20 block on the H2S (340 x 320, a margin of 3): its centre may go from x 23 to 317
   // and from y 13 to 307.
-  const points = { block: convexHull(box(40, 20, 10).positions).points };
+  const parts = { block: geometryOf(box(40, 20, 10)) };
   const at = (x, y) => checkPlate(
     { parts: { block: { name: 'Block' } }, instances: [{ ref: 'block', orientation: '+z', angle: 0, x, y }] },
-    points, plateOf(H2S, false),
+    parts, plateOf(H2S, false),
   );
   const cases = [
     ['left', [23, 160], [22.99, 160]],
@@ -149,13 +149,13 @@ test('each of the four edges of the margin is reached on purpose: on the line pa
 test('two instances too close front to back are found, in either order and either a little left or right of the other', () => {
   // Two 40 x 20 blocks one behind the other, their facing edges 4.99 mm apart (the spacing is 5),
   // then 5 mm apart.
-  const points = { block: convexHull(box(40, 20, 10).positions).points };
+  const parts = { block: geometryOf(box(40, 20, 10)) };
   const pair = (first, second) => checkPlate(
     {
       parts: { block: { name: 'Block' } },
       instances: [first, second].map(([x, y]) => ({ ref: 'block', orientation: '+z', angle: 0, x, y })),
     },
-    points, plateOf(H2S, false),
+    parts, plateOf(H2S, false),
   );
   for (const [front, back] of [[100, 101], [101, 100], [100, 100]]) {
     for (const reversed of [false, true]) {
@@ -174,14 +174,14 @@ test('two round parts too close are found in every direction, between the coarse
   // set beside the other along one of its corners, so that the facing corners are 4.99 mm
   // apart, then 5 mm. The odd directions fall midway between two corners of the coarse outline,
   // where an outline that dropped hull corners would cut inside the disc.
-  const points = { disc: convexHull(prism(regularPolygon(64, 20), 0, 5).positions).points };
+  const parts = { disc: geometryOf(prism(regularPolygon(64, 20), 0, 5)) };
   const pair = (t, gap) => checkPlate(
     {
       parts: { disc: { name: 'Disc' } },
       instances: [[100, 100], [100 + (40 + gap) * Math.cos(t), 100 + (40 + gap) * Math.sin(t)]]
         .map(([x, y]) => ({ ref: 'disc', orientation: '+z', angle: 0, x, y })),
     },
-    points, plateOf(H2S, false),
+    parts, plateOf(H2S, false),
   );
   for (let k = 0; k < 8; k++) {
     const t = (2 * Math.PI * k) / 64;
@@ -229,8 +229,8 @@ test('an outline with a corner doubled to within rounding still holds an outline
 test('an instance laid in the middle of a larger one is too close, though their coarse outlines double corners', () => {
   // Found walking the wizard with the real Orca: a pulley placed over the middle of an elevator
   // block passed the page's check, and the slice service refused it as too close.
-  const real = (file) => convexHull(readBinaryStl(fileBuffer(join(REAL_PARTS, file)), 'mm').positions).points;
-  const points = { b: real('elevator-block-bottom-inner.stl'), p: real('pulley-v3.stl') };
+  const real = (file) => geometryOf(readBinaryStl(fileBuffer(join(REAL_PARTS, file)), 'mm'));
+  const parts = { b: real('elevator-block-bottom-inner.stl'), p: real('pulley-v3.stl') };
   const pc = {
     parts: { b: { name: 'elevator-block-bottom-inner' }, p: { name: 'pulley-v3' } },
     instances: [
@@ -239,15 +239,15 @@ test('an instance laid in the middle of a larger one is too close, though their 
       { ref: 'p', orientation: '+x', angle: 0, x: 170.0005, y: 160.0005 },
     ],
   };
-  const problems = checkPlate(pc, points, plateOf(H2S, false));
+  const problems = checkPlate(pc, parts, plateOf(H2S, false));
   assert.deepEqual(problems.map((p) => [p.rule, p.instances]), [['too_close', [0, 2]]]);
   assert.equal(problems[0].distance, 0);
 });
 
 test('a plate of 150 instances is checked in one pass', () => {
-  const points = { block: convexHull(box(10, 10, 10).positions).points };
+  const parts = { block: geometryOf(box(10, 10, 10)) };
   const instances = [];
   for (let i = 0; i < 150; i++) instances.push({ ref: 'block', orientation: '+z', angle: 0, x: 10 + (i % 15) * 21, y: 10 + Math.floor(i / 15) * 21 });
   const pc = { parts: { block: { name: 'Block' } }, instances };
-  assert.deepEqual(checkPlate(pc, points, plateOf(H2S, false)), []);
+  assert.deepEqual(checkPlate(pc, parts, plateOf(H2S, false)), []);
 });

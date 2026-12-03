@@ -1,9 +1,12 @@
 // The placement check: the slice service's three rules (contracts/plate-configuration.md,
 // "Checks", step 5), with the footprint and its centre exactly as "Coordinates" defines them, so
 // that a plate the wizard shows green is one the slice service accepts. The two checks are kept
-// in agreement by the shared plates of contracts/examples/placement/.
+// in agreement by the shared plates of contracts/examples/placement/. The margin and the height
+// are judged on each instance's footprint, the spacing on its shadow ("The spacing rule:
+// shadows"; shadow.js).
 import { EPS_MM, MARGIN_MM, SPACING_MM, SPACING_SUPPORTS_MM } from './constants.js';
 import { bounds, convexHull2d, cosSin, distance, simplified, turnedOutline } from './outline.js';
+import { shadowDistance, shadowOf } from './shadow.js';
 import { instanceMatrix } from './turn.js';
 
 export const CODES = {
@@ -79,13 +82,18 @@ export function turnedFootprint(instance, pointsByPart, cache = new WeakMap()) {
   const key = `${turn}|${instance.angle}`;
   let fp = byTurn.get(key);
   if (!fp) {
-    const base = footprint(points, instanceMatrix(instance));
+    const m = instanceMatrix(instance);
+    const base = footprint(points, m);
     const hull = turnedOutline(base.hull, instance.angle);
-    fp = { hull, coarse: simplified(hull), height: base.height, bounds: bounds(hull) };
+    fp = { hull, coarse: simplified(hull), height: base.height, bounds: bounds(hull), turn, matrix: m, centre: base.centre };
     byTurn.set(key, fp);
   }
   return fp;
 }
+
+// The points of each part of `parts` ({ref: {points, positions}}): its hull's corners alone,
+// what the footprints are made from.
+export const pointsOf = (parts) => Object.fromEntries(Object.entries(parts).map(([ref, part]) => [ref, part.points]));
 
 // Each instance's outline on the plate, turned by its angle and moved to its place, with its
 // height.
@@ -105,7 +113,11 @@ export function placedOutlines(plateConfiguration, pointsByPart, cache = new Wea
 // every instance too tall, then every pair too close (i < j). Each is {rule, instances} with
 // what the Layout step's messages need: `edges` crossed and the footprint's `size` (x, y) for
 // off_plate, `height` for too_tall, `distance` for too_close. An empty list passes.
-export function checkPlate(plateConfiguration, pointsByPart, plate, cache) {
+// `parts` gives each part key its hull's corners (`points`), from which the footprints are
+// made, and its triangles (`positions`), from which the shadows are: the margin and the height
+// are judged on the footprint, the spacing between shadows (shadow.js).
+export function checkPlate(plateConfiguration, parts, plate, cache = new WeakMap()) {
+  const pointsByPart = pointsOf(parts);
   const placed = placedOutlines(plateConfiguration, pointsByPart, cache);
   const lo = [plate.min[0] + plate.margin - EPS_MM, plate.min[1] + plate.margin - EPS_MM];
   const hi = [plate.max[0] - plate.margin + EPS_MM, plate.max[1] - plate.margin + EPS_MM];
@@ -123,6 +135,16 @@ export function checkPlate(plateConfiguration, pointsByPart, plate, cache) {
     if (p.height > plate.height + EPS_MM) problems.push({ rule: 'too_tall', instances: [i], height: p.height });
   });
   const need = plate.spacing - EPS_MM;
+  // Each instance's shadow, worked out when a pair first needs it.
+  const shadows = new Array(placed.length);
+  const shadowAt = (i) => {
+    if (!shadows[i]) {
+      const instance = plateConfiguration.instances[i];
+      const fp = turnedFootprint(instance, pointsByPart, cache);
+      shadows[i] = shadowOf(parts[instance.ref].positions, fp.turn, fp.matrix, fp.centre, instance.angle, plate.spacing, cache);
+    }
+    return shadows[i];
+  };
   // Sorted by their left edge, so that each instance is compared only with those that start
   // within the spacing of its right edge.
   const order = placed.map((_, i) => i).sort((a, b) => placed[a].bounds[0] - placed[b].bounds[0]);
@@ -135,9 +157,13 @@ export function checkPlate(plateConfiguration, pointsByPart, plate, cache) {
       const b = placed[j];
       if (b.bounds[0] - a.bounds[2] >= need) break;
       if (b.bounds[1] - a.bounds[3] >= need || a.bounds[1] - b.bounds[3] >= need) continue;
-      // The coarse outlines hold the true ones, so far enough apart coarse is far enough.
+      // A footprint holds its shadow, and a coarse outline its footprint: far enough apart
+      // either way is far enough. Only footprints nearer than the spacing have their shadows
+      // measured.
       if (distance(a.coarse, b.coarse) >= need) continue;
-      const d = distance(a.hull, b.hull);
+      if (distance(a.hull, b.hull) >= need) continue;
+      const ia = plateConfiguration.instances[i], ib = plateConfiguration.instances[j];
+      const d = shadowDistance(shadowAt(i), ia.x, ia.y, shadowAt(j), ib.x, ib.y, need);
       if (d < need) pairs.push({ rule: 'too_close', instances: i < j ? [i, j] : [j, i], distance: d });
     }
   }

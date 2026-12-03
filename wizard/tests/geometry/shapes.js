@@ -77,6 +77,10 @@ export function leaning(outline, dx, h) {
 
 export const box = (x, y, z) => prism([[0, 0], [x, 0], [x, y], [0, y]], 0, z);
 
+// An L seen from above, `w` by `d` with arms `arm` wide, from its outer corner at the origin,
+// `h` tall: its hollow is towards +x +y. The fan from the outer corner lies inside the L.
+export const lPrism = (w, d, arm, h) => prism([[0, 0], [w, 0], [w, arm], [arm, arm], [arm, d], [0, d]], 0, h);
+
 export function regularPolygon(sides, radius, phase = 0) {
   return Array.from({ length: sides }, (_, i) => {
     const t = phase + (2 * Math.PI * i) / sides;

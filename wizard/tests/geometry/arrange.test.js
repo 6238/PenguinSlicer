@@ -4,11 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { arrangePlate } from '../../src/geometry/arrange.js';
-import { checkPlate, placedOutlines, plateOf } from '../../src/geometry/placement.js';
+import { checkPlate, placedOutlines, plateOf, pointsOf } from '../../src/geometry/placement.js';
 import { bounds } from '../../src/geometry/outline.js';
 import { convexHull } from '../../src/geometry/hull.js';
 import { box, cylinder, prism } from './shapes.js';
-import { readMadePart } from './helpers.js';
+import { geometryOf, readMadePart } from './helpers.js';
 
 const H2S = { min: [0, 0], max: [340, 320], height: 340 };
 const plain = (supports = false) => plateOf(H2S, supports);
@@ -35,17 +35,17 @@ test('one instance goes to the plate\'s middle', () => {
 });
 
 test('150 spacers all fit, and the plate passes the placement check', () => {
-  const points = { spacer: convexHull(readMadePart('hex-spacer.stl').positions).points };
-  const result = arrangePlate(plateOfMany('spacer', 150), points, plain());
+  const parts = { spacer: geometryOf(readMadePart('hex-spacer.stl')) };
+  const result = arrangePlate(plateOfMany('spacer', 150), pointsOf(parts), plain());
   assert.equal(result.placed.filter(Boolean).length, 150);
-  assert.deepEqual(checkPlate(result.plateConfiguration, points, plain()), []);
+  assert.deepEqual(checkPlate(result.plateConfiguration, parts, plain()), []);
 });
 
 test('with supports on the instances are spaced 12 mm, and the plate passes', () => {
-  const points = { block: convexHull(box(30, 30, 10).positions).points };
-  const result = arrangePlate(plateOfMany('block', 20), points, plain(true));
+  const parts = { block: geometryOf(box(30, 30, 10)) };
+  const result = arrangePlate(plateOfMany('block', 20), pointsOf(parts), plain(true));
   assert.equal(result.placed.filter(Boolean).length, 20);
-  assert.deepEqual(checkPlate(result.plateConfiguration, points, plain(true)), []);
+  assert.deepEqual(checkPlate(result.plateConfiguration, parts, plain(true)), []);
   // At 5 mm they would be too close for supports: the check with 12 mm is the one that passed.
 });
 
@@ -58,25 +58,26 @@ test('the pile sits about the plate\'s middle', () => {
 });
 
 test('Arrange never turns an instance: a 37 degree instance is still at 37 degrees', () => {
-  const points = { rib: convexHull(prism([[0, 0], [120, 0], [120, 15], [0, 30]], 0, 8).positions).points };
+  const parts = { rib: geometryOf(prism([[0, 0], [120, 0], [120, 15], [0, 30]], 0, 8)) };
   const pc = plateOfMany('rib', 6, { angle: 37 });
   pc.instances[2] = { ref: 'rib', rotation: [0.9238795325, 0.3826834324, 0, 0], angle: 200, x: 5, y: 5 };
-  const result = arrangePlate(pc, points, plain());
+  const result = arrangePlate(pc, pointsOf(parts), plain());
   result.plateConfiguration.instances.forEach((instance, i) => {
     const { x, y, ...turn } = instance;
     const { x: _x, y: _y, ...before } = pc.instances[i];
     assert.deepEqual(turn, before);
   });
-  assert.deepEqual(checkPlate(result.plateConfiguration, points, plain()), []);
+  assert.deepEqual(checkPlate(result.plateConfiguration, parts, plain()), []);
 });
 
 test('what does not fit waits beside the plate, and what fits passes the check', () => {
-  const points = { slab: convexHull(box(100, 100, 5).positions).points };
+  const parts = { slab: geometryOf(box(100, 100, 5)) };
+  const points = pointsOf(parts);
   const result = arrangePlate(plateOfMany('slab', 12), points, plain());
   const placed = result.placed.filter(Boolean).length;
   assert.ok(placed >= 6 && placed < 12, `placed ${placed}`);
   const onPlate = { ...result.plateConfiguration, instances: result.plateConfiguration.instances.filter((_, i) => result.placed[i]) };
-  assert.deepEqual(checkPlate(onPlate, points, plain()), []);
+  assert.deepEqual(checkPlate(onPlate, parts, plain()), []);
   // Those left wait to the right of the plate, clear of it.
   result.plateConfiguration.instances.forEach((instance, i) => {
     if (!result.placed[i]) assert.ok(instance.x - 50 > 340, `instance ${i} at x ${instance.x}`);
@@ -86,7 +87,7 @@ test('what does not fit waits beside the plate, and what fits passes the check',
     const r = arrangePlate(plateOfMany('slab', 12), points, plain(supports));
     const waiting = { ...r.plateConfiguration, instances: r.plateConfiguration.instances.filter((_, i) => !r.placed[i]) };
     assert.ok(waiting.instances.length >= 2);
-    const rules = checkPlate(waiting, points, plain(supports)).map((p) => p.rule);
+    const rules = checkPlate(waiting, parts, plain(supports)).map((p) => p.rule);
     assert.deepEqual([...new Set(rules)], ['off_plate'], `supports ${supports}`);
   }
 });
@@ -102,11 +103,12 @@ test('an instance too long for the plate as it is turned is left beside it', () 
 });
 
 test('largest first: a mix of parts packs every instance, the large ones and the small', () => {
-  const points = {
-    disc: convexHull(cylinder(64, 40, 6).positions).points,
-    block: convexHull(box(60, 25, 10).positions).points,
-    pin: convexHull(box(8, 8, 30).positions).points,
+  const parts = {
+    disc: geometryOf(cylinder(64, 40, 6)),
+    block: geometryOf(box(60, 25, 10)),
+    pin: geometryOf(box(8, 8, 30)),
   };
+  const points = pointsOf(parts);
   const instances = [];
   for (let i = 0; i < 4; i++) instances.push({ ref: 'disc', orientation: '+z', angle: 0, x: 0, y: 0 });
   for (let i = 0; i < 10; i++) instances.push({ ref: 'block', orientation: '+z', angle: 45, x: 0, y: 0 });
@@ -114,7 +116,7 @@ test('largest first: a mix of parts packs every instance, the large ones and the
   const pc = { parts: { disc: { name: 'Disc' }, block: { name: 'Block' }, pin: { name: 'Pin' } }, instances };
   const result = arrangePlate(pc, points, plain());
   assert.equal(result.placed.filter(Boolean).length, 54);
-  assert.deepEqual(checkPlate(result.plateConfiguration, points, plain()), []);
+  assert.deepEqual(checkPlate(result.plateConfiguration, parts, plain()), []);
 });
 
 test('the two packers both run and the better is kept', () => {

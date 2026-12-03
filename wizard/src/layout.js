@@ -18,6 +18,7 @@
 // their best way (auto-orient) and say nothing; the first instances of a plate are arranged, and
 // those that join a plate already laid out each take the free spot nearest the others' middle.
 import { MARGIN_MM, MAX_INSTANCES, SPACING_MM, SPACING_SUPPORTS_MM } from './geometry/constants.js';
+import { turnedOutline } from './geometry/outline.js';
 import { instanceLabels, supportsOn } from './geometry/placement.js';
 import { instanceTurn, layOnFace, rotateVector } from './geometry/turn.js';
 import * as W from './layout-sentences.js';
@@ -97,7 +98,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   let selected = [];
   let nextId = 1;
   const info = new Map();          // part key -> {best: {lay, normal}, patches, height}
-  let checked = { problems: [], bounds: [], heights: [], fits: new Map(), at: -1 };
+  let checked = { problems: [], bounds: [], heights: [], shapes: [], fits: new Map(), at: -1 };
   // `slice`: the Preview step's line above the usual message, that the plate was not sliced
   let notes = { lay: null, arrange: null, slice: null };
   const parked = new Set();        // ids of the instances the wizard put beside the plate
@@ -220,10 +221,15 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     for (;;) {
       const at = version;
       const message = plateMessage();
+      const angles = instances.map((i) => wholeAngle(i.angle));
       if (!message.printer || instances.length === 0) {
-        checked = { problems: [], bounds: [], heights: [], fits: new Map(), at };
+        checked = { problems: [], bounds: [], heights: [], shapes: [], fits: new Map(), at };
       } else {
-        const result = await ask(geometry.check(message));
+        const answer = await ask(geometry.check(message));
+        // each outline as the instance lies at its own angle 0: the answer's is at the contract's
+        // angle 0, which differs from the instance's by any quarter turn the lay was made of
+        const shapes = answer.shapes.map((s, n) => turnedOutline(s, message.plateConfiguration.instances[n].angle - angles[n]));
+        const result = { ...answer, shapes };
         // what each instance too long for the plate as it is turned would need: whether some
         // turn fits it (never its own angle, at which it is too long)
         const fits = new Map();
@@ -357,7 +363,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     const names = labels();
     return {
       ready: Boolean(p) && loaded,
-      instances: instances.map((i, n) => ({ ...i, label: names[n], beside: Boolean(besideIndex(n)), bounds: checked.bounds[n] || null, height: checked.heights[n] ?? null })),
+      instances: instances.map((i, n) => ({ ...i, label: names[n], beside: Boolean(besideIndex(n)), bounds: checked.bounds[n] || null, height: checked.heights[n] ?? null, shape: checked.shapes[n] || null })),
       selected: selected.slice(),
       marked,
       status,
@@ -714,7 +720,28 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       if (instances.length) recheck();
     }
   });
-  parts.subscribe(() => { if (on() && loaded) track(inTurn(join)); });
+  // A part taken off the Parts step (removed, or every part by New plate) is forgotten at once,
+  // whatever step the user is on: its instances, their turn, lie and place, in memory and in the
+  // stored plate, so that the same part added again arrives as one never seen before. A part
+  // still listed, arriving or not, keeps its instances.
+  function forgetRemoved() {
+    const listed = new Set(parts.rows().map((r) => r.key));
+    const gone = instances.filter((i) => !listed.has(i.part));
+    if (!gone.length) return;
+    for (const instance of gone) parked.delete(instance.id);
+    for (const key of new Set(gone.map((i) => i.part))) info.delete(key);
+    const goneIds = new Set(gone.map((i) => i.id));
+    instances = instances.filter((i) => !goneIds.has(i.id));
+    selected = selected.filter((id) => !goneIds.has(id));
+    persist();
+    recheck();
+    tell();
+  }
+  parts.subscribe(() => {
+    if (!loaded) return;
+    forgetRemoved();
+    if (on()) track(inTurn(join));
+  });
 
   return {
     model,
