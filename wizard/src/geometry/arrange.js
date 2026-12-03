@@ -13,7 +13,7 @@
 // always passes the placement check; it may leave up to about a millimetre more than the spacing.
 import { ARRANGE_CELL_MM, ARRANGE_SLACK_MM, PILE_GRID_MM, PILE_REFINE_MM } from './constants.js';
 import { area as outlineArea, bounds, grown } from './outline.js';
-import { checkPlate, turnedFootprint } from './placement.js';
+import { checkPlate, pointsOf, turnedFootprint } from './placement.js';
 
 const BESIDE_GAP_MM = 20;
 
@@ -290,10 +290,13 @@ function besideSpot(plateConfiguration, pointsByPart, plate, index, instance, ca
 //   'turned'  it was moved to the nearest free spot, turned by one of FIT_TURNS to fit there
 //   'beside'  no spot is free: it waits beside the plate, turned to fit the plate first when it
 //             is too long for it as it lay, so that Arrange can place it
-// Every other instance stays where it is: laying down never moves another instance.
-export function settleInstance(plateConfiguration, pointsByPart, plate, index, cache = new WeakMap()) {
+// Every other instance stays where it is: laying down never moves another instance. Whether it
+// fits is the placement check's answer, the spacing between shadows; a spot found for it is
+// found as Arrange finds one, on footprints. `parts` is as checkPlate takes it.
+export function settleInstance(plateConfiguration, parts, plate, index, cache = new WeakMap()) {
+  const pointsByPart = pointsOf(parts);
   const instance = plateConfiguration.instances[index];
-  const placing = checkPlate(plateConfiguration, pointsByPart, plate, cache)
+  const placing = checkPlate(plateConfiguration, parts, plate, cache)
     .filter((p) => p.rule !== 'too_tall' && p.instances.includes(index));
   if (placing.length === 0) return { how: 'fits', instance: { ...instance } };
   for (const add of [0, ...FIT_TURNS]) {
