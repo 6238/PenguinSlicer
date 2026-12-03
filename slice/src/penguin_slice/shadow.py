@@ -8,7 +8,9 @@ GEOS seconds. The rule needs only two things of it, and both come from the mesh'
 - its outline: every projected edge that may bound it. An edge shared by exactly two
   triangles whose third corners project to opposite sides of it, each by more than FLAT_MM2
   of doubled area, has its two triangles on both sides, so it lies inside the shadow and is
-  left out. Every other edge is kept (an open edge, an edge of three triangles or more, an
+  left out. (Two such triangles cover an edge whatever further triangles use it, so leaving
+  out an edge of three or more whose first two lie so would give the same shadow; keeping
+  it only costs a segment, and such edges are rare.) Every other edge is kept (an open edge, an edge of three triangles or more, an
   edge of a triangle seen edge on, an edge where the surface folds over seen from above), so
   the shadow's boundary lies on the kept edges and every kept edge lies in the shadow. Two
   shadows that do not overlap are then exactly as far apart as their outlines.

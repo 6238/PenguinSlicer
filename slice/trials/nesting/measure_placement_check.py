@@ -29,7 +29,10 @@ hundreds of millions of pairs of segments within reach of the dust. They show th
 bound of the check (plate.WORK_PAIRS): the plates under it are accepted, those over it are
 refused by their footprints, and none takes much longer than the bound's measuring. The
 dust alone, 150 instances each laid by a rotation of its own, shows the bound on the
-outlines the check makes (plate.OUTLINE_SEGMENTS).
+outlines the check makes (plate.OUTLINE_SEGMENTS). The lattices, up to 150 instances of a
+part of three clouds of dust at the corners of a triangle 150 mm across, every footprint
+overlapping every other while no outlines come near, show the bound on the outlines it
+places and the anchors it gathers for its pairs (plate.PLACING_WORK).
 """
 import argparse
 import hashlib

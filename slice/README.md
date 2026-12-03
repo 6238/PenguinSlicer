@@ -341,7 +341,8 @@ asks whether one instance lies wholly inside the other's shadow. Every distance 
 five thousandths of a millimetre of the exact one, the tolerance the contract allows both
 checks.
 
-The work of this check is bounded by the plate, not by how the parts are drawn. Asking
+The work of this check is bounded by three figures, whatever the parts and however they
+are laid out. Asking
 whether one instance lies inside another's shadow costs at most one question for each
 square of 2.5 mm of the other's footprint, however many separate pieces the instance is
 made of, since two pieces that close together always get the same answer. The check counts
@@ -352,11 +353,18 @@ from them) would need hundreds of millions. And it counts the edges of outline i
 from the parts, up to eight million, which bounds the time spent taking them to about three
 seconds and the memory they hold to about 200 MB: 150 instances of a part of separate
 specks, each laid a different way, would need nearly eighteen million, eleven seconds and
-over 700 MB. Past either figure, every pair of instances not yet found far enough apart is
-refused as too close, which is what their footprints say; the report names both instances
-as usual. Every plate of real parts the repository has needs under 13,000 pairs, and the
-heaviest plate made up for the worst case under 300,000 pairs and six million edges of
-outline.
+over 700 MB. And it counts the edges of outline it moves into place and the pieces it
+gathers to ask about, up to forty million, about two seconds: each pair of instances whose
+footprints come near moves both outlines into place whole, so a plate of many instances
+whose footprints all overlap while their outlines stay apart would otherwise grow with the
+pairs times the outlines. 150 instances of a part made of three tiny clouds at the corners
+of a large triangle, laid 7 mm apart, would need over a billion, where 60 of them already
+took 47 seconds and ran out of memory before this figure was counted. Past any of the three
+figures, every pair of instances not yet found far enough apart is refused as too close,
+which is what their footprints say; the report names both instances as usual. Every plate
+of real parts the repository has needs under 13,000 pairs and 40,000 edges moved into
+place, and the heaviest plate made up for the worst case that is accepted under 300,000
+pairs, six million edges of outline and seventeen million edges moved into place.
 
 Two things are deliberately not checked before slicing: the memory a plate will need, and
 the triangles of the whole plate. No rule was found that refuses the plates Orca cannot
@@ -1040,22 +1048,26 @@ to read all eight real parts and up to 5.8 seconds to accept the largest plate. 
 the spacing between shadows keeps the check of a plate near that: every plate of the real
 parts is decided in hundredths of a second, and 150 instances of a made-up part of the most
 triangles a part may have, every triangle on its outline, nested so that every
-neighbouring pair must be measured, take 1.1 to 1.2 seconds, or 3.4 to 3.5 seconds when they
-are 25 different such parts. The one plate measured over 5.8 seconds is the same 150
-instances each laid by a turn of its own, which makes the slice service turn and look at the
-part 150 times: 6.2 to 6.5 seconds, where the check on footprints alone took 6.5 seconds on
-it. Plates made to defeat the check, a part of 39,321 separate specks standing in the hole
-of a ring of 156,000 triangles, take 0.6 seconds for one ring, 3.4 to 3.6 seconds for 13
-rings (accepted), and 3.9 to 4.3 seconds for 72 rings, refused once the check has measured
-its ten million pairs; with long thin triangles laid over the ring as well, 2.3 to 3.2
+neighbouring pair must be measured, take 0.55 to 0.57 seconds, or 2.7 to 2.8 seconds when
+they are 25 different such parts. The slowest plate measured is the same 150 instances each
+laid by a turn of its own, which makes the slice service turn and look at the part 150
+times: 5.5 to 5.6 seconds, where the check on footprints alone took 6.5 seconds on it.
+Plates made to defeat the check, a part of 39,321 separate specks standing in the hole
+of a ring of 156,000 triangles, take 0.5 seconds for one ring, 3.2 to 3.3 seconds for 13
+rings (accepted), and 3.5 seconds for 72 rings, refused once the check has measured
+its ten million pairs; with long thin triangles laid over the ring as well, 2.2 to 2.6
 seconds, refused. Before the work was bounded the same plates took 23 seconds for one ring
 and nearly two minutes for 13, holding the request all that time. The worst case for the
 edges of outline is 150 instances of a part of 39,321 separate specks, each laid by a turn
-of its own: it is refused once the check has taken eight million edges, after 5.2 to 5.4
+of its own: it is refused once the check has taken eight million edges, after 5.2 to 5.5
 seconds and with the slice service holding under 300 MB, where the check on footprints
 alone took 7.0 seconds on it; without that bound it took 15.4 seconds and 775 MB. The same
-150 instances laid flat are refused in 3.1 to 3.2 seconds, once the ten million pairs are
-measured.
+150 instances laid flat are refused in 2.8 to 3.0 seconds, once the ten million pairs are
+measured. The worst case for the edges moved into place is the part of three tiny clouds
+at the corners of a large triangle, many instances 7 mm apart: 20 are accepted in 1.3 to
+1.4 seconds, and 40, 60 or 150 are refused once forty million edges have been moved, in
+under 1.8 seconds and 160 MB, where before that figure was counted 40 took 30 seconds and
+2 GB, and 60 ran out of memory after 47 seconds.
 
 | Limit | Figure | What it bounds, and where the figure comes from | How it is checked |
 |---|---|---|---|
@@ -1557,7 +1569,7 @@ hostile inputs are tried.
 - the shared set of plates for the two placement checks, the first piece of phase 2, run
   through the slice service's own interface;
 - the spacing measured between instances' shadows, their true shapes seen from above, so
-  that parts nested by hand pass, with the check's work bounded by the plate (the owner's
+  that parts nested by hand pass, with the check's work bounded whatever the parts (the owner's
   feedback on the phase 2 review);
 - a plate's later slice replacing its earlier one, by the id the page gives each plate;
 - a repeated submission answered with the first attempt's slice job;

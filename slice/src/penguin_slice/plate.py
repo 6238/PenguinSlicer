@@ -463,7 +463,7 @@ def _contained(apart, found, hulls, limit, work, placing=None):
     """The pairs (i, j) of `apart`, whose outlines are more than `limit` apart, in which a
     piece of one lies inside the other's shadow, asked of `found.holds` all at once.
 
-    The work is bounded by the plate's area, not by the parts' triangles. An anchor of j
+    The questions are bounded by the footprints' area, not by the parts' triangles. An anchor of j
     that lies in i's shadow lies more than `limit` from i's outline; one that does not lies
     more than `limit` from the shadow, so the two are more than 2 x limit apart. So two
     anchors closer than 2 x limit share their answer, whichever instances they belong to,
