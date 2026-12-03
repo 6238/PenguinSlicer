@@ -103,6 +103,20 @@ importing their code.
   the stop to the end of the print, has a percent: the card keeps its last figures until the
   daemon's next sync brings new ones.
 
+- **What the owner's review of phase 2 changed across the seams:** one slice running and four
+  waiting, the fifth told the slicer is busy, unchanged by the front server
+  (`tests/test_failures.py`); a part refused by the front server from 7,864,321 bytes with the
+  slice service's own report, "7.5 MB" counted in megabytes of 1,048,576 bytes, and the largest
+  part's size let through to the slice service; a stopping slice service that exits only once
+  the front server has gathered its last lines, every one of them then in the front server's
+  log folder, each once (`tests/test_log.py`); the shared plates of nested parts answered by the
+  real slice service as the contract expects, and three corners nested by hand that the
+  wizard shows green and the slice service slices, then one moved too close that the wizard
+  holds back and the slice service refuses for the same pair (`tests/test_nesting.py`); and,
+  in the walk, a slicing card with no time left and no word of an expected time, and the Send
+  step's one-line message with its link to the pairing instructions when no printer is paired
+  (`tests/test_browser_walk.py`).
+
 Every wait is on an event: a line a server writes when it listens or when something
 happens, a report on a progress stream, a process ending, the page reaching a state it is
 asked about on each animation frame. Behind each is a backstop (`joined/waits.py`, 60 s) that

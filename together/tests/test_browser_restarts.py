@@ -16,7 +16,7 @@ from joined.plates import CLAMP_PLATE, PULLEY
 
 SLICING_MESH = "Slicing the parts into layers"
 RESTARTING = "The slicer is restarting; your plate will start when it is back."
-RESTARTED = "The slicer restarted, so this slice began again."
+RESTARTED = "This slice began again from the start."
 BACK_SLICING = "Back where you were. Your plate was still slicing when you left; see below."
 
 

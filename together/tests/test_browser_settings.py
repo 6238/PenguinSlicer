@@ -60,8 +60,6 @@ for (const e of table.settings) {
   const tries = [];
   if (e.kind === 'choice') {
     tries.push(...e.choices.map((c) => c.value), 'not-one-of-its-choices');
-  } else if (e.kind === 'text') {
-    tries.push('x'.repeat(e.max_length), 'x'.repeat(e.max_length + 1), 'a\\nb');
   } else {
     if ('min' in e) tries.push(asNumber(e, e.min), asNumber(e, e.min - 1));
     if ('max' in e) tries.push(asNumber(e, e.max), asNumber(e, e.max + 1));
@@ -83,7 +81,10 @@ def test_every_setting_at_its_bounds_is_accepted_by_the_slice_service_exactly_wh
     w = wizard()
     verdicts = w.run(VERDICTS)
     table = w.run("return wizard.store.get().settingsTable;")
-    assert len({v["name"] for v in verdicts}) == len(table["settings"]) == 338
+    # 334 settings: the four text settings are left out of the table, so out of advanced
+    # settings (the owner's feedback on the phase 2 review, item 27).
+    assert len({v["name"] for v in verdicts}) == len(table["settings"]) == 334
+    assert [e["name"] for e in table["settings"] if e["kind"] == "text"] == []
     profile = first_profile(w.run("return wizard.store.get().configuration;"))
     # A plate naming a part the part store does not hold: the slice service checks the
     # overrides first, so a setting it accepts is answered `slice.part_missing` and one it
