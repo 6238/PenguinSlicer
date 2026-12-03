@@ -431,8 +431,8 @@ nothing is built to make it faster. Record:
 
 ### 26. The layer preview's memory: accepted
 
-The wizard's guide and details state the memory at the heaviest plate, 992 to 1,016 MiB against
-1,024, as accepted by the owner on Wed 2026-12-02, to be looked at again only if users report a
+The wizard's guide and details state the memory at the heaviest plate, 992 to 1,016 MB against
+1,024 MB, as accepted by the owner on Wed 2026-12-02, to be looked at again only if users report a
 problem. Record:
 [rename-and-documents](orchestration/phase-2-feedback/records/rename-and-documents.md).
 

@@ -822,7 +822,7 @@ Each of these is believed and not yet checked.
   phase 4, tokens issued under the old secret can still be renewed, were not checked.
 - **A daemon through Cloudflare.** Whether Cloudflare's protection against automated
   clients ever challenges a daemon's requests was not checked.
-- **The cookie's size.** A browser cookie holds about 4 KB, and it must carry the user's
+- **The cookie's size.** A browser cookie holds about 4 kB, and it must carry the user's
   identity, groups and both Onshape tokens, encrypted. The front server keeps a user's
   groups, in Onshape's order, for as long as the cookie stays under 3,800 bytes and drops
   the rest, with a line in the log; how long Onshape's tokens are, and so how many groups

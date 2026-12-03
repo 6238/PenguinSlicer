@@ -2233,8 +2233,11 @@ gives the computer's graphics work for nothing.
 
 **The sizes it must handle.** The heaviest plate the Popcorn Penguins print has about a
 million lines of printer instructions, in an 8.8 MB sliced file. A plate of twelve of the
-robot's largest block gives a 10.8 MB sliced file, and 14.1 MB with supports on. The
-wizard allows 150 instances on a plate.
+robot's largest block gives a 10.8 MB sliced file, and 14.1 MB with supports on. These
+sizes are in megabytes of 1,000,000 bytes, as they were measured; in PenguinSlicer's
+megabyte of 1,048,576 bytes the largest, 14,129,734 bytes, is 13.5 MB
+([the rule for sizes](../contracts/README.md#sizes-a-user-reads)). The wizard allows 150
+instances on a plate.
 
 **What is known about the cost.** Drawing every toolpath as a flat strip, the one method
 tried, took many seconds a frame on a machine without a graphics card and showed the

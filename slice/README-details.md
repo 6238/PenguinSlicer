@@ -932,7 +932,7 @@ slice's scratch folder, so secrets never reach it and two slices never share sta
 session of its own, so Orca and every child it starts form one process group; on Linux
 with `PR_SET_PDEATHSIG`, so Orca dies with the thread that started it even when the
 service is killed outright; with stdout and stderr read as they arrive into a tail of the
-last 200 lines (a line is cut at 4 KB), so megabytes of output neither block Orca nor sit
+last 200 lines (a line is cut at 4 kB), so megabytes of output neither block Orca nor sit
 in memory; with `--debug 3 --logfile <scratch>/orca.log`, its debug log (about 12 kB for a
 small plate, removed with the scratch folder). A plate is sliced with
 `--arrange 0 --orient 0`: Orca keeps every instance where the plate configuration put it.
@@ -1024,7 +1024,7 @@ recursively" (500 MB, reported as a crash: the words do not say memory).
 one changes from run to run (the Popcorn Penguins' mixed plate warned of four blocks and the pulley,
 and `result.json` named the Elevator Block Top in one slice and the Elevator Block Carriage
 in the next). The service reads the log in one place, `slicer._log_lines` (each line read as
-at most 4 KB, at most 64 MB of the log), for two things. `slicer.orca_log_warnings` takes
+at most 4 kB, at most 64 MB of the log), for two things. `slicer.orca_log_warnings` takes
 the lines matching `LOG_WARNING_RE`, `cli_status_callback: percent=-1, warning_step=7,
 message=..., message_type=2, flag=32`. `slicer.orca_log_conflicts` takes the line Orca
 writes when it refuses a plate with -101, `gcode path conflicts found between

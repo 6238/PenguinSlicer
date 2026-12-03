@@ -61,7 +61,13 @@ up, never to the nearest, so that a file over a limit never reads as the limit i
 file within it never reads as more: the part limit of 7,864,320 bytes reads "7.5 MB" and
 7,864,321 bytes "7.6 MB"; the sliced file's limit of 52,428,800 bytes reads "50 MB". A
 sentence that states a limit states it by this rule ("larger than 7.5 MB"), and never in
-bytes. Memory is counted in the same megabyte.
+bytes. Memory is counted in the same megabyte, and every document of PenguinSlicer writes
+sizes and memory in these units, "kB" and "MB".
+
+One exception: the sizes of sliced files the documents give from measurements (0.08 to
+14.1 MB on the plates measured, with 2.7, 8.8 and 10.8 MB among them) are in megabytes of
+1,000,000 bytes, as they were measured, and stay so until they are measured again. By this rule each
+reads about 5 percent less: the largest, 14,129,734 bytes, reads 13.5 MB.
 
 Each component writes the rule once, in one function with tests at each boundary named above
 (1,023 and 1,024 bytes; 1,048,473 and 1,048,474 bytes, where kilobytes give way to megabytes;

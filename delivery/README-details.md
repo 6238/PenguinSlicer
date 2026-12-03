@@ -3123,7 +3123,7 @@ fields in their order, and the contract's example line is written as it stands; 
 fixture files' exchanges answer as written; a field not in its row and an event not in the
 list are dropped and counted, at most one `telemetry_unknown` a minute; a text over its
 length is cut, a trace kept from its newest end; an error sent without a token with every
-text at its length in four-byte characters (about 35 KB as the log writes it) is written
+text at its length in four-byte characters (about 35 kB as the log writes it) is written
 with its own fields at most 2,048 bytes and the newest frame of its trace kept; an ASCII
 error with a 300-character message and a 2,000-character trace of frames loses outermost
 frames only, its kind, message and `where` whole; with a trace of one frame, once the
@@ -3292,7 +3292,7 @@ With `--upload-bytes-per-second BYTES` it reads an upload no faster than that (`
 its own stop; none by default), so that an upload over loopback lasts long enough for its share
 sent (`current.sent_percent`) to be seen; the upload's file must be larger than the kernel's
 buffers on loopback hold for the share to rise rather than jump to 100
-(`simulator/tests/test_upload_pace.py`; the joined suite pads its sliced file to 8 MiB).
+(`simulator/tests/test_upload_pace.py`; the joined suite pads its sliced file to 8 MB).
 
 **Every sequence is invented**, from the one real status document recorded (its fields
 in the hardware test notes; the fixture `running_as_reported_by_h2s`) and what the notes

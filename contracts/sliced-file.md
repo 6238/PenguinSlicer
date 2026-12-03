@@ -77,7 +77,8 @@ good.
   this plate is larger than the 50 MB a sliced file may be."), and whose
   remedy is to remove some instances and print them later. The front server refuses a larger file too, as
   `front.sliced_file_too_large`, as a second defence, its sentence also saying "50 MB". The
-  largest measured is 14.1 MB.
+  largest measured is 14,129,734 bytes, 14.1 MB in megabytes of 1,000,000 bytes, as it was
+  measured, and 13.5 MB by [the rule for sizes](README.md#sizes-a-user-reads).
 - **The copy is deleted once stored.** The slice service keeps a done slice job's sliced file
   only until the front server says it has stored it (`DELETE /slices/<job>/file`); then it
   deletes its copy at once, and the file and the summary answer `slice.file_gone` (HTTP 410)

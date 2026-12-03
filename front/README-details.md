@@ -953,7 +953,7 @@ units, for two hours after its last use. The front server keeps no copy.
   holds it; the slice service's suite asserts its own answer against the same file. No
   `Content-Length` is `400` `front.bad_request`.
 - **Passed in pieces.** The body passes to the slice service in pieces of at most
-  `PIECE_BYTES` (64 KiB) and is never held whole by the front server's code, so its memory
+  `PIECE_BYTES` (64 kB) and is never held whole by the front server's code, so its memory
   does not grow with the uploads under way. The web server, waitress, receives the whole
   body before the application runs, keeping a body over 512 kB in a temporary file rather
   than in memory; so "refused before the body is read" means before the front server reads
@@ -1152,7 +1152,7 @@ sequenceDiagram
 - **Nothing half-written.** The file is written first and the record last, so a record
   always names a whole file; a fetch that fails partway writes no record and is tried again.
   The file passes from the slice service to the state bucket in pieces of at most
-  `CHUNK_BYTES` (1 MiB) and is never held whole in memory.
+  `CHUNK_BYTES` (1 MB) and is never held whole in memory.
 - **The state bucket not answering.** The front server keeps trying, with waits that grow;
   the slice container keeps its copy until told it is stored, and every page goes on seeing
   the slice job as running.
@@ -1888,7 +1888,7 @@ files' names in the folder form is not found and its delete is harmless, and a l
 a file is empty, as R2 answers. One difference remains and the layout never meets it: R2
 can hold a file `a` beside a file `a/b`, the folder form cannot, and a write that would make
 a name both a file and a folder is `BucketUnavailable` there. Reads and writes pass in pieces of at
-most `CHUNK_BYTES` (1 MiB), so a sliced file is never held whole in memory. *Proposed:* the
+most `CHUNK_BYTES` (1 MB), so a sliced file is never held whole in memory. *Proposed:* the
 R2 form uses R2's S3-compatible interface, with `If-Match` and `If-None-Match` for the
 conditional writes and the ETag as the marker. The folder form writes to a temporary file
 beside its place (named `.tmp-<random>`, which no listing shows) and renames it over the
@@ -2708,7 +2708,7 @@ and then printer delivery's real one):
   7,864,321 bytes or more under `/printer/` is refused before it is read and never reaches the
   relay, `400` `front.bad_request` with a `detail` that says it was the relay's path
   (`server.large_body_refusal`), and its `error` line names a download by its route alone
-  as the backstop's does. Without it waitress would spool up to 1 GiB to disk for any
+  as the backstop's does. Without it waitress would spool up to 1 GB to disk for any
   client before the relay's own refusal over 65,536 bytes; every body the relay may take, and
   every body up to the bound, reaches the relay whole (`tests/test_daemon_routes.py`, through
   `server.serve`).
@@ -3229,7 +3229,7 @@ fixtures `wizard_front` and `wizard_daemon`. Covered: the walk from a page with 
 through pairing in the printer details, a plate sliced and sent from the Send step, the print
 card and the icon following the delivery job through every stage (the share sent on both, the
 simulated printer reading the upload at a pace, `--upload-bytes-per-second`, of a sliced file
-padded to 8 MiB) to the last-print note and the printer received the plate's bytes; a send
+padded to 8 MB) to the last-print note and the printer received the plate's bytes; a send
 refused because a second user's plate got there first, the refusal's sentence in place of Send
 and the busy card after it; Cancel sending in time, and too late (the page's stream held, as on
 a slow network, while the print starts); a refresh during a print, back to its print card; the
@@ -3287,7 +3287,7 @@ of time is checked by a test with a fake clock.
 | A stop waiting for the daemons' answers | At most 5 s, or what is left of `PENGUIN_FRONT_STOP_S` if shorter | Each daemon told at once that the front server is stopping, and a fetch in flight let finish | The builder's | `DAEMON_ANSWERS_S` |
 | A stop waiting for storings | At most 10 s, or what is left of `PENGUIN_FRONT_STOP_S` if shorter | A sliced file being stored not cut short | The builder's | `FINISH_STORING_S` |
 | The stop as a whole | `PENGUIN_FRONT_STOP_S`, one deadline from the stop's beginning shared by its waits (`server.StopDeadline`), past which a wait gets none; the relay's `stop()` takes no bound and may run up to its own 10 s (`STOP_CEILING_S`) past it | Ending within the host's own bound | The builder's | `PENGUIN_FRONT_STOP_S` |
-| Any request's body | Under 7,864,321 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, `422` `front.configuration_invalid` naming rule 1's "larger than 256 kB" for a configuration, else `400` `front.bad_request`, a daemon's request under `/printer/` among them, which then never reaches the relay; `server.large_body_refusal`). On a chunked body waitress counts the chunks' framing too, so a chunked part a few bytes under the limit of data may be refused; no page sends a body chunked | The disk and time the web server spends on a body: waitress's default is 1 GiB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
+| Any request's body | Under 7,864,321 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, `422` `front.configuration_invalid` naming rule 1's "larger than 256 kB" for a configuration, else `400` `front.bad_request`, a daemon's request under `/printer/` among them, which then never reaches the relay; `server.large_body_refusal`). On a chunked body waitress counts the chunks' framing too, so a chunked part a few bytes under the limit of data may be refused; no page sends a body chunked | The disk and time the web server spends on a body: waitress's default is 1 GB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
 | Connections held open at once | 400 | The process's open files | The builder's: four times the default threads | `CONNECTION_LIMIT` (waitress's `connection_limit`) |
 
 The relay's limits (the held wait of 55 seconds, offers of pairing codes, wrong codes, the

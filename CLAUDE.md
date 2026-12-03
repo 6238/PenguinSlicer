@@ -168,7 +168,7 @@ file, nothing else.
 - **An upload over loopback is over before anything can see it.** The kernel's buffers take a
   whole small sliced file at once, so the share sent jumps to 100. To see it rise, the
   simulated printer reads at a pace (`--upload-bytes-per-second`) and the file must be larger
-  than the buffers (the joined suite pads it to 8 MiB). The page asks the printer's status
+  than the buffers (the joined suite pads it to 8 MB). The page asks the printer's status
   every ten seconds, so the icon shows a share only for an upload longer than that.
 - **A front server environment made before the relay joined cannot collect its tests.**
   The front server depends on `delivery/relay/` as a path dependency; a worktree whose

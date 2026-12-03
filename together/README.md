@@ -75,7 +75,7 @@ importing their code.
   `joined/printer.py`'s `OFFER_S`), but for the test of a code typed across a restart, which
   needs the thirty; its sync every 10 s while a print runs; and its telemetry every 10 s and at
   its stop. A test marked `upload_rate` has the simulated printer read an upload at that many
-  bytes a second (`--upload-bytes-per-second`), with the sliced file padded to 8 MiB, so that the
+  bytes a second (`--upload-bytes-per-second`), with the sliced file padded to 8 MB, so that the
   share of a plate sent is seen rising. One timer of the relay's is waited through: a print goes
   quiet 40 s after the daemon's last word.
 - **The daemon's story in the log** (`tests/test_printer.py`): every event of daemon
