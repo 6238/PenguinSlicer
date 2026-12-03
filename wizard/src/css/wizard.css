@@ -140,6 +140,12 @@ body { background: #f6f8fa; }
    step, under its title. A message for something that happened once has a ×, as a notification. */
 #wizard .step-holds:empty { display: none; }
 #wizard .step-holds { margin: 0 0 12px; }
+/* The Parts step's red messages stay in sight while its list scrolls (the final review, round 1): a
+   quantity raised low in a long list that passes the limit shows its reason where the user is. They
+   are pinned at the top of the panel's scrolling body on the step's own background, and at most
+   200 px tall, scrolling inside themselves past that. */
+#wizard section.step[data-step="parts"] .step-holds { position: sticky; top: 0; z-index: 4; background: var(--bg);
+  max-height: 200px; overflow-y: auto; }
 #wizard .step-holds .msg:first-child { margin-top: 0; }
 /* A message or notification may hold a part's name, which may be one long word (a CAD export's
    name with underscores): it breaks anywhere rather than run past the box's edge. */

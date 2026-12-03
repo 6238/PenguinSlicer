@@ -194,6 +194,26 @@ def test_a_quantity_cannot_be_typed_past_150_and_parts_past_150_give_the_red_mes
     assert not w.page.locator("#btn-next").is_disabled()
 
 
+@pytest.mark.parametrize("width", [320, 680])
+def test_the_red_message_that_holds_next_comes_into_sight_when_a_quantity_low_in_the_list_makes_it(wizard, width):
+    """The final review, round 1: with eight parts the list runs past the panel; a quantity typed
+    low in it that passes 150 instances brings the red message at the top into sight."""
+    w = wizard(width)
+    choose(w, *[(f"p{n}.stl", box_stl(f"p{n}".encode())) for n in range(8)])
+    rows_settled(w, 8)
+    last = w.page.locator("#parts-list .part-qty").nth(7)
+    last.scroll_into_view_if_needed()
+    w.run("const b = document.querySelector('#wiz-body'); b.scrollTop = b.scrollHeight;")
+    assert w.run("return document.querySelector('#wiz-body').scrollTop;") > 0
+    last.fill("150")
+    last.press("Tab")
+    w.until("return document.querySelectorAll('.step-holds .msg.error').length === 1;")
+    box =w.page.locator(f"{PARTS} .step-holds .msg.error").bounding_box()
+    body = w.run("const r = document.querySelector('#wiz-body').getBoundingClientRect(); return [r.top, r.bottom];")
+    assert body[0] - 1 <= box["y"] and box["y"] + box["height"] <= body[1] + 1, (box, body)
+    assert w.page.locator("#btn-next").is_disabled()
+
+
 def assert_at_the_top(w):
     """The holds sit at the top of the step: under its title, above the upload area."""
     title = w.page.locator(f"{PARTS} h2").bounding_box()
