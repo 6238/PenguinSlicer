@@ -119,14 +119,21 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
       return node;
     };
     const act = (a) => ({ label: a.label, onClick: (e) => { e.stopPropagation(); a.run(); } });
+    // What holds Next comes first, every piece of it a red message (feedback item 2). An instance
+    // beside the plate that no problem names (one laid down, or turned, with no free spot left)
+    // holds Next too (layout.js's rule, which no problem then names), so it gets a red message of
+    // its own, in the status line's words.
+    const holds = m.problems.map((p) => ({ what: p.what, todo: p.todo, actions: p.action ? [act(p.action)] : [], instances: p.instances }));
+    const beside = m.instances.filter((i) => i.beside).map((i) => i.id);
+    if (beside.length && m.problems.every((p) => !p.instances.some((id) => beside.includes(id)))) {
+      holds.push({ what: W.DO_NOT_FIT(beside.length), actions: [], instances: beside });
+    }
+    if (holds.length) {
+      out.push(el('div', 'hint fix-first', W.FIX_THESE(holds.length)));
+      for (const h of holds) out.push(selecting(message({ kind: 'error', what: h.what, todo: h.todo, actions: h.actions }), h.instances));
+    }
     for (const note of m.notes) {
       out.push(selecting(message({ kind: note.kind, what: note.what, todo: note.todo, actions: (note.actions || []).map(act) }), note.kind === 'ok' ? null : note.instances));
-    }
-    if (m.problems.length) {
-      out.push(el('div', 'hint fix-first', W.FIX_THESE(m.problems.length)));
-      for (const p of m.problems) {
-        out.push(selecting(message({ kind: 'error', what: p.what, todo: p.todo, actions: p.action ? [act(p.action)] : [] }), p.instances));
-      }
     }
     box.replaceChildren(...out);
   }

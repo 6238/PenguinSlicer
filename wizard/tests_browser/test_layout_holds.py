@@ -4,6 +4,7 @@ one-line status stays for a plate that fits; while red messages show, they take 
 import pytest
 
 from tests_browser.test_layout_step import drag, open_layout, settle, spacer
+from tests_browser.test_parts_step import box_stl
 
 
 @pytest.mark.parametrize("width", [320, 680])
@@ -35,6 +36,38 @@ def test_the_layout_steps_red_messages_sit_above_the_view_in_the_parts_steps_sty
     settle(w)
     assert w.page.locator("#layout-alert").is_visible()
     assert w.page.locator("#layout-alert").inner_text() == "✓ All 2 instances fit the plate."
+    assert w.problems == []
+
+
+@pytest.mark.parametrize("width", [320, 680])
+def test_an_instance_laid_down_with_no_room_holds_next_with_a_red_message_at_the_top(page, front_server, width):
+    """A lay-down that leaves no free spot parks the instance beside the plate with an amber note and
+    no problem; Next is held all the same, so a red message in the one style says why."""
+    w = open_layout(page, front_server, [("Slab.stl", box_stl(b"slab", (10.0, 250.0, 200.0)))], width=width, quantities={0: 2})
+    w.run("wizard.layout.selectAll(); await wizard.layout.model().link.run(); await wizard.layout.idle();")
+    settle(w)
+    ids = w.run("return wizard.layout.model().instances.map((i) => i.id);")
+    w.run("wizard.layout.place([{ id: arg[0], x: 170, y: 160 }, { id: arg[1], x: 240, y: 160 }]); "
+          "await wizard.layout.endDrag(); await wizard.layout.idle();", ids)
+    settle(w)
+    w.run("await wizard.layout.layOnNormal(arg, [-1, 0, 0]); await wizard.layout.idle();", ids[1])
+    settle(w)
+    model = w.run("const m = wizard.layout.model(); return { problems: m.problems.length, ok: m.status.ok, first: m.status.first };")
+    # the case itself: no problem, yet the status is not ok
+    assert model == {"problems": 0, "ok": False, "first": "1 instance does not fit on the plate."}
+    assert w.page.locator("#btn-next").is_disabled()
+    error = w.page.locator("#layout-errors .msg.error")
+    assert error.count() == 1
+    assert error.is_visible()
+    assert error.locator(".what").inner_text() == "1 instance does not fit on the plate."
+    assert w.page.locator("#layout-errors .fix-first").inner_text() == "Fix this before Next:"
+    # first in the messages, above the amber note, and above the view
+    first = w.run("return document.querySelector('#layout-errors').firstElementChild.className;")
+    assert "fix-first" in first
+    assert error.bounding_box()["y"] + error.bounding_box()["height"] <= w.page.locator("#layout-view").bounding_box()["y"]
+    # a click on it selects the instance beside the plate
+    error.click()
+    assert w.run("return wizard.layout.model().selected;") == [ids[1]]
     assert w.problems == []
 
 

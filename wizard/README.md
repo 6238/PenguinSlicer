@@ -977,11 +977,15 @@ From top to bottom:
 - **A toolbar** with two buttons, **Arrange** and **Auto-orient**, and at its right a "?"
   icon that opens the list of gestures in a small panel.
 - **The status line,** under the toolbar: green when every instance fits ("✓ All 16
-  instances fit the plate.", or the line for an empty plate). While there are problems it
-  gives way to the messages below it, which say the same at greater length.
-- **The messages,** under the status line and above the view: anything the wizard moved,
-  and under "Fix these 2 before Next:" one red message for each problem, each with the
-  button that fixes it, in the same style as the Parts step's red messages. A message about
+  instances fit the plate.", or the line for an empty plate). While anything holds Next it
+  gives way to the red messages below it, which say the same at greater length.
+- **The messages,** under the status line and above the view: first, under "Fix these 2
+  before Next:", one red message for each problem, each with the button that fixes it, in
+  the same style as the Parts step's red messages; then anything the wizard moved. An
+  instance waiting beside the plate that no problem names, such as one laid down on a face
+  when no free spot was left for it, holds Next as well and has its own red message ("1
+  instance does not fit on the plate."), so a red message always says why Next is held, and
+  a click on it selects the instances beside the plate. A message about
   a move the wizard made, and Arrange's "Arranged 16 instances.", goes when the user leaves
   the Layout step; a problem stays until it is fixed. While the user holds the mouse button
   down on the view, dragging or turning, the status line and the messages stay as they were

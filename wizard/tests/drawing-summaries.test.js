@@ -26,7 +26,7 @@ function layoutPage({ step = 'parts' } = {}) {
   let uses = 0;
   let views = 0;
   const layout = {
-    model: () => ({ status: { ok: true, first: '' }, selected: [], selection: { strong: null, text: '' }, link: null, notes: [], problems: [], figures: '' }),
+    model: () => ({ status: { ok: true, first: '' }, instances: [], selected: [], selection: { strong: null, text: '' }, link: null, notes: [], problems: [], figures: '' }),
     subscribe: () => {}, arrange: () => {}, autoOrient: () => {}, select: () => {},
   };
   const createView = () => {
