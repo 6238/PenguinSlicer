@@ -687,27 +687,26 @@ was fixed ([join](orchestration/phase-2-feedback/records/join.md)). Then the rev
 ([invalidation-review](orchestration/phase-2-feedback/records/invalidation-review.md)), and
 last the term and the documents as a set
 ([rename-and-documents](orchestration/phase-2-feedback/records/rename-and-documents.md)).
+After the final review's three rounds, every suite was run again on the final code before the
+pull request into `main` was opened ([ship](orchestration/phase-2-feedback/records/ship.md)).
 
-The last run of each suite, each passing (Pacific time):
+Every suite was run once more on the final code, the branch's last commit before this table
+(`f1fd072`), each passing (Pacific time, with how long each took):
 
-| Suite | Tests | When |
-|---|---|---|
-| The slice service's fast suite, two workers | 2,098 | Thu 12-03 01:13 |
-| The front server's fast suite, two workers | 2,040 | Thu 12-03 01:13 |
-| Printer delivery's fast suite, two workers | 1,936 | Thu 12-03 01:13 |
-| The wizard's page tests and tools' tests | 1,392 and 320 | Thu 12-03 02:08 |
-| The wizard's browser suite | 349 | Thu 12-03 02:25 to 02:28 |
-| The joined suite | 92 | Thu 12-03 02:07 to 02:25 |
-| The slice service with the real Orca | 128 | Thu 12-03 00:02 to 00:06 |
-| The joined walks with the real Orca | 3 | Thu 12-03 02:28 |
-| The contracts' two checks (the words a user reads, the shared plates) | ok | Thu 12-03 02:08 |
+| Suite | Tests | When | Took |
+|---|---|---|---|
+| The slice service's fast suite, two workers | 2,098 | Thu 12-03 02:30 | 34 s |
+| The front server's fast suite, two workers | 2,040 | Thu 12-03 02:30 | 31 s |
+| Printer delivery's fast suite, two workers | 1,936 | Thu 12-03 02:31 | 20 s |
+| The wizard's page tests and tools' tests | 1,392 and 320 | Thu 12-03 02:30 | 36 s |
+| The wizard's browser suite | 349 | Thu 12-03 02:31 to 02:35 | 3 min 37 s |
+| The joined suite | 92 | Thu 12-03 02:41 to 02:59 | 17 min 58 s |
+| The slice service with the real Orca | 128 | Thu 12-03 02:30 to 02:34 | 4 min 10 s |
+| The joined walks with the real Orca | 3 | Thu 12-03 03:01 to 03:02 | 39 s |
+| The contracts' two checks (the words a user reads, the shared plates) | ok | Thu 12-03 02:31 | under 1 s |
 
-After the wizard's, the joined and the contracts' runs, nothing changed but documents. After
-the fast suites of the slice service, the front server and printer delivery last ran, those
-three changed only in their documents; the wizard's code and its picture scripts changed, and
-the wizard's and the joined runs above came after. After the slice service with the real Orca
-last ran, the slice service changed only in a comment over one limit, the comment of the fast
-test of it and its documents; no call of Orca changed.
+After these runs only this table and the build's records changed.
+
 How to run them again:
 
 ```

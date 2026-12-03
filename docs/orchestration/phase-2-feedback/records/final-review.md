@@ -725,3 +725,25 @@ the same pictures.
 
 Suites run: listed under finding 2. No component talks differently in this round, which changed
 documents only.
+
+## The findings still open
+
+Thu 12-03 03:02 PT, at the close of the build ([ship](ship.md)). The fourteen findings of the
+final review's third round were each checked against the branch at `f1fd072`: every one was
+handled in round 3 above, and every suite passed on that code
+([the guide's table](../../../phase-2-feedback-review-guide.md#how-it-was-built-and-checked)).
+No finding is left open as a fault. What stays, each by a ruling written above:
+
+1. **The order of slices after a slice service restart is not kept** (minor, item 21 with 18).
+   Said in the guides instead of changed (round 3, front): keeping it needs the acceptance order
+   carried into a new slice service process, a change of the slice service's HTTP interface, and
+   the cost now is one longer wait after a restart, with no failure and no lost work.
+2. **`WORKERS=2` on printer delivery's line in "How to run them again"** (minor). Not added
+   (round 3, documents, finding 2): its `test-parallel` always runs on two workers and takes no
+   such variable; the guide says so instead.
+3. **`parked.delete` in `dropInstances` is held by no test** (minor, item 12). Left (round 3,
+   wizard, finding 3): instance ids are never reused, so a stale entry shows nothing a test
+   could see.
+4. **The picture scripts of the printer work and `look_pairing_send.py` were not run again**
+   (minor, item 1 and 17). Their words and selectors were corrected (round 3, together); their
+   pictures are the printer work's record and are not retaken.

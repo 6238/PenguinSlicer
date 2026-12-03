@@ -29,6 +29,7 @@ at, and the suites run.
 | [wizard-r1](records/wizard-r1.md) | 2, 11, 12, 13, 14, 20, 21, 22 | The final review's round 1 for the wizard: the Layout step's view that never moves, the Parts step's messages in sight, the Preview step's wait for the check |
 | [wizard-r2](records/wizard-r2.md) | 1, 2, 11, 12, 13, 14, 15, 21 | The final review's round 2 for the wizard: the view held still in a panel scrolled to its end, removing one of two too-close parts, the line that a slice began again |
 | [wizard-r3](records/wizard-r3.md) | 11, 12, 13, 14, 18, 21 | The final review's round 3 for the wizard: the panel line drawn over the step so the Layout view never moves, a check asked before a removal never taken |
+| [ship](records/ship.md) | all | Every suite run again on the final code, the findings still open, the pull request into `main` |
 
 ## The pictures
 
