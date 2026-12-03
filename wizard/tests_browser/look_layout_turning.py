@@ -3,7 +3,7 @@
 items 11 and 13), at 320 and 680 px, on real parts from contracts/examples/parts/real/, seen from
 above: one instance selected before a turn, during it (the pointer held on the handle) and after
 it; three instances selected before, during and after a turn of the group; and an instance held
-mid-drag against another, red with the message at the top. Written to the folder given as the
+mid-drag against another, red with the status line above the view naming them. Written to the folder given as the
 one argument, with no index: its README.md says what each shows.
 
 Not a test: a person looks at the pictures. Each step waits on an event, never on a duration.
@@ -90,7 +90,7 @@ def pictures(browser, server, width, out):
     w.until("return wizard.layoutStep.view().handleOnPlate() !== null;")
     turn(w, out, f"{width}-turn-group", 45)
     w.page.close()
-    # an instance held mid-drag against another: red with the message at the top
+    # an instance held mid-drag against another: red, the status line above the view naming them
     w = open_layout(browser, server, width, "inner-spacer.stl", 2)
     a, b = w.run("return wizard.layout.model().instances.map((i) => ({ x: i.x, y: i.y }));")
     there = w.run("return wizard.layoutStep.view().plateAt(arg[0], arg[1]);", [b["x"], b["y"]])

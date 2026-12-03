@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Pictures of the one screen the joining of the owner's phase 2 review changed in the wizard,
 at 320 and 680 px: the Layout step while a spacer is dragged, still held, onto its neighbour,
-the status line turned red in its place naming the pair, and both instances red in the view
-(feedback items 2 and 13 together); then the same plate after the release, the red messages
-drawn at the top. Written to the folder given as the one argument; its README.md says what each
+the status line above the view turned red in its place naming the pair, and both instances red
+in the view (feedback items 2 and 13 together); then the same plate after the release, the view
+where it was and the red message under it. Written to the folder given as the one argument; its README.md says what each
 shows.
 
 Not a test: a person looks at the pictures. Each step waits on an event, never on a duration.
