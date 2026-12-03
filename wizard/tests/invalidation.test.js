@@ -99,6 +99,7 @@ const CASES = [
   ['Settings: a quick change (Infill)', (page) => changes(page, { sparse_infill_density: '15%' })],
   ['Settings: a quick change (Walls)', (page) => changes(page, { wall_loops: '6' })],
   ['Settings: a quick change (Supports)', (page) => changes(page, { enable_support: '1', support_type: 'tree(auto)' })],
+  ['Settings: a quick change (Brim)', (page) => changes(page, { brim_type: 'outer_only' })],
   ['Settings: a setting in advanced settings', (page) => changes(page, { layer_height: '0.16' })],
   ['Settings: the profile\'s own override edited by an administrator, read again', async (page) => {
     page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[1].overrides.wall_loops = '5'; }) });

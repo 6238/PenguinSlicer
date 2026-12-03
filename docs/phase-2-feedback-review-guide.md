@@ -354,7 +354,8 @@ with no button at all on the Preview step; the user moves on with Back or the st
 
 A reviewer who did not write the wizard listed every input of a slice and every way each can
 change, and tried 45 cases, each by a test of every place a sliced file is used: the layer
-preview, the figures of the result, Download and Send. Eight were broken; every one is fixed
+preview, the figures of the result, Download and Send (the final review added a 46th, the
+Brim quick change, which held). Eight were broken; every one is fixed
 with a test that failed before the fix. The two a user could meet in ordinary use: changing the
 layout while a slice ran and then taking the Send tab downloaded the old file; and moving on
 while a part was still uploading sliced the plate without it.
