@@ -299,6 +299,61 @@ test('a removed part\'s instances leave the plate', async () => {
   assert.deepEqual(page.layout.model().instances.map((i) => i.label), ['Bracket #1']);
 });
 
+// The final review, round 2: the Layout view reads the model at every telling, on any step. A part
+// removed while two instances are too close is told before the plate is checked again, so the
+// model is never worked out from a check older than the instance list.
+for (const removed of ['Bracket', 'Spacer']) {
+  test(`removing one of two too-close parts (${removed}) on the Parts step leaves the model, the stored plate and what holds Next those of the part left`, async () => {
+    const page = await openPage();
+    await addParts(page, [['Spacer.stl', contractPart('spacer.stl')], ['Bracket.stl', contractPart('bracket.stl')]]);
+    await enterLayout(page);
+    const [a, b] = page.layout.model().instances;
+    await moveTo(page, b.id, a.x, a.y);
+    assert.equal(page.layout.model().problems.length, 1, 'the two are too close');
+    assert.ok(page.store.get().layoutProblem);
+    const seen = [];
+    page.layout.subscribe(() => { seen.push(page.layout.model().instances.length); });
+    page.store.set({ step: 'parts' });
+    await settleAll(page);
+    await page.parts.remove(page.parts.rows().find((r) => r.name === removed).key);
+    await settleAll(page);
+    const kept = removed === 'Bracket' ? 'Spacer' : 'Bracket';
+    assert.deepEqual(page.layout.model().instances.map((i) => i.label), [`${kept} #1`]);
+    assert.deepEqual(page.layout.model().problems, []);
+    assert.equal(page.layout.model().status.ok, true);
+    assert.equal(page.storage.plate().instances.length, 1);
+    assert.equal(page.store.get().layoutProblem, null);
+    assert.ok(seen.includes(1), 'the listener saw the instance list without the removed part');
+    assert.deepEqual(page.panel.notices, []);
+  });
+}
+
+test('a listener that throws stops neither the other listeners nor the removal\'s storing and check', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')], ['Bracket.stl', contractPart('bracket.stl')]]);
+  await enterLayout(page);
+  const [a, b] = page.layout.model().instances;
+  await moveTo(page, b.id, a.x, a.y);
+  page.store.set({ step: 'parts' });
+  await settleAll(page);
+  // the browser's reportError, which raises the page's error event that its reports about itself hear
+  const thrown = [];
+  globalThis.reportError = (err) => thrown.push(err);
+  try {
+    page.layout.subscribe(() => { throw new Error('a listener failed'); });
+    let later = 0;
+    page.layout.subscribe(() => { later += 1; });
+    await page.parts.remove(page.parts.rows().find((r) => r.name === 'Bracket').key);
+    await settleAll(page);
+    assert.ok(later > 0, 'the later listener was told');
+    assert.equal(page.storage.plate().instances.length, 1);
+    assert.equal(page.store.get().layoutProblem, null);
+    assert.ok(thrown.length > 0 && thrown.every((e) => e.message === 'a listener failed'), 'the listener\'s fault is still raised');
+  } finally {
+    delete globalThis.reportError;
+  }
+});
+
 // ---- what the plate remembers of an instance's turn and lie when the parts change
 // (feedback item 12): a part removed, or every part by New plate, is forgotten; a part kept is not.
 

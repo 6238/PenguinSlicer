@@ -148,7 +148,15 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   let revision = 0;
   let cached = null;
   const changed = () => { revision += 1; };
-  function tell() { changed(); for (const l of listeners) l(); }
+  // A listener that throws stops neither the others nor the change that told them: its fault is
+  // raised as the page's error event (reportError), which the page's reports about itself hear.
+  const raise = (err) => (globalThis.reportError ? globalThis.reportError(err) : queueMicrotask(() => { throw err; }));
+  function tell() {
+    changed();
+    for (const l of listeners) {
+      try { l(); } catch (err) { raise(err); }
+    }
+  }
 
   // ---- the plate configuration the worker is asked about
   function plateMessage(list = instances) {
@@ -235,6 +243,32 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       known.patches = (await ask(geometry.faces(key), [key])).patches;
     }
     return known.patches;
+  }
+
+  // Takes the instances of `goneIds` off the plate. The last check's answer is kept for the
+  // instances left, its indices moved to theirs, and its problems about a removed instance
+  // dropped, so that the model is never worked out from a check older than the instance list:
+  // the problems of the instances left stay shown until the check asked after this answers.
+  function dropInstances(goneIds) {
+    if (!goneIds.size) return;
+    const kept = [];
+    instances.forEach((i, n) => { if (!goneIds.has(i.id)) kept.push(n); });
+    const to = new Map(kept.map((old, n) => [old, n]));
+    const pick = (list) => (list && list.length ? kept.map((old) => list[old]) : list);
+    checked = {
+      ...checked,
+      problems: checked.problems
+        .filter((q) => q.instances.every((n) => to.has(n)))
+        .map((q) => ({ ...q, instances: q.instances.map((n) => to.get(n)) })),
+      bounds: pick(checked.bounds),
+      heights: pick(checked.heights),
+      shapes: pick(checked.shapes),
+      fits: new Map([...checked.fits].filter(([n]) => to.has(n)).map(([n, fit]) => [to.get(n), fit])),
+    };
+    instances = kept.map((n) => instances[n]);
+    for (const id of goneIds) parked.delete(id);
+    selected = selected.filter((id) => !goneIds.has(id));
+    changed();
   }
 
   // ---- the placement check, after every change; during a drag, the latest positions only
@@ -341,7 +375,8 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
         out.push({ kind: 'error', ...W.TOO_TALL(list[n], problem.height, units, p.height), instances: [instance.id], action: { label: W.AUTO_ORIENT, run: () => autoOrient([instance.id]) } });
       }
     }
-    const close = checked.problems.filter((q) => q.rule === 'too_close' && !besideIndex(q.instances[0]) && !besideIndex(q.instances[1]));
+    const close = checked.problems.filter((q) => q.rule === 'too_close' && q.instances.every((n) => instances[n])
+      && !besideIndex(q.instances[0]) && !besideIndex(q.instances[1]));
     if (close.length === 1) {
       const [a, b] = close[0].instances;
       out.push({ kind: 'error', ...W.TOO_CLOSE_TWO(list[a], list[b], close[0].distance, spacing, sup), instances: [instances[a].id, instances[b].id], action: { label: W.ARRANGE, run: () => arrange() } });
@@ -457,21 +492,25 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   async function join() {
     const present = rows();
     const keys = new Set(present.map((r) => r.key));
-    let changed = false;
-    const before = instances.filter((i) => keys.has(i.part));
-    if (before.length !== instances.length) changed = true;
-    instances = before;
-    const fresh = [];
+    // the instances of a part no longer listed, and those past a lowered quantity, the last first
+    const goneIds = new Set(instances.filter((i) => !keys.has(i.part)).map((i) => i.id));
     for (const row of present) {
       const have = instances.filter((i) => i.part === row.key);
       const want = Math.min(row.quantity, MAX_INSTANCES);
-      for (let k = have.length - 1; k >= want; k--) { instances.splice(instances.indexOf(have[k]), 1); changed = true; }
+      for (let k = have.length - 1; k >= want; k--) goneIds.add(have[k].id);
+    }
+    const changed = goneIds.size > 0;
+    dropInstances(goneIds);
+    const fresh = [];
+    for (const row of present) {
+      const have = instances.filter((i) => i.part === row.key).length;
+      const want = Math.min(row.quantity, MAX_INSTANCES);
       // every part on the plate has its best way known, those of a page opened again included,
       // whose stored instances already make up the quantity: Auto-orient, Arrange's offer and
       // the selection's link read it
       if (want === 0) continue;
       const { best } = await partInfo(row.key);
-      for (let k = have.length; k < want; k++) fresh.push(newInstance(row.key, best));
+      for (let k = have; k < want; k++) fresh.push(newInstance(row.key, best));
     }
     selected = selected.filter((id) => byId(id));
     if (fresh.length === 0) {
@@ -763,10 +802,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     for (const key of [...info.keys()]) if (!listed.has(key)) info.delete(key);
     const gone = instances.filter((i) => !listed.has(i.part));
     if (!gone.length) return;
-    for (const instance of gone) parked.delete(instance.id);
-    const goneIds = new Set(gone.map((i) => i.id));
-    instances = instances.filter((i) => !goneIds.has(i.id));
-    selected = selected.filter((id) => !goneIds.has(id));
+    dropInstances(new Set(gone.map((i) => i.id)));
     tell();
     await persist();
     await recheck();
