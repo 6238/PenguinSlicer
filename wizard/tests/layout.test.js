@@ -252,6 +252,43 @@ test('a part that arrives while the user is on the Layout step joins the plate a
   assert.deepEqual(page.layout.model().problems, []);
 });
 
+// The final review, round 1: a part removed while the join still places new instances is forgotten
+// in turn, after the join; the join's instance is never another's, and nothing of the removed part
+// is stored.
+for (const removed of ['Bracket.stl', 'Spacer.stl']) {
+  test(`a part removed (${removed}) while the Layout step's join waits on a new instance's place leaves the others whole`, async () => {
+    const page = await openPage();
+    await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+    await enterLayout(page);
+    page.store.set({ step: 'parts' });
+    await addParts(page, [['Bracket.stl', contractPart('bracket.stl')]]);
+    page.parts.setQuantity(page.parts.rows()[0].key, 3);
+    await settleAll(page);
+    page.worker.hold('settle');
+    page.store.set({ step: 'layout' });
+    // the join has asked where its first new instance goes, and waits
+    for (let k = 0; k < 50 && !page.worker.posted.some((p) => p.message.op === 'settle'); k++) await settle();
+    assert.ok(page.worker.posted.some((p) => p.message.op === 'settle'), 'the join asked for a place');
+    page.store.set({ step: 'parts' });
+    await page.parts.remove(page.parts.rows().find((r) => r.name === removed.replace('.stl', '')).key);
+    page.worker.release();
+    await settleAll(page);
+    assert.deepEqual(page.panel.notices, [], 'no failure is shown');
+    const kept = removed === 'Bracket.stl' ? 'Spacer' : 'Bracket';
+    const labels = page.layout.model().instances.map((i) => i.label);
+    assert.ok(labels.every((l) => l.startsWith(`${kept} #`)), labels.join(', '));
+    const key = page.parts.rows()[0].key;
+    assert.ok(page.storage.plate().instances.every((i) => i.part === key), 'nothing of the removed part is stored');
+    assert.ok(page.layout.model().instances.every((i) => i.part === key));
+    // on the step again the plate holds exactly the kept part's quantity, every place a number
+    await enterLayout(page);
+    const want = removed === 'Bracket.stl' ? 3 : 1;
+    assert.equal(page.layout.model().instances.length, want);
+    assert.ok(page.layout.model().instances.every((i) => Number.isFinite(i.x) && Number.isFinite(i.y)));
+    assert.equal(page.storage.plate().instances.length, want);
+  });
+}
+
 test('a removed part\'s instances leave the plate', async () => {
   const page = await openPage();
   await addParts(page, [['Spacer.stl', contractPart('spacer.stl')], ['Bracket.stl', contractPart('bracket.stl')]]);

@@ -1670,11 +1670,17 @@ before and after this was built: [the record of batch layout-1](../docs/orchestr
 
 **What the layout remembers when the parts change.** `layout.js` listens to the Parts step
 on every step, not only on the Layout step: a part no longer among the Parts step's rows
-(removed, or every part by New plate) takes its instances out of the layout at once, with
+(removed, or every part by Remove all parts) takes its instances out of the layout, with
 their lay, angle and place, their selection, their mark of waiting beside the plate and the
 part's best way, and the stored plate's `instances` are written without them
-(`forgetRemoved`). The same part added again therefore arrives fresh, laid by auto-orient as
-a part never seen before. A part still listed, arriving or not, keeps its instances: a
+(`forgetRemoved`). The removal runs in turn, after any change of the instances still
+running (a join placing new instances, Arrange, a lay-down), as every change of the list does.
+The worker forgets the part's mesh at once, so a change still running stops quietly at its
+next question about the removed part (`askAbout`, or a failed answer while a part on the
+plate is no longer listed): no failure is shown, and the removal that follows tidies the
+plate and checks it again; the next join places whatever the quantities still want. Tested
+by removing either part while a join waits for a new instance's place. The same part added
+again therefore arrives fresh, laid by auto-orient as a part never seen before. A part still listed, arriving or not, keeps its instances: a
 changed quantity keeps the existing instances' lay, angle and place, and adding a different
 part keeps every existing instance's.
 
