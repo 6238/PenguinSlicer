@@ -663,7 +663,7 @@ rather than showing it as running until the slice service forgets it two hours l
 bytes, so 52,428,800 bytes; the slice service and the front server hold the same figure,
 and a test of the two together checks it. The plates measured so far gave 0.08 to 14.1 MB
 ([the architecture](../docs/architecture.md#the-sliced-file) says which run gave the 14.1 MB,
-and that the largest under today's memory ceiling is 10.8 MB). The
+and that the largest under the built memory ceiling is 10.8 MB). The
 limit keeps every fetch well inside the 100 MB Cloudflare allows one request and bounds
 what each preview, download and print moves. The slice service ends a slice whose file
 would be larger, as a failed slice with its own sentences

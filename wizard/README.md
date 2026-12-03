@@ -3253,7 +3253,7 @@ what the page does.
 A configuration names Orca's profiles by Orca's names, and those names belong to the
 Orca version the slice service runs. Who notices a configuration that names a profile
 that version no longer has, and what a user of that group then sees, is open until Orca
-is first upgraded, the only time a name can be lost. Nothing checks for it today: such
+is first upgraded, the only time a name can be lost. As built, nothing checks for it: such
 a group's slices would fail with the slice service's sentence that the profile is not
 accepted ([When a slice fails](#when-a-slice-fails)). The item is the front server's
 and the slice service's

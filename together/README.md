@@ -94,8 +94,8 @@ importing their code.
   read as data). No secret, and no folder of the daemon's computer, is in any line.
 - **A daemon of the previous version** (`joined/printer.py`'s `PreviousDaemon`): the daemon as
   it was at the commit that first built the relay as the contract's `Relay` (version 1.0.0),
-  its package taken from the repository's history with `git archive` and run ahead of today's
-  from printer delivery's environment, with its own `pair` and `run`. It pairs from its code
+  its package taken from the repository's history with `git archive` and run ahead of the package as
+  built in printer delivery's environment, with its own `pair` and `run`. It pairs from its code
   (offered every 30 s, its own rhythm), comes back after a restart of the front server, and
   prints a plate sent to it, against the real front server.
 - **The printer in the browser** (`joined/wizard_printer.py`): the icon's word and the print

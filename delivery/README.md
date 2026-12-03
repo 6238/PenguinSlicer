@@ -1,7 +1,7 @@
 # Printer delivery
 
 Printer delivery takes a sliced file and gets it printed on a Bambu Lab printer, and says
-at every moment how that is going. Only one printer is known to it today: **the H2S**,
+at every moment how that is going. As built, only one printer is known to it: **the H2S**,
 the Bambu Lab H2S of FRC Team 6238, the first printer. Whether any other model is
 supported is undecided ([Which printers are supported](#which-printers-are-supported)).
 This guide is for the person who decides whether
@@ -1260,7 +1260,7 @@ Other risks accepted:
   an unpairing) can offer a code of her own under it, type it into her own group, and so
   keep the real daemon from pairing until her group unpairs. She gains nothing of the
   other group's: no print, no sliced file. The remedy is the daemon's to make a new id,
-  which it does not do by itself today.
+  which as built it does not do by itself.
 - **The stand-in caller signs everyone in.** The stand-in caller, with which printer
   delivery is tried alone on one machine, listens only on that machine, over plain HTTP,
   and treats every request as signed in. It must never be given a network address: anyone who reached it could

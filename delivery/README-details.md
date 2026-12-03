@@ -149,7 +149,7 @@ delivery.
 [What is undecided or unmeasured](README.md#what-is-undecided-or-unmeasured) that bears on
 phase 5 is built on its recommendation until the owner rules, as the contracts fix it; each
 line below that names one says **Built meanwhile:** and what is built. The items that wait
-for a measurement are built on today's figures, each a setting, so that the measurement
+for a measurement are built on the guide's present figures, each a setting, so that the measurement
 changes a value and not the code.
 
 **Tests.** The tests listed under each "*Tests:*" are derived from the guide; the guide
@@ -332,7 +332,7 @@ when the connection drops mid-way, up to three attempts (see
 [The sliced file](#the-sliced-file)).
 
 Each of these waits for a measurement, in the guide. What is built until it is made is
-today's figures and rules, each figure a setting, and the measurement changes the value
+the guide's present figures and rules, each figure a setting, and the measurement changes the value
 ("Built meanwhile" below):
 
 - **Built meanwhile:** [Whether Cloudflare challenges a daemon](README.md#whether-cloudflare-challenges-a-daemon):
@@ -3458,7 +3458,7 @@ that led to it and the thread:
 - `asyncio.sleep` (and `asyncio.tasks.sleep`, the same function under its module's
   name) of more than nothing, called from printer delivery's files, is recorded
   and only yields to the event loop (`Guard._asyncio_sleep`); `asyncio.sleep(0)` is a
-  yield, not a wait, and is left alone. No code of printer delivery uses asyncio today.
+  yield, not a wait, and is left alone. As built, no code of printer delivery uses asyncio.
 - What a thread left running records after its test's check fails the next test's start
   (`GUARD.start`, from the `no_wall_clock` fixture) with `A thread left running after
   <the earlier test> ended waited on or read the wall clock`; what one records after the

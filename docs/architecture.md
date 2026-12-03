@@ -232,7 +232,7 @@ never stores or uploads a sliced file, so a printer only ever receives a file th
 service made. A sliced file is 0.08 to 14.1 MB on the plates measured so far
 ([What was measured](../slice/README.md#what-was-measured)). The 14.1 MB is from twelve
 of the robot's largest block with supports, in a measuring run with the memory ceiling
-raised to 3,000 MB: today's ceiling of 2,000 MB stops that plate, and the largest file of
+raised to 3,000 MB: the built ceiling of 2,000 MB stops that plate, and the largest file of
 a plate it lets through is 10.8 MB. A sliced file is at most 50 MB: the slice service ends a slice whose file would be larger, and the front server
 refuses to store a larger one. So each fetch by a browser or a daemon stays well inside
 the 100 MB Cloudflare allows one request.

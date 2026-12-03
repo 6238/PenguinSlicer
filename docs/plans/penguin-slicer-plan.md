@@ -296,7 +296,7 @@ preferred, because every patch is paid for again at each new upstream version. A
 patch is reasonable when it is needed to reach a goal, whether for an error, for progress
 or for a minor feature. Each patch is a file against a named version with a note, applied
 by the upgrade command. Patching Orca means building it from source, so each such patch is
-the owner's decision. There is no patch today, to Orca or to the printer library.
+the owner's decision. As built there is no patch, to Orca or to the printer library.
 
 An implementer may read Orca's source to understand its algorithms and methods, and never
 copies its code: Orca is licensed under the AGPL and PenguinSlicer under the MIT licence,

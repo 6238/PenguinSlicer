@@ -539,9 +539,9 @@ the six orientations when an instance gives one (see
 never moves the part's mesh itself; it only places instances of it.
 
 **The plate.** Millimetres, z up, x and y as in the printer profile's `printable_area`
-(on every printer in the catalog today, x from 0 to 340 and y from 0 to 320). The
+(on every printer in the catalog as built, x from 0 to 340 and y from 0 to 320). The
 printable height is the profile's
-`printable_height` (340 mm today).
+`printable_height` (340 mm on every printer in the catalog as built).
 
 **An instance** is placed in three steps:
 

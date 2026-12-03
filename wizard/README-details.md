@@ -2343,7 +2343,7 @@ false, no button for its `action`, and no Details (`failureButtons` in `wizard/s
 | Two instances' paths would meet | `slice.orca_too_close` | Back to Layout |
 | An instance rests on no face of its own: laid on a bounding-box patch, which step 5 of [Finding the faces a part can lie on](#finding-the-faces-a-part-can-lie-on) does not test; with `initial_layer_line_width` or `initial_layer_print_height` set away from the default process's, which the slice service reads and step 5 does not; on a face within a few hundredths of a millimetre of step 5's threshold, where the wizard's disc sampling and the slice service's polygon offset differ; or on a plate laid out by another page version | `slice.rests_on_an_edge`, `action` `choose_orientation` | Back to Layout |
 | Nothing printable | `slice.no_layers`, `slice.print_empty` | Back to Parts |
-| Too slow: past the slice service's time limit, today 240 seconds | `slice.timeout` | **Slice again**; Back to Parts |
+| Too slow: past the slice service's time limit, 240 seconds as built | `slice.timeout` | **Slice again**; Back to Parts |
 | The sliced file would be larger than 50 MB | `slice.output_too_large`; `front.sliced_file_too_large`, in a `failed` report, should one reach the front server | Back to Parts; no Slice again, since the same plate would give the same file |
 | Too large: past the most memory the slice service allows one plate | `slice.out_of_memory` | Back to Parts; no Slice again, since the same plate would fail the same way |
 | Orca failed with only a general reason | `slice.orca_failed` | **Slice again**; Back to Layout |

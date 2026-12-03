@@ -678,7 +678,7 @@ wizard's Parts step as a notification and is not added
 ([the wizard's guide](../wizard/README.md#a-part-that-cannot-be-used)). The fit test
 (`slice.part_too_large`) runs here against the largest printer of the profile catalog
 (`service.largest_plate`: the widest, deepest and tallest of the default printer and every
-printer of the catalog, 340 x 320 x 340 mm today), and again against the plate's own
+printer of the catalog, 340 x 320 x 340 mm as built), and again against the plate's own
 printer when a plate configuration names the part. Answers, in the order they are tested:
 
 | Status | When | Body |
