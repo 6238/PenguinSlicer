@@ -1,0 +1,563 @@
+# Phase 2: the guide to the build of the owner's review feedback
+
+The owner reviewed phase 2 on Wed 2026-12-02, from
+[the guide for the owner's review](phase-2-review-guide.md), and gave 28 items of feedback,
+kept in the owner's words in [the owner's review feedback](phase-2-review-feedback.md). Every
+item was built in one build, on the evening of Wed 2026-12-02 (Pacific time), on the branch
+that carries this guide. This guide says, item by item, what was built, what to look at or try
+in the running copy at http://localhost:6238/, and what falls short. Then it gathers in one
+place what falls short or was not done, the decisions the builders made that the owner may
+want to overrule, and how the build was made and checked.
+
+Each item links to its pictures, taken at panel widths of 320 px and 680 px, and to the record
+of the batch that built it. A batch's record says in full what was built, every decision with
+its reason, and the suites run; the list of records is in
+[the build's folder](orchestration/phase-2-feedback/README.md). An item that only changed
+documents has no pictures.
+
+## The items
+
+### 1. The New plate button: "Remove all parts"
+
+The button on the Parts step now reads "Remove all parts". It opens a confirmation that asks
+"Remove all parts?", with two buttons, Cancel (first, and the one the keyboard is on) and
+Remove all. None of the three says "plate". What the button does is unchanged.
+
+**Try:** add two parts, press Remove all parts, then Cancel, then again and Remove all.
+Pictures: [panel-1](orchestration/phase-2-feedback/look/panel-1/README.md), the pair
+"remove-all". Record: [panel-1](orchestration/phase-2-feedback/records/panel-1.md).
+
+### 2. Messages that stop the user: one style, at the top
+
+Everything that holds the user on a step is now a red message of one style (a white box, a
+pale red outline, a red left edge, a red first line), at the top of the step under its title.
+On the Parts step that is the message about too many instances, which moved up from under the
+list, and the refusal of a twenty-sixth part, which was a notification. The refusal keeps a
+close button, since it tells of something that happened once; the message about instances has
+none, since it lasts exactly while it is true. Both lost the word "plate": "163 instances are
+too many to print together." and "Up to 25 different parts can be printed together, so Gusset
+Plate was not added." On the Layout step the red messages moved from under the 3D view to above
+it, and an instance left beside the plate with no free spot now also has its red message, so
+Next is never held without one. The Preview step's failures were already of this style and at
+the top.
+
+**Try:** on the Parts step, raise one part's quantity past 150 together, and add a
+twenty-sixth part; on the Layout step, drag one instance onto another.
+Pictures: [panel-1](orchestration/phase-2-feedback/look/panel-1/README.md), the pairs
+"parts-holds", "layout-holds" and "layout-beside". Records:
+[panel-1](orchestration/phase-2-feedback/records/panel-1.md) (three review rounds) and
+[join](orchestration/phase-2-feedback/records/join.md).
+
+**Falls short:** with many problems at once, the red messages above the 3D view push the view
+down the panel. While a drag is held, the messages do not change (so the view never moves under
+the pointer); they are written at the release.
+
+### 3. The Parts step: one column at every width
+
+The list of parts is one column at every panel width, at most 480 px wide and held at the
+left. The whole step is held to that column, so the upload area and the messages line up with
+the list.
+
+**Try:** widen the panel past 680 px with four parts on the plate.
+Pictures: [panel-1](orchestration/phase-2-feedback/look/panel-1/README.md), the 680 px
+pictures of "parts-holds" and "remove-all". Record:
+[panel-1](orchestration/phase-2-feedback/records/panel-1.md).
+
+### 4. The Settings step: one column, 480 px at most
+
+Filament, Profile and the four quick changes sit one below the other at every width, in a
+column at most 480 px wide held at the left. Advanced settings keeps its setting groups to the
+same 480 px. The 3D views and the cards that hold them keep the panel's full width.
+
+**Try:** the Settings step and advanced settings at a wide panel.
+Pictures: [panel-1](orchestration/phase-2-feedback/look/panel-1/README.md), the pair
+"settings-step". Record: [panel-1](orchestration/phase-2-feedback/records/panel-1.md).
+
+### 5. The menus' chevron: more room before the edge
+
+Every menu of the panel now draws its own chevron, 12 px in from its right edge (8 px in
+advanced settings' smaller menus), with the menu's text kept clear of it. When the computer is
+set to high-contrast colours, the menus go back to the browser's own chevron, so the arrow
+never disappears against a dark background.
+
+**Try:** any menu on the Settings step and in advanced settings.
+Pictures: [panel-1](orchestration/phase-2-feedback/look/panel-1/README.md), the pair
+"settings-step". Record: [panel-1](orchestration/phase-2-feedback/records/panel-1.md).
+
+### 6. The values of the Infill and Walls menus
+
+Infill offers 10, 15, 20, 30, 40, 50, 90 and 100 percent; Walls offers 2, 3, 4, 5 and 6. A
+value set in advanced settings that is not on a list still shows as one more entry at the top
+of its menu, as before.
+
+**Try:** open each menu on the Settings step.
+Pictures: [panel-1](orchestration/phase-2-feedback/look/panel-1/README.md), the pair
+"settings-changed" (Infill at 20 percent, Walls at 5). Record:
+[panel-1](orchestration/phase-2-feedback/records/panel-1.md).
+
+### 7. Advanced settings: every control on one right edge
+
+Every value box and menu in advanced settings now ends at the same right edge. The unit after
+a control has one width; a unit that may also be a percentage is written on two lines, the
+unit and then "or %".
+
+**Try:** advanced settings, the scarf seam settings and the Speed section.
+Pictures: [panel-1](orchestration/phase-2-feedback/look/panel-1/README.md), the pair
+"advanced-scrolled". Record: [panel-1](orchestration/phase-2-feedback/records/panel-1.md).
+
+### 8. Advanced settings: three levels that read as three
+
+Built as the owner chose, ideas 1, 2, 4 and 6. Below 480 px a section's heading is a tinted
+band across its card, and it stays pinned at the top of the list while its rows scroll; from
+480 px, where the sections are a rail at the left, the column's own heading is pinned the same
+way. A setting group's heading is small capitals in grey, semi-bold, with its "· 1 changed"
+beside it, no rule under it, and more space above it than below. The group's chevron and the
+rows' indent are unchanged. A setting reached with the keyboard is scrolled clear of the pinned
+heading.
+
+**Try:** advanced settings at 320 px, scrolling deep into Speed; then the same with the panel
+wide.
+Pictures: [panel-1](orchestration/phase-2-feedback/look/panel-1/README.md), the pairs
+"advanced-top" and "advanced-scrolled". Record:
+[panel-1](orchestration/phase-2-feedback/records/panel-1.md).
+
+### 9. The view of every setting is called "Advanced settings"
+
+The button, the view's header, the changes box and every tooltip say "Advanced settings", in
+place of the mockup's name. The term is changed the same way in the plan, the architecture, the four guides and their details
+files, the contracts and the comments of the code. The names the code stores are unchanged, so
+no plate stored in a browser is lost. The panel's style sheet still holds the old name in
+three comments, because it is kept byte for byte equal to the mockup's.
+
+**Try:** the Settings step's button, and the tooltip of a quick change.
+Pictures: [panel-1](orchestration/phase-2-feedback/look/panel-1/README.md), the pair
+"settings-step". Records: [panel-1](orchestration/phase-2-feedback/records/panel-1.md) and
+[rename-and-documents](orchestration/phase-2-feedback/records/rename-and-documents.md).
+
+### 10. The Layout step on the MacBook Air
+
+Nothing to build. The wizard's guide now records, beside the unmeasured figure, that the owner
+found the Layout step "very good" on a MacBook Air in first testing on Wed 2026-12-02. No frame
+rate was given, so the target of 30 frames a second at 150 instances is still unmeasured on a
+machine with a graphics card. Record:
+[rename-and-documents](orchestration/phase-2-feedback/records/rename-and-documents.md).
+
+### 11. The rotation handle turns the part itself
+
+Everything about the handle now belongs to the selected instances. The dashed box round the
+selection is gone; the selection is drawn as each instance's own outline, which turns with
+it. One instance turns about the centre of the box that holds it as it lies, which a turn does
+not move; several turn about the middle of their centres, which a turn keeps. The handle sits
+a fixed distance outside the selection's outline in a direction fixed to the selection, so
+after a turn it is where the pointer left it, and the distance never changes. The part turns
+through the angle the pointer sweeps round that centre, in whole degrees during the drag, so
+nothing jumps at the release; ten turns of 9 degrees end exactly as one of 90. The handle moves
+off the blue face patches once, when they first show, and never again by itself.
+
+While building this, a fault was found that may be part of what felt wrong: a press on the 3D
+view made the panel scroll, so the plate slid from under the pointer and the first movement of
+a turn jumped by tens of degrees. It is fixed.
+
+**Try:** turn one real part several times in a row with small and large turns, then several
+parts at once. Whether it feels right is the owner's to judge.
+Pictures: [layout-1](orchestration/phase-2-feedback/look/layout-1/README.md), the "turn-one"
+and "turn-group" pictures before, during and after. Record:
+[layout-1](orchestration/phase-2-feedback/records/layout-1.md).
+
+**Falls short:** the dashed outline is hard to see under a flat part seen from above.
+
+### 12. A rotation surviving New plate
+
+Reproduced first: turn an instance, remove all parts, add the same file again, and the turn
+came back. The cause: the Layout step kept its instances and matched them to the parts only
+when the Layout step was shown, so a part removed on the Parts step and added again found its
+old instances waiting. Now removing a part, or all of them, forgets at once every instance of
+that part, its turn, its face, its place and the way it was laid, whatever step the user is
+on. Changing a quantity, or adding a different part, keeps the existing instances' turn and
+place, as the owner asked.
+
+**Try:** turn an instance, go to the Parts step, remove its part, add the same file, open the
+Layout step; then the same with Remove all parts; then change a quantity and see the turn
+stay. Record: [layout-1](orchestration/phase-2-feedback/records/layout-1.md).
+
+### 13. Red while dragging
+
+During a drag, the instances turn red at the moment the problem appears and go back the
+moment it is gone, while the pointer is still held, and the same during a turn by the handle.
+The one-line status at the top turns red in its own place at the same time, so the words and
+the colours agree.
+
+**Try:** drag an instance onto its neighbour and back without letting go.
+Pictures: [layout-1](orchestration/phase-2-feedback/look/layout-1/README.md), the "drag-red"
+pictures, and [join](orchestration/phase-2-feedback/look/join/README.md). Records:
+[layout-1](orchestration/phase-2-feedback/records/layout-1.md) and
+[join](orchestration/phase-2-feedback/records/join.md).
+
+**Falls short:** when red messages already show at the press, the status line stays hidden
+and a new problem made by the drag is red in the view before it is in words, which come at the
+release.
+
+### 14. The spacing rule follows the printed shape, so parts nest
+
+Before anything changed, nested parts were sliced with the real Orca to learn what the item
+listed as not known. Orca slices nested parts with supports off at every gap tried, down to
+half a millimetre. With supports on, 12 mm between the parts' outlines seen from above keeps
+every support clear of the other part, while 8.5 mm lets two parts' supports cross. So the
+figures stay 5 mm with supports off and 12 mm with supports on.
+
+The spacing is now measured between each instance's true outline seen from above, its shadow
+on the plate, in the wizard and in the slice service alike: a row of L-shaped parts nested
+5.01 mm apart passes, and at 4.99 mm the pair is named with its distance. The margin at the
+plate's edge keeps the outline a rubber band would make, which gives the same answer there.
+Arrange is not changed: it still packs the rubber-band outlines and never nests, as the owner
+decided; packing true outlines is in the plan as future work. A shared set of plates (nested
+corners, a part in a ring's hole, parts overhanging towards each other) holds the two checks to
+the same answers, and the joined suite slices hand-nested corners through the real slice
+service.
+
+**Try:** add an L-shaped part with a quantity of three, nest them by hand on the Layout step,
+slice, and look at the warnings with the result.
+Pictures: [layout-2](orchestration/phase-2-feedback/look/layout-2/README.md). Records:
+[measure-nesting](orchestration/phase-2-feedback/records/measure-nesting.md),
+[contracts](orchestration/phase-2-feedback/records/contracts.md),
+[slice-2](orchestration/phase-2-feedback/records/slice-2.md) (three review rounds),
+[layout-2](orchestration/phase-2-feedback/records/layout-2.md) and
+[join](orchestration/phase-2-feedback/records/join.md).
+
+**Falls short:**
+
+- Nested plates that print well can carry Orca's own warning "… is too close to others, and
+  collisions may be caused." in the result (a part in a ring's hole always does). It is Orca's
+  warning and is shown as it comes.
+- A part tucked wholly under another's overhang is refused, though nothing of the two is near
+  at any one height: seen from above their outlines overlap.
+- A plate made only to defeat the check (many large parts whose outer outlines all overlap
+  while the parts stay apart) is refused as too close once the check's work passes a fixed
+  bound, without its true outlines being measured. No real plate comes within a factor of a
+  thousand of the bound.
+
+### 15. The slicing card: no expected time
+
+The slicing card shows the percentage, the stage and the time taken ("0:31 elapsed"), and
+nothing else about time: no time left, no "finishing", no "taking longer than the expected".
+The slice service still sends and logs its seconds expected, so the estimate can be fitted
+again later; that is in the plan as future work. The amber line "no news since …", which says
+the figures have stopped arriving, stays.
+
+**Try:** slice a plate and watch the card.
+Pictures: [panel-2](orchestration/phase-2-feedback/look/panel-2/README.md), the pairs
+"slicing-late" and "slicing-news". Records:
+[panel-2](orchestration/phase-2-feedback/records/panel-2.md) and
+[slice-1](orchestration/phase-2-feedback/records/slice-1.md).
+
+### 16. "It seems object …"
+
+Nothing to build: the sentence is Orca's own, and by the owner's condition it stays.
+
+### 17. The Send step with no printer paired
+
+The Send step says "Sliced file cannot be sent directly to printer." and one sentence, "Follow
+these instructions to pair a printer with PenguinSlicer.", the whole sentence a link to the
+page of instructions on GitHub, opened in a new tab. Download stays beside it. The sentence
+about Orca Slicer and Bambu Studio and the "Pair a printer" button are gone. Pairing itself
+stays in the printer details, opened from the printer-status icon at the top right of every
+step; the page of instructions, which already existed, now has a paragraph for a reader
+arriving from the Send step that says so.
+
+**Try:** with no printer paired, slice a plate and open the Send step; follow the link.
+Pictures: [panel-2](orchestration/phase-2-feedback/look/panel-2/README.md), the pair
+"no-printer". Record: [panel-2](orchestration/phase-2-feedback/records/panel-2.md).
+
+### 18. Four slice jobs may wait
+
+One slice runs and four may wait behind it; the fifth to arrive is told the slicer is busy.
+Every figure that assumed two was checked: no time limit of the wizard or the front server is
+met by the longer wait, which behind four of the slowest measured plates is about two and a
+quarter minutes, during which the slicing card says how many are ahead.
+
+**Try:** nothing to see unless five plates are sliced at once; the joined suite does it.
+Records: [slice-1](orchestration/phase-2-feedback/records/slice-1.md),
+[front-1](orchestration/phase-2-feedback/records/front-1.md) and
+[join](orchestration/phase-2-feedback/records/join.md).
+
+### 19. No line of the slice service lost at a deploy
+
+Both halves are built. The front server gathers the slice service's lines every 5 seconds, and
+asks again at once when a stopping slice service says it still has lines. A slice service asked
+to stop finishes its work, writes its last line, and waits until the front server has gathered
+everything before it exits, for at most 10 seconds; past that it says so in the host's own log
+view. So a deploy of the slice service loses no line from the log bucket, and a crash of it at
+most the last 5 seconds. The architecture states this as decided. The tests on the hosted
+service that a deploy of both servers loses no line in practice are entered in the plan for
+phase 3.
+
+**Try:** nothing to see on the screen. The joined suite stops a slice service just after it
+writes lines and finds every line in the front server's log folder.
+Records: [slice-1](orchestration/phase-2-feedback/records/slice-1.md),
+[front-1](orchestration/phase-2-feedback/records/front-1.md),
+[contracts](orchestration/phase-2-feedback/records/contracts.md) and
+[join](orchestration/phase-2-feedback/records/join.md).
+
+**Falls short:** whether the 10 seconds fit inside the time the host allows a stopping
+service is measured in phase 3, as is whether the host stops the old service before the new
+one takes its address (if not, the old one waits its full 10 seconds and its last lines reach
+only the host's log view).
+
+### 20. A megabyte is 1,024 × 1,024 bytes
+
+Every size a user reads, in the wizard, the front server and the slice service alike, counts a
+kilobyte as 1,024 bytes and a megabyte as 1,048,576, by one rule: rounded up to a tenth, so a
+file over a limit never reads as the limit. A part may be 7.5 MB (7,864,320 bytes) and 157,284
+triangles, the most a binary STL can hold in that size, so the two limits meet again. The
+sliced file's limit reads "50 MB". The refusal of a part over the limit names only the size,
+"larger than 7.5 MB". The measurements made with parts of 150,000 triangles were not run again,
+as the owner ordered, and each still names the figure it was measured at.
+
+**Try:** add a file just over 7.5 MB, and download a sliced file to see its size.
+Pictures: [panel-2](orchestration/phase-2-feedback/look/panel-2/README.md), the pairs
+"over-size" and "downloaded", and [front-1](orchestration/phase-2-feedback/look/front-1/README.md),
+the pairs "part-over-size" and "sliced-file-too-large". Records:
+[contracts](orchestration/phase-2-feedback/records/contracts.md),
+[slice-1](orchestration/phase-2-feedback/records/slice-1.md),
+[front-1](orchestration/phase-2-feedback/records/front-1.md) and
+[panel-2](orchestration/phase-2-feedback/records/panel-2.md).
+
+### 21. Failure sentences that say nothing of the inside
+
+Failures are now of two kinds. Where the user can do something about the plate, the sentence
+says what to change, without figures of the inside: "This plate is too large to slice." Where
+the fault is the service's, every component says the same two sentences, the service's words:
+"Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer team what you were
+doing when it happened." They give no means of contact, as the owner ruled. The full reason,
+with the component's own sentence first, goes to the log, so support can still tell every
+failure apart. Such a failure offers Slice again only where trying again may help, and no
+Details. A check shared by every component walks every sentence a user can read for the words
+of the inside (disk, files and folders, memory, crashes, "needs fixing", requests and the like)
+and for "student", "mentor" and "team" but in "the PenguinSlicer team".
+
+**Try:** nothing in ordinary use shows a failure of the service; the pictures do.
+Pictures: [panel-2](orchestration/phase-2-feedback/look/panel-2/README.md), the pair
+"service-failure", and [front-1](orchestration/phase-2-feedback/look/front-1/README.md), the
+pair "service-failure". Records:
+[contracts](orchestration/phase-2-feedback/records/contracts.md),
+[slice-1](orchestration/phase-2-feedback/records/slice-1.md),
+[front-1](orchestration/phase-2-feedback/records/front-1.md),
+[panel-2](orchestration/phase-2-feedback/records/panel-2.md) and
+[join](orchestration/phase-2-feedback/records/join.md).
+
+**Falls short:** a failure of the service that cannot be tried again shows its two sentences
+with no button at all on the Preview step; the user moves on with Back or the step tabs.
+
+### 22. No old sliced file on offer
+
+A reviewer who did not write the wizard listed every input of a slice and every way each can
+change, and tried 45 cases, each by a test of every place a sliced file is used: the layer
+preview, the figures of the result, Download and Send. Eight were broken; every one is fixed
+with a test that failed before the fix. The two a user could meet in ordinary use: changing the
+layout while a slice ran and then taking the Send tab downloaded the old file; and moving on
+while a part was still uploading sliced the plate without it.
+
+The rule is now true by construction: the wizard offers a sliced file only while the plate as
+it stands now is exactly the plate that was sliced, the same plate, the same instances and the
+same settings, checked each time the file is about to be used. A change put back offers the
+same sliced file again without slicing. The Preview step waits for parts still arriving, its
+card saying "Waiting for your parts to arrive". When the configuration is read again and
+changes the plate, the page slices again by itself, moving from the Send step to the Preview
+step if need be. The front server never answers one slice job's request with another's file.
+
+**Try:** slice a plate; while it slices, move an instance on the Layout step, then take the
+Send tab. Then add a large part and go straight to the Preview step.
+Pictures: [invalidation-review](orchestration/phase-2-feedback/look/invalidation-review/README.md).
+Record: [invalidation-review](orchestration/phase-2-feedback/records/invalidation-review.md).
+
+### 23. The five proposals of the slice service's guide
+
+No code changed. The slice service's guide states proposals 1 to 4 as decided, and 6,000 MB as
+the accepted figure to start the hosted memory ceiling from, still measured in phase 3. The
+architecture and the plate configuration's contract say the same. Record:
+[slice-1](orchestration/phase-2-feedback/records/slice-1.md).
+
+### 24. A user in very many groups
+
+The front server keeps a user's groups, in the order Onshape gives them, for as long as the
+sign-in cookie stays under 3,800 bytes, drops the rest, and writes a line in the log saying how
+many it dropped. The first group is always kept, so a sign-in never ends with no group. A user
+in 2 or 3 groups is never touched; a user in sixty groups with long names keeps about twenty.
+How long Onshape's tokens are, and so how many groups fit, is learned in phase 3.
+
+**Try:** nothing to see with one group; the front server's tests sign in users of 30 to 200
+groups. Record: [front-1](orchestration/phase-2-feedback/records/front-1.md).
+
+### 25. The front server's fast suite: accepted
+
+The front server's guide and details state the target "finishes in seconds" as met, by the
+owner's ruling. Record: [front-1](orchestration/phase-2-feedback/records/front-1.md).
+
+### 26. The layer preview's memory: accepted
+
+The wizard's guide and details state the memory at the heaviest plate, 992 to 1,016 MiB against
+1,024, as accepted by the owner on Wed 2026-12-02, to be looked at again only if users report a
+problem. Record:
+[rename-and-documents](orchestration/phase-2-feedback/records/rename-and-documents.md).
+
+### 27. The four text settings: left out
+
+Notes, extra solid infill layers and the two infill rotation templates are not offered, each
+with its reason, and the slice service refuses a plate that sets one of them, as it refuses the
+other settings not offered. Advanced settings shows 334 settings. A setting kept from before in
+a browser is dropped, as any change the table no longer holds.
+
+**Try:** advanced settings: no section holds a row for any of the four.
+Pictures: [panel-1](orchestration/phase-2-feedback/look/panel-1/README.md), the pair
+"advanced-top". Records: [slice-1](orchestration/phase-2-feedback/records/slice-1.md) and
+[panel-1](orchestration/phase-2-feedback/records/panel-1.md).
+
+### 28. The High Flow speeds
+
+Nothing built. The plan's future work now has an item for the profiles of the real printer,
+which names the High Flow speeds as a matter it must settle, and the item for taking Orca 2.5
+says to check them by slicing. Record:
+[contracts](orchestration/phase-2-feedback/records/contracts.md).
+
+## What falls short or was not done
+
+- **The Layout step's hold at the start of a drag** on the robot's real parts stays about 0.28
+  seconds against the target of a quarter of a second, as before this build; nothing in it
+  changed that.
+- **The frame rates on a Mac**, of the Layout step and the layer preview, are still unmeasured
+  (item 10).
+- **The front server's fast suite on one worker on an idle machine** is not measured at its
+  present size; on two workers it takes about 12 seconds.
+- **The red messages and a held drag** (items 2 and 13): the words of a new problem arrive at
+  the release when red messages already showed at the press.
+- **Nested parts** (item 14): Orca's own warning on some nested plates that print well; a part
+  under another's overhang refused; a plate built to defeat the check refused past its bound.
+- **The deploy of the slice service** (item 19): what the host allows at a stop is learned in
+  phase 3.
+- **"on one plate"** stays in the line under the Parts step's list ("2 parts, 5 instances on one
+  plate."): items 1 and 2 named the button, the confirmation and the limit sentences only.
+- **What a quick change's menu shows for a value not on it** stays an open item of the
+  wizard's guide, though the build keeps its present behaviour (one more entry at the top).
+- **The phase 2 picture scripts** that draw the old slicing card, the old Send step message
+  and the old Settings step were not run again: they write into the phase 2 record, which is
+  kept as it was. The new pictures are under each item. Three of them were already broken
+  before this build.
+- **No pictures of printer delivery's three reworded sentences**: they were the contracts'
+  example files already, which the wizard's browser suite answers with.
+- **Two tabs on one stored plate without the browser's locks** (a page served over plain HTTP
+  from another machine) are not tested; each tab still offers only the slice of its own plate.
+
+## Decisions the builders made that the owner may want to overrule
+
+Each says what was decided, why, and what overruling takes. The records hold the rest of the
+decisions, each numbered.
+
+1. **The words of item 1: "Remove all parts", "Remove all parts?", "Remove all" and
+   "Cancel"; and "printed together" in the limit messages of item 2.** Short, and free of
+   "plate". Overruling: new words in the wizard's sentences and their tests.
+2. **The one style of item 2 is the red message, under the step's title.** The guide already
+   defined a red message as what holds the user, and two of the three were already in it.
+   Overruling to the notification's card, or above the title: a change of the panel's styles.
+3. **The red messages above the Layout step's view wait for the release while a pointer is
+   held**, so the view never moves under the pointer; the instances turn red at once.
+   Overruling: the view would jump under a drag whenever a message comes or goes.
+4. **The whole Parts and Settings steps are held to 480 px**, not only the list and the menus,
+   so the upload area, the messages and the changes box line up with their column.
+   Overruling: a change of the steps' styles.
+5. **A unit that may be a percentage takes two lines** in advanced settings, rather than every
+   unit taking the widest one's room, which would cost each name 20 px at 320 px.
+6. **The pivot of a turn** is the centre of the box that holds one instance as it lies, and for
+   several the middle of their centres, which a turn keeps exactly; a turn moves in whole
+   degrees. Overruling to a centre of area: a change of the Layout step's turning, with its
+   tests.
+7. **The handle moves off the face patches once only**, when they first show; afterwards it is
+   drawn over them. Overruling: it would hop by itself, which the owner's statement of the feel
+   forbids.
+8. **The spacing is measured on the whole part's outline seen from above**, not each layer's,
+   because supports stand on the plate under every overhang; and the figures stay 5 mm and
+   12 mm. Overruling to a per-layer measure with supports off: a change of both checks and the
+   contract; the measurement says it would be safe only with supports off.
+9. **Past a fixed bound on the check's work, near pairs are judged by their outer outlines and
+   refused as too close**, so the check's time is bounded on any plate. Overruling: a hostile
+   plate could hold the slice service for minutes.
+10. **The service's words are "Something went wrong inside PenguinSlicer." and "Tell the
+    PenguinSlicer team what you were doing when it happened."** Neither offers to try again,
+    since a button does that where it may help, nor says whose fault it was. Overruling: new
+    words in the contract, its examples and the three components' sentences.
+11. **A crash of Orca counts as a failure of the service**, as the owner named "what crashed";
+    so a crash Orca meets on one part's shape no longer suggests another orientation or other
+    settings. Overruling: the kind of one code in the contract and the components.
+12. **"The server could not be reached." and "PenguinSlicer needs to be paired with a printer."
+    stay.** The first may be the user's own connection and names no part of the service; the
+    second asks the user to do something. Overruling: new words in the wizard.
+13. **The whole sentence of item 17 is the link**, which reads aloud well and is a larger
+    target at 320 px; the link goes to the existing page of instructions, not a new one.
+14. **Sizes are rounded up**, so a file over a limit never reads as the limit; the part's limit
+    is exactly 7,864,320 bytes, 36 bytes above the largest binary STL. Overruling to rounding to
+    the nearest: one rule in the contract and three components.
+15. **Item 22 is made true by one check each time the sliced file is used**, rather than by
+    clearing it at each change; a change put back offers the same file again; removing all
+    parts begins a new plate, whose earlier slice is never offered even for the same parts.
+    The page moves by itself from the Send step to the Preview step when the configuration
+    read again changes the plate.
+16. **The cookie always keeps the user's first group**, even when that one alone passes the
+    line, and "under 3,800 bytes" is strict. The cap applies whenever the cookie is set, not only
+    at sign-in, and its log line also carries the count kept and the cookie's size.
+17. **The four text settings are also refused by the slice service**, as the other settings not
+    offered are.
+18. **The panel's style sheet keeps the mockup's name for advanced settings in three
+    comments**, because the wizard's tests hold it byte for byte equal to the mockup's, which is
+    never edited. Overruling: drop that test, or let the copy differ from the mockup.
+19. **The anchor of the heading's former name is kept** in the wizard's guide and details,
+    so links from the records of earlier batches, which are not edited, still land.
+
+## How it was built and checked
+
+The build ran on Wed 2026-12-02, Pacific time, from about 13:37 to 21:45, in batches, each with
+its own record. First a measurement and the contracts: the nested parts sliced with the real
+Orca ([measure-nesting](orchestration/phase-2-feedback/records/measure-nesting.md)), then the
+shared figures, words and plates every lane would build to
+([contracts](orchestration/phase-2-feedback/records/contracts.md)). Then four lanes at once:
+the slice service ([slice-1](orchestration/phase-2-feedback/records/slice-1.md),
+[slice-2](orchestration/phase-2-feedback/records/slice-2.md)), the front server
+([front-1](orchestration/phase-2-feedback/records/front-1.md)), the wizard's panel
+([panel-1](orchestration/phase-2-feedback/records/panel-1.md),
+[panel-2](orchestration/phase-2-feedback/records/panel-2.md)) and the wizard's Layout step
+([layout-1](orchestration/phase-2-feedback/records/layout-1.md),
+[layout-2](orchestration/phase-2-feedback/records/layout-2.md)). Each batch was reviewed by an
+agent that did not write it, in up to three rounds; each real finding was fixed with a test
+that failed first. The four lanes were then joined through pull requests
+[#82](https://github.com/6238/PenguinSlicer/pull/82) to
+[#85](https://github.com/6238/PenguinSlicer/pull/85) into this branch, and what joining found
+was fixed ([join](orchestration/phase-2-feedback/records/join.md)). Then the review of item 22
+([invalidation-review](orchestration/phase-2-feedback/records/invalidation-review.md)), and
+last the term and the documents as a set
+([rename-and-documents](orchestration/phase-2-feedback/records/rename-and-documents.md)).
+
+The suites on the final code, each passing:
+
+| Suite | Tests | When (Wed 2026-12-02, Pacific) |
+|---|---|---|
+| The slice service's fast suite, two workers | 2,094 | 21:33 |
+| The front server's fast suite, two workers | 2,032 | 21:33 |
+| Printer delivery's fast suite, two workers | 1,936 | 21:33 |
+| The wizard's page tests and tools' tests | 1,373 and 320 | 21:36 |
+| The wizard's browser suite | 340 | 20:55 to 21:20 |
+| The joined suite | 92 | 20:55 to 21:20 |
+| The slice service with the real Orca | 128 | 19:41 to 19:45 |
+| The joined walks with the real Orca | 3 | 20:22 |
+| The contracts' two checks (the words a user reads, the shared plates) | ok | 21:36 |
+
+The changes after the browser and joined suites ran were to documents and comments only.
+How to run them again:
+
+```
+make -C slice test-parallel WORKERS=2
+make -C front test-parallel WORKERS=2
+make -C delivery test-parallel
+make -C wizard test
+make -C wizard test-browser
+make -C together test
+python3 contracts/scripts/check_user_words.py
+python3 contracts/scripts/make_nesting_plates.py --check
+```

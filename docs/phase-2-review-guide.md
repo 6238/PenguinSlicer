@@ -1,5 +1,7 @@
 # Phase 2: the guide for the owner's review
 
+What the owner's review of Wed 2026-12-02 asked for is built, and is described in [the guide to the build of the review's feedback](phase-2-feedback-review-guide.md).
+
 **Read this guide first.** The printer work built after it, from 0df33aa on, has a guide of
 its own, read after this one:
 [the guide for the owner's review of the printer work](printer-review-guide.md). Its opening
