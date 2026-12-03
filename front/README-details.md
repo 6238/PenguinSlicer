@@ -572,7 +572,12 @@ On a fake clock:
 - The cookie of a user with sixty groups of 80-character names keeps the first that fit,
   under 3,800 bytes, writes `groups_dropped` and no `cookie_large`, and the test reports
   how many it kept and its size; a first group that alone passes the line is kept, with
-  `cookie_large`. The sign-ins of users in many long-named groups with tokens of 40 to 1,200
+  `cookie_large`. The line is held exactly: lists of groups tuned to seal to a cookie of
+  3,798 bytes (the largest under the line a seal can make: an unpadded base64 text is never
+  one character over a multiple of four, so 3,799 cannot be made), 3,800, 3,802, 3,900 and
+  3,998 bytes, a full list kept whole only at 3,798, and a first part of a longer list that
+  seals to each of 3,798, 3,800 and 3,802 bytes kept only at 3,798, one group fewer
+  otherwise. The sign-ins of users in many long-named groups with tokens of 40 to 1,200
   characters are in `tests/test_groups.py` ([Groups and the current group](#groups-and-the-current-group)).
 - A restart of the front server with the same keys reads every cookie set before it.
 - A cookie of the previous format is read by the new front server.
@@ -3540,10 +3545,12 @@ order, any number of times. A test that fails once is fixed at its cause, never 
 - **The target "finishes in seconds" is met.** The plan's standing requirement asks that
   the fast suite finish in seconds; 7 to 10 seconds on one worker meets it, as the owner
   ruled on Wed 2026-12-02 (the owner's feedback on the phase 2 review, item 25), and nothing
-  is built to make it faster. With this feedback built the suite holds 2,028 tests. On Wed
-  2026-12-02, Pacific time, on a machine of 8 processors shared with three other builds, it
-  ran in 8.7 and 10.4 s on two workers, and in 43 and 46 s on one worker at a load of about
-  8; its time on one worker on an idle machine at 2,028 tests is not measured.
+  is built to make it faster. Those 7 to 10 seconds were measured at 1,028 tests; with this
+  feedback built the suite holds 2,040, and its time has grown with it. On Wed 2026-12-02 at
+  22:40, Pacific time, on a machine of 8 processors at a load of 2 to 3.5 (the suite itself
+  and other builds), `make -C front test` ran in 16.7 and 18.7 s on one worker and
+  `make -C front test-parallel` in 11.1 and 11.8 s on two; its time on one worker on a
+  machine with nothing else running is not measured.
 
 Rules the suite is held to:
 

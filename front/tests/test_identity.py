@@ -371,6 +371,61 @@ def test_a_first_group_that_alone_passes_the_line_is_kept_and_its_size_said(tmp_
     assert log.events("groups_dropped")[0]["dropped"] == 2
 
 
+def sealing_to(size, extra=0):
+    """A user whose first groups seal to a cookie (`name=value`) of exactly `size` bytes, the
+    last of those groups' name being tuned to hit it, followed by `extra` more groups. A
+    sealed cookie's length depends on the fields alone, never on the nonce, so the size holds
+    for every seal."""
+    from penguin_front.cookie import cookie_size
+
+    key = CookieKey(KEY)
+    base = many_groups(1)
+    for count in range(1, 60):
+        fixed = tuple((f"{n:024x}", chr(65 + n % 26) * 80) for n in range(count - 1))
+        for name_chars in range(1, 160):
+            tuned = (f"{count - 1:024x}", "T" * name_chars)
+            first = Identity(base.user_id, base.user_name, fixed + (tuned,), base.tokens, 0)
+            reached = cookie_size(key.seal(first))
+            if reached == size:
+                more = tuple((f"{count + n:024x}", "X" * 80) for n in range(extra))
+                return Identity(base.user_id, base.user_name, first.groups + more,
+                                base.tokens, 0), count
+            if reached > size:
+                break
+    raise AssertionError(f"no list of groups seals to a cookie of exactly {size} bytes")
+
+
+# The line at 3,800 bytes held exactly (the final review of the phase 2 feedback, item 24):
+# 3,798 is the largest cookie under the line a seal can make (a base64 text is never one
+# character over a multiple of four, so 3,799 cannot be made), 3,800 is on the line.
+
+@pytest.mark.parametrize("size, kept_whole", [
+    (3_798, True), (3_800, False), (3_802, False), (3_900, False), (3_998, False)])
+def test_a_full_list_is_kept_whole_only_when_its_cookie_is_under_3800_bytes(size, kept_whole):
+    from penguin_front.cookie import cookie_size
+
+    identity, count = sealing_to(size)
+    value, kept = CookieKey(KEY).seal_fitted(identity)
+    if kept_whole:
+        assert kept.groups == identity.groups and cookie_size(value) == size
+    else:
+        assert kept.groups == identity.groups[:count - 1]
+        assert cookie_size(value) < COOKIE_SIZE_LINE_BYTES
+
+
+@pytest.mark.parametrize("size, kept_count", [(3_798, 0), (3_800, -1), (3_802, -1)])
+def test_the_search_keeps_a_prefix_under_the_line_and_never_one_on_it(size, kept_count):
+    # The first groups seal to `size`, and three more follow, so the full list is past the
+    # line and the search decides between the prefix and one group fewer.
+    from penguin_front.cookie import cookie_size
+
+    identity, count = sealing_to(size, extra=3)
+    value, kept = CookieKey(KEY).seal_fitted(identity)
+    assert kept.groups == identity.groups[:count + kept_count]
+    assert cookie_size(value) < COOKIE_SIZE_LINE_BYTES
+    assert (cookie_size(value) == size) == (kept_count == 0)
+
+
 def test_the_development_identitys_cookie_is_well_under_the_size_line(client, log):
     size = len(cookie_header(sign_in(client)).split(";", 1)[0])
     assert size < COOKIE_SIZE_LINE_BYTES and log.events("cookie_large") == []
