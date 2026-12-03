@@ -131,8 +131,19 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
       node.addEventListener('click', () => layout.select(ids, 'set'));
       return node;
     };
-    // Alt held on a message's button: an Auto-orient changes only the instance it names (item 30)
-    const act = (a) => ({ label: a.label, onClick: (e) => { e.stopPropagation(); a.run({ only: e.altKey }); } });
+    // Alt held on a message's button: an Auto-orient changes only the instance it names (item 30).
+    // A click made from the keyboard does not carry Alt, so Alt with Enter or Space is taken from
+    // the key itself, as on the toolbar's Auto-orient.
+    const act = (a) => ({ label: a.label, run: a.run, onClick: (e) => { e.stopPropagation(); a.run({ only: e.altKey }); } });
+    const withAltKeys = (node, actions) => {
+      node.querySelectorAll('.acts .btn').forEach((b, k) => b.addEventListener('keydown', (e) => {
+        if (!e.altKey || (e.key !== 'Enter' && e.key !== ' ') || !actions[k]) return;
+        e.preventDefault();
+        e.stopPropagation();
+        actions[k].run({ only: true });
+      }));
+      return node;
+    };
     // What holds Next comes first, every piece of it a red message (feedback item 2). An instance
     // beside the plate that no problem names (one laid down, or turned, with no free spot left)
     // holds Next too (layout.js's rule, which no problem then names), so it gets a red message of
@@ -144,10 +155,11 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
     }
     if (holds.length) {
       out.push(el('div', 'hint fix-first', W.FIX_THESE(holds.length)));
-      for (const h of holds) out.push(selecting(message({ kind: 'error', what: h.what, todo: h.todo, actions: h.actions }), h.instances));
+      for (const h of holds) out.push(selecting(withAltKeys(message({ kind: 'error', what: h.what, todo: h.todo, actions: h.actions }), h.actions), h.instances));
     }
     for (const note of m.notes) {
-      out.push(selecting(message({ kind: note.kind, what: note.what, todo: note.todo, actions: (note.actions || []).map(act) }), note.kind === 'ok' ? null : note.instances));
+      const actions = (note.actions || []).map(act);
+      out.push(selecting(withAltKeys(message({ kind: note.kind, what: note.what, todo: note.todo, actions }), actions), note.kind === 'ok' ? null : note.instances));
     }
     box.replaceChildren(...out);
   }

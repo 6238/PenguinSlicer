@@ -28,8 +28,8 @@ const COL = { background: 0xf2f4f7, accent: SELECTED, danger: BAD, plate: 0xdde2
 // The face patches lie on the one selected instance, whose body is the selection's blue (item
 // 29): drawn white over it, so that they read on the blue.
 const PATCH = 0xffffff;
-const PATCH_REST = 0.4;
-const PATCH_HOVER = 0.8;
+const PATCH_REST = 0.3;
+const PATCH_HOVER = 0.75;
 const GAP_PX = 28;           // the rotation handle's distance outside the selection's box
 const HANDLE_PX = 7;         // its radius
 const DRAG_PX = 4;           // a press that moves less than this is a click
@@ -912,8 +912,9 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     // the selection's outline as last drawn: [x0, y0, x1, y1] for each edge
     selectionOutline: () => (outline.visible ? Array.from(outline.geometry.attributes.position.array).filter((_, k) => k % 3 !== 2) : []),
     handleCircle: () => (lastHandle ? { r: Math.hypot(handle.position.x - lastHandle.pivot.x, handle.position.y - lastHandle.pivot.y), a: Math.atan2(handle.position.y - lastHandle.pivot.y, handle.position.x - lastHandle.pivot.x) } : null),
-    // the patches in sight of the selected instance: each one's middle on the page and whether
-    // a press there takes it
+    // the patches in sight of the selected instance: each one's middle on the page, the instance
+    // they lie on (until a new selection's patches arrive, the last one's), and whether a press
+    // there takes it
     patchesInSight() {
       if (!patches || !patches.group.visible) return [];
       const mesh = meshes.get(patches.id);
@@ -924,7 +925,7 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
         const at = pagePx(c);
         setRay({ clientX: at.x, clientY: at.y });
         const h = hitHandle() ? null : hitPatch();
-        return { i: n, x: at.x, y: at.y, kind: p.patch.kind, height: p.patch.height, pickable: Boolean(h && h.i === n) };
+        return { i: n, id: patches.id, x: at.x, y: at.y, kind: p.patch.kind, height: p.patch.height, pickable: Boolean(h && h.i === n) };
       }).filter(Boolean);
     },
     pointerLine: () => (tip.hidden ? '' : tip.textContent),
