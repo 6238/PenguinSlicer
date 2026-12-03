@@ -1,5 +1,5 @@
 .PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step \
-	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes look-panel-feedback look-panel-2 measure-preview \
+	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes look-panel-feedback look-panel-2 look-invalidation measure-preview \
 	offered-faces trials trials-preview trials-geometry trials-parts trials-serve
 
 UV ?= uv
@@ -143,6 +143,13 @@ look-panel-feedback: build
 # docs/orchestration/phase-2-feedback/look/panel-2/.
 look-panel-2: build
 	$(PY) $(CURDIR)/tests_browser/look_panel_2.py
+
+# Pictures of the screens the review of item 22 of the owner's phase 2 review changed (a part waited
+# for on the Preview step, the Send tab held after a slice that ended out of date, the configuration
+# read again on the Send step), at 320 and 680 px, into
+# docs/orchestration/phase-2-feedback/look/invalidation-review/.
+look-invalidation: build
+	$(PY) $(CURDIR)/tests_browser/look_invalidation.py
 
 # The two opening trials of phase 2, each its own entry point: both run, even when the
 # first fails, and the target fails when either does.
