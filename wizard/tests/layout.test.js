@@ -44,22 +44,28 @@ function browser() {
   return { records: new FakeRecords(), locks: new FakeLocks(), clock: new FakeClock(), server: new FakeFrontServer(), tab: new FakeTab(), newId: () => `plate-${(n += 1)}` };
 }
 
-async function openPage(b = browser(), { profile = 'Standard' } = {}) {
+// As in the page, the modules are made before the opening sets the store, the stored step with it,
+// and the stored plate's parts and instances are taken up after the rest of the opening, which
+// `opening` stands for (in the page, the stored plate's changes read from the browser's storage).
+async function openPage(b = browser(), { profile = 'Standard', opening = null } = {}) {
   const store = createStore();
   const api = createApi({ transport: b.server.transport, clock: b.clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
   const report = () => Promise.resolve(true);
   const storage = createStorage({ openRecords: () => b.records.open(), locks: b.locks.forTab('A'), tab: b.tab, clock: b.clock, newId: b.newId, report });
-  const { plate, group } = await storage.begin({ user: ME.user.id, groups: ME.groups });
-  const configuration = { ...example('configuration-default.json'), upload_units: 'mm' };
-  store.set({
-    user: ME.user, groups: ME.groups, group, plateId: plate.plate_id, step: plate.step, configuration, settingsTable: TABLE,
-    printer: TABLE.catalog.printers[0], plate: { filament: 'PETG', profile },
-  });
   const worker = new InThreadWorker();
   const geometry = createGeometryClient(worker.port, { report });
   const panel = fakePanel();
   const parts = createParts({ api, storage, geometry, store, panel, report });
   const layout = createLayout({ geometry, storage, store, parts, panel });
+  const { plate, group } = await storage.begin({ user: ME.user.id, groups: ME.groups });
+  const configuration = { ...example('configuration-default.json'), upload_units: 'mm' };
+  store.set({
+    user: ME.user, groups: ME.groups, group, plateId: plate.plate_id, step: plate.step, configuration, settingsTable: TABLE,
+    printer: TABLE.catalog.printers[0], plate: { filament: 'PETG', profile },
+    // as the opening says: the stored plate's instances are not checked yet
+    layoutChecking: plate.instances.length > 0,
+  });
+  if (opening) await opening({ worker, layout, store, storage });
   await parts.resume();
   layout.resume();
   return { b, store, api, storage, geometry, worker, panel, parts, layout };
@@ -730,6 +736,236 @@ test('the stored layout is taken up when the page opens again, every instance wh
   again.store.set({ step: 'layout' });
   await settleAll(again);
   assert.deepEqual(again.layout.model().instances.map(({ lay, angle, x, y }) => ({ lay, angle, x, y })), kept);
+});
+
+test('a page opened again on the Layout step checks the stored instances and tells its listeners: a plate that breaks a rule holds Next', async () => {
+  const b = browser();
+  const page = await openPage(b);
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  const [a, c] = page.layout.model().instances;
+  await moveTo(page, c.id, a.x, a.y + 23);       // 3 mm apart: too close
+  const held = page.store.get().layoutProblem;
+  assert.ok(held);
+  // the opening sets the stored step before the stored plate's parts and instances are taken up
+  await page.storage.update({ step: 'layout' });
+  await page.storage.written();
+  b.locks.closeTab('A');
+  // the opening takes its time: whatever the Layout step does on being entered has run by the
+  // time the stored plate is taken up
+  const again = await openPage(b, { opening: settle });
+  assert.equal(again.store.get().step, 'layout');
+  let told = 0;
+  again.layout.subscribe(() => { told += 1; });
+  await settleAll(again);
+  const m = again.layout.model();
+  assert.equal(m.instances.length, 2);
+  assert.ok(m.instances.every((i) => i.bounds), 'every stored instance checked');
+  assert.equal(m.status.ok, false);
+  assert.deepEqual(m.problems.map((p) => p.what), [held]);
+  assert.equal(again.store.get().layoutProblem, held);
+  assert.ok(told > 0, 'the view and the step are told once the stored plate is checked');
+});
+
+// ---- the page opened again on the Layout step: the wait for the stored plate's check, and a
+// check's answer about a plate that is no longer the plate
+
+// Two spacers 3 mm apart, too close, stored with `step` as the step; the page closed.
+async function storedTooClose(b, step = 'layout') {
+  const page = await openPage(b);
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  const [a, c] = page.layout.model().instances;
+  await moveTo(page, c.id, a.x, a.y + 23);
+  const held = page.store.get().layoutProblem;
+  assert.ok(held);
+  await page.storage.update({ step });
+  await page.storage.written();
+  b.locks.closeTab('A');
+  return held;
+}
+
+// The page opened again on the Layout step with the worker's answers to `check` held.
+async function reopenedHeld(b) {
+  // worked out when asked, as the real worker does, and delivered when released
+  return openPage(b, { opening: async ({ worker }) => { worker.hold('check', { workedOut: true }); await settle(); } });
+}
+
+test('nothing joins, checks or tells before the stored plate is taken up, though the opening sets the Layout step first', async () => {
+  const b = browser();
+  await storedTooClose(b);
+  let toldEarly = null;
+  const again = await openPage(b, {
+    opening: async ({ layout, store, worker }) => {
+      let told = 0;
+      layout.subscribe(() => { told += 1; });
+      await settle();
+      assert.equal(store.get().step, 'layout');
+      toldEarly = { told, asked: worker.posted.length };
+    },
+  });
+  assert.deepEqual(toldEarly, { told: 0, asked: 0 });
+  await settleAll(again);
+  assert.ok(again.layout.model().instances.every((i) => i.bounds));
+});
+
+test('while the stored plate\'s check is waited for, the Layout step says it is checking and holds Next; the answer settles it', async () => {
+  const b = browser();
+  const held = await storedTooClose(b);
+  const again = await reopenedHeld(b);
+  await settle();
+  const m = again.layout.model();
+  assert.equal(m.instances.length, 2);
+  assert.deepEqual(m.status, { ok: false, checking: true, first: W.CHECKING });
+  assert.equal(m.selection.text, '');
+  assert.deepEqual(m.problems, []);
+  assert.equal(again.store.get().layoutChecking, true);
+  assert.equal(again.store.get().layoutProblem, null);
+  again.worker.release();
+  await settleAll(again);
+  assert.equal(again.store.get().layoutChecking, false);
+  assert.equal(again.store.get().layoutProblem, held);
+  assert.equal(again.layout.model().status.first, held);
+});
+
+test('the wait ends on a page opened again on another step: the stored plate is checked there too', async () => {
+  const b = browser();
+  const held = await storedTooClose(b, 'parts');
+  const page = await openPage(b);
+  assert.equal(page.store.get().step, 'parts');
+  await settleAll(page);
+  assert.equal(page.store.get().layoutChecking, false);
+  assert.equal(page.store.get().layoutProblem, held);
+});
+
+test('an empty stored plate is never waited for', async () => {
+  const b = browser();
+  const page = await openPage(b);
+  await page.storage.update({ step: 'layout' });
+  await page.storage.written();
+  b.locks.closeTab('A');
+  const again = await reopenedHeld(b);
+  await settle();
+  assert.equal(again.store.get().layoutChecking, false);
+  assert.equal(again.layout.model().status.checking, undefined);
+  assert.equal(again.layout.model().status.first, W.NO_INSTANCES);
+  again.worker.release();
+});
+
+test('a stored plate whose every instance waits beside the plate ends its wait with them held', async () => {
+  const b = browser();
+  const page = await openPage(b);
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  const [a, c] = page.layout.model().instances;
+  await moveTo(page, a.id, 400, 100);
+  await moveTo(page, c.id, 400, 200);
+  await page.storage.update({ step: 'layout' });
+  await page.storage.written();
+  b.locks.closeTab('A');
+  const again = await reopenedHeld(b);
+  await settle();
+  assert.equal(again.store.get().layoutChecking, true);
+  again.worker.release();
+  await settleAll(again);
+  assert.equal(again.store.get().layoutChecking, false);
+  assert.equal(again.layout.model().status.ok, false);
+  assert.ok(again.store.get().layoutProblem);
+});
+
+test('a stored part that can no longer be read ends the wait: its instances go and the rest are checked', async () => {
+  const b = browser();
+  const page = await openPage(b);
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')], ['Bracket.stl', contractPart('bracket.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  const bracket = page.parts.rows()[1].key;
+  await page.storage.update({ step: 'layout' });
+  await page.storage.written();
+  b.locks.closeTab('A');
+  // the bracket's bytes spoiled in the browser's storage
+  const key = [...b.records.map.keys()].find((k) => k.endsWith(`/${bracket}`));
+  b.records.map.set(key, new Uint8Array(84).buffer);
+  const again = await openPage(b);
+  await settleAll(again);
+  assert.equal(again.store.get().layoutChecking, false);
+  assert.deepEqual(again.parts.rows().map((r) => r.name), ['Spacer']);
+  const m = again.layout.model();
+  assert.equal(m.instances.length, 2);
+  assert.ok(m.instances.every((i) => i.bounds));
+  assert.equal(m.status.ok, true);
+});
+
+test('a worker that fails while the stored plate is waited for ends the wait in its message, which holds Next', async () => {
+  const b = browser();
+  await storedTooClose(b);
+  const again = await reopenedHeld(b);
+  await settle();
+  again.worker.fail(new Error('gone'));
+  await settleAll(again);
+  assert.equal(again.store.get().layoutChecking, false);
+  assert.equal(again.store.get().layoutProblem, 'Something went wrong inside PenguinSlicer.');
+  assert.equal(again.layout.model().status.ok, false);
+});
+
+test('a check answered after Remove all on a page opened again is never published: no message about parts that are gone', async () => {
+  const b = browser();
+  await storedTooClose(b);
+  const again = await reopenedHeld(b);
+  await settle();
+  again.store.set({ step: 'parts' });
+  await again.parts.newPlate();
+  // every problem the store holds from here on, for however short a time
+  const seen = [];
+  again.store.subscribe((state) => { if (state.layoutProblem) seen.push(state.layoutProblem); });
+  again.worker.release();
+  await settleAll(again);
+  assert.deepEqual(seen, [], 'the old plate\'s answer is never published');
+  assert.equal(again.store.get().layoutProblem, null);
+  assert.equal(again.store.get().layoutChecking, false);
+  await addParts(again, [['Bracket.stl', contractPart('bracket.stl')]]);
+  await settleAll(again);
+  assert.equal(again.store.get().layoutProblem, null);
+});
+
+test('a check answered after Remove all is never published: the Layout step left during its check', async () => {
+  const page = await openPage();
+  await addParts(page, [['Rib.stl', boxPart('rib', [10, 10, 353])]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  const [a] = page.layout.model().instances;
+  page.worker.hold('check', { workedOut: true });
+  page.layout.layOnNormal(a.id, [0, 0, -1]);     // both stood up, too tall: the lay's check held
+  await settle();
+  assert.equal(page.worker.holding.length, 1);
+  page.store.set({ step: 'parts' });
+  await page.parts.newPlate();
+  const seen = [];
+  page.store.subscribe((state) => { if (state.layoutProblem) seen.push(state.layoutProblem); });
+  page.worker.release();
+  await settleAll(page);
+  assert.deepEqual(seen, [], 'the old plate\'s answer is never published');
+  assert.equal(page.store.get().layoutProblem, null);
+  await addParts(page, [['Bracket.stl', contractPart('bracket.stl')]]);
+  await settleAll(page);
+  assert.equal(page.store.get().layoutProblem, null);
+});
+
+test('removing on the Parts step the last part of a plate that broke a rule clears the Layout step\'s problem', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  const [a, c] = page.layout.model().instances;
+  await moveTo(page, c.id, a.x, a.y + 23);
+  assert.ok(page.store.get().layoutProblem);
+  page.store.set({ step: 'parts' });
+  await page.parts.remove(page.parts.rows()[0].key);
+  await settleAll(page);
+  assert.equal(page.store.get().layoutProblem, null);
 });
 
 // The page opened again: the stored instances make up every part's quantity, so no instance

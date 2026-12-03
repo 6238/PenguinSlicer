@@ -337,10 +337,9 @@ def test_the_face_patches_are_white_over_the_selected_blue(page, front_server, w
 
 
 def test_the_view_draws_after_a_reload_that_follows_a_carried_lay(page, front_server):
-    """After a reload on the Layout step that follows a carried lay, the stored lays are taken up
-    and the view draws them once told. The record names the fault found here, on main as on this
-    branch: after such a reload the view is not told again once the parts' meshes arrive, and the
-    placement check is not run on the plate, so the plate shows empty until the next change."""
+    """After a reload on the Layout step that follows a carried lay, the stored lays are taken up,
+    checked, and drawn by the view without being told (test_layout_reload.py tests the reload
+    itself)."""
     w = open_layout(page, front_server, [spacer()], quantities={0: 3})
     ids = [i["id"] for i in instances(w)]
     w.run("await wizard.layout.layOnNormal(arg, [1, 0, 0]);", ids[0])
@@ -348,13 +347,11 @@ def test_the_view_draws_after_a_reload_that_follows_a_carried_lay(page, front_se
     stored = w.run("return wizard.layout.model().instances.map((i) => i.lay);")
     w.run("await wizard.storage.written();")
     w.reload()
-    w.until("return wizard.store.get().step === 'layout' && wizard.layout.model().instances.length === 3 "
-            "&& wizard.layoutStep.view() && wizard.layoutStep.view().frames() > 0;")
+    w.until("const v = wizard.layoutStep.view(); const m = wizard.layout.model(); "
+            "return wizard.store.get().step === 'layout' && v && m.instances.length === 3 && m.instances.every((i) => i.bounds && v.placed(i.id));")
     settle(w)
     assert w.run("return wizard.layout.model().instances.map((i) => i.lay);") == stored
-    # Once the view is told again it draws every instance, in its part's colour, lying as stored.
-    # It is not told by itself after such a reload, on main as on this branch: the record says so.
-    w.run("wizard.layoutStep.view().sync();")
+    # every instance drawn, in its part's colour, lying as stored
     drawn_now = w.run("return wizard.layout.model().instances.map((i) => wizard.layoutStep.view().colour(i.id));")
     assert drawn_now == [PART_COLOURS[0]] * 3, drawn_now
     assert w.problems == []

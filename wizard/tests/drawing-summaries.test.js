@@ -39,7 +39,7 @@ function layoutPage({ step = 'parts' } = {}) {
     };
   };
   createLayoutStep(section, {
-    layout, parts: { rows: () => [] }, geometry: {}, frames: fakeFrames(), store, createView,
+    layout, parts: { rows: () => [], subscribe: () => () => {} }, geometry: {}, frames: fakeFrames(), store, createView,
     reportDrawing: (s) => reported.push(s),
   });
   return { store, reported, views: () => views };

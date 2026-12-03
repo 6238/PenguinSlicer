@@ -31,6 +31,7 @@ at, and the suites run.
 | [wizard-r3](records/wizard-r3.md) | 11, 12, 13, 14, 18, 21 | The final review's round 3 for the wizard: the panel line drawn over the step so the Layout view never moves, a check asked before a removal never taken |
 | [ship](records/ship.md) | all | Every suite run again on the final code, the findings still open, the pull request into `main` |
 | [layout-selection-and-shared-orientation](records/layout-selection-and-shared-orientation.md) | 29, 30 | Given Thu 2026-12-03 and built after the rest: one selection colour on the Layout step, and a lay or Auto-orient carried to every instance of the part, Alt for the selected ones only |
+| [layout-step-after-reload](records/layout-step-after-reload.md) | a fault found while building 30 | Fixed Thu 2026-12-03: after a reload that lands on the Layout step the stored plate is drawn and checked, "Checking the layout…" holding Next until it is, and a plate that breaks a rule holds Next as before the reload; a check answered after Remove all parts never shown |
 
 ## The pictures
 

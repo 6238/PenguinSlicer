@@ -1312,6 +1312,26 @@ found wholly to the right of the plate is taken to be waiting beside it, the one
 dragged there included, and has the message above until the user moves it. A click on a
 message selects the instances it names.
 
+**A page opened again checks the stored plate before it says anything fits.** After a refresh,
+a sign-in or the page's own reload, the placement check runs on the stored plate as soon as its
+parts are read, whichever step the page opens on. Until that check answers, which takes from
+under a tenth of a second to about 0.7 s with eight real parts on a machine without a graphics
+card, the Layout step says only "Checking the layout…", in grey, with no count of instances and
+no message, and Next and the tabs past the step are held, the panel line saying the layout is
+being checked. Meanwhile the view draws each stored instance where it was, lying and turned as
+it was, as soon as its part is read. Then a plate that broke a rule before the refresh breaks it
+after: the same instances red, the same messages, the status line red, and Next and the tabs
+past the step still held. So a plate that breaks a rule cannot reach the Preview step by a
+refresh. The wait always ends: a plate with no instance is never waited for; a part that can no
+longer be read leaves the plate with its instances, and the rest are checked; and if the
+geometry cannot answer at all, the step says so in its failure's words, which keep Next held. A
+part still being uploaded joins the plate when it arrives, and the others are checked and drawn
+meanwhile.
+
+**What holds Next is always the plate as it is now.** A check answered about a plate that has
+since changed under it (a part removed, or every part by Remove all parts) is never shown: the
+plate is checked again, and a plate left with no instance holds nothing.
+
 **Turning supports on after arranging moves nothing.** The spacing follows the Settings
 step, so instances that were 5 mm apart are now too close, and they get the usual message
 until the user presses Arrange or drags them. The wizard does not rearrange a plate behind
@@ -1997,7 +2017,9 @@ sections are open, the cameras, the selection, open joined boxes and notificatio
 Three consequences follow, and each is deliberate.
 
 - **A refresh keeps the work.** It has to: the page reloads itself after every deploy, so
-  a refresh that dropped the plate would lose work several times a day.
+  a refresh that dropped the plate would lose work several times a day. A refresh keeps its
+  checks too: on the Layout step the stored plate is checked again before the step says it
+  fits.
 - **Work does not follow the user to another computer or browser.** There the wizard
   opens empty. The parts and the layout live in one browser's storage, so no other
   browser could show them, and neither server keeps a list of who has which plate. The

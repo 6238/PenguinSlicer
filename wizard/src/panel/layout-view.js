@@ -896,6 +896,9 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     // an instance's body colour as drawn now, 0xrrggbb, and whether it is drawn whole or as its
     // part's coarse copy
     colour: (id) => meshes.get(id)?.material.color.getHex() ?? null,
+    // where an instance's mesh is drawn now: its turn as a quaternion [x, y, z, w] and its
+    // position in millimetres, or null when it is not drawn
+    placed: (id) => { const m = meshes.get(id); return m && m.visible ? { q: m.quaternion.toArray(), p: m.position.toArray() } : null; },
     coarse: (id) => { const m = meshes.get(id); return Boolean(m) && m.geometry !== geometries.get(m.userData.part); },
     // the handle's centre and the pivot on the plate, in millimetres, as last drawn
     handleOnPlate: () => (handle.visible && lastHandle ? { x: lastHandle.end.x, y: lastHandle.end.y, pivot: [lastHandle.pivot.x, lastHandle.pivot.y] } : null),

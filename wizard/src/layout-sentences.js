@@ -66,6 +66,10 @@ export function turnReadout(deg) {
 // ---- the status line
 export const ALL_FIT = (n, onlyName) => (n === 1 ? `✓ ${onlyName} fits the plate.` : `✓ All ${n} instances fit the plate.`);
 export const NO_INSTANCES = 'No instances yet: add parts on the Parts step.';
+// The page opened again on a stored plate: its instances wait for their first check, the status
+// line neutral and Next held, the panel line's reason "Layout first: the layout is being checked."
+export const CHECKING = 'Checking the layout…';
+export const CHECKING_HELD = 'the layout is being checked.';
 export const MORE = (n) => `+${n} more ↓`;
 export const FIX = 'Fix ↓';
 export const DO_NOT_FIT = (n) => `${plural(n, 'instance does', 'instances do')} not fit on the plate.`;

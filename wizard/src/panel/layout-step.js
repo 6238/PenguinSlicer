@@ -96,11 +96,14 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
 
   function drawStatus(m) {
     alert.replaceChildren();
+    // checking: neutral, neither green nor red, and nothing to bring into sight
+    const quiet = m.status.ok || Boolean(m.status.checking);
     alert.classList.toggle('ok', m.status.ok);
-    alert.disabled = m.status.ok;
+    alert.classList.toggle('checking', Boolean(m.status.checking));
+    alert.disabled = quiet;
     alert.append(el('span', 'first', m.status.first));
-    alert.title = m.status.ok ? '' : m.status.first;
-    if (!m.status.ok) alert.append(el('span', 'more', m.status.more));
+    alert.title = quiet ? '' : m.status.first;
+    if (!quiet && m.status.more) alert.append(el('span', 'more', m.status.more));
   }
 
   function drawSelection(m) {
@@ -179,6 +182,9 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
     if (store.get().step !== 'layout' || pending !== null) return;
     pending = frames.next(() => { pending = null; if (store.get().step === 'layout') draw(); });
   });
+  // A part's drawing that arrives after the layout last told the view (a stored plate's part read
+  // after its instances were taken up) is drawn when it arrives.
+  parts.subscribe(() => { if (store.get().step === 'layout') view?.sync(); });
   // Each use of the view, from showing the step to leaving it, sends one drawing summary.
   store.subscribe((state, before) => {
     if (state.step === 'layout' && before.step !== 'layout') {

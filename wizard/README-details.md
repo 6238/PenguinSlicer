@@ -1892,7 +1892,26 @@ and those that join a plate already laid out are put at the middle of the instan
 and settled (the worker's `settle`), every other instance where it stands. Each time the step
 is shown, every part on the plate has its best way asked of the worker once (`orient`), those
 of a page opened again included, and a page opened again runs the placement check on its
-stored instances before it says anything fits. A move whose place or angle is not a finite
+stored instances before it says anything fits. The opening sets the stored step before
+`layout.resume()` takes up the stored instances, so entering the Layout step joins nothing until
+then (`loaded`): no check is asked and nothing is told before the stored plate is taken up. The
+opening sets the store's `layoutChecking` when the stored plate has instances; `resume()` tells
+the view at once (each instance drawn as its part's mesh arrives: the Layout step syncs the view
+on every change of the parts) and then, on the Layout step, joins (which checks), and on any
+other step forgets the instances of parts gone and checks the rest. While the instances wait
+for their first check (`model().checking`: loaded, instances, `checked.at < 0`, no failure; before
+`loaded`, the store's word) the model's status is `{ok: false, checking: true, first: CHECKING}`
+("Checking the layout…", drawn with the class `checking`, grey on no ground), the selection
+line empty, no message, `holds` null, and the store's `layoutChecking` true, which holds Next
+and the tabs past the step with `CHECKING_HELD` ("Layout first: the layout is being checked.";
+`whyNotLeave`). A failure that leaves them unchecked (the worker failed as a whole) ends the wait
+in its report's words as the status line, and they hold Next. Measured on an aarch64 Linux
+machine without a graphics card: 45 to 322 ms from a reload on two real parts, 669 to 698 ms on
+all eight. `publish()` writes the model's `holds` and `checking` to the store whatever the step,
+so a plate left with no instance holds nothing. A check's answer is taken only about the plate
+it was asked of (`stale()` in `runCheck`): one naming a part no longer listed stops as
+superseded, the removal that follows in turn checking again; one asked before the plate's
+`plateId` changed is asked again. A move whose place or angle is not a finite
 number is not taken. Supports are on as
 `supportsFor` says (the user's change of `enable_support`, else the profile's override, else the
 table's `process_values` for its process). The figures line names the printer by the
@@ -1978,7 +1997,24 @@ view, and the status line back in green, the same height, once fixed; the view n
 the screen through several drags in a row that make a problem, change its words and end it,
 the words changing while held; the view not moving when the messages under it go with the
 panel scrolled to its end; and an instance laid down with no room holding Next with its red
-message.
+message. `tests_browser/test_layout_reload.py`, on the real parts (three `inner-spacer.stl`, two
+`pulley-v3.stl` laid on their side, one spacer turned 30° and 1 mm from another): after a reload
+and after a sign-in trip that land on the Layout step, every stored instance drawn with its lay,
+turn and place as before (the view's `placed(id)`) and checked, its red instances, message, red
+status line and Next as before; Next and the Preview and Send tabs held and no slice submitted;
+a reload with a third part still arriving, the plate checked and drawn meanwhile and the part
+joining when it arrives; the page opened on the Parts step, the Layout step opened after; with
+the worker's answer to the check held in the page (`HOLD_CHECKS`), the step's "Checking the
+layout…", its empty selection line, Next and the Preview and Send tabs held, then the plate
+drawn, checked and held as before once released; and Remove all parts while the check is held,
+a new part, the Preview tab: no problem of the old plate ever in the store.
+`tests/layout.test.js` holds the same opening without a browser window (the modules made before
+the opening sets the store, as in the page; the worker's `check` held and worked out when asked):
+nothing joined, asked or told before the stored plate is taken up; the wait's model and store,
+settled by the answer; the wait ended on another step, for an empty stored plate, for a plate all
+beside the plate, for a part whose stored bytes cannot be read, and by a worker that fails; an
+answer after Remove all never published, after a reload and with the Layout step left during a
+lay's check; and the last part removed on the Parts step clearing the step's problem.
 `make -C wizard look-layout-step` writes the mockup's Layout step beside the built one at 320, 480,
 520 and 680 px in each state the mockup shows into `docs/orchestration/phase-2/look/wizard-5b/`,
 and `make -C wizard measure-layout` the view's frame rate at 150 instances into

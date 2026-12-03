@@ -126,6 +126,9 @@ fault of this branch and is not fixed here; it should be its own fix with a test
 the Layout step and waits for the instances to be drawn and checked. The browser test here
 checks what this branch adds: the lays are kept, and the view draws them once told.
 
+Fixed since, on its own branch: [layout-step-after-reload](layout-step-after-reload.md). The
+browser test above now waits for every instance to be checked and drawn without telling the view.
+
 ## Targets missed
 
 - None of the measured figures moved. The hold at the start of a drag on the real parts' plate

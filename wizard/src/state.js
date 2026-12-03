@@ -20,6 +20,8 @@
 //                 changes, the change details' lines (settings.js)
 //   advanced      whether advanced settings is open, over the Settings step (settings.js)
 //   layoutProblem the Layout step's first problem, which holds Next, or null
+//   layoutChecking whether the plate's instances wait for their first check (the stored plate's,
+//                 from the opening until its check answers), which holds Next (layout.js)
 //   sliced        whether the plate has a sliced file
 //   expired       whether the plate's sliced file has expired, the expired message shown in place of
 //                 the result and of Send (slicing.js)
@@ -44,6 +46,7 @@ export function createStore() {
     plate: { parts: 0, instances: 0, arriving: 0, arrivingInstances: 0, filament: null, filamentFull: null, profile: null, changes: [] },
     advanced: false,
     layoutProblem: null,
+    layoutChecking: false,
     sliced: false,
     expired: false,
     printerStatus: null,
