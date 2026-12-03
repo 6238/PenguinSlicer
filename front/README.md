@@ -1495,9 +1495,11 @@ Rules a manager can hold the builder to:
   boundaries and at each limit.
 - **The everyday tests finish in seconds.** The owner ruled on Wed 2026-12-02 that 7 to
   10 seconds on one worker, as they were measured for the phase 2 review, meets the plan's
-  target "finishes in seconds", so nothing is built to make them faster. They run in about
-  nine seconds on two workers; on one worker, while three other builds shared the machine,
-  they took 43 to 46 seconds (Wed 2026-12-02).
+  target "finishes in seconds", so nothing is built to make them faster. Those 7 to 10
+  seconds were measured at about a thousand tests; the tests have since doubled, to 2,040,
+  and so has their time: on Wed 2026-12-02 at 22:40, Pacific time, on a machine lightly
+  shared with other builds, they took 17 and 19 seconds on one worker and about 11 seconds
+  on two. Their time on one worker on a machine with nothing else running is not measured.
 - The tests that every request needs a signed-in user, that every request acting for a
   group checks the group, and that every changing request needs the wizard's mark, are
   written to discover the front server's requests by themselves, so a request added

@@ -393,7 +393,12 @@ groups. Record: [front-1](orchestration/phase-2-feedback/records/front-1.md).
 ### 25. The front server's fast suite: accepted
 
 The front server's guide and details state the target "finishes in seconds" as met, by the
-owner's ruling. Record: [front-1](orchestration/phase-2-feedback/records/front-1.md).
+owner's ruling on 7 to 10 seconds on one worker. That figure was measured at about 1,000
+tests; the suite now holds 2,040, and on one worker it took 17 and 19 seconds on Wed
+2026-12-02 at 22:40, Pacific time, on a machine lightly shared with other builds (about 11
+seconds on two workers). So the time the owner accepted is now about doubled, with the suite;
+nothing is built to make it faster. Record:
+[front-1](orchestration/phase-2-feedback/records/front-1.md).
 
 ### 26. The layer preview's memory: accepted
 
@@ -428,8 +433,10 @@ says to check them by slicing. Record:
   changed that.
 - **The frame rates on a Mac**, of the Layout step and the layer preview, are still unmeasured
   (item 10).
-- **The front server's fast suite on one worker on an idle machine** is not measured at its
-  present size; on two workers it takes about 12 seconds.
+- **The front server's fast suite on one worker** took 17 and 19 seconds at its present 2,040
+  tests (Wed 2026-12-02, 22:40 Pacific, a machine lightly shared with other builds), against
+  the 7 to 10 seconds the owner accepted at about 1,000 tests; on two workers it takes about
+  11 seconds. On a machine with nothing else running it is not measured.
 - **The red messages and a held drag** (items 2 and 13): the words of a new problem arrive at
   the release when red messages already showed at the press.
 - **Nested parts** (item 14): Orca's own warning on some nested plates that print well; a part
@@ -542,7 +549,7 @@ The suites on the final code, each passing:
 | Suite | Tests | When (Wed 2026-12-02, Pacific) |
 |---|---|---|
 | The slice service's fast suite, two workers | 2,094 | 21:33 |
-| The front server's fast suite, two workers | 2,032 | 21:33 |
+| The front server's fast suite, two workers | 2,040 | 22:41 |
 | Printer delivery's fast suite, two workers | 1,936 | 21:33 |
 | The wizard's page tests and tools' tests | 1,373 and 320 | 21:36 |
 | The wizard's browser suite | 340 | 20:55 to 21:20 |
