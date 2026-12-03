@@ -6,7 +6,8 @@
 //   move     a left drag that starts on an instance; dragging one of a selection moves them all
 //   turn     drag the round handle beside the selection; Shift snaps the first selected
 //            instance's orientation on the plate to multiples of 45 degrees
-//   lay down click a patch of the one selected instance, or double-click a flat face
+//   lay down click a patch of the one selected instance, or double-click a flat face: every
+//            instance of its part is laid on that face, or with Alt held that instance alone
 //   look     right-drag, or left-drag on empty plate, turns the view; Shift-drag, middle-drag or
 //            Ctrl with right-drag slides it; the wheel zooms towards the pointer
 //   keys     F zooms to the instances, Ctrl+1 looks from above, Ctrl+A selects every instance,
@@ -17,15 +18,18 @@ import * as THREE from 'three';
 import { OrbitControls } from '../../vendor/three/examples/jsm/controls/OrbitControls.js';
 
 import { createHoldMeter } from '../hold-meter.js';
-import { PART_COLOURS } from '../page-constants.js';
 import * as W from '../layout-sentences.js';
+import { BAD, SELECTED, SELECTED_BAD, bodyColour } from './layout-colours.js';
 import { createFrameStats } from '../preview/frame-stats.js';
 import { createSweep, gripOf, placedShape, relFor, turnedAbout } from '../turning.js';
 
 // PenguinCAM's light theme, as the mockup's view has it.
-const COL = { background: 0xf2f4f7, accent: 0x2f81f7, danger: 0xd1242f, plate: 0xdde2e8, grid: 0xc7cfd8, grid5: 0xa9b3be, margin: 0x7d8894, volume: 0x9aa5b1, front: 0x8a96a3 };
-const PATCH_REST = 0.22;
-const PATCH_HOVER = 0.55;
+const COL = { background: 0xf2f4f7, accent: SELECTED, danger: BAD, plate: 0xdde2e8, grid: 0xc7cfd8, grid5: 0xa9b3be, margin: 0x7d8894, volume: 0x9aa5b1, front: 0x8a96a3 };
+// The face patches lie on the one selected instance, whose body is the selection's blue (item
+// 29): drawn white over it, so that they read on the blue.
+const PATCH = 0xffffff;
+const PATCH_REST = 0.4;
+const PATCH_HOVER = 0.8;
 const GAP_PX = 28;           // the rotation handle's distance outside the selection's box
 const HANDLE_PX = 7;         // its radius
 const DRAG_PX = 4;           // a press that moves less than this is a click
@@ -323,14 +327,15 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     if (!sized) resize();
   }
 
-  // An instance red while the model marks it (a message names it), and lit while selected.
-  // `colours` holds each part's colour for one pass over the instances, asked once per part.
+  // An instance's body in the colour layout-colours.js gives it: the selection's blue while
+  // selected, red while the model marks it (a message names it), a darker red when both, else
+  // its part's own colour. `colours` holds each part's colour for one pass over the instances,
+  // asked once per part.
   function paint(mesh, id, part, colours = new Map()) {
     const bad = model.marked.has(id);
-    const sel = model.selected.includes(id);
-    if (!bad && !colours.has(part)) colours.set(part, colourOf(part));
-    mesh.material.color.set(bad ? COL.danger : colours.get(part));
-    mesh.material.emissive.set(sel ? (bad ? 0x3a0000 : 0x0b2a5c) : 0x000000);
+    const selected = model.selected.includes(id);
+    if (!colours.has(part)) colours.set(part, colourOf(part));
+    mesh.material.color.set(bodyColour(colours.get(part), { bad, selected }));
   }
   // During a drag or a turn the meshes follow the pointer, not the model, so only the colours
   // follow it: an instance turns red in the same telling that shows the message at the top, and
@@ -358,6 +363,7 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
       if (!mesh) {
         mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: colourOf(instance.part), flatShading: true }));
         mesh.userData.id = instance.id;
+        mesh.userData.part = instance.part;
         meshes.set(instance.id, mesh);
         scene.add(mesh);
       }
@@ -513,7 +519,7 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
         }
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-        const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: COL.accent, transparent: true, opacity: PATCH_REST, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+        const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: PATCH, transparent: true, opacity: PATCH_REST, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
         mesh.renderOrder = 3;
         mesh.userData.patch = n;
         group.add(mesh);
@@ -766,7 +772,10 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     else if ((patch = hitPatch())) {
       key = `patch${patch.i}`;
       cursor = 'pointer';
-      text = W.POINTER_PATCH(patch.patch.kind, patch.patch.height, model.instances.find((i) => i.id === patch.id).part.split('.')[1]);
+      const part = model.instances.find((i) => i.id === patch.id).part;
+      // a click lays every instance of the part on that face (item 30)
+      const count = model.instances.filter((i) => i.part === part).length;
+      text = W.POINTER_PATCH(patch.patch.kind, patch.patch.height, part.split('.')[1], count);
     } else {
       const hit = hitInstance();
       const near = hit ? null : hitFootprint();
@@ -793,7 +802,8 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     if (d.type === 'empty') { if (still && !d.mod) layout.clearSelection(); return; }
     if (d.type === 'move' && d.patch && still) {
       hoverKey = null; hoverPatch = -1; tip.hidden = true;
-      layout.layOnNormal(d.patch.id, d.patch.patch.normal);
+      // Alt held: only this instance; otherwise every instance of its part (item 30)
+      layout.layOnNormal(d.patch.id, d.patch.patch.normal, { only: e.altKey });
       return;
     }
     if (d.type === 'move' && still && !d.mod) layout.select(d.id, 'only');
@@ -811,10 +821,11 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     e.preventDefault();
     const id = hit.object.userData.id;
     const n = hit.face.normal.clone().normalize();
+    const only = e.altKey;
     layout.patches(id).then((list) => {
       const cos = Math.cos((FLAT_DEG * Math.PI) / 180);
       const match = list.find((p) => p.kind === 'hull' && n.x * p.normal[0] + n.y * p.normal[1] + n.z * p.normal[2] > cos);
-      if (match) layout.layOnNormal(id, match.normal);
+      if (match) layout.layOnNormal(id, match.normal, { only });
     });
   });
   canvas.addEventListener('pointerleave', () => {
@@ -888,8 +899,12 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     // the handle's distance from the pivot and its angle, while a turn goes on
     // the point of the plate (at the handle's height) under a point of the page
     pageToPlate: (x, y) => { setRay({ clientX: x, clientY: y }); const p = planePoint(0.4); return p ? [p.x, p.y] : null; },
-    // whether an instance is drawn red now
-    red: (id) => meshes.get(id)?.material.color.getHex() === COL.danger,
+    // whether an instance is drawn red now, selected or not
+    red: (id) => [BAD, SELECTED_BAD].includes(meshes.get(id)?.material.color.getHex()),
+    // an instance's body colour as drawn now, 0xrrggbb, and whether it is drawn whole or as its
+    // part's coarse copy
+    colour: (id) => meshes.get(id)?.material.color.getHex() ?? null,
+    coarse: (id) => { const m = meshes.get(id); return Boolean(m) && m.geometry !== geometries.get(m.userData.part); },
     // the handle's centre and the pivot on the plate, in millimetres, as last drawn
     handleOnPlate: () => (handle.visible && lastHandle ? { x: lastHandle.end.x, y: lastHandle.end.y, pivot: [lastHandle.pivot.x, lastHandle.pivot.y] } : null),
     // whether the handle has taken its place for the selection: it moves by itself no more

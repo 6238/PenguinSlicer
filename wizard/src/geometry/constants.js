@@ -66,3 +66,5 @@ export const ARRANGE_SLACK_MM = 0.05;
 // Arrange's map of the plate is in squares this wide; each outline it marks may take up to
 // about one square's diagonal more room than it needs.
 export const ARRANGE_CELL_MM = 0.5;
+// An instance waiting beside the plate stands this far to the right of it.
+export const BESIDE_GAP_MM = 20;

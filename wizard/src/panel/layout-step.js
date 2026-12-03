@@ -24,7 +24,14 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
   const orient = $('#btn-orient');
   orient.textContent = W.AUTO_ORIENT;
   orient.title = W.AUTO_ORIENT_TIP;
-  orient.addEventListener('click', () => layout.autoOrient());
+  // Auto-orient lays every instance of the selected parts; with Alt held, by the pointer or the
+  // keyboard (Alt+Enter, Alt+Space), only the selected instances (item 30)
+  orient.addEventListener('click', (e) => layout.autoOrient(undefined, { only: e.altKey }));
+  orient.addEventListener('keydown', (e) => {
+    if (!e.altKey || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    layout.autoOrient(undefined, { only: true });
+  });
   const helpButton = $('#btn-layout-help');
   const help = $('#layout-help');
   helpButton.title = W.HELP;
@@ -108,7 +115,8 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
     if (m.link) {
       const b = el('button', 'linkish', m.link.label);
       b.type = 'button';
-      b.addEventListener('click', () => m.link.run());
+      if (m.link.tip) b.title = m.link.tip;
+      b.addEventListener('click', (e) => m.link.run({ only: e.altKey }));
       link.append(b);
     }
   }
@@ -123,7 +131,8 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
       node.addEventListener('click', () => layout.select(ids, 'set'));
       return node;
     };
-    const act = (a) => ({ label: a.label, onClick: (e) => { e.stopPropagation(); a.run(); } });
+    // Alt held on a message's button: an Auto-orient changes only the instance it names (item 30)
+    const act = (a) => ({ label: a.label, onClick: (e) => { e.stopPropagation(); a.run({ only: e.altKey }); } });
     // What holds Next comes first, every piece of it a red message (feedback item 2). An instance
     // beside the plate that no problem names (one laid down, or turned, with no free spot left)
     // holds Next too (layout.js's rule, which no problem then names), so it gets a red message of

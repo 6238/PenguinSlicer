@@ -9,6 +9,9 @@ NODE ?= node
 PY = $(CURDIR)/.venv/bin/python
 # A bound on each test, so that a test that hangs fails instead of holding the suite.
 NODE_TEST_TIMEOUT_MS ?= 60000
+# More flags for Node's test runner, e.g. NODE_TEST_FLAGS=--test-concurrency=2 to bound the files
+# run at once on a machine shared with other builders.
+NODE_TEST_FLAGS ?=
 # Playwright's browsers go where PLAYWRIGHT_BROWSERS_PATH says, unless that folder cannot be
 # written (a machine whose /opt/ms-playwright is read-only and holds another revision); then
 # into Playwright's own default, ~/.cache/ms-playwright, shared by every checkout.
@@ -39,7 +42,7 @@ install-browser:
 test: check-node test-page test-tools
 
 test-page:
-	$(NODE) --test --test-randomize --test-timeout=$(NODE_TEST_TIMEOUT_MS) '$(CURDIR)/tests/**/*.test.js'
+	$(NODE) --test --test-randomize --test-timeout=$(NODE_TEST_TIMEOUT_MS) $(NODE_TEST_FLAGS) '$(CURDIR)/tests/**/*.test.js'
 
 test-tools:
 	$(PY) -m pytest $(CURDIR)/tests/python
