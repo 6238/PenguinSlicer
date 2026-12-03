@@ -13,10 +13,9 @@ import * as R from '../result-sentences.js';
 import * as T from '../printer-sentences.js';
 import { el, message } from './telling.js';
 
-// createSendStep(section, {slicing, result, store, root, sending, printerIcon}): `root` is the panel,
-// which holds the footer's button; `sending` is sending.js's (none: the step as phase 2 built it);
-// `printerIcon` opens the printer details for the link Pair a printer.
-export function createSendStep(section, { slicing, result, store, root, sending = null, printerIcon = null }) {
+// createSendStep(section, {slicing, result, store, root, sending}): `root` is the panel, which holds
+// the footer's button; `sending` is sending.js's (none: the step as phase 2 built it).
+export function createSendStep(section, { slicing, result, store, root, sending = null }) {
   const $ = (selector) => section.querySelector(selector);
   const summary = $('#send-summary');
   const printer = $('#send-printer');
@@ -136,19 +135,20 @@ export function createSendStep(section, { slicing, result, store, root, sending 
   }
 
   // An amber message of a printer that cannot take a plate now, or of no printer paired, whose
-  // link Pair a printer opens the printer details.
+  // one sentence is a link to the page of instructions on GitHub, opened in a new tab.
   function stateMessage(m) {
     const box = message({
       kind: m.kind, what: m.what, todo: m.todo,
       actions: m.download ? [{ label: R.DOWNLOAD, onClick: () => download() }] : [],
     });
-    if (m.pairLink) {
-      const todo = box.querySelector('.todo');
-      const link = el('button', 'linkish', m.pairLink);
-      link.type = 'button';
-      link.addEventListener('click', (event) => { event.stopPropagation(); if (printerIcon) printerIcon.openPairing(); });
-      // the link is a sentence of its own: a full stop after it, outside the link
-      todo.append(section.ownerDocument.createTextNode(' '), link, section.ownerDocument.createTextNode(`. ${m.after}`));
+    if (m.link) {
+      const a = el('a', null, m.link.text);
+      a.href = m.link.href;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      const todo = el('div', 'todo');
+      todo.append(a);
+      box.querySelector('.what').after(todo);
     }
     return box;
   }

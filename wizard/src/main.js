@@ -138,7 +138,7 @@ const printerIcon = createPrinterIcon(document.getElementById('wizard'), {
 opened.then((outcome) => { if (outcome.opened) { printerStatus.start(); printing.start(); } });
 const sending = createSending({ api, clock: realClock, store, slicing, printerStatus, printing });
 const sendStep = createSendStep(document.querySelector('section.step[data-step="send"]'), {
-  slicing, result, store, root: document.getElementById('wizard'), sending, printerIcon,
+  slicing, result, store, root: document.getElementById('wizard'), sending,
 });
 const printCard = createPrintCard(document.getElementById('wizard'), { printing, store, confirm });
 // a change to the plate makes a sliced plate unsliced, until it is the sliced plate again

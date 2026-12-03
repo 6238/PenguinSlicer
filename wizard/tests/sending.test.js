@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 
 import { createApi } from '../src/api.js';
 import { createPrinterStatus } from '../src/printer.js';
+import { PAIRING_GUIDE } from '../src/printer-model.js';
 import * as T from '../src/printer-sentences.js';
 import { createSending, sendView } from '../src/sending.js';
 import { createStore } from '../src/state.js';
@@ -18,14 +19,13 @@ import { FakeFrontServer, errorReport, example, steps } from './fakes/front_serv
 
 const file = (name) => example(`wizard-front/${name}`);
 const GROUP = '61a9c0d2e4b7f80012345678';
-const GROUP_NAME = '6238 (Popcorn Penguins)';
 const SLICE = '5e2b8c19';
 const SEND = '/api/printer/deliveries';
 const UTC = 0;
 const sentence = (report) => `${report.message} ${report.remedy}`;
 
 const status = (name, answeredAt = Date.UTC(2026, 10, 28, 18, 30)) => ({ offered: true, printer: file(name).printer, answeredAt });
-const view = (s, extra = {}) => sendView(s, { now: s ? s.answeredAt : 0, group: GROUP_NAME, filament: 'PETG', offsetMin: UTC, ...extra });
+const view = (s, extra = {}) => sendView(s, { now: s ? s.answeredAt : 0, filament: 'PETG', offsetMin: UTC, ...extra });
 
 function fakeSlicing(slice = SLICE) {
   const listeners = new Set();
@@ -73,17 +73,21 @@ test('before the printer\'s status is known, and against a front server of phase
   }
 });
 
-test('no printer paired: the amber message with its link to the printer details, Download with no caret, and nothing names a printer', () => {
+test('no printer paired: the owner\'s heading, one sentence linking to the instructions on GitHub, Download with no caret, and nothing names a printer', () => {
   const v = view(status('printer-no-printer.json'));
   assert.equal(v.kind, 'unpaired');
   assert.equal(v.name, null);
   assert.equal(v.caret, false);
   assert.equal(v.clearLine, null);
   assert.deepEqual(v.message, {
-    kind: 'warn', what: T.NO_PRINTER_WHAT, todo: T.NO_PRINTER_TODO(GROUP_NAME), pairLink: T.PAIR_A_PRINTER, after: T.MEANWHILE, download: false,
+    kind: 'warn', what: T.NO_PRINTER_WHAT, todo: null, link: { text: T.NO_PRINTER_LINK, href: PAIRING_GUIDE }, download: false,
   });
-  assert.equal(T.NO_PRINTER_TODO(GROUP_NAME), 'Anyone in 6238 (Popcorn Penguins) can pair one: start the PenguinSlicer program on the computer beside the printer and type the code it shows.');
-  assert.equal(T.MEANWHILE, 'Meanwhile, download the file and print it from Orca Slicer or Bambu Studio.');
+  // phase 2 review, item 17: the owner's words, "PenguinSlicer" written as one word
+  assert.equal(T.NO_PRINTER_WHAT, 'Sliced file cannot be sent directly to printer.');
+  assert.equal(T.NO_PRINTER_LINK, 'Follow these instructions to pair a printer with PenguinSlicer.');
+  assert.equal(PAIRING_GUIDE, 'https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md');
+  // nothing of Orca Slicer or Bambu Studio, nor the group
+  assert.doesNotMatch(JSON.stringify(v.message), /Orca|Bambu|Meanwhile|Popcorn/);
 });
 
 test('a free printer, and one whose last print failed, take a plate: the plate-clear line above Send to its name, with the caret', () => {

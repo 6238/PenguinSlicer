@@ -106,9 +106,6 @@ body { background: #f6f8fa; }
 .pstat-pop .pp-unpair-line { margin-top: 4px; }
 .pstat-pop .pp-unpair-line.pp-error { color: var(--danger); }
 
-/* The Send step with a printer: the message of no printer paired holds the link Pair a printer
-   in its sentence. */
-#wizard .msg .todo .linkish { font-size: inherit; }
 /* Send's caret and its menu (the mockup's split button): the menu's items are the mockup's. */
 #wizard #do-menu[hidden] { display: none; }
 

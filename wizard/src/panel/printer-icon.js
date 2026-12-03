@@ -324,12 +324,6 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
 
   return {
     open: () => open(true),
-    // The Send step's link Pair a printer: the details opened and pinned, the field focused when
-    // the form is there.
-    openPairing() {
-      open(true);
-      if (!form.hidden && !code.disabled) code.focus();
-    },
     close,
     isOpen,
   };

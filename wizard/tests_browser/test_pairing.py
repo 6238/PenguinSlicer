@@ -156,12 +156,18 @@ def test_a_code_being_typed_and_its_focus_outlive_the_answers_of_the_status(page
     assert w.page.locator("#pp-code").input_value() == "b6mq dn77"
 
 
-def test_the_send_steps_link_pair_a_printer_opens_the_details_on_the_field(page, printer_server):
+def test_from_the_send_step_with_no_printer_pairing_is_in_the_printer_details(page, printer_server):
+    # The Send step's message links to the page of instructions (feedback item 17); pairing itself
+    # stays in the printer details, reached from the printer-status icon on every step.
     from tests_browser.test_send_printer import open_send_with  # the Send step with a sliced plate
     w = open_send_with(page, printer_server, example("printer-no-printer.json"))
-    w.page.click("#send-printer .linkish")
-    w.page.wait_for_selector("#pstat-pop:not([hidden])")
-    assert w.page.evaluate("document.activeElement && document.activeElement.id") == "pp-code"
+    assert w.page.locator("#send-printer button.linkish").count() == 0
+    open_details(w)
+    assert w.page.locator("#pstat-pop #pp-code").is_visible()
+    w.page.fill("#pp-code", "b6mq dn77")
+    w.page.press("#pp-code", "Enter")
+    w.until("return document.querySelector('#notices .n-what') !== null;")
+    assert pairings(printer_server) == [{"code": "b6mq dn77"}]
 
 
 # ---- unpairing
