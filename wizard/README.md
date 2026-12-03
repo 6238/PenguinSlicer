@@ -1312,6 +1312,15 @@ found wholly to the right of the plate is taken to be waiting beside it, the one
 dragged there included, and has the message above until the user moves it. A click on a
 message selects the instances it names.
 
+**A page opened again checks the stored plate before it says anything fits.** After a refresh,
+a sign-in or the page's own reload that lands on the Layout step, the view draws every stored
+instance where it was, lying and turned as it was, and the placement check runs on the stored
+plate as soon as its parts are read. A plate that broke a rule before the refresh breaks it
+after: the same instances red, the same messages, the status line red, and Next and the tabs
+past the step held, so a plate that breaks a rule cannot reach the Preview step by a refresh. A
+part still being uploaded joins the plate when it arrives, and the others are checked and drawn
+meanwhile.
+
 **Turning supports on after arranging moves nothing.** The spacing follows the Settings
 step, so instances that were 5 mm apart are now too close, and they get the usual message
 until the user presses Arrange or drags them. The wizard does not rearrange a plate behind
@@ -1997,7 +2006,9 @@ sections are open, the cameras, the selection, open joined boxes and notificatio
 Three consequences follow, and each is deliberate.
 
 - **A refresh keeps the work.** It has to: the page reloads itself after every deploy, so
-  a refresh that dropped the plate would lose work several times a day.
+  a refresh that dropped the plate would lose work several times a day. A refresh keeps its
+  checks too: on the Layout step the stored plate is checked again before the step says it
+  fits.
 - **Work does not follow the user to another computer or browser.** There the wizard
   opens empty. The parts and the layout live in one browser's storage, so no other
   browser could show them, and neither server keeps a list of who has which plate. The

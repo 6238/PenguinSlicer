@@ -1892,7 +1892,14 @@ and those that join a plate already laid out are put at the middle of the instan
 and settled (the worker's `settle`), every other instance where it stands. Each time the step
 is shown, every part on the plate has its best way asked of the worker once (`orient`), those
 of a page opened again included, and a page opened again runs the placement check on its
-stored instances before it says anything fits. A move whose place or angle is not a finite
+stored instances before it says anything fits. The opening sets the stored step before
+`layout.resume()` takes up the stored instances, so entering the Layout step joins nothing until
+then (`loaded`); `resume()` drops any check's answer from before (an answer about no instances
+would otherwise stand for the stored ones) and, on the Layout step, joins at once, so the check's
+answer tells the view and the step: after a reload or a sign-in trip that lands on the Layout
+step every stored instance is drawn where it was stored, and a stored plate that breaks a rule
+shows its red instances and messages and holds Next and the tabs past the step, as before the
+reload. A move whose place or angle is not a finite
 number is not taken. Supports are on as
 `supportsFor` says (the user's change of `enable_support`, else the profile's override, else the
 table's `process_values` for its process). The figures line names the printer by the
@@ -1978,7 +1985,15 @@ view, and the status line back in green, the same height, once fixed; the view n
 the screen through several drags in a row that make a problem, change its words and end it,
 the words changing while held; the view not moving when the messages under it go with the
 panel scrolled to its end; and an instance laid down with no room holding Next with its red
-message.
+message. `tests_browser/test_layout_reload.py`, on the real parts (three `inner-spacer.stl`, two
+`pulley-v3.stl` laid on their side, one spacer turned 30° and 1 mm from another): after a reload
+and after a sign-in trip that land on the Layout step, every stored instance drawn with its lay,
+turn and place as before (the view's `placed(id)`) and checked, its red instances, message, red
+status line and Next as before; Next and the Preview and Send tabs held and no slice submitted;
+a reload with a third part still arriving, the plate checked and drawn meanwhile and the part
+joining when it arrives; and the page opened on the Parts step, the Layout step opened after.
+`tests/layout.test.js` holds the same opening without a browser window (the step set before the
+stored plate is taken up, as the page's opening does).
 `make -C wizard look-layout-step` writes the mockup's Layout step beside the built one at 320, 480,
 520 and 680 px in each state the mockup shows into `docs/orchestration/phase-2/look/wizard-5b/`,
 and `make -C wizard measure-layout` the view's frame rate at 150 instances into

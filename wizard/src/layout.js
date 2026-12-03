@@ -864,7 +864,11 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
 
   // ---- the step entered and left
   store.subscribe((state, before) => {
-    if (state.step === 'layout' && before.step !== 'layout') track(inTurn(join));
+    // Before the stored plate's instances are taken up (resume) there is nothing to join: the
+    // opening sets the stored step before resume runs, and a join then would check an empty
+    // plate, a check that would stand for the stored instances once they came. Resume joins them
+    // itself when the page opens on the Layout step.
+    if (state.step === 'layout' && before.step !== 'layout' && loaded) track(inTurn(join));
     if (before.step === 'layout' && state.step !== 'layout') {
       // a message about a move, and "Arranged 16 instances.", goes when the user leaves the step,
       // and so does the Preview step's line that the plate was not sliced
@@ -908,6 +912,13 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     resume() {
       const kept = (storage.plate().instances || []).filter(usableStored);
       instances = kept.map((i) => ({ id: nextId++, ...stored(i) }));
+      // the stored instances have not been checked: no answer from before stands for them (a
+      // check in flight is not taken but asked again), so the join that takes them up checks
+      // them before the step says anything fits, and its answer tells the view and the step
+      checked = { problems: [], bounds: [], heights: [], shapes: [], fits: new Map(), at: -1 };
+      drops += 1;
+      version += 1;
+      changed();
       // the stored plate keeps no mark of who put an instance where it is: one found wholly to
       // the right of the plate is taken to be waiting beside it
       for (const instance of instances) parked.add(instance.id);

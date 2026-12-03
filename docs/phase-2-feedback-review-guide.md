@@ -532,6 +532,26 @@ Pictures: [layout-selection-and-shared-orientation](orchestration/phase-2-feedba
 "lay-all-before" and "lay-all-after". Record:
 [layout-selection-and-shared-orientation](orchestration/phase-2-feedback/records/layout-selection-and-shared-orientation.md).
 
+### The Layout step after a reload (a fault, fixed)
+
+Found while item 30 was built, on Thu 2026-12-03, and fixed on its own branch. A refresh of the
+page, a sign-in or the page's own reload that landed on the Layout step showed the plate with no
+instance on it until the next change, and the placement check was not run on the stored plate:
+no red instances and no messages, a green status line ("No instances yet: add parts on the Parts
+step."), and Next not held,
+so a plate that broke a rule could go on to the Preview step and be sent to slice (the slice
+service then refused it as too close, or off the plate, before Orca ran). The fault had been there
+since the Layout step was first built. Now the page draws every stored instance where it was,
+lying and turned as it was, and checks the stored plate before the step says it fits; a plate
+that broke a rule before the refresh shows it after, with Next and the tabs past the step held.
+A page opened on another step was not affected, and still is not.
+
+**Try:** at http://localhost:6238/, once the running copy has this fix, add two or three parts, go to the Layout step and drag one
+instance onto another until it turns red; refresh the page. The instances are drawn at once, the
+two still red with their message, and Next stays held. Drag them apart and refresh again: the
+status line is green.
+Record: [layout-step-after-reload](orchestration/phase-2-feedback/records/layout-step-after-reload.md).
+
 ## What falls short or was not done
 
 - **The Layout step's hold at the start of a drag** on the robot's real parts stays about 0.28

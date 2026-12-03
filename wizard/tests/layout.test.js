@@ -44,22 +44,26 @@ function browser() {
   return { records: new FakeRecords(), locks: new FakeLocks(), clock: new FakeClock(), server: new FakeFrontServer(), tab: new FakeTab(), newId: () => `plate-${(n += 1)}` };
 }
 
-async function openPage(b = browser(), { profile = 'Standard' } = {}) {
+// As in the page, the modules are made before the opening sets the store, the stored step with it,
+// and the stored plate's parts and instances are taken up after the rest of the opening, which
+// `opening` stands for (in the page, the stored plate's changes read from the browser's storage).
+async function openPage(b = browser(), { profile = 'Standard', opening = null } = {}) {
   const store = createStore();
   const api = createApi({ transport: b.server.transport, clock: b.clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
   const report = () => Promise.resolve(true);
   const storage = createStorage({ openRecords: () => b.records.open(), locks: b.locks.forTab('A'), tab: b.tab, clock: b.clock, newId: b.newId, report });
+  const worker = new InThreadWorker();
+  const geometry = createGeometryClient(worker.port, { report });
+  const panel = fakePanel();
+  const parts = createParts({ api, storage, geometry, store, panel, report });
+  const layout = createLayout({ geometry, storage, store, parts, panel });
   const { plate, group } = await storage.begin({ user: ME.user.id, groups: ME.groups });
   const configuration = { ...example('configuration-default.json'), upload_units: 'mm' };
   store.set({
     user: ME.user, groups: ME.groups, group, plateId: plate.plate_id, step: plate.step, configuration, settingsTable: TABLE,
     printer: TABLE.catalog.printers[0], plate: { filament: 'PETG', profile },
   });
-  const worker = new InThreadWorker();
-  const geometry = createGeometryClient(worker.port, { report });
-  const panel = fakePanel();
-  const parts = createParts({ api, storage, geometry, store, panel, report });
-  const layout = createLayout({ geometry, storage, store, parts, panel });
+  if (opening) await opening();
   await parts.resume();
   layout.resume();
   return { b, store, api, storage, geometry, worker, panel, parts, layout };
@@ -730,6 +734,36 @@ test('the stored layout is taken up when the page opens again, every instance wh
   again.store.set({ step: 'layout' });
   await settleAll(again);
   assert.deepEqual(again.layout.model().instances.map(({ lay, angle, x, y }) => ({ lay, angle, x, y })), kept);
+});
+
+test('a page opened again on the Layout step checks the stored instances and tells its listeners: a plate that breaks a rule holds Next', async () => {
+  const b = browser();
+  const page = await openPage(b);
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  const [a, c] = page.layout.model().instances;
+  await moveTo(page, c.id, a.x, a.y + 23);       // 3 mm apart: too close
+  const held = page.store.get().layoutProblem;
+  assert.ok(held);
+  // the opening sets the stored step before the stored plate's parts and instances are taken up
+  await page.storage.update({ step: 'layout' });
+  await page.storage.written();
+  b.locks.closeTab('A');
+  // the opening takes its time: whatever the Layout step does on being entered has run by the
+  // time the stored plate is taken up
+  const again = await openPage(b, { opening: settle });
+  assert.equal(again.store.get().step, 'layout');
+  let told = 0;
+  again.layout.subscribe(() => { told += 1; });
+  await settleAll(again);
+  const m = again.layout.model();
+  assert.equal(m.instances.length, 2);
+  assert.ok(m.instances.every((i) => i.bounds), 'every stored instance checked');
+  assert.equal(m.status.ok, false);
+  assert.deepEqual(m.problems.map((p) => p.what), [held]);
+  assert.equal(again.store.get().layoutProblem, held);
+  assert.ok(told > 0, 'the view and the step are told once the stored plate is checked');
 });
 
 // The page opened again: the stored instances make up every part's quantity, so no instance
