@@ -355,3 +355,120 @@ blocking findings are true.
 - A plate of 150 instances of a part made of tens of thousands of separate specks, each
   laid a different way, is refused as too close after about five seconds without its
   shadows being measured. No real plate comes within a factor of 800 of that bound.
+
+## Review round 3
+
+Fixed Wed 12-02 between 19:22 and 19:50 PT. The one blocking finding was checked first and
+is true.
+
+### Blocking findings
+
+1. **The two work bounds do not bound the check.** True. Reading `plate._close_pairs`:
+   every pair placed the partner's whole outline (`service._shadows.outline_of`, whose
+   `shadow.near` looks at the whole outline and, past 8 boxes, keeps nearly all of it) and
+   built an `_Outline` of it, and `plate._contained` held every partner's anchors for every
+   outer instance at once; neither `WORK_PAIRS` nor `OUTLINE_SEGMENTS` counted any of it.
+   Profiling the reviewer's lattice of 20 confirmed the time was in `within_box`,
+   `_Outline` and `near`, none counted. Fixed (decisions R7 to R9):
+   - a third bound, `plate.PLACING_WORK`, 40,000,000 segments and anchors: every outline
+     asked for (once per instance for its squares, once per pair it is measured in, and
+     each time the first instance of a run of pairs changes) is counted at its whole size
+     (`Shadows.sizes`, the outline as made for its part and turn, before it is cut) before
+     it is placed; every instance's anchors are counted once, and every square handed to a
+     partner once per partner; past it, `_OutOfWork`, and every pair not yet found apart is
+     too close, as for `WORK_PAIRS`;
+   - `plate._contained` gathers each instance's anchors once per check, cuts them to one a
+     square (`plate._one_a_square`), cuts each outer instance's partners' squares again,
+     and keeps only the owners of the points it asks, so its memory no longer grows with
+     the pairs times the anchors;
+   - `plate._Outline` keeps each column of the segments' boxes on its own and
+     `shadow.near` tests columns, which halved the time per pair.
+
+   Tests, each failing before the fix: `TestTheWorkBound.test_each_outline_placed_and_anchor_gathered_is_counted`
+   (four instances of a small lattice, three tetrahedra 1 mm across at the corners of a
+   triangle 60 mm across on a grid 7 mm square: with a third of the placing it needs, it is
+   refused naming Lattice #1 and Lattice #2, having placed no more than the bound and one
+   outline; before the fix "DID NOT RAISE"),
+   `test_each_instances_anchors_are_gathered_once` (before: each instance's anchors gathered
+   three times), and `TestTheContainmentWork.test_every_anchor_gathered_and_square_handed_on_is_counted`
+   (exactly the work needed passes, one less is out of work); plus
+   `test_a_lattice_of_overlapping_footprints_passes_by_its_outlines`. Mutants by hand: the
+   outline's count removed fails the first test; the squares' count removed fails the third;
+   both reverted. The reviewer's plate is now `lattice-4`, `-20`, `-40`, `-60` and `-150`
+   in `slice/trials/nesting/measure_placement_check.py`.
+
+   Measured Wed 12-02 between 19:36 and 19:38 PT, load 1 to 2, three runs each in its own
+   process: `lattice-150` refused in 1.65 to 1.67 s, peak 153 MB (11,175 near pairs; the
+   reviewer estimated minutes and over 10 GB); `lattice-60` 1.67 to 1.78 s, 145 MB (46.6 s
+   and out of memory before); `lattice-40` 1.66 to 1.80 s, 145 MB (30.3 s, 2,070 MB
+   before); `lattice-20` accepted, 1.27 to 1.44 s, 149 MB, placing 27,802,341 (6.9 s
+   before); `lattice-4` accepted, 0.18 s. Placing used by every plate the script has
+   (`/var/tmp/fb-slice-r3/count_placing.py`, Wed 12-02 19:34 PT): real parts at most 37,773
+   (two Tops bricked; the others place none); 150 dense corners in each accepted form
+   16,829,816; `dust-150-flat` 19,699,821 before the pairs' bound refuses it; the rings at
+   most 10,488,818. Every other plate measured again with the same answers as before, and
+   faster: 150 dense corners each laid by a rotation of its own now 5.48 to 5.62 s (6.2 to
+   7.0 s in rounds 1 and 2), under the guide's 5.8 s. The guide and the details file now
+   say the check's work is bounded by three figures and state the third with its figures;
+   the false "whatever the parts" of the outline bound now reads "whatever the parts'
+   triangles". Commits `34b8baa`, `2517ed5`, `bcdd6ec`.
+
+### Minor findings
+
+2. The equivalent mutant `uses == 2` to `uses >= 1`: agreed. `shadow.py`'s docstring now
+   says that two triangles on opposite sides cover an edge whatever further triangles use
+   it, so the condition is a safe choice, not one correctness needs. Decision 2 in the body
+   of this record stands as written for what the code keeps; this note corrects its reading.
+3. The 150 rotations over 5.8 s: no longer; 5.48 to 5.62 s (above).
+4. "Closer than 5 mm" past a bound, false when the shadows keep the spacing: stays for the
+   owner (below); now true of the third bound too.
+5. The contract's "less than the figure", item 14 "to be built" and deciding by footprints
+   past a bound: the integrator's, listed below.
+6. No pictures: `slice/` has no screen.
+
+### Decisions made in this round
+
+- R7. **A third bound, counted in segments and anchors placed, not a clock**, like R2 and
+  R5. 40,000,000 is about two seconds at the measured 40 ns a segment, 2.4 times the
+  heaviest accepted made-up plate (16,829,816) and over 1,000 times the heaviest real one
+  (37,773). Counting each outline at its whole size, not the part `shadow.near` keeps,
+  because `near` looks at the whole outline each time.
+- R8. **The cost was counted, not removed.** Placing each instance's outline once per check
+  and keeping it would hold 150 outlines of up to 471,852 segments at once (about 70 million segments with their boxes, several gigabytes, in
+  the worst case), which the outline bound's memory figure forbids; so each pair still
+  places its partner's outline, and the count bounds how many times.
+- R9. **Anchors are cut to one a square per instance before they are handed on.** The
+  squares are one grid in plate coordinates, so cutting per instance and then per outer
+  instance gives the same answers as cutting once: any two anchors in one square, of any
+  instances, share their answer.
+- R10. **Making `shadow.Triangles` for `holds` stays uncounted.** It is made once per part
+  and turn asked about, at most 150 turns of 157,284 triangles, the same order as making the
+  footprints of those turns, which every plate already pays; it grows with turns, not pairs.
+
+### Suites run in this round
+
+- Fast suite, `slice/tests`, 2 workers: random seeds 4242 and 31337, 2,094 passed each
+  (13.0 s and 15.6 s, Wed 12-02 19:40 PT); under coverage, 2,094 passed, 100 % of lines and
+  branches.
+- By hand: two mutants (the outline's count, the squares' count), each failing one new
+  test, then reverted.
+- Real Orca under `real-orca.lock`: the whole of `tests_orca/`, which includes
+  `test_nested_plates.py` and its real slices of the nested plates that just pass:
+  128 passed in 210 s (Wed 12-02 19:41 to 19:45 PT).
+
+### Targets missed in this round
+
+- None.
+
+### Needed from another lane
+
+- **The contracts** (integrator): beside R2's and R5's notes, the contract could say that a
+  check may also decide its near pairs by their footprints past a bound on the outlines it
+  places for its pairs (R7).
+
+### For the owner to look at
+
+- A plate of many instances of a large part whose footprints all overlap while the parts
+  themselves stay apart (made only to defeat the check) is refused as too close after
+  under two seconds, without its shadows being measured. 20 such instances are accepted.
+  No real plate comes within a factor of 1,000 of the bound.
