@@ -221,9 +221,9 @@ mockup's look. Each is described where it stands; this list gathers them.
   is small capitals in grey, semi-bold, with no rule under it and more space above than
   below. The chevrons and the rows are as the mockup has them
   ([Advanced settings](#advanced-settings)).
-- **The view of every setting is called "Advanced settings"**, where the mockup says
-  "Advanced mode", everywhere a user reads it: the button, the view's header, the changes
-  box and the tooltips.
+- **The view of every setting is called "Advanced settings"**, where the mockup gives it
+  another name, everywhere a user reads it: the button, the view's header, the changes box
+  and the tooltips.
 - **The slicing card shows the time taken and no time left**: no "about 0:44 left", no
   "finishing", no "taking longer than the expected"; only "no news since …", in amber, when
   nothing has been heard ([Slicing](#slicing)).

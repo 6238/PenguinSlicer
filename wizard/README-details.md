@@ -1374,7 +1374,7 @@ running wizard exports both (`wizard.settings`, `wizard.settingsStep`).
 
 ### Advanced settings
 
-Advanced settings fills the panel (`#advanced` in the mockup, "advanced mode" in the mockup's
+Advanced settings fills the panel (`#advanced` in the mockup and in the mockup's
 `css/panel.css`) and offers every entry of the table of settings, which is every setting of
 Orca's that is a parameter with a value and that PenguinSlicer offers (334 at the pinned Orca
 2.4.2), and no other: the programmatic settings and those not offered are not in the table, and
@@ -1479,7 +1479,7 @@ a value off a list, Supports, the profile's value, every refusal of `readInput` 
 change details' lines, the changes and `advanced` kept through a reload, a stored change dropped,
 one written again as Orca writes it and one kept while the table has not arrived, a long figure
 written with every digit, Remove all parts keeping the changes, every quick change's tooltip
-naming advanced settings and no sentence saying "advanced mode") and
+naming advanced settings and no sentence using the view's former name) and
 `tests_browser/test_settings_step.py` in Chromium (every test above, the real table less the four
 text settings, 334 settings in six sections, drawn with no row for the four, the step's menus one
 column at most 480 px wide held at the left at six widths, every menu's own chevron, every control
@@ -4654,7 +4654,7 @@ M23, M25, M26 and the 11 px pointer line as the mockup has them. M18 is a depart
 | The mockup's decision | What the mockup says | What the guide says |
 |---|---|---|
 | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "configuration" | The configuration holds the printer | The paired-printer record links the group to its printer and holds the name the printer reports; the configuration names the printer's Orca profile, from which the plate's size and height come ([The configuration](#the-configuration-and-the-table-of-settings)) |
-| [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "group" | A collapsible set of settings in advanced mode (the mockup's name for advanced settings) | "Setting group"; "group" is the users who share a configuration and a printer ([Terms used below](#terms-used-below)) |
+| [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "group" | A collapsible set of settings in the mockup's view of every setting (advanced settings here) | "Setting group"; "group" is the users who share a configuration and a printer ([Terms used below](#terms-used-below)) |
 | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "administrator"; [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step) | An administrator pairs the printer, once, from the computer beside it | Any signed-in user of the group types the pairing code, from any computer ([Pairing a printer](#pairing-a-printer)) |
 | [decision 58](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) | Where a permission matters, the word is "administrator" | No sentence sends the user to an administrator; no user of a group has rights another lacks ([The words it uses](#the-words-it-uses)) |
 | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 44](../docs/mockups/print-wizard/DECISIONS.md#the-printer-status-icon) | With no printer paired, a message and the "How to pair a printer" link | The pairing form in the printer details only, with that link; the Send step's message is the owner's shorter one, linking to the page of instructions on GitHub, and has no form ([Pairing a printer](#pairing-a-printer), [When Send is not offered](#when-send-is-not-offered)) |
@@ -4663,8 +4663,8 @@ M23, M25, M26 and the 11 px pointer line as the mockup has them. M18 is a depart
 | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2); `QUICK` in the mockup's `js/settings.js` | Each quick change's menu starts with "Default (40 %)", the profile's value, then the other listed values | The menu is the list of values, the profile's among them and chosen when there is no change, with no "Default" entry; a value off the list is one more entry at its top ([The Settings step](#the-settings-step)) |
 | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), an on-and-off setting | A box to tick | A menu of "Off" and "On", as the table of settings gives its choices ([Advanced settings](#advanced-settings)) |
 | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), Reset all | The button arms itself ("Reset all 2?") and a second press resets | A confirmation joined to the button, Keep my changes first ([Advanced settings](#advanced-settings)) |
-| [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) | Advanced mode's changes last for this page load | The changes are in the browser's storage and outlast a refresh; only the open and closed sections live in memory ([Advanced settings](#advanced-settings)) |
-| Fake 13 | Advanced mode shows a sample of 99 settings | Every parameter setting of Orca's, from the table of settings, with Orca's own labels, groups and explanations ([Advanced settings](#advanced-settings)) |
+| [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) | The changes made in the view of every setting last for this page load | The changes are in the browser's storage and outlast a refresh; only the open and closed sections live in memory ([Advanced settings](#advanced-settings)) |
+| Fake 13 | The view of every setting shows a sample of 99 settings | Every parameter setting of Orca's, from the table of settings, with Orca's own labels, groups and explanations ([Advanced settings](#advanced-settings)) |
 | [decision 17](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) | After 20 seconds of failed retries, a notification that the part was not added, to be clicked or uploaded again | Quiet retries; from 20 seconds the panel line with its countdown and Retry now; up to 300 seconds, then "The server could not be reached." with Try again; nothing dropped, the part keeps its row ([Retrying](#retrying)) |
 | [decision 22](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) | Quantities clamp at 150 | One part's quantity clamps at 150; parts that together pass 150 get a red message and Next is off; at most 25 different parts ([The limits on a plate](#the-limits-on-a-plate)) |
 | [decision 51](../docs/mockups/print-wizard/DECISIONS.md#units-version-6) | Uploads read in inches unless the configuration says millimetres, with a line of text and no control; a 3MF states its own units | Binary STL only; a switch beside the upload area, "Read STL files in: inches / millimetres", starting at the configuration's value and kept in the browser's storage ([The Parts step](#the-parts-step)) |
@@ -4720,7 +4720,7 @@ code.
 | 6 | Infill 15, 25, 40, 60, 100 %; Walls 2, 3, 4, 6 | Infill 10, 15, 20, 30, 40, 50, 90, 100 %; Walls 2, 3, 4, 5, 6 ([The Settings step](#the-settings-step)) |
 | 7 | A unit's width varies, so a box after a longer unit ("mm or %") sits further left | Every value box and menu on one right edge: the unit 38 px wide, "X or %" on two lines ([Advanced settings](#advanced-settings)) |
 | 8 | A section's heading and a setting group's heading both bold black with the same chevron, a rule under a group's heading | The section's heading a tinted band, pinned while its rows scroll (below 480 px; from 480 px the column's heading is pinned); a group's heading small capitals, grey, semi-bold, no rule, more space above than below; chevrons and rows as the mockup has them ([Advanced settings](#advanced-settings)) |
-| 9 | "Advanced mode" | "Advanced settings" in every sentence a user reads (`ADVANCED_SETTINGS`, `IN_ADVANCED_SETTINGS`, `OPEN_AT`, the header in `index.html`); stored fields, ids and the report's step value `advanced` unchanged, so no stored plate is lost |
+| 9 | The view of every setting under the mockup's name for it | "Advanced settings" in every sentence a user reads (`ADVANCED_SETTINGS`, `IN_ADVANCED_SETTINGS`, `OPEN_AT`, the header in `index.html`); stored fields, ids and the report's step value `advanced` unchanged, so no stored plate is lost |
 | 27 | A sample of settings | The table's 334 settings; nothing for the four text settings not offered ([Advanced settings](#advanced-settings)) |
 | 15 | The slicing card's "0:31 elapsed · about 0:44 left", and "taking longer than the expected" in amber | "0:31 elapsed" only; the mockup's `#slice-expected` holds only "no news since …", in amber (batch panel-2, [The slicing card](#the-slicing-card)) |
 | 17 | No printer paired: the mockup's message with "How to pair a printer" | "Sliced file cannot be sent directly to printer." and one sentence that is all a link to the instructions on GitHub, in a new tab (batch panel-2, [When Send is not offered](#when-send-is-not-offered)) |

@@ -181,7 +181,7 @@
 .print-overrides label > span { display: block; margin-bottom: 4px; }
 #wizard .print-overrides select.changed { border-color: var(--warn-line); }
 .adv-entry { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-/* the changes box: in the Advanced mode button's place once a setting is changed */
+/* the changes box: in the Advanced settings button's place once a setting is changed */
 .adv-effect { border: 1px solid #eedc82; background: #fff8c5; border-radius: 6px; padding: 8px 10px; font-size: 12px; color: #4d3800; margin-bottom: 10px; }
 .adv-effect ul { list-style: none; margin: 4px 0 8px; padding: 0; }
 .adv-effect li + li { margin-top: 3px; }
@@ -414,9 +414,9 @@
 .curtain { position: absolute; inset: 0; z-index: 80; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; flex-direction: column; gap: 8px; }
 .curtain.closed { background: #fff; }
 
-/* ---- advanced mode: fills the whole panel ---- */
+/* ---- advanced settings: fills the whole panel ---- */
 .advanced { position: absolute; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; }
-/* the header's name line, with the printer-status icon, stays at the top in advanced mode */
+/* the header's name line, with the printer-status icon, stays at the top in advanced settings */
 .adv-brand { padding: 10px 14px 8px; background: var(--panel); position: relative; z-index: 2; flex: none; }
 .adv-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .adv-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
