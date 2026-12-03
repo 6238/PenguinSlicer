@@ -182,6 +182,50 @@ def test_the_view_does_not_move_under_a_held_drag_when_a_message_goes_in_a_tall_
     assert w.problems == []
 
 
+HEADER_HEIGHT = "return document.querySelector('#wiz-header').getBoundingClientRect().height;"
+
+
+@pytest.mark.parametrize("width", [320, 680])
+def test_the_panel_line_coming_and_going_never_moves_the_view_and_the_handle_turns_at_the_next_press(page, front_server, width):
+    """The final review, round 3: the panel line is drawn over the top of the body, so the header
+    keeps its height when the line comes and when it goes, for a reason of several lines; a press on
+    the rotation handle just after a tab was held takes the handle and turns the part."""
+    from tests_browser.test_layout_step import turn_by_handle
+    w = open_layout(page, front_server, [spacer()], width=width, quantities={0: 3})
+    w.run("wizard.layoutStep.view().topView(); " + FRAMES)
+    a, b, c = w.run("return wizard.layout.model().instances.map((i) => ({ id: i.id, x: i.x, y: i.y, angle: i.angle }));")
+    w.run("wizard.layout.place([{ id: arg[0], x: arg[1], y: arg[2] }]); await wizard.layout.endDrag();", [b["id"], a["x"] + 20, a["y"] + 5])
+    settle(w)
+    w.run("wizard.layout.select(arg, 'only');", c["id"])
+    settle(w)
+    top = w.run(VIEW_TOP)
+    header = w.run(HEADER_HEIGHT)
+    line = w.page.locator("#step-why")
+    assert line.is_hidden()
+    # the Preview tab is held by the problem: the panel line says why, the view stays
+    w.page.click("#stepbar li[data-step=preview]")
+    w.run(FRAMES)
+    assert line.is_visible()
+    assert line.inner_text().startswith("Layout first: ")
+    assert w.run(VIEW_TOP) == top
+    assert w.run(HEADER_HEIGHT) == header
+    # a reason of several lines takes no room either
+    w.run("const p = document.querySelector('#step-why'); p.textContent = p.textContent.repeat(4); " + FRAMES)
+    assert w.run("const p = document.querySelector('#step-why'); return p.getBoundingClientRect().height;") > 40
+    assert w.run(VIEW_TOP) == top
+    assert w.run(HEADER_HEIGHT) == header
+    # the next press, on the rotation handle: the line goes, the view stays, the part turns
+    t = turn_by_handle(w, -40)
+    assert line.is_hidden()
+    assert w.run(VIEW_TOP) == top
+    assert w.run(HEADER_HEIGHT) == header
+    assert t["swept"] == -40
+    kept = w.run("return wizard.layout.model().instances.find((i) => i.id === arg);", c["id"])
+    assert kept["angle"] == (c["angle"] - 40) % 360, (kept, c)
+    assert w.run("return wizard.layout.model().selected;") == [c["id"]]
+    assert w.problems == []
+
+
 def test_removing_one_of_two_too_close_parts_on_the_parts_step_frees_next_and_the_layout_step(page, front_server):
     """The final review, round 2: two instances too close, the user goes back to the Parts step
     and removes one of the two parts, as the message's remedy allows. The Layout view, which reads

@@ -296,7 +296,10 @@ name beside it, so the header stays one row and the content the user works with 
 in the panel. Every circle is clickable, and every circle but the current one, whose name
 already shows beside it, has its step's name as its tooltip ("3. Layout"). A click on a
 tab goes there when every step before it allows it. When one does not, the **panel
-line** says so. The panel line is one line under the tabs with two uses. Its passing use
+line** says so. The panel line is one line under the tabs with two uses. It is drawn over
+the top of the step, hanging from the header, so the header never changes height when it
+comes or goes, however many lines its reason takes, and nothing under it moves; a press on
+what it covers reaches what is under it, but for its own link and button. Its passing use
 names the step that holds a click and why ("Layout first: 23 instances are closer than
 12 mm with supports on."), and goes at the user's next move or after a few seconds. Its
 lasting use is the message that the server is slow or cannot be reached
@@ -1085,7 +1088,8 @@ From top to bottom:
 
 While the user drags or turns, the status line, the colour of the instances and the messages
 all change together at every movement, so the words always agree with what the view shows.
-The view never moves on the page by itself: nothing above it changes height, and the step
+The view never moves on the page by itself: nothing above it changes height (the panel line,
+when a tab is held or the server is slow, is drawn over the top of the step), and the step
 never grows shorter while the user is on it (what the messages give back is kept as empty
 room at the end of the step until the user next comes to it), so the browser never pulls the
 page down when messages go. A part stays where the pointer left it at the end of a drag or a
@@ -1328,7 +1332,8 @@ could not be reached
 | The slice service restarted | The ring and the stages go back to the start, and one line on the card says "This slice began again from the start.", which says nothing of what happened inside the service. The page has sent the parts and the plate again by itself; the user did nothing. The same holds for a slice that was still waiting when the slice service was asked to stop for a deploy: the slice service ends it, saying why, and the page submits it again by itself. That plate had never begun, so its card says only that it waits for the slicer, without the line that it began again; nor does a page that was closed and opened again say it, since it cannot know whether the slice had begun. Each page submits again on its own, so the new slice service takes the plates in the order they come back, not the order they were first accepted: a slice that was running may then wait behind one that was waiting, and its card says so as for any wait |
 
 **Everyone shares the slice service's places.** The slice service runs one slice at a
-time and lets four more wait; both figures are settings of the slice service. There is no
+time and lets four more wait; both figures are the slice service's, fixed as built and
+settings of the slice service from phase 3. There is no
 limit on slices for each user: a user with several tabs, each with its own plate, may
 have a slice of each running or waiting, and one tab's slice never stops another's. What
 the wizard relies on is that the slice service replaces an unfinished slice only by a

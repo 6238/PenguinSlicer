@@ -9,6 +9,17 @@ body { background: #f6f8fa; }
 /* The panel line's lasting use (designed in the guide): amber while the browser retries, with
    its link Retry now; red, the line's own colour, once the server could not be reached, with
    its button Try again. */
+/* The panel line is drawn over the top of the body, hanging from the header's lower edge, so the
+   header keeps its height when the line comes and when it goes, whatever its number of lines,
+   and nothing under it moves (the final review, round 3: the Layout step's view never moves on
+   the page by itself). A press passes through the line to what is under it, but for its link and
+   button, so the user's next move reaches the view at once. */
+#wizard .step-why {
+  position: absolute; top: 100%; left: 0; right: 0; margin: 0; padding: 4px 14px 5px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+  box-shadow: 0 2px 4px rgba(31, 35, 40, 0.08); pointer-events: none;
+}
+#wizard .step-why button { pointer-events: auto; }
 #wizard .step-why.slow { color: var(--warn); }
 #wizard .step-why .linkish { font-size: inherit; line-height: inherit; }
 #wizard .step-why .btn.small { margin-left: 2px; padding: 1px 8px; }
