@@ -354,3 +354,24 @@ tests and 320 tools' tests passed), printer delivery's fast suite on two workers
 passed), both contract scripts ("ok", "ok"), and the link checker over the living documents
 and this build's records (0 broken). No code changed and no component talks differently, so
 the joined suite was not run.
+
+## Round 2, contracts
+
+Thu 12-03 00:34 PT.
+
+1. **The plate configuration's contract gives `MAX_PARTS` two meanings in its two tables of
+   limits (minor, item 20).** Found true: "Limits" said `MAX_PARTS` bounds the upload
+   (`MAX_PARTS` x `MAX_PART_BYTES`), "Limits in phase 2" said it no longer does, and its next
+   row ("Now applied to each part when it is uploaded") told history. The slice service's
+   details ("Plate limits", 188.5 MB) and the comment over `MAX_PARTS` in `limits.py` carried
+   the old meaning too. Done (commit `6cc386a`): the "Limits" row states the one meaning as
+   built, the parts one plate makes the slice service hold, since a plate configuration
+   carries no file; the `MAX_PART_TRIANGLES` and `MAX_PART_BYTES` rows say each is checked
+   when the part is uploaded, by itself; the two history rows leave "Limits in phase 2", which
+   keeps only `MAX_PLATE_CONFIGURATION_BYTES`, and the note under "Limits" points there for that
+   limit alone; the slice details and the code comment say the same. Ruling: a fault in words
+   only, with no figure and no behaviour changed, so no test can fail for it; none was written.
+
+Suites run after the fix, Thu 12-03 00:35 PT: the slice service's fast suite (2,098 passed)
+and the user-words script ("ok"). No component talks differently, so the joined suite was not
+run.
