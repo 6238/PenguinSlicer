@@ -319,8 +319,8 @@ def test_a_download_answered_without_the_details_is_a_red_message_and_nothing_is
     front_server.script("GET", SUMMARY, (200, {"sliced_file": {"summary": {}}}))
     w.page.click("#btn-do")
     w.until("return Boolean(document.querySelector('#send-errors .msg.error'));")
-    assert w.page.locator("#send-errors .what").inner_text() == "The server gave an answer this page cannot read."
-    assert w.page.locator("#send-errors .todo").inner_text() == "Reload the page to try again."
+    assert w.page.locator("#send-errors .what").inner_text() == "Something went wrong inside PenguinSlicer."   # the service's words
+    assert w.page.locator("#send-errors .todo").inner_text() == "Tell the PenguinSlicer team what you were doing when it happened."
     assert w.page.locator("#final-action").is_visible()
     assert w.page.locator("#notices .notice").count() == 0
     assert [p for (m, p, _) in front_server.bodies if p.startswith(FILE)] == [FILE]      # the preview's fetch only

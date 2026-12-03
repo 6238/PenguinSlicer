@@ -1,5 +1,5 @@
 .PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step \
-	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes look-panel-feedback measure-preview \
+	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes look-panel-feedback look-panel-2 measure-preview \
 	offered-faces trials trials-preview trials-geometry trials-parts trials-serve
 
 UV ?= uv
@@ -137,6 +137,12 @@ look-settings-step: build
 # and in advanced settings, at 320 and 680 px, into docs/orchestration/phase-2-feedback/look/panel-1/.
 look-panel-feedback: build
 	$(PY) $(CURDIR)/tests_browser/look_panel_feedback.py
+
+# Pictures of the screens batch panel-2 of the owner's phase 2 review changed (the slicing card, the
+# sizes, a failure of the service, the Send step with no printer paired), at 320 and 680 px, into
+# docs/orchestration/phase-2-feedback/look/panel-2/.
+look-panel-2: build
+	$(PY) $(CURDIR)/tests_browser/look_panel_2.py
 
 # The two opening trials of phase 2, each its own entry point: both run, even when the
 # first fails, and the target fails when either does.
