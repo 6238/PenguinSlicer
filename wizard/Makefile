@@ -1,5 +1,5 @@
 .PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step \
-	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes look-panel-feedback look-panel-2 look-invalidation look-final-slice look-wizard-r1 look-wizard-r2 look-wizard-r3 measure-preview \
+	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes look-panel-feedback look-panel-2 look-invalidation look-final-slice look-wizard-r1 look-wizard-r2 look-wizard-r3 look-layout-selection measure-preview \
 	offered-faces trials trials-preview trials-geometry trials-parts trials-serve
 
 UV ?= uv
@@ -171,6 +171,12 @@ look-wizard-r2: build
 # docs/orchestration/phase-2-feedback/look/wizard-r3/.
 look-wizard-r3: build
 	$(PY) $(CURDIR)/tests_browser/look_wizard_r3.py
+
+# Pictures of the Layout step's selection colour and of a lay carried to every instance of a part
+# (items 29 and 30 of the owner's phase 2 review), at 320 and 680 px. Into
+# docs/orchestration/phase-2-feedback/look/layout-selection-and-shared-orientation/.
+look-layout-selection: build
+	$(PY) $(CURDIR)/tests_browser/look_layout_selection.py $(CURDIR)/../docs/orchestration/phase-2-feedback/look/layout-selection-and-shared-orientation
 
 # Pictures of the screens the review of item 22 of the owner's phase 2 review changed (a part waited
 # for on the Preview step, the Send tab held after a slice that ended out of date, the configuration
