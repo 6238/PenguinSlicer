@@ -207,18 +207,20 @@ class TestTheRule:
         assert report.error_code == "slice.placement_too_close"
         assert {report.where["instance"], report.where["other_instance"]} == {"Ledge #1", "Box #1"}
 
+    @pytest.mark.parametrize("inside", [5.5, 5.02])
     @pytest.mark.parametrize("first_under", [True, False])
-    def test_a_part_just_over_the_spacing_inside_anothers_overhang_is_too_close(self, tmp_path, first_under):
+    def test_a_part_just_over_the_spacing_inside_anothers_overhang_is_too_close(self, tmp_path, first_under, inside):
         """The ledge (contracts/examples/parts/ledge.stl) is a block 20 mm long under x = 0..20
         with a shelf over x = 20..40, 30 mm wide, centred at (170, 160): its shelf covers x =
         170..190 on the plate, the block's wall at x = 170 and the shelf's end at x = 190 in its
-        outline. A 4 mm box at x = 180.5..184.5 stands 10.5 mm from the wall and 5.5 mm from
-        the shelf's end, its outline apart from the ledge's, its every corner only 5.5 mm
-        inside the ledge's footprint: it lies in the ledge's shadow and is refused. The box is
-        drawn far from its own origin, so that its anchors stand where the footprint's centre
-        puts them only if that centre is taken off exactly."""
+        outline. A 4 mm box whose right side stands `inside` mm short of the shelf's end (5.5,
+        or 5.02, just over the spacing, which holds the depth past which an anchor is asked to
+        within 0.02 mm) has its outline apart from the ledge's and its every corner only that
+        far inside the ledge's footprint: it lies in the ledge's shadow and is refused. The box
+        is drawn far from its own origin, so that its anchors stand where the footprint's
+        centre puts them only if that centre is taken off exactly."""
         parts = Parts(tmp_path)
-        instances = [{"ref": "box", "orientation": "+z", "angle": 0, "x": 182.5, "y": 160.0},
+        instances = [{"ref": "box", "orientation": "+z", "angle": 0, "x": 188.0 - inside, "y": 160.0},
                      corner(170, 160, ref="ledge")]
         if not first_under:
             instances.reverse()
@@ -243,6 +245,23 @@ class TestTheRule:
         # The hole is 60 by 50 mm, the spacer 40 by 30: 10 mm clear all round.
         assert len(read(parts, instances, store_parts=(("ring", "Ring", RING), ("spacer", "Spacer", SPACER)))
                    .instances) == 2
+
+    @pytest.mark.parametrize("order", [(0, 1, 2), (0, 2, 1)])
+    def test_the_pair_too_close_is_found_past_an_instances_first_partner(self, tmp_path, order):
+        """Three instances. Spacer A (40 by 30 mm) at (150, 150); the corner B at (123, 128),
+        whose footprint's open side comes 2.8 mm from A's lower left corner while its arms
+        stay 27 mm away; spacer C at (193, 165), 3 mm to A's right. A's outline must be kept
+        near each of its partners, not only near the first: A and C are refused, by name,
+        whichever of B and C comes first in the plate."""
+        a, b, c = (corner(150.0, 150.0, ref="spacer"), corner(123.0, 128.0, ref="corner"),
+                   corner(193.0, 165.0, ref="spacer"))
+        instances = [(a, b, c)[k] for k in order]
+        parts, store_parts = Parts(tmp_path), (("spacer", "Spacer", SPACER), ("corner", "Corner", CORNER))
+        report = pytest.raises(PlateConfigurationRefused, read, parts, instances, store_parts=store_parts).value
+        assert report.error_code == "slice.placement_too_close"
+        assert report.where == {"part": "Spacer", "instance": "Spacer #1", "other_instance": "Spacer #2"}
+        # Without C the plate passes: A and B are apart by their shadows.
+        assert len(read(parts, [a, b], store_parts=store_parts).instances) == 2
 
     def test_supports_ask_twelve_mm_between_shadows(self, tmp_path):
         parts = Parts(tmp_path)
