@@ -48,7 +48,7 @@ def test_the_sentences_of_size_state_the_limit_by_the_rule_for_sizes():
 
 def test_instance_and_part_caps():
     assert limits.MAX_INSTANCES == 150 >= 100          # a team's 10 by 10 grid of spacers fits
-    assert limits.MAX_PARTS == 25                      # bounds the upload; not a measured limit
+    assert limits.MAX_PARTS == 25                      # bounds the parts one plate uses; not measured
     assert not hasattr(limits, "MAX_PLATE_TRIANGLES")  # the memory watchdog decides detailed plates
 
 

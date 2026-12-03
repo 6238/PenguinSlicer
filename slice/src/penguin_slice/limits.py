@@ -21,9 +21,9 @@ MAX_PART_TRIANGLES = (MAX_PART_BYTES - 84) // 50     # 157,284
 # parts cost more an instance (a real 19 mm pulley of 4,608 triangles about 20 MB, so 150 of
 # them pass 2.5 GB); the memory watchdog, not this count, is what protects the machine.
 MAX_INSTANCES = 150
-# Distinct parts the instances use. Not a measured limit: it bounds the upload (instances of
-# one part share one STL file, so the upload is MAX_PARTS x MAX_PART_BYTES at most), and is
-# what the old cap of 25 instances already implied. There is no cap on the triangles of the
+# Distinct parts the instances use. Not a measured limit: it bounds the parts one plate makes
+# the service hold (instances of one part share one uploaded part, each uploaded by itself
+# within MAX_PART_BYTES). There is no cap on the triangles of the
 # whole plate: none was measured to refuse a plate the watchdog would have stopped without
 # also refusing plates that slice, so the watchdog alone decides.
 MAX_PARTS = 25

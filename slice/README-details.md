@@ -1539,10 +1539,9 @@ passed 2,500 MB and were stopped there; the watchdog stops such a slice with
 `slice.out_of_memory` and its remedy asks for fewer instances. The instance limit is still
 right as it is: no real plate came near it, and it bounds the placement check and the
 plate write, not memory, which the watchdog guards. The limits derived from the
-instance count were checked with it: the upload is bounded by the parts sent
-(`MAX_PARTS x MAX_PART_BYTES`, 188.5 MB), not by the instances, since instances of one
-part share one file. `MAX_PARTS` is that bound on the upload, and what the old limit of 25
-instances already implied; it is not a measured limit. There is no limit on the triangles
+instance count were checked with it: what one plate makes the slice service hold is
+bounded by the different parts it uses, not by the instances, since instances of one part
+share one uploaded part. `MAX_PARTS` (25) is that bound; it is not a measured limit. There is no limit on the triangles
 of the whole plate. One was tried (3,750,000) and removed: it rested on no measurement and
 never decided anything measured. 100 instances of a 16 mm knob of 19,836 triangles (1.98
 million, about half that limit) passed every check, sliced for 27.9 s and were stopped by

@@ -272,8 +272,6 @@ The limits of [Limits](#limits) stand, with these changes:
 | Limit | Value | Meaning |
 |---|---|---|
 | `MAX_PLATE_CONFIGURATION_BYTES` | 1,048,576 (1 MB; accepted by the owner on Wed 2026-12-02) | The whole plate configuration, all its settings included. It bounds what one submission can make the slice service read. A larger one is refused (`slice.bad_plate_configuration`) before it is read. |
-| `MAX_PARTS` | 25, as built | Different parts the instances on one plate use. It no longer bounds an upload, since no file is sent with a plate configuration; it bounds the parts one plate makes the slice service hold. |
-| `MAX_PART_BYTES` and `MAX_PART_TRIANGLES` | As built | Now applied to each part when it is uploaded, by itself, and not to the plate configuration. |
 
 From phase 3, `PLATE_SLICE_TIMEOUT_S` becomes a setting of the slice service rather than a
 figure fixed in the code.
@@ -605,15 +603,15 @@ Each override is optional; its value must be one of the listed values, of the li
 
 ## Limits
 
-*Built, with the limit on the whole plate configuration and the meaning of `MAX_PARTS` of
+*Built, with the limit on the whole plate configuration of
 [Limits in phase 2](#limits-in-phase-2).*
 
 | Limit | Value | Meaning |
 |---|---|---|
 | `MAX_INSTANCES` | 150 | Instances on one plate. |
-| `MAX_PARTS` | 25 | Different parts the instances on one plate use. It bounds the upload (`MAX_PARTS` x `MAX_PART_BYTES`); it is not a measured limit. |
-| `MAX_PART_TRIANGLES` | 157,284 | Triangles in one part's STL: the most a binary STL can hold within `MAX_PART_BYTES` (84 bytes of header and count, 50 bytes a triangle: 84 + 50 x 157,284 = 7,864,284 bytes). |
-| `MAX_PART_BYTES` | 7,864,320 | Bytes in one part's STL: 7.5 x 1,024 x 1,024, which a user reads as "7.5 MB" ([Sizes a user reads](README.md#sizes-a-user-reads)). A binary STL of exactly `MAX_PART_TRIANGLES` triangles is the largest part accepted, 36 bytes under it. |
+| `MAX_PARTS` | 25 | Different parts the instances on one plate use. It bounds the parts one plate makes the slice service hold, since a plate configuration carries no file and names parts already uploaded; it is not a measured limit. |
+| `MAX_PART_TRIANGLES` | 157,284 | Triangles in one part's STL, checked when the part is uploaded, by itself: the most a binary STL can hold within `MAX_PART_BYTES` (84 bytes of header and count, 50 bytes a triangle: 84 + 50 x 157,284 = 7,864,284 bytes). |
+| `MAX_PART_BYTES` | 7,864,320 | Bytes in one part's STL, checked when the part is uploaded, by itself: 7.5 x 1,024 x 1,024, which a user reads as "7.5 MB" ([Sizes a user reads](README.md#sizes-a-user-reads)). A binary STL of exactly `MAX_PART_TRIANGLES` triangles is the largest part accepted, 36 bytes under it. |
 | `DEFAULT_MAX_PEAK_MB` | 2,000 | The memory Orca may use while it slices the plate, unless the slice service's setting says otherwise (see Memory). |
 | `MIN_PART_EXTENT_MM` | 0.1 | A part must be more than this in every direction. |
 | `MARGIN_MM` | 3 | Every footprint stays this far inside the printable area. |
