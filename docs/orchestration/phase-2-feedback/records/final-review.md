@@ -541,3 +541,36 @@ wizard's fast suite (1,388 page tests and 320 tools' tests passed), the slice se
 the front server's and printer delivery's fast suites on two workers (2,098, 2,040 and 1,936
 passed), both contract scripts ("ok", "ok"). No component talks differently, so the joined
 suite was not run again.
+
+## Round 3, front
+
+Thu 12-03 01:48 PT.
+
+1. **After a slice service restart the running slice is put behind the waiting one
+   (minor, item 21 with 18).** Found true, read in the code rather than run again. The
+   finding names "the front server's submitting again", but the front server submits
+   nothing again: when the slice service answers a followed slice job unknown, the front
+   server's following ends and closes the pages' streams with no final report
+   (`front/src/penguin_front/following.py`). Each page then reconnects after its own
+   retry wait, which carries random jitter, is answered `front.slice_unknown`, and submits
+   its plate again with a new submission id (`wizard/src/slicing.js`, `onRefused`). The
+   new slice service queues the plates in the order they arrive, so the order after a
+   restart is whichever page comes back first: the swap the finding saw.
+
+   Ruling: the finding's second remedy, said in the guides. Keeping the first order is not
+   a small fix: it needs the original acceptance order carried into a new slice service
+   process that has forgotten it (a new field of the slice service's HTTP interface and a
+   queue ordered by it), and even then the slicer, idle at the restart, starts whichever
+   plate arrives first unless it holds back for one that has not come back, which would
+   make every user wait on the slowest page. The cost of the present behaviour is a longer
+   wait for one slice, only after a restart, with no failure and no lost work, which the
+   finding confirms. Said in three places, in the same words:
+   [the front server's guide](../../../../front/README.md) (under submitting, after the
+   paragraph on a slice still waiting when the slice service was asked to stop),
+   [the wizard's guide](../../../../wizard/README.md) (the slicing card's row "The slice
+   service restarted") and [the architecture](../../../architecture.md) ("What a restart
+   does", the slice container's first row). No code changed, so no test; the slice
+   service's guide says nothing of the order and needed no change.
+
+Suites run: `python3 contracts/scripts/check_user_words.py` ("ok"). No code changed, so no
+fast suite and no joined suite was run again.

@@ -602,6 +602,13 @@ its ordinary progress.
 A slice job that was still waiting when the slice service was asked to stop is ended by
 the slice service, saying why, and the page submits it again in the same way.
 
+After a restart of the slice service, planned or not, the order the slice jobs were first
+accepted in is not kept. The front server submits nothing again itself: each page submits
+its plate again on its own when it learns its slice job is gone, at its next look, and the
+new slice service takes the plates in the order they arrive. A slice that was running may
+then wait behind one that was waiting, or behind several. The cost is a longer wait for
+that slice, and only after a restart.
+
 ### Progress
 
 The page follows a slice job on a **progress stream**: one connection the front server
