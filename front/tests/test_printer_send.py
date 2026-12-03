@@ -59,6 +59,22 @@ def test_an_accepted_send_stores_the_file_afresh_and_hands_the_relay_its_sliced_
     assert (line["repeat"], line["stored_afresh"]) == (False, True)
 
 
+def test_a_send_hands_the_relay_the_sliced_file_of_the_slice_job_it_names_never_a_later_ones(
+        client, relay, bucket):
+    # phase 2 review, item 22: two slice jobs of one plate, each stored; a send names its slice job
+    later_file = b"the later plate configuration" * 50
+    write_stored(bucket)
+    write_stored(bucket, "7d4e0a61", file=later_file, size_bytes=len(later_file),
+                 summary=dict(SUMMARY, file="later.gcode.3mf"))
+    assert send(client).status_code == 202
+    assert send(client, job="7d4e0a61").status_code == 202
+    first, later = [c["sliced_file"] for c in calls(relay, "send")]
+    assert (first.slice, first.file, first.sha256) == \
+        (JOB, SUMMARY["file"], hashlib.sha256(FILE).hexdigest())
+    assert (later.slice, later.file, later.sha256) == \
+        ("7d4e0a61", "later.gcode.3mf", hashlib.sha256(later_file).hexdigest())
+
+
 def test_a_send_while_its_slice_use_is_live_writes_nothing_and_still_reaches_send(
         client, relay, bucket, clock):
     with_fields(bucket, sha256="ab" * 32, description="d")
