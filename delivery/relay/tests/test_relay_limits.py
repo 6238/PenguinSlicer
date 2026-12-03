@@ -27,8 +27,8 @@ def answers(call, times):
 # -- the page's calls: each user has an allowance of their own ------------------------------
 
 @pytest.mark.parametrize('limit, message', [
-    ('status', 'Too many requests about the printer.'),
-    ('progress', 'Too many requests about your print.'),
+    ('status', 'Too many questions about the printer.'),
+    ('progress', 'Too many questions about your print.'),
     ('changes', 'Too many sends and other changes to the printer.'),
 ])
 def test_two_users_of_one_group_each_have_their_own_allowance(limit, message):

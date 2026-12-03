@@ -26,6 +26,11 @@ _DOWNLOAD_TOKEN_RE = re.compile(r'(/download/)[^\s\'"]+')
 # A bearer token or signed daemon credential that slipped into an exception's text.
 _BEARER_RE = re.compile(r'(Bearer\s+)[^\s\'"]+')
 
+#: The service's words (contracts/error-report.md, "The service's words"): the two sentences
+#: every component gives for a failure of the service, character for character.
+SERVICE_MESSAGE = 'Something went wrong inside PenguinSlicer.'
+SERVICE_REMEDY = 'Tell the PenguinSlicer team what you were doing when it happened.'
+
 
 @dataclass(frozen=True)
 class Code:
@@ -45,8 +50,7 @@ CODES = {
         'No printer is paired with this group yet.',
         'Pair a printer in the printer details, then send the print again.', False, 'send'),
     'delivery.daemon_never_reported': Code(
-        'The computer beside the printer has not checked in since it was paired or since '
-        'the server started.',
+        'The computer beside the printer has not checked in yet.',
         'Ask an administrator to check that the computer beside the printer is switched on '
         'and online.', True, 'send'),
     'delivery.no_printer_status': Code(
@@ -76,7 +80,7 @@ CODES = {
         'Another print is already on its way to the printer.',
         'Wait until that print has started, then send this one.', True, 'send'),
     'delivery.rate_limited': Code(
-        'Too many requests reached PenguinSlicer in a short time.',
+        'Too many questions reached PenguinSlicer in a short time.',
         'Wait a minute, then try again.', True),
     'delivery.cancel_too_late': Code(
         'The start command for this print has already been sent to the printer, so it can '
@@ -122,10 +126,8 @@ CODES = {
         '[{name}|The printer] is printing a plate that PenguinSlicer is following, so it '
         'cannot be unpaired now.',
         'Unpair it when the print has ended.', True),
-    'delivery.request_too_large': Code(
-        'The request was too large for PenguinSlicer.',
-        'Tell an administrator: the computer beside the printer or the page sent far more '
-        'than it should.', False),
+    # A failure of the service: the service's words (contracts/error-report.md).
+    'delivery.request_too_large': Code(SERVICE_MESSAGE, SERVICE_REMEDY, False),
     # -- a delivery job that ended before the print started -----------------------------
     'delivery.job_not_picked_up': Code(
         'The computer beside the printer did not collect the print in time.',

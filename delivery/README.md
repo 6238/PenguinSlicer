@@ -504,7 +504,7 @@ whose sentence says what is in the way:
 | The printer is printing or has a paused print | Which file, and how far through when known | Yes, when it is free |
 | The printer reports a state this version does not know | That its state is not understood; the raw value goes to the log | Yes |
 | Another delivery job is already on its way | That a print is already being sent | Yes, when it has ended |
-| Too many requests | To wait a moment | Yes |
+| Too many questions or sends in a short time | To wait a moment | Yes |
 
 A printer is **free**, for a send, when it reports no print, or reports that its last
 print ended, well or badly. A printer whose print finished is free at once: the printer

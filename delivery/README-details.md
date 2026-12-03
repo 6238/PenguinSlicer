@@ -1265,7 +1265,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.pairing_code_unknown` | `pair`: a typed code that no daemon offers now, of another group's record, already used, mistyped or not a code; the same answer for each (`404`) | yes |
 | `delivery.already_paired` | `pair`: a code typed for a group that already has a paired-printer record, naming its printer (`409`) | no |
 | `delivery.unpair_while_printing` | `unpair` while a delivery job of the group has not ended, naming the printer (`409`) | yes |
-| `delivery.request_too_large` | A request body over 65,536 bytes, from a daemon or a caller | no |
+| `delivery.request_too_large` | A request body over 65,536 bytes, from a daemon or a caller; the one failure of the service among these codes, so its sentence and remedy are exactly [the service's words](../contracts/error-report.md#the-services-words) | no |
 | `delivery.job_not_picked_up` | Not collected within 3 min (`JOB_PENDING_TIMEOUT_SECONDS`) | yes |
 | `delivery.job_not_confirmed` | Collected, but the start gate was not asked within 15 min (`JOB_HANDED_OUT_TIMEOUT_SECONDS`); the gate is then shut, so it never started | yes |
 | `delivery.cancelled` | Cancelled before the start | yes |
@@ -1403,8 +1403,8 @@ The relay itself makes what the page's contract requires around a delivery job:
   not a wrong code, so that typings in flight together cannot pass it). Each refusal is `429`
   `delivery.rate_limited` with `Retry-After` in whole seconds from 1 to 60, its `remedy`
   "Wait N seconds, then try again." up to 30 and "Wait a minute, then try again." from 31,
-  and its message naming what was limited: "Too many requests about the printer.", "Too
-  many requests about your print.", "Too many wrong codes." or "Too many sends and other
+  and its message naming what was limited: "Too many questions about the printer.", "Too
+  many questions about your print.", "Too many wrong codes." or "Too many sends and other
   changes to the printer.". `subscribe` counts toward no limit, as the contract says
   ([Following a delivery job](../contracts/relay-caller.md#following-a-delivery-job)); the
   `delivery_unknown` line of a refused id cuts it to 64 characters (`MAX_ID_CHARS`), as
@@ -2628,7 +2628,7 @@ requests counted apart from the status requests, the guide's recommendation unde
 *Error report:* `429` `delivery.rate_limited` on every request of the page's that the
 contract limits, with `Retry-After` in whole seconds from 1 to 60, its `remedy` "Wait N
 seconds, then try again." up to 30 and "Wait a minute, then try again." from 31, and its
-message naming what was limited: "Too many requests about the printer.", "Too many requests
+message naming what was limited: "Too many questions about the printer.", "Too many questions
 about your print.", "Too many wrong codes." or "Too many sends and other changes to the
 printer.". A daemon's route answers `429` `{"error": "Too Many Requests: N per 1 minute"}`
 with `Retry-After`, with a `daemon_request` line whose `code` is `rate_limited`.
