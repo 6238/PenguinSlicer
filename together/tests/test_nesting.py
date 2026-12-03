@@ -83,7 +83,9 @@ def test_corners_nested_by_hand_pass_the_wizards_check_and_the_slice_services_al
     lies = w.run("return wizard.layout.model().instances.map((i) => [i.lay, i.angle]);")
     assert all(lay == [1, 0, 0, 0] and angle == 0 for lay, angle in lies), lies
     nest(w, [(100 + 15.5 * k, 100 + 15.5 * k) for k in range(3)])
-    assert w.page.locator("#layout-alert").inner_text() == "✓ All 3 instances fit the plate."
+    assert w.run("return wizard.layout.model().status.ok;")
+    w.until("return document.querySelector('#layout-alert').innerText === arg;",
+            arg="✓ All 3 instances fit the plate.", what="the green status line")
     assert not w.page.locator("#btn-next").is_disabled()
     w.next("preview")
     details = w.sliced()
@@ -95,9 +97,12 @@ def test_corners_nested_by_hand_pass_the_wizards_check_and_the_slice_services_al
     # holds Next.
     w.go("layout")
     nest(w, [(100, 100), (115.5, 115.5), (129.5, 129.5)])
+    # The step draws its messages at the next animation frame after the check's answer.
+    w.until("return document.querySelectorAll('#layout-errors .msg.error').length > 0;",
+            what="the Layout step's red message")
     errors = w.page.locator("#layout-errors .msg.error .what")
     assert errors.all_inner_texts() == [
-        "Corner #2 and Corner #3 are 4 mm apart; instances need 5 mm between them with supports off."]
+        "corner #2 and corner #3 are 4 mm apart; instances need 5 mm between them with supports off."]
     assert w.page.locator("#btn-next").is_disabled()
     assert w.problems == []
 
@@ -120,6 +125,7 @@ def test_corners_nested_by_hand_pass_the_wizards_check_and_the_slice_services_al
             page.submit(configuration)
         report = refused.value.report
         assert report["code"] == "slice.placement_too_close"
-        assert "Corner #2" in report["message"] and "Corner #3" in report["message"]
+        # The part is named from its file, corner.stl, on both sides of the seam.
+        assert "corner #2" in report["message"] and "corner #3" in report["message"]
     finally:
         page.close()
