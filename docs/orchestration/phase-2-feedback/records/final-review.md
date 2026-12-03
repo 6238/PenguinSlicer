@@ -625,3 +625,29 @@ Thu 12-03 01:48 to 02:10 PT. The decisions are numbered in
 
 Suites run: `make -C wizard test` (1,392 page tests, 320 tool tests, passed); the wizard's
 browser suite (349 passed). No change to how components talk, so the joined suite was not run.
+
+## Round 3, together
+
+Thu 12-03 02:06 to 02:15 PT.
+
+1. **The joined closing-walk picture script still presses "New plate" (minor, item 1).** Found
+   true: `together/look_closing_walk.py` clicked `.new-plate button` and a confirmation button
+   named "New plate", neither of which the page has since item 1 (the button is `.remove-all
+   .btn`, "Remove all parts", its confirmation's button "Remove all"), so the script would stop
+   at step 19. Done: the two selectors now read `.remove-all button` and "Remove all", the same
+   ones the wizard's browser suite presses in `test_parts_step.py` (passing), and step 19's
+   description reads "A second plate: Remove all parts, then one real part". Ruling: no new test
+   and no new run. The script is a hand-run picture script, not a test; it needs the five
+   processes started by hand and the real Orca, and its pictures were taken for the printer
+   work's record, which item 1 does not change. The selectors it now uses are held by the
+   browser suite. Its pictures 19 to 22 in the printer work's look folder still show "New plate"
+   as it was then; they are that record's and are not retaken.
+2. **The pairing-and-send picture script's "unpaired" description names Pair a printer (same
+   finding).** Found true: item 17 replaced the message's "Pair a printer" with a link to the
+   pairing instructions. Done: `wizard/tests_browser/look_pairing_send.py` describes the picture
+   as "the message with its link to the pairing instructions, Download alone". The script was
+   not run again, as the guide already says.
+
+Suites run: none. Only two picture scripts' words and selectors changed, which no suite imports
+and no make target of the fast or joined suites runs; how components talk did not change, so
+the joined suite was not run.

@@ -41,7 +41,7 @@ MOCKUP_STATES = [
     ("other_printing", "Another user's print: the busy card, Send off"),
     ("other_waiting", "Another user's print waiting for a person: the busy card with what to do at the printer"),
     ("offline", "Offline: the amber message with Download, Send off"),
-    ("unpaired", "No printer paired: the message with Pair a printer, Download alone (the guide departs from the mockup here)"),
+    ("unpaired", "No printer paired: the message with its link to the pairing instructions, Download alone (the guide departs from the mockup here)"),
 ]
 BUILT_ONLY = [
     ("paired", "Not heard from yet, just after pairing: the line, Send off"),

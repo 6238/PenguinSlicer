@@ -160,8 +160,8 @@ def main(url, code, folder):
         # 19-22: a second plate, sent and cancelled while it uploads
         page.click("#stepbar li[data-step=parts]")
         until("return wizard.store.get().step === 'parts';")
-        page.click(".new-plate button")
-        page.locator(".confirm-pop .btn", has_text="New plate").click()
+        page.click(".remove-all button")
+        page.locator(".confirm-pop .btn", has_text="Remove all").click()
         until("return wizard.parts.rows().length === 0;")
         to_sliced([PULLEY])
         shot("second-plate")
@@ -266,7 +266,7 @@ STEPS = [
      FINAL),
     ("finished", "Finished: no card, the last-print note, Send back", FINAL),
     ("finished-details", "The printer details after the print: nothing printing, the last print", FINAL),
-    ("second-plate", "A second plate: New plate, one real part", None),
+    ("second-plate", "A second plate: Remove all parts, then one real part", None),
     ("second-sending", "The second plate on its way, Cancel sending offered", "../final/{w}-12-sending-mockup.png"),
     ("second-cancelled", "Cancelled while it uploads: the notification, Send back", None),
     ("third-printing", "The second plate sent again, printing", "../final/{w}-15-printing-mockup.png"),
