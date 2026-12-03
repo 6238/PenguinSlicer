@@ -472,3 +472,72 @@ Thu 12-03 00:20 to 01:10 PT. The decisions are numbered in
 Suites run after the fixes, Thu 12-03 00:40 to 01:00 PT: the wizard's fast suite (1,388 page
 tests and 320 tool tests passed, at most 2 workers), its browser suite (347 passed) and the
 joined suite (92 passed in 18 min). The joined suite ran because one of its tests changed.
+
+## Round 2, documents
+
+Thu 12-03 01:08 to 01:20 PT. Nine findings, five faults: findings 1 and 3 are one fault, 2 and
+6 are one, 4 and 7 are one, 5 and 8 (its first half) are one. Rulings for the round: (a) as in
+round 1, a fault in a document's words has no test that can fail for it; each was checked by
+reading the code or the records before the fix, and the edited documents by a link checker
+outside the repository (0 broken). (b) Pictures that show a superseded screen are taken again
+rather than labelled, where their script still runs, since the owner compares them with the
+running copy.
+
+1. **An earlier slice job still answers by its id; the ruling is not in the owner's guide
+   (minor, item 22), with finding 3, the same.** Found true: `front/tests/test_no_old_sliced_file.py`
+   holds that two slice jobs of one plate each answer their own file, and only a slice job
+   replaced while it waited has none. The front round 1 ruling (not built) stands. Also found:
+   the words "neither shown as current nor served" are the feedback file's "What is asked",
+   not the owner's own; the guide quotes both, each as what it is. Done (`2f5a482`): item 22
+   says it in two sentences; "What falls short" has the entry; decision 28 gives the reason
+   and what overruling takes (the plate's id in every record, a search at each store, a rule
+   for a file a print still keeps, a change of the front server and its contract with the
+   wizard).
+2. **The suites table gives counts from before the final review's fixes, and its closing
+   sentence is false (blocking), with finding 6, the same.** Found true. Done (`2f5a482`):
+   the table is "The last run of each suite", each row with weekday, date and time. Slice,
+   front, delivery and the wizard's fast suite were run again now, on two workers (2,098,
+   2,040, 1,936, 1,388 and 320, all passed, Thu 12-03 01:12 to 01:13 PT), and both contract
+   scripts ("ok", "ok", 01:12). The browser suite (347) and the joined suite (92) keep round 2
+   wizard's runs, Thu 12-03 00:40 to 01:00 PT, after which no code changed but two picture
+   scripts' descriptions. The slice real-Orca row is the final reviewer's run, 128 passed,
+   Thu 12-03 00:02 to 00:06 PT on `2a0dc42`; after it only a comment in `limits.py` and the
+   comment of its test changed. The joined walks with the real Orca were run again
+   (`make -C together test-orca`, which takes the real-Orca lock itself, under the browser
+   lock): 3 passed in 38 s, Thu 12-03 01:09 PT. The closing sentence now says exactly that.
+   The table goes stale again if a later round changes code; that round's fixer updates it.
+3. See 1.
+4. **The final-slice pictures are linked from neither the guide nor the build folder, and the
+   rewording is not in decision 1 (minor, items 1 and 2), with finding 7, the same.** Found
+   true. Done (`2f5a482`): item 2 has a paragraph with the words and where they are said
+   (checked in `wizard/src/layout-sentences.js`, `front/src/penguin_front/errors.py`) and links
+   final-slice; decision 1 adds the words, the pictures and what overruling takes; the build
+   folder's README lists final-slice, and also wizard-r2 (record and pictures), which round 2
+   wizard had not added; the guide's "How it was built" links both wizard rounds' records and
+   pictures.
+5. **Items 11 and 13 link pictures of a screen no longer built (minor), with finding 8's
+   first half.** Found true. Done (`28cef80`): ruling (b); the pictures of join
+   (`look_join.py`) and layout-1 (`look_layout_turning.py`) were taken again from the current
+   build at 320 and 680 px (the two 680 px pictures of the group's turn came out unchanged).
+   They now show the status line above the view and the red message under it. Both READMEs
+   and both scripts' descriptions say what they show; items 11 and 13 and the build folder say
+   they were taken again. panel-1's pictures were not taken again: item 2 already says they
+   are from before the change and points at wizard-r1.
+6. See 2.
+7. See 4.
+8. **The guide's opening says "on the evening" (minor).** Found true. Done (`2f5a482`): the
+   opening and "How it was built" give one span, about 13:37 Wed 2026-12-02 to about 01:30
+   Thu 2026-12-03, the final review included; the build folder's README the same.
+9. **"today" in living documents (minor).** Found true for every line named. Done (`348e724`):
+   "as built", "the built ceiling", or for printer delivery's figures that wait for a
+   measurement, "the guide's present figures". Two more of the same kind found and fixed
+   (`wizard/README.md` "Nothing checks for it today", `together/README.md` "today's" package).
+   Left: "today's user" in the wizard's table of targets (a user of the present day, not the
+   document's date), the Python names `today`, `date.today` in printer delivery's details,
+   and the feedback file, which is the owner's review as written.
+
+Suites run, Thu 12-03 01:09 to 01:13 PT: the joined walks with the real Orca (3 passed), the
+wizard's fast suite (1,388 page tests and 320 tools' tests passed), the slice service's,
+the front server's and printer delivery's fast suites on two workers (2,098, 2,040 and 1,936
+passed), both contract scripts ("ok", "ok"). No component talks differently, so the joined
+suite was not run again.
