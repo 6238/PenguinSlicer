@@ -54,7 +54,7 @@ importing their code.
   on each request, and the progress stream read as the browser reads it.
 - **The wizard** (`joined/browser.py`) is the real one, in Chromium through Playwright for
   Python, headless, drawing in software. A test acts as a user does (the file chooser, the
-  buttons, advanced mode's fields, the layer bar, Download) and reads the wizard's state only
+  buttons, advanced settings' fields, the layer bar, Download) and reads the wizard's state only
   to know when a step has settled. The page runs on its own clock, since the servers are real
   processes with no fake clock.
 

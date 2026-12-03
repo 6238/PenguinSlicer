@@ -1,11 +1,11 @@
 """The settings a user changes, across both seams: the real table of settings, which the front
-server passes from the slice service to the wizard, read by the wizard's advanced mode and by
+server passes from the slice service to the wizard, read by the wizard's advanced settings and by
 the slice service's check of a plate configuration's overrides. Neither half can show this
 alone: the wizard's own tests read a hand-written table of nine settings, and the HTTP half of
 the joined suite sends only the configuration's own overrides
 (docs/orchestration/phase-2/seam-wizard-front.md, "Which scenarios the joined suite adds").
 
-- A user changes settings in advanced mode and slices: the slice service receives each in
+- A user changes settings in advanced settings and slices: the slice service receives each in
   Orca's form.
 - For every setting of the real table, at its bounds and just past them: what the wizard lets
   a user set is what the slice service accepts, and what it refuses the slice service refuses.
@@ -18,8 +18,8 @@ from joined.plates import CLAMP_PLATE, Placed, first_profile, plate
 NOT_HELD = {"sha256": "0" * 64, "units": "mm"}
 
 
-def test_settings_changed_in_advanced_mode_reach_the_slice_service_in_orcas_form(wizard, slice_service):
-    # At 320 px advanced mode lists every section in one column (from 480 px, one at a time).
+def test_settings_changed_in_advanced_settings_reach_the_slice_service_in_orcas_form(wizard, slice_service):
+    # At 320 px advanced settings lists every section in one column (from 480 px, one at a time).
     w = wizard(width=320, height=900)
     w.add_parts([CLAMP_PLATE])
     w.next("settings")
@@ -50,7 +50,7 @@ def test_settings_changed_in_advanced_mode_reach_the_slice_service_in_orcas_form
 
 
 #: For each setting of the table the page holds, the texts a user may type or pick at its
-#: bounds and just past them, each with the wizard's own verdict (advanced mode's check, the
+#: bounds and just past them, each with the wizard's own verdict (advanced settings' check, the
 #: one its field applies) and the value it would send.
 VERDICTS = """
 const table = wizard.store.get().settingsTable;

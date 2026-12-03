@@ -41,15 +41,16 @@ def test_a_plate_refused_at_once_is_answered_with_the_slice_services_own_bytes(p
     assert answer.content == own.content
 
 
-def test_with_one_slice_running_and_two_waiting_the_busy_answer_reaches_the_page_unchanged(
+def test_with_one_slice_running_and_four_waiting_the_busy_answer_reaches_the_page_unchanged(
         page, slice_service):
+    """Four slice jobs wait behind the running one; the fifth to arrive is told "busy"."""
     slice_service.orca_mode("gate")
     running = page.submit(clamp_plate(page))
     running_stream = page.stream(running["id"])
     running_stream.wait_for_stage("slicing_mesh")
     slice_service.orca_mode("ok")
-    waiting = [page.submit(clamp_plate(page)) for _ in range(2)]
-    assert [w["progress"]["ahead"] for w in waiting] == [1, 2]
+    waiting = [page.submit(clamp_plate(page)) for _ in range(4)]
+    assert [w["progress"]["ahead"] for w in waiting] == [1, 2, 3, 4]
 
     refused_plate = clamp_plate(page)
     answer = page.submit_raw(refused_plate)
@@ -84,16 +85,26 @@ def _without_detail(body):
 
 def test_the_two_refusals_for_size_the_front_server_makes_itself_are_the_slice_services_own(
         page, slice_service):
-    """The front server refuses a part over 7,500,084 bytes and a plate configuration over
-    1,048,576 before reading either, with the slice service's report for that limit: the
-    same as the slice service answers, but for `detail`, which says who measured what."""
-    part = b"\0" * 7_500_085
+    """The front server refuses a part over 7,864,320 bytes (7.5 MB of 1,048,576 bytes) and a
+    plate configuration over 1,048,576 before reading either, with the slice service's report
+    for that limit: the same as the slice service answers, but for `detail`, which says who
+    measured what."""
+    part = b"\0" * 7_864_321
     headers = {"Content-Type": "application/octet-stream"}
     answer = page.client.post("/api/parts", params={"units": "mm"}, content=part,
                               headers={**page._headers(changing=True), **headers})
     own = slice_service.request("POST", "/parts", params={"units": "mm"}, content=part, headers=headers)
     assert (answer.status_code, own.status_code) == (413, 413)
     assert _without_detail(answer.content) == _without_detail(own.content)
+    # The figure a user reads, in MB of 1,048,576 bytes.
+    assert answer.json()["message"].endswith("it is larger than 7.5 MB.")
+
+    # One byte less is the largest part either takes: it passes the front server's check
+    # and is refused by the slice service for what it holds, not for its size.
+    at_the_limit = b"\0" * 7_864_320
+    answer = page.client.post("/api/parts", params={"units": "mm"}, content=at_the_limit,
+                              headers={**page._headers(changing=True), **headers})
+    assert answer.status_code != 413
 
     configuration = b"{" + b" " * 1_048_576 + b"}"
     headers = {"Content-Type": "application/json"}
