@@ -36,7 +36,7 @@ STATES = [
     ("settings-changed", "Two changes: the caution, the changes box and its Advanced settings button (items 4, 9)"),
     ("advanced-top", "Advanced settings opened on the real table less the four not offered (items 8, 9, 27)"),
     ("advanced-scrolled", "Advanced settings scrolled into Speed: the section's name pinned, every control on one right edge (items 7, 8)"),
-    ("layout-alert", "The Layout step's line of problems, in the style of the messages that hold the user (item 2)"),
+    ("layout-holds", "The Layout step: its red message under the toolbar, above the view, in the Parts step's style (item 2)"),
 ]
 
 
@@ -156,10 +156,10 @@ def layout_pictures(browser, server, width):
     w.run("const [a, b] = wizard.layout.model().instances; const ad = a.bounds[3] - a.bounds[1], bd = b.bounds[3] - b.bounds[1]; "
           "wizard.layout.place([{ id: b.id, x: a.x, y: a.y + ad / 2 + bd / 2 + 2 }]); await wizard.layout.endDrag();")
     w.run("await wizard.layout.idle();")
-    w.page.wait_for_selector("#layout-alert:not(.ok)")
+    w.page.wait_for_selector("#layout-errors .msg.error")
     w.run(f"wizard.layoutStep.view().invalidate(); {FRAMES} {FRAMES}")
     w.run("document.getElementById('wiz-body').scrollTop = 0;")
-    shoot(page, f"{width}-layout-alert.png")
+    shoot(page, f"{width}-layout-holds.png")
     page.close()
 
 

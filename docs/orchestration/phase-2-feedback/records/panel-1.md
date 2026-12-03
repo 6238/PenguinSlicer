@@ -75,9 +75,8 @@ screen at 320 and 680 px are in [look/panel-1](../look/panel-1/README.md).
    the step, as a notification does.
 4. **"At the top" is under the step's title**, above the upload area, not above the title where
    notifications sit: the title names the step, then what holds the user on it.
-5. **The Layout step's line of problems is restyled by CSS only** (its colours, its height kept),
-   in place and not moved: it is already at the top of its step, and the Layout lane owns its
-   code and is changing the view at the same time.
+5. **The Layout step's red messages sit at the top of the step** (replaced in review round 2,
+   decision R2-1; the first build only recoloured the one-line status there).
 6. **The words chosen:** "Remove all parts" / "Remove all parts?" / "Remove all" / "Cancel", and
    "printed together" for both limits.
 7. **The whole Parts step and the whole Settings step are capped at 480 px,** not only the list
@@ -123,8 +122,10 @@ screen at 320 and 680 px are in [look/panel-1](../look/panel-1/README.md).
 - **Layout lane:** the Layout step's own sentences still say "print the rest on a new plate"
   (`ARRANGE_PARTIAL_OFFER`, `ARRANGE_PARTIAL_TODO` and a no-room remedy in
   `wizard/src/layout-sentences.js`). The Parts step now says "print the rest later"; the lane
-  may want the same words. Its look pictures will show `#layout-alert` in the red message's
-  colours (`css/wizard.css`, "Item 2").
+  may want the same words. Since review round 2 the step's messages (`#layout-errors`) sit
+  above the view and `#layout-alert` is hidden while there are problems (`index.html`,
+  `css/wizard.css`, `panel/layout-step.js`); the lane's look pictures and any test that expects
+  the messages under the view, or the red status line visible, follow from that.
 - **Integration:** the repository's `CLAUDE.md` still says "the Settings step with advanced
   mode" in the wizard's row and "advanced mode's pictures" for `look-settings-step`; rename to
   "advanced settings".
@@ -141,9 +142,8 @@ screen at 320 and 680 px are in [look/panel-1](../look/panel-1/README.md).
   Parts step (`320-parts-holds.png`).
 - The words of items 1 and 2 (decision 6).
 - Whether "on one plate" under the list should go too.
-- On the Layout step only the one-line summary of problems is at the top of the step; its full
-  red messages ("Fix this before Next:") stay below the 3D view (decision 5, the Layout lane's
-  files).
+- The Layout step's red messages above the view (`320-layout-holds.png`): with many problems
+  they push the view down the panel (decision R2-2).
 
 ## Suites run
 
@@ -214,4 +214,70 @@ Suites after round 1:
   Wed 12-02 16:05 and 16:07 PT): 322 passed each time.
 - Mutation: with the column heading's `top: -4px` set back to `0`, the flush test at 680 px
   failed.
+- `contracts/scripts/check_user_words.py`: ok.
+
+## Review round 2
+
+Worked Wed 12-02 16:10 PT to Wed 12-02 16:45 PT. Each finding was checked against the code
+first; each real fault has a test that failed before its fix.
+
+**Blocking: item 2 not built on the Layout step. Confirmed.** The red messages ("Fix this
+before Next:" with their remedies, `#layout-errors`) sat under the 3D view and the selection
+row; only the one-line status was at the top. `index.html`, `css/wizard.css` and
+`panel/layout-step.js` are this lane's files (the Layout lane's are `layout.js`,
+`layout-sentences.js`, `panel/layout-view.js` and the geometry), so the fix is made here.
+
+- R2-1. **The messages move above the view**, right after the status line, under the toolbar
+  (`index.html`). They were already red messages (`message`, kind `error`), the Parts step's
+  style, so only their place changes. While they show, the one-line status is hidden
+  (`#wizard .layout-alert:not(.ok) { display: none }`): it would only repeat their first line
+  one line above it. For a plate that fits it is back in green. Test:
+  `tests_browser/test_layout_holds.py::test_the_layout_steps_red_messages_sit_above_the_view_in_the_parts_steps_style[320, 680]`
+  (failed before: the message's top 619 px against the view's 271 px at 320 px).
+- R2-2. **The view never moves under a drag.** With the messages above the view, a problem
+  that came mid-drag pushed the view down under the pointer (seen: the drag in the test above
+  missed its target at 320 px). While a pointer is held on the view, `draw` leaves the status
+  line and the messages as they were and draws them at the let-go; the view's own red
+  instances change at once. Test: `test_the_view_never_moves_under_a_drag_the_messages_come_when_it_is_let_go[320, 680]`;
+  with the hold removed by hand it failed at both widths. With many problems the messages push
+  the view down the panel; the owner's words put them at the top, so that is accepted.
+- R2-3. **The page test of the mockup's id order** names `layout-errors` as moved on the
+  owner's order and checks it follows `layout-alert`.
+- The guide ("What is on the step", the departures, the message table, the placement check)
+  and the details file (the same, the departures table, the test lists) say so. Pictures
+  `320-layout-holds.png` and `680-layout-holds.png` replace the `layout-alert` pair.
+
+**Minor findings.**
+
+1. `telling.js` comment "New plate under a long list": **fixed** to "Remove all parts".
+2. The weak Node test "a refusal told to the drawing": **fixed.** It now records the number of
+   refusals at each telling, and checks a telling saw the refusal and the last one saw none.
+   With `dismissRefusal` telling its listeners before dropping the refusal, the new test failed
+   and the old one passed.
+3. `.step-holds` re-announcing: **fixed.** `drawHolds` knows each message by what it says
+   (`data-hold`) and leaves one already shown in its element and place; only new ones are
+   inserted and gone ones removed. Test:
+   `test_a_message_already_shown_stays_in_place_as_others_come_and_go_so_it_is_not_read_out_again`
+   (a `MutationObserver` sees only the refusal removed); it failed before the fix.
+4. Forced colours: **fixed.** Chromium keeps a `url()` background in forced-colours mode, so
+   the grey chevron stayed, at risk on a dark system background. Under
+   `@media (forced-colors: active)` every menu goes back to the browser's own chevron
+   (`appearance: auto`, no image). Test: `test_in_forced_colours_every_menu_shows_the_browsers_own_chevron`,
+   which failed before. The house rule against media queries is for the owner's dark reports,
+   not the wizard, which has its own look.
+5. The text-kind field's right edge: **not changed.** No table, example or real, holds a text
+   setting today (the four are not offered, item 27), so nothing on screen can be out of line,
+   and the reviewer's probe found every control on one edge. A test would need a table made up
+   for it; it belongs with the change that offers a text setting again.
+6. "on one plate" under the Parts list: **not changed**, as round 1's minor 6 says.
+7. "advanced mode" outside `wizard/`: still routed under "Needed from another lane".
+
+Suites after round 2:
+
+- `make -C wizard test-page`, twice (Wed 12-02 16:35 PT): 1,290 run, 1,285 passed, the same 5 of
+  the Layout lane failing (shared plates, `tests/geometry/placement.test.js`,
+  `tests/plate-configuration.test.js`).
+- `make -C wizard test-tools`: 320 passed.
+- `make -C wizard test-browser`, twice in random order (seeds 1428708004 and 3721876653,
+  Wed 12-02 16:40 PT): 328 passed each time.
 - `contracts/scripts/check_user_words.py`: ok.
