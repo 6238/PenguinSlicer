@@ -1329,7 +1329,7 @@ could not be reached
 | Slicing | The ring, the percentage, the stage and the time taken, as above |
 | The front server cannot be reached | The figures stop, and beside the time taken, in amber, "no news since 0:41". For a page that is only following progress this state begins when its progress stream counts as failed ([When the server is slow](#when-the-server-is-slow-or-cannot-be-reached)) |
 | Reconnected | One line on the card: "Reconnected at 1:05. The slice kept running; the progress below is up to date." |
-| The slice service restarted | The ring and the stages go back to the start, and one line on the card says "This slice began again from the start.", which says nothing of what happened inside the service. The page has sent the parts and the plate again by itself; the user did nothing. The same holds for a slice that was still waiting when the slice service was asked to stop for a deploy: the slice service ends it, saying why, and the page submits it again by itself. That plate had never begun, so its card says only that it waits for the slicer, without the line that it began again; nor does a page that was closed and opened again say it, since it cannot know whether the slice had begun. Each page submits again on its own, so the new slice service takes the plates in the order they come back, not the order they were first accepted: a slice that was running may then wait behind one that was waiting, and its card says so as for any wait |
+| The slice service restarted | The ring and the stages go back to the start, and one line on the card says "This slice began again from the start.", which says nothing of what happened inside the service. The page has sent the parts and the plate again by itself; the user did nothing. The same holds for a slice that was still waiting when the slice service was asked to stop for a deploy: the slice service ends it, saying why, and the page submits it again by itself. That plate had never begun, so its card says only that it waits for the slicer, without the line that it began again; nor does a page that was closed and opened again and comes back to a slice the front server no longer knows say it, since it cannot tell whether that slice had begun. Each page submits again on its own, so the new slice service takes the plates in the order they come back, not the order they were first accepted: a slice that was running may then wait behind one that was waiting, and its card says so as for any wait |
 
 **Everyone shares the slice service's places.** The slice service runs one slice at a
 time and lets four more wait; both figures are the slice service's, fixed as built and
@@ -2153,8 +2153,8 @@ read, and each of the robot's real parts in under a fifth of a second.
 
 ### Arranging the plate
 
-Arrange places each instance's outline, as it lies and as it is turned, and never turns
-one. It works on each instance's footprint, as Orca does, grown by the spacing. Two simple packers run and the better result is kept:
+Arrange places each instance's footprint, as it lies and as it is turned, and never turns
+one. It packs the footprint as Orca does, grown by the spacing. Two simple packers run and the better result is kept:
 
 - a **shelf packer** takes the instances largest first and puts each at the first free spot
   scanning from the front-left corner, then slides the group to the plate's middle;
@@ -2183,8 +2183,8 @@ messages applies the same three rules the slice service applies when a plate arr
 (3 mm inside the edge, the height limit, the spacing between shadows). It runs as
 the user drags, so it must be fast enough to run on every movement with 150 instances on
 the plate. The wizard's check and the slice service's must agree: a plate the wizard shows
-green and the slice service then refuses is a defect in one of them. Each measures an
-instance's outlines in its own code, so the two are kept in agreement by one shared set of
+green and the slice service then refuses is a defect in one of them. Each measures the
+instances' shadows in its own code, so the two are kept in agreement by one shared set of
 plates, some just passing and some just failing, among them nested corners, a part in a
 ring's hole and two shelves overhanging towards each other, that both components' tests
 run

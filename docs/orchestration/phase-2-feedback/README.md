@@ -28,6 +28,7 @@ at, and the suites run.
 | [final-review](records/final-review.md) | the final review's findings | Each finding of the final review, round by round and area by area, and what was done |
 | [wizard-r1](records/wizard-r1.md) | 2, 11, 12, 13, 14, 20, 21, 22 | The final review's round 1 for the wizard: the Layout step's view that never moves, the Parts step's messages in sight, the Preview step's wait for the check |
 | [wizard-r2](records/wizard-r2.md) | 1, 2, 11, 12, 13, 14, 15, 21 | The final review's round 2 for the wizard: the view held still in a panel scrolled to its end, removing one of two too-close parts, the line that a slice began again |
+| [wizard-r3](records/wizard-r3.md) | 11, 12, 13, 14, 18, 21 | The final review's round 3 for the wizard: the panel line drawn over the step so the Layout view never moves, a check asked before a removal never taken |
 
 ## The pictures
 
@@ -38,8 +39,8 @@ says what every picture shows, at panel widths of 320 px and 680 px:
 [layout-2](look/layout-2/README.md), [join](look/join/README.md),
 [invalidation-review](look/invalidation-review/README.md),
 [final-slice](look/final-slice/README.md) (the words "print the rest later", the final
-review's round 1 for the slice service), [wizard-r1](look/wizard-r1/README.md) and
-[wizard-r2](look/wizard-r2/README.md). The pictures of layout-1 and join were taken again on
+review's round 1 for the slice service), [wizard-r1](look/wizard-r1/README.md),
+[wizard-r2](look/wizard-r2/README.md) and [wizard-r3](look/wizard-r3/README.md). The pictures of layout-1 and join were taken again on
 Thu 2026-12-03 after the final review's changes to the Layout step, so they show the screens
 as they are now; panel-1's "layout-holds" and "layout-beside" show the Layout step's messages
 as they were before those changes.

@@ -4,7 +4,7 @@ The owner reviewed phase 2 on Wed 2026-12-02, from
 [the guide for the owner's review](phase-2-review-guide.md), and gave 28 items of feedback,
 kept in the owner's words in [the owner's review feedback](phase-2-review-feedback.md). Every
 item was built in one build on the branch that carries this guide, from about 13:37 on Wed
-2026-12-02 to about 01:30 on Thu 2026-12-03 (Pacific time), the final review's fixes included. This guide says, item by item, what was built, what to look at or try
+2026-12-02 to 02:29 on Thu 2026-12-03 (Pacific time), the final review's fixes included. This guide says, item by item, what was built, what to look at or try
 in the running copy at http://localhost:6238/, and what falls short. Then it gathers in one
 place what falls short or was not done, the decisions the builders made that the owner may
 want to overrule, and how the build was made and checked.
@@ -55,15 +55,18 @@ every instance fits, in the slice service's sentences (too many instances or par
 memory, instances too close, a sliced file too large) and in the front server's refusal of a
 sliced file over 50 MB (decision 1).
 
-**Try:** on the Parts step, add eight parts, scroll to the last and raise its quantity past
-150 together, and add a twenty-sixth part; on the Layout step, drag one instance onto another,
-then away again, several times.
+**Try:** on the Parts step, add eight parts (the repository's `contracts/examples/parts` and
+its folder `real` hold fifteen), scroll to the last and raise its quantity until the
+instances number more than 150 together; on the Layout step, drag one instance onto another,
+then away again, several times. The refusal of a twenty-sixth part needs 25 different part
+files added first, more than the repository holds, so only the pictures "parts-holds" show it.
 Pictures: [panel-1](orchestration/phase-2-feedback/look/panel-1/README.md), the pairs
 "parts-holds", "layout-holds" and "layout-beside", taken before the final review's change, and
 [wizard-r1](orchestration/phase-2-feedback/look/wizard-r1/README.md) for the screens as they
-are now; [final-slice](orchestration/phase-2-feedback/look/final-slice/README.md) for the
-words "print the rest later" on the Layout step, in Arrange's offer and in two of the Preview
-step's failures. Records: [panel-1](orchestration/phase-2-feedback/records/panel-1.md) (three review
+are now; [final-slice](orchestration/phase-2-feedback/look/final-slice/README.md) for
+Arrange's offer, which says "print the rest later", two of the Preview step's failures, which
+say "print them later", and the Layout step with an instance beside the plate, whose words
+did not change. Records: [panel-1](orchestration/phase-2-feedback/records/panel-1.md) (three review
 rounds), [join](orchestration/phase-2-feedback/records/join.md) and
 [the final review's](orchestration/phase-2-feedback/records/final-review.md).
 
@@ -211,14 +214,18 @@ The one-line status at the top turns red in its own place at the same time and n
 problem, and the red messages under the view change with it, whatever showed at the press, so
 the words and the colours always agree. A green note of what the wizard did ("Arranged 4
 instances.") goes at the first move or turn, so it never stands beside a problem the user has
-just made.
+just made. The line at the top of the panel that says why a tab is held ("Layout first: …")
+is drawn over the top of the step, hanging from the tabs, so its coming and going never moves
+the view either; a press on what it covers reaches what is under it.
 
 **Try:** drag an instance onto its neighbour and back without letting go; then, with one
-problem showing, drag a third instance onto them.
+problem showing, drag a third instance onto them, and press the Preview tab.
 Pictures: [layout-1](orchestration/phase-2-feedback/look/layout-1/README.md), the "drag-red"
 pictures, and [join](orchestration/phase-2-feedback/look/join/README.md), both taken again
-after the final review's change, so they show the screens as they are now, and
-[wizard-r1](orchestration/phase-2-feedback/look/wizard-r1/README.md). Records:
+after the final review's change, so they show the screens as they are now,
+[wizard-r1](orchestration/phase-2-feedback/look/wizard-r1/README.md), and
+[wizard-r3](orchestration/phase-2-feedback/look/wizard-r3/README.md) for the line over the
+step. Records:
 [layout-1](orchestration/phase-2-feedback/records/layout-1.md),
 [join](orchestration/phase-2-feedback/records/join.md) and
 [the final review's](orchestration/phase-2-feedback/records/final-review.md).
@@ -261,11 +268,11 @@ Pictures: [layout-2](orchestration/phase-2-feedback/look/layout-2/README.md). Re
   collisions may be caused." in the result (a part in a ring's hole always does). It is Orca's
   warning and is shown as it comes.
 - A part tucked wholly under another's overhang is refused, though nothing of the two is near
-  at any one height: seen from above their outlines overlap.
+  at any one height: seen from above their shadows overlap.
 - A plate made only to defeat the check (many large parts whose footprints all overlap
   while the parts stay apart) is refused as too close once the check's work passes a fixed
-  bound, without its shadows being measured. No real plate comes within a factor of a
-  thousand of the bound.
+  bound, without its shadows being measured. Every plate of real parts stays at least
+  about 800 times under each bound.
 
 ### 15. The slicing card: no expected time
 
@@ -597,7 +604,13 @@ decisions, each numbered.
     allows. The slicing card's line after a slice began again for that reason names no part
     of the service: "This slice began again from the start." Overruling: new words in the
     slice service's answer, the wizard's stage line, the contract's example and the guides
-    that quote them.
+    that quote them. That line shows only for a slice the page knows had begun. A plate that
+    was still waiting gets no such line, since it never began; nor does a page closed and
+    opened again that comes back to a slice the front server no longer knows, since the page
+    cannot tell whether it had begun. Overruling that: the front server would keep, for an
+    ended slice job, whether it had begun, and tell the page, a change of the front server, of
+    [the contract of the wizard and the front server](../contracts/wizard-front-server.md) and
+    of the wizard, with their tests.
 21. **Entering the Preview step waits for the Layout step's check and does not slice a plate
     it holds**; it goes to the Layout step with "Not sliced: the layout needs a change first."
     A tab click straight after turning Supports on could otherwise send a plate the slice
@@ -647,13 +660,15 @@ decisions, each numbered.
 ## How it was built and checked
 
 The build ran in batches, each with its own record, from about 13:37 to 21:40 on Wed
-2026-12-02, Pacific time; the final review's fixes followed in two rounds, from 22:09 that
-evening to about 01:30 on Thu 2026-12-03
+2026-12-02, Pacific time; the final review's fixes followed in three rounds, from 22:09 that
+evening to 02:29 on Thu 2026-12-03
 ([the final review's record](orchestration/phase-2-feedback/records/final-review.md); the
-wizard's rounds have their own records, [wizard-r1](orchestration/phase-2-feedback/records/wizard-r1.md)
-and [wizard-r2](orchestration/phase-2-feedback/records/wizard-r2.md), and pictures,
-[wizard-r1](orchestration/phase-2-feedback/look/wizard-r1/README.md) and
-[wizard-r2](orchestration/phase-2-feedback/look/wizard-r2/README.md)). First a measurement and the contracts: the nested parts sliced with the real
+wizard's rounds have their own records, [wizard-r1](orchestration/phase-2-feedback/records/wizard-r1.md),
+[wizard-r2](orchestration/phase-2-feedback/records/wizard-r2.md) and
+[wizard-r3](orchestration/phase-2-feedback/records/wizard-r3.md), and pictures,
+[wizard-r1](orchestration/phase-2-feedback/look/wizard-r1/README.md),
+[wizard-r2](orchestration/phase-2-feedback/look/wizard-r2/README.md) and
+[wizard-r3](orchestration/phase-2-feedback/look/wizard-r3/README.md)). First a measurement and the contracts: the nested parts sliced with the real
 Orca ([measure-nesting](orchestration/phase-2-feedback/records/measure-nesting.md)), then the
 shared figures, words and plates every lane would build to
 ([contracts](orchestration/phase-2-feedback/records/contracts.md)). Then four lanes at once:
@@ -680,17 +695,19 @@ The last run of each suite, each passing (Pacific time):
 | The slice service's fast suite, two workers | 2,098 | Thu 12-03 01:13 |
 | The front server's fast suite, two workers | 2,040 | Thu 12-03 01:13 |
 | Printer delivery's fast suite, two workers | 1,936 | Thu 12-03 01:13 |
-| The wizard's page tests and tools' tests | 1,388 and 320 | Thu 12-03 01:12 |
-| The wizard's browser suite | 347 | Thu 12-03 00:40 to 01:00 |
-| The joined suite | 92 | Thu 12-03 00:40 to 01:00 |
+| The wizard's page tests and tools' tests | 1,392 and 320 | Thu 12-03 02:08 |
+| The wizard's browser suite | 349 | Thu 12-03 02:25 to 02:28 |
+| The joined suite | 92 | Thu 12-03 02:07 to 02:25 |
 | The slice service with the real Orca | 128 | Thu 12-03 00:02 to 00:06 |
-| The joined walks with the real Orca | 3 | Thu 12-03 01:09 |
-| The contracts' two checks (the words a user reads, the shared plates) | ok | Thu 12-03 01:12 |
+| The joined walks with the real Orca | 3 | Thu 12-03 02:28 |
+| The contracts' two checks (the words a user reads, the shared plates) | ok | Thu 12-03 02:08 |
 
-After the browser suite and the joined suite last ran, nothing changed but documents, the
-descriptions of two picture scripts and the pictures they made. After the slice service
-with the real Orca last ran, the slice service changed only in a comment over one limit and the
-comment of the fast test of it; no call of Orca changed.
+After the wizard's, the joined and the contracts' runs, nothing changed but documents. After
+the fast suites of the slice service, the front server and printer delivery last ran, those
+three changed only in their documents; the wizard's code and its picture scripts changed, and
+the wizard's and the joined runs above came after. After the slice service with the real Orca
+last ran, the slice service changed only in a comment over one limit, the comment of the fast
+test of it and its documents; no call of Orca changed.
 How to run them again:
 
 ```
@@ -700,6 +717,12 @@ make -C delivery test-parallel
 make -C wizard test
 make -C wizard test-browser
 make -C together test
+make -C slice test-upstream
+make -C together test-orca
 python3 contracts/scripts/check_user_words.py
 python3 contracts/scripts/make_nesting_plates.py --check
 ```
+
+Printer delivery's `test-parallel` always runs on two workers. The two runs with the real Orca
+are run one after the other, never together; `make -C together test-orca` takes the
+real-Orca lock itself.
