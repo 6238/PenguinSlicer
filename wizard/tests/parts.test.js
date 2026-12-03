@@ -1,7 +1,7 @@
 // The Parts step's behaviour without a browser window (src/parts.js; wizard/README-details.md,
 // "The Parts step"): a part set from files, one part one row, the page's own limits,
 // POST /api/parts and each refusal and warning, a part the page cannot draw, a part arriving
-// after the user left, New plate, removing a part, the switch that says how STL files are read,
+// after the user left, Remove all parts, removing a part, the switch that says how STL files are read,
 // and a refreshed page taking up its stored parts. The pages here run on the fake front server,
 // the fake clock, the fakes of the browser's storage and locks, and the real worker's code in
 // the test's own thread.
@@ -683,7 +683,7 @@ test('a part arriving on the Parts step, the Layout step or the Preview step say
   }
 });
 
-// ---- removing a part, New plate
+// ---- removing a part, Remove all parts
 
 test('removing a part drops its row, its bytes and its stored entry, stops its upload and the worker forgets it', async () => {
   const page = await openPage();
@@ -703,7 +703,7 @@ test('removing a part drops its row, its bytes and its stored entry, stops its u
   assert.deepEqual(page.panel.notices, []);
 });
 
-test('New plate empties the plate with a new plate_id, keeps the filament, profile and changes, and stops every upload', async () => {
+test('Remove all parts empties the plate with a new plate_id, keeps the filament, profile and changes, and stops every upload', async () => {
   const page = await openPage();
   await page.storage.update({ settings: { filament: 'PLA', profile: 'Draft', changes: { wall_loops: '5' } } });
   await page.parts.addFiles([file('a.stl')]);
@@ -726,7 +726,7 @@ test('New plate empties the plate with a new plate_id, keeps the filament, profi
   assert.deepEqual(page.parts.rows(), []);
 });
 
-test('a part still being added when New plate is pressed does not land on the new plate', async () => {
+test('a part still being added when Remove all parts is pressed does not land on the new plate', async () => {
   let release = null;
   const page = await openPage(browser(), {
     hash: async (bytes) => { if (!release) await new Promise((r) => { release = r; }); return hex(bytes); },
@@ -742,7 +742,7 @@ test('a part still being added when New plate is pressed does not land on the ne
   assert.deepEqual(page.storage.plate().parts, []);
 });
 
-test('a part still being kept in the browser\'s storage when New plate is pressed is never uploaded', async () => {
+test('a part still being kept in the browser\'s storage when Remove all parts is pressed is never uploaded', async () => {
   const page = await openPage();
   let release = null;
   let reached = null;

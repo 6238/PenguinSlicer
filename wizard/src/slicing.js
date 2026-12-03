@@ -185,7 +185,7 @@ export function createSlicing({
   }
 
   // Whether the plate as it stands now is the plate `current` was made from: the same plate (its
-  // plate_id, so that New plate is never the old plate's slice), its instances making up its
+  // plate_id, so that the plate Remove all parts begins never has the old plate's slice), its instances making up its
   // parts' quantities, and the same plate configuration less its ids and local time. Asked at each
   // use, from the stored plate and the configuration, so that a sliced file is only ever shown,
   // previewed, downloaded or sent beside the plate it was made from (phase 2 review, item 22). The

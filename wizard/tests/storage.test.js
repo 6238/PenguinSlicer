@@ -406,7 +406,7 @@ test('a stored plate the page cannot read that another tab holds is left alone',
   assert.deepEqual(b.records.value(`plates/${a.plate.plate_id}`), record);
 });
 
-test('New plate drops the old plate while still holding its lock, so no tab can take it up half-deleted', async () => {
+test('Remove all parts drops the old plate while still holding its lock, so no tab can take it up half-deleted', async () => {
   const b = browser();
   const a = await openTab(b, 'A');
   const old = a.plate.plate_id;
@@ -422,7 +422,7 @@ test('New plate drops the old plate while still holding its lock, so no tab can 
   assert.equal(b.locks.heldBy('A').includes(plateLock(old)), false);
 });
 
-test('New plate drops the plate, bytes and all, and begins another with a new id, keeping the settings when asked', async () => {
+test('Remove all parts drops the plate, bytes and all, and begins another with a new id, keeping the settings when asked', async () => {
   const b = browser();
   const a = await openTab(b, 'A');
   await a.storage.addPart({ sha256: 'aa', units: 'mm', name: 'Bracket' }, bytes(84, 1));
@@ -527,7 +527,7 @@ test('the page\'s own reload is refused, and nothing marked, while a reload woul
   assert.equal(await t.storage.markSelfReload(), true);
 });
 
-test('New plate lets the page\'s own reload happen again after a part the browser refused', async () => {
+test('Remove all parts lets the page\'s own reload happen again after a part the browser refused', async () => {
   const b = browser();
   const a = await openTab(b, 'A');
   b.records.refuse('part-bytes/');

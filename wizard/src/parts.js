@@ -354,7 +354,8 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
       return total > MAX_INSTANCES ? tooManyInstances(total, MAX_INSTANCES) : null;
     },
 
-    // Empties the plate: the parts, the layout and the slice go, with a new plate_id; the
+    // Remove all parts (the Parts step's button): empties the plate, the parts, the layout and
+    // the slice going, and begins it again with a new plate_id, hence the method's name; the
     // filament, the profile and the changes stay. The caller asks the user first.
     async newPlate() {
       generation += 1;

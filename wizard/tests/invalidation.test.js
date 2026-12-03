@@ -185,16 +185,16 @@ test('a part removed and added again in the same place is the sliced plate again
   assert.equal(page.view().kind, 'done');
 });
 
-test('New plate, then the same parts added and placed the same: another plate, never the old plate\'s sliced file', async () => {
+test('Remove all parts, then the same parts added and placed the same: another plate, never the old plate\'s sliced file', async () => {
   const page = await slicedPage();
   const was = plate(page);
   await page.storage.newPlate({ keepSettings: true });
-  await nothingOffered(page, 'New plate');
+  await nothingOffered(page, 'Remove all parts');
   for (const part of was.parts) {
     await page.storage.addPart({ sha256: part.sha256, units: part.units, name: part.name, quantity: part.quantity, record: null }, part.units === 'mm' ? A : B);
   }
   await page.storage.update({ instances: was.instances });
-  await nothingOffered(page, 'New plate, the same parts again');
+  await nothingOffered(page, 'Remove all parts, the same parts again');
   // entering the Preview step slices the new plate
   page.server.script('POST', '/api/slices', steps.answer(202, { slice: { ...accepted().slice, id: 'job-2' } }));
   feedStream(page);

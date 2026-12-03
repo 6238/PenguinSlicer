@@ -531,7 +531,7 @@ test('stored changes wait for the table: none is dropped while the table has not
   assert.deepEqual(again.settings.changes(), [{ name: 'wall_loops', value: '5' }]);
 });
 
-test('New plate keeps the changes', async () => {
+test('Remove all parts keeps the changes', async () => {
   const page = await openPage();
   page.settings.set('wall_loops', '5');
   const plate = await page.storage.newPlate({ keepSettings: true });

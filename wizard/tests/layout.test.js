@@ -355,7 +355,7 @@ test('a listener that throws stops neither the other listeners nor the removal\'
 });
 
 // ---- what the plate remembers of an instance's turn and lie when the parts change
-// (feedback item 12): a part removed, or every part by New plate, is forgotten; a part kept is not.
+// (feedback item 12): a part removed, or every part by Remove all parts, is forgotten; a part kept is not.
 
 const placed = (page) => page.layout.model().instances.map(({ part, lay, angle, x, y }) => ({ part, lay, angle, x, y }));
 
@@ -380,7 +380,7 @@ async function turnAndLayFirst(page) {
   await settleAll(page);
 }
 
-test('New plate forgets every instance\'s turn: the same file added again arrives as a part never seen before', async () => {
+test('Remove all parts forgets every instance\'s turn: the same file added again arrives as a part never seen before', async () => {
   const files = [['Bracket.stl', contractPart('bracket.stl')]];
   const fresh = await freshLayout(files);
   const page = await openPage();

@@ -550,7 +550,7 @@ test('the line shows the countdown of the request that failed earliest', async (
   assert.deepEqual(api.board.state(), { kind: 'unreachable' });
 });
 
-// A request its caller no longer wants (a part removed, or New plate, while its upload is
+// A request its caller no longer wants (a part removed, or Remove all parts, while its upload is
 // retried): stopped by its `signal`, at once, wherever it stands, and the panel line forgets it.
 test('a request stopped while it waits between attempts ends at once as stopped, and the line goes', async () => {
   const { clock, server, api } = setUp();

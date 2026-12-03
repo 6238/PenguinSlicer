@@ -1718,7 +1718,7 @@ after the release where it was at the release and on the pointer's line, the out
 the release as during the turn, and Shift snapping the orientation; instances red during a drag
 exactly while the message at the top shows; F, Ctrl+1, Ctrl+A and Escape do what the table
 says; a lay-down answered before the worker returns the faces shows no patches and then the
-patches; New plate, and a part removed and added again (with and without a page opened in
+patches; Remove all parts, and a part removed and added again (with and without a page opened in
 between), bring the part back fresh, while a changed quantity and a different part added keep
 the existing instances' lay, angle and place.
 
@@ -1815,7 +1815,7 @@ until it answers, then the patches), a worker that has failed, the rotation hand
 driven through `place` and `endDrag` on the real part `elevator-block-carriage.stl`: ten turns of
 9° against one of 90°, alone and three together, the pivot, the handle at and after the release,
 the outline, the sweep past a whole turn and Shift), and what the layout remembers when the parts
-change (New plate, a part removed and added again, with a page opened in between, a quantity
+change (Remove all parts, a part removed and added again, with a page opened in between, a quantity
 changed, a different part added). `tests/geometry/settle.test.js` and
 `tests/geometry/coarse.test.js` for the geometry it added. `tests_browser/test_layout_step.py` in
 Chromium on the real clock (the view draws on animation frames, which a paused fake clock never

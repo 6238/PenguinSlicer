@@ -791,7 +791,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       if (instances.length) recheck();
     }
   });
-  // A part taken off the Parts step (removed, or every part by New plate) is forgotten whatever
+  // A part taken off the Parts step (removed, or every part by Remove all parts) is forgotten whatever
   // step the user is on: its instances, their turn, lie and place, in memory and in the stored
   // plate, so that the same part added again arrives as one never seen before. A part still
   // listed, arriving or not, keeps its instances. It runs in turn, as every other change of the

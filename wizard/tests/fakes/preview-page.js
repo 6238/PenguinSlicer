@@ -44,7 +44,7 @@ export async function openPage({ step = 'layout', changes = {}, ready = null } =
   const api = createApi({ transport: server.transport, clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
   const reports = [];
   const report = (what, fields = {}) => { reports.push({ what, ...fields }); };
-  // the tab's plate is plate-1; New plate begins plate-2, plate-3…
+  // the tab's plate is plate-1; Remove all parts begins plate-2, plate-3…
   let plates = 0;
   const storage = createStorage({ openRecords: () => records.open(), locks: new FakeLocks().forTab('A'), tab: new FakeTab(), clock, newId: () => `plate-${(plates += 1)}`, report });
   const { plate, group } = await storage.begin({ user: ME.user.id, groups: ME.groups });
