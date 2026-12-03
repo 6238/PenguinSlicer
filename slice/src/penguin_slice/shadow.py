@@ -123,13 +123,15 @@ def unplaced(points, angle_cos_sin, offset, x, y):
 def near(segments, boxes):
     """The segments whose bounding box meets one of `boxes` ((minx, miny, maxx, maxy) each);
     past NEAR_BOXES boxes, the one box round them all, which keeps more and costs less."""
-    low, high = np.minimum(segments[:, 0], segments[:, 1]), np.maximum(segments[:, 0], segments[:, 1])
+    x0, y0, x1, y1 = segments[:, 0, 0], segments[:, 0, 1], segments[:, 1, 0], segments[:, 1, 1]
+    lowx, highx = np.minimum(x0, x1), np.maximum(x0, x1)
+    lowy, highy = np.minimum(y0, y1), np.maximum(y0, y1)
     if len(boxes) > NEAR_BOXES:
         boxes = [(min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes),
                   max(b[3] for b in boxes))]
     keep = np.zeros(len(segments), dtype=bool)
     for minx, miny, maxx, maxy in boxes:
-        keep |= (high[:, 0] >= minx) & (low[:, 0] <= maxx) & (high[:, 1] >= miny) & (low[:, 1] <= maxy)
+        keep |= (highx >= minx) & (lowx <= maxx) & (highy >= miny) & (lowy <= maxy)
     return segments[keep]
 
 

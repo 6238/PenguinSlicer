@@ -143,12 +143,15 @@ class Shadows:
     outlines of a detailed part are never held at once. `anchors(i)` gives a point (r, 2)
     of each separate piece of i's outline. `holds(asked, work)`, for asked = {i: points
     (n, 2)}, gives {i: a boolean array (n,)}: which of the points lie in i's shadow, the
-    pairs of a point and a triangle it measures taken from `work` (_Work)."""
+    pairs of a point and a triangle it measures taken from `work` (_Work). `sizes(i)` gives
+    (segments, anchors): what asking for i's outline and for its anchors costs, the whole
+    outline looked at before it is cut; without it, the lengths of what they give."""
 
-    def __init__(self, outline, anchors, holds):
+    def __init__(self, outline, anchors, holds, sizes=None):
         self.outline = outline
         self.anchors = anchors
         self.holds = holds
+        self.sizes = sizes or (lambda i: (len(outline(i)), len(anchors(i))))
 
 
 def hull_shadows(hulls):
@@ -164,7 +167,8 @@ def hull_shadows(hulls):
             work.take(sum(len(points) for points in asked.values()))
             return {i: shapely.intersects(Polygon(hulls[i]), shapely.points(points))
                     for i, points in asked.items()}
-        return Shadows(outline, lambda i: np.asarray(hulls[i][:1], dtype=np.float64), holds)
+        return Shadows(outline, lambda i: np.asarray(hulls[i][:1], dtype=np.float64), holds,
+                       lambda i: (len(hulls[i]), 1))
     return shadows
 
 
@@ -205,13 +209,25 @@ WORK_PAIRS = 10_000_000
 # footprints.
 OUTLINE_SEGMENTS = 8_000_000
 
+# The most segments of outline one check places and anchors it gathers (slice/README-details.md,
+# "The work bound"): an instance's outline placed once for its squares, then once more for
+# each pair it is measured in, the whole outline looked at each time however little of it is
+# near; each instance's anchors gathered once, then one for each square they hold once for
+# each partner whose shadow they are asked about. This grows with the pairs times the
+# outlines, which neither bound above counts: 150 instances of a part of three dense clouds
+# far apart, their footprints all overlapping, would place outlines for minutes and hold
+# gigabytes of anchors while measuring almost nothing. Past it, every pair not yet found apart
+# is decided by its footprints.
+PLACING_WORK = 40_000_000
+
 
 class _OutOfWork(Exception):
-    """The check has measured WORK_PAIRS pairs, or made OUTLINE_SEGMENTS segments of outline."""
+    """The check has measured WORK_PAIRS pairs, made OUTLINE_SEGMENTS segments of outline, or
+    placed PLACING_WORK segments and anchors."""
 
 
 class _Work:
-    """What is left of a check's WORK_PAIRS."""
+    """What is left of a check's WORK_PAIRS (or of another bound given)."""
 
     def __init__(self, pairs=None):
         self.left = WORK_PAIRS if pairs is None else pairs
@@ -259,13 +275,19 @@ class _Outline:
         self.segments = np.asarray(segments, dtype=np.float64).reshape(-1, 2, 2)
         self.low = np.minimum(self.segments[:, 0], self.segments[:, 1])
         self.high = np.maximum(self.segments[:, 0], self.segments[:, 1])
+        # Each column on its own, contiguous: the box tests below cost a few passes, not a
+        # reduction along short rows.
+        self._columns = (np.ascontiguousarray(self.low[:, 0]), np.ascontiguousarray(self.low[:, 1]),
+                         np.ascontiguousarray(self.high[:, 0]), np.ascontiguousarray(self.high[:, 1]))
         if len(self.segments):
-            self.box = (self.low.min(axis=0), self.high.max(axis=0))
+            minx, miny, maxx, maxy = self._columns
+            self.box = (np.array([minx.min(), miny.min()]), np.array([maxx.max(), maxy.max()]))
         self._index = None
 
     def within_box(self, low, high):
         """Whether each segment meets the box from `low` to `high`."""
-        return (self.high >= low).all(axis=1) & (self.low <= high).all(axis=1)
+        minx, miny, maxx, maxy = self._columns
+        return (maxx >= low[0]) & (maxy >= low[1]) & (minx <= high[0]) & (miny <= high[1])
 
     def index(self):
         """A spatial index of the segments' bounding boxes."""
@@ -289,7 +311,8 @@ def _outlines_within(a, b, limit, direct_pairs=DIRECT_SEGMENT_PAIRS, work=None):
     if not keep_b.any():
         return False
     near_b, near_low, near_high = b.segments[keep_b], b.low[keep_b], b.high[keep_b]
-    low, high = near_low.min(axis=0) - limit, near_high.max(axis=0) + limit
+    minx, miny, maxx, maxy = (column[keep_b] for column in b._columns)
+    low, high = np.array([minx.min(), miny.min()]) - limit, np.array([maxx.max(), maxy.max()]) + limit
     keep_a = a.within_box(low, high)
     if not keep_a.any():
         return False
@@ -389,71 +412,96 @@ def check_placement(instances, parts, plate, shadows=None):
     return problems
 
 
-def _close_pairs(pairs, found, hulls, limit, work):
+def _close_pairs(pairs, found, hulls, limit, work, placing=None):
     """The pairs (i, j) of `pairs` whose shadows (Shadows `found`) are at most `limit`
     apart. First by their outlines: an end of each in one square of _cells, else measured.
     Then, for the pairs whose footprints meet and whose outlines stay apart, whether a piece
     of one lies inside the other (_contained). The pairs measured are taken from `work`
-    (_Work); when it runs out, every pair not yet found apart is close, as its footprints
-    are."""
-    cells = {i: _cells(found.outline(i), limit) for i in {k for pair in pairs for k in pair[:2]}}
+    (_Work), and each outline placed and anchor gathered from `placing` (a _Work of
+    PLACING_WORK by default), before it is asked for; when either runs out, every pair not
+    yet found apart is close, as its footprints are."""
+    placing = placing or _Work(PLACING_WORK)
+
+    def outline(k):
+        placing.take(found.sizes(k)[0])
+        return found.outline(k)
     close, apart, passed = set(), [], set()
     current = (None, None)          # the first instance's outline, kept while its pairs are measured
     try:
+        cells = {i: _cells(outline(i), limit) for i in sorted({k for pair in pairs for k in pair[:2]})}
         for i, j, meet in pairs:
             if not cells[i].isdisjoint(cells[j]):
                 close.add((i, j))
                 continue
             if current[0] != i:
-                current = (i, _Outline(found.outline(i)))
-            if _outlines_within(current[1], _Outline(found.outline(j)), limit, work=work):
+                current = (i, _Outline(outline(i)))
+            if _outlines_within(current[1], _Outline(outline(j)), limit, work=work):
                 close.add((i, j))
             elif meet:
                 apart.append((i, j))
             else:
                 passed.add((i, j))
-        close.update(_contained(apart, found, hulls, limit, work))
+        close.update(_contained(apart, found, hulls, limit, work, placing))
         passed.update(set(apart) - close)
     except _OutOfWork:
         close.update((i, j) for i, j, _ in pairs if (i, j) not in passed)
     return close
 
 
-def _contained(apart, found, hulls, limit, work):
+def _one_a_square(points, side):
+    """(kept, standing): one of `points` (n, 2) for each square of side `side` that holds
+    some, and for each point the index in `kept` of the one that stands for its square. Far
+    off any plate, or with no side, every point stands for itself."""
+    if side > 0 and len(points) and (np.abs(points) < 1e6).all():
+        _, first, inverse = np.unique(np.floor(points / side).astype(np.int64), axis=0,
+                                      return_index=True, return_inverse=True)
+        return points[first], inverse.reshape(-1)
+    return points, np.arange(len(points))
+
+
+def _contained(apart, found, hulls, limit, work, placing=None):
     """The pairs (i, j) of `apart`, whose outlines are more than `limit` apart, in which a
     piece of one lies inside the other's shadow, asked of `found.holds` all at once.
 
     The work is bounded by the plate's area, not by the parts' triangles. An anchor of j
     that lies in i's shadow lies more than `limit` from i's outline; one that does not lies
     more than `limit` from the shadow, so the two are more than 2 x limit apart. So two
-    anchors closer than 2 x limit share their answer, and of the anchors in one square of
-    side limit / 2 (its diagonal 0.71 x limit, well within it) only one stands for them all. And one that lies in the shadow lies more than `limit`
-    inside it, so inside i's footprint (`hulls`) too: only one that does is asked about."""
+    anchors closer than 2 x limit share their answer, whichever instances they belong to,
+    and of the anchors in one square of side limit / 2 (its diagonal 0.71 x limit, well
+    within it) only one stands for them all: each instance's anchors are gathered once and
+    cut to one a square, then each outer's partners' squares are cut again. And one that
+    lies in the shadow lies more than `limit` inside it, so inside i's footprint (`hulls`)
+    too: only one that does is asked about, and only the owners of those are kept. Each
+    anchor gathered and each square handed to a partner is taken from `placing` (_Work)."""
+    placing = placing or _Work(PLACING_WORK)
     side = limit / 2
-    anchors, owners = {}, {}
+    squares, partners = {}, {}
     for i, j in apart:
-        for inner, outer in ((j, i), (i, j)):
-            points = np.asarray(found.anchors(inner), dtype=np.float64).reshape(-1, 2)
-            anchors.setdefault(outer, []).append(points)
-            owners.setdefault(outer, []).append(np.full(len(points), inner))
-    asked, standing, deep = {}, {}, {}
-    for outer, groups in anchors.items():
-        points = np.concatenate(groups)
-        if side > 0 and len(points) and (np.abs(points) < 1e6).all():
-            _, first, inverse = np.unique(np.floor(points / side).astype(np.int64), axis=0,
-                                          return_index=True, return_inverse=True)
-            points, standing[outer] = points[first], inverse.reshape(-1)
-        else:
-            standing[outer] = np.arange(len(points))
+        partners.setdefault(i, []).append(j)
+        partners.setdefault(j, []).append(i)
+    asked, owners = {}, {}
+    for outer in sorted(partners):
+        groups = []
+        for inner in partners[outer]:
+            if inner not in squares:
+                placing.take(found.sizes(inner)[1])
+                points = np.asarray(found.anchors(inner), dtype=np.float64).reshape(-1, 2)
+                squares[inner] = _one_a_square(points, side)[0]
+            placing.take(len(squares[inner]))
+            groups.append(squares[inner])
+        points, standing = _one_a_square(np.concatenate(groups), side)
         # 0.01 mm of slack for the footprint's points, kept to 0.001 mm.
-        deep[outer] = _deep_inside(hulls[outer], points, limit - 0.01)
-        if deep[outer].any():
-            asked[outer] = points[deep[outer]]
+        deep = _deep_inside(hulls[outer], points, limit - 0.01)
+        if deep.any():
+            where = np.cumsum(deep) - 1             # each deep point's place among those asked
+            keep = deep[standing]
+            inners = np.repeat(partners[outer], [len(group) for group in groups])
+            asked[outer] = points[deep]
+            owners[outer] = (where[standing[keep]], inners[keep])
     answers = found.holds(asked, work) if asked else {}
     close = set()
-    for outer in asked:
-        held = np.zeros(len(deep[outer]), dtype=bool)
-        held[deep[outer]] = np.asarray(answers[outer], dtype=bool)
-        for inner in np.unique(np.concatenate(owners[outer])[held[standing[outer]]]).tolist():
+    for outer, (where, inners) in owners.items():
+        held = np.asarray(answers[outer], dtype=bool)[where]
+        for inner in np.unique(inners[held]).tolist():
             close.add((min(outer, inner), max(outer, inner)))
     return close

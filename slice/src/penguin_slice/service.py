@@ -533,7 +533,11 @@ def _shadows(instances, entries, meshes, regions):
             triangles = Triangles(meshes.triangles(ref), turn_matrix(turn), entries[ref].footprints[turn]["offset"])
             answers.update((i, triangles.hold(unplaced(asked[i], *move(i)), work)) for i in indices)
         return answers
-    return Shadows(outline_of, anchors_of, holds)
+
+    def sizes(i):
+        segments, anchors = turned[instances[i]["ref"], turn_of(instances[i])]
+        return len(segments), len(anchors)
+    return Shadows(outline_of, anchors_of, holds, sizes)
 
 
 def _normalised(instance):

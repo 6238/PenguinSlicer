@@ -450,6 +450,27 @@ class TestTheContainmentWork:
         assert [p["instances"] for p in problems] == [[0, 1]]
         assert log == [{0: 2}]
 
+    def test_every_anchor_gathered_and_square_handed_on_is_counted(self):
+        """Two dusts of 1,000 anchors in the big square: each instance's anchors are
+        gathered once (1,000 + 1,000 + 1), and each partner is handed one anchor a square
+        (the dusts' squares to the big square, its one corner to each dust). Exactly that
+        much placing work passes; one less is out of work."""
+        rng = np.random.default_rng(11)
+        anchors = {0: np.array([[100.0, 100.0]]), 1: 140.0 + rng.uniform(-1.0, 1.0, (1000, 2)),
+                   2: 160.0 + rng.uniform(-1.0, 1.0, (1000, 2))}
+        hulls = [[(100.0, 100.0), (200.0, 100.0), (200.0, 200.0), (100.0, 200.0)],
+                 [(139.0, 139.0), (141.0, 139.0), (141.0, 141.0), (139.0, 141.0)],
+                 [(159.0, 159.0), (161.0, 159.0), (161.0, 161.0), (159.0, 161.0)]]
+        found = plate.Shadows(lambda i: np.zeros((0, 2, 2)), lambda i: anchors[i],
+                              lambda asked, work: {i: np.zeros(len(p), dtype=bool) for i, p in asked.items()},
+                              lambda i: (0, len(anchors[i])))
+        squares = [len(plate._one_a_square(anchors[i], 2.5)[0]) for i in (0, 1, 2)]
+        needed = 2001 + squares[1] + squares[2] + 2 * squares[0]
+        apart = [(0, 1), (0, 2)]
+        assert plate._contained(apart, found, hulls, 5.0, plate._Work(10 ** 6), plate._Work(needed)) == set()
+        with pytest.raises(plate._OutOfWork):
+            plate._contained(apart, found, hulls, 5.0, plate._Work(10 ** 6), plate._Work(needed - 1))
+
     def test_anchors_more_than_the_spacing_apart_are_asked_apart(self):
         """Two anchors 5.2 mm apart, one held and one not: a square of side half the spacing
         never holds both (one of 6 mm would)."""
@@ -549,6 +570,59 @@ class TestTheWorkBound:
         assert pytest.raises(PlateConfigurationRefused, read, Parts(tmp_path), instances).value.error_code == \
             "slice.placement_too_close"
         assert made == [1]
+
+    @staticmethod
+    def lattice(count=4):
+        """`count` instances of a part made of three tetrahedra 1 mm across at the corners of
+        a triangle 60 mm across, on a grid 7 mm square: every footprint overlaps every
+        other, while the tetrahedra stay about 6 mm apart, so every pair is near, none
+        shares a square, and no two segments come within the spacing (the review's hostile
+        plate, small)."""
+        base = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=float)
+        corners = np.array([[0, 0, 0], [60, 0, 0], [0, 60, 0]], dtype=float)
+        vertices = (base[None] + corners[:, None]).reshape(-1, 3)
+        faces = np.array([[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]])[None] + 4 * np.arange(3)[:, None, None]
+        data = mesh_stl(vertices, faces.reshape(-1, 3))
+        instances = [corner(100.0 + 7.0 * (k % 2), 100.0 + 7.0 * (k // 2), ref="lattice") for k in range(count)]
+        return instances, (("lattice", "Lattice", data),)
+
+    def test_a_lattice_of_overlapping_footprints_passes_by_its_outlines(self, tmp_path):
+        instances, store = self.lattice()
+        assert len(read(Parts(tmp_path), instances, store_parts=store).instances) == 4
+
+    def test_each_outline_placed_and_anchor_gathered_is_counted(self, tmp_path, monkeypatch):
+        """Placing an outline for a pair costs its whole outline, and gathering its anchors
+        each anchor, however few pairs of segments come near: the check stops at
+        plate.PLACING_WORK and refuses the plate by name, having placed no more than the
+        bound and one outline."""
+        instances, store = self.lattice()
+        placed_points = []
+        real = service.placed
+        monkeypatch.setattr(service, "placed", lambda points, *args: placed_points.append(len(points))
+                            or real(points, *args))       # segments of an outline, or anchors
+        parts = Parts(tmp_path)
+        read(parts, instances, store_parts=store)
+        needed = sum(placed_points)
+        placed_points.clear()
+        monkeypatch.setattr(plate, "PLACING_WORK", needed // 3, raising=False)
+        report = pytest.raises(PlateConfigurationRefused, read, parts, instances, store_parts=store).value
+        assert report.error_code == "slice.placement_too_close"
+        assert report.where == {"part": "Lattice", "instance": "Lattice #1", "other_instance": "Lattice #2"}
+        assert sum(placed_points) <= needed // 3 + max(placed_points)
+
+    def test_each_instances_anchors_are_gathered_once(self, tmp_path, monkeypatch):
+        """However many partners an instance has, its anchors are placed once in a check."""
+        instances, store = self.lattice()
+        gathered = []
+        real = plate._close_pairs
+
+        def counting(pairs, found, *args, **kwargs):
+            anchors = found.anchors
+            found.anchors = lambda i: gathered.append(i) or anchors(i)
+            return real(pairs, found, *args, **kwargs)
+        monkeypatch.setattr(plate, "_close_pairs", counting)
+        read(Parts(tmp_path), instances, store_parts=store)
+        assert sorted(gathered) == [0, 1, 2, 3]
 
     @pytest.mark.parametrize("count", [1, shadow.DIRECT_POINTS + 1])
     def test_a_point_under_a_triangles_box_is_counted(self, count):
