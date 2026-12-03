@@ -425,9 +425,9 @@ def _contained(apart, found, hulls, limit, work):
 
     The work is bounded by the plate's area, not by the parts' triangles. An anchor of j
     that lies in i's shadow lies more than `limit` from i's outline; one that does not lies
-    more than `limit` from the shadow. So two anchors closer than `limit` share their
-    answer, and of the anchors in one square of side limit / 2 (its diagonal 0.71 x limit)
-    only one stands for them all. And one that lies in the shadow lies more than `limit`
+    more than `limit` from the shadow, so the two are more than 2 x limit apart. So two
+    anchors closer than 2 x limit share their answer, and of the anchors in one square of
+    side limit / 2 (its diagonal 0.71 x limit, well within it) only one stands for them all. And one that lies in the shadow lies more than `limit`
     inside it, so inside i's footprint (`hulls`) too: only one that does is asked about."""
     side = limit / 2
     anchors, owners = {}, {}

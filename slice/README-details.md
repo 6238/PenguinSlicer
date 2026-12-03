@@ -1702,8 +1702,9 @@ contract's tolerance:
    (`mesh._unique_rows`), edges of no length dropped and edges on one segment kept once; each
    separate piece of the outline gets one anchor, its rightmost corner in the turned part's
    own frame. `service._shadows` makes the outline once for each part and turn, keeps it
-   about the footprint's centre in single precision (a few hundred-thousandths of a
-   millimetre at most), drops the part's mesh, and places an instance's outline when asked
+   and its anchors about the footprint's centre in single precision (a few
+   hundred-thousandths of a millimetre at most), drops the part's mesh, stops at
+   `plate.OUTLINE_SEGMENTS` segments made in all (the work bound below), and places an instance's outline when asked
    for, cut to its `regions` (`shadow.near`; past `shadow.NEAR_BOXES`, 8 boxes, the one box
    round them all). `plate._close_pairs` then decides each pair: an end of each outline in
    one square of a grid of side `limit / sqrt(2)` (`plate._cells`) is a sure answer, since
@@ -1718,10 +1719,11 @@ contract's tolerance:
    outlines stay apart is too close only if a whole piece of one's outline lies inside the
    other's shadow, which that piece's anchor shows. An anchor of j in i's shadow lies more
    than the limit from i's outline, so more than the limit inside the shadow and inside i's
-   footprint; one not in it lies more than the limit from the shadow. So two anchors closer
-   than the limit share their answer: the anchors asked of i, of all its partners at once,
-   are cut to one for each square of a grid of side `limit / 2` (its diagonal 0.71 times the
-   limit), and of those only the ones more than `limit - 0.01` mm inside i's footprint are
+   footprint; one not in it lies more than the limit from the shadow, so the two lie more
+   than twice the limit apart. So two anchors closer than twice the limit share their
+   answer: the anchors asked of i, of all its partners at once, are cut to one for each
+   square of a grid of side `limit / 2` (its diagonal 0.71 times the limit, well within
+   twice it), and of those only the ones more than `limit - 0.01` mm inside i's footprint are
    asked (`plate._deep_inside`, a look-up in the footprint moved in by that much with mitred
    corners, which for a convex polygon is exactly the points that far from every side; the
    0.01 mm for the footprint's points, kept to 0.001 mm). The others take the answer of the
@@ -1744,7 +1746,20 @@ the spacing). The refusal is the usual `slice.placement_too_close`, naming the f
 pair. A pair found apart before the work ran out stays passed. The figure is about two
 seconds of measuring on an aarch64 Linux machine; the heaviest plates the repository has
 use 12,236 (two Tops bricked), and the heaviest made up for the worst case 297,648 (150
-dense corners each laid by a rotation of its own). Step 3's squares bound its questions by
+dense corners each laid by a rotation of its own).
+
+Making the outlines is bounded the same way. One check makes at most
+`plate.OUTLINE_SEGMENTS` (8,000,000) segments of outline over every part and turn it
+projects; `service._shadows` counts each outline as it is made and, past the figure, drops
+the part's mesh and raises `plate._OutOfWork`, which `plate.check_placement` takes as every
+pair whose footprints come within the spacing being too close, refused as
+`slice.placement_too_close` naming the first such pair. A turn costs about 10 ms for the
+part's edges and 0.33 µs for each segment it keeps, so the bound holds making the outlines to
+about 3 s and holding them to about 200 MB (16 bytes a segment and 8 an anchor), whatever the
+parts; without it, 150 turns of a part whose 157,284 triangles are all separate specks would
+make 17.7 million segments, 11 s and over 700 MB. The heaviest plates the repository has make
+9,437 (two Tops bricked; the others need no outline), and the heaviest made up for the worst case 5,898,150 (150 dense
+corners each laid by a rotation of its own, 39,321 a turn). Step 3's squares bound its questions by
 the area of the footprints, not by the number of pieces a part is made of: a part of 39,321
 separate specks 6 mm square in a ring's hole asks at most 16 points, where it would
 otherwise ask 39,321.
@@ -1760,15 +1775,18 @@ four sides; the edges inside an L left out; a ring's two anchors; a triangle see
 `Triangles`, a point at a time and in batches; the sure answers, among them a property test
 of 300 pairs of ends more than the spacing and up to 12 mm apart never sharing a square, and
 `_deep_inside`; nested corners by their true outlines passing at 5.01 mm and refused at
-4.99 mm; a box wholly under the ledge's shelf refused from either side, and one 5.5 mm
-inside the shelf's end, drawn far from its own origin, refused from either side; a box just
-past the side of a corner's footprint that spans its hollow, passing; a spacer in a ring's
-hole; 12 mm with supports; the containment's questions, 1,000 anchors in a 2 mm square
+4.99 mm; a box wholly under the ledge's shelf refused from either side, and one 5.5 mm and
+one 5.02 mm inside the shelf's end, drawn far from its own origin, refused from either side;
+a box just past the side of a corner's footprint that spans its hollow, passing; a spacer in
+a ring's hole; three instances in which the instance too close to one is that one's second partner, and
+in the other order its first; 12 mm with supports; the containment's questions, 1,000 anchors in a 2 mm square
 asked at most four times, anchors near the footprint's side never asked, each answer given
 to its own instance, and two anchors 5.2 mm apart asked apart; the work bound, pairs found
 apart before it runs out staying apart, a pair waiting to be asked inside refused, the
 nested corners turned 45 degrees passing with 24 pairs and refused with 23, each way of
-measuring counting its pairs; the outlines compared directly and through the index, to its
+measuring counting its pairs; the outline bound, nested corners passing with 6 segments and
+refused by name with 5, in two turns with 12 and 11, and no outline made after the bound is
+passed; the outlines compared directly and through the index, to its
 last batch, against GEOS; only near instances' parts read; each part read once; the outline
 cut to its regions; a part gone from the part store; and a property test of 60 random
 placements of two corners against the union of triangles),
@@ -1780,7 +1798,14 @@ through the HTTP interface (`POST /slices` alone, the parts uploaded first, no O
 an aarch64 Linux machine with 8 CPUs shared with other work, three runs of each plate:
 before the rule measured shadows (the code of commit `584c026`, footprints measured) on Wed
 2026-12-02 between 17:21 and 17:26 PT (load 2 to 3), and with the work bound on Wed
-2026-12-02 between 18:39 and 18:42 PT (load 1 to 3). The footprint of a turn is found
+2026-12-02 between 18:39 and 18:42 PT (load 1 to 3). The two plates of 150 dusts were
+measured with the outline bound on Wed 2026-12-02 at 19:11 PT (load 2 to 3), each in its own
+process, and before the rule measured shadows by the review of Wed 2026-12-02 at 19:03 PT
+(one run each); with the outline bound, every other plate of the table was measured again
+on Wed 2026-12-02 between 19:07 and 19:10 PT, each within a tenth of a second of the figures
+below with the same answer, but for two runs under heavier load: the 25 different dense
+corners, 3.27 to 3.72 s, and 150 dense corners each laid by a rotation of its own, 6.38 to
+7.04 s. The footprint of a turn is found
 faster (`mesh._hull_candidates` keeps only the points that may be corners of the hull
 before shapely takes the hull), which pays for most of the outlines' cost on the plate of
 150 rotations. The peaks are each plate's own process, from the runs of the first
@@ -1805,6 +1830,8 @@ there is that process's so far, at most the plate's own:
 | 72 rings and their dust | 144, 2 | | refused, out of work, 3.92 to 4.26 | 250 to 252 |
 | A fan ring and its dust | 2, 2 | | refused, out of work, 2.31 to 2.56 | 252 |
 | 72 fan rings and their dust | 144, 2 | | refused, out of work, 2.84 to 3.17 | 252 to 256 |
+| 150 dusts 10 mm apart (`dust-150-flat`) | 150, 1 | refused, 0.02 | refused, out of work, 3.07 to 3.17 | 150, 277 to 286 |
+| 150 dusts, each laid by a rotation of its own (`dust-150-turns`) | 150, 1 | refused, 7.0 | refused, past the outline bound, 5.18 to 5.36 | 150, 275 to 285 |
 
 The heaviest plates of real parts the repository has are decided in hundredths of a second,
 as before; 150 pulleys are faster than before, since the pairs of footprints now come from a
@@ -1816,6 +1843,11 @@ footprints overlap, put every neighbouring pair through its outlines. The guide'
 accepting the largest plate before was up to 5.8 seconds; every plate here stays under it
 but the one of 150 rotations, which costs 150 footprints and 150 outlines of 157,284
 triangles each, 6.2 to 6.5 seconds, against 6.5 seconds before for its footprints alone.
+The dusts laid each by a rotation of their own are the worst case for making outlines (every
+triangle a separate speck, 117,963 segments a turn): the check stops at the outline bound
+after 68 of the 150 outlines and refuses the plate in 5.2 to 5.4 seconds, under the 7.0
+seconds the check on footprints alone took on it; without the bound it took 15.4 seconds and
+775 MB.
 The resident peak is the whole process's, the uploads' checks included; the 25 parts' peak
 is mostly theirs.
 

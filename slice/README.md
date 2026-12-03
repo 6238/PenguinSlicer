@@ -344,15 +344,19 @@ checks.
 The work of this check is bounded by the plate, not by how the parts are drawn. Asking
 whether one instance lies inside another's shadow costs at most one question for each
 square of 2.5 mm of the other's footprint, however many separate pieces the instance is
-made of, since two pieces that close together always get the same answer. And the check
-counts the pairs of edges and of triangles it measures, up to ten million, about two
-seconds of measuring. A part drawn to defeat the check (tens of thousands of separate specks
-in a ring's hole, or thousands of long thin triangles laid over one another a few
-millimetres from them) would need hundreds of millions. Past ten million, every pair of
-instances not yet found far enough apart is refused as too close, which is what their
-footprints say; the report names both instances as usual. Every plate of real parts the
-repository has needs under 13,000, and the heaviest plate made up for the worst case under
-300,000.
+made of, since two pieces that close together always get the same answer. The check counts
+the pairs of edges and of triangles it measures, up to ten million, about two seconds of
+measuring. A part drawn to defeat the check (tens of thousands of separate specks in a
+ring's hole, or thousands of long thin triangles laid over one another a few millimetres
+from them) would need hundreds of millions. And it counts the edges of outline it takes
+from the parts, up to eight million, which bounds the time spent taking them to about three
+seconds and the memory they hold to about 200 MB: 150 instances of a part of separate
+specks, each laid a different way, would need nearly eighteen million, eleven seconds and
+over 700 MB. Past either figure, every pair of instances not yet found far enough apart is
+refused as too close, which is what their footprints say; the report names both instances
+as usual. Every plate of real parts the repository has needs under 13,000 pairs, and the
+heaviest plate made up for the worst case under 300,000 pairs and six million edges of
+outline.
 
 Two things are deliberately not checked before slicing: the memory a plate will need, and
 the triangles of the whole plate. No rule was found that refuses the plates Orca cannot
@@ -1045,7 +1049,13 @@ of a ring of 156,000 triangles, take 0.6 seconds for one ring, 3.4 to 3.6 second
 rings (accepted), and 3.9 to 4.3 seconds for 72 rings, refused once the check has measured
 its ten million pairs; with long thin triangles laid over the ring as well, 2.3 to 3.2
 seconds, refused. Before the work was bounded the same plates took 23 seconds for one ring
-and nearly two minutes for 13, holding the request all that time.
+and nearly two minutes for 13, holding the request all that time. The worst case for the
+edges of outline is 150 instances of a part of 39,321 separate specks, each laid by a turn
+of its own: it is refused once the check has taken eight million edges, after 5.2 to 5.4
+seconds and with the slice service holding under 300 MB, where the check on footprints
+alone took 7.0 seconds on it; without that bound it took 15.4 seconds and 775 MB. The same
+150 instances laid flat are refused in 3.1 to 3.2 seconds, once the ten million pairs are
+measured.
 
 | Limit | Figure | What it bounds, and where the figure comes from | How it is checked |
 |---|---|---|---|

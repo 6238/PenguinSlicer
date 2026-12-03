@@ -27,7 +27,9 @@ in the hole of a ring of 156,000 triangles, so that tens of thousands of anchors
 inside the ring's footprint; the fan ring adds long thin overlapping triangles that bring
 hundreds of millions of pairs of segments within reach of the dust. They show the work
 bound of the check (plate.WORK_PAIRS): the plates under it are accepted, those over it are
-refused by their footprints, and none takes much longer than the bound's measuring.
+refused by their footprints, and none takes much longer than the bound's measuring. The
+dust alone, 150 instances each laid by a rotation of its own, shows the bound on the
+outlines the check makes (plate.OUTLINE_SEGMENTS).
 """
 import argparse
 import hashlib
@@ -221,6 +223,22 @@ def ring_plate(pairs, fan=False):
     return [ring_stl, dust_stl], _configuration(parts, instances)
 
 
+def dust_plate(turns):
+    """150 instances of the dust 10 mm apart, their footprints overlapping: laid flat, or
+    each by a rotation of its own about the vertical (2.3 degrees more each), so that the
+    check makes 150 outlines of 117,963 segments, past its bound on the outlines it makes."""
+    data = dust()
+    instances = []
+    for k in range(limits.MAX_INSTANCES):
+        place = {"angle": 0, "x": 60.0 + (k % 15) * 10.0, "y": 60.0 + (k // 15) * 10.0}
+        if turns:
+            half = math.radians(k * 2.3) / 2
+            instances.append({"ref": "dust", "rotation": [math.cos(half), 0.0, 0.0, math.sin(half)], **place})
+        else:
+            instances.append({"ref": "dust", "orientation": "+z", **place})
+    return [data], _configuration({"dust": _part("Dust", data)}, instances)
+
+
 def frc_plate(name, supports):
     configuration = frc_parts.plate_configuration(frc_parts.PLATES[name])
     configuration["overrides"] = {"enable_support": "1" if supports else "0"}
@@ -254,6 +272,8 @@ PLATES = {
     "rings-and-dust-72": lambda: ring_plate(72),
     "fan-ring-and-dust-1": lambda: ring_plate(1, fan=True),
     "fan-rings-and-dust-72": lambda: ring_plate(72, fan=True),
+    "dust-150-flat": lambda: dust_plate(False),
+    "dust-150-turns": lambda: dust_plate(True),
 }
 
 
