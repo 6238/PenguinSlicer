@@ -181,8 +181,12 @@ export function createPreviewStep(section, { slicing, store, clock, result = nul
     $('#slice-stage').textContent = c.stage;
     $('#slice-elapsed').textContent = c.elapsed;
     word.textContent = c.elapsedWord;
+    // The mockup's place for the time expected now holds only the line of no news, in amber; the
+    // card shows no time left (phase 2 review, item 15).
     sep.hidden = !c.news;
-    $('#slice-news').textContent = c.news;
+    const news = $('#slice-expected');
+    news.textContent = c.news;
+    news.className = c.news ? 'late' : '';
     fill.style.strokeDashoffset = String(RING * (1 - c.fraction));
     $('#slice-bar-fill').style.width = `${(c.fraction * 100).toFixed(1)}%`;
     layers.forEach((rect, i) => rect.classList.toggle('on', i < c.litLayers));
