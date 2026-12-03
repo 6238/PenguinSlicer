@@ -228,3 +228,31 @@ got a test seen failing for the right reason before the fix. Decisions and the s
 Suites run after the fixes: the wizard's fast suite (1,380 page tests and 320 tool tests
 passed), its browser suite (344 passed), both contract scripts ("ok"), and the joined suite
 (92 passed).
+
+## Round 1, together
+
+Written Wed 12-02 23:30 PT (2026-12-02, Pacific).
+
+1. **The stand-in Orca still writes the same bytes for every plate (minor, item 22).** Found
+   true: `slice/tests/fake_orca.py` wrote one G-code for every plate, so the joined suite
+   could tell slice jobs apart only by their details' `slice`, and the request in
+   [the invalidation review's record](invalidation-review.md) had no taker. Built, not
+   deferred (commit `972fd77`): the stand-in now writes, after the G-code's header, the
+   line `; fake orca plate:` naming each build item's object and transform, as read from
+   the plate 3MF Orca is given. The slice service's fast suite has
+   `test_the_stand_ins_sliced_file_tells_one_plate_from_another_by_its_bytes` (the same
+   plate twice gives the same G-code, a moved instance other G-code differing only in that
+   line), seen failing before the change. The joined suite's two item 22 scenarios in
+   `together/tests/test_browser_scenarios.py` now check that the downloaded bytes are the
+   changed plate's sliced file and that its placement line differs from the out-of-date
+   sliced file's; the second scenario is now marked `keep_sliced`. Both were seen failing
+   against the old stand-in (no placement line) and passing with the new one. The joined
+   suite's guide, the slice service's details and the front server's details say so.
+
+   Ruling: the line lives in the G-code rather than a new archive member, since the slice
+   service's checks of the archive and the page's layer preview both read the G-code
+   already and ignore a comment; it compares G-code, not whole archives, because the zip's
+   own timestamps make two archives of the same plate differ anyway.
+
+Suites run after the fix: the slice service's fast suite (2,098 passed); the joined suite's
+browser scenarios alone (4 passed); the whole joined suite (92 passed in 1,087 s, random seed 1909795258).
