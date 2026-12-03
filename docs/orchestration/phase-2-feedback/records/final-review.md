@@ -227,4 +227,4 @@ got a test seen failing for the right reason before the fix. Decisions and the s
 
 Suites run after the fixes: the wizard's fast suite (1,380 page tests and 320 tool tests
 passed), its browser suite (344 passed), both contract scripts ("ok"), and the joined suite
-(see [the batch's record](wizard-r1.md) for its count).
+(92 passed).

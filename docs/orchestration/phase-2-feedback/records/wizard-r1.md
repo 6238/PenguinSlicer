@@ -89,4 +89,5 @@ Nothing.
 - Wizard fast suite (`make -C wizard test`): 1,380 page tests and 320 tool tests passed.
 - Wizard browser suite (`make -C wizard test-browser`): 344 passed.
 - Contract scripts: `check_user_words.py` ok, `make_nesting_plates.py --check` ok.
-- Joined suite (`make -C together test`): see the line below.
+- Joined suite (`make -C together test`): 92 passed in 18 minutes, run because the Layout
+  step's page changed under the suite's nesting walk.
