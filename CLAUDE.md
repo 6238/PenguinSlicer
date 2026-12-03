@@ -58,7 +58,13 @@ says.
   [the relay and its caller](contracts/relay-caller.md) (phase 5),
   [the error report](contracts/error-report.md) and
   [the progress report](contracts/progress-report.md). Each describes the code as built
-  unless it says otherwise.
+  unless it says otherwise. Two scripts beside them, standard library only, hold the
+  components to the contracts: `python3 contracts/scripts/check_user_words.py` checks the
+  error report's words (the service's two sentences for a failure of the service, and no
+  word of the inside of the service in any other sentence a user reads), and
+  `python3 contracts/scripts/make_nesting_plates.py --check` checks the shared plates of
+  nested parts that hold the wizard's and the slice service's placement checks in
+  agreement (without `--check` it writes them). The fast suites run both.
 - **The wizard looks like the mockup.**
   [docs/mockups/print-wizard](docs/mockups/print-wizard/index.html), at version 8, is the
   reference for the look and is kept; it is never edited and never thrown away. The

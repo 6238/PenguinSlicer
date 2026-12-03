@@ -271,7 +271,7 @@ The limits of [Limits](#limits) stand, with these changes:
 
 | Limit | Value | Meaning |
 |---|---|---|
-| `MAX_PLATE_CONFIGURATION_BYTES` | 1,048,576 (1 MB; *proposed*) | The whole plate configuration, all its settings included. It bounds what one submission can make the slice service read. A larger one is refused (`slice.bad_plate_configuration`) before it is read. |
+| `MAX_PLATE_CONFIGURATION_BYTES` | 1,048,576 (1 MB; accepted by the owner on Wed 2026-12-02) | The whole plate configuration, all its settings included. It bounds what one submission can make the slice service read. A larger one is refused (`slice.bad_plate_configuration`) before it is read. |
 | `MAX_PARTS` | 25, as built | Different parts the instances on one plate use. It no longer bounds an upload, since no file is sent with a plate configuration; it bounds the parts one plate makes the slice service hold. |
 | `MAX_PART_BYTES` and `MAX_PART_TRIANGLES` | As built | Now applied to each part when it is uploaded, by itself, and not to the plate configuration. |
 

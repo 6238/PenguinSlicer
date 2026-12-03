@@ -240,8 +240,9 @@ is typed until the daemon collects its token, normally under half a minute.
 
 **What a user sees.** With no printer paired, the printer-status icon reads "No
 printer" and the printer details hold the pairing form. The Send step has no form of its
-own and offers no Send: it says that no printer is paired with PenguinSlicer, links to
-the printer details, and offers the download of the sliced file. Once a right code is
+own and offers no Send: it says that the sliced file cannot be sent directly to the
+printer, links to the instructions for pairing a printer, which say that the code is typed
+in the printer details, and offers the download of the sliced file. Once a right code is
 typed the form goes, and the icon shows a grey dot and "…" until the daemon's first
 sync, within about half a minute. The form, its words and what it shows for a wrong
 code are the wizard's ([its guide](../wizard/README.md#pairing-a-printer)).

@@ -151,8 +151,9 @@ the pinned version after the upstream check passes, and deployed like any other 
 
 ### Limits on a slice, and how many at once
 
-The slice service stops an Orca that passes the memory ceiling (6,000 MB proposed, of the
-slice container's 8 GB) or the time limit (240 seconds until measured on Railway), and
+The slice service stops an Orca that passes the memory ceiling (6,000 MB of the slice
+container's 8 GB, the figure to start from, accepted by the owner on Wed 2026-12-02 and
+measured again in phase 3) or the time limit (240 seconds until measured on Railway), and
 reports each in an error report whose sentences it writes itself and the wizard shows as
 they are: each component writes the sentences of its own failures. It also ends a slice
 whose sliced file would pass 50 MB, the most a sliced file may be. How many Orcas run at
@@ -789,7 +790,7 @@ Each of these is believed and not yet checked.
   for which a page submits again.
 - **Orca on Railway's machines, up to the memory ceiling.** Every measurement of memory
   and time so far is from aarch64 Linux and from plates under 2,600 MB. Plates of rising
-  weight up to the proposed 6,000 MB are sliced on the slice container, each measured
+  weight up to the starting ceiling of 6,000 MB are sliced on the slice container, each measured
   for memory and time, before users rely on it. The memory ceiling, the time limit and
   the estimates are set from those runs. The same runs show how many processors the
   slice container has and what Orca makes of them.
@@ -822,7 +823,10 @@ Each of these is believed and not yet checked.
 - **A daemon through Cloudflare.** Whether Cloudflare's protection against automated
   clients ever challenges a daemon's requests was not checked.
 - **The cookie's size.** A browser cookie holds about 4 KB, and it must carry the user's
-  identity, groups and both Onshape tokens, encrypted. (Two requests renewing the tokens
+  identity, groups and both Onshape tokens, encrypted. The front server keeps a user's
+  groups, in Onshape's order, for as long as the cookie stays under 3,800 bytes and drops
+  the rest, with a line in the log; how long Onshape's tokens are, and so how many groups
+  fit, is learned in phase 3 with a real account. (Two requests renewing the tokens
   at once must not leave a spent refresh token in the cookie; how is designed with
   phase 4, in
   [the front server's guide](../front/README.md#two-requests-renewing-the-tokens-at-once).)

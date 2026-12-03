@@ -132,8 +132,7 @@ figures, and the placement checks of the wizard and of the slice service use the
   of them, except the "Off" and "On" of an on-and-off setting.
 - **334 settings.** The pinned Orca 2.4.2 has 355 process settings, of which 334 are
   parameters, 3 programmatic and 18 not offered; the table with every process profile's
-  values is about 366 kB, about 33 kB compressed, and it is served compressed (as built,
-  338 parameters and 14 not offered, 370 kB and 34 kB).
+  values is about 366 kB, about 34 kB compressed, and it is served compressed.
 - **A format number.** A change that a wizard of the previous version could not read takes
   a new `format`; a field added with a meaning when it is left out does not.
 

@@ -19,7 +19,8 @@ result. It gives no time estimates. Where something is open, it says so.
   [the relay and its caller](../../contracts/relay-caller.md) says.
 - **Built and tested:** the slice service (built and tested for one slice service process)
   and printer delivery (tested against the simulated printer only, never against the real
-  H2S). **Built for phase 2 and awaiting the owner's review:** the wizard, all five steps,
+  H2S). **Built for phase 2, reviewed by the owner on Wed 2026-12-02, and the review's
+feedback built ([its guide](../phase-2-feedback-review-guide.md)):** the wizard, all five steps,
   and the front server, with the slice service extended for them and the joined suite
   walking the phase's whole path in a browser over the two servers; only the tests that
   run a previous release's page and slice service against the new front server wait, for
@@ -319,10 +320,13 @@ and tries hostile inputs.
 
 ## Where things stand
 
-As of Sun 2026-11-29:
+As of Wed 2026-12-02:
 
-- **Phase 2 is built and awaits the owner's review.** Its "Done when" is the owner's to
-  declare, from [the guide for the owner](../phase-2-review-guide.md) that ends the phase.
+- **Phase 2 is built and reviewed.** The owner reviewed it on Wed 2026-12-02 from
+  [the guide for the owner](../phase-2-review-guide.md); the feedback, in
+  [the owner's review feedback](../phase-2-review-feedback.md), is built, and
+  [the guide to the feedback's build](../phase-2-feedback-review-guide.md) says what to look
+  at. Its "Done when" is the owner's to declare.
 - **The slice service** is brought up to the standing requirements, Deploys included as
   far as one machine can show it: its half of each row of the table of what a restart of
   the slice container does is built and tested, and what hosting adds is phase 3's. It is
@@ -418,8 +422,10 @@ wizard stands: keep the conventions of PenguinCAM's CNC wizard and its look unle
 additive manufacturing is distinctly different; make the common case short, since most
 prints use one filament and one of a few profiles; keep reachable every slicing setting
 that is a parameter whose value can be checked, leaving out only those that run a program,
-name a file or hold custom G-code and those Orca does not offer, such as text in a form of
-Orca's own ([the table of settings](../../contracts/settings-table.md#how-it-is-made));
+name a file or hold custom G-code, those Orca does not offer, such as text in a form of
+Orca's own, and the four free-text settings (notes, extra solid infill layers and the two
+infill rotation templates), which the owner left out on Wed 2026-12-02, so that advanced
+settings offers 334 settings at the pinned Orca 2.4.2 ([the table of settings](../../contracts/settings-table.md#how-it-is-made));
 and bring over what is needed from Orca's Prepare tab (arranging parts on the plate) and
 Preview tab (inspecting the sliced file layer by layer).
 
@@ -598,8 +604,8 @@ because it has the three things the design needs of its object store
 - **Then the measurements that set the limits:** plates of rising weight sliced on the
   slice container, each measured for memory and time, which set the memory ceiling, the
   time limit and the estimates ([the slice service's guide](../../slice/README.md#unmeasured)). Every
-  measurement so far is from aarch64 Linux and from plates far lighter than the proposed
-  ceiling.
+  measurement so far is from aarch64 Linux and from plates far lighter than the starting
+  ceiling of 6,000 MB.
 - **Onshape's allowance of calls.** The owner intends to make the Onshape app public;
   until then its calls count against a yearly allowance, and development and testing
   with users must fit inside it with room to spare. The figures and the count are in
