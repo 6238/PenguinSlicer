@@ -135,6 +135,55 @@ def test_supports_turned_on_in_the_settings_step_widen_the_layout_steps_spacing_
     assert w.problems == []
 
 
+def corner():
+    return ("Corner.stl", (PARTS / "corner.stl").read_bytes())
+
+
+def ring():
+    return ("Ring.stl", (PARTS / "ring.stl").read_bytes())
+
+
+def nest(w, places):
+    """Every instance moved to its place ([x, y] of its footprint's centre), as drags would."""
+    ids = w.run("return wizard.layout.model().instances.map((i) => i.id);")
+    w.run("wizard.layout.place(arg); await wizard.layout.endDrag();", [{"id": i, "x": x, "y": y} for i, (x, y) in zip(ids, places)])
+    settle(w)
+
+
+def test_l_shaped_parts_nested_by_hand_pass_and_a_pair_too_close_is_named_with_its_distance(page, front_server):
+    # Three corners (an L of 60 mm with 10 mm arms), each one's outer corner in the last one's
+    # hollow, 5.5 mm apart between what is printed, their convex outlines overlapping.
+    w = open_layout(page, front_server, [corner()], quantities={0: 3})
+    lies = w.run("return wizard.layout.model().instances.map((i) => [i.lay, i.angle]);")
+    assert all(lay == [1, 0, 0, 0] and angle == 0 for lay, angle in lies), lies   # the L lies as modelled, its hollow towards +x +y
+    nest(w, [(100 + 15.5 * k, 100 + 15.5 * k) for k in range(3)])
+    assert w.page.locator("#layout-alert").inner_text() == "✓ All 3 instances fit the plate."
+    assert not w.page.locator("#btn-next").is_disabled()
+    # the third 1.5 mm nearer the second: 4 mm between them, and it alone is named
+    nest(w, [(100, 100), (115.5, 115.5), (129.5, 129.5)])
+    errors = w.page.locator("#layout-errors .msg.error .what")
+    assert errors.count() == 1
+    assert errors.inner_text() == "Corner #2 and Corner #3 are 4 mm apart; instances need 5 mm between them with supports off."
+    assert w.run("return [...wizard.layout.model().marked].length;") == 2
+    assert w.page.locator("#btn-next").is_disabled()
+    assert w.problems == []
+
+
+def test_a_part_standing_in_the_hole_of_a_ring_passes_when_it_clears_the_hole_by_the_spacing(page, front_server):
+    # the ring: a frame 80 by 70 mm round a hole 60 by 50; the spacer 40 by 30, in its middle,
+    # 10 mm clear all round
+    w = open_layout(page, front_server, [ring(), spacer()])
+    lies = w.run("return wizard.layout.model().instances.map((i) => [i.lay, i.angle]);")
+    assert all(lay == [1, 0, 0, 0] and angle == 0 for lay, angle in lies), lies
+    nest(w, [(170, 160), (170, 160)])
+    assert w.page.locator("#layout-alert").inner_text() == "✓ All 2 instances fit the plate."
+    # moved 6 mm towards the hole's side: 4 mm from it
+    nest(w, [(170, 160), (164, 160)])
+    assert w.page.locator("#layout-errors .msg.error .what").inner_text() == (
+        "Ring #1 and Spacer #1 are 4 mm apart; instances need 5 mm between them with supports off.")
+    assert w.problems == []
+
+
 def test_a_click_selects_an_instance_and_the_selection_line_names_it(page, front_server):
     w = open_layout(page, front_server, [spacer()])
     w.run("wizard.layoutStep.view().topView(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));")
