@@ -452,6 +452,19 @@ test('the slice service asked to stop ends a slice still waiting: submitted agai
   assert.equal(again.reading, true);
 });
 
+// The final review, round 3: the page saw only "queued", yet the slice ran before it was asked to
+// stop (a report the page missed); the cancelled report's own time run says so.
+test('a slice seen only waiting whose cancelled report counts time run: submitted again, the card says the slice began again', async () => {
+  const page = await openPage();
+  const feed = feedStream(page, events.progress(progress({ state: 'queued', stage: 'queued', stage_label: 'Waiting for the slicer', ahead: 1, elapsed_s: 0, fraction: undefined })));
+  await page.enter();
+  feedStream(page);
+  feed.send(events.progress(progress({ state: 'cancelled', cancel_reason: 'shutdown', elapsed_s: 4, fraction: undefined, sequence: 18 })));
+  await page.clock.advance(0);
+  assert.equal(page.submissions().length, 2);
+  assert.equal(page.card().conn.text, T.SLICER_RESTARTED);
+});
+
 test('a slice still waiting that the front server no longer knows: submitted again, the card without the line that the slice began again', async () => {
   const page = await openPage();
   const feed = feedStream(page, events.progress(progress({ state: 'queued', stage: 'queued', stage_label: 'Waiting for the slicer', ahead: 1, elapsed_s: 0, fraction: undefined })));
