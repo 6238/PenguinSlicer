@@ -258,3 +258,100 @@ before its fix (by the mutant the reviewer named where the fault was a missing t
   more than a dozen times over) is now refused as too close after about four seconds,
   though its shadows keep the spacing. No real part comes within a factor of 800 of the
   bound.
+
+## Review round 2
+
+Fixed Wed 12-02 between 19:05 and 19:20 PT. Each finding was checked first; all three
+blocking findings are true.
+
+### Blocking findings
+
+1. **No test guards the outline being cut to the right partners' regions.** True: the
+   mutant `regions[i][:1]` in `service._shadows.outline_of` passed every test. Added
+   `TestTheRule.test_the_pair_too_close_is_found_past_an_instances_first_partner`, the
+   reviewer's plate (spacer A at (150, 150), the corner B at (123, 128) whose footprint but
+   not its shadow comes within 5 mm of A, spacer C 3 mm to A's right), in two orders: C as
+   A's second partner and as its first. Both refuse Spacer #1 and Spacer #2; A and B alone
+   pass. The mutant fails the first order. Commit `3930034`.
+2. **The depth of the one-inside-the-other filter is guarded only to about 0.5 mm.** True.
+   The ledge test now runs with the box's every corner 5.5 mm and 5.02 mm inside the shelf's
+   end. The mutant `limit + 0.3` fails both 5.02 mm cases; the test holds the depth to
+   within 0.03 mm of `limit - 0.01`. Commit `3930034`.
+3. **Hostile plate: the check is not bounded by the work bound.** True: making the outlines
+   was counted by nothing. Measured first (`/var/tmp/fb-slice-2r2/time_outline.py`): a turn
+   costs about 10 ms for the part's edges and 0.33 µs for each segment kept, so the cost
+   is the segments kept; the dust keeps 117,963 a turn, a dense corner 39,321. Fixed by a
+   second bound (decision R5): `plate.OUTLINE_SEGMENTS`, 8,000,000 segments made in all;
+   `service._shadows` counts each outline as it is made and past the figure drops the mesh
+   and raises `plate._OutOfWork`, and `plate.check_placement` then refuses every pair whose
+   footprints come within the spacing. Anchors are now kept in single precision too.
+   Tests: `TestTheWorkBound.test_past_the_outline_bound_every_near_pair_is_refused_by_its_footprints`
+   (nested corners pass at 6 segments, refused by name at 5; in two turns, 12 and 11) and
+   `test_no_outline_is_made_past_the_outline_bound`; each fails without the fix
+   (`AttributeError` first, then the fix made them pass). The reviewer's plate is now
+   `dust-150-turns` in `slice/trials/nesting/measure_placement_check.py`, with
+   `dust-150-flat`. Measured Wed 12-02 19:11 PT, load 2 to 3, three runs each in its own
+   process: `dust-150-turns` refused in 5.18 to 5.36 s, peak 275 to 285 MB (15.4 s and
+   775 MB before this round, 7.0 s and 150 MB before the batch), stopping after 68 of 150
+   outlines; `dust-150-flat` refused in 3.07 to 3.17 s, 277 to 286 MB. Every other plate of
+   the table measured again Wed 12-02 19:07 to 19:10 PT, same answers: the real parts in
+   0.001 to 0.025 s; 150 dense corners each laid by a rotation of its own still accepted,
+   6.38 to 7.04 s (they make 5,898,150 segments, under the bound); the heaviest real plate
+   makes 9,437 segments (two Tops bricked). The guide and the details file now state the
+   second bound, its figures and the true worst case. Commits `edb8d99`, `f2a96cf`.
+
+### Minor findings
+
+4. The equivalent mutants: agreed. The reviewer's reasoning on the squares is right and
+   the documents understated the margin: an anchor in the shadow and one outside it are
+   more than twice the limit apart, not merely the limit. `plate._contained`'s docstring
+   and the details file now say "closer than twice the limit share their answer", the
+   square's diagonal 0.71 times the limit well within it. No code change.
+5. Decision R2 against the contract's 0.005 mm: already under "Needed from another lane";
+   the second bound is added there below.
+6. The contract still marks item 14 "to be built" in four places: the integrator's, as the
+   round 1 record says.
+7. `_min_width` fuzzed clean: nothing to do.
+8. No pictures: `slice/` has no screen (decision 10).
+
+### Decisions made in this round
+
+- R5. **The outlines a check makes are bounded by a count of segments, past which every
+  near pair is decided by its footprints.** A count, not a clock, as in R2, so the answer is
+  the same on any machine. 8,000,000 is 1.36 times the heaviest made-up plate (5,898,150)
+  and 850 times the heaviest real one (9,437); it holds the outlines to about 128 MB of
+  segments and the work of making them to about 3 s. The whole plate's near pairs are
+  refused, not only the instances whose outlines were not made: an outline is made per part
+  and turn, so there is no pair "found apart" yet when it runs out. The same refusal,
+  `slice.placement_too_close`, naming the first near pair; no new error code.
+- R6. **Turns that differ only about the vertical are not made to share one outline.** They
+  could (the kept edges depend only on the matrix's third row), but a hostile plate tilts
+  each turn slightly and defeats it, so the bound is what protects the service; the sharing
+  would only speed up a plate no real use makes.
+
+### Suites run in this round
+
+- Fast suite, `slice/tests`, 2 workers: random seeds 1203 and 77, 2,090 passed each (13.4 s
+  and 14.3 s, Wed 12-02 19:12 PT); under coverage, 2,090 passed, 100 % of lines and
+  branches.
+- By hand: the reviewer's mutants `regions[i][:1]` and `limit + 0.3` each fail the new tests
+  (3 failures), then reverted.
+- Real Orca under `real-orca.lock`: `tests_orca/test_nested_plates.py` 6 passed (8.1 s,
+  Wed 12-02 19:13 PT), covering the nested shared plates that just pass, sliced; then the
+  whole of `tests_orca/`, 128 passed in 222 s (Wed 12-02 19:13 to 19:17 PT).
+
+### Targets missed in this round
+
+- The 150-rotation dense corners stay over the guide's 5.8 s (6.4 to 7.0 s under load).
+
+### Needed from another lane
+
+- **The contracts** (integrator): beside R2's sentence, the contract could say that a check
+  may also decide its near pairs by their footprints past a bound on the outlines it makes
+  (decision R5).
+
+### For the owner to look at
+
+- A plate of 150 instances of a part made of tens of thousands of separate specks, each
+  laid a different way, is refused as too close after about five seconds without its
+  shadows being measured. No real plate comes within a factor of 800 of that bound.
