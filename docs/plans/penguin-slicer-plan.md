@@ -58,7 +58,7 @@ result. It gives no time estimates. Where something is open, it says so.
 | [The part set](../../contracts/part-set.md) | The contracts' list | The parts the Onshape integration or a file upload hands the wizard |
 | [The wizard and the front server](../../contracts/wizard-front-server.md) | The architecture | Every request the wizard makes of the front server and every answer |
 | [The configuration](../../contracts/configuration.md) | The contracts' list | What a group's configuration holds, with an example for writing one by hand |
-| [The table of settings](../../contracts/settings-table.md) | The contracts' list | The settings the slice service accepts, with Orca's labels, groups and explanations, for the wizard's advanced mode |
+| [The table of settings](../../contracts/settings-table.md) | The contracts' list | The settings the slice service accepts, with Orca's labels, groups and explanations, for the wizard's advanced settings |
 | [The plate configuration](../../contracts/plate-configuration.md) | The contracts' list | What the wizard, through the front server, asks the slice service to slice |
 | [The sliced file](../../contracts/sliced-file.md) | The contracts' list | What the slice service returns, and what printer delivery receives |
 | [The slice service's HTTP interface](../../contracts/slice-http-interface.md) | The contracts' list | Every request the front server makes of the slice service and every answer |
@@ -115,7 +115,7 @@ code.
 | **wizard** | The component that is the step-by-step user interface, the code in the browser: the Parts, Settings, Layout, Preview and Send steps. |
 | **front server** | The component, and the one process, that the internet reaches: everything behind the wizard's address, standing between the browser and the slice service, the stores, Onshape and the relay. |
 | **group** | The users who share one configuration and one printer: one Onshape company or classroom, or a user who belongs to none. |
-| **advanced mode** | The wizard's view that fills the panel with every slicing setting. |
+| **advanced settings** | The wizard's view that fills the panel with every slicing setting. |
 | **printer-status icon** | The small pill in the wizard's header that shows the printer's state. |
 | **mockup** | A click-through imitation of the wizard that runs entirely in the browser, with nothing real behind it. |
 | **Onshape integration** | The component that makes PenguinSlicer work inside Onshape: the Onshape app and its panel, the exchange with Onshape's page about the document, the element and what is selected, and the export of the selected parts with the document's units, handed to the wizard as a part set. |
@@ -359,7 +359,7 @@ As of Sun 2026-11-29:
   six ways of telling, tooltips), matched to the mockup at each width; who the user is and
   the configuration, the browser's storage with a plate for each tab, and the worker's
   reading of a part and its picture; the Parts step; the Layout step; the Settings step
-  with advanced mode; the Preview step's submitting, following and every slice failure,
+  with advanced settings; the Preview step's submitting, following and every slice failure,
   with progress streams; the layer preview, on the first trial's method, with the result
   around it; a sliced plate that expires; the Send step with Download as its one button,
   so that the phase's whole path can be walked against a fake front server; coming back to
@@ -498,8 +498,6 @@ in the wizard; the rest of it waits for phase 5.
   guide's recommendation or proposal is built until it is answered:
   - what a quick change's menu shows when the profile's value is not on it
     ([the wizard's guide](../../wizard/README.md#a-quick-change-whose-value-is-not-on-its-menu));
-  - the five proposals of the slice service's guide nobody has ruled on
-    ([Proposals nobody has ruled on](../../slice/README.md#proposals-nobody-has-ruled-on));
   - for the second trial, round parts exported from Onshape at its coarse and fine settings,
     which only the owner can supply; until they arrive the trial uses the real parts in the
     repository ([how the trials are run](../../wizard/README-details.md#how-the-trials-and-measurements-are-run));
@@ -525,7 +523,7 @@ in the wizard; the rest of it waits for phase 5.
 - **Settled by the guides and the contracts,** for what the wizard needs of the slice
   service:
   - Settings: the slice service accepts every setting Orca allows that is a parameter
-    with a value it can check, and the wizard's advanced mode offers them all; it refuses
+    with a value it can check, and the wizard's advanced settings offers them all; it refuses
     the settings that run a program, name a file on the server or carry custom G-code, and
     those Orca does not offer, the four that hold text in a form of Orca's own among them
     ([the slice service's guide](../../slice/README.md#accept-settings)). The slice

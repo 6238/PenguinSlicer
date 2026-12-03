@@ -58,8 +58,7 @@ line breaks); [examples/part-set.json](examples/part-set.json) is that form.
 - **At most 7.5 MB a part.** A part's bytes are at most 7,864,320 bytes (7.5 x 1,024 x 1,024,
   read "7.5 MB" by [the rule for sizes](README.md#sizes-a-user-reads)), and a binary STL of
   157,284 triangles, the most a part may have, is the largest that fits (the plate
-  configuration's [limits](plate-configuration.md#limits); as built, 7,500,084 bytes and
-  150,000 triangles). The wizard checks the size before uploading
+  configuration's [limits](plate-configuration.md#limits)). The wizard checks the size before uploading
   and does not add a larger part; whether the Onshape integration exports such a part again
   more coarsely by itself is for phase 4's design.
 - **One part, one row.** The wizard knows a part by its hash and its units together. A part

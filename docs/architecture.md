@@ -291,7 +291,7 @@ the edit screens exist the configurations are a fixed set. The wizard is never g
 invalid configuration: when a group's saved document cannot be used, the front server
 serves the default in its place, leaves the saved file untouched and writes an error to
 the log, and the wizard's header names the configuration in use. The list of settings
-for advanced mode and the names of the profile catalog come from the slice service,
+for advanced settings and the names of the profile catalog come from the slice service,
 which alone knows the Orca version it runs, and the front server passes them on.
 Reading and writing it are in
 [the front server's guide](../front/README.md#the-configuration); what it must hold is in

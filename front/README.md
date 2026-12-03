@@ -140,7 +140,7 @@ explained in the section of this guide that deals with it.
 
 | With | What passes | The contract |
 |---|---|---|
-| The wizard | Pages; parts and plate configurations going up; progress and the sliced file coming down; the group's configuration; the list of settings for advanced mode; the wizard's reports about itself; from phase 5, sends and the printer's status | [The wizard and the front server](../contracts/wizard-front-server.md), which fixes the exact requests; failures as [error reports](../contracts/error-report.md), progress as [progress reports](../contracts/progress-report.md) |
+| The wizard | Pages; parts and plate configurations going up; progress and the sliced file coming down; the group's configuration; the list of settings for advanced settings; the wizard's reports about itself; from phase 5, sends and the printer's status | [The wizard and the front server](../contracts/wizard-front-server.md), which fixes the exact requests; failures as [error reports](../contracts/error-report.md), progress as [progress reports](../contracts/progress-report.md) |
 | The slice service | Parts and [plate configurations](../contracts/plate-configuration.md) going in; progress, the [sliced file](../contracts/sliced-file.md), the list of settings, the profile catalog's names and log lines coming out | [The slice service's HTTP interface](../contracts/slice-http-interface.md), which fixes the exact requests; what the slice service does behind them is in [its guide](../slice/README.md) |
 | Onshape | Who a user is and which companies and classrooms they belong to; from phase 4, the parts a user selected | Onshape's public interface |
 | The state bucket | Each group's configuration, the sliced files and, from phase 5, what the relay must remember | [The configuration's contract](../contracts/configuration.md) for the configuration |
@@ -833,7 +833,7 @@ the document, and nothing else ever deletes it.
 Two things about Orca are known only to the slice service, which alone holds Orca's
 profiles and settings for the Orca version it runs.
 
-- **The list of settings** for the wizard's advanced mode: every setting the slice
+- **The list of settings** for the wizard's advanced settings: every setting the slice
   service accepts, with Orca's own label, group and explanation for it, its kind and
   permitted values, and each profile's own value
   ([the wizard's guide](../wizard/README.md#advanced-mode)).
@@ -1195,7 +1195,7 @@ bounded at ten seconds, so that a front server down at that moment cannot hold u
 deploy; past the bound, the lines not gathered are in Railway's log view only. The whole
 of it is in [the architecture](../docs/architecture.md#the-slice-services-lines-at-a-deploy),
 and the slice service's half in
-[its guide](../slice/README.md#the-slice-services-last-lines-at-a-deploy).
+[its guide](../slice/README.md#the-log).
 
 That a deploy which updates both containers loses no line in practice is tested on the
 hosted service in phase 3, which also measures how long Railway lets a stopping container
@@ -1535,7 +1535,7 @@ them; goes through each row of the slice container's restart table that needs a 
 slice service restarted at that row's moment; and adds five scenarios of common use: a slice
 that fails, shown with the slice service's own sentences and the right buttons; a plate
 changed while it slices and after; a page refreshed while its plate slices, coming back to
-the same slice and then its result; settings changed in advanced mode, with every setting of
+the same slice and then its result; settings changed in advanced settings, with every setting of
 the real table tried at its limits on both sides; and an open page signing in again after
 the front server restarts on one machine with a new key. The same browser walk runs once
 with the real Orca, so that a plate the page made is sliced by Orca itself. What the joining

@@ -313,9 +313,8 @@ bracket laid on the face of its convex hull across the L's open corner, by a `ro
 
 ### The spacing rule: shadows
 
-*To be built (the owner's feedback on the phase 2 review, item 14): as built, both placement
-checks measure the spacing rule between footprints (convex hulls). This section is what the
-slice service's check and the wizard's both build to.*
+Both placement checks, the slice service's and the wizard's, measure the spacing rule as
+this section says.
 
 Two instances are **too close** when the distance between their shadows is less than
 `SPACING_MM` (5 mm) with supports off, or `SPACING_SUPPORTS_MM` (12 mm) with supports on
@@ -341,11 +340,22 @@ as a first bound), as long as the result keeps within the tolerance below.
 **The tolerance.** Each check's computed distance is within 0.005 mm of the distance as
 defined above, whatever it simplifies (an outline whose points are kept to 0.001 mm,
 arithmetic in single precision); a pair is too close when the computed distance is less than
-the figure, the slice service deciding with a tolerance of 1e-6 mm. So the two checks give the
+the figure, the slice service deciding with a tolerance of 1e-6 mm (too close when the
+distance is at most the figure less 1e-6 mm, so the two ways of saying it differ only at
+exactly that distance). So the two checks give the
 same answer on every pair whose distance is 0.005 mm or more from the figure. The shared
 plates below keep every deciding distance 0.01 mm from its figure, twice that. Nearer a
 figure than 0.005 mm the two checks may differ, and the slice service's answer is the one that
 holds.
+
+**A bound on the work.** A check may bound the work it spends measuring shadows: the pairs
+of outline pieces it compares, the outline pieces it makes, and the outlines and points it
+places for its pairs. Past such a bound, a pair whose footprints are closer than the figure
+and that the check has not yet found to keep the spacing is decided by its footprints: too
+close. A plate so decided is refused as too close though its shadows may keep the spacing;
+the bounds are set far above any real plate. The slice service bounds its work so
+([its details](../slice/README-details.md)); the wizard's check, which measures in its worker
+and never holds the page, need not.
 
 **The figures.** 5 mm and 12 mm, measured on shadows. They were measured with the real Orca
 2.4.2 on nested parts on Wed 2026-12-02
@@ -429,8 +439,8 @@ the failing overhang plate would pass if the first layers were.
 `orientation` `+x` at `angle` 30), `spacing-pass.json`, `spacing-fail.json`,
 `spacing-supports-pass.json`, `spacing-supports-fail.json`, `angle-pass.json`,
 `angle-fail.json`, `rotation-pass.json` and `rotation-fail.json`; each of them gives the same
-answer whether the spacing is measured on footprints or on shadows. Eight are of nested parts
-and wait for the spacing rule on shadows in both components: `nested-pass.json`,
+answer whether the spacing is measured on footprints or on shadows. Eight are of nested parts,
+which pass only when the spacing is measured on shadows: `nested-pass.json`,
 `nested-fail.json`, `nested-supports-pass.json`, `nested-supports-fail.json`,
 `ring-pass.json`, `ring-fail.json`, `overhang-pass.json` and `overhang-fail.json`, whose
 instances are `Corner #1` and `Corner #2`, `Ring #1` and `Spacer #1`, and `Ledge #1` and
@@ -602,12 +612,12 @@ Each override is optional; its value must be one of the listed values, of the li
 |---|---|---|
 | `MAX_INSTANCES` | 150 | Instances on one plate. |
 | `MAX_PARTS` | 25 | Different parts the instances on one plate use. It bounds the upload (`MAX_PARTS` x `MAX_PART_BYTES`); it is not a measured limit. |
-| `MAX_PART_TRIANGLES` | 157,284 (as built, 150,000; to be built, the owner's feedback on the phase 2 review, item 20) | Triangles in one part's STL: the most a binary STL can hold within `MAX_PART_BYTES` (84 bytes of header and count, 50 bytes a triangle: 84 + 50 x 157,284 = 7,864,284 bytes). |
-| `MAX_PART_BYTES` | 7,864,320 (as built, 7,500,084; to be built, item 20) | Bytes in one part's STL: 7.5 x 1,024 x 1,024, which a user reads as "7.5 MB" ([Sizes a user reads](README.md#sizes-a-user-reads)). A binary STL of exactly `MAX_PART_TRIANGLES` triangles is the largest part accepted, 36 bytes under it. |
+| `MAX_PART_TRIANGLES` | 157,284 | Triangles in one part's STL: the most a binary STL can hold within `MAX_PART_BYTES` (84 bytes of header and count, 50 bytes a triangle: 84 + 50 x 157,284 = 7,864,284 bytes). |
+| `MAX_PART_BYTES` | 7,864,320 | Bytes in one part's STL: 7.5 x 1,024 x 1,024, which a user reads as "7.5 MB" ([Sizes a user reads](README.md#sizes-a-user-reads)). A binary STL of exactly `MAX_PART_TRIANGLES` triangles is the largest part accepted, 36 bytes under it. |
 | `DEFAULT_MAX_PEAK_MB` | 2,000 | The memory Orca may use while it slices the plate, unless the slice service's setting says otherwise (see Memory). |
 | `MIN_PART_EXTENT_MM` | 0.1 | A part must be more than this in every direction. |
 | `MARGIN_MM` | 3 | Every footprint stays this far inside the printable area. |
-| `SPACING_MM` | 5 | The least distance between two instances' shadows, with supports off ([The spacing rule: shadows](#the-spacing-rule-shadows); as built, between their footprints). |
+| `SPACING_MM` | 5 | The least distance between two instances' shadows, with supports off ([The spacing rule: shadows](#the-spacing-rule-shadows)). |
 | `SPACING_SUPPORTS_MM` | 12 | The least distance between two instances' shadows, with supports on: Orca's supports need more room. A user interface that arranges the plate leaves this distance between footprints when supports are on. |
 | `PLATE_SLICE_TIMEOUT_S` | 240 | Seconds Orca may take to slice the plate. |
 
@@ -667,8 +677,7 @@ is shown:
 5. the placement: every footprint inside the margin (`slice.placement_off_plate`), no
    instance too tall (`slice.placement_too_tall`), no two instances' shadows closer than
    `SPACING_MM`, or `SPACING_SUPPORTS_MM` when supports are on (`slice.placement_too_close`,
-   whose report names both instances; [The spacing rule: shadows](#the-spacing-rule-shadows),
-   to be built; as built, the footprints are measured).
+   whose report names both instances; [The spacing rule: shadows](#the-spacing-rule-shadows)).
 
 A part that passes but has holes in its surface (or faces laid on top of each other), a
 surface facing inwards, or a size that suggests an inch file read as millimetres is

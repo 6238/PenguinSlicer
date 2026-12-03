@@ -43,9 +43,6 @@ for the builders of both sides: no contract leaves a name for one builder to set
 
 ## Sizes a user reads
 
-*To be built (the owner's feedback on the phase 2 review, item 20): as built, a size a user
-reads counts a megabyte as 1,000,000 bytes.*
-
 This is the one rule for every size of a file that a user reads, in a sentence of any
 component and on any screen of the wizard, so that the wizard and the servers show the same
 figure for the same bytes. A kilobyte is 1,024 bytes and a megabyte 1,048,576 bytes, written

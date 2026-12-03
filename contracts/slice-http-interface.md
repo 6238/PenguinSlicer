@@ -147,7 +147,7 @@ phase 2 form, `Content-Type: application/json`, at most 1,048,576 bytes, with no
 | `400` | Not JSON, a multipart body, or a field missing, unknown or of a bad form | `slice.bad_plate_configuration` |
 | `422` | Parts the part store does not hold under this user key | `slice.part_missing`, with `where.missing_parts` ([Parts missing from the part store](plate-configuration.md#parts-missing-from-the-part-store)) |
 | `422` | Another check refuses it | `slice.too_many_instances`, `slice.too_many_parts`, `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides`, `slice.profile_unreadable`, `slice.part_missing` (an instance naming no key of `parts`), `slice.part_too_large` (against the plate's own printer), `slice.placement_off_plate`, `slice.placement_too_tall`, `slice.placement_too_close` |
-| `503` | One slice running and four waiting: no more may wait (as built, two; four is to be built, the owner's feedback on the phase 2 review, item 18) | `slice.busy`, `retryable` true |
+| `503` | One slice running and four waiting: no more may wait | `slice.busy`, `retryable` true |
 | `503` | The slice service has been asked to stop | `slice.stopping`, `retryable` true |
 | `400` | No user key | `slice.no_user_key` |
 | `500` | The slice job's folder cannot be made, or a bug | `slice.scratch_unwritable`, `slice.unexpected` |
@@ -271,8 +271,7 @@ this slice service runs, `gzip`-encoded (`Content-Encoding: gzip`) when the requ
 
 ### `GET /log?after=<n>`
 
-**For:** the front server, which gathers the slice service's log lines every 5 seconds
-(as built, every 60; to be built, the owner's feedback on the phase 2 review, item 19), and at
+**For:** the front server, which gathers the slice service's log lines every 5 seconds, and at
 once again after an answer with `more` true, or with `stopping` true and at least one line,
 and writes them with every other component's into the log
 ([the front server's details](../front/README-details.md#the-log)). The slice service holds no
@@ -290,7 +289,7 @@ this process, `0` for none (left out, it is `0`). Any other `after` is answered 
 | `lines` | array | The lines after `n`, oldest first, at most 1,000 in one answer; each is one log line as written, with the field `n` added |
 | `dropped` | integer | How many lines after `n` were dropped from the buffer before they were asked for; 0 when none. They are still in the process's standard error |
 | `more` | boolean | `true` when lines remain after the last one in `lines`; the front server asks again at once |
-| `stopping` | boolean | `true` once the slice service process has been asked to stop, `false` before. To be built (item 19). When it is `true` and `lines` holds at least one line, the front server asks again at once with `after` set to the last line's `n`, which tells the slice service that those lines were received ([Gathered before it exits](#gathered-before-it-exits)). A front server that does not know the field ignores it |
+| `stopping` | boolean | `true` once the slice service process has been asked to stop, `false` before. When it is `true` and `lines` holds at least one line, the front server asks again at once with `after` set to the last line's `n`, which tells the slice service that those lines were received ([Gathered before it exits](#gathered-before-it-exits)). A front server that does not know the field ignores it |
 
 `n` counts the lines of the process from 1. The slice service keeps the most recent 10,000
 lines in memory; an older one is dropped and counted. Every line carries `n`, `time` (UTC,
@@ -310,10 +309,6 @@ slice job, then one of the process stopping.
 
 #### Gathered before it exits
 
-*To be built (the owner's feedback on the phase 2 review, item 19): as built, a stopping slice
-service exits once its sliced files are collected, without waiting for its lines to be
-gathered.*
-
 A stopping slice service exits only once the front server has received every line it wrote,
 so that a deploy of the slice container loses none of its lines from the log bucket:
 
@@ -330,7 +325,8 @@ so that a deploy of the slice container loses none of its lines from the log buc
    gathering's interval of 5 seconds, and a margin of 5 seconds for one late or failed
    gathering and the answers' round trips. Past the bound it writes the line
    `slice_service_lines_not_gathered`, with `last_line` (its last line's `n`) and
-   `received` (the highest `after` it was asked with, `0` for none), and exits; that line
+   `received` (the highest `after` it was asked with, counted no further than the last line
+   written when that request arrived; `0` for none), and exits; that line
    and any line not gathered reach only its standard error, and so Railway's log view. A
    front server that is itself stopping or restarting, or one of a previous version that
    gathers every 60 seconds and ignores `stopping`, meets the bound.
@@ -370,7 +366,7 @@ In [examples/slice-http/](examples/slice-http/):
 | [slices-list.json](examples/slice-http/slices-list.json) | The answer to `GET /slices` holding one running and one done slice job |
 | [events.txt](examples/slice-http/events.txt) | A progress stream from its first event to its final one |
 | [file-deleted.json](examples/slice-http/file-deleted.json) | The answer to `DELETE /slices/<job>/file` |
-| [log.json](examples/slice-http/log.json) | The answer to `GET /log?after=41` from a slice service just asked to stop (`stopping` true, to be built) |
+| [log.json](examples/slice-http/log.json) | The answer to `GET /log?after=41` from a slice service just asked to stop (`stopping` true) |
 | [no-user-key.json](examples/slice-http/no-user-key.json) | The error report for a request without the user key |
 | [stopping.json](examples/slice-http/stopping.json) | The error report answered to a submission while the slice service stops |
 

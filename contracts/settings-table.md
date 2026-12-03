@@ -1,9 +1,8 @@
 # Table of settings
 
 *Built in phase 2: the slice service supplies it, the front server passes it on and the
-wizard's advanced settings offer its settings. To be built (the owner's feedback on the
-phase 2 review, item 27): the four text settings are not offered, and the table holds 334
-settings; as built, it holds 338.*
+wizard's advanced settings offer its settings. The four text settings are not offered, and
+the table holds 334 settings.*
 
 The **table of settings** describes every setting a plate configuration may change: each
 setting of Orca's that is a parameter with a value, with what Orca allows for it, Orca's own

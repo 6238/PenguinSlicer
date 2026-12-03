@@ -42,9 +42,7 @@ has no sliced file and no error report.
 service's estimate, which is right only to within a factor of two to five; the slice service
 sends it and writes it to its log, and the front server passes it on unchanged. The wizard
 shows neither a time left nor that a slice is taking longer than expected: only the stage,
-the fraction and the time elapsed. *To be built (the owner's feedback on the phase 2 review,
-item 15): as built, the wizard shows a time left from `expected_s`, and "taking longer than
-the expected" once the slice has run 1.3 times it.* A better estimate is future work
+the fraction and the time elapsed. A better estimate is future work
 ([the plan](../docs/plans/penguin-slicer-plan.md#known-future-work)).
 
 **A slice job's stages,** in the order they come, each with its `stage_label` and whether

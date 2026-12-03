@@ -3,13 +3,6 @@
 The one shape in which every component reports a failure. A failure that reaches a caller
 in any other shape (a bare exception, an exit code, a log line only) is a bug.
 
-*To be built (the owner's feedback on the phase 2 review, item 21):
-[Two kinds of failure](#two-kinds-of-failure), [The service's words](#the-services-words),
-[What a user never reads](#what-a-user-never-reads), [Details](#details) and the kind of each
-code in [Every code and its kind](#every-code-and-its-kind). As built, a failure of the
-service has a sentence and a remedy of its own, and some of them speak of the inside of the
-service. The fields, the actions and the rules on Orca's sentence are built.*
-
 ## Fields
 
 | Field | Type | Required | Meaning |

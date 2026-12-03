@@ -74,7 +74,7 @@ good.
   "50 MB" by [the rule for sizes](README.md#sizes-a-user-reads)) is never returned:
   the slice job fails with `slice.output_too_large` (stage `saving`, `retryable` false), whose
   sentence is the slice service's own and states the limit as "50 MB" ("The sliced file of
-  this plate is larger than the 50 MB a sliced file may be."; as built, "52.4 MB"), and whose
+  this plate is larger than the 50 MB a sliced file may be."), and whose
   remedy is fewer instances or a new plate. The front server refuses a larger file too, as
   `front.sliced_file_too_large`, as a second defence, its sentence also saying "50 MB". The
   largest measured is 14.1 MB.

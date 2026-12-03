@@ -3068,14 +3068,14 @@ and the folders it gave them, never by importing their code. As built:
   unchanged), the slice service restarted at that row's moment; a failed slice with the slice
   service's sentences and the wizard's buttons; a plate changed while it slices and after; a
   page reloaded while its slice runs, following the same slice job to its result with no
-  second submission; settings changed in advanced mode, and every setting of the real table at its bounds
+  second submission; settings changed in advanced settings, and every setting of the real table at its bounds
   accepted by the slice service exactly when the wizard takes it; and the open page's sign-in
   trip across a front server restarted with a new cookie key. The address-space limit is given
   to each server (`JOINED_SERVER_AS_BYTES`), not to pytest, since Chromium cannot start
   under it.
 - **The real-Orca walk in the browser** (`tests_orca/test_real_orca_browser.py`, in
   `make -C together test-orca`): a plate configuration the page made, with a setting changed
-  in advanced mode, sliced by the pinned Orca, the layer preview drawing the real sliced file,
+  in advanced settings, sliced by the pinned Orca, the layer preview drawing the real sliced file,
   and the download carrying the changed setting.
 
 What the joining found is in the records of the two seams,
