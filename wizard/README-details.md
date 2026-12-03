@@ -2273,8 +2273,8 @@ and `stalled` and nothing of the estimate.
 | Slicing | `running` | The ring, the percentage, the stage and the time taken ("0:31 elapsed") |
 | The front server cannot be reached | A request of the page's has failed for `RETRY_QUIET_S`, or the progress stream counts as failed | The figures stop, and after the time taken, in amber, "no news since 0:41" |
 | Reconnected | The first report after that state | One line on the card: "Reconnected at 1:05. The slice kept running; the progress below is up to date." |
-| The slice service restarted | `GET /api/slices/<slice>` answers `404` `front.slice_unknown` for a slice job submitted less than `SLICED_FILE_KEEP_S` ago | The ring and the stages back to the start, and the line "This slice began again from the start." (`SLICER_RESTARTED`, which says nothing of what stopped or started inside the service, item 21). The page has uploaded the parts again and submitted the plate again by itself, with a new `submission_id` |
-| Ended because the slice service was asked to stop | `cancelled`, `cancel_reason` `shutdown` | The same as the row above: the page submits the plate again by itself with a new `submission_id`, and the card starts again with that line |
+| The slice service restarted | `GET /api/slices/<slice>` answers `404` `front.slice_unknown` for a slice job submitted less than `SLICED_FILE_KEEP_S` ago | The ring and the stages back to the start, and the line "This slice began again from the start." (`SLICER_RESTARTED`, which says nothing of what stopped or started inside the service, item 21) when the slice had begun: a `running` report came for it, or its card already said so. A plate still waiting had never started, and a page that came back does not know, so neither card has the line. The page has uploaded the parts again and submitted the plate again by itself, with a new `submission_id` |
+| Ended because the slice service was asked to stop | `cancelled`, `cancel_reason` `shutdown` | The same as the row above: the page submits the plate again by itself with a new `submission_id`, and the card starts again, with that line when the slice had begun (on a page that came back, when the report's `elapsed_s` is above 0) |
 | Replaced by the same plate's later slice | `cancelled`, `cancel_reason` `replaced` | Nothing: the page already follows the later slice job |
 
 So a slice ends without a result, other than by failing, only by being replaced or by the slice
@@ -3663,7 +3663,8 @@ opens: on `queued` or `running` the Preview step, the slicing card from that rep
 progress stream, and the notification `BACK_SLICING`; on `done` the Preview step with the result
 and `BACK_SLICED` (the mockup's words, `wizard/src/slicing-sentences.js`, kind `info`); on `failed`
 the Preview step with the failure, nothing said and nothing submitted on entering the step; on
-`cancelled` `shutdown` the plate submitted again by itself, the card saying the slice began again; on
+`cancelled` `shutdown` the plate submitted again by itself, the card saying the slice began again
+when the report's `elapsed_s` is above 0 (a slice still waiting had never begun); on
 `front.sliced_file_expired` (as a `failed` report or a refusal) and on `404` `front.slice_unknown`
 from two hours after submitting, the expired message on the Preview and Send steps with Slice
 again, and on an earlier step nothing until entering the Preview step slices; `front.slice_unknown`

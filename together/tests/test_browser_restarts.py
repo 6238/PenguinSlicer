@@ -90,6 +90,8 @@ def test_a_stop_ends_the_waiting_slice_which_waits_while_the_slicer_restarts_and
     slice_service.stop()
     waiting.card_stage(RESTARTING)
     assert waiting.stage_line() == RESTARTING
+    # the plate had never begun, so its card says nothing of beginning again
+    assert waiting.run("return wizard.slicing.model().card.conn;") is None
     [ended] = [line for line in slice_service.lines("slice_job") if line["state"] == "cancelled"]
 
     slice_service.release_orca()

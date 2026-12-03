@@ -438,7 +438,48 @@ test('another request failing for 20 s also stops the card\'s figures', async ()
   assert.match(page.card().news, /^no news since /);
 });
 
-test('the slice service asked to stop ends a waiting slice: the page submits again by itself with a new value, the card starts again with its line', async () => {
+// The final review, round 2: "This slice began again from the start." only for a slice that had
+// begun; a plate still waiting had never started, and its card says nothing of a restart.
+test('the slice service asked to stop ends a slice still waiting: submitted again by itself, the card without the line that the slice began again', async () => {
+  const page = await openPage();
+  const feed = feedStream(page, events.progress(progress({ state: 'queued', stage: 'queued', stage_label: 'Waiting for the slicer', ahead: 1, elapsed_s: 0, fraction: undefined })));
+  await page.enter();
+  const again = feedStream(page);
+  feed.send(events.progress(progress({ state: 'cancelled', cancel_reason: 'shutdown', elapsed_s: 0, fraction: undefined, sequence: 18 })));
+  await page.clock.advance(0);
+  assert.equal(page.submissions().length, 2);
+  assert.equal(page.card().conn, null);
+  assert.equal(again.reading, true);
+});
+
+test('a slice still waiting that the front server no longer knows: submitted again, the card without the line that the slice began again', async () => {
+  const page = await openPage();
+  const feed = feedStream(page, events.progress(progress({ state: 'queued', stage: 'queued', stage_label: 'Waiting for the slicer', ahead: 1, elapsed_s: 0, fraction: undefined })));
+  await page.enter();
+  page.server.script('GET', EVENTS, steps.report(errorReport('front.slice_unknown')));
+  feedStream(page);
+  feed.end();
+  await page.clock.advance(0);
+  assert.equal(page.submissions().length, 2);
+  assert.equal(page.card().conn, null);
+});
+
+test('a slice that had begun, ended again while it waits to be sliced once more, keeps the line that it began again', async () => {
+  const page = await openPage();
+  const feed = feedStream(page, events.progress(progress()));
+  await page.enter();
+  const again = feedStream(page);
+  feed.send(events.progress(progress({ state: 'cancelled', cancel_reason: 'shutdown', sequence: 18 })));
+  await page.clock.advance(0);
+  assert.equal(page.card().conn.text, T.SLICER_RESTARTED);
+  feedStream(page);
+  again.send(events.progress(progress({ state: 'cancelled', cancel_reason: 'shutdown', elapsed_s: 0, fraction: undefined, sequence: 2 })));
+  await page.clock.advance(0);
+  assert.equal(page.submissions().length, 3);
+  assert.equal(page.card().conn.text, T.SLICER_RESTARTED);
+});
+
+test('the slice service asked to stop ends a running slice: the page submits again by itself with a new value, the card starts again with its line', async () => {
   const page = await openPage();
   const feed = feedStream(page, events.progress(progress()));
   await page.enter();

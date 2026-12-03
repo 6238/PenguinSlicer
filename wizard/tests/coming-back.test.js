@@ -196,7 +196,8 @@ test('a slice job unknown and submitted less than two hours ago: the Preview ste
   assert.equal(sent[1].submission_id, 'again-1');
   assert.notEqual(sent[1].submission_id, sent[0].submission_id);
   assert.equal(back.view().kind, 'card');
-  assert.equal(back.view().card.conn.text, T.SLICER_RESTARTED);
+  // the page come back does not know whether the slice had begun: its card says nothing of it
+  assert.equal(back.view().card.conn, null);
   assert.equal(page.storage.plate().slice.id, 'job-2');
   assert.deepEqual(back.notices, []);
 });
@@ -219,6 +220,16 @@ test('a slice job ended because the slice service was asked to stop: the plate s
   assert.equal(back.store.get().step, 'preview');
   assert.equal(submitted(page), 2);
   assert.equal(back.view().card.conn.text, T.SLICER_RESTARTED);
+});
+
+test('a slice job still waiting when the slice service was asked to stop: submitted again by itself, the card without the line that it began again', async () => {
+  const page = await sliced();
+  page.server.script('POST', '/api/slices', steps.answer(202, { slice: { ...accepted().slice, id: 'job-2' } }));
+  feedStream(page);
+  const back = await comeBack(page, { answer: progressAnswer(progress({ state: 'cancelled', cancel_reason: 'shutdown', elapsed_s: 0, fraction: undefined, sequence: 9 })) });
+  assert.equal(back.store.get().step, 'preview');
+  assert.equal(submitted(page), 2);
+  assert.equal(back.view().card.conn, null);
 });
 
 test('a slice job replaced by a later one the stored plate does not name: the plate as it stands submitted again', async () => {

@@ -283,6 +283,12 @@ export function createSlicing({
     else fail(answer.report);
   }
 
+  // Whether the slice the card follows had begun: a running report came for it, or its card already
+  // said the slice began again. Only such a slice, ended by a restart of the slice service and
+  // submitted again, has its card say "This slice began again from the start."; a plate still
+  // waiting had never started (the final review, round 2).
+  const began = () => Boolean(card && (card.began || card.restarted));
+
   function newCard({ since, restarted }) {
     card = {
       phase: 'queued', report: null, since, arrivedAt: since, fraction: null, lastKnown: 0, unknown: false,
@@ -327,6 +333,7 @@ export function createSlicing({
       card.report = r;
     } else {
       card.phase = 'running';
+      card.began = true;
       card.report = r;
       card.arrivedAt = now;
       if (typeof r.fraction === 'number' && Number.isFinite(r.fraction)) card.fraction = Math.min(1, Math.max(0, r.fraction));
@@ -367,7 +374,7 @@ export function createSlicing({
       stopFollowing();
       // asked to stop before it ran: the page submits the plate again by itself; replaced by the
       // same plate's later slice: that one is already followed
-      if (r.cancel_reason === 'shutdown') slice({ restarted: true });
+      if (r.cancel_reason === 'shutdown') slice({ restarted: began() || r.elapsed_s > 0 });
     }
   }
 
@@ -380,7 +387,7 @@ export function createSlicing({
       // submits again by itself; two hours or more, it has expired, and the page does not slice
       // again by itself: the expired message, in the wizard's sentence, and entering the step
       // again slices
-      if (clock.now() - current.submittedMs < SLICED_FILE_KEEP_S * 1000) slice({ restarted: true });
+      if (clock.now() - current.submittedMs < SLICED_FILE_KEEP_S * 1000) slice({ restarted: began() });
       else expire(null);
       return;
     }
@@ -626,10 +633,11 @@ export function createSlicing({
     if (!answer.ok) {
       const r = answer.report;
       if (r.code === 'front.slice_unknown') {
-        // by the time the page kept when it submitted: a slice service that restarted, or expired
+        // by the time the page kept when it submitted: a slice service that restarted, or expired;
+        // a page come back does not know whether the slice had begun, so its card does not say so
         if (clock.now() - current.submittedMs < SLICED_FILE_KEEP_S * 1000) {
           toPreview();
-          slice({ restarted: true });
+          slice({ restarted: false });
           took();
         } else expiredBack(null);
       } else if (r.code === EXPIRED_CODE) expiredBack(r);
@@ -659,11 +667,11 @@ export function createSlicing({
       toPreview();
       onReport(mine, r);
     } else if (r.state === 'cancelled') {
-      // asked to stop before it ran: submitted again by itself, the card saying the slicer
-      // restarted; replaced by a later slice job the stored plate does not name (its acceptance
-      // was lost to the refresh): the plate as it stands submitted again
+      // asked to stop: submitted again by itself, the card saying the slice began again when it
+      // had begun (its report counts time run); replaced by a later slice job the stored plate
+      // does not name (its acceptance was lost to the refresh): the plate as it stands submitted again
       toPreview();
-      slice({ restarted: r.cancel_reason === 'shutdown' });
+      slice({ restarted: r.cancel_reason === 'shutdown' && r.elapsed_s > 0 });
     } else {
       toPreview();
       fail(badAnswer(path, answer.status, JSON.stringify(answer.body)));
