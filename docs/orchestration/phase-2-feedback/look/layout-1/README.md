@@ -2,7 +2,7 @@
 
 Pictures of the whole panel at 320 px and 680 px wide, seen from above, made by
 `wizard/tests_browser/look_layout_turning.py` (run with this folder as its argument after
-`make -C wizard build`), taken again Thu 2026-12-03 at about 01:20 Pacific, after the final
+`make -C wizard build`), taken again Thu 2026-12-03 at 01:10 Pacific, after the final
 review's rounds 1 and 2 for the wizard, so they show the screens as now built: the status line
 above the view and the red messages under it ([wizard-r1](../wizard-r1/README.md)). The two
 pictures of the group's turn at 680 px came out the same as before and were not changed. They

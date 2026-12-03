@@ -1,6 +1,6 @@
 # The final review, round 3: the wizard
 
-Thu 12-03 01:48 to 02:10 PT, on branch `feedback/phase-2-review` in the worktree `fb-integrate`.
+Thu 12-03 01:48 to 02:05 PT, on branch `feedback/phase-2-review` in the worktree `fb-integrate`.
 The findings and what was done with each are in
 [the final review's record](final-review.md#round-3-wizard); the pictures are in
 [look/wizard-r3](../look/wizard-r3/README.md).

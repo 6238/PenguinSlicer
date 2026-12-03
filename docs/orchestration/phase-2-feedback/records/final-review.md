@@ -404,7 +404,7 @@ run.
 
 ## Round 2, wizard
 
-Thu 12-03 00:20 to 01:10 PT. The decisions are numbered in
+Thu 12-03 00:20 to 01:08 PT. The decisions are numbered in
 [the round's record](wizard-r2.md#decisions-made); the pictures are in
 [look/wizard-r2](../look/wizard-r2/README.md).
 
@@ -475,7 +475,7 @@ joined suite (92 passed in 18 min). The joined suite ran because one of its test
 
 ## Round 2, documents
 
-Thu 12-03 01:08 to 01:20 PT. Nine findings, five faults: findings 1 and 3 are one fault, 2 and
+Thu 12-03 01:08 to 01:14 PT. Nine findings, five faults: findings 1 and 3 are one fault, 2 and
 6 are one, 4 and 7 are one, 5 and 8 (its first half) are one. Rulings for the round: (a) as in
 round 1, a fault in a document's words has no test that can fail for it; each was checked by
 reading the code or the records before the fix, and the edited documents by a link checker
@@ -577,7 +577,7 @@ fast suite and no joined suite was run again.
 
 ## Round 3, wizard
 
-Thu 12-03 01:48 to 02:10 PT. The decisions are numbered in
+Thu 12-03 01:48 to 02:05 PT. The decisions are numbered in
 [the round's record](wizard-r3.md#decisions-made); the pictures are in
 [look/wizard-r3](../look/wizard-r3/README.md).
 
@@ -628,7 +628,7 @@ browser suite (349 passed). No change to how components talk, so the joined suit
 
 ## Round 3, together
 
-Thu 12-03 02:06 to 02:15 PT.
+Thu 12-03 02:06 PT.
 
 1. **The joined closing-walk picture script still presses "New plate" (minor, item 1).** Found
    true: `together/look_closing_walk.py` clicked `.new-plate button` and a confirmation button
@@ -651,3 +651,77 @@ Thu 12-03 02:06 to 02:15 PT.
 Suites run: none. Only two picture scripts' words and selectors changed, which no suite imports
 and no make target of the fast or joined suites runs; how components talk did not change, so
 the joined suite was not run.
+
+## Round 3, documents
+
+Thu 12-03 02:06 to 02:29 PT. Seven findings, six faults: findings 2 and 7 are one. Rulings
+for the round: (a) as in rounds 1 and 2, a fault in a document's words has no test that can
+fail for it; each was checked against the code, the commits or the files before the fix.
+(b) A time in a record is the clock's, read with `TZ=America/Los_Angeles date` or taken from
+a commit's or a file's time, never written ahead. (c) The rounds for the wizard, the front
+server and together ran before this one, so the guide's table is brought up to date by
+running again every suite their changes touch, rather than by naming each change after the
+earlier runs.
+
+1. **Decision 20 does not say when "This slice began again from the start." is withheld
+   (minor, item 21).** Found true, and read in `wizard/src/slicing.js`: the line shows when a
+   running report came for the slice or its card already said it, or, on a page that came
+   back, when the front server's cancelled report counts time run; a plate still waiting, and a
+   page that comes back to a slice the front server no longer knows, get none. Done: decision 20
+   says both cases and what overruling takes (the front server keeping, for an ended slice
+   job, whether it had begun, and telling the page; a change of the front server, its contract
+   with the wizard and the wizard). The wizard's guide's row "The slice service restarted" said
+   that no page closed and opened again shows the line, which is wider than the code: it now
+   names the page that comes back to a slice the front server no longer knows, as the details
+   already did.
+2. **The sentence under the suites table leaves out a picture script and its make target
+   (minor), with finding 7, the same.** Found true, and since then round 3 for the wizard
+   changed the wizard's code (`wizard/src/layout.js`, `wizard/src/css/wizard.css`) after the
+   browser and joined runs, so the table was stale beyond the sentence. Done by ruling (c): run
+   again, all passing: the wizard's fast suite (1,392 page tests and 320 tools' tests, Thu 12-03
+   02:08), both contract scripts ("ok", "ok", 02:08), the joined suite (92 passed in 18 min,
+   02:07 to 02:25), the wizard's browser suite (349 passed, 02:25 to 02:28), the joined walks
+   with the real Orca (3 passed in 36 s, 02:28). The slice service's, the front server's and
+   printer delivery's fast suites keep their 01:13 runs: since then those components changed in
+   documents only (`git diff --stat f85d104 HEAD`). The sentence under the table now says that.
+   "How to run them again" gains `make -C slice test-upstream` and `make -C together test-orca`,
+   with a line that the two run one after the other. Not done: `WORKERS=2` on printer delivery's
+   line. Its `test-parallel` has no such variable and always runs `-n 2`
+   (`delivery/Makefile`), so the word would do nothing; the guide says it always runs on two
+   workers instead.
+3. **Clock times written ahead of the clock (minor).** Found true for every line named, by the
+   commits' times and the pictures' file times (all of join's and layout-1's pictures written at
+   01:10). Done: layout-1's and join's READMEs say 01:10; round 2 wizard ends at 01:08, its last
+   commit, in both [wizard-r2](wizard-r2.md) and this record; round 2 documents ends at 01:14, its
+   last commit. The same fault was found in round 3's own records, written before this round:
+   round 3 wizard said 01:48 to 02:10 here and in [wizard-r3](wizard-r3.md), its last commit
+   being 02:05, and round 3 together said 02:06 to 02:15, its one commit being 02:06; both now
+   end at their commits. The guide's span of the build ends at this round's end, read from the
+   clock just before its commit, and says the final review ran in three rounds.
+4. **"No real plate comes within a factor of a thousand of the bound" (minor, item 14).**
+   Found true: 12,236 of 10,000,000 pairs (817 times under) and 9,437 of 8,000,000 segments
+   (848 times) in `slice/README-details.md`. Done: "Every plate of real parts stays at least
+   about 800 times under each bound."
+5. **"Outline" for the shadow and the footprint (minor, item 14).** Found true. Done: the
+   owner's guide says the two shadows overlap; the wizard's guide says Arrange places each
+   instance's footprint, and that each check measures the instances' shadows. The other uses of
+   "outline" in the wizard's guide were read: the red message's pale red outline, the dashed
+   line along an instance's outline on the view, the shadow's outline and the outline of a part
+   at the plate in the search for faces are each the edge of a drawn or measured shape and stay.
+6. **Item 2's "Try" cannot be followed, and the final-slice link promises words two pictures
+   do not carry (minor).** Found true: `contracts/examples/parts` with its folder `real` holds
+   fifteen part files, so a twenty-sixth part cannot be added by hand from the repository; and
+   final-slice's README says the Layout step's picture kept its words and the two failures say
+   "print them later". Done: the "Try" adds eight of those parts and raises a quantity past 150
+   instances, and says that the refusal of a twenty-sixth part is shown only by the pictures
+   "parts-holds"; the link says what each of the four pairs shows.
+7. See 2.
+
+Also done, found while checking: the build folder's README and the guide's "How it was built"
+did not list round 3 for the wizard; both now link [wizard-r3](wizard-r3.md) and
+[its pictures](../look/wizard-r3/README.md), and item 13 of the guide says that the line at the
+top of the panel is drawn over the step so its coming and going never moves the view, linking
+the same pictures.
+
+Suites run: listed under finding 2. No component talks differently in this round, which changed
+documents only.

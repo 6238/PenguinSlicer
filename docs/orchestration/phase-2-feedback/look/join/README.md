@@ -1,6 +1,6 @@
 # Pictures of batch join
 
-Taken again Thu 2026-12-03 at about 01:15 Pacific, after the final review's rounds 1 and 2 for
+Taken again Thu 2026-12-03 at 01:10 Pacific, after the final review's rounds 1 and 2 for
 the wizard, in headless Chromium by `wizard/tests_browser/look_join.py`, against the wizard's
 browser suite's stand-in front server, at panel widths 320 and 680 px. They show the screen the
 joining changed as it is now built: the Layout step while a pointer is held on the view, and

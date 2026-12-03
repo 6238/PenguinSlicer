@@ -1,7 +1,7 @@
 # The final review, round 2: the wizard
 
 Worktree `.worktrees/fb-integrate`, branch `feedback/phase-2-review`, Thu 2026-12-03 00:20 to
-01:15 PT. Each finding, what was found and what was done, is in
+01:08 PT (the end is the time of the round's last commit). Each finding, what was found and what was done, is in
 [the final review's record, "Round 2, wizard"](final-review.md#round-2-wizard). This record
 holds the decisions and what is left.
 
