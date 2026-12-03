@@ -2,7 +2,7 @@
 (contracts/slice-http-interface.md, GET /log?after=<n>).
 
 The slice service holds no credential to store its own log, so the front server fetches its
-new lines about once a minute and writes them with every other component's. A LogBuffer is
+new lines every 5 seconds and writes them with every other component's. A LogBuffer is
 the log sink of one slice service process: every line it is given is numbered from 1
 (`n`), stamped with the wall clock's time (UTC, RFC 3339, to the millisecond) and the
 component (`"slice"`), made JSON-safe (a value JSON cannot hold is kept as its words), kept
@@ -45,7 +45,8 @@ class LogBuffer:
         self._clock = clock
         self._lines = collections.deque(maxlen=capacity)
         self._last = 0
-        self._received = 0            # the highest `after` asked, up to the last line written then
+        self._received = 0            # the highest `after` asked, among the lines handed out before
+        self._handed = 0              # the highest `n` handed out in an answer
         self._when_gathered = []      # told once, at the receipt of the last line
         self._lock = threading.Lock()
         self.process = process or "p" + secrets.token_hex(4)
@@ -62,15 +63,21 @@ class LogBuffer:
     def read(self, after, limit=LOG_ANSWER_LINES):
         """{process, lines, dropped, more}: the lines numbered after `after`, oldest first, at
         most `limit`; how many of those were dropped from the buffer; whether more remain.
-        Asking with `after` is the receipt of every line up to it (counted no further than
-        the last line written), and tells when_gathered's callers once it reaches the last."""
+        Asking with `after` is the receipt of every line up to it, and tells when_gathered's
+        callers once it reaches the last; but only when `after` is no greater than a line this
+        process has handed out in an earlier answer. A larger `after` is another process's
+        cursor (the front server's first asking of a new process carries the previous one's):
+        it receives nothing, since no line past what was handed out can have been gathered."""
         with self._lock:
+            if after <= self._handed:
+                self._received = max(self._received, after)
             oldest = self._lines[0]["n"] if self._lines else self._last + 1
             dropped = max(0, oldest - 1 - after)          # lines after `after` no longer kept
             skip = max(after + 1, oldest) - oldest
             lines = list(itertools.islice(self._lines, skip, skip + limit))
             more = bool(lines) and lines[-1]["n"] < self._last
-            self._received = max(self._received, min(after, self._last))
+            if lines:
+                self._handed = max(self._handed, lines[-1]["n"])
             told = self._take_told()
         for tell in told:
             tell()

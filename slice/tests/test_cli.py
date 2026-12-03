@@ -306,6 +306,7 @@ class TestGatheredBeforeItExits:
         thread, logs, outcome = self.run_in_thread(buffer, events)
         timer = self.timer_made()
         assert (timer.interval, timer.started) == (cli.GATHER_BOUND_S, True)
+        buffer.read(0)                                          # the gathering, handed lines 1 to 3
         buffer.read(3)
         thread.join(FAILSAFE_S)
         assert outcome == ["gathered"] and logs == [] and timer.cancelled
@@ -325,7 +326,8 @@ class TestGatheredBeforeItExits:
             buffer({"event": "slice_job", "n_of_test": n})      # the fourth: written while it waits
         thread, _logs, outcome = self.run_in_thread(buffer, events)
         assert buffer.asked.get(timeout=FAILSAFE_S) == "asked"
-        buffer.read(3)                                          # a receipt of the lines before it only
+        buffer.read(0, limit=3)                                 # a gathering of the lines before it
+        buffer.read(3)                                          # a receipt of those lines only
         events.put(cli.GATHERED)                                # a stale wake-up is checked again
         assert buffer.asked.get(timeout=FAILSAFE_S) == "asked"  # and the wait goes on, asking again
         assert outcome == []
@@ -337,7 +339,8 @@ class TestGatheredBeforeItExits:
         buffer, events = self.buffer_with(5), queue.SimpleQueue()
         thread, logs, outcome = self.run_in_thread(buffer, events)
         timer = self.timer_made()
-        buffer.read(2)                                          # one gathering, then none
+        buffer.read(0, limit=2)                                 # one gathering of lines 1 and 2
+        buffer.read(2)                                          # its receipt, then none
         timer.fire()
         thread.join(FAILSAFE_S)
         assert outcome == ["not_gathered"]
@@ -364,12 +367,14 @@ class TestGatheredBeforeItExits:
         thread, _logs, outcome = self.run_in_thread(buffer, events)
         self.timer_made()
         events.put(DRAINED)                                     # the drain's own wake-up, late
+        buffer.read(0)
         buffer.read(1)
         thread.join(FAILSAFE_S)
         assert outcome == ["gathered"]
 
     def test_with_nothing_to_gather_it_does_not_wait(self):
         buffer, events = self.buffer_with(2), queue.SimpleQueue()
+        buffer.read(0)
         buffer.read(2)
         assert cli.wait_until_gathered(buffer, events, [].append) == "gathered"
         assert BoundTimer.made == []

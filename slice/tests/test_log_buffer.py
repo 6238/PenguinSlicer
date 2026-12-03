@@ -207,24 +207,37 @@ class TestTheReceipt:
     def test_an_after_that_reaches_the_last_line_is_the_receipt(self):
         buffer = filled(3)
         assert not buffer.gathered() and buffer.received() == 0
-        buffer.read(2)
+        buffer.read(0, limit=2)                           # hands out lines 1 and 2
+        buffer.read(2)                                    # receives 2, hands out line 3
         assert not buffer.gathered() and buffer.received() == 2
         buffer.read(3)
         assert buffer.gathered() and (buffer.received(), buffer.last_line()) == (3, 3)
 
     def test_a_line_written_after_the_receipt_is_still_to_be_gathered(self):
         buffer = filled(3)
+        buffer.read(0)
         buffer.read(3)
         buffer({"event": "slice_http_refused"})
         assert not buffer.gathered() and buffer.last_line() == 4
 
-    def test_an_after_past_the_last_line_counts_only_the_lines_written(self):
-        # A front server that still holds the previous process's number asks with it first.
+    @pytest.mark.parametrize("after", [3, 500, 10 ** 18 - 1])
+    def test_an_after_this_process_never_handed_out_is_no_receipt(self, after):
+        # The front server's first asking of a new process carries the previous process's
+        # cursor: it receives none of this process's lines, which it has never been sent.
         buffer = filled(3)
-        buffer.read(10 ** 18 - 1)
-        assert buffer.received() == 3
-        buffer({"event": "slice_service_stopped"})
-        assert not buffer.gathered()
+        assert buffer.read(after)["lines"] == []
+        assert not buffer.gathered() and buffer.received() == 0
+        buffer.read(0)                                    # asked again from 0, as the front server does
+        buffer.read(3)
+        assert buffer.gathered() and buffer.received() == 3
+
+    def test_an_after_past_the_lines_handed_out_counts_none_of_them(self):
+        buffer = filled(5)
+        buffer.read(0, limit=2)                           # lines 1 and 2 handed out
+        buffer.read(4)                                    # 4 was never handed out
+        assert buffer.received() == 0
+        buffer.read(2)
+        assert buffer.received() == 2
 
     def test_a_buffer_with_no_line_is_gathered(self):
         assert filled(0).gathered()
@@ -232,6 +245,7 @@ class TestTheReceipt:
     def test_when_gathered_is_told_once_at_the_receipt(self):
         buffer, told = filled(2), []
         buffer.when_gathered(lambda: told.append("gathered"))
+        buffer.read(0, limit=1)
         buffer.read(1)
         assert told == []
         buffer.read(2)
@@ -240,6 +254,7 @@ class TestTheReceipt:
 
     def test_when_gathered_on_a_gathered_buffer_is_told_at_once(self):
         buffer, told = filled(2), []
+        buffer.read(0)
         buffer.read(2)
         buffer.when_gathered(lambda: told.append("gathered"))
         assert told == ["gathered"]

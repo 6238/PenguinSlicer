@@ -318,15 +318,19 @@ so that a deploy of the slice container loses none of its lines from the log buc
    `POST /slices` with `503` `slice.stopping`, every other request as usual.
 2. **The receipt.** A `GET /log` whose `after` is at least the `n` of the last line the
    process has written tells the slice service that the front server holds every line up to
-   it. The slice service answers that request, then exits as soon as the answer has been
+   it. An `after` counts as a receipt only when it is no greater than the highest `n` the
+   process has handed out in an earlier answer: a larger one is a cursor of another process
+   (the front server's first asking of a new process carries the previous process's `after`,
+   and it asks again from `0` once it sees the changed `process`), and receives nothing. The
+   slice service answers that request, then exits as soon as the answer has been
    written. A line written while it waits (a refusal of a request, for one) moves the last
    line on, and the wait goes on until a receipt covers it.
 3. **The bound.** It waits at most 10 seconds from writing `slice_service_stopped`: the
    gathering's interval of 5 seconds, and a margin of 5 seconds for one late or failed
    gathering and the answers' round trips. Past the bound it writes the line
    `slice_service_lines_not_gathered`, with `last_line` (its last line's `n`) and
-   `received` (the highest `after` it was asked with, counted no further than the last line
-   written when that request arrived; `0` for none), and exits; that line
+   `received` (the highest `after` it was asked with that counted as a receipt, by step 2;
+   `0` for none), and exits; that line
    and any line not gathered reach only its standard error, and so Railway's log view. A
    front server that is itself stopping or restarting, or one of a previous version that
    gathers every 60 seconds and ignores `stopping`, meets the bound.
