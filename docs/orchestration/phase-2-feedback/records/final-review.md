@@ -256,3 +256,101 @@ Written Wed 12-02 23:30 PT (2026-12-02, Pacific).
 
 Suites run after the fix: the slice service's fast suite (2,098 passed); the joined suite's
 browser scenarios alone (4 passed); the whole joined suite (92 passed in 1,087 s, random seed 1909795258).
+
+## Round 1, documents
+
+Written Wed 12-02 23:58 PT (2026-12-02, Pacific), from work begun Wed 12-02 23:48 PT.
+
+Rulings for the whole round:
+
+- (a) A fault in a document has no suite of its own. Where a test already reads the document
+  (the wizard's tests read [How to pair a printer](../../../guides/how-to-pair-a-printer.md)),
+  the fault got a test there, seen failing first. Elsewhere it was checked by a script outside
+  the repository, run before the fix to see the fault and after it to see none: a link and
+  anchor checker over the living documents, the records and the guides, and searches for the
+  words at fault. The checker is not committed: run over the whole repository it would fail on
+  the records of earlier builds, which are not edited.
+- (b) No screen of the panel changed, so this round has no pictures.
+
+1. **The pairing page opens with what is unconfirmed and leaves the install unwritten
+   (minor, item 17).** Found true, but for the 404: `main` already holds
+   `docs/guides/how-to-pair-a-printer.md`, so the wizard's link answers, with the page as it
+   was before this branch. Done (commit `787e0a0`): the page opens with what pairing does and
+   the paragraph for a reader from the Send step, then one line saying it is untried at a real
+   printer; the unconfirmed steps stand in one section at its end, "What has not been tried at
+   a real printer", with updating the program added to them. Step 2 is one command,
+   `python -m pip install "https://github.com/6238/PenguinSlicer/archive/refs/heads/main.zip#subdirectory=delivery/daemon"`,
+   which needs no git; it was run into a fresh Python 3.12 environment on this Linux machine
+   from `main` and `python -m penguin_delivery_daemon --help` then answered (Windows untried,
+   as the page says). Updating is the same command with `--force-reinstall`. The example
+   message names the group "Maker Club". The wizard's test
+   `the page the Send step links to starts with what to do, names the Send step, writes out the install, and says nothing of the inside of the service`
+   (`wizard/tests/sending.test.js`) failed against the old page and passes. Printer delivery's
+   guide and details describe the same install.
+2. **Builder decisions a user can see missing from the owner's guide (minor).** Checked each
+   against the records and the code. Done (commit `16ee4d7`): (2) is added to decision 20
+   with the slicing card's "This slice began again from the start."; (3) to decision 11, the
+   three more codes of the service's kind and the buttons they lose; (4) to (7) and (9) are
+   new decisions 22 to 27 of the guide, each with what overruling takes, and the shortfall on
+   printer delivery's sentences points at decision 23's words. Not added, because the code
+   no longer does them: (1) join decision 3, since the final review's round 1 made the Layout
+   step say "print the rest later" (`wizard/src/layout-sentences.js`); (8) panel-1 R2-1, since
+   the status line now stays at the top with the red messages under the view, as the guide's
+   item 2 and decision 3 say, and no style hides it.
+3. **Broken anchor to the slice guide's removed section (minor, item 23).** Found true (the
+   checker named it, the only broken link). Done (commit `d118db7`): the review guide's link
+   now says the owner has ruled on all five, that each stands in its own section of the slice
+   service's guide (each linked in the list below it), and links "What is undecided or
+   unmeasured" for what stays open. No anchor added to the slice guide, which has no single
+   place for the four now.
+4. **The two measures of the spacing rule have several names (minor, item 14).** Found true.
+   Done (commit `9c64ed1`): the wizard's guide defines shadow and footprint once, under "The
+   placement rules", as the slice service's guide does, and uses them in the selection line,
+   Arrange, the placement check and its figures; the owner's guide defines them in item 14 and
+   uses them in its shortfalls and decisions 8 and 9; the plan's row is "Arrange packing
+   shadows"; the build folder's table, the contract's gloss, the wizard's details and the slice
+   service's details lose "true outline", "convex outline" and "hulls" for the two.
+5. **MB against MiB and KB (minor, item 20).** Found true. Done (commit `92f9c71`): every
+   living document writes "MB", "kB" and "GB" (CLAUDE.md, the joined suite's guide, printer
+   delivery's details, the front server's details, the slice service's details, the
+   architecture, the walk at the H2S, the geometry trial's README, the owner's guide and the
+   wizard's details row, whose "decimal megabytes" now reads "megabytes of 1,000,000 bytes").
+   The measured sliced-file sizes are marked rather than restated, since the bytes of the
+   smallest (0.08) and of the 10.8 are in no record: the rule for sizes in
+   [the contracts' README](../../../../contracts/README.md#sizes-a-user-reads) states that the
+   measured sizes of sliced files are in megabytes of 1,000,000 bytes until measured again, and
+   gives the largest, 14,129,734 bytes, as 13.5 MB; the sliced file's contract and the wizard's
+   guide say the same where they give the 14.1.
+6. **Bodies tell history (minor).** Found true for each line named but the wizard guide's 869
+   and 957, which read as the design. Done (commit `60c48cc`): "as the owner asked", "as
+   before", "is now", "no longer shows", "the new words", "never 'too large to keep'", "read"
+   for "reads", "longer than before", "open now", "What the owner's review of phase 2 changed",
+   "before this bound", "faster than before" and "the view's former name" are each restated as
+   the design is; four more in the wizard's guide of the same kind ("the rules now handle",
+   "as first written", "now starts ... before, it would have failed") likewise. Dated rulings
+   stay.
+7. **The pairing page tells a user about the inside of the service (minor, items 17 and 21).**
+   Found true. Done with finding 1 (commit `787e0a0`): no server, keys, builders, server
+   started by hand or school's network; the step is named "PenguinSlicer's **Send** step"; a
+   right code refused for half a minute is said without its cause. The same test as finding 1
+   holds it. Printer delivery's guide also loses "a school's network" twice.
+8. **The owner's guide: three items cannot be checked from the page alone (minor).** Found
+   true. Done (commit `9c64ed1`): item 17 links the page and says the wizard's link opens
+   `main`'s copy, which has this branch's changes only after the merge; item 14 names
+   `contracts/examples/parts/corner.stl`; item 20 gives a `dd` command for a file of 7,884,800
+   bytes, which the wizard refuses as "big.stl is 7.6 MB." (checked by calling the wizard's
+   sentence with that size).
+9. **One of the four text settings has two names (minor, item 27).** Found true. Done (commit
+   `9c64ed1`): the wizard's guide says "extra solid infill layers (Orca's label is "Insert
+   solid layers")", the name the plan and the owner's guide use.
+10. **Bare clock times in two records, and 21:45 (minor).** Found true. Done (commit
+    `9c55551`): each clock time in the suites of
+    [rename-and-documents](rename-and-documents.md) and [join](join.md) carries "Wed 12-02 ...
+    PT"; the owner's guide ends the build at 21:40, the last record's end, and says the final
+    review's fixes followed from 22:09.
+
+Suites run after the fixes, Wed 12-02 23:50 to 23:58 PT: the wizard's fast suite (1,381 page
+tests and 320 tools' tests passed), printer delivery's fast suite on two workers (1,936
+passed), both contract scripts ("ok", "ok"), and the link checker over the living documents
+and this build's records (0 broken). No code changed and no component talks differently, so
+the joined suite was not run.
