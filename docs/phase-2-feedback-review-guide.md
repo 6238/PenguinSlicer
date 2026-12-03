@@ -480,8 +480,9 @@ says to check them by slicing. Record:
   and the old Settings step were not run again: they write into the phase 2 record, which is
   kept as it was. The new pictures are under each item. Three of them were already broken
   before this build.
-- **No pictures of printer delivery's three reworded sentences**: they were the contracts'
-  example files already, which the wizard's browser suite answers with.
+- **No pictures of printer delivery's reworded sentences** (decision 23 gives their words):
+  they were the contracts' example files already, which the wizard's browser suite answers
+  with.
 - **Two tabs on one stored plate without the browser's locks** (a page served over plain HTTP
   from another machine) are not tested; each tab still offers only the slice of its own plate.
 
@@ -531,8 +532,13 @@ decisions, each numbered.
     Overruling: new
     words in the contract, its examples and the three components' sentences.
 11. **A crash of Orca counts as a failure of the service**, as the owner named "what crashed";
-    so a crash Orca meets on one part's shape no longer suggests another orientation or other
-    settings. Overruling: the kind of one code in the contract and the components.
+    so a crash Orca meets on one part's shape suggests no other orientation or settings. Three
+    more failures are counted as the service's for the same reason, that nothing the user
+    changes on the plate fixes them: a plate configuration the page made malformed or too
+    large, a plate configuration without its units, and a profile the slice service cannot
+    read. Each therefore shows the service's two sentences with no Back to Layout or Back to
+    Settings button. Overruling: the kind of each code in the contract and the components,
+    with the button it then offers.
 12. **"The server could not be reached." and "PenguinSlicer needs to be paired with a printer."
     stay.** The first may be the user's own connection and names no part of the service; the
     second asks the user to do something. Overruling: new words in the wizard.
@@ -559,12 +565,41 @@ decisions, each numbered.
 20. **"The slicer is restarting" stays** as the stage line while the slice service stops for
     a deploy and the user's plate waits for the next one. It tells the user why the slice
     waits, names no part of the service, and is the one exception the error report's contract
-    allows. Overruling: new words in the slice service's answer, the wizard's stage line, the
-    contract's example and the guides that quote them.
+    allows. The slicing card's line after a slice began again for that reason names no part
+    of the service: "This slice began again from the start." Overruling: new words in the
+    slice service's answer, the wizard's stage line, the contract's example and the guides
+    that quote them.
 21. **Entering the Preview step waits for the Layout step's check and does not slice a plate
     it holds**; it goes to the Layout step with "Not sliced: the layout needs a change first."
     A tab click straight after turning Supports on could otherwise send a plate the slice
     service refuses as too close.
+22. **A setting the slice service does not take is named by Orca's own name, not a label**:
+    "The setting post_process cannot be changed here." The slice service has no label at hand
+    for a setting outside the table of settings, and the contract allows the name when there
+    is no label. Only a plate made outside the wizard can meet it, since the wizard offers
+    only settings the table holds. Overruling: the slice service looks the label up in Orca's
+    own list, a change of its sentence and its tests.
+23. **Printer delivery's new words**, written to lose "requests" and the inside of the
+    service: "Too many questions reached PenguinSlicer in a short time.", "Too many questions
+    about the printer.", "Too many questions about your print." and "The computer beside the
+    printer has not checked in yet." Overruling: new words in the contract's example files,
+    printer delivery's relay and their tests.
+24. **A failure of the service from an answer the page could not read offers Slice again**,
+    since the same request may well be read next time; the page never retries it by itself.
+    Overruling: it shows the two sentences with no button, as the failures of the service
+    that cannot be tried again do.
+25. **While the Preview step waits for parts still arriving**, the card's list of stages marks
+    "Waiting for the slicer" as the current stage under the line "Waiting for your parts to
+    arrive" ([the pictures](orchestration/phase-2-feedback/look/invalidation-review/README.md)).
+    Overruling: a stage of its own for the parts, a change of the card and its tests.
+26. **A Send already pressed is not recalled** by a change of the plate made while its request
+    travels: it sends the sliced file the user pressed Send beside, which was the plate's at
+    that moment. Overruling: the page would cancel the delivery job when the plate changes, a
+    change of the Send step and its tests.
+27. **The configuration's sentences about a broken rule keep the configuration's field
+    paths**, such as `filaments[0].colour`: they are read by the administrator, who wrote the
+    configuration, and are not the inside of the service. Overruling: each rule's sentence
+    names its field in words, a change of the front server's sentences and tests.
 
 ## How it was built and checked
 
