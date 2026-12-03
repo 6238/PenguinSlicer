@@ -325,7 +325,8 @@ test('slicing: the percentage, the stage in words, the times and the stages with
   assert.equal(page.card().pct, '97%');
 });
 
-// The seconds expected are a rough estimate, wrong by two to five times (phase 2 review, item 15):
+// The seconds expected are a rough estimate, within about a factor of two and five times over on
+// the 100 spacers (phase 2 review, item 15):
 // the card shows no time left, no "finishing" and no "taking longer", near the estimate or far past it.
 test('the card shows nothing of the seconds expected: no time left near the end, nothing late far past it', async () => {
   const page = await openPage();

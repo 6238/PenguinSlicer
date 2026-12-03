@@ -2243,7 +2243,8 @@ slice, and no time left). The stages, in order with their words, and the rule fo
 page does not know, are [the progress report's](../contracts/progress-report.md#a-slice-jobs-reports); the
 `fraction` is Orca's own, passed through. The report's `expected_s` is read by nothing: the card
 shows no time left, no "finishing" and no "taking longer than the expected", since the slice
-service's estimate is wrong by two to five times (phase 2 review, item 15). The mockup's place for
+service's estimate is right only to within about a factor of two on the plates it was fitted to
+and five times over on the 100 spacers (phase 2 review, item 15). The mockup's place for
 the time expected (`#slice-expected`, after its `.slice-sep`) holds only the no-news line, in
 amber (`.late`), so the mockup's style sheet and ids stay its own; the card's model has `news`
 and `stalled` and nothing of the estimate.

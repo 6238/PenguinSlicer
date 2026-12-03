@@ -527,7 +527,8 @@ the stopping answer of [Submitting a plate configuration](../contracts/wizard-fr
    [the contract](../contracts/slice-http-interface.md#gathered-before-it-exits)). After a
    drained stop, `serve` goes on answering every request as while stopping until the front
    server has received every line it wrote (`__main__.wait_until_gathered`): the receipt is a
-   `GET /log` whose `after` reaches the last line (`LogBuffer.gathered`), and a line written
+   `GET /log` whose `after` reaches the last line and is no greater than a line this process
+   has handed out (`LogBuffer.gathered`), and a line written
    while it waits (a refusal of a submission, for one) moves the last line on, so the wait
    goes on until a receipt covers it. It then waits once more for the answers being written,
    so that the receipt's own answer is written, and exits. The wait is bounded at
@@ -2353,9 +2354,12 @@ the process starts, so that a restarted process, which numbers from 1 again, is 
 remain after the last one in `lines`; and `stopping`, `true` once the slice service process
 has been asked to stop (`JobPool.stopping`, read before the lines), on which the front server
 asks again at once when `lines` holds any. Every ask is also a receipt: the buffer keeps the
-highest `after` asked, counted no further than the last line written then
-(`LogBuffer.received`, so a front server asking with a number of the previous process's
-receipts nothing it has not read), and `LogBuffer.gathered` is true once it reaches the last
+highest `after` asked (`LogBuffer.received`) among those no greater than the highest `n` it
+had handed out in an earlier answer. A larger `after` receives nothing: it is a cursor of
+another process (the front server's first asking of a new process carries the previous
+process's, and it asks again from 0 once it sees the changed `process`), and counting it
+would let a process stopped before its first gathering exit believing lines it never sent
+were gathered. And `LogBuffer.gathered` is true once it reaches the last
 line (`LogBuffer.last_line`); `LogBuffer.when_gathered` tells its caller once, at that receipt
 (see [Asked to stop](#asked-to-stop), step 5). `after` left out is 0; any run of ASCII digits is a whole number, leading zeros
 dropped, and one of more than 18 digits (`web.AFTER_DIGITS`), past any line a process
@@ -2374,8 +2378,9 @@ uploads, submissions, a repeat, refusals and a slice job's transitions; a new pr
 `process` and numbering; a failing buffer that changes no answer; the shape of
 [the contract's example](../contracts/examples/slice-http/log.json); `TestTheReceipt`: an
 `after` that reaches the last line is the receipt and one short of it is not, a line written
-after the receipt is still to be gathered, an `after` past the last line counts only the
-lines written, a buffer with no line is gathered, `when_gathered` told once, and the route's
+after the receipt is still to be gathered, an `after` this process never handed out (3,
+500 or eighteen nines on a buffer that has answered nothing) is no receipt and the asking
+from 0 that follows gathers, an `after` past the lines handed out counts none of them, a buffer with no line is gathered, `when_gathered` told once, and the route's
 `stopping` false before the stop and true after.
 
 ### A plate's slice jobs: repeats, replacement and the places

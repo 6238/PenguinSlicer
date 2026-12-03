@@ -113,7 +113,7 @@ fit together is in [the architecture](../docs/architecture.md#the-shape).
 
 ### Check a part when it arrives
 
-*Built today, as the first part of phase 2.*
+*Built, as the first part of phase 2.*
 
 The wizard sends each part by itself at the moment the user adds it, and the slice service
 checks it then. This puts the refusal where the user can act on it: a part that cannot be
@@ -144,7 +144,7 @@ diagonal, and its height, so a part it refuses truly fits nowhere. A long part t
 only along the diagonal passes, and the placement check decides later. A part arrives
 before any plate names a printer, so on arrival the test uses the largest printer in the
 profile catalog (the slice service's own list of Orca's profiles, described below; 340 by
-320 by 340 mm today), and it runs again against the plate's own printer when a plate names
+320 by 340 mm as built), and it runs again against the plate's own printer when a plate names
 the part. A part too large for every printer is thus refused on the Parts step, and one too
 large only for the plate's own printer when the plate is submitted. The owner ruled on Wed
 2026-12-02 that this test on arrival stays as built.
@@ -164,7 +164,7 @@ reason nowhere the slice service can read.
 
 ### Units
 
-*Built today, as part of phase 2.*
+*Built, as part of phase 2.*
 
 An STL file carries no units: the same numbers can mean inches or millimetres. So the
 units of a part travel beside it as a label, inches or millimetres. For a part uploaded
@@ -204,7 +204,7 @@ inches cannot be that. The owner ruled on Wed 2026-12-02 that it stays so.
 
 ### Keep each part once: the part store
 
-*Built today, as part of phase 2.*
+*Built, as part of phase 2.*
 
 The **part store** is the slice service's folder of uploaded parts. A part is uploaded
 once, in a request of at most 7.5 MB, and from then on is named by the SHA-256 hash of its
@@ -253,7 +253,7 @@ A part too large to be accepted is refused before its body is read.
 
 ### Check a plate before it is sliced
 
-*Built today.*
+*Built.*
 
 A plate configuration is checked the moment it arrives, before any slice job exists for
 it, so a refusal comes back at once and never takes a place in the queue. The checks run
@@ -299,7 +299,7 @@ The placement rules, with what each protects:
 | Rule | Figure | What it protects |
 |---|---|---|
 | Every instance's footprint stays inside the printable area, less a margin | 3 mm margin | A print that starts at the very edge of the plate |
-| No instance is taller than the printer prints | The printer profile's height, 340 mm on every printer in the catalog today | A print that cannot finish |
+| No instance is taller than the printer prints | The printer profile's height, 340 mm on every printer in the catalog as built | A print that cannot finish |
 | Two instances' shadows keep apart, with supports off | 5 mm | Orca's refusal of instances whose paths meet. Every pair of real parts tried sliced 1 mm apart side by side, and every nested plate tried sliced down to 1 mm between real parts, so 5 mm keeps 4 mm to spare |
 | The same with supports on | 12 mm | Supports that meet the other instance. Orca's tree supports stand on the plate under every overhang and spread beyond the part. Side by side, 8.5 mm sliced every pair tried; nested, 8.5 mm still sliced but two instances' supports crossed on the first layer, while 12 mm kept every support clear of the other part, of its shadow and of its supports |
 
@@ -377,7 +377,7 @@ its list of objects that can be skipped during a print.
 
 #### Shared plates for the two placement checks
 
-*Built today, as the first piece of phase 2.*
+*Built, as the first piece of phase 2.*
 
 The wizard's Layout step applies the same placement rules as the slice service, each in
 its own code, so that a plate the wizard passes is a plate the slice service accepts. A
@@ -431,12 +431,12 @@ both checks and for a wizard that computes with less precision.
 
 ### Offer profiles: the profile catalog
 
-*Built today.*
+*Built.*
 
 Orca's profiles inherit from one another, and Orca run without a window does not resolve
 that inheritance. So the slice service carries the **profile catalog**: every Bambu Lab
 H2S printer profile of the pinned Orca, and every filament and process profile that names
-one, each written out in full with nothing left to inherit. Today that is 4 printer
+one, each written out in full with nothing left to inherit. As built that is 4 printer
 profiles (one per nozzle size), 136 filament profiles and 16 process profiles; the catalog
 also lists 27 of Orca's profiles it left out, with the reason for each. The catalog records
 which printers each filament and process fits. It is regenerated from Orca's own files
@@ -581,7 +581,7 @@ and not from a design made by hand for that setting.
 
 ### Run one slice at a time, and let a few wait
 
-*Built today: one slice running and four waiting, fixed in the code; a plate's later slice
+*Built: one slice running and four waiting, fixed in the code; a plate's later slice
 replacing its earlier one; a repeated submission answered with the first attempt's slice
 job; and a waiting slice job that says how many are ahead. To be built in phase 3: the two
 counts as settings of the slice service (a **setting of the slice service** is a value
@@ -627,7 +627,7 @@ Orca is gone, because until then it holds the one Orca.
 
 How many may wait is a trade between two bad experiences: being told "busy, try again",
 and waiting behind slices that may each run to the time limit, the longest one Orca may
-run (240 seconds today). The owner set four waiting on Wed 2026-12-02, so that the slice
+run (240 seconds). The owner set four waiting on Wed 2026-12-02, so that the slice
 service does not turn away users it could have served. With one running and four waiting,
 the last in line waits for four slices before its own starts: about two and a quarter minutes
 behind four of the slowest plates measured (34.3 seconds each, 137 seconds in all), and in the worst case four
@@ -637,7 +637,7 @@ often several users slice at the same moment is not known.
 
 #### A plate configuration submitted twice
 
-*Built today.*
+*Built.*
 
 The page tries a request again when its answer does not arrive, so the same submission
 can arrive twice. Without a rule, the repeat would count as the plate's later slice and
@@ -653,7 +653,7 @@ submissions. The front server passes the value in and the answer back
 
 ### Report progress
 
-*Built today, except the quiet-line change (phase 3).*
+*Built, except the quiet-line change (phase 3).*
 
 A slice job is followed on a **progress stream**: a connection on which the slice service
 sends each progress report as it happens. Every report carries the state, the stage in
@@ -695,14 +695,14 @@ the bar sits at 75 percent longest.
 The seconds expected come from a rough estimate, right only to within about a factor of
 two (see [The estimates of memory and time](#the-estimates-of-memory-and-time)). Every
 progress report carries them and every log line of the slice job records them, but no
-screen shows them: the owner ruled on Wed 2026-12-02 that an estimate wrong by two to five
-times would tell users a slice running normally was late, so the wizard shows the time
+screen shows them: the owner ruled on Wed 2026-12-02 that an estimate this far off (five
+times over on the 100 spacers) would tell users a slice running normally was late, so the wizard shows the time
 elapsed only. They are kept so that a better estimate can be fitted in phase 3, and a time
 left can come back if it proves accurate.
 
 A stream with nothing new to say must not go silent, because the hosts in front of it
 close a quiet connection: Railway after five minutes without data, and Cloudflare after
-125 seconds ([the architecture](../docs/architecture.md#progress-streams)). Today a quiet stream repeats its latest report every 15 seconds. From phase 3
+125 seconds ([the architecture](../docs/architecture.md#progress-streams)). As built, a quiet stream repeats its latest report every 15 seconds. From phase 3
 it sends an empty comment line at least every 15 seconds, which keeps the connection open
 without pretending something happened. Railway also closes any request after fifteen
 minutes, whatever it carries; whoever follows the stream opens it again and gets the
@@ -710,7 +710,7 @@ latest report at once.
 
 ### End a slice job early
 
-*Built today: stopping a slice job at any stage, on a request made of the HTTP interface,
+*Built: stopping a slice job at any stage, on a request made of the HTTP interface,
 when the same plate's later slice arrives, or when the slice service itself is asked to
 stop, with the reason in the last progress report.*
 
@@ -764,7 +764,7 @@ submitted again.
 
 ### Go on without the page
 
-*Built today, with the three things of the slice service's side listed below.*
+*Built, with the three things of the slice service's side listed below.*
 
 Once submitted, a slice job runs to its end whether or not anything is following it:
 through a refresh, a dropped connection or a closed laptop lid. A user who comes back
@@ -797,7 +797,7 @@ The slice service's side of that bargain is three small things:
 
 ### Running Orca
 
-*Built today.*
+*Built.*
 
 For each slice job the slice service makes a scratch folder inside the slice job's own
 folder (which also holds the plate file and the slice job's own hold on its parts), writes the whole plate into
@@ -826,7 +826,7 @@ largest plate the checks accept.
 
 ### Bounding Orca's memory
 
-*Built today, at a ceiling of 2,000 MB. Phase 3 sets the hosted ceiling, starting from
+*Built, at a ceiling of 2,000 MB. Phase 3 sets the hosted ceiling, starting from
 6,000 MB.*
 
 Memory is the resource that decides everything about this service, and Orca's memory is
@@ -881,7 +881,7 @@ server having stopped the slicer, and never guessed to be memory.
 
 ### Stopping Orca, and deciding how a slice ended
 
-*Built today for the time limit, the memory ceiling, the cancel request and a stop of the
+*Built for the time limit, the memory ceiling, the cancel request and a stop of the
 slice service. Phase 2 adds the plate's later slice, on the same sequence and under the
 same rule.*
 
@@ -917,7 +917,7 @@ end. Orca's own reasons are read out of it first.
 
 ### Reading what Orca says
 
-*Built today.*
+*Built.*
 
 Orca says almost nothing useful on its ordinary output, so its reasons are gathered from
 three places.
@@ -964,7 +964,7 @@ the same, as a second defence
 
 ### The estimates of memory and time
 
-*Built today, fitted to plates under 2,600 MB on aarch64 machines. Phase 3 refits them on
+*Built, fitted to plates under 2,600 MB on aarch64 machines. Phase 3 refits them on
 the host.*
 
 For every plate the slice service estimates Orca's peak memory and its running time before
@@ -993,7 +993,7 @@ and extended to plates heavier than any measured so far.
 
 ### The same plate, sliced twice
 
-*Built today.*
+*Built.*
 
 Orca's output is not byte for byte the same between two slices of the same plate, on any
 number of processors: its threads order and split the paths differently, and a few fields
@@ -1032,7 +1032,7 @@ to want most often), the eight real parts of the robot of the Popcorn Penguins (
 | Pulleys | 150 | off | passed 2,500 MB and was stopped there, in a measuring run with the ceiling raised | | |
 | Six copies of a standard test model of a rabbit (112,402 triangles each), measured on a second aarch64 machine; the heaviest plate ever measured | 6 | on | 2,569 | | |
 
-What these show. The twelve blocks with supports on pass today's ceiling of 2,000 MB and
+What these show. The twelve blocks with supports on pass the built ceiling of 2,000 MB and
 are stopped there; their figures are from a run with the ceiling raised to 3,000 MB for
 the measurement. The plates the Popcorn Penguins actually print peak at 1,415 MB at most
 and take 22.5 seconds at most. The slowest plate of their parts measured took 34.3
@@ -1071,7 +1071,7 @@ under 1.8 seconds and 160 MB, where before that figure was counted 40 took 30 se
 
 | Limit | Figure | What it bounds, and where the figure comes from | How it is checked |
 |---|---|---|---|
-| Memory ceiling, today | 2,000 MB | The most memory one Orca may reach. Chosen from the measurements: the Popcorn Penguins' heaviest target plate is 585 MB under it. Twelve of the largest block with supports on, and about 95 pulleys or more, pass it and are stopped, with printing some instances later as the remedy | A real slice at a 100 MB ceiling shows the stop; a real slice at a ceiling 5 percent under the plate's own peak shows the spike is caught |
+| Memory ceiling, as built | 2,000 MB | The most memory one Orca may reach. Chosen from the measurements: the Popcorn Penguins' heaviest target plate is 585 MB under it. Twelve of the largest block with supports on, and about 95 pulleys or more, pass it and are stopped, with printing some instances later as the remedy | A real slice at a 100 MB ceiling shows the stop; a real slice at a ceiling 5 percent under the plate's own peak shows the spike is caught |
 | Memory ceiling, hosted | 6,000 MB, the figure to start from on the hosted service, chosen without a measurement there and accepted by the owner as that starting figure on Wed 2026-12-02; phase 3 still measures it | The same, in the slice container. Railway allows the container 8 GB, and stops a container that passes it, which would take the waiting slice jobs too. 6,000 MB leaves 2 GB for the slice service itself, its checks on arriving parts and the operating system. By the measurements: 6,000 MB, plus the 502 MB Orca can rise between two readings, plus 400 MB for the slice service, is 6,902 MB, under the 8 GB with about 1,100 MB to spare (the sum is a calculation, not a measurement) | Phase 3's measurements on the slice container, which confirm the figure or change it ([Unmeasured](#unmeasured)) |
 | Time limit | 240 seconds, until measured on the host | The longest one Orca may run. It must be long enough that every plate which would finish does finish, and no longer, because a slice that hangs holds up everyone behind it. 240 seconds is about seven times the slowest real plate measured (34.3 s) and about twenty-five times the largest plate of spacers (9.4 s). A plate near 6,000 MB will take longer than anything measured. After phase 3's measurements it is set at a few times the slowest plate that finishes | A test fires the timer by hand; no test waits |
 | Slices at once | 1 | Orcas running. Decided by memory, as above | A test with two stand-in Orcas, once it is a setting of the slice service |
@@ -1105,7 +1105,7 @@ the number of different parts adds disk, not memory. The slice service's memory 
 by about 4 MB a plate as one process serves plate after plate, for a reason not found. A
 host is sized for 400 MB of it.
 
-With today's ceiling of 2,000 MB a host gives the slice service 3.5 GB: Orca at about
+With the built ceiling of 2,000 MB a host gives the slice service 3.5 GB: Orca at about
 2,500 MB in the worst case measured, 400 MB for the slice service, and a fifth more for
 what was not measured.
 
@@ -1113,7 +1113,7 @@ what was not measured.
 
 **Who can reach it.** Only the front server. Hosted, the slice container is on Railway's
 private network and has no address on the internet. On one machine (phase 2) it listens
-only on that machine's loopback address, as it does today. Nothing proves that a request
+only on that machine's loopback address, as built. Nothing proves that a request
 comes from the front server: the private network, or the loopback address, is the only
 guard. The slice service does not sign anyone
 in and cannot tell a true user key from a false one: it trusts the front server to set the
@@ -1163,7 +1163,7 @@ desktop, parsing a file built from a stranger's input. It is confined in layers:
 - it is bounded in memory and time, and its whole process group is stopped together;
 - from phase 3 it runs as a Unix user of its own that can write only the scratch folder of
   its slice job, so a flaw in Orca cannot alter the slice service or reach another slice
-  job's files. Today Orca runs as the same Unix user as the slice service;
+  job's files. As built, Orca runs as the same Unix user as the slice service;
 - the slice container around all of it holds nothing worth stealing but other users'
   parts.
 
@@ -1197,7 +1197,7 @@ the same sign-in as anyone else.
 
 ## When things go wrong
 
-*Built today, except where a phase is named.*
+*Built, except where a phase is named.*
 
 Every failure reaches the user as one sentence saying what happened and one saying what to
 do, with a single action offered when one action fixes it. The slice service writes those
@@ -1340,7 +1340,7 @@ again by itself until the new slice service accepts, for up to 300 seconds. The 
 service starts with an empty part store, so the page uploads the plate's parts again
 when it is told they are missing.
 
-What each user sees, with today's time limit of 240 seconds:
+What each user sees, with the time limit of 240 seconds:
 
 | The user | What they see |
 |---|---|
@@ -1364,7 +1364,7 @@ the new front server.
 
 ## The log
 
-*Built today: one line for every change of a slice job's state, written to the process's
+*Built: one line for every change of a slice job's state, written to the process's
 output and kept for the front server to collect, with the name of the component, the time
 and the user key on every line. To be built in phase 3: the three new kinds of line.*
 
@@ -1396,10 +1396,13 @@ the one machine, and from phase 3 into the log bucket. Where the log goes and ho
 read is in [the architecture](../docs/architecture.md#reading-what-happened) and
 [the front server's guide](../front/README.md#the-log).
 
-**No line is lost at a deploy.** *Built today.* A slice service asked to stop, once its
+**No line is lost at a deploy.** *Built.* A slice service asked to stop, once its
 sliced files are collected and its last line written, goes on answering until the front
 server has fetched every line it wrote, and only then exits; a line written while it waits
-(a refused plate, for one) must be fetched too. It tells the front server it is stopping
+(a refused plate, for one) must be fetched too. Only lines the slice service has actually
+sent count as fetched: a front server that still holds its place in the previous slice
+service's lines, as it does when it first asks a new one, is told nothing is fetched and
+starts again from the first line. It tells the front server it is stopping
 with every answer about its lines, and the front server then asks again at once, so the
 wait is normally a fraction of a second and at most about 5 seconds. The wait is bounded
 at 10 seconds, the front server's 5 seconds between fetches and 5 more for one late or
@@ -1415,7 +1418,7 @@ tested in phase 3, where the time Railway allows a stopping container is measure
 
 ## Taking a new Orca version
 
-*Built today: the upgrade command and the checks that guard it, the table of settings taken
+*Built: the upgrade command and the checks that guard it, the table of settings taken
 from Orca's source, and the classifying of each setting. To be built in phase 3: the new
 version rolled out as a new image of the slice container.*
 
@@ -1465,7 +1468,7 @@ to reach a goal, whether for an error, for progress or for a minor feature. Ever
 paid for again at each new version, and for Orca the price is high: a patched Orca can no
 longer be the published release and must be built from source, which is why each patch to
 Orca is the owner's decision and why the upgrade command stops when a patch exists. There
-is no patch today. The one place a patch would buy something is the reason for a part
+is no patch as built. The one place a patch would buy something is the reason for a part
 whose first layer is empty ([When things go wrong](#when-things-go-wrong)), and none is
 made for it.
 
@@ -1476,7 +1479,7 @@ not the idea behind it.
 
 ## How it is tested
 
-*Built today for everything built today.*
+*Built, for everything this guide marks as built.*
 
 Two suites, with different jobs.
 
@@ -1539,7 +1542,7 @@ hostile inputs are tried.
 
 ## What is built and what is not
 
-**Built and tested today, for one slice service process on one machine:**
+**Built and tested, for one slice service process on one machine:**
 
 - the HTTP interface, with the user key on every request about a part or a slice job, and
   each user's parts and slice jobs kept apart;
@@ -1598,7 +1601,7 @@ hostile inputs are tried.
 
 With that, everything phase 2 asks of the slice service is built.
 
-**Built today and left as it is, unused:** the request that cancels a slice job. The
+**Built and left as it is, unused:** the request that cancels a slice job. The
 front server never sends it.
 
 **Phase 3, hosted on Railway, adds:**

@@ -1,7 +1,7 @@
 # How to pair a printer
 
 **This page has not been tried at a real printer.** It describes pairing as PenguinSlicer
-is built today. The whole chain (PenguinSlicer's pages in a browser, its server, and the
+is built as of Wed 2026-12-02. The whole chain (PenguinSlicer's pages in a browser, its server, and the
 program beside the printer) has been tried together on one computer, against a simulated
 printer; it has never been tried at a real printer, nor with the program on a computer
 other than the server's. Some steps can be confirmed only at a real Bambu Lab H2S, in a
@@ -60,7 +60,7 @@ which open from the printer's status at the top right of the panel on every step
    python.exe to PATH" while installing.
 2. **Install the PenguinSlicer program** from a terminal window, from a download of
    PenguinSlicer or from a packed copy of the program alone. The exact steps for someone
-   who is not a developer are not yet written: today the program is installed as its
+   who is not a developer are not yet written: until they are, the program is installed as its
    builders install it.
 3. **Start the pairing.** In a terminal window, type the command below, with PenguinSlicer's
    address in place of `ADDRESS` (the address PenguinSlicer is opened at, such as

@@ -39,7 +39,8 @@ A slice cannot be cancelled by hand, so no page meets `requested`. A `cancelled`
 has no sliced file and no error report.
 
 **The seconds expected are not shown.** A slice job's reports carry `expected_s`, the slice
-service's estimate, which is right only to within a factor of two to five; the slice service
+service's estimate, which is right only to within about a factor of two on the plates it
+was fitted to and five times over on the 100 spacers; the slice service
 sends it and writes it to its log, and the front server passes it on unchanged. The wizard
 shows neither a time left nor that a slice is taking longer than expected: only the stage,
 the fraction and the time elapsed. A better estimate is future work
