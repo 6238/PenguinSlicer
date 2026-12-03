@@ -36,21 +36,24 @@ NEAR_BOXES = 8          # near(): past this many boxes, one box round them all
 @dataclass
 class EdgeTable:
     """A mesh's edges, each once: its two corners (`lo` < `hi`), how many triangles use it,
-    and for the first two of them the triangle and the sign that turns the triangle's own
-    doubled area into the side of the edge its third corner is on (`face1`, `sign1`,
-    `face2`, `sign2`; `face2` is `face1` for an edge of one triangle)."""
+    and for the first two of them the triangle's normal (the cross product of two of its
+    sides, its length twice the triangle's area) signed so that, turned by a matrix M, its
+    z (M's third row dotted with it) is the doubled area seen from above with which the
+    triangle's third corner lies to the left of the edge running lo -> hi (`side1`,
+    `side2`; `side2` is `side1` for an edge of one triangle). A turn preserves cross
+    products, so the doubled area seen from above is the turned normal's z."""
     lo: np.ndarray
     hi: np.ndarray
     uses: np.ndarray
-    face1: np.ndarray
-    sign1: np.ndarray
-    face2: np.ndarray
-    sign2: np.ndarray
+    side1: np.ndarray
+    side2: np.ndarray
 
 
 def edge_table(mesh):
     """The EdgeTable of a mesh (mesh.Mesh)."""
     faces = mesh.faces
+    corners = mesh.vertices[faces]
+    normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
     a = faces.reshape(-1)
     b = faces[:, [1, 2, 0]].reshape(-1)
     lo, hi = np.minimum(a, b), np.maximum(a, b)
@@ -65,25 +68,24 @@ def edge_table(mesh):
     starts = np.flatnonzero(first)
     uses = np.diff(np.append(starts, len(lo)))
     second = np.where(uses >= 2, starts + 1, starts)
-    return EdgeTable(lo[starts], hi[starts], uses, face[starts], sign[starts], face[second], sign[second])
+    return EdgeTable(lo[starts], hi[starts], uses, normal[face[starts]] * sign[starts, None],
+                     normal[face[second]] * sign[second, None])
 
 
 def outline(mesh, table, matrix):
     """(segments, anchors) of the mesh turned by the 3 x 3 `matrix` (v' = M v) and seen from
     above, in the turned part's own x and y: `segments` (k, 2, 2) the kept edges, each once
     and none of zero length, `anchors` (r, 2) one corner of each separate piece of them."""
-    xy = (mesh.vertices @ np.asarray(matrix, dtype=np.float64).T)[:, :2]
-    p = xy[mesh.faces]
-    doubled = ((p[:, 1, 0] - p[:, 0, 0]) * (p[:, 2, 1] - p[:, 0, 1])
-               - (p[:, 1, 1] - p[:, 0, 1]) * (p[:, 2, 0] - p[:, 0, 0]))
-    side1 = doubled[table.face1] * table.sign1
-    side2 = doubled[table.face2] * table.sign2
+    matrix = np.asarray(matrix, dtype=np.float64)
+    side1, side2 = table.side1 @ matrix[2], table.side2 @ matrix[2]
     inside = ((table.uses == 2) & (side1 * side2 < 0)
               & (np.abs(side1) > FLAT_MM2) & (np.abs(side2) > FLAT_MM2))
     lo, hi = table.lo[~inside], table.hi[~inside]
-    used, joined = np.unique(np.concatenate([lo, hi]), return_inverse=True)
-    lo, hi = joined.reshape(2, -1)
-    xy = xy[used]
+    marked = np.zeros(len(mesh.vertices), dtype=bool)
+    marked[lo] = marked[hi] = True
+    renumbered = np.cumsum(marked) - 1                  # the corners the kept edges use, in order
+    lo, hi = renumbered[lo], renumbered[hi]
+    xy = mesh.vertices[marked] @ matrix[:2].T
     # Corners that fall on one point seen from above (the two ends of an upright edge) are
     # one point; an edge between two such is a point and is left out, and edges that fall on
     # one segment (a wall's top and bottom edges) are kept once.

@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Time the check of a plate configuration (POST /slices, no Orca run): the placement check
+on shadows (contracts/plate-configuration.md, "The spacing rule: shadows") on the heaviest
+plates the repository has and on made-up worst cases (slice/README-details.md, "The cost
+of the spacing rule").
+
+Each run makes a new slice service in a folder of --work (a stand-in executor that never
+runs a slice job), uploads the plate's parts through POST /parts (not timed), then times
+POST /slices once. The answer's status and code are printed with the time, and the
+process's resident peak (VmHWM) after the run, so one plate a process gives its own peak:
+
+    uv run --project slice python slice/trials/nesting/measure_placement_check.py --list
+    uv run --project slice python slice/trials/nesting/measure_placement_check.py --plate dense-corners --repeat 3
+
+It lives with the measurement of nested parts rather than under slice/scripts/, since it
+reads the real parts' plates from slice/tests/frc_parts.py and the bricked layout from
+measure_nesting.py beside it.
+
+The made-up parts are dense corners: an L 30 mm square with arms 6 mm wide, 10 mm tall, its
+outline cut into 39,321 points so that it has exactly 157,284 triangles (limits.MAX_PART_TRIANGLES),
+every one of them on the outline, the worst a part of that many triangles can do to an
+outline. 150 of them nest in diagonal chains, every shadow 5.01 mm from its neighbours'
+while their footprints overlap, so every neighbouring pair is measured in full.
+"""
+import argparse
+import hashlib
+import json
+import math
+import shutil
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import numpy as np
+from shapely.geometry import Polygon
+
+SLICE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(SLICE / "tests"))
+sys.path.insert(0, str(SLICE / "scripts"))
+sys.path.insert(0, str(SLICE / "trials" / "nesting"))
+
+import frc_parts  # noqa: E402
+from measure_plate import mesh_stl  # noqa: E402
+from penguin_slice import limits  # noqa: E402
+from penguin_slice.errors import error_report  # noqa: E402
+from penguin_slice.jobs import JobPool  # noqa: E402
+from penguin_slice.mesh import read_binary_stl, turned_footprint  # noqa: E402
+from penguin_slice.plate import quaternion_matrix  # noqa: E402
+from penguin_slice.web import create_app, slice_worker  # noqa: E402
+
+USER_KEY = "measure-placement-check"
+CORNER_MM, ARM_MM, HEIGHT_MM = 24.0, 5.0, 10.0
+GAP_MM = 5.01
+PLATE = (0.0, 0.0, 340.0, 320.0)
+MARGIN_MM = 3.0
+
+
+def dense_corner(points=None, stretch=1.0):
+    """A dense corner's STL: the L's outline in `points` points (4 x points triangles), fanned
+    from inside the corner square; `stretch` (near 1) makes parts of different bytes."""
+    points = points or limits.MAX_PART_TRIANGLES // 4
+    size = CORNER_MM * stretch
+    corners = [(0, 0), (size, 0), (size, ARM_MM), (ARM_MM, ARM_MM), (ARM_MM, size), (0, size)]
+    lengths = [math.dist(corners[i], corners[(i + 1) % 6]) for i in range(6)]
+    counts = [int(points * length / sum(lengths)) for length in lengths]
+    counts[0] += points - sum(counts)
+    outline = []
+    for i, count in enumerate(counts):
+        (x0, y0), (x1, y1) = corners[i], corners[(i + 1) % 6]
+        t = np.arange(count) / count
+        outline.append(np.stack([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t], axis=1))
+    outline = np.concatenate(outline)
+    n = len(outline)
+    centre = n * 2
+    vertices = np.vstack([np.hstack([outline, np.zeros((n, 1))]), np.hstack([outline, np.full((n, 1), HEIGHT_MM)]),
+                          [[ARM_MM / 2, ARM_MM / 2, 0.0], [ARM_MM / 2, ARM_MM / 2, HEIGHT_MM]]])
+    i = np.arange(n)
+    j = (i + 1) % n
+    faces = np.concatenate([np.stack([np.full(n, centre), j, i], axis=1),
+                            np.stack([np.full(n, centre + 1), n + i, n + j], axis=1),
+                            np.stack([i, j, n + j], axis=1), np.stack([i, n + j, n + i], axis=1)])
+    return mesh_stl(vertices, faces, label=b"measure_placement_check dense corner")
+
+
+def nested_places(count):
+    """`count` places (x, y) of corners in nested chains, every corner GAP_MM from its
+    neighbours' outlines (footprints overlapping along a chain), inside the plate's margins."""
+    step = ARM_MM + GAP_MM
+    shape = Polygon([(0, 0), (CORNER_MM, 0), (CORNER_MM, ARM_MM), (ARM_MM, ARM_MM), (ARM_MM, CORNER_MM),
+                     (0, CORNER_MM)])
+
+    def clear(shift):
+        moved = Polygon([(x + shift[0], y + shift[1]) for x, y in shape.exterior.coords])
+        chain = [Polygon([(x + k * step, y + k * step) for x, y in shape.exterior.coords]) for k in range(-8, 9)]
+        return min(moved.distance(c) for c in chain) >= GAP_MM - 1e-9
+
+    across = next(s for s in np.arange(step, 3 * CORNER_MM, 0.01) if clear((s, 0.0)))
+    half = CORNER_MM / 2
+    low_x, low_y = PLATE[0] + MARGIN_MM + 0.5, PLATE[1] + MARGIN_MM + 0.5
+    high_x, high_y = PLATE[2] - MARGIN_MM - CORNER_MM - 0.5, PLATE[3] - MARGIN_MM - CORNER_MM - 0.5
+    places = []
+    for a in range(-40, 40):
+        for k in range(0, 40):
+            x, y = low_x + a * across + k * step, low_y + k * step
+            if low_x <= x <= high_x and low_y <= y <= high_y:
+                places.append((round(x + half, 6), round(y + half, 6)))
+    places.sort(key=lambda p: (p[1], p[0]))
+    if len(places) < count:
+        raise SystemExit(f"only {len(places)} nested places fit the plate, not {count}")
+    return places[:count]
+
+
+def _part(name, data):
+    return {"name": name, "sha256": hashlib.sha256(data).hexdigest(), "units": "mm"}
+
+
+def _configuration(parts, instances, supports=False):
+    return {"plate_id": "measure-plate", "submission_id": "measure-submission", "parts": parts,
+            "instances": instances, "overrides": {"enable_support": "1" if supports else "0"}}
+
+
+def dense_plate(kind):
+    corner = dense_corner()
+    places = nested_places(limits.MAX_INSTANCES)
+    if kind == "dense-corners-25-parts":
+        files = {f"corner{k}": dense_corner(stretch=1.0 + 1e-6 * k) for k in range(25)}
+        parts = {ref: _part(f"Corner {k}", data) for k, (ref, data) in enumerate(files.items())}
+        instances = [{"ref": f"corner{k % 25}", "orientation": "+z", "angle": 0, "x": x, "y": y}
+                     for k, (x, y) in enumerate(places)]
+        return list(files.values()), _configuration(parts, instances)
+    parts = {"corner": _part("Corner", corner)}
+    if kind == "dense-corners":
+        instances = [{"ref": "corner", "orientation": "+z", "angle": 0, "x": x, "y": y} for x, y in places]
+    elif kind == "dense-corners-150-turns":
+        # Each instance laid by its own rotation about the vertical, undone by its angle: 150
+        # turns of the part to project, the same shapes in the same places on the plate (the
+        # footprint's centre of each turn moved back to where the unturned one's would be).
+        mesh = read_binary_stl(corner, "Corner")
+        centre = np.asarray(turned_footprint(mesh, quaternion_matrix([1.0, 0.0, 0.0, 0.0]))["offset"][:2])
+        instances = []
+        for k, (x, y) in enumerate(places):
+            half = math.radians(k) / 2
+            rotation = [math.cos(half), 0.0, 0.0, math.sin(half)]
+            turned = np.asarray(turned_footprint(mesh, quaternion_matrix(rotation))["offset"][:2])
+            c, s = math.cos(math.radians(-k)), math.sin(math.radians(-k))
+            back = np.array([c * turned[0] - s * turned[1], s * turned[0] + c * turned[1]])
+            instances.append({"ref": "corner", "rotation": rotation, "angle": (360 - k) % 360,
+                              "x": round(x - centre[0] + back[0], 6), "y": round(y - centre[1] + back[1], 6)})
+    else:                                               # dense-corners-piled: 150 on one spot
+        instances = [{"ref": "corner", "orientation": "+z", "angle": 0, "x": 170.0, "y": 160.0}] * 150
+    return [corner], _configuration(parts, instances)
+
+
+def frc_plate(name, supports):
+    configuration = frc_parts.plate_configuration(frc_parts.PLATES[name])
+    configuration["overrides"] = {"enable_support": "1" if supports else "0"}
+    return frc_parts.files_for(configuration), configuration
+
+
+def brick_plate(gap, supports):
+    """Two Elevator Block Tops nested like bricks, their shadows `gap` apart
+    (slice/trials/nesting/measure_nesting.py)."""
+    import measure_nesting
+    first, second = measure_nesting.plate_real_brick("elevator-block-top", gap)
+    instances = [frc_parts.instance(ref, x, y, angle) for _, ref, _, angle, x, y in (first, second)]
+    configuration = frc_parts.plate_configuration(instances)
+    configuration["overrides"] = {"enable_support": "1" if supports else "0"}
+    return frc_parts.files_for(configuration), configuration
+
+
+PLATES = {
+    **{f"frc-{name}-{'on' if s else 'off'}": (lambda n=name, s=s: frc_plate(n, s))
+       for name in ("mixed", "four-each-a", "four-each-b", "full-elevator-block-bottom-inner",
+                    "full-clamps-and-spacers", "full-pulleys")
+       for s in (False, True) if not (s and name.startswith("full"))},
+    "frc-full-elevator-block-bottom-inner-spaced-on": lambda: frc_plate("full-elevator-block-bottom-inner-spaced",
+                                                                        True),
+    "frc-tops-bricked-12.01-on": lambda: brick_plate(12.01, True),
+    "frc-tops-bricked-5.01-off": lambda: brick_plate(5.01, False),
+    **{kind: (lambda k=kind: dense_plate(k)) for kind in ("dense-corners", "dense-corners-150-turns",
+                                                           "dense-corners-25-parts", "dense-corners-piled")},
+}
+
+
+def _peak_kb():
+    for line in Path("/proc/self/status").read_text().splitlines():
+        if line.startswith("VmHWM:"):
+            return int(line.split()[1])
+    return None
+
+
+def measure(name, work):
+    files, configuration = PLATES[name]()
+    folder = Path(tempfile.mkdtemp(prefix=f"{name}-", dir=work))
+    try:
+        pool = JobPool(slice_worker, executor=type("Held", (), {"submit": lambda self, *a: None})(),
+                       error_report=error_report)
+        client = create_app(folder, pool, start_sweeper=False).test_client()
+        headers = {"X-Penguin-User-Key": USER_KEY}
+        for data in files:
+            answer = client.post("/parts?units=mm", data=data, headers=headers,
+                                 content_type="application/octet-stream",
+                                 environ_overrides={"CONTENT_LENGTH": str(len(data))})
+            assert answer.status_code == 201, answer.get_json()
+        body = json.dumps(configuration)
+        started = time.perf_counter()
+        answer = client.post("/slices", data=body, headers=headers, content_type="application/json")
+        seconds = time.perf_counter() - started
+        report = answer.get_json() or {}
+        return {"plate": name, "instances": len(configuration["instances"]),
+                "parts": len(configuration["parts"]), "status": answer.status_code, "code": report.get("code"),
+                "seconds": round(seconds, 3), "peak_mb": round(_peak_kb() / 1024, 1)}
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--plate", choices=sorted(PLATES), action="append")
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("--work", default=tempfile.gettempdir())
+    args = parser.parse_args(argv)
+    if args.list or not args.plate:
+        print("\n".join(sorted(PLATES)))
+        return 0
+    Path(args.work).mkdir(parents=True, exist_ok=True)
+    for name in args.plate:
+        for _ in range(args.repeat):
+            print(json.dumps(measure(name, args.work)), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

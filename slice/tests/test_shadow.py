@@ -195,6 +195,15 @@ class TestTheRule:
         assert report.error_code == "slice.placement_too_close"
         assert {report.where["instance"], report.where["other_instance"]} == {"Ledge #1", "Box #1"}
 
+    def test_a_part_just_past_a_footprints_open_side_is_measured_by_the_shadow(self, tmp_path):
+        """A 4 mm box 2.1 mm past the side of the corner's footprint that spans its hollow
+        (the line x + y = 230 for a corner centred at (100, 120)), the footprints apart but
+        within 5 mm, the box 16.5 mm from the corner's arms: it passes."""
+        parts = Parts(tmp_path)
+        instances = [corner(100, 120), {"ref": "box", "orientation": "+z", "angle": 0, "x": 118.5, "y": 118.5}]
+        assert len(read(parts, instances, store_parts=(("corner", "Corner", CORNER), ("box", "Box", box_stl(4, 4, 4))))
+                   .instances) == 2
+
     def test_a_spacer_in_a_rings_hole_passes(self, tmp_path):
         parts = Parts(tmp_path)
         instances = [corner(170, 160, ref="ring"), corner(170, 160, ref="spacer")]
@@ -268,7 +277,7 @@ class TestTheWork:
 class TestShortcuts:
     """The cheap answers before a pair is measured: each is exact when it answers."""
 
-    @settings(max_examples=60, deadline=None)
+    @settings(derandomize=True, database=None, max_examples=60, deadline=None)
     @given(seed=st.integers(0, 2 ** 32 - 1))
     def test_an_end_of_each_in_one_square_is_within_the_spacing(self, seed):
         rng = np.random.default_rng(seed)
@@ -315,7 +324,7 @@ class TestOutlinesWithin:
     """Two outlines are within a distance by every pair of segments compared, or through the
     spatial index for many: both give GEOS's own distance's answer."""
 
-    @settings(max_examples=40, deadline=None)
+    @settings(derandomize=True, database=None, max_examples=40, deadline=None)
     @given(seed=st.integers(0, 2 ** 32 - 1), limit=st.floats(0.0, 8.0))
     def test_both_ways_agree_with_geos(self, seed, limit):
         rng = np.random.default_rng(seed)
@@ -329,6 +338,17 @@ class TestOutlinesWithin:
         indexed = plate._outlines_within(a, b, limit, direct_pairs=0)
         assert direct == indexed == (exact <= limit)
 
+    @pytest.mark.parametrize("rise, within", [(7.5, False), (6.5, True)])
+    def test_through_the_index_in_batches(self, rise, within):
+        """Two diagonal rows of 1,000 short segments, the second `rise` mm above the first
+        (5.30 and 4.60 mm from it), their bounding boxes overlapping: the index is asked in
+        batches of INDEX_BATCH, to the last batch when none is within."""
+        start = np.repeat(np.arange(1000, dtype=float)[:, None] * 0.1, 2, axis=1)
+        a = np.stack([start, start + 0.1], axis=1)
+        b = a + np.array([0.0, rise])
+        assert len(b) > plate.INDEX_BATCH
+        assert plate._outlines_within(a, b, 5.0) is within
+
     def test_crossing_and_touching_segments_are_0_apart(self):
         cross = np.array([[(0.0, 0.0), (10.0, 10.0)]]), np.array([[(0.0, 10.0), (10.0, 0.0)]])
         touch = np.array([[(0.0, 0.0), (10.0, 0.0)]]), np.array([[(10.0, 0.0), (10.0, 5.0)]])
@@ -341,7 +361,7 @@ class TestAgainstTheDefinition:
     shadows, built the slow way, are closer than 5 mm (away from the band of 0.005 mm round
     the figure where the contract lets two checks differ)."""
 
-    @settings(max_examples=60, deadline=None)
+    @settings(derandomize=True, database=None, max_examples=60, deadline=None)
     @given(angle=st.integers(0, 359), other=st.integers(0, 359), dx=st.floats(-70, 70), dy=st.floats(-70, 70))
     def test_the_check_agrees_with_the_union_of_triangles(self, tmp_path_factory, angle, other, dx, dy):
         mesh = read_mesh(CORNER)
