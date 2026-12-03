@@ -10,6 +10,7 @@ import { card, confirmation, el, joinedBox, line, message, notification } from '
 import { bindTooltips } from './tooltips.js';
 import { MAX_INSTANCES } from '../geometry/constants.js';
 import { INSTANCES_HELD } from '../sentences.js';
+import { CHECKING_HELD } from '../layout-sentences.js';
 
 // Why a step cannot be left, in the words of the panel line after "<Step> first: ", or null.
 // The steps' own rules come with their steps; these are the ones the panel knows already.
@@ -23,6 +24,7 @@ export function whyNotLeave(step, state) {
   }
   if (step === 'layout') {
     if (plate.instances === 0) return 'there are no instances.';
+    if (state.layoutChecking) return CHECKING_HELD;
     if (state.layoutProblem) return state.layoutProblem;
   }
   if (step === 'preview' && !state.sliced) return 'the plate is not sliced yet.';

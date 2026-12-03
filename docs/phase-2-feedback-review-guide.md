@@ -541,15 +541,27 @@ no red instances and no messages, a green status line ("No instances yet: add pa
 step."), and Next not held,
 so a plate that broke a rule could go on to the Preview step and be sent to slice (the slice
 service then refused it as too close, or off the plate, before Orca ran). The fault had been there
-since the Layout step was first built. Now the page draws every stored instance where it was,
-lying and turned as it was, and checks the stored plate before the step says it fits; a plate
-that broke a rule before the refresh shows it after, with Next and the tabs past the step held.
-A page opened on another step was not affected, and still is not.
+since the Layout step was first built. Now the page checks the stored plate before the step says
+anything about it. Until the check answers (under a tenth of a second to a third of a second on
+two parts, about 0.7 s on all eight of the robot's parts, measured on a machine without a
+graphics card) the status line says "Checking the layout…" in grey, nothing else is said, and Next
+and the tabs past the step are held ("Layout first: the layout is being checked."); the view
+draws each stored instance where it was, lying and turned as it was, as its part is read. Then a
+plate that broke a rule before the refresh shows it after, with Next and the tabs still held.
+The wait always ends: an empty plate is not waited for, a part that can no longer be read leaves
+the plate, and a failure of the geometry says so. A page opened on another step checks the
+stored plate there too.
 
-**Try:** at http://localhost:6238/, once the running copy has this fix, add two or three parts, go to the Layout step and drag one
-instance onto another until it turns red; refresh the page. The instances are drawn at once, the
-two still red with their message, and Next stays held. Drag them apart and refresh again: the
-status line is green.
+Fixed with it: a check that answered after Remove all parts (or after a part was removed) could
+leave a message about instances no longer on the plate, which then held the Preview tab with
+"Layout first:" and names of parts that were gone. An answer about a plate that has changed is
+now never taken, and a plate with no instance holds nothing.
+
+**Try:** at http://localhost:6238/, once the running copy has this fix, add two or three parts,
+go to the Layout step and drag one instance onto another until it turns red; refresh the page.
+"Checking the layout…" shows for a moment (longer with many or large parts), then the two are
+red with their message, and Next stays held. Drag them apart and refresh again: the status line
+is green once the check has answered.
 Record: [layout-step-after-reload](orchestration/phase-2-feedback/records/layout-step-after-reload.md).
 
 ## What falls short or was not done

@@ -103,6 +103,8 @@ export async function openWizard({ api, store, panel, storage }) {
   const { plate, group, selfReload = false } = await storage.begin({ user: user.id, groups });
   store.set({
     user, groups, group, plateId: plate.plate_id, step: plate.step,
+    // the stored instances are not checked yet: the Layout step waits for their check (layout.js)
+    layoutChecking: plate.instances.length > 0,
     plate: {
       parts: plate.parts.length, instances: plate.instances.length,
       filament: plate.settings.filament, filamentFull: plate.settings.filament, profile: plate.settings.profile,

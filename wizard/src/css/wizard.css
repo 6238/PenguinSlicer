@@ -171,8 +171,10 @@ body { background: #f6f8fa; }
    ground, its words bold and red); for a plate that fits the line says so in green. The line's
    height never changes, so nothing above the view moves it on the page. The red messages with
    their buttons sit under the view, as the mockup has them. */
-#wizard .layout-alert:not(.ok) { border-left: 4px solid var(--danger); padding-left: 8px; }
-#wizard .layout-alert:not(.ok) .first { font-weight: 600; }
+#wizard .layout-alert:not(.ok):not(.checking) { border-left: 4px solid var(--danger); padding-left: 8px; }
+#wizard .layout-alert:not(.ok):not(.checking) .first { font-weight: 600; }
+/* While a stored plate waits for its first check the line is neutral: grey words on no ground. */
+#wizard .layout-alert.checking { background: transparent; border-color: transparent; color: var(--muted); cursor: default; padding-left: 0; }
 #wizard #layout-errors:empty { display: none; }
 #wizard #layout-errors { margin: 6px 0; }
 #wizard #layout-errors > :first-child { margin-top: 0; }

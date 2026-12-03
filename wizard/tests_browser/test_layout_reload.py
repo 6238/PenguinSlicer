@@ -172,6 +172,86 @@ def test_a_reload_with_a_second_part_still_arriving_checks_the_plate_and_the_par
     assert w.problems == []
 
 
+# The worker's answers to the placement check held in the page, from the next load on, until the
+# test releases them (every reply after a held one is held too, so their order is kept): set before
+# the page loads, it wraps the worker's postMessage and its onmessage.
+HOLD_CHECKS = """
+(() => {
+  if (sessionStorage.getItem('test.holdChecks') !== '1') return;
+  const checks = new Set();
+  window.__held = [];
+  window.__holding = true;
+  const post = Worker.prototype.postMessage;
+  Worker.prototype.postMessage = function (m, t) { if (m && m.op === 'check') checks.add(m.id); return post.call(this, m, t); };
+  const d = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
+  Object.defineProperty(Worker.prototype, 'onmessage', {
+    configurable: true,
+    get() { return d.get.call(this); },
+    set(h) {
+      d.set.call(this, (ev) => {
+        if (window.__holding && (window.__held.length || (ev.data && checks.has(ev.data.id)))) { window.__held.push(() => h(ev)); return; }
+        h(ev);
+      });
+    },
+  });
+  window.__release = () => { window.__holding = false; const q = window.__held; window.__held = []; for (const f of q) f(); };
+})();
+"""
+
+
+def reload_with_the_check_held(w):
+    w.page.add_init_script(HOLD_CHECKS)
+    w.page.evaluate("sessionStorage.setItem('test.holdChecks', '1')")
+    w.reload()
+    w.page.evaluate("sessionStorage.setItem('test.holdChecks', '0')")
+    w.until("return window.__held && window.__held.length > 0;")
+
+
+def test_while_the_stored_plates_check_is_waited_for_the_step_says_so_and_holds_everything_then_settles(page, front_server):
+    w, stored, before = stored_plate_breaking_a_rule(page, front_server)
+    reload_with_the_check_held(w)
+    w.run(FRAMES)
+    alert = w.page.locator("#layout-alert")
+    assert alert.inner_text() == "Checking the layout…"
+    assert alert.get_attribute("class") == "layout-alert checking"
+    assert w.page.locator("#layout-selection").inner_text() == ""
+    assert w.page.locator("#layout-errors .msg").count() == 0
+    assert w.page.locator("#btn-next").is_disabled()
+    line = w.page.locator("#step-why")
+    for step in ("preview", "send"):
+        w.page.click(f"#stepbar li[data-step={step}]")
+        w.run(FRAMES)
+        assert w.run("return wizard.store.get().step;") == "layout"
+        assert line.inner_text() == "Layout first: the layout is being checked."
+    # the answer comes: drawn, checked and held as before the reload
+    w.run("window.__release();")
+    w.until(ALL_DRAWN, len(stored))
+    settle(w)
+    assert_drawn_as_stored(w.run(SEEN), stored)
+    assert_held_as_before(w, before)
+    assert not [p for p in front_server.requests if p.startswith("/api/slices")]
+    assert w.problems == []
+
+
+def test_remove_all_while_the_stored_plates_check_is_waited_for_leaves_no_message_about_the_parts_gone(page, front_server):
+    w, stored, before = stored_plate_breaking_a_rule(page, front_server)
+    reload_with_the_check_held(w)
+    w.page.click("#stepbar li[data-step=parts]")
+    w.run("await wizard.parts.newPlate();")
+    w.run("window.__seen = []; wizard.store.subscribe((s) => { if (s.layoutProblem) window.__seen.push(s.layoutProblem); });")
+    w.run("window.__release();")
+    w.until("return (async () => { await wizard.parts.idle(); await wizard.layout.idle(); return true; })();")
+    choose(w, real("outer-clamp.stl"))
+    w.until("return wizard.parts.rows().length === 1 && wizard.parts.rows().every((r) => !r.arriving && r.drawn);")
+    w.page.click("#stepbar li[data-step=preview]")
+    w.run(FRAMES)
+    assert w.run("return window.__seen;") == []
+    assert w.run("return wizard.store.get().layoutProblem;") is None
+    line = w.page.locator("#step-why")
+    assert not (line.is_visible() and line.inner_text().startswith("Layout first: "))
+    assert w.problems == []
+
+
 def test_opened_on_another_step_the_layout_step_opened_after_draws_and_checks_the_stored_plate(page, front_server):
     w, stored, before = stored_plate_breaking_a_rule(page, front_server)
     w.page.click("#stepbar li[data-step=parts]")

@@ -105,6 +105,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   let version = 0;                 // moves on with every change of the instances
   let drops = 0;                   // moves on with every removal of instances (dropInstances)
   let checking = null;             // the check in flight
+  let unchecked = null;            // the error report of a failure before the instances were first checked
   let queue = Promise.resolve();
   const work = new Set();
   const listeners = new Set();
@@ -125,6 +126,9 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     const report = err && err.report;
     if (!report) throw err;
     panel.notify({ kind: 'error', what: report.message, todo: report.remedy, key: `layout:${report.code}` });
+    // instances that could not be checked at all end their wait in the failure's words, which
+    // hold Next: never a wait for ever, and never a plate said to fit that was not checked
+    if (loaded && instances.length && checked.at < 0) { unchecked = report; publish(); }
   }
   function track(promise) {
     const handled = promise.catch(failed);
@@ -286,17 +290,25 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   // An answer about an instance list from before a removal names instances by their old numbers:
   // it is never taken, and the check is asked again about the instances left.
   const outdated = (cut) => drops !== cut;
+  // An answer about a plate that is no longer the plate is never taken, whatever the order: one
+  // naming a part removed since (its instances forgotten in turn, after this) stops here, and the
+  // removal checks the plate again; one asked before a new plate was begun is asked again.
+  function stale(plateId) {
+    if (instances.some((i) => !listedKeys().has(i.part))) throw superseded();
+    return store.get().plateId !== plateId;
+  }
   async function runCheck() {
     for (;;) {
       const at = version;
       const cut = drops;
+      const plateId = store.get().plateId;
       const message = askAbout();
       const angles = instances.map((i) => wholeAngle(i.angle));
       if (!message.printer || instances.length === 0) {
         checked = { problems: [], bounds: [], heights: [], shapes: [], fits: new Map(), at };
       } else {
         const answer = await ask(geometry.check(message));
-        if (outdated(cut)) continue;
+        if (outdated(cut) || stale(plateId)) continue;
         // each outline as the instance lies at its own angle 0: the answer's is at the contract's
         // angle 0, which differs from the instance's by any quarter turn the lay was made of
         const shapes = answer.shapes.map((s, n) => turnedOutline(s, message.plateConfiguration.instances[n].angle - angles[n]));
@@ -311,9 +323,10 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
           const fit = await ask(geometry.fit(message, i));
           fits.set(i, { turns: fit.fits });
         }
-        if (outdated(cut)) continue;
+        if (outdated(cut) || stale(plateId)) continue;
         checked = { ...result, fits, at };
       }
+      unchecked = null;
       if (version === at) break;
     }
     publish();
@@ -403,6 +416,8 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
 
   // Everything the step draws, from one state.
   function model() {
+    // before the stored plate is taken up the model follows the store's word that it waits
+    if (!loaded) return workOut();
     if (cached && cached.revision === revision) return cached.value;
     const value = workOut();
     cached = { revision, value };
@@ -413,7 +428,39 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     return [notes.slice, shownNote('lay'), shownNote('arrange')].filter(Boolean);
   }
 
+  // Whether the plate's instances wait for their first check: the stored plate's, from the
+  // opening (which says so in the store, before the instances are taken up) until a check of
+  // them answers, or fails (`unchecked`). Meanwhile the step says nothing about them but that it
+  // is checking, and holds Next.
+  const waiting = () => (loaded ? instances.length > 0 && checked.at < 0 && !unchecked : Boolean(store.get().layoutChecking));
+
   function workOut() {
+    if (waiting()) {
+      return {
+        ready: false, checking: true,
+        instances: instances.map((i, n) => ({ ...i, label: '', beside: false, bounds: null, height: null, shape: null })),
+        selected: selected.slice(), marked: new Set(),
+        status: { ok: false, checking: true, first: W.CHECKING },
+        notes: [], problems: [], selection: { text: '' }, link: null,
+        figures: printer() ? workFigures() : '', printer: printer(), holds: null,
+      };
+    }
+    if (unchecked) {
+      return {
+        ...workChecked(), checking: false,
+        status: { ok: false, first: unchecked.message, more: unchecked.remedy ?? '' },
+        holds: unchecked.message,
+      };
+    }
+    return workChecked();
+  }
+
+  function workFigures() {
+    const p = printer();
+    return W.FIGURES(p.name, p.max[0] - p.min[0], p.max[1] - p.min[1], p.height, spacingNow());
+  }
+
+  function workChecked() {
     const p = printer();
     const problems = problemMessages();
     const beside = besideCount();
@@ -436,6 +483,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     const names = labels();
     return {
       ready: Boolean(p) && loaded,
+      checking: false,
       instances: instances.map((i, n) => ({ ...i, label: names[n], beside: Boolean(besideIndex(n)), bounds: checked.bounds[n] || null, height: checked.heights[n] ?? null, shape: checked.shapes[n] || null })),
       selected: selected.slice(),
       marked,
@@ -444,7 +492,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       problems,
       selection: selectionLine(),
       link: selectionLink(),
-      figures: p ? W.FIGURES(p.name, p.max[0] - p.min[0], p.max[1] - p.min[1], p.height, spacingNow()) : '',
+      figures: p ? workFigures() : '',
       printer: p,
       holds: problems.length ? problems[0].what : (holdsByNote ? W.DO_NOT_FIT(beside) : null),
     };
@@ -490,7 +538,9 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   function publish() {
     changed();
     const m = model();
-    store.set({ layoutProblem: on() || instances.length ? m.holds : store.get().layoutProblem });
+    // What holds Next is the plate's as it is now, on whatever step the user is: a plate left
+    // with no instance holds nothing, never a message about instances that are gone.
+    store.set({ layoutProblem: m.holds, layoutChecking: m.checking });
     tell();
   }
 
@@ -912,18 +962,18 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     resume() {
       const kept = (storage.plate().instances || []).filter(usableStored);
       instances = kept.map((i) => ({ id: nextId++, ...stored(i) }));
-      // the stored instances have not been checked: no answer from before stands for them (a
-      // check in flight is not taken but asked again), so the join that takes them up checks
-      // them before the step says anything fits, and its answer tells the view and the step
-      checked = { problems: [], bounds: [], heights: [], shapes: [], fits: new Map(), at: -1 };
-      drops += 1;
-      version += 1;
-      changed();
       // the stored plate keeps no mark of who put an instance where it is: one found wholly to
       // the right of the plate is taken to be waiting beside it
       for (const instance of instances) parked.add(instance.id);
       loaded = true;
-      if (on()) track(inTurn(join));
+      // Nothing was checked before this (no check is asked before `loaded`), so the stored
+      // instances are unchecked: the step says it is checking and holds Next until their check
+      // answers. They are told to the view at once, drawn while the check runs. On the Layout
+      // step they are joined to the parts, which checks them; on another step the instances of
+      // a part gone while the page was closed are forgotten and the rest checked, so the wait
+      // ends there too.
+      publish();
+      track(inTurn(on() ? join : async () => { await forgetRemoved(); if (checked.at < 0) await recheck(); }));
     },
     // The instances made to follow the parts' quantities from whatever step the user is on, as
     // showing the step does: the Preview step asks it before it reads the plate, so that a tab

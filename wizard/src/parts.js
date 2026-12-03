@@ -365,7 +365,7 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
       await adding;
       rows = [];
       const plate = await storage.newPlate({ keepSettings: true });
-      store.set({ plateId: plate.plate_id, sliced: false, layoutProblem: null });
+      store.set({ plateId: plate.plate_id, sliced: false, layoutProblem: null, layoutChecking: false });
       publish();
     },
 
