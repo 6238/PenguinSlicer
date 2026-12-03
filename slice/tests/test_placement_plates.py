@@ -160,7 +160,7 @@ def shadow_distance(plate_configuration, directory):
     instances, entries, meshes = _checked(plate_configuration, directory)
     everywhere = [(-1e9, -1e9, 1e9, 1e9)]
     found = service._shadows(instances, entries, meshes, {0: everywhere, 1: everywhere})
-    if found.holds({0: [1], 1: [0]}):
+    if any(held.any() for held in found.holds({0: found.anchors(1), 1: found.anchors(0)}, plate._Work()).values()):
         return 0.0
     return plate._segment_distances(found.outline(0), found.outline(1))
 

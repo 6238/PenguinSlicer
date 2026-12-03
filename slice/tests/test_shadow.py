@@ -117,17 +117,22 @@ class TestTriangles:
         """A triangle seen edge on holds no point: its edges are in the outline, which the
         rule measures first."""
         triangles = shadow.Triangles(read_triangles(self.STL), TURNS["up"])
-        assert triangles.hold_any(np.array([point], dtype=float)) is inside
+        assert triangles.hold(np.array([point], dtype=float)).tolist() == [inside]
+
+    def test_each_point_is_answered_in_batches(self):
+        """More points than one batch, every third inside: each gets its own answer."""
+        points = np.array([(1.0, 1.0) if k % 3 == 0 else (6.0, 6.0) for k in range(2 * shadow.HOLD_BATCH + 5)])
+        held = shadow.Triangles(read_triangles(self.STL), TURNS["up"]).hold(points)
+        assert held.tolist() == [k % 3 == 0 for k in range(len(points))]
 
     def test_the_triangles_are_taken_about_a_centre(self):
         triangles = shadow.Triangles(read_triangles(self.STL), TURNS["up"], centre=(10.0, 10.0, 0.0))
-        assert triangles.hold_any(np.array([[-9.0, -9.0]])) is True
-        assert triangles.hold_any(np.array([[1.0, 1.0]])) is False
+        assert triangles.hold(np.array([[-9.0, -9.0], [1.0, 1.0]])).tolist() == [True, False]
 
     def test_no_points_or_no_triangles_with_an_inside(self):
-        assert shadow.Triangles(read_triangles(self.STL), TURNS["up"]).hold_any(np.zeros((0, 2))) is False
+        assert shadow.Triangles(read_triangles(self.STL), TURNS["up"]).hold(np.zeros((0, 2))).tolist() == []
         flat = read_triangles(mesh_stl([(0, 0, 0), (10, 0, 0), (10, 0, 9)], [(0, 1, 2)]))
-        assert shadow.Triangles(flat, TURNS["up"]).hold_any(np.array([[5.0, 0.0]])) is False
+        assert shadow.Triangles(flat, TURNS["up"]).hold(np.array([[5.0, 0.0]])).tolist() == [False]
 
     def test_unplaced_undoes_placed(self):
         points = np.array([[1.0, 2.0], [-3.0, 7.5]])
@@ -324,10 +329,11 @@ class TestShortcuts:
                                                      ((1, 5), 1.0, False), ((11, 5), 0.0, False)])
     def test_a_point_deep_inside_a_footprint(self, point, depth, inside):
         square = [(0, 0), (10, 0), (10, 10), (0, 10), (0, 10)]          # a repeated corner is skipped
-        assert plate._deep_inside(square, np.array([point], dtype=float), depth) is inside
+        assert plate._deep_inside(square, np.array([point], dtype=float), depth).tolist() == [inside]
 
     def test_nothing_is_deep_inside_a_footprint_of_no_area(self):
-        assert plate._deep_inside([(0, 0), (10, 0), (0, 0)], np.array([[5.0, 0.0]]), -1.0) is False
+        assert plate._deep_inside([(0, 0), (10, 0), (0, 0)], np.array([[5.0, 0.0]]), -1.0).tolist() == [False]
+        assert plate._deep_inside([(0, 0), (10, 0), (0, 10)], np.zeros((0, 2)), 1.0).tolist() == []
 
     def test_past_eight_boxes_one_box_round_them_all(self):
         segments = np.array([[(x, 0.0), (x + 1, 0.0)] for x in range(0, 100, 2)], dtype=float)
@@ -349,6 +355,166 @@ class TestShortcuts:
         report = pytest.raises(PlateConfigurationRefused, read, parts, [corner(1e7, 1e7), corner(1e7 + 15.01,
                                                                                                1e7 + 15.01)]).value
         assert report.error_code == "slice.placement_off_plate"
+
+
+class TestTheContainmentWork:
+    """Which points the check asks of an instance's shadow (plate._close_pairs): only anchors
+    deep inside its footprint, and of those in one square of side half the spacing, one.
+    Two such anchors share their answer: one held lies more than the spacing inside the
+    shadow, one not held more than the spacing from it, and the two are closer than that."""
+
+    SQUARE = [(-50.0, -50.0), (50.0, -50.0), (50.0, 50.0), (-50.0, 50.0)]
+    DOT = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)]
+    PARTS = {"big": {"name": "Big", "footprints": {"+z": {"hull": SQUARE, "height": 10.0}}},
+             "dust": {"name": "Dust", "footprints": {"+z": {"hull": DOT, "height": 1.0}}}}
+    PLATE = {"min": [0.0, 0.0], "max": [350.0, 320.0], "height": 300.0, "margin": 3.0, "spacing": 5.0}
+
+    def shadows(self, instances, anchors, held_box, asked_log):
+        """Shadows whose outlines are the footprints' sides and whose instance 0 holds the
+        points inside `held_box` ((minx, miny, maxx, maxy)) only; `anchors` {i: (n, 2)}."""
+        def factory(regions):
+            def outline(i):
+                hull = self.SQUARE if i == 0 else self.DOT
+                points = np.asarray(hull) + (instances[i]["x"], instances[i]["y"])
+                return np.stack([points, np.roll(points, -1, axis=0)], axis=1)
+
+            def holds(asked, work):
+                asked_log.append({i: len(points) for i, points in asked.items()})
+                minx, miny, maxx, maxy = held_box
+                return {i: (points[:, 0] >= minx) & (points[:, 0] <= maxx) & (points[:, 1] >= miny)
+                        & (points[:, 1] <= maxy) for i, points in asked.items()}
+            def anchors_of(i):          # the big part's anchor is a corner of its outline
+                return anchors[i] if i in anchors else outline(i)[:1, 0]
+            return plate.Shadows(outline, anchors_of, holds)
+        return factory
+
+    def test_many_anchors_in_few_squares_are_asked_once_each(self):
+        """1,000 anchors in a 2 mm square deep inside the big part's footprint: at most four
+        squares of 2.5 mm, so at most four points asked."""
+        dust = 150.0 + np.random.default_rng(7).uniform(-1.0, 1.0, (1000, 2))
+        instances = [{"ref": "big", "orientation": "+z", "angle": 0, "x": 150.0, "y": 150.0},
+                     {"ref": "dust", "orientation": "+z", "angle": 0, "x": 150.0, "y": 150.0}]
+        log = []
+        problems = plate.check_placement(instances, self.PARTS, self.PLATE,
+                                         shadows=self.shadows(instances, {1: dust}, (140.0, 140.0, 160.0, 160.0), log))
+        assert [p["instances"] for p in problems] == [[0, 1]]
+        assert len(log) == 1 and set(log[0]) == {0} and log[0][0] <= 4
+
+    def test_an_anchor_near_the_footprints_side_is_not_asked(self):
+        """Anchors within the spacing of the big footprint's side cannot lie more than the
+        spacing inside its shadow: none is asked, and the pair passes."""
+        near_side = np.array([[103.0, 150.0], [150.0, 197.0]])
+        instances = [{"ref": "big", "orientation": "+z", "angle": 0, "x": 150.0, "y": 150.0},
+                     {"ref": "dust", "orientation": "+z", "angle": 0, "x": 120.0, "y": 150.0}]
+        log = []
+        assert plate.check_placement(instances, self.PARTS, self.PLATE,
+                                     shadows=self.shadows(instances, {1: near_side}, (0.0, 0.0, 300.0, 300.0), log)) == []
+        assert log == []
+
+    def test_each_answer_goes_to_the_instance_whose_anchor_it_was(self):
+        """Two dust instances, one in the held box and one far from it: only the first pair
+        is too close, though both are asked in one call."""
+        instances = [{"ref": "big", "orientation": "+z", "angle": 0, "x": 150.0, "y": 150.0},
+                     {"ref": "dust", "orientation": "+z", "angle": 0, "x": 130.0, "y": 130.0},
+                     {"ref": "dust", "orientation": "+z", "angle": 0, "x": 170.0, "y": 170.0}]
+        anchors = {1: np.array([[130.5, 130.5], [131.0, 131.0]]), 2: np.array([[170.0, 170.0]])}
+        log = []
+        problems = plate.check_placement(instances, self.PARTS, self.PLATE,
+                                         shadows=self.shadows(instances, anchors, (120.0, 120.0, 140.0, 140.0), log))
+        assert [p["instances"] for p in problems] == [[0, 1]]
+        assert log == [{0: 2}]
+
+    def test_anchors_more_than_the_spacing_apart_are_asked_apart(self):
+        """Two anchors 5.2 mm apart, one held and one not: a square of side half the spacing
+        never holds both (one of 6 mm would)."""
+        instances = [{"ref": "big", "orientation": "+z", "angle": 0, "x": 150.0, "y": 150.0},
+                     {"ref": "dust", "orientation": "+z", "angle": 0, "x": 110.0, "y": 110.0},
+                     {"ref": "dust", "orientation": "+z", "angle": 0, "x": 190.0, "y": 190.0}]
+        anchors = {1: np.array([[120.5, 120.5]]), 2: np.array([[125.7, 120.5]])}
+        log = []
+        problems = plate.check_placement(instances, self.PARTS, self.PLATE,
+                                         shadows=self.shadows(instances, anchors, (118.0, 118.0, 123.0, 123.0), log))
+        assert [p["instances"] for p in problems] == [[0, 1]]
+        assert log == [{0: 2}]
+
+
+class TestTheWorkBound:
+    """A check measures at most plate.WORK_PAIRS pairs (of segments whose boxes come within
+    the spacing, or of a point and a triangle whose box holds it); past it, every pair not
+    yet found apart is too close, as its footprints are."""
+
+    @staticmethod
+    def squares(*corners):
+        return [[(x, y), (x + 10.0, y), (x + 10.0, y + 10.0), (x, y + 10.0)] for x, y in corners]
+
+    def test_pairs_found_apart_before_the_work_runs_out_stay_apart(self):
+        """Two pairs of squares, each 4 mm across and 4 mm up from the other (corners 5.66 mm
+        apart), each pair's outlines 2 x 2 segments near: with work for 6, the first is
+        measured and passes, the second is too close."""
+        hulls = self.squares((0, 0), (14, 14), (100, 0), (114, 14))
+        pairs = [(0, 1, False), (2, 3, False)]
+        found = plate.hull_shadows(hulls)({})
+        assert plate._close_pairs(pairs, found, hulls, 5.0, plate._Work(8)) == set()
+        assert plate._close_pairs(pairs, found, hulls, 5.0, plate._Work(6)) == {(2, 3)}
+
+    def test_a_pair_waiting_to_be_asked_inside_is_too_close_when_the_work_runs_out(self):
+        """A small square in the middle of a large one: the outlines are apart, so one inside
+        the other is asked, which the work left does not cover."""
+        hulls = [[(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)], self.squares((45, 45))[0]]
+        pairs = plate._near_pairs([shapely.Polygon(h) for h in hulls], 5.0)
+        assert pairs == [(0, 1, True)]
+        hull_found = plate.hull_shadows(hulls)({})
+
+        def holds(asked, work):            # the large square's shadow is a ring: it holds nothing
+            work.take(sum(len(points) for points in asked.values()))
+            return {i: np.zeros(len(points), dtype=bool) for i, points in asked.items()}
+        found = plate.Shadows(hull_found.outline, hull_found.anchors, holds)
+        assert plate._close_pairs(pairs, found, hulls, 5.0, plate._Work(1)) == set()
+        assert plate._close_pairs(pairs, found, hulls, 5.0, plate._Work(0)) == {(0, 1)}
+
+    def test_out_of_work_refuses_the_plate_naming_both_instances(self, tmp_path, monkeypatch):
+        """Two corners turned 45 degrees, one 22 mm above the other (their arms 5.56 mm
+        apart, slanting, so 24 pairs of segments are measured): they pass, and are refused
+        when the check may measure fewer pairs than that."""
+        parts = Parts(tmp_path)
+        instances = [corner(100, 120, 45), corner(100, 142, 45)]
+        assert len(read(parts, instances).instances) == 2
+        monkeypatch.setattr(plate, "WORK_PAIRS", 24)
+        assert len(read(parts, instances).instances) == 2
+        monkeypatch.setattr(plate, "WORK_PAIRS", 23)
+        report = pytest.raises(PlateConfigurationRefused, read, parts, instances).value
+        assert report.error_code == "slice.placement_too_close"
+        assert report.where == {"part": "Corner", "instance": "Corner #1", "other_instance": "Corner #2"}
+        assert report.message == "Corner #1 and Corner #2 are closer than 5 mm."
+
+    @pytest.mark.parametrize("count", [1, shadow.DIRECT_POINTS + 1])
+    def test_a_point_under_a_triangles_box_is_counted(self, count):
+        """By looking at every box (a few points) and through the index (more)."""
+        triangles = shadow.Triangles(read_triangles(TestTriangles.STL), TURNS["up"])
+        outside = np.full((count, 2), 60.0)
+        assert triangles.hold(outside, plate._Work(0)).tolist() == [False] * count
+        with pytest.raises(plate._OutOfWork):
+            triangles.hold(np.full((count, 2), 6.0), plate._Work(count - 1))
+        work = plate._Work(count)
+        assert triangles.hold(np.full((count, 2), 6.0), work).tolist() == [False] * count and work.left == 0
+
+    def test_each_way_of_measuring_outlines_counts_its_pairs(self):
+        """Through the index (two diagonal rows of 1,000 short segments 5.30 mm apart, 26,563
+        pairs of boxes within 5 mm, the first batch alone over 1,000), and directly (ten
+        segments 4.6 mm from six: 36 pairs; segments far apart count none)."""
+        start = np.repeat(np.arange(1000, dtype=float)[:, None] * 0.1, 2, axis=1)
+        a = np.stack([start, start + 0.1], axis=1)
+        work = plate._Work(10 ** 6)
+        assert plate._outlines_within(a, a + np.array([0.0, 7.5]), 5.0, work=work) is False
+        assert 10 ** 6 - work.left == 26_563
+        with pytest.raises(plate._OutOfWork):
+            plate._outlines_within(a, a + np.array([0.0, 7.5]), 5.0, work=plate._Work(1000))
+        work = plate._Work(36)
+        assert plate._outlines_within(a[:10], a[:10] + np.array([0.0, 5.5]), 5.0, work=work) is True
+        assert work.left == 0
+        with pytest.raises(plate._OutOfWork):
+            plate._outlines_within(a[:10], a[:10] + np.array([0.0, 5.5]), 5.0, work=plate._Work(35))
+        assert plate._outlines_within(a[:10], a[:10] + np.array([20.0, 0.0]), 5.0, work=plate._Work(0)) is False
 
 
 class TestOutlinesWithin:

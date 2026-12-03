@@ -499,15 +499,14 @@ def _shadows(instances, entries, meshes, regions):
     def anchors_of(i):
         return placed(turned[instances[i]["ref"], turn_of(instances[i])][1], *move(i))
 
-    def holds(asked):
-        found, by_turn = set(), {}
+    def holds(asked, work):
+        answers, by_turn = {}, {}
         for i in asked:
             by_turn.setdefault((instances[i]["ref"], turn_of(instances[i])), []).append(i)
         for (ref, turn), indices in by_turn.items():
             triangles = Triangles(meshes.triangles(ref), turn_matrix(turn), entries[ref].footprints[turn]["offset"])
-            found.update((i, j) for i in indices for j in asked[i]
-                         if triangles.hold_any(unplaced(anchors_of(j), *move(i))))
-        return found
+            answers.update((i, triangles.hold(unplaced(asked[i], *move(i)), work)) for i in indices)
+        return answers
     return Shadows(outline_of, anchors_of, holds)
 
 

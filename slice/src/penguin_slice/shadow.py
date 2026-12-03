@@ -23,6 +23,7 @@ and a few comparisons per edge. plate.check_placement decides the rule from thes
 from dataclasses import dataclass
 
 import numpy as np
+import shapely
 
 from .mesh import _component_roots, _unique_rows
 
@@ -132,11 +133,17 @@ def near(segments, boxes):
     return segments[keep]
 
 
+HOLD_BATCH = 8          # Triangles.hold asks the index about this many points at a time
+DIRECT_POINTS = 8       # up to this many points, Triangles.hold looks at every box, with no index
+
+
 class Triangles:
     """A turned part's triangles seen from above, in its own x and y less `centre`, for
-    asking whether a point lies in its shadow. `triangles` (m, 3, 3) are the part's
-    (mesh.read_triangles). Triangles seen edge on are left out: they hold no point but their
-    edges, which the outline holds and the rule measures first."""
+    asking whether a point lies in its shadow: a point costs the triangles whose bounding
+    box holds it, found by looking at every box for a few points and through a spatial
+    index of the boxes, made when first needed, for more. `triangles` (m, 3, 3) are the
+    part's (mesh.read_triangles). Triangles seen edge on are left out: they hold no point
+    but their edges, which the outline holds and the rule measures first."""
 
     def __init__(self, triangles, matrix, centre=(0.0, 0.0)):
         m = np.asarray(matrix, dtype=np.float64)[:2]
@@ -145,24 +152,43 @@ class Triangles:
         self.a, self.b, self.c = a[keep], b[keep], c[keep]
         self.low = np.minimum(np.minimum(self.a, self.b), self.c)
         self.high = np.maximum(np.maximum(self.a, self.b), self.c)
-        if len(self.a):
-            self.outer_low, self.outer_high = self.low.min(axis=0), self.high.max(axis=0)
+        self._index = None
 
-    def hold_any(self, points):
-        """Whether any of `points` (n, 2) lies in one of the triangles, its edges included."""
-        if len(self.a) == 0:
-            return False
-        for point in points:
-            if (point < self.outer_low).any() or (point > self.outer_high).any():
-                continue
-            maybe = ((self.low[:, 0] <= point[0]) & (point[0] <= self.high[:, 0])
-                     & (self.low[:, 1] <= point[1]) & (point[1] <= self.high[:, 1]))
-            a, b, c = self.a[maybe], self.b[maybe], self.c[maybe]
-            d1, d2, d3 = _cross(a, b, point), _cross(b, c, point), _cross(c, a, point)
+    def _boxes_holding(self, points, direct):
+        """(mine, theirs): each pair of an index into `points` and a triangle whose box
+        holds that point, found by looking at every box when `direct`, else by the index."""
+        if direct:
+            found = [np.flatnonzero((self.low <= point).all(axis=1) & (point <= self.high).all(axis=1))
+                     for point in points]
+            return (np.repeat(np.arange(len(points)), [len(f) for f in found]),
+                    np.concatenate(found) if found else np.zeros(0, dtype=np.int64))
+        if self._index is None:
+            self._index = shapely.STRtree(shapely.box(self.low[:, 0], self.low[:, 1], self.high[:, 0],
+                                                      self.high[:, 1]))
+        return self._index.query(shapely.points(points))
+
+    def hold(self, points, work=None):
+        """Which of `points` (n, 2) lie in one of the triangles, its edges included: a
+        boolean array (n,). Asked HOLD_BATCH points at a time, so that a point under many
+        layers of triangles never lists them all for many points at once; each batch's pairs
+        of a point and a triangle whose box holds it are taken from `work` (plate._Work)
+        before they are measured."""
+        points = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+        held = np.zeros(len(points), dtype=bool)
+        if len(self.a) == 0 or len(points) == 0:
+            return held
+        direct = len(points) <= DIRECT_POINTS
+        batch = len(points) if direct else HOLD_BATCH
+        for start in range(0, len(points), batch):
+            mine, theirs = self._boxes_holding(points[start:start + batch], direct)
+            if work is not None:
+                work.take(len(mine))
+            p, a, b, c = points[start + mine], self.a[theirs], self.b[theirs], self.c[theirs]
+            d1, d2, d3 = _cross(a, b, p), _cross(b, c, p), _cross(c, a, p)
             tol = 1e-12
-            if (((d1 >= -tol) & (d2 >= -tol) & (d3 >= -tol)) | ((d1 <= tol) & (d2 <= tol) & (d3 <= tol))).any():
-                return True
-        return False
+            inside = ((d1 >= -tol) & (d2 >= -tol) & (d3 >= -tol)) | ((d1 <= tol) & (d2 <= tol) & (d3 <= tol))
+            held[start + mine[inside]] = True
+        return held
 
 
 def _cross(a, b, p):
