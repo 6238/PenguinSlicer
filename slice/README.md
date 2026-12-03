@@ -1588,8 +1588,11 @@ hostile inputs are tried.
 - "print the rest later" (or "print them later") in every sentence whose remedy is to print
   some instances another time, the wizard's words, and the two limits on instances and on
   different parts said as what "can be printed together";
-- plain words in every sentence: none names a role or sends the user to a person, and the
-  slice service is "the slicer";
+- plain words in every sentence, in two kinds: a failure the user can act on says what to
+  change, with nothing of how the service works inside; every failure of the service says
+  "Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer team what you were
+  doing when it happened.", the one sentence that names people to tell, its detail going to
+  the log; no sentence names a role, and the slice service is "the slicer";
 - finishing the running slice when asked to stop, ending the waiting ones, answering new
   submissions meanwhile with an answer of its own, and stopping the running slice too on a
   second request to stop;

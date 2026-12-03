@@ -458,10 +458,14 @@ and a notification's words break anywhere (`overflow-wrap: anywhere`), so a part
 one long word wraps inside the box. `.step-holds` is a polite live region, so `drawHolds` knows
 each message by what it says (`data-hold`) and leaves one already shown in its element and
 its place while others come or go: a message taken out and put back would be read out again.
-On the Layout step the red messages (`#layout-errors`) sit under the toolbar, above the view,
-and the one-line status (`#layout-alert`) is hidden while it is not ok, which is exactly while
-they show: everything that holds Next has a red message there
-([What is on the step](#what-is-on-the-step)). A confirmation is placed
+The Parts step's `.step-holds` is pinned at the top of `#wiz-body` while the list scrolls
+(`position: sticky`, at most 200 px tall, scrolling inside itself past that), so a quantity
+raised low in a long list that passes 150 instances shows its reason where the user is (test:
+`test_the_red_message_that_holds_next_comes_into_sight_when_a_quantity_low_in_the_list_makes_it`).
+On the Layout step, what holds Next is said at the top of the step by the one-line status
+(`#layout-alert`), above the view, red in the red message's style while it is not ok; the red
+messages (`#layout-errors`) sit under the view, where the mockup has them, and everything that
+holds Next has a red message there ([What is on the step](#what-is-on-the-step)). A confirmation is placed
 under its control, or above it where the panel ends below (Remove all parts under a long list),
 inside the panel by 6 px, with the button that keeps things first and
 focused, so Enter never drops work by accident; its look is that of the panel's other boxes
@@ -611,9 +615,12 @@ sent: a slice waiting behind others or waiting while the slicer restarts, a busy
 printer not heard from, a print gone quiet, no printer paired, a sliced plate that expired
 while the page was open. A sentence written on a server says "your CAD program" or "in CAD",
 never "Onshape"; only the Onshape integration's name Onshape. The slice service's sentences
-call it "the slicer" and its machine "the server", and name no person to ask; printer
-delivery's still use old role words, and the wizard shows them as written until that
-component changes them (by phase 5).
+call it "the slicer" and its machine "the server". A failure the user can act on says what to
+change; every failure of the service carries the service's words (`SERVICE_WORDS`: "Something
+went wrong inside PenguinSlicer." and "Tell the PenguinSlicer team what you were doing when it
+happened."), the one sentence that names people to tell
+([contracts/error-report.md](../contracts/error-report.md), "Two kinds of failure"). Printer
+delivery's sentences say no role word either, which its own test reads.
 
 Tests: for each kind of error report, the fake front server answers with sentences the test
 made up, and the test checks that exactly those sentences appear, as text and not markup,
@@ -1515,10 +1522,10 @@ and its gestures are those of `js/layout3d.js`.
 | Part, top to bottom | What it shows | Mockup |
 |---|---|---|
 | Toolbar | **Arrange**, **Auto-orient**, and at the right a "?" icon opening the list of gestures in a small panel | [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6), [decision 62](../docs/mockups/print-wizard/DECISIONS.md#the-rotation-handle-version-7) |
-| The status line | `#layout-alert`, under the toolbar. Green when every instance fits ("✓ All 16 instances fit the plate."). While anything holds Next (`.ok` off) it is hidden (`css/wizard.css`) and the red messages below it take its place, since it would only repeat their first | [decision 27](../docs/mockups/print-wizard/DECISIONS.md#layout-step), M7, departed from on the owner's order ([departures on the owner's order](#departures-on-the-owners-order)) |
-| The messages | `#layout-errors`, under the status line and above the view, in `panel/layout-step.js`'s `drawMessages`: first, under "Fix these 2 before Next:", one red message (`message`, kind `error`, the Parts step's style) for each problem with its button, and one more, `DO_NOT_FIT(n)` ("1 instance does not fit on the plate."), when instances wait beside the plate and no problem names any of them (`layout.js`'s `holdsByNote`: one laid down or turned with no free spot left), a click on it selecting the instances beside the plate; then anything the wizard moved. So every status that is not ok has a red message, and the hidden status line never leaves Next held with no red message (test: `test_an_instance_laid_down_with_no_room_holds_next_with_a_red_message_at_the_top`). A message about a move, and "Arranged 16 instances.", goes when the user leaves the step; a problem stays until fixed. While a pointer is held on the view (`pointerdown` on `#layout-view` until `pointerup` or `pointercancel` on the document), `draw` leaves the messages as they were and draws them again at the let-go, so the view never moves under a drag or a turn; the view colours the instances in trouble at once. The status line is drawn at every change while held if it showed at the press (`statusHeld`: the plate was green), and keeps its place when it turns red (class `held`, which `#wizard .layout-alert:not(.ok):not(.held)` does not hide), so its words agree with the red instances (feedback item 13; tests: `test_instances_turn_red_during_a_drag_with_the_message_at_the_top_and_back_at_once`, which also holds the view's top still, and `test_instances_turn_red_during_a_turn_by_the_handle_with_the_message_and_back_at_once`); if the red messages showed at the press, they stay and the status line stays hidden until the let-go. Every sentence here is the wizard's | [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6), departed from on the owner's order: the mockup put them under the view ([departures on the owner's order](#departures-on-the-owners-order)) |
+| The status line | `#layout-alert`, under the toolbar, above the view; 26 px tall whatever it says. Green when every instance fits ("✓ All 16 instances fit the plate."). While anything holds Next (`.ok` off) it is red in the red message's style (`#wizard .layout-alert:not(.ok)` in `css/wizard.css`: the 4 px red left edge of `.msg.error`, the mockup's pale red ground, its first words at weight 600), naming the first thing that holds Next with "+1 more ↓" when there are others; a click on it scrolls `#layout-errors` into sight (`block: 'nearest'`). This is the step's message at the top of the step (feedback item 2). Drawn at every change, during a drag or a turn as well, so its words agree with the instances drawn red (feedback item 13; tests: `test_instances_turn_red_during_a_drag_with_the_message_at_the_top_and_back_at_once`, `test_instances_turn_red_during_a_turn_by_the_handle_with_the_message_and_back_at_once`, `test_the_status_line_sits_above_the_view_in_the_red_message_style_and_the_messages_under_it`) | [decision 27](../docs/mockups/print-wizard/DECISIONS.md#layout-step), M7, departed from on the owner's order ([departures on the owner's order](#departures-on-the-owners-order)) |
 | The view | View buttons in a corner (Zoom to instances, Whole plate, Top); at the bottom left the pointer line, 11 px, saying what is under the pointer (an instance's name, "Lay it on this face: 0.250 in tall", "Drag to turn · Shift: 45° steps") | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), M7 |
 | The selection line | Nothing selected: "90 instances on the plate, 10 beside it.", where an instance the user dragged wholly off the plate (its footprint's box past any edge, and not beside the plate) is counted in neither; one: its name, footprint and height in its part's units; several: "5 instances move and turn together". Beside it at most one link: "Lay it the best way" when the selection does not lie its best way, "Put back as modelled" when laid differently from the model, nothing when it lies as modelled and that is its best way | [decision 57](../docs/mockups/print-wizard/DECISIONS.md#arrange-spacing-version-6), [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) |
+| The messages | `#layout-errors`, under the selection line and its link, above the figures line, where the mockup has them, in `panel/layout-step.js`'s `drawMessages`: first, under "Fix these 2 before Next:", one red message (`message`, kind `error`, the Parts step's style) for each problem with its button, and one more, `DO_NOT_FIT(n)` ("1 instance does not fit on the plate."), when instances wait beside the plate and no problem names any of them (`layout.js`'s `holdsByNote`: one laid down or turned with no free spot left), a click on it selecting the instances beside the plate; then anything the wizard moved. So every status that is not ok has a red message (test: `test_an_instance_laid_down_with_no_room_holds_next_with_a_red_message`). A message about a move, and "Arranged 16 instances.", goes at the user's first move or turn (`place`, for a note of kind `ok`), and otherwise when the user leaves the step; a problem stays until fixed. Drawn at every change, during a drag or a turn as well. **The view never moves on the page** (the final review, round 1): nothing above it changes height, and `keepHeight` sets the step's `min-height` to the tallest it has been since the user came to the step (`freeHeight` at each coming), so messages that go never shorten the page and the browser never pulls a scrolled panel down (tests: `test_the_view_never_moves_on_the_page_as_a_drag_makes_and_ends_a_problem`, `test_the_view_does_not_move_when_the_messages_under_it_go_with_the_panel_scrolled_to_its_end`, at 320 and 680 px). Every sentence here is the wizard's | [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) |
 | The figures line | "Shop H2S: plate 340 × 320 mm, up to 340 mm tall, 12 mm apart" (5 mm with supports off), the size and height from the printer's entry in the table of settings | [decision 55](../docs/mockups/print-wizard/DECISIONS.md#units-version-6), [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) |
 
 The figures line names the printer by the paired printer's `name`, the name the printer
@@ -1821,10 +1828,13 @@ status line is red and back at once, a patch lays an
 instance down with the pointer line, the four keys and Delete, Ctrl+D, Ctrl+Z, Ctrl+Y and
 Backspace doing nothing, the help, the seven widths with no sideways scroll and the view square
 then 4:3, and a malformed file of the largest size ending in its notification with the main thread
-held under 250 ms. `tests_browser/test_layout_holds.py`, at 320 and 680 px: the red messages
-under the toolbar and above the view in the red message's style, the status line hidden while
-they show and back in green once fixed; and the view not moving in its step during a drag that
-makes a problem, the messages coming at the let-go.
+held under 250 ms. `tests_browser/test_layout_holds.py`, at 320 and 680 px: the status line
+under the toolbar and above the view in the red message's style, the red messages under the
+view, and the status line back in green, the same height, once fixed; the view not moving on
+the screen through several drags in a row that make a problem, change its words and end it,
+the words changing while held; the view not moving when the messages under it go with the
+panel scrolled to its end; and an instance laid down with no room holding Next with its red
+message.
 `make -C wizard look-layout-step` writes the mockup's Layout step beside the built one at 320, 480,
 520 and 680 px in each state the mockup shows into `docs/orchestration/phase-2/look/wizard-5b/`,
 and `make -C wizard measure-layout` the view's frame rate at 150 instances into
@@ -2332,8 +2342,17 @@ slice ends as too large or too slow.
 **Turn on Supports and slice again** sets `enable_support` to `"1"` (with `support_type`
 `tree(auto)`) among the changes and runs the placement check at 12 mm first. A plate that passes
 is submitted. One that does not is not: the wizard goes to the Layout step, which says "Not
-sliced: with Supports on, instances need 12 mm between them." above the usual message. Nothing
+sliced: with Supports on, instances need 12 mm between them." with the usual messages. Nothing
 moves by itself ([decision 57](../docs/mockups/print-wizard/DECISIONS.md#arrange-spacing-version-6)).
+
+**Entering the Preview step on a plate the check holds.** A step tab is held by the store's
+`layoutProblem` at the click; a settings change that widens the spacing is checked by the
+worker after it (`layout.settingsChanged`), so the click can come first. `enter()` waits on
+`ready()` (the Layout step's catching up and its check), and when it would submit, a plate
+`layoutProblem` holds is not submitted: `layout.notSliced(NOT_SLICED_LAYOUT)` ("Not sliced: the
+layout needs a change first.") and `panel.goTo('layout')` (test: `entering the Preview step on a
+plate the Layout step's check holds, found once its check has run, submits nothing and goes to
+the Layout step`). A kept slice of the plate as it stands is followed as before.
 
 ### Orca's own sentence under Details
 
@@ -4726,7 +4745,7 @@ code.
 | Item | What the mockup has | What the wizard does |
 |---|---|---|
 | 1 | No button that empties the plate | **Remove all parts**, its confirmation "Remove all parts?" with Cancel and Remove all, no "plate" in either ([The Parts step](#the-parts-step)) |
-| 2 | The message past 150 instances under the list; the twenty-sixth part a notification; the Layout step's red messages under the view | Both Parts step red messages (`message`, kind `error`) at the top of the step in `.step-holds`, the refusal with a ×, neither saying "plate"; the Layout step's red messages (`#layout-errors`) under its toolbar above the view, the one-line status hidden while they show and the messages held still while a pointer is down on the view, the status line turning red in its place meanwhile ([How the panel tells the user something](#how-the-panel-tells-the-user-something), [The limits on a plate](#the-limits-on-a-plate), [What is on the step](#what-is-on-the-step)) |
+| 2 | The message past 150 instances under the list; the twenty-sixth part a notification; the Layout step's status line a red line without the red message's left edge | Both Parts step red messages (`message`, kind `error`) at the top of the step in `.step-holds`, the refusal with a ×, neither saying "plate", pinned in sight while the list scrolls; on the Layout step the one-line status (`#layout-alert`) above the view takes the red message's style and says what holds Next at the top, and the red messages (`#layout-errors`) stay under the view, as the mockup has them, so the view never moves on the page ([How the panel tells the user something](#how-the-panel-tells-the-user-something), [The limits on a plate](#the-limits-on-a-plate), [What is on the step](#what-is-on-the-step)) |
 | 3 | The list of parts in two columns from 680 px | One column at every width; the Parts step at most 480 px wide, held at the left ([Width, look and the three widths](#width-look-and-the-three-widths)) |
 | 4 | Filament and Profile side by side and the quick changes two to a row from 480 px, each stretching with the panel | One column at every width; the Settings step at most 480 px wide, held at the left; advanced settings' `.adv-col` stays 480 px ([The Settings step](#the-settings-step)) |
 | 5 | The browser's own chevron in each menu | Every menu's own chevron, 12 px in from its right edge (8 px in advanced settings) ([The Settings step](#the-settings-step)) |

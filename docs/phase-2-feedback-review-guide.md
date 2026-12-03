@@ -36,21 +36,30 @@ list, and the refusal of a twenty-sixth part, which was a notification. The refu
 close button, since it tells of something that happened once; the message about instances has
 none, since it lasts exactly while it is true. Both lost the word "plate": "163 instances are
 too many to print together." and "Up to 25 different parts can be printed together, so Gusset
-Plate was not added." On the Layout step the red messages moved from under the 3D view to above
-it, and an instance left beside the plate with no free spot now also has its red message, so
-Next is never held without one. The Preview step's failures were already of this style and at
-the top.
+Plate was not added." They stay in sight at the top while a long list of parts scrolls under
+them, so a quantity raised low in the list shows its reason where the user is. On the Layout
+step, what holds Next is said at the top by the step's one-line status line above the 3D view,
+which now has the red message's look (red left edge, pale red ground, bold red words) and names
+the first problem, with "+1 more ↓" when there are others; the red messages with their buttons
+stay under the view, where the mockup has them. That way nothing above the view ever changes
+height, and the view never moves on the page while the user drags or turns (the final review
+found that messages above the view moved it by up to 105 px at the release of a drag). An
+instance left beside the plate with no free spot also has its red message, so Next is never
+held without one. The Preview step's failures were already of this style and at the top.
 
-**Try:** on the Parts step, raise one part's quantity past 150 together, and add a
-twenty-sixth part; on the Layout step, drag one instance onto another.
+**Try:** on the Parts step, add eight parts, scroll to the last and raise its quantity past
+150 together, and add a twenty-sixth part; on the Layout step, drag one instance onto another,
+then away again, several times.
 Pictures: [panel-1](orchestration/phase-2-feedback/look/panel-1/README.md), the pairs
-"parts-holds", "layout-holds" and "layout-beside". Records:
-[panel-1](orchestration/phase-2-feedback/records/panel-1.md) (three review rounds) and
-[join](orchestration/phase-2-feedback/records/join.md).
+"parts-holds", "layout-holds" and "layout-beside", taken before the final review's change, and
+[wizard-r1](orchestration/phase-2-feedback/look/wizard-r1/README.md) for the screens as they
+are now. Records: [panel-1](orchestration/phase-2-feedback/records/panel-1.md) (three review
+rounds), [join](orchestration/phase-2-feedback/records/join.md) and
+[the final review's](orchestration/phase-2-feedback/records/final-review.md).
 
-**Falls short:** with many problems at once, the red messages above the 3D view push the view
-down the panel. While a drag is held, the messages do not change (so the view never moves under
-the pointer); they are written at the release.
+**Falls short:** on the Layout step the full red messages are under the 3D view, not at the
+top; the top holds their one-line summary in the same style. At 680 px on a short panel the
+messages can be below the fold; a click on the red line brings them into sight.
 
 ### 3. The Parts step: one column at every width
 
@@ -156,7 +165,10 @@ off the blue face patches once, when they first show, and never again by itself.
 
 While building this, a fault was found that may be part of what felt wrong: a press on the 3D
 view made the panel scroll, so the plate slid from under the pointer and the first movement of
-a turn jumped by tens of degrees. It is fixed.
+a turn jumped by tens of degrees. It is fixed. The final review found a second such fault: at the
+release of a turn or a drag that made, changed or ended a problem, the red messages then above
+the view pushed it down or up the page by 18 to 105 px, so the handle was no longer under the
+pointer. The view now never moves on the page (item 2 says how).
 
 **Try:** turn one real part several times in a row with small and large turns, then several
 parts at once. Whether it feels right is the owner's to judge.
@@ -184,18 +196,20 @@ stay. Record: [layout-1](orchestration/phase-2-feedback/records/layout-1.md).
 
 During a drag, the instances turn red at the moment the problem appears and go back the
 moment it is gone, while the pointer is still held, and the same during a turn by the handle.
-The one-line status at the top turns red in its own place at the same time, so the words and
-the colours agree.
+The one-line status at the top turns red in its own place at the same time and names the
+problem, and the red messages under the view change with it, whatever showed at the press, so
+the words and the colours always agree. A green note of what the wizard did ("Arranged 4
+instances.") goes at the first move or turn, so it never stands beside a problem the user has
+just made.
 
-**Try:** drag an instance onto its neighbour and back without letting go.
+**Try:** drag an instance onto its neighbour and back without letting go; then, with one
+problem showing, drag a third instance onto them.
 Pictures: [layout-1](orchestration/phase-2-feedback/look/layout-1/README.md), the "drag-red"
-pictures, and [join](orchestration/phase-2-feedback/look/join/README.md). Records:
-[layout-1](orchestration/phase-2-feedback/records/layout-1.md) and
-[join](orchestration/phase-2-feedback/records/join.md).
-
-**Falls short:** when red messages already show at the press, the status line stays hidden
-and a new problem made by the drag is red in the view before it is in words, which come at the
-release.
+pictures, [join](orchestration/phase-2-feedback/look/join/README.md) and
+[wizard-r1](orchestration/phase-2-feedback/look/wizard-r1/README.md). Records:
+[layout-1](orchestration/phase-2-feedback/records/layout-1.md),
+[join](orchestration/phase-2-feedback/records/join.md) and
+[the final review's](orchestration/phase-2-feedback/records/final-review.md).
 
 ### 14. The spacing rule follows the printed shape, so parts nest
 
@@ -438,8 +452,8 @@ says to check them by slicing. Record:
   tests (Wed 2026-12-02, 22:40 Pacific, a machine lightly shared with other builds), against
   the 7 to 10 seconds the owner accepted at about 1,000 tests; on two workers it takes about
   11 seconds. On a machine with nothing else running it is not measured.
-- **The red messages and a held drag** (items 2 and 13): the words of a new problem arrive at
-  the release when red messages already showed at the press.
+- **The Layout step's full red messages are under the 3D view** (item 2): the top of the step
+  holds their one-line summary, the status line, in the same style (decision 3).
 - **Nested parts** (item 14): Orca's own warning on some nested plates that print well; a part
   under another's overhang refused; a plate built to defeat the check refused past its bound.
 - **The deploy of the slice service** (item 19): what the host allows at a stop is learned in
@@ -468,9 +482,16 @@ decisions, each numbered.
 2. **The one style of item 2 is the red message, under the step's title.** The guide already
    defined a red message as what holds the user, and two of the three were already in it.
    Overruling to the notification's card, or above the title: a change of the panel's styles.
-3. **The red messages above the Layout step's view wait for the release while a pointer is
-   held**, so the view never moves under the pointer; the instances turn red at once.
-   Overruling: the view would jump under a drag whenever a message comes or goes.
+3. **On the Layout step, the top of the step says what holds Next in one red line, and the
+   full red messages sit under the 3D view.** The status line above the view has the red
+   message's look and a height that never changes; the messages, which grow and shrink, are
+   under the view, as in the mockup, and the step never grows shorter while the user is on it.
+   So the view never moves on the page while the user drags or turns, which item 11's feel
+   requires ("after a turn it is where the pointer left it, with no jump"), and everything is
+   written at every movement, so the words always agree with the red instances (item 13).
+   Messages above the view moved it by up to 105 px at each release. Overruling to full
+   messages at the top: the view moves down whenever a message comes, grows or goes, or the
+   space for the largest message is kept empty above the view at all times.
 4. **The whole Parts and Settings steps are held to 480 px**, not only the list and the menus,
    so the upload area, the messages and the changes box line up with their column.
    Overruling: a change of the steps' styles.
@@ -521,6 +542,15 @@ decisions, each numbered.
     never edited. Overruling: drop that test, or let the copy differ from the mockup.
 19. **The anchor of the heading's former name is kept** in the wizard's guide and details,
     so links from the records of earlier batches, which are not edited, still land.
+20. **"The slicer is restarting" stays** as the stage line while the slice service stops for
+    a deploy and the user's plate waits for the next one. It tells the user why the slice
+    waits, names no part of the service, and is the one exception the error report's contract
+    allows. Overruling: new words in the slice service's answer, the wizard's stage line, the
+    contract's example and the guides that quote them.
+21. **Entering the Preview step waits for the Layout step's check and does not slice a plate
+    it holds**; it goes to the Layout step with "Not sliced: the layout needs a change first."
+    A tab click straight after turning Supports on could otherwise send a plate the slice
+    service refuses as too close.
 
 ## How it was built and checked
 

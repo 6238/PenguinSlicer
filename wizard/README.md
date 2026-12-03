@@ -196,8 +196,11 @@ mockup's look. Each is described where it stands; this list gathers them.
   step**, under its title: the red message, a white box with a pale red outline, a red left
   edge and a red first line. On the Parts step that is the message past 150 instances, which
   the mockup put under the list, and the message for a twenty-sixth part, which was a
-  notification; on the Layout step, its red messages, which the mockup put under the view,
-  sit above it, and the one line that summed them up gives way to them
+  notification; they stay in sight while the list scrolls under them. On the Layout step,
+  the status line above the view, the mockup's one line that sums up what holds Next, takes
+  the red message's style, and the red messages with their buttons stay under the view, as
+  the mockup has them, so that nothing above the view changes height and the view never
+  moves on the page while the user drags or turns
   ([How the panel tells the user something](#how-the-panel-tells-the-user-something),
   [What is on the step](#what-is-on-the-step)). A red message already showing stays where
   it is while another comes or goes, so a screen reader does not read it out again.
@@ -327,7 +330,7 @@ The screens below are written with these words.
 | Way | What it is | Used for |
 |---|---|---|
 | **Notification** | A card at the top of a step, under the plate summary, closed with × | Something that happened and is on no row: a part that was not added, sending cancelled, work resumed. It belongs to its step and goes when the user leaves the step or as soon as it stops being true |
-| **Message** | A block in the body of a step: one sentence of what happened, one of what to do, and its buttons. Red when it holds the user on the step, amber when it is a caution, grey when it only informs, green when something was done. Every red message of the Parts step sits at the top of the step, under its title, and every red message of the Layout step under its toolbar, above the view; a red message already showing stays in place while another comes or goes; a red message for something that happened once (a part that was not added) closes with ×, as a notification does, and closing it with the keyboard leaves the keyboard on the step. A part's name that is one long word wraps inside the box rather than running past its edge | Too many instances or different parts, a problem on the plate, a slice that failed, a printer that cannot take a send, a sign-in that could not be made |
+| **Message** | A block in the body of a step: one sentence of what happened, one of what to do, and its buttons. Red when it holds the user on the step, amber when it is a caution, grey when it only informs, green when something was done. Every red message of the Parts step sits at the top of the step, under its title, and stays in sight there while the list of parts scrolls under it. On the Layout step, what holds Next is said at the top by its status line, one red line in the same style above the view, and the red messages with their buttons sit under the view, so that the view never moves on the page; a red message already showing stays in place while another comes or goes; a red message for something that happened once (a part that was not added) closes with ×, as a notification does, and closing it with the keyboard leaves the keyboard on the step. A part's name that is one long word wraps inside the box rather than running past its edge | Too many instances or different parts, a problem on the plate, a slice that failed, a printer that cannot take a send, a sign-in that could not be made |
 | **Card** | A white bordered box that holds a state for as long as it lasts | Slicing progress, the progress of the user's print, a busy printer |
 | **Joined box** | A small box that opens joined to the header element or icon it belongs to. Each has its own name, and the guide uses that name | The printer details, the change details, the colour key, and the group details that only a user in several groups sees |
 | **Line** | One short sentence in a fixed place | A consequence the user cannot see; the panel line under the tabs |
@@ -427,12 +430,16 @@ that wrote it, and in its tests. Two consequences:
 
 States that are not failures are the wizard's to put into words, from the figures it is
 sent: a slice waiting behind others, a busy printer, a printer not heard from, a print
-that has gone quiet. From phase 2 the slice service's sentences say "print the rest later"
-(or "print them later") where a remedy is to print some instances another time, as the
-wizard's own do, and they call the slice service "the slicer"
-and the machine it runs on "the server", never naming a person to ask. Printer delivery's
-sentences still use the old words for people; changing them is known work in that
-component, needed by phase 5, and until it is done the wizard shows what they write.
+that has gone quiet. The slice service's sentences fall into two kinds. A failure the user
+can act on (a plate too large to slice, settings the slicer refuses together, a part resting
+on an edge) says what to change, with no figure of how the service works inside, and says
+"print the rest later" (or "print them later") where a remedy is to print some instances
+another time, as the wizard's own do. A failure of the service, whatever its cause, shows the
+same two sentences: "Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer
+team what you were doing when it happened.", the one place a sentence names people to tell;
+its own detail goes to the log. They call the slice service "the slicer" and the machine it
+runs on "the server". Printer delivery's sentences follow the same words: none says
+"student", "mentor" or "team", which a test of that component checks.
 
 ### Units
 
@@ -743,7 +750,7 @@ plate holds parts, empties the plate: the parts, the layout and the slice go, an
 filament, the profile and the changes stay, since the next plate is usually printed the
 same way. It asks first, in a confirmation in the same words: "Remove all parts?", with
 **Cancel**, first and focused, and **Remove all**. Neither the button nor the confirmation
-says "plate", a word the panel does not use for the user's work. A
+says "plate", a word the panel does not use broadly for the user's work. A
 plate that is printing goes on printing; it is then shown as a print, in the
 printer-status icon and the printer details, and no longer as this tab's plate. No count
 of plates is kept or shown.
@@ -834,8 +841,10 @@ sentence is shown.
 | A plate uses at most 25 different parts | The slice service's disk, which no one plate may fill | The twenty-sixth is not added, and a red message at the top of the step says "Up to 25 different parts can be printed together, so Gusset Plate was not added. Remove a part to make room, or print it later." It closes with ×, and goes by itself when a part is removed, when all parts are removed or when the user leaves the step. Raising the quantity of a part already in the list still works |
 | A plate holds at most 150 instances | The slice service's limit on placements | One part's quantity cannot be typed or clicked past 150. When the parts together pass it, those still arriving counted, a red message at the top of the step says "163 instances are too many to print together. Up to 150 can be printed together. Lower some quantities and print the rest later.", and Next is off. It has no ×: it goes when the quantities come back within the limit |
 
-The two sentences speak of what can be printed together, not of "a plate" or "a new plate",
-words the panel does not use for the user's work. A click on a later step's tab past the
+The two sentences speak of what can be printed together, not of "a plate" or "a new plate":
+the panel does not use "plate" broadly for the user's work, though a few sentences still
+say it, such as the count under the list ("8 parts, 16 instances on one plate.") and "This
+plate is too large to slice." A click on a later step's tab past the
 limit is held, and the panel line says "Parts first: up to 150 instances can be printed
 together."
 
@@ -1026,26 +1035,13 @@ From top to bottom:
 
 - **A toolbar** with two buttons, **Arrange** and **Auto-orient**, and at its right a "?"
   icon that opens the list of gestures in a small panel.
-- **The status line,** under the toolbar: green when every instance fits ("✓ All 16
-  instances fit the plate.", or the line for an empty plate). While anything holds Next it
-  gives way to the red messages below it, which say the same at greater length.
-- **The messages,** under the status line and above the view: first, under "Fix these 2
-  before Next:", one red message for each problem, each with the button that fixes it, in
-  the same style as the Parts step's red messages; then anything the wizard moved. An
-  instance waiting beside the plate that no problem names, such as one laid down on a face
-  when no free spot was left for it, holds Next as well and has its own red message ("1
-  instance does not fit on the plate."), so a red message always says why Next is held, and
-  a click on it selects the instances beside the plate. A message about
-  a move the wizard made, and Arrange's "Arranged 16 instances.", goes when the user leaves
-  the Layout step; a problem stays until it is fixed. While the user holds the mouse button
-  down on the view, dragging or turning, the messages stay as they were and change when the
-  button is let go, so the view never moves under the pointer; the instances in trouble turn
-  red in the view at once. The status line, one line that keeps its height, changes at once
-  with them: a plate green at the press that the drag puts in trouble has its status line turn
-  red in its place, naming the problem, so the words at the top and the red in the view always
-  agree; the red messages follow at the release. When red messages already showed at the
-  press, they stay until the release. Every sentence on this step is the
-  wizard's own, since everything here happens in the browser.
+- **The status line,** under the toolbar and above the view: one line whose height never
+  changes. Green when every instance fits ("✓ All 16 instances fit the plate.", or the line
+  for an empty plate). While anything holds Next it is red, in the style of the Parts step's
+  red messages (a red edge at its left, a pale red ground, its words bold and red), and names
+  the first thing that holds Next, with "+1 more ↓" when there are others; a click on it
+  brings the messages under the view into sight. This is how the Layout step meets the rule
+  that what holds the user on a step is said at the top of the step.
 - **The view,** with view buttons in a corner (Zoom to instances, Whole plate, Top) and,
   at its bottom left, the **pointer line**: one line at 11 px, the one text in the panel
   below the body size, that says what is under the pointer (an instance's name, "Lay it on
@@ -1061,6 +1057,17 @@ From top to bottom:
   most: "Lay it the best way" when the selection does not lie its best way, "Put back as
   modelled" when it has been laid down differently from the model, and nothing when it
   lies as modelled and that is its best way.
+- **The messages,** under the selection line, as the mockup has them: first, under "Fix
+  these 2 before Next:", one red message for each problem, each with the button that fixes
+  it, in the same style as the Parts step's red messages; then anything the wizard moved. An
+  instance waiting beside the plate that no problem names, such as one laid down on a face
+  when no free spot was left for it, holds Next as well and has its own red message ("1
+  instance does not fit on the plate."), so a red message always says why Next is held, and
+  a click on it selects the instances beside the plate. A message about a move the wizard
+  made, and Arrange's "Arranged 16 instances.", goes at the user's first move or turn of an
+  instance, and otherwise when the user leaves the Layout step; a problem stays until it is
+  fixed. Every sentence on this step is the wizard's own, since everything here happens in
+  the browser.
 - **One line of printer and plate figures:** "Shop H2S: plate 340 × 320 mm, up to 340 mm
   tall, 12 mm apart". It is kept because nothing else on the panel gives the plate's size,
   the height limit or the spacing. The size and height come from the printer's Orca
@@ -1069,6 +1076,14 @@ From top to bottom:
   printer reports. That naming is not built: as built, the line always starts with the
   printer profile's name, "Bambu Lab H2S 0.6 nozzle: plate 340 × 320 mm, …", paired printer
   or not.
+
+While the user drags or turns, the status line, the colour of the instances and the messages
+all change together at every movement, so the words always agree with what the view shows.
+The view never moves on the page by itself: nothing above it changes height, and the step
+never grows shorter while the user is on it (what the messages give back is kept as empty
+room at the end of the step until the user next comes to it), so the browser never pulls the
+page down when messages go. A part stays where the pointer left it at the end of a drag or a
+turn, at any width of the panel.
 
 ### Moving, turning and looking
 
@@ -1199,9 +1214,10 @@ edges exactly where the shadow does.
 | An instance too tall | "Shooter Hood Rib #1 stands 352.7 mm (13.885 in) tall; the printer prints up to 340 mm. Lay it down another way, or press Auto-orient." | Auto-orient |
 
 The rules are checked live, while an instance is dragged or turned, not only when it is let
-go. The instances a problem names turn red in the view at the very moment its message
-appears at the top of the step, and go back to their own colour at the moment the rule
-holds again, still during the drag: the colour and the message always agree.
+go. The instances a problem names turn red in the view at the very moment the status line at
+the top of the step turns red and names it and its message appears under the view, and go
+back to their own colour at the moment the rule holds again, still during the drag: the
+colour and the words always agree.
 
 An instance that Arrange left beside the plate gets no message of its own; Arrange's
 message already counts it. An instance the user drags off the plate is across the plate's
@@ -1364,8 +1380,15 @@ or too slow.
 **Turn on Supports and slice again** checks the plate first, because supports need 12 mm
 between instances where the plate may have been arranged at 5 mm. A plate that passes is
 sliced. One that does not is not sliced: the wizard goes to the Layout step, which says
-"Not sliced: with Supports on, instances need 12 mm between them." above the usual
-message. Nothing moves by itself.
+"Not sliced: with Supports on, instances need 12 mm between them." with the usual
+messages. Nothing moves by itself.
+
+Entering the Preview step waits for the Layout step's check of the plate as it stands. A
+step tab is held by what the check last said, and a change on the Settings step that widens
+the spacing (Supports turned on) is checked a moment after it is made, so a click on the
+Preview tab at once can come first. A plate the check then holds is not sent to be sliced:
+the wizard goes to the Layout step, which says "Not sliced: the layout needs a change
+first." with the usual messages.
 
 ### Orca's own sentence under Details
 
@@ -2155,7 +2178,7 @@ run
 ([the slice service's guide](../slice/README.md#shared-plates-for-the-two-placement-checks)),
 and the wizard's check gives exactly the expected answer on every one of them.
 
-A true outline is costly to measure, with up to 150,000 triangles in a part, so the work is
+A true outline is costly to measure, with up to 157,284 triangles in a part, so the work is
 split by how often it is needed. The first time an instance of a part comes within the
 spacing of another instance's convex outline, the worker works out that part's outline as it lies, once: from its triangles it keeps only
 the edges on the outline, from a few dozen to a few thousand, and a quick way of
@@ -2288,7 +2311,6 @@ to.
 | Outside Onshape, a sign-in with Onshape that lasts thirty days from its last use; inside the panel, the Connect button with its small window and a sign-in that lasts as long as Onshape's | The front server, phases 3 and 4 | [Signing in](#signing-in) |
 | Signing out, outside Onshape | The front server, phase 3 | [Sign-out](#sign-out) |
 | A user's groups read again from Onshape by the front server itself: at every sign-in with Onshape, and inside the panel when a document's company is one the sign-in does not list | The front server, phases 3 and 4 | [The current group](#the-current-group) |
-| Sentences in printer delivery's error reports that say "your CAD program" or "in CAD", and never a role word or "the print server" (the slice service's have said so since phase 2) | Printer delivery, as its known future work, by phase 5 | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
 | The printer's own name, sent by the daemon when the printer is paired | Printer delivery, phase 5 | [The printer-status icon](#the-printer-status-icon) |
 | A request to stop following accepted only from the sender of the print | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 | Whether Onshape tells a panel the user and the company | The Onshape integration, phase 4 | [To be confirmed inside Onshape, in phase 4](#to-be-confirmed-inside-onshape-in-phase-4) |
@@ -2712,10 +2734,11 @@ built step beside the mockup's, at four widths and in each state the mockup show
 with the build records.
 
 The Layout step is built as this guide describes it, on the geometry the second trial tried:
-the toolbar with Arrange, Auto-orient and the list of gestures behind "?"; the status line,
-green when every instance fits; the messages above the view, each problem with its button;
-the 3D view of the plate, with its three view buttons and the pointer line; the selection
-line with its one link; and the line of printer and plate figures. A part's
+the toolbar with Arrange, Auto-orient and the list of gestures behind "?"; the status line
+above the view, green when every instance fits and red when anything holds Next; the 3D view
+of the plate, with its three view buttons and the pointer line; the selection line with its
+one link; the messages under it, each problem with its button; and the line of printer and
+plate figures. A part's
 instances join the plate when the step is shown, lying their best way with nothing said: the
 first instances of a plate are arranged, and those that join a plate already laid out each
 take the free spot nearest the others, so nothing the user placed moves. An instance is
