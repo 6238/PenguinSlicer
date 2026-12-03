@@ -449,10 +449,12 @@ on different parts) is drawn with `message`'s `onClose`, a × at its top right i
 notification's look, labelled "Close this message" (`CLOSE_MESSAGE`); closed by the keyboard,
 it hands the focus to the next refusal's ×, else to the upload area (`#dropzone`). A message's
 and a notification's words break anywhere (`overflow-wrap: anywhere`), so a part's name that is
-one long word wraps inside the box. The Layout step's line of
-problems at the top of its step (`#layout-alert`, not `.ok`) is given the red message's colours:
-white, the `#ffcecb` outline, a 4 px `--danger` left edge, its first problem semi-bold in red,
-its 26 px height kept (`css/wizard.css`). A confirmation is placed
+one long word wraps inside the box. `.step-holds` is a polite live region, so `drawHolds` knows
+each message by what it says (`data-hold`) and leaves one already shown in its element and
+its place while others come or go: a message taken out and put back would be read out again.
+On the Layout step the red messages (`#layout-errors`) sit under the toolbar, above the view,
+and the one-line status (`#layout-alert`) is hidden while they show
+([What is on the step](#what-is-on-the-step)). A confirmation is placed
 under its control, or above it where the panel ends below (Remove all parts under a long list),
 inside the panel by 6 px, with the button that keeps things first and
 focused, so Enter never drops work by accident; its look is that of the panel's other boxes
@@ -1206,7 +1208,8 @@ sizes; and `tests_browser/test_parts_step.py` in Chromium for the upload area by
 file, a drop and the keyboard, the mockup's `drag` look while a file is over it (on
 `dragenter` and `dragover`, gone on `dragleave` and `drop`), a file Chromium cannot read (its read made to fail as
 Chromium's does) beside one it can, an over-size file never read, the switch kept through a refresh, a row with its picture, the
-quantity held at 150 as it is typed, the red messages at the top in one look and Next, each kind
+quantity held at 150 as it is typed, the red messages at the top in one look and Next, a red message left in its element while a
+refusal comes and goes (watched by a `MutationObserver`), each kind
 of notification, a warning on its row, the amber line of a part the browser could not save (its
 write refused on purpose), a row slow at 4 s and not at 3.9 s, a part the page cannot draw with
 its one report, Remove all parts' confirmation and its Cancel, a hostile file name, and no
@@ -1274,7 +1277,10 @@ advanced settings, alone or in the changes box, reads "Advanced settings" (`ADVA
 muted grey, `right 12px center`, with `padding-right` 34 px so that its text never reaches it; the
 smaller menus of advanced settings (`.adv-row .ctl select`) draw it 10 by 7 px at `right 8px
 center` with `padding-right` 24 px (`css/wizard.css`). The browser's own chevron, which the mockup
-keeps, sits closer to the edge.
+keeps, sits closer to the edge. Under `@media (forced-colors: active)` (a high-contrast mode)
+every menu goes back to `appearance: auto` with no background image, so the browser draws its
+own chevron in the system's colours, where the grey stroke could vanish
+(`test_in_forced_colours_every_menu_shows_the_browsers_own_chevron`).
 
 **The filament's colour.** A browser's own menu cannot be relied on to draw a colour in its open
 list (Chrome on a Mac draws its native menu, which ignores an option's style), so the chosen
@@ -1442,11 +1448,11 @@ and its gestures are those of `js/layout3d.js`.
 | Part, top to bottom | What it shows | Mockup |
 |---|---|---|
 | Toolbar | **Arrange**, **Auto-orient**, and at the right a "?" icon opening the list of gestures in a small panel | [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6), [decision 62](../docs/mockups/print-wizard/DECISIONS.md#the-rotation-handle-version-7) |
-| The status line | Green when every instance fits ("✓ All 16 instances fit the plate."); red with the first problem, with "+2 more ↓" when there are others; a click on a red line scrolls to the messages | [decision 27](../docs/mockups/print-wizard/DECISIONS.md#layout-step), M7 |
+| The status line | `#layout-alert`, under the toolbar. Green when every instance fits ("✓ All 16 instances fit the plate."). While there are problems (`.ok` off) it is hidden (`css/wizard.css`) and the messages below it take its place, since it would only repeat their first | [decision 27](../docs/mockups/print-wizard/DECISIONS.md#layout-step), M7, departed from on the owner's order ([departures on the owner's order](#departures-on-the-owners-order)) |
+| The messages | `#layout-errors`, under the status line and above the view, in `panel/layout-step.js`'s `drawMessages`: anything the wizard moved; under "Fix these 2 before Next:" one red message (`message`, kind `error`, the Parts step's style) for each problem with its button. A message about a move, and "Arranged 16 instances.", goes when the user leaves the step; a problem stays until fixed. While a pointer is held on the view (`pointerdown` on `#layout-view` until `pointerup` or `pointercancel` on the document), `draw` leaves the status line and the messages as they were and draws them again at the let-go, so the view never moves under a drag or a turn; the view colours the instances in trouble at once. Every sentence here is the wizard's | [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6), departed from on the owner's order: the mockup put them under the view ([departures on the owner's order](#departures-on-the-owners-order)) |
 | The view | View buttons in a corner (Zoom to instances, Whole plate, Top); at the bottom left the pointer line, 11 px, saying what is under the pointer (an instance's name, "Lay it on this face: 0.250 in tall", "Drag to turn · Shift: 45° steps") | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), M7 |
 | The selection line | Nothing selected: "90 instances on the plate, 10 beside it.", where an instance the user dragged wholly off the plate (its footprint's box past any edge, and not beside the plate) is counted in neither; one: its name, footprint and height in its part's units; several: "5 instances move and turn together". Beside it at most one link: "Lay it the best way" when the selection does not lie its best way, "Put back as modelled" when laid differently from the model, nothing when it lies as modelled and that is its best way | [decision 57](../docs/mockups/print-wizard/DECISIONS.md#arrange-spacing-version-6), [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) |
 | The figures line | "Shop H2S: plate 340 × 320 mm, up to 340 mm tall, 12 mm apart" (5 mm with supports off), the size and height from the printer's entry in the table of settings | [decision 55](../docs/mockups/print-wizard/DECISIONS.md#units-version-6), [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) |
-| The messages | Anything the wizard moved; under "Fix these 2 before Next:" one red message for each problem with its button. A message about a move, and "Arranged 16 instances.", goes when the user leaves the step; a problem stays until fixed. Every sentence here is the wizard's | [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) |
 
 The figures line names the printer by the paired printer's `name`, the name the printer
 reports (`GET /api/printer`); with no printer paired it starts with the printer profile's
@@ -1682,7 +1688,10 @@ clears, the rotation handle stays on its circle and Shift snaps mid-drag, a patc
 instance down with the pointer line, the four keys and Delete, Ctrl+D, Ctrl+Z, Ctrl+Y and
 Backspace doing nothing, the help, the seven widths with no sideways scroll and the view square
 then 4:3, and a malformed file of the largest size ending in its notification with the main thread
-held under 250 ms.
+held under 250 ms. `tests_browser/test_layout_holds.py`, at 320 and 680 px: the red messages
+under the toolbar and above the view in the red message's style, the status line hidden while
+they show and back in green once fixed; and the view not moving in its step during a drag that
+makes a problem, the messages coming at the let-go.
 `make -C wizard look-layout-step` writes the mockup's Layout step beside the built one at 320, 480,
 520 and 680 px in each state the mockup shows into `docs/orchestration/phase-2/look/wizard-5b/`,
 and `make -C wizard measure-layout` the view's frame rate at 150 instances into
@@ -4470,7 +4479,7 @@ code.
 | Item | What the mockup has | What the wizard does |
 |---|---|---|
 | 1 | No button that empties the plate | **Remove all parts**, its confirmation "Remove all parts?" with Cancel and Remove all, no "plate" in either ([The Parts step](#the-parts-step)) |
-| 2 | The message past 150 instances under the list; the twenty-sixth part a notification | Both red messages (`message`, kind `error`) at the top of the step in `.step-holds`, the refusal with a ×, neither saying "plate"; the Layout step's `#layout-alert` in the red message's colours ([How the panel tells the user something](#how-the-panel-tells-the-user-something), [The limits on a plate](#the-limits-on-a-plate)) |
+| 2 | The message past 150 instances under the list; the twenty-sixth part a notification; the Layout step's red messages under the view | Both Parts step red messages (`message`, kind `error`) at the top of the step in `.step-holds`, the refusal with a ×, neither saying "plate"; the Layout step's red messages (`#layout-errors`) under its toolbar above the view, the one-line status hidden while they show and both held still while a pointer is down on the view ([How the panel tells the user something](#how-the-panel-tells-the-user-something), [The limits on a plate](#the-limits-on-a-plate), [What is on the step](#what-is-on-the-step)) |
 | 3 | The list of parts in two columns from 680 px | One column at every width; the Parts step at most 480 px wide, held at the left ([Width, look and the three widths](#width-look-and-the-three-widths)) |
 | 4 | Filament and Profile side by side and the quick changes two to a row from 480 px, each stretching with the panel | One column at every width; the Settings step at most 480 px wide, held at the left; advanced settings' `.adv-col` stays 480 px ([The Settings step](#the-settings-step)) |
 | 5 | The browser's own chevron in each menu | Every menu's own chevron, 12 px in from its right edge (8 px in advanced settings) ([The Settings step](#the-settings-step)) |

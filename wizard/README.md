@@ -196,8 +196,11 @@ mockup's look. Each is described where it stands; this list gathers them.
   step**, under its title: the red message, a white box with a pale red outline, a red left
   edge and a red first line. On the Parts step that is the message past 150 instances, which
   the mockup put under the list, and the message for a twenty-sixth part, which was a
-  notification; on the Layout step, the one line of problems above the view takes the same
-  colours ([How the panel tells the user something](#how-the-panel-tells-the-user-something)).
+  notification; on the Layout step, its red messages, which the mockup put under the view,
+  sit above it, and the one line that summed them up gives way to them
+  ([How the panel tells the user something](#how-the-panel-tells-the-user-something),
+  [What is on the step](#what-is-on-the-step)). A red message already showing stays where
+  it is while another comes or goes, so a screen reader does not read it out again.
 - **The Parts step and the Settings step are one column at every width, at most 480 px
   wide, held at the left.** The mockup put the parts in two columns from 680 px, and the
   Filament and Profile menus side by side and the quick changes two to a row from 480 px.
@@ -317,7 +320,7 @@ The screens below are written with these words.
 | Way | What it is | Used for |
 |---|---|---|
 | **Notification** | A card at the top of a step, under the plate summary, closed with × | Something that happened and is on no row: a part that was not added, sending cancelled, work resumed. It belongs to its step and goes when the user leaves the step or as soon as it stops being true |
-| **Message** | A block in the body of a step: one sentence of what happened, one of what to do, and its buttons. Red when it holds the user on the step, amber when it is a caution, grey when it only informs, green when something was done. Every red message of the Parts step sits at the top of the step, under its title, and the Layout step's line of problems at its top takes the red message's colours; a red message for something that happened once (a part that was not added) closes with ×, as a notification does, and closing it with the keyboard leaves the keyboard on the step. A part's name that is one long word wraps inside the box rather than running past its edge | Too many instances or different parts, a problem on the plate, a slice that failed, a printer that cannot take a send, a sign-in that could not be made |
+| **Message** | A block in the body of a step: one sentence of what happened, one of what to do, and its buttons. Red when it holds the user on the step, amber when it is a caution, grey when it only informs, green when something was done. Every red message of the Parts step sits at the top of the step, under its title, and every red message of the Layout step under its toolbar, above the view; a red message already showing stays in place while another comes or goes; a red message for something that happened once (a part that was not added) closes with ×, as a notification does, and closing it with the keyboard leaves the keyboard on the step. A part's name that is one long word wraps inside the box rather than running past its edge | Too many instances or different parts, a problem on the plate, a slice that failed, a printer that cannot take a send, a sign-in that could not be made |
 | **Card** | A white bordered box that holds a state for as long as it lasts | Slicing progress, the progress of the user's print, a busy printer |
 | **Joined box** | A small box that opens joined to the header element or icon it belongs to. Each has its own name, and the guide uses that name | The printer details, the change details, the colour key, and the group details that only a user in several groups sees |
 | **Line** | One short sentence in a fixed place | A consequence the user cannot see; the panel line under the tabs |
@@ -807,7 +810,9 @@ the printer-status icon already names the printer.
 **One column.** The step's menus are one column at every width, each below the one before:
 Filament, Profile, then the quick changes. The column is at most 480 px wide and held at
 the left, so on a wide panel a menu never stretches far from its name. Each menu draws its
-own chevron, 12 px in from its right edge, with room between the chevron and the edge.
+own chevron, 12 px in from its right edge, with room between the chevron and the edge. In
+a high-contrast mode, where the page is drawn in the system's colours, each menu shows the
+browser's own chevron instead, drawn in those colours.
 
 **The quick changes** are four menus for the settings most often changed for one print:
 Infill, Walls, Supports and Brim. A quick change is a change like any other: it and
@@ -971,9 +976,18 @@ From top to bottom:
 
 - **A toolbar** with two buttons, **Arrange** and **Auto-orient**, and at its right a "?"
   icon that opens the list of gestures in a small panel.
-- **The status line,** just above the view: green when every instance fits ("✓ All 16
-  instances fit the plate."), red with the first problem when not, with "+2 more ↓" when
-  there are others. A click on a red status line scrolls to the full messages.
+- **The status line,** under the toolbar: green when every instance fits ("✓ All 16
+  instances fit the plate.", or the line for an empty plate). While there are problems it
+  gives way to the messages below it, which say the same at greater length.
+- **The messages,** under the status line and above the view: anything the wizard moved,
+  and under "Fix these 2 before Next:" one red message for each problem, each with the
+  button that fixes it, in the same style as the Parts step's red messages. A message about
+  a move the wizard made, and Arrange's "Arranged 16 instances.", goes when the user leaves
+  the Layout step; a problem stays until it is fixed. While the user holds the mouse button
+  down on the view, dragging or turning, the status line and the messages stay as they were
+  and change when the button is let go, so the view never moves under the pointer; the
+  instances in trouble turn red in the view at once. Every sentence on this step is the
+  wizard's own, since everything here happens in the browser.
 - **The view,** with view buttons in a corner (Zoom to instances, Whole plate, Top) and,
   at its bottom left, the **pointer line**: one line at 11 px, the one text in the panel
   below the body size, that says what is under the pointer (an instance's name, "Lay it on
@@ -997,11 +1011,6 @@ From top to bottom:
   printer reports. That naming is not built: as built, the line always starts with the
   printer profile's name, "Bambu Lab H2S 0.6 nozzle: plate 340 × 320 mm, …", paired printer
   or not.
-- **The messages:** anything the wizard moved, and under "Fix these 2 before Next:" one red
-  message for each problem, each with the button that fixes it. A message about a move
-  the wizard made, and Arrange's "Arranged 16 instances.", goes when the user leaves the
-  Layout step; a problem stays until it is fixed. Every sentence on this step is the
-  wizard's own, since everything here happens in the browser.
 
 ### Moving, turning and looking
 
@@ -2015,7 +2024,8 @@ spacing asks. In the worker in Chrome, on the machine without a graphics card, A
 of 150 instances takes well under a tenth of a second: 150 small spacers all fit, and of
 a mix of 150 of the robot's real parts, 104 fit and the rest wait beside the plate.
 
-The **placement check** that colours the status line uses the same outlines and the same
+The **placement check** that colours the instances in trouble and writes the step's
+messages uses the same outlines and the same
 three rules the slice service applies when a plate arrives (3 mm inside the edge, the
 height limit, the spacing). It runs as the user drags, so it must be fast enough to run on
 every movement with 150 instances on the plate. The wizard's check and the slice service's
@@ -2188,7 +2198,7 @@ card are confirmed.
 | Faces found for a part | Patches appear within 100 ms of selecting an instance | Selecting feeling direct | Set here. Met: about a millisecond for the largest part allowed, its faces found when it arrived; about a quarter of a second (0.24 s) to find them from nothing | Timed on the real exported parts and the largest part allowed, in Chrome on the machine without a graphics card |
 | Auto-orient | A part lies its best way within one second of arriving | Parts arriving laid down, not jumping later | Set here. Met: at most 0.24 s for the largest part allowed as tried (a round hub of 150,000 triangles), and 0.15 to 0.67 s for it when measured again in Chromium on a machine shared with other builders, the slowest run a spike of that machine; at most 0.17 s for a real part. A part as large on which step 5 drops faces costs more, since the test for a first layer reads the whole part once for each face it drops: a twelve-pointed star bar of 144,000 triangles, its sides cut into thousands of thin strips, took at most 0.49 s on Node and 0.37 s in Chromium, an L-shaped bar as large at most 0.3 s on Node and 0.23 s in Chromium but for one run of twelve at 0.94 s, and a saw-toothed bar as large at most 0.33 s on Node and 0.55 s in Chromium | The same |
 | Arrange | Under 2 seconds for 150 instances | A button that feels like a button; anything longer would need progress and a way to cancel | Set here. Met: at most 0.03 s for 150 small spacers, all placed, and 0.044 s for a mix of 150 real parts | The same |
-| The placement check | Keeps up with a drag, with 150 instances on the plate | The status line telling the truth while the user moves things | Set here. Met: at most 4.1 ms for each check, against a frame's 100 ms at 10 frames a second | The same |
+| The placement check | Keeps up with a drag, with 150 instances on the plate | The instances in trouble turning red while the user moves things | Set here. Met: at most 4.1 ms for each check, against a frame's 100 ms at 10 frames a second | The same |
 | The Layout view | At least 30 frames a second while an instance is dragged or the view turned, on the machine with a graphics card, and at least 10 on the one without, at the largest plate allowed: 150 instances of parts of up to 150,000 triangles | Dragging an instance feeling joined to the hand | Set here, the same figures as the layer preview, since the same hand does the dragging; a coarser look is allowed while the view moves. Measured without a graphics card, in Chromium: 150 instances of the robot's real parts dragged at 16 to 19 frames a second and turned at 17 to 20, and 150 of the largest part allowed dragged at 14 to 42; with a graphics card, unmeasured | Timed in Chrome on both machines, and reported by the page in real use |
 | The layer preview | In Chrome, at least 30 frames a second on the machine with a graphics card and at least 10 on the one without, while the view is turned or the layer bar dragged, on a 14.1 MB sliced file and on a plate at the 150-instance limit; a simpler look allowed while moving | Inspecting a plate being possible at all on a machine that draws in software | Set here. Measured: the mockup's method took many seconds a frame without a graphics card; the method chosen in the first trial of phase 2 kept 10 to 20 there, with a thin margin on a busy machine ([The risks to try first](#the-risks-to-try-first-in-phase-2)), and the view built on it kept 15 to 20 in the wizard's own page, though on the heaviest plate it held the page for longer than the quarter of a second allowed in two runs of five, 0.25 and 0.34 seconds (the row "The main thread held", above); with a graphics card, unmeasured | Timed in Chrome on both machines, reported by the page in real use, and test renders |
 | The first layer drawn | Within 5 seconds of opening the Preview step on a sliced plate, with the print time and filament shown at once | The numbers a user plans around not waiting for the picture | Set here. Measured in the first trial without a graphics card: 1.5 to 2.7 seconds from fetching the sliced file to the first layers on the screen, the full look 2.4 to 8.5 seconds; the view as built, 0.8 to 1.7 seconds, the full look 1.5 to 6.5, both timed from the fetch of the sliced file before the view sat in the Preview step; from the opening of the step, with the result around the view, unmeasured | The same |
@@ -2566,9 +2576,9 @@ with the build records.
 
 The Layout step is built as this guide describes it, on the geometry the second trial tried:
 the toolbar with Arrange, Auto-orient and the list of gestures behind "?"; the status line,
-green or red with the first problem and how many more; the 3D view of the plate, with its
-three view buttons and the pointer line; the selection line with its one link; the line of
-printer and plate figures; and the messages, each problem with its button. A part's
+green when every instance fits; the messages above the view, each problem with its button;
+the 3D view of the plate, with its three view buttons and the pointer line; the selection
+line with its one link; and the line of printer and plate figures. A part's
 instances join the plate when the step is shown, lying their best way with nothing said: the
 first instances of a plate are arranged, and those that join a plate already laid out each
 take the free spot nearest the others, so nothing the user placed moves. An instance is
