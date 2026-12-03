@@ -43,6 +43,9 @@ export const ORCA_SAYS = (sentence) => `Orca Slicer: ${sentence}`;
 // On the Layout step, above its usual message, when Turn on Supports and slice again finds the
 // plate too close together for supports.
 export const NOT_SLICED_SUPPORTS = (mm) => `Not sliced: with Supports on, instances need ${mm} mm between them.`;
+// The Preview step entered while the Layout step's check holds the plate (a settings change that
+// the check had not yet answered when the tab was clicked).
+export const NOT_SLICED_LAYOUT = 'Not sliced: the layout needs a change first.';
 
 // A sliced plate that expires (wizard/README.md, "A sliced plate that expires"): the wizard's own
 // grey message at the moment of expiry, what happened and what to do, with Slice again.

@@ -811,6 +811,19 @@ test('Turn on Supports and slice again on a plate laid out 5 mm apart goes to th
   assert.equal(page.storage.plate().settings.changes.enable_support, '1');
 });
 
+// The final review, round 1: Supports turned on on the Settings step and the Preview tab clicked at
+// once, before the placement check of the wider spacing had answered, so the tab was not held.
+// The step waits for the check, finds the plate held, submits nothing and goes to the Layout step.
+test('entering the Preview step on a plate the Layout step\'s check holds, found once its check has run, submits nothing and goes to the Layout step', async () => {
+  const page = await openPage({ step: 'settings', changes: { enable_support: '1', support_type: 'tree(auto)' } });
+  page.layout.problem = 'Bracket #1 and Bracket #2 are 5 mm apart; instances need 12 mm between them with supports on.';
+  assert.equal(page.store.get().layoutProblem, null, 'the tab was not held: the check had not answered');
+  await page.enter();
+  assert.equal(page.submissions().length, 0);
+  assert.equal(page.store.get().step, 'layout');
+  assert.deepEqual(page.layout.notes, [T.NOT_SLICED_LAYOUT]);
+});
+
 test('Turn on Supports and slice again on a plate 12 mm apart submits with enable_support "1"', async () => {
   const page = await openPage();
   feedStream(page, events.progress(failedReport(errorReport('slice.empty_layers', { action: 'enable_supports' }))));

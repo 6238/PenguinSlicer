@@ -719,6 +719,15 @@ export function createSlicing({
       resume(kept, built.configuration);
       return;
     }
+    // A step tab is held by the Layout step's problem as the store has it at the click; a change
+    // that makes one (Supports turned on, widening the spacing) is checked by the worker a moment
+    // later, so the click may come first. ready() waits for that check: a plate it holds is not
+    // submitted, and the user is taken to the Layout step, where its messages say why.
+    if (store.get().layoutProblem) {
+      layout.notSliced(T.NOT_SLICED_LAYOUT);
+      panel.goTo('layout');
+      return;
+    }
     await slice();
   }
 
