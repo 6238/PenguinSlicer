@@ -1,5 +1,5 @@
 .PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step \
-	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes look-panel-feedback look-panel-2 look-invalidation look-final-slice measure-preview \
+	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes look-panel-feedback look-panel-2 look-invalidation look-final-slice look-wizard-r1 measure-preview \
 	offered-faces trials trials-preview trials-geometry trials-parts trials-serve
 
 UV ?= uv
@@ -149,6 +149,12 @@ look-panel-2: build
 # 680 px, into docs/orchestration/phase-2-feedback/look/final-slice/.
 look-final-slice: build
 	$(PY) $(CURDIR)/tests_browser/look_final_slice.py
+
+# Pictures of the screens the final review's round 1 for the wizard changed (the Layout step's
+# status line at the top and messages under the view, the Parts step's red message kept in
+# sight), at 320 and 680 px, into docs/orchestration/phase-2-feedback/look/wizard-r1/.
+look-wizard-r1: build
+	$(PY) $(CURDIR)/tests_browser/look_wizard_r1.py
 
 # Pictures of the screens the review of item 22 of the owner's phase 2 review changed (a part waited
 # for on the Preview step, the Send tab held after a slice that ended out of date, the configuration
