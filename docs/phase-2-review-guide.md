@@ -688,8 +688,10 @@ default. The whole choice is in
 
 **What it is.** Five small rules of the slice service's guide are written as proposals: each
 is stated in the guide's body as the design and is what is built until the owner rules on
-it, and each can change without changing anything else
-([Proposals nobody has ruled on](../slice/README.md#proposals-nobody-has-ruled-on)). For
+it, and each can change without changing anything else (the owner has since ruled on all
+five; the slice service's guide states each in its own section, linked below, and what is
+still open in
+[What is undecided or unmeasured](../slice/README.md#what-is-undecided-or-unmeasured)). For
 each, what the code does on `main`, the other way, its cost and what a user sees:
 
 1. **A part is checked on arrival against the largest printer of the profile catalog.** A
