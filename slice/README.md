@@ -272,16 +272,16 @@ in a fixed order and stop at the first failure:
 5. **Its placement.** Every instance must lie inside the plate, stand no taller than the
    printer can print, and keep its distance from every other instance. An instance lies
    either with one of its part's six axes up or turned by a general rotation the page gives
-   it, so that a part can be laid on any face of its outline; the check, and the plate
-   given to Orca, turn it the same way.
+   it, so that a part can be laid on any face of its convex hull (the shape a sheet shrunk
+   round the part would take); the check, and the plate given to Orca, turn it the same way.
 
-A turn that lays a part on a face of its outline that is not a face of the part itself (the
+A turn that lays a part on a face of its convex hull that is not a face of the part itself (the
 face across the open corner of an L-shaped bracket, for one) can leave the part touching the
 plate only along edges or at points. Its first layer is then a few strips narrower than any
 line the printer lays down (about 0.2 mm wide for the bracket), and the pinned Orca refuses
 the plate, with supports off and with supports on, because the part has no first layer; it
-slices the plate with supports and a raft. The check accepts such a plate, since its outline
-is sound, and the wizard and the slice service agree on that. When Orca then refuses it, the
+slices the plate with supports and a raft. The check accepts such a plate, since it keeps
+every rule above, and the wizard and the slice service agree on that. When Orca then refuses it, the
 slice service names the instance and says that it touches the plate only along an edge or at
 a point, and what to do: lay the part on one of its own flat faces, or turn on supports with
 a raft. Orca writes its own reason nowhere the slice service can read, so the slice service
@@ -303,10 +303,10 @@ The placement rules, with what each protects:
 | Two instances' shadows keep apart, with supports off | 5 mm | Orca's refusal of instances whose paths meet. Every pair of real parts tried sliced 1 mm apart side by side, and every nested plate tried sliced down to 1 mm between real parts, so 5 mm keeps 4 mm to spare |
 | The same with supports on | 12 mm | Supports that meet the other instance. Orca's tree supports stand on the plate under every overhang and spread beyond the part. Side by side, 8.5 mm sliced every pair tried; nested, 8.5 mm still sliced but two instances' supports crossed on the first layer, while 12 mm kept every support clear of the other part, of its shadow and of its supports |
 
-An instance's **footprint** is the outline of the turned part seen from above with its
-hollows filled in: its convex hull, the shape a rubber band stretched round it would take.
-Its **shadow** is its true outline seen from above, the shape the whole part would cast on
-the plate in light from straight overhead: hollows and holes stay open, and an overhang
+An instance's **footprint** is the shape of the turned part seen from above with its
+hollows filled in: the shape a rubber band stretched round it would take.
+Its **shadow** is the shape the whole part would cast on the plate in light from straight
+overhead, the part's true shape seen from above: hollows and holes stay open, and an overhang
 counts as far as it reaches, at whatever height it is. The margin is measured on the
 footprint, which gives the same answer as the shadow there, since the printable area has no
 hollows. The spacing is measured between shadows, so L-shaped parts nest one in another's
@@ -327,18 +327,32 @@ another, and the plates it makes pass, since two footprints the spacing apart ho
 at least as far apart. Nesting is done by hand. A wizard that arranges the plate itself must
 leave 12 mm between footprints when supports are on.
 
-**How the shadow is measured.** A part of 157,284 triangles makes a shadow whose outline
-takes seconds to build as one shape, which is too slow for a plate of 150 instances. So the
+**How the shadow is measured.** A part of 157,284 triangles makes a shadow that takes
+seconds to build as one shape, which is too slow for a plate of 150 instances. So the
 slice service never builds it. It measures the distance between two footprints first,
 which settles almost every pair: a shadow lies inside its footprint, so two footprints the
 spacing apart cannot hold shadows closer. For the pairs whose footprints come closer, it
 takes from the part's own surface the edges that can make the edge of the shadow (an edge
 where the surface folds over seen from above, an edge of a wall seen edge on, an edge of a
-hole in the surface), each part once and each way it is laid once, and measures the
-distance between those of the two instances. Where the two footprints overlap and those
-edges stay apart, it also asks whether one instance lies wholly inside the other's shadow.
-Every distance is within five thousandths of a millimetre of the exact one, the tolerance the
-contract allows both checks.
+hole in the surface), each part once and each way it is laid once. These edges are the
+part's **outline**, and the slice service measures the distance between the outlines of
+the two instances. Where the two footprints overlap and the outlines stay apart, it also
+asks whether one instance lies wholly inside the other's shadow. Every distance is within
+five thousandths of a millimetre of the exact one, the tolerance the contract allows both
+checks.
+
+The work of this check is bounded by the plate, not by how the parts are drawn. Asking
+whether one instance lies inside another's shadow costs at most one question for each
+square of 2.5 mm of the other's footprint, however many separate pieces the instance is
+made of, since two pieces that close together always get the same answer. And the check
+counts the pairs of edges and of triangles it measures, up to ten million, about two
+seconds of measuring. A part drawn to defeat the check (tens of thousands of separate specks
+in a ring's hole, or thousands of long thin triangles laid over one another a few
+millimetres from them) would need hundreds of millions. Past ten million, every pair of
+instances not yet found far enough apart is refused as too close, which is what their
+footprints say; the report names both instances as usual. Every plate of real parts the
+repository has needs under 13,000, and the heaviest plate made up for the worst case under
+300,000.
 
 Two things are deliberately not checked before slicing: the memory a plate will need, and
 the triangles of the whole plate. No rule was found that refuses the plates Orca cannot
@@ -1019,13 +1033,19 @@ instances is not what protects the machine.
 There is no target for how long a slice may take beyond the time limit, and none for how
 long the check of an arriving part may take; the measured figures are 0.17 to 0.19 seconds
 to read all eight real parts and up to 5.8 seconds to accept the largest plate. Measuring
-the spacing between shadows keeps the check of a plate within that: every plate of the real
+the spacing between shadows keeps the check of a plate near that: every plate of the real
 parts is decided in hundredths of a second, and 150 instances of a made-up part of the most
-triangles a part may have, every triangle reaching its outline, nested so that every
-neighbouring pair must be measured, take 1.2 to 1.3 seconds, or 3.3 to 3.9 seconds when they
+triangles a part may have, every triangle on its outline, nested so that every
+neighbouring pair must be measured, take 1.1 to 1.2 seconds, or 3.4 to 3.5 seconds when they
 are 25 different such parts. The one plate measured over 5.8 seconds is the same 150
 instances each laid by a turn of its own, which makes the slice service turn and look at the
-part 150 times: 6.3 to 6.9 seconds, where the check before the change took 6.5 seconds on it.
+part 150 times: 6.2 to 6.5 seconds, where the check on footprints alone took 6.5 seconds on
+it. Plates made to defeat the check, a part of 39,321 separate specks standing in the hole
+of a ring of 156,000 triangles, take 0.6 seconds for one ring, 3.4 to 3.6 seconds for 13
+rings (accepted), and 3.9 to 4.3 seconds for 72 rings, refused once the check has measured
+its ten million pairs; with long thin triangles laid over the ring as well, 2.3 to 3.2
+seconds, refused. Before the work was bounded the same plates took 23 seconds for one ring
+and nearly two minutes for 13, holding the request all that time.
 
 | Limit | Figure | What it bounds, and where the figure comes from | How it is checked |
 |---|---|---|---|
@@ -1526,8 +1546,9 @@ hostile inputs are tried.
 - the upgrade command and the upstream check;
 - the shared set of plates for the two placement checks, the first piece of phase 2, run
   through the slice service's own interface;
-- the spacing measured between instances' shadows, their true outlines seen from above, so
-  that parts nested by hand pass (the owner's feedback on the phase 2 review);
+- the spacing measured between instances' shadows, their true shapes seen from above, so
+  that parts nested by hand pass, with the check's work bounded by the plate (the owner's
+  feedback on the phase 2 review);
 - a plate's later slice replacing its earlier one, by the id the page gives each plate;
 - a repeated submission answered with the first attempt's slice job;
 - the reason in the last progress report of a slice job ended early;

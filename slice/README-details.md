@@ -1616,8 +1616,8 @@ ceiling: at the default ceiling the twelve Bottom Inners with supports on were s
 `slice.out_of_memory` in each of two slices (after 25.4 and 28.1 s), whose remedy is a
 second plate. The ceiling was not raised for them (see "Sizing the host" below). Every check and
 every slice above accepted every part, and every instance landed where it was placed: its
-first-layer extrusions in the G-code lie within 0.47 mm of the part's own outline on the
-plate (`tests_orca/test_frc_parts.py`; Orca's `bbox_objects` includes the auto brim, up to
+first-layer extrusions in the G-code lie within 0.47 mm of the part's own first-layer edge
+on the plate (`tests_orca/test_frc_parts.py`; Orca's `bbox_objects` includes the auto brim, up to
 15 mm wide at the blocks).
 
 **Spacing.** Two instances' shadows ([Shadows](#shadows)) must be `SPACING_MM` (5 mm)
@@ -1704,19 +1704,45 @@ contract's tolerance:
    one square of a grid of side `limit / sqrt(2)` (`plate._cells`) is a sure answer, since
    the square's diagonal is the limit; else the outlines are measured, every pair of
    segments directly (`plate._segment_distances`) up to `plate.DIRECT_SEGMENT_PAIRS`
-   (20,000), beyond that through an STR tree of the first instance's outline, kept while its
-   pairs are measured, asked `INDEX_BATCH` (256) segments at a time so that crossing outlines
-   stop at once.
-3. **One inside the other.** A pair whose footprints meet and whose outlines stay apart is
-   too close only if a whole piece of one's outline lies inside the other's shadow. That
-   piece is then more than the spacing inside the other's shadow, so inside its footprint
-   too: only an anchor more than `limit - 0.01` mm inside the other's footprint
-   (`plate._deep_inside`; the 0.01 mm for the footprint's points, kept to 0.001 mm) is asked
-   about, all at once (`Shadows.holds`). `service._shadows` then reads the part's triangles
-   again (`mesh.read_triangles`, through `_PartMeshes`, so a part gone from the part store
-   meanwhile is `slice.part_missing` with `missing_parts`) and projects each turn once
-   (`shadow.Triangles`, triangles seen edge on left out); an anchor in a triangle, its edges
-   included, means the shadows overlap.
+   (20,000), beyond that through an STR tree of the boxes of the first instance's outline's
+   segments, kept while its pairs are measured: the other's segments are asked
+   `INDEX_BATCH` (64) at a time for the segments whose boxes come within the limit of theirs,
+   and those pairs are measured together (`plate._paired_distances`), so that crossing
+   outlines stop at the first batch.
+3. **One inside the other** (`plate._contained`). A pair whose footprints meet and whose
+   outlines stay apart is too close only if a whole piece of one's outline lies inside the
+   other's shadow, which that piece's anchor shows. An anchor of j in i's shadow lies more
+   than the limit from i's outline, so more than the limit inside the shadow and inside i's
+   footprint; one not in it lies more than the limit from the shadow. So two anchors closer
+   than the limit share their answer: the anchors asked of i, of all its partners at once,
+   are cut to one for each square of a grid of side `limit / 2` (its diagonal 0.71 times the
+   limit), and of those only the ones more than `limit - 0.01` mm inside i's footprint are
+   asked (`plate._deep_inside`, a look-up in the footprint moved in by that much with mitred
+   corners, which for a convex polygon is exactly the points that far from every side; the
+   0.01 mm for the footprint's points, kept to 0.001 mm). The others take the answer of the
+   one that stands for their square. `Shadows.holds` asks them all at once:
+   `service._shadows` reads the part's triangles again (`mesh.read_triangles`, through
+   `_PartMeshes`, so a part gone from the part store meanwhile is `slice.part_missing` with
+   `missing_parts`) and projects each turn once (`shadow.Triangles`, triangles seen edge on
+   left out); a point costs the triangles whose box holds it, found by looking at every box
+   for up to `shadow.DIRECT_POINTS` (8) points and through an STR tree of the boxes, made
+   when first needed, `shadow.HOLD_BATCH` (8) points at a time, for more. A point in a
+   triangle, its edges included, means the shadows overlap.
+
+<a id="the-work-bound"></a>**The work bound.** One check measures at most
+`plate.WORK_PAIRS` (10,000,000) pairs: of a segment and a segment whose boxes come within the
+limit (step 2, each batch counted before it is measured, and the direct comparison counted
+whole), and of a point and a triangle whose box holds it (step 3). `plate._Work` counts them;
+past the figure it raises `plate._OutOfWork`, and `plate._close_pairs` makes every pair not
+yet found apart too close, as its footprints are (every pair measured has footprints within
+the spacing). The refusal is the usual `slice.placement_too_close`, naming the first such
+pair. A pair found apart before the work ran out stays passed. The figure is about two
+seconds of measuring on an aarch64 Linux machine; the heaviest plates the repository has
+use 12,236 (two Tops bricked), and the heaviest made up for the worst case 297,648 (150
+dense corners each laid by a rotation of its own). Step 3's squares bound its questions by
+the area of the footprints, not by the number of pieces a part is made of: a part of 39,321
+separate specks 6 mm square in a ring's hole asks at most 16 points, where it would
+otherwise ask 39,321.
 
 A part's file is read once for its rotations' footprints and its outlines
 (`service._PartMeshes`, `mesh.read_mesh`: the corners joined as `read_binary_stl` joins
@@ -1726,38 +1752,54 @@ keeps the footprint: the printable area is convex, so the footprint and the shad
 same answer there. Tests: `tests/test_shadow.py` (the outline against the union of
 triangles built with shapely for nine parts, real and made up, in three turns; the box's
 four sides; the edges inside an L left out; a ring's two anchors; a triangle seen edge on;
-`Triangles`; the sure answers and `_deep_inside`; nested corners by their true outlines
-passing at 5.01 mm and refused at 4.99 mm; a box wholly under the ledge's shelf refused from
-either side; a box just past the side of a corner's footprint that spans its hollow, passing;
-a spacer in a ring's hole; 12 mm with supports; the outlines compared directly and through
-the index, to its last batch, against GEOS; only near instances' parts read;
-each part read once; the outline cut to its regions; a part gone from the part store; and
-a property test of 60 random placements of two corners against the union of triangles),
+`Triangles`, a point at a time and in batches; the sure answers, among them a property test
+of 300 pairs of ends more than the spacing and up to 12 mm apart never sharing a square, and
+`_deep_inside`; nested corners by their true outlines passing at 5.01 mm and refused at
+4.99 mm; a box wholly under the ledge's shelf refused from either side, and one 5.5 mm
+inside the shelf's end, drawn far from its own origin, refused from either side; a box just
+past the side of a corner's footprint that spans its hollow, passing; a spacer in a ring's
+hole; 12 mm with supports; the containment's questions, 1,000 anchors in a 2 mm square
+asked at most four times, anchors near the footprint's side never asked, each answer given
+to its own instance, and two anchors 5.2 mm apart asked apart; the work bound, pairs found
+apart before it runs out staying apart, a pair waiting to be asked inside refused, the
+nested corners turned 45 degrees passing with 24 pairs and refused with 23, each way of
+measuring counting its pairs; the outlines compared directly and through the index, to its
+last batch, against GEOS; only near instances' parts read; each part read once; the outline
+cut to its regions; a part gone from the part store; and a property test of 60 random
+placements of two corners against the union of triangles),
 `tests/test_plate.py` (a footprint wholly inside another; the spatial index kept),
 `tests/test_mesh.py` (the hull from its candidates), `tests/test_placement_plates.py`.
 
 **The cost of the spacing rule.** Measured with `trials/nesting/measure_placement_check.py`
 through the HTTP interface (`POST /slices` alone, the parts uploaded first, no Orca run), on
-an aarch64 Linux machine with 8 CPUs shared with other work (load 2 to 3), three runs of each
-plate, before the rule measured shadows (the code of commit `584c026`, footprints measured)
-and after, on Wed 2026-12-02 between 17:21 and 17:26 PT. The footprint of a turn is found
-faster after (`mesh._hull_candidates` keeps only the points that may be corners of the hull
+an aarch64 Linux machine with 8 CPUs shared with other work, three runs of each plate:
+before the rule measured shadows (the code of commit `584c026`, footprints measured) on Wed
+2026-12-02 between 17:21 and 17:26 PT (load 2 to 3), and with the work bound on Wed
+2026-12-02 between 18:39 and 18:42 PT (load 1 to 3). The footprint of a turn is found
+faster (`mesh._hull_candidates` keeps only the points that may be corners of the hull
 before shapely takes the hull), which pays for most of the outlines' cost on the plate of
-150 rotations:
+150 rotations. The peaks are each plate's own process, from the runs of the first
+measurement; the five hostile plates ran one after another in one process, so each peak
+there is that process's so far, at most the plate's own:
 
-| Plate | Instances, parts | Before: answer, `POST` (s) | After: answer, `POST` (s) | Resident peak, before and after (MB) |
+| Plate | Instances, parts | Footprints only: answer, `POST` (s) | Shadows: answer, `POST` (s) | Resident peak, footprints and shadows (MB) |
 |---|---|---|---|---|
 | The real parts, mixed, supports on | 8, 8 | accepted, 0.006 to 0.026 | accepted, 0.003 to 0.010 | 79, 78 |
-| four-each-a, supports on | 16, 8 | accepted, 0.009 to 0.014 | accepted, 0.004 to 0.010 | 79, 78 |
-| four-each-b, supports on | 16, 8 | accepted, 0.006 to 0.014 | accepted, 0.005 to 0.011 | 79, 78 |
-| Twelve Bottom Inners, supports off | 12, 1 | accepted, 0.001 to 0.004 | accepted, 0.001 to 0.003 | 71, 71 |
-| 150 pulleys (`full-pulleys`) | 150, 1 | accepted, 0.41 to 0.42 | accepted, 0.010 to 0.017 | 58, 58 |
-| Two Tops nested like bricks, 12.01 mm, supports on | 2, 1 | refused, 0.001 to 0.003 | accepted, 0.020 to 0.023 | 87, 87 |
-| Two Tops nested like bricks, 5.01 mm, supports off | 2, 1 | refused, 0.001 to 0.002 | accepted, 0.020 to 0.023 | 87, 87 |
-| 150 dense corners nested in chains | 150, 1 | refused, 0.007 to 0.009 | accepted, 1.15 to 1.29 | 139, 142 |
-| The same over 25 different dense corners, 6 each | 150, 25 | refused, 0.008 to 0.012 | accepted, 3.29 to 3.88 | 321, 345 |
-| 150 dense corners on one spot | 150, 1 | refused, 0.009 to 0.019 | refused, 0.38 to 0.40 | 139, 151 |
-| 150 dense corners nested, each laid by a rotation of its own | 150, 1 | refused, 6.52 to 6.55 | accepted, 6.28 to 6.87 | 151, 217 |
+| four-each-a, supports on | 16, 8 | accepted, 0.009 to 0.014 | accepted, 0.004 | 79, 78 |
+| four-each-b, supports on | 16, 8 | accepted, 0.006 to 0.014 | accepted, 0.004 | 79, 78 |
+| Twelve Bottom Inners, supports off | 12, 1 | accepted, 0.001 to 0.004 | accepted, 0.001 | 71, 71 |
+| 150 pulleys (`full-pulleys`) | 150, 1 | accepted, 0.41 to 0.42 | accepted, 0.011 to 0.018 | 58, 58 |
+| Two Tops nested like bricks, 12.01 mm, supports on | 2, 1 | refused, 0.001 to 0.003 | accepted, 0.023 to 0.024 | 87, 87 |
+| Two Tops nested like bricks, 5.01 mm, supports off | 2, 1 | refused, 0.001 to 0.002 | accepted, 0.023 to 0.025 | 87, 87 |
+| 150 dense corners nested in chains | 150, 1 | refused, 0.007 to 0.009 | accepted, 1.13 to 1.17 | 139, 142 |
+| The same over 25 different dense corners, 6 each | 150, 25 | refused, 0.008 to 0.012 | accepted, 3.36 to 3.48 | 321, 345 |
+| 150 dense corners on one spot | 150, 1 | refused, 0.009 to 0.019 | refused, 0.39 to 0.40 | 139, 151 |
+| 150 dense corners nested, each laid by a rotation of its own | 150, 1 | refused, 6.52 to 6.55 | accepted, 6.16 to 6.46 | 151, 216 to 222 |
+| A ring and its dust (`rings-and-dust-1`) | 2, 2 | | accepted, 0.58 to 0.61 | 222 to 240 |
+| 13 rings and their dust | 26, 2 | | accepted, 3.44 to 3.64 | 248 to 250 |
+| 72 rings and their dust | 144, 2 | | refused, out of work, 3.92 to 4.26 | 250 to 252 |
+| A fan ring and its dust | 2, 2 | | refused, out of work, 2.31 to 2.56 | 252 |
+| 72 fan rings and their dust | 144, 2 | | refused, out of work, 2.84 to 3.17 | 252 to 256 |
 
 The heaviest plates of real parts the repository has are decided in hundredths of a second,
 as before; 150 pulleys are faster than before, since the pairs of footprints now come from a
@@ -1768,9 +1810,22 @@ exactly 157,284 triangles, the most a part may have, every one of them reaching 
 footprints overlap, put every neighbouring pair through its outlines. The guide's figure for
 accepting the largest plate before was up to 5.8 seconds; every plate here stays under it
 but the one of 150 rotations, which costs 150 footprints and 150 outlines of 157,284
-triangles each, 6.3 to 6.9 seconds, against 6.5 seconds before for its footprints alone.
+triangles each, 6.2 to 6.5 seconds, against 6.5 seconds before for its footprints alone.
 The resident peak is the whole process's, the uploads' checks included; the 25 parts' peak
 is mostly theirs.
+
+The hostile plates (`ring` and `dust` in the script) are made to defeat the check: a ring
+28 mm across with a hole 20 mm across, 156,000 triangles, its outer wall slightly conical
+and cut into bands, and in its hole a part of 39,321 separate tetrahedra 0.03 mm across on a
+grid 6 mm square (157,284 triangles), at least 5.76 mm from the ring, so that 39,321 anchors
+lie deep inside the ring's footprint and 118,000 short segments of outline lie within a few
+millimetres of the ring's; the fan ring adds 4,000 long thin triangles from the hole's edge
+to the outer edge a sixth of the way round, overlapping one another and reaching 0.3 mm into
+the hole, which brings 226 million pairs of segments within reach of the dust for one ring.
+One ring and its dust needs 733,800 pairs, so 13 rings pass under the work bound and 72 do
+not. Without the bound, the squares and the index (the code of commit `968c5c9`), one ring
+and its dust took 23.1 seconds and peaked at 1,957 MB, and 13 rings took 114 seconds; the
+fan ring took 46.8 seconds with the index and no bound.
 
 The warnings Orca gives for these parts are true, and none of the slice service's part
 warnings is. Every block and the Elevator Top Inner warn "has floating cantilever": in the
@@ -1811,7 +1866,7 @@ slices (`test_the_real_parts_slice_through_the_http_interface`): the summary (th
 exactly; the print time and the filament within 2 % of the measured values, which they
 kept to within 5 s and 0.01 g in every slice measured), the warnings (exactly the true
 ones, the same list every time) and the placements (every instance's first layer within
-1 mm of its outline, 0.47 mm measured). The prints are the same; the bytes are not.
+1 mm of its first-layer edge, 0.47 mm measured). The prints are the same; the bytes are not.
 
 **The cost of the largest plate to the slice service.** The largest plate configuration
 every check accepts has `MAX_INSTANCES` (150) instances of parts at `MAX_PART_TRIANGLES`

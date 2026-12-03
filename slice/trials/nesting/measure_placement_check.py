@@ -21,6 +21,13 @@ outline cut into 39,321 points so that it has exactly 157,284 triangles (limits.
 every one of them on the outline, the worst a part of that many triangles can do to an
 outline. 150 of them nest in diagonal chains, every shadow 5.01 mm from its neighbours'
 while their footprints overlap, so every neighbouring pair is measured in full.
+
+The hostile plates put a part of 39,321 separate tiny tetrahedra (dust, 157,284 triangles)
+in the hole of a ring of 156,000 triangles, so that tens of thousands of anchors lie deep
+inside the ring's footprint; the fan ring adds long thin overlapping triangles that bring
+hundreds of millions of pairs of segments within reach of the dust. They show the work
+bound of the check (plate.WORK_PAIRS): the plates under it are accepted, those over it are
+refused by their footprints, and none takes much longer than the bound's measuring.
 """
 import argparse
 import hashlib
@@ -152,6 +159,68 @@ def dense_plate(kind):
     return [corner], _configuration(parts, instances)
 
 
+RING_OUT_MM, RING_IN_MM, DUST_HALF_MM = 14.0, 10.0, 3.0
+
+
+def ring(fan=False, segments=2000):
+    """A ring 28 mm across with a hole 20 mm across, 5 mm tall, its outer wall slightly
+    conical and cut into bands so that it has 156,000 triangles (rows 36; 35 with `fan`). With
+    `fan`, its top and bottom each also carry a fan of 2,000 long thin triangles, each from a
+    corner of the hole to two corners of the outer edge a sixth of the way round, which reach
+    0.3 mm into the hole and overlap one another: the outlines' pairs of segments then come
+    within a few millimetres of the dust by the hundred million."""
+    rows = 35 if fan else 36
+    t = np.linspace(0, 2 * np.pi, segments, endpoint=False)
+    s, h = segments, 5.0
+    zs = np.linspace(0, h, rows + 1)
+    outer = np.concatenate([np.stack([(RING_OUT_MM + z / h) * np.cos(t), (RING_OUT_MM + z / h) * np.sin(t),
+                                      np.full_like(t, z)], 1) for z in zs])
+    inner = np.concatenate([np.stack([RING_IN_MM * np.cos(t), RING_IN_MM * np.sin(t), np.full_like(t, z)], 1)
+                            for z in (0.0, h)])
+    i = np.arange(s)
+    j = (i + 1) % s
+    faces = []
+    for k in range(rows):
+        faces += [np.stack([i + k * s, j + k * s, j + (k + 1) * s], 1), np.stack([i + k * s, j + (k + 1) * s,
+                                                                                 i + (k + 1) * s], 1)]
+    ib, it, ibj, itj = i + (rows + 1) * s, i + (rows + 2) * s, j + (rows + 1) * s, j + (rows + 2) * s
+    ot, otj = i + rows * s, j + rows * s
+    faces += [np.stack([ib, itj, ibj], 1), np.stack([ib, it, itj], 1), np.stack([ot, otj, itj], 1),
+              np.stack([ot, itj, it], 1), np.stack([i, ibj, j], 1), np.stack([i, ib, ibj], 1)]
+    if fan:
+        o1, o2 = (i + s // 6) % s, (i + s // 6 + 1) % s
+        faces += [np.stack([it, ot[o1], ot[o2]], 1), np.stack([ib, o2, o1], 1)]
+    return mesh_stl(np.concatenate([outer, inner]), np.concatenate(faces), label=b"measure_placement_check ring")
+
+
+def dust(count=39_321, size=0.03):
+    """A part of `count` separate tetrahedra 0.03 mm across and 0.5 mm tall on a grid 6 mm
+    square (4 x count triangles, 157,284 at the default): every one a separate piece of the
+    outline, so every one has its own anchor."""
+    side = int(np.ceil(np.sqrt(count)))
+    xs = np.linspace(-DUST_HALF_MM, DUST_HALF_MM, side)
+    centres = np.array([(x, y) for x in xs for y in xs][:count])
+    base = np.array([[0, 0, 0], [size, 0, 0], [0, size, 0], [0, 0, 0.5]], dtype=float)
+    vertices = (base[None] + np.concatenate([centres, np.zeros((count, 1))], axis=1)[:, None]).reshape(-1, 3)
+    faces = (np.array([[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]])[None] + 4 * np.arange(count)[:, None, None])
+    return mesh_stl(vertices, faces.reshape(-1, 3), label=b"measure_placement_check dust")
+
+
+def ring_plate(pairs, fan=False):
+    """Rings, each with the dust in its hole, the dust 5.76 mm or more from the ring (5.46 mm
+    from the fan's triangles): `pairs` of them, up to the 72 that fit the plate."""
+    ring_stl, dust_stl = ring(fan), dust()
+    step = 2 * (RING_OUT_MM + 1) + 5.5
+    places = [(x, y) for y in np.arange(PLATE[1] + MARGIN_MM + RING_OUT_MM + 1.5, PLATE[3] - MARGIN_MM - 15.5, step)
+              for x in np.arange(PLATE[0] + MARGIN_MM + RING_OUT_MM + 1.5, PLATE[2] - MARGIN_MM - 15.5, step)]
+    instances = []
+    for x, y in places[:pairs]:
+        instances += [{"ref": "ring", "orientation": "+z", "angle": 0, "x": float(x), "y": float(y)},
+                      {"ref": "dust", "orientation": "+z", "angle": 0, "x": float(x), "y": float(y)}]
+    parts = {"ring": _part("Ring", ring_stl), "dust": _part("Dust", dust_stl)}
+    return [ring_stl, dust_stl], _configuration(parts, instances)
+
+
 def frc_plate(name, supports):
     configuration = frc_parts.plate_configuration(frc_parts.PLATES[name])
     configuration["overrides"] = {"enable_support": "1" if supports else "0"}
@@ -180,6 +249,11 @@ PLATES = {
     "frc-tops-bricked-5.01-off": lambda: brick_plate(5.01, False),
     **{kind: (lambda k=kind: dense_plate(k)) for kind in ("dense-corners", "dense-corners-150-turns",
                                                            "dense-corners-25-parts", "dense-corners-piled")},
+    "rings-and-dust-1": lambda: ring_plate(1),
+    "rings-and-dust-13": lambda: ring_plate(13),
+    "rings-and-dust-72": lambda: ring_plate(72),
+    "fan-ring-and-dust-1": lambda: ring_plate(1, fan=True),
+    "fan-rings-and-dust-72": lambda: ring_plate(72, fan=True),
 }
 
 
