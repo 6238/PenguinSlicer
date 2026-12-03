@@ -2445,7 +2445,12 @@ that call (`stands()`): the same `plate_id` (so that Remove all parts, even with
 the same, is never the old plate's slice), its stored instances making up its parts' quantities
 (`laidOut`), and the same fingerprint of the plate configuration made now from the stored plate
 and the configuration in the store. Otherwise it gives `changed`, which every use treats as no
-sliced plate. A change put back makes the plate the sliced plate again, and the same sliced file
+sliced plate. The answer is kept until the stored plate (`storage.revision()`, which moves on
+with every change of the plate in memory), the configuration in the store or the slice followed
+next changes, so that the many readings of one telling or one draw build and fingerprint the
+plate configuration once; a change is seen at the next reading all the same (test: `whether the
+sliced plate stands is worked out again only after the stored plate or the configuration
+changes`). A change put back makes the plate the sliced plate again, and the same sliced file
 is offered again, since its inputs are again the user's.
 
 - **The store's `sliced`,** which holds a tab click past the Preview step, follows the same rule:

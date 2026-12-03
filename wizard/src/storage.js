@@ -84,6 +84,8 @@ const failure = (err) => `${err && err.name ? err.name : 'Error'}: ${err && err.
 export function createStorage({ openRecords, locks, tab, clock, newId, report }) {
   let records = null;          // null when the browser will not give the page its storage
   let plate = null;
+  let seenPlate = null;        // the plate revision() last saw, and its number
+  let plateRevision = 0;
   let release = null;
   let writing = Promise.resolve();
   let plateRefusalReported = false;
@@ -252,6 +254,12 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
 
     // The tab's plate as it stands, in memory.
     plate: () => structuredClone(plate),
+    // A number that moves on whenever the plate changes, so that what is worked out from the plate
+    // can be kept until it does: every change of the plate here makes a new plate object.
+    revision() {
+      if (plate !== seenPlate) { seenPlate = plate; plateRevision += 1; }
+      return plateRevision;
+    },
 
     // Changes the plate and writes it at once; the time last used moves on.
     async update(patch) {

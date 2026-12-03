@@ -134,6 +134,27 @@ for (const [label, change] of CASES) {
   });
 }
 
+// The final review, round 1: whether the sliced plate still stands is worked out once for each
+// change of the stored plate or of the configuration, not at every reading, and a change is seen at
+// the next reading all the same.
+test('whether the sliced plate stands is worked out again only after the stored plate or the configuration changes', async () => {
+  const page = await slicedPage({ step: 'preview' });
+  let read = 0;
+  const plateOf = page.storage.plate;
+  page.storage.plate = () => { read += 1; return plateOf(); };
+  assert.equal(page.view().kind, 'done');
+  const once = read;
+  for (let k = 0; k < 5; k++) assert.equal(page.view().kind, 'done');
+  assert.equal(page.result.send() !== null, true);
+  assert.equal(read, once, 'readings with nothing changed read the stored plate again');
+  await instances(page, first({ x: 81 }));
+  assert.equal(page.view().kind, 'changed', 'a change of the stored plate is seen at the next reading');
+  await instances(page, first({ x: 80 }));
+  assert.equal(page.view().kind, 'done');
+  page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[1].overrides.wall_loops = '5'; }) });
+  assert.equal(page.view().kind, 'changed', 'a change of the configuration is seen at the next reading');
+});
+
 test('the Settings step\'s Reset all after slicing makes the sliced file out of date', async () => {
   const page = await slicedPage({ step: 'settings', changes: { wall_loops: '6', layer_height: '0.16' } });
   await settingsOf(page, { changes: {} });

@@ -186,15 +186,26 @@ export function createSlicing({
 
   // Whether the plate as it stands now is the plate `current` was made from: the same plate (its
   // plate_id, so that New plate is never the old plate's slice), its instances making up its
-  // parts' quantities, and the same plate configuration less its ids and local time. Worked out at
-  // each use, from the stored plate and the configuration, so that a sliced file is only ever shown,
-  // previewed, downloaded or sent beside the plate it was made from (phase 2 review, item 22).
+  // parts' quantities, and the same plate configuration less its ids and local time. Asked at each
+  // use, from the stored plate and the configuration, so that a sliced file is only ever shown,
+  // previewed, downloaded or sent beside the plate it was made from (phase 2 review, item 22). The
+  // answer is kept until the stored plate (its revision), the configuration or `current` next
+  // changes, since it is asked several times at every telling and draw, and working it out builds
+  // and fingerprints the whole plate configuration.
+  let standing = null;          // {revision, configuration, current, answer}
   function stands() {
     if (!current || !current.body) return false;
+    const revision = storage.revision();
+    const { configuration } = store.get();
+    if (standing && standing.revision === revision && standing.configuration === configuration && standing.current === current) return standing.answer;
     const plate = storage.plate();
-    if (plate.plate_id !== current.body.plate_id || !laidOut(plate)) return false;
-    const built = plateConfiguration({ plate, configuration: store.get().configuration, plateId: plate.plate_id, submissionId: 'probe', now: clock.now() });
-    return Boolean(built.configuration) && fingerprint(built.configuration) === current.fingerprint;
+    let answer = false;
+    if (plate.plate_id === current.body.plate_id && laidOut(plate)) {
+      const built = plateConfiguration({ plate, configuration, plateId: plate.plate_id, submissionId: 'probe', now: clock.now() });
+      answer = Boolean(built.configuration) && fingerprint(built.configuration) === current.fingerprint;
+    }
+    standing = { revision, configuration, current, answer };
+    return answer;
   }
 
   // ---- ending work that a newer decision replaces
