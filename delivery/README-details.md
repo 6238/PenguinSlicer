@@ -412,8 +412,9 @@ Everything in this section is not code yet.
   with their examples under
   [contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md). Not built:
   - PR-8, the fault tables taken from Orca, and their lookup;
-  - PR-9, the connector passing on the printer's report, and the relay reading stages,
-    faults and figures from it;
+  - PR-9, the connector reading the printer's main state alone, and the relay reading
+    stages, faults and figures from the printer's report (the connector's merge of the
+    report and its bound are built: [The printer's report](#the-printers-report));
   - PR-10, the card for every user of the group, and how a print ended;
   - PR-11, the print stop;
   - PR-12, printed files removed from the printer;
@@ -1493,6 +1494,31 @@ a send for any snapshot `state` it does not know, too.
 No sentence built from the printer's figures ever shows a figure that is missing: a part
 of a message that names one (a percent, a name, minutes, seconds) is left out when it is
 not known (`fill` in `errors.py`; a test renders every message with no figures).
+
+### The printer's report
+
+The connector passes on the printer's `print` object in every sync as `printer_report`,
+merged from the printer's messages by its own merge (`printer_report.Merged`, in
+`connector/penguin_delivery_connector/printer_report.py`): each message's `print` object
+merged in, objects key by key at every depth, lists replaced whole, anything that is not a
+JSON object with an object `print` passed over, NaN and the infinities kept as `null`, and
+the merge started again at each connection to the printer. The merge is the connector's
+because the relay sees only what a sync carries and the printer's messages can be turned
+off, and because the printer library merges one level deep, which loses the list of AMS
+units when a message carries part of `ams`. *Believed, not yet seen from the H2S:* that a
+message carries part of `ams` (only `tray_now`, say), the spec's table "What is not yet
+seen from the H2S"; the merge keeps whatever arrives, so either form needs no change here.
+
+The report is passed whole up to `printer_report.LIMIT`, 49,152 bytes as the relay client
+sends it, with `printer_report_cut: false`; past it, only the contract's keep list
+(`printer_report.KEEP`), with `printer_report_cut: true`, and a kept key that alone would
+take the report past the bound, or that cannot be written as JSON, is left out too, so the
+sync always goes. A cut is said once in the log file and in telemetry
+(`printer_report_cut`, with the whole report's size in `bytes`), and again only after a
+report has fitted. With no word from the printer (`state` `unreachable`) the report is
+`null`. A library with no message hook (a stand-in) passes on the library's own report.
+*Believed:* how large the H2S's merged report is; T9.0 of the plan writes it down from the
+log. The connector lists the ability `fault_codes`.
 
 ## Restarts and cleanup
 
@@ -3344,6 +3370,7 @@ otherwise; a field of the wrong kind is dropped.
 | `connector_late` | warning | A wait of the loop took more than 5 s longer than asked; at most one in ten minutes | `asked_s`, `took_s`, `doing` | yes |
 | `reports_dropped` | warning | Reports were dropped (the memory full, a refused request, a report too large) | `count`, `why` (`memory_full`, `refused`, `too_large`), `since` | yes |
 | `printer_messages_dropped` | warning | Printer messages were dropped by the connector, one report for each reason ([Printer messages](#printer-messages)) | `count`, `bytes` (as the printer sent them), `reason` (`memory`, `too_large`) | yes |
+| `printer_report_cut` | warning | The printer's report passed the bound of a sync and only the contract's keep list was sent; once, and again only after a report has fitted ([The printer's report](#the-printers-report)) | `bytes` (the whole report's size) | yes |
 | `connection_checked` | warning | One step of the connection check, sent by `pair` and `status` without the token even when the connector is paired, so that a `status` beside a running `run` does not replace the relay's telemetry key for that connector ([The connection check](#the-connection-check)); a refused login's `reason` is `access_code`, the others' are `printer_connect_failed`'s words | `step` (`ports`, `system`, `tls`, `login`, `first_message`, `file_port`), `outcome` (`ok`, `failed`, `not_reached`), `reason` (a word), `took_ms`, `system` (`macos`, `windows`, `linux`, `other`), `command` (`pair`, `status`) | yes |
 | `job_received` | info | A sync's answer hands it a delivery job | `delivery`, `size_bytes` | no |
 | `fetch_done` | info | The sliced file fetched and checked | `delivery`, `took_ms`, `bytes`, `attempts` | no |

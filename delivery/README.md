@@ -687,6 +687,14 @@ for a person, an error code or a serious health message makes the print "waiting
 person", with what to do at the printer ("Load new filament, then resume the print on the
 printer's screen"); it does not end the delivery job.
 
+The connector also passes on, at each word to the relay, everything the printer has reported
+since the connector last connected to it, merged from its messages as the printer sent
+them, so that the relay can read in it what the connector does not. The connector keeps
+that merge itself, because the printer library's own loses the list of material units
+when a message carries only part of it. A report larger than 48 kilobytes, which no
+printer is yet known to send, is cut to a fixed list of the fields that matter, and the
+cut is reported to the server.
+
 A value the table does not know is never guessed at. An unknown main state refuses every
 send and never ends a print that is being followed: the progress report keeps its last
 figures, is marked stale, and names the value for the log. An unknown stage code under a

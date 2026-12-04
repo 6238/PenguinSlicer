@@ -1172,3 +1172,27 @@ to the copy, so it is kept. Two tests of the connection check against the simula
 printer waited one to two seconds for a first message that the test had arranged never to
 come; they now give that wait no time and wait on the simulated printer's own record of
 the subscription and the request instead.
+
+**T9.1a (PR-9): a cut that still does not fit leaves out the kept key that will not fit,
+and the cut is said once until a report fits again.** The contract says only that a report
+past 49,152 bytes keeps the keep list. A kept key whose value alone takes the cut past the
+bound (a very long `hms`, say), or that cannot be written as JSON (nested too deep), is
+left out, taking the keep list in its order, so the sync body stays under the relay's
+65,536 and the sync always goes. The size is measured as the relay client sends the body
+(JSON with its default spaces, every character outside ASCII escaped), and NaN and the
+infinities, which a JSON parser takes and the relay cannot, are kept as `null`. The
+telemetry event `printer_report_cut` (`warning`, sendable before pairing, field `bytes`)
+is sent when a snapshot first has to cut, and again only after one has fitted, since the
+snapshot is taken every second. The connector's merge feeds the snapshot's
+`printer_report` only; the main state the connector classifies still comes from the
+library's report, which carries the same `gcode_state` (a top-level key both merges
+replace), so that this task moves no class. The other ways: cutting the keep list's
+values themselves (a change to what the printer reported, against "as reported"), or
+refusing the sync (a printer that grows its report would go offline).
+
+**T9.1a (PR-9): two shared tests follow the connector's change rather than the relay's
+list.** `test_connector_relay_contract.py` allows the sync body's two new keys (and, from
+T9.1b, the six fields it no longer sends) until T9.5 moves `sync-body-report.json` over
+the as-built example; and `test_abilities_together.py` compares the connector's header with
+the connector's own list, since each side adds `fault_codes` in the task that builds it and
+the two lists differ in between. The other way, moving the example here, is T9.5's.
