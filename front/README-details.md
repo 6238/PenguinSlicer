@@ -2796,7 +2796,8 @@ and then printer delivery's real one):
   out through the application's handler for another component's report (`PassedReport`,
   which now carries headers), so that it writes the `error` line with its code and status.
   `UnknownDelivery` is `404` `front.delivery_unknown`, whose sentences are its example's and
-  whose `detail` is "no delivery job `<id>` sent by this user in group `<group>`";
+  whose `detail` is "no delivery job `<id>` in group `<group>`" (a delivery job is its
+  group's: one of another group and one not known are alike);
   `StoreUnavailable` is `503` `front.state_bucket_unreachable`; any other exception is `500`
   `front.unexpected` with its trace. The pairing's `code` and the send's `slice` must be
   strings in a JSON object, or `400` `front.bad_request` before any call; the code passes to

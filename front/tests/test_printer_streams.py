@@ -84,6 +84,21 @@ def test_the_stream_is_the_contracts_example_event_for_event(client, relay, cloc
     assert reader.answer.headers["Cache-Control"] == "no-store"
 
 
+@pytest.mark.parametrize("final", ["printer-delivery-stopped-at-printer.json",
+                                   "printer-delivery-ended-while-waiting.json"])
+def test_a_stopped_print_s_final_report_closes_the_stream(client, relay, log, final):
+    # A print stopped at the printer ends `cancelled` with `stopped_by`, a final state the
+    # progress report allows: the stream sends it as it is and closes, as after any final
+    # report (contracts/wizard-front-server.md, "How a print ended").
+    report = example(final)["progress"]
+    reader = open_stream(client, delivery=report["job"])
+    reader.wait(lambda r: len(r.progress()) == 1, "the first report")
+    relay.feed(report["job"], report)
+    reader.wait_for_end()
+    assert reader.progress()[-1] == report
+    assert log.events("stream_closed")[0]["why"] == "final"
+
+
 def test_a_report_the_relay_gives_before_subscribe_returns_follows_the_first(client, relay):
     # The real relay hands over, inside `subscribe`, a report made between its `first` and
     # its taking the listener (penguin_delivery_relay's `Relay.subscribe`): the page gets it

@@ -31,6 +31,7 @@
     "printer_stage": "printing",
     "printer_stage_label": "Printing",
     "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"],
+    "printer_fault": null,
     "percent": 100,
     "layer": 48,
     "total_layers": 48,

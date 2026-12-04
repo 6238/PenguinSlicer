@@ -10,19 +10,19 @@
     "printer_stage": "printing",
     "printer_stage_label": "Printing",
     "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"],
+    "printer_fault": {"code": "0300-4002", "message": null, "kind": "print_error"},
     "percent": 38,
     "layer": 51,
     "total_layers": 134,
     "remaining_min": 71,
     "error": {
       "code": "delivery.print_failed",
-      "message": "The print failed partway through: the nozzle may be clogged.",
+      "message": "The print failed.",
       "remedy": "Look at the printer and clear its screen, then send the print again.",
       "retryable": true,
-      "detail": "printer error PRINT_ERROR_03004002; stage 0; 38 percent",
+      "detail": "the printer reported the print FAILED with print_error 03004002 (no message in the table for serial 093); 38 percent, layer 51 of 134",
       "where": {"stage": "printing"}
     },
-    "failure_details": "The printer reported error 0300 4002. The printer's screen shows the fault and its own help for it.",
     "sliced_file_kept": {"slice": "b71c4e09", "expires_at": "2026-11-28T15:48:39Z", "expires_in_s": 6840}
   }
 }

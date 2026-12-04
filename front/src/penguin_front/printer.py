@@ -89,9 +89,10 @@ def call(name, who, *arguments, delivery_id=None):
     try:
         return getattr(ctx["relay"], name)(who, *arguments)
     except package.UnknownDelivery:
+        # A delivery job is its group's: one of another group and one not known are alike.
         raise FrontError("front.delivery_unknown",
-                         f"no delivery job {str(delivery_id)[:_ID_CHARS]} sent by this user "
-                         f"in group {who.group}") from None
+                         f"no delivery job {str(delivery_id)[:_ID_CHARS]} in group "
+                         f"{who.group}") from None
     except package.StoreUnavailable as exc:
         raise FrontError("front.state_bucket_unreachable",
                          f"the relay's {name}: {type(exc).__name__}: {exc}") from None

@@ -9,8 +9,8 @@ import re
 import pytest
 
 import relay_fake
-from front_helpers import DEV_GROUP, Lines, front
-from penguin_front.cookie import COOKIE_NAME
+from front_helpers import DEV_GROUP, KEY, Lines, front
+from penguin_front.cookie import COOKIE_NAME, CookieKey, Identity
 from printer_helpers import (ASKER, EXAMPLES, VERSION, app, bucket, calls, client,  # noqa: F401
                              example, log, open_, relay)
 from test_rules import BUILT, contract_requests, offered
@@ -156,7 +156,9 @@ def test_unknown_delivery_is_front_delivery_unknown_as_the_contracts_example(
     got = answer.get_json()
     assert {k: v for k, v in got.items() if k != "detail"} == \
         {k: v for k, v in expected.items() if k != "detail"}
-    assert got["detail"] == "no delivery job j5b20e7c4 sent by this user in group dev-group"
+    # A delivery job is its group's: the detail names the group, never a sender
+    # (contracts/wizard-front-server.md, "A delivery job is its group's").
+    assert got["detail"] == "no delivery job j5b20e7c4 in group dev-group"
 
 
 @pytest.mark.parametrize("call", sorted(REQUESTS))
@@ -177,6 +179,27 @@ def test_any_other_exception_of_the_relay_is_front_unexpected_with_its_trace(
     assert "a fault of the relay" in line["trace"]
 
 
+def another_user(app, clock):
+    """A client signed in as Sam Rivera, another user of the development group."""
+    other = app.test_client()
+    other.set_cookie(COOKIE_NAME, CookieKey(KEY).seal(Identity(
+        "u-sam", "Sam Rivera", (("dev-group", "Development Group"),), None,
+        int(clock.now()))))
+    return other
+
+
+@pytest.mark.parametrize("call", ["delivery", "cancel", "stop_following"])
+def test_another_user_of_the_group_reaches_the_relay_for_a_delivery_job(app, relay, clock,
+                                                                         call):
+    # Any user of the group may follow, cancel and stop following any delivery job of the
+    # group: the front server asks the relay with the other user's asker and passes its
+    # answer, deciding nothing of the sender itself.
+    answer = ask(another_user(app, clock), call)
+    assert answer.status_code < 300
+    [arguments] = calls(relay, call)
+    assert arguments["asker"] == relay_fake.Asker("u-sam", "Sam Rivera", "dev-group")
+
+
 def test_the_front_server_applies_no_limit_of_its_own_to_these_requests(client, relay):
     for _ in range(300):
         assert ask(client, "printer").status_code == 200
@@ -185,7 +208,7 @@ def test_the_front_server_applies_no_limit_of_its_own_to_these_requests(client, 
 
 def test_the_examples_detail_of_delivery_unknown_has_the_form_the_front_server_writes():
     detail = example("printer-delivery-unknown.json")["detail"]
-    assert re.fullmatch(r"no delivery job j[0-9a-f]{8} sent by this user in group \S+", detail)
+    assert re.fullmatch(r"no delivery job j[0-9a-f]{8} in group \S+", detail)
 
 
 def but_detail(report):
