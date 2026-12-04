@@ -1932,9 +1932,10 @@ class Relay:
                      token_key=current)
         return None
 
-    def heard(self, printer, agent, listed=frozenset(), *, sync=False):
+    def heard(self, printer, agent, listed, *, sync=False):
         """A request of the connector of this printer (`(group, connector)`) passed the gate,
-        listing the abilities `listed` (each request's list replaces the last)."""
+        listing the abilities `listed` (each request's list replaces the last). `listed` has no
+        default: a caller that left it out would wipe the connector's abilities."""
         now = self.clock.now()
         with self._lock:
             heard = self._heard.setdefault(printer, _Heard())

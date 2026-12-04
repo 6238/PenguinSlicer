@@ -134,6 +134,14 @@ def test_the_header_is_read_on_the_offer_that_collects_the_token_and_on_telemetr
     assert answer.status_code == 200
     assert bench.relay.connector_can(CONNECTOR, 'printer_messages') is True
     token = answer.get_json()['token']
+    # A ping without the header takes them away, so that telemetry with it must give them back.
+    assert bench.client.get('/printer/connector/ping',
+                            headers={'Authorization': f'Bearer {token}'}).status_code == 200
+    assert bench.relay.connector_can(CONNECTOR, 'printer_messages') is False
+    assert bench.client.post('/printer/connector/telemetry', json=telemetry_body(),
+                             headers={'Authorization': f'Bearer {token}',
+                                      HEADER: 'printer_messages'}).status_code == 200
+    assert bench.relay.connector_can(CONNECTOR, 'printer_messages') is True
     assert bench.client.post('/printer/connector/telemetry', json=telemetry_body(),
                              headers={'Authorization': f'Bearer {token}'}).status_code == 200
     assert bench.relay.connector_can(CONNECTOR, 'printer_messages') is False

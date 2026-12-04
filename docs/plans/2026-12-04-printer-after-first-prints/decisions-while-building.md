@@ -515,7 +515,19 @@ read `RelaySettings().current_connector_version` at import and tested the oldest
 refusal: its two refusal tests are removed here (T3.3 would remove them) and its remaining test
 sends the abilities header for the current connector until T3.2 makes the connector send it.
 T3.3 still renames the file and writes its tests. The other way, leaving them for T3.3, would
-commit a fast suite that cannot collect. The documents that describe the refusal (printer
-delivery's details "Stopping" and its settings, and the `403 outdated` row of
-[the connector and the relay](../../../contracts/connector-relay.md)) are left for T3.3 and
-T3.15, which own them.
+commit a fast suite that cannot collect. Printer delivery's details that describe the refusal
+("Stopping" and its settings) are left for T3.15, which owns them; the contracts are corrected
+in T3.1 itself (the next entry).
+
+**T3.1 (PR-3) review: the contracts are corrected with the code, and `Relay.heard` takes the
+abilities with no default.** No later task names
+[the wizard and the front server](../../../contracts/wizard-front-server.md), and T3.15 only
+moves rows out of "To be built", so leaving the contracts to later tasks would have left this
+pull request describing a `403 outdated` answer and an `outdated` rule the code no longer has.
+T3.1 therefore removes the `403 outdated` row, the refusal order's mention of it and the
+sentence that telemetry is not refused for an outdated connector from
+[the connector and the relay](../../../contracts/connector-relay.md), and rewrites the printer
+object's `connector` row. `heard`'s `listed` lost its default because a caller that left it
+out (telemetry, as the review showed) would wipe a connector's abilities silently until its
+next sync; the other way, keeping the default and relying on the test alone, leaves the next
+caller the same trap.

@@ -52,7 +52,6 @@ is a contract like any other, and a change to it follows the rules of
 |---|---|---|---|
 | `429` | `{"error": "Too Many Requests: <n> per 1 minute"}`, with `Retry-After` in whole seconds | The connector's limit for the minute: 120 syncs, and 60 of the start gate, the acknowledgement and the ping together, counted for its connector id and group (for the request's address when the token does not verify) | Waits `Retry-After` (60 s when it is missing or not a number, at most 300) |
 | `403` | `{"error": "HTTPS required"}` | Plain HTTP outside development mode | A failure: backs off and tries again |
-| `403` | `{"error": "outdated", "version": <the connector's>, "oldest": <the oldest taken>}` | The connector's version is below the relay's `oldest_connector_version` (unset as built: none is refused); a version that cannot be read is not refused | Says so on its screen, backs off and tries again |
 | `401` | `{"error": "repair"}` | The token verifies under neither of the relay's secret keys | Forgets the token and shows a new pairing code |
 | `503` | `{"error": "store unavailable"}` | The relay's store failed (while the token's pairing is read, or later while the route writes what the request brought); nothing the request brought is lost, since its repeat is answered the same way it would have been | Tries again after its wait |
 | `403` | `{"error": "unpaired"}` | The token verifies, but the group's paired-printer record does not name this connector with its token collected | Forgets the token, says so and sends nothing more until it is paired again |
@@ -90,8 +89,7 @@ characters, trimmed and cut to 64 characters.
 | `404` | `{"error": "not paired"}` | Any other case, the same body whatever was wrong: nobody has typed the code yet, the code was used already, or the connector id is another connector's |
 
 The offer may also be refused, in this order, as a route with a token is: `429` (below),
-`403 {"error": "HTTPS required"}`, `403 {"error": "outdated", ...}` and
-`503 {"error": "store unavailable"}`, each as in the table of answers above. It is never
+`403 {"error": "HTTPS required"}` and `503 {"error": "store unavailable"}`, each as in the table of answers above. It is never
 answered `401` or `403 {"error": "unpaired"}`.
 
 Offers are limited to 10 a minute from one address and 60 a minute for the whole relay
@@ -198,8 +196,7 @@ Connector telemetry: short reports the connector makes about itself, which the r
 to the log ([example](examples/connector-relay/telemetry-request.json)). The token is optional:
 a connector that cannot pair is when telemetry is most needed. With a token, the token must
 verify, name the body's `connector` and be the paired connector's; without one, the reports are
-written as unproven and only the events allowed before pairing are kept. Telemetry is not
-refused for an outdated connector.
+written as unproven and only the events allowed before pairing are kept.
 
 | Field | Meaning |
 |---|---|
