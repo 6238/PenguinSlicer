@@ -3471,7 +3471,9 @@ the start of review 4: documents with no main state during someone else's print
 after the start command (`left_over_finish`: the job waits for the print, and a left-over
 that stays ends `delivery.start_timeout`, never `done`), and a printer that shows the print
 90 s after accepting it (`slow_start`: the stage `start_not_shown`, then the print is
-followed). `python -m simulator` runs it on its own for a hand-run connector (see
+followed). One plays the whole print as a printer that sends its whole status once at each
+connection and only the changed keys after (`changes_only`), which the joined suite uses
+to show that the first printer message kept is the whole report. `python -m simulator` runs it on its own for a hand-run connector (see
 [Try it on one machine](#try-it-on-one-machine)). `drop_mqtt()` cuts the MQTT connection mid-print,
 and `answer_pushall` decides whether the reconnecting library hears anything. A test
 plays the print's status documents one at a time; every wait is on the library's own
