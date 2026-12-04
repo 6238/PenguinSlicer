@@ -212,9 +212,9 @@ Rules that keep the components separate:
   `contracts/` are the seams between components wherever they run.
 
 **How changes reach `main`.** Every change goes on a branch and reaches `main` through a
-pull request; nothing is committed or pushed to `main` directly. A change to a component
-is checked by someone who did not write it before it is merged. Notes for agents are in
-[CLAUDE.md](../../CLAUDE.md).
+pull request; nothing is committed or pushed to `main` directly. A change is checked once,
+as a finished whole before it merges, by someone who did not write it. Notes for agents
+are in [CLAUDE.md](../../CLAUDE.md).
 
 ## Standing requirements
 
@@ -315,8 +315,9 @@ ports, finishes in seconds, and passes in any order, any number of times. A test
 fails once is fixed at its cause, never retried, skipped or given a longer timeout. Every
 refusal, limit, timeout and state transition has a test that reaches it and asserts what
 the caller sees; branch coverage does not fall. Each test is written first and seen to
-fail. A reviewer reruns the suites in random order, breaks the changed checks on purpose
-and tries hostile inputs.
+fail. Once, when a change is finished and before it merges, a reviewer who did not write
+it reruns the suites in random order, breaks the riskiest changed checks on purpose and
+tries hostile inputs wherever the change reads something from outside.
 
 ## Where things stand
 

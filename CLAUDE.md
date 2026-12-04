@@ -137,8 +137,11 @@ file, nothing else.
   purpose. Every long job sends progress reports and can be stopped by the component
   that runs it; a slice job is never cancelled by hand (the plan's standing requirement
   "Cancellation").
-- A change to a component is checked by someone who did not write it: rerun the suites in
-  random order, mutate the changed checks by hand, and try hostile inputs.
+- A change is checked once, as a finished whole before it merges, by someone who did not
+  write it: the suites rerun in random order, the riskiest changed checks mutated by hand,
+  and hostile inputs tried wherever the change reads something from outside. This is the
+  review before integration that the build process already asks for, held to this
+  standard. It is not a second review, and it is not done for each task.
 - One interface per component is the default, not a hard rule. The slice service has one,
   its HTTP interface. The wizard may exist both inside Onshape and as a page reached
   directly from a browser, and the Onshape integration (the component that makes
