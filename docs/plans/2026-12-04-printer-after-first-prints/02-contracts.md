@@ -445,7 +445,9 @@ as-built rows. A test `test_requests_to_be_built_are_not_offered` asserts that
   and the line, when "daemon" in any letter case is in a file's text or in a file's name.
   Passed over: `docs/orchestration/`, `docs/specs/`, `docs/plans/`, `docs/handoffs/`,
   `docs/research/` (dated records), the script itself and the words tests' own patterns
-  (a short list of paths in the script), and Python's own `daemon=True` and `.daemon`
+  (a short list of paths in the script), `delivery/relay/tests/records_before_the_rename.py`
+  (records written before the rename, kept on purpose; never renamed, since renamed they
+  would make the test of old records a test of new ones), and Python's own `daemon=True` and `.daemon`
   attribute of a thread. Its `--self-test` plants a field `daemon_id`, a test named
   `test_the_daemon_syncs` and a file named `daemon.py`, and must fail on each; it must
   pass on `threading.Thread(daemon=True)`. Whatever it finds in the tree today is renamed

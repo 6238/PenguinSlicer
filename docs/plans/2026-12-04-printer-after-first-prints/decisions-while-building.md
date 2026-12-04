@@ -15,7 +15,7 @@ left the group's loading to fail with a `KeyError` on the same record.
 `delivery/relay/tests/records_before_the_rename.py`.** That one small module holds the two
 records written before the rename, with the connector id under its old key, as data on
 purpose; the test that reads them imports them from it, and nothing else in the relay's
-code, tests or documents uses the old name. T2.12's list of paths passed over names this
-file, and the check is not to rename its key, which would turn the test into a test of
+code, tests or documents uses the old name. T2.12's list of paths passed over was amended
+to name this file, and the check is not to rename its key, which would turn the test into a test of
 new records. The other way was to pass over `test_relay_service.py` itself, which would
 hide any later slip anywhere in that large file.
