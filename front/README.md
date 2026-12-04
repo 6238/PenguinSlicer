@@ -1122,6 +1122,16 @@ withholds a field that only a secret could fill and the relay's own secret key, 
 secret in any other form, such as a connector's token in a field of another name or inside a
 sentence, is written as given, so a fault of the relay can still put one in the log.
 
+The printer's own messages, which the connector passes on so that the printer's behaviour
+can be read later, are kept in the log folder but not printed, since there are too many
+and they are too large; once a minute a short line on standard output says how many were
+kept and their size. Inside such a message the guard withholds only the printer's access
+code and leaves everything else as the printer sent it, even a field the printer happens
+to call a download address or a token: those names are the relay's, not the printer's, and
+a changed message would mislead whoever reads it. While the log folder cannot be written,
+the front server keeps at most 64 MB of lines besides the limit on their number, dropping
+the oldest and saying how many.
+
 ### What the wizard's guide asks of the front server
 
 A failure that happens only in the browser reaches no server by itself, and a target

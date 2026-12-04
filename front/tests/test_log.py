@@ -12,7 +12,7 @@ from front_fakes import Announcer
 from front_helpers import environ
 from penguin_front.app import create_app
 from penguin_front.buckets import FolderBucket
-from penguin_front.log import LOG_FLUSH_S, Log, utc_milliseconds
+from penguin_front.log import LOG_FLUSH_S, MAX_PENDING_BYTES, Log, utc_milliseconds
 from penguin_front.settings import Settings
 
 NAME = r"2026/11/27/\d{6}-[0-9a-f]{8}\.jsonl"
@@ -287,6 +287,54 @@ def test_lines_kept_past_their_bound_are_dropped_oldest_first_and_counted(tmp_pa
     written = lines_of(FolderBucket(blocker, clock), name)
     assert [line.get("n") for line in written] == [None, 2, 3, 4]
     assert written[0]["event"] == "log_lines_dropped" and written[0]["dropped"] == 2
+
+
+def test_pending_lines_past_the_byte_bound_drop_the_oldest_and_are_counted(tmp_path, clock,
+                                                                          stdout):
+    blocker = tmp_path / "log"
+    blocker.write_bytes(b"")
+    one = len(json.dumps(Log(clock, io.StringIO(), None).write("line", n=0, pad="x" * 100)))
+    writer = Log(clock, stdout, FolderBucket(blocker, clock), max_pending_bytes=3 * one)
+    for n in range(5):
+        writer.write("line", n=n, pad="x" * 100)
+    writer.flush()  # fails, and keeps what fits
+    writer.write("line", n=5, pad="x" * 100)
+    blocker.unlink()
+    written = lines_of(FolderBucket(blocker, clock), writer.flush())
+    assert [line.get("n") for line in written] == [None, 3, 4, 5]
+    assert written[0]["event"] == "log_lines_dropped" and written[0]["dropped"] == 3
+
+
+def test_the_byte_bound_is_sixty_four_megabytes():
+    assert MAX_PENDING_BYTES == 67_108_864
+    assert Log(None, None, None).max_pending_bytes == MAX_PENDING_BYTES
+
+
+def test_a_line_written_not_printed_is_kept_in_the_minutes_file(log, bucket, stdout):
+    log.write_as("connector", "printer_message", False, seq=1)
+    log.write("own")
+    assert [json.loads(text)["event"] for text in stdout.getvalue().splitlines()] == ["own"]
+    events = [line["event"] for line in lines_of(bucket, log.flush())]
+    assert events == ["printer_messages_kept", "printer_message", "own"]
+
+
+def test_a_field_named_printed_is_a_field_and_not_the_flag(log, stdout):
+    line = log.write_as("connector", "e", printed=False)
+    assert line["printed"] is False
+    assert json.loads(stdout.getvalue())["printed"] is False
+
+
+def test_one_line_a_minute_counts_the_printer_messages_not_printed(log, bucket, stdout):
+    texts = [log.write_as("connector", "printer_message", False, seq=n) for n in range(3)]
+    size = sum(len(json.dumps(line)) for line in texts)
+    log.flush()
+    [kept] = [json.loads(text) for text in stdout.getvalue().splitlines()]
+    assert (kept["component"], kept["event"], kept["count"], kept["bytes"]) == (
+        "front", "printer_messages_kept", 3, size)
+    log.write("own")
+    log.flush()  # a minute with none says nothing of them
+    assert [json.loads(text)["event"] for text in stdout.getvalue().splitlines()] == [
+        "printer_messages_kept", "own"]
 
 
 def test_the_lines_kept_after_a_failed_file_are_counted_without_the_note_of_drops(

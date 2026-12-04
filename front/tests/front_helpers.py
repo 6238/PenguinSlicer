@@ -35,8 +35,9 @@ class Lines:
     def write(self, event, **fields):
         self._keep({"event": event, **fields})
 
-    def write_as(self, component, event, **fields):
-        """A line written for another component, as for the page's reports."""
+    def write_as(self, component, event, printed=True, /, **fields):
+        """A line written for another component, as for the page's reports; `printed`
+        false (a printer message) is kept as any other."""
         self._keep({"event": event, "component": component, **fields})
 
     def _keep(self, line):

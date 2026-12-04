@@ -585,3 +585,17 @@ abilities" and their tests), since they named the two files and described the re
 refusal; T3.15's "Stopping (versions)" item is therefore done, and its guide's "Connector
 versions" is still T3.15's. The contract's Abilities row moved into "Every request", and
 "To be built" keeps one row for the four names still to come, each with its pull request.
+
+**T3.10 (PR-3): inside a printer message `access_code` is withheld in any case, the relay's
+keys are not searched for, and `printed` is a positional flag.** The guard's other names
+match in any case, so `ACCESS_CODE` is withheld too; a printer field of that name in
+another case can only be the same secret. The relay's key forms are not searched for inside
+`message`, since the contract says every other key and value is written as sent and a
+search could rename a key; the relay's key cannot reach a printer. `write_as(component,
+event, printed=True, /, **fields)` takes the flag before the fields, so a relay field named
+`printed` stays a field. `printer_messages_kept` (`count`, `bytes`, the kept lines' own
+bytes) is made by the log's minute file itself, as its first line, beside
+`log_lines_dropped`, and is not written in a minute that kept none. The other ways: an
+exact-case match (a printer's `Access_Code` would reach the file), a keyword `printed`
+(a field of that name would be taken as the flag and its line lost), or the count kept by
+`relay_log` with a timer of its own.

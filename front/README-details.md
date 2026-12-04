@@ -2070,9 +2070,17 @@ standard output at once.
 **A failure to write the log never changes an answer.** A file that cannot be written leaves
 its lines kept for the next minute, and the failure is said on standard output only
 (`log_bucket_unwritable`, with the lines kept and the store's words). At most
-`MAX_PENDING_LINES` (100,000) lines are kept; past that the oldest are dropped, and the next
-file written starts with a line `log_lines_dropped` giving how many. A standard output that
-fails is ignored.
+`MAX_PENDING_LINES` (100,000) lines and `MAX_PENDING_BYTES` (67,108,864 bytes, 64 MB, for
+printer messages of up to 256 kB each) are kept; past either the oldest are dropped, and
+the next file written starts with a line `log_lines_dropped` giving how many. A standard
+output that fails is ignored.
+
+**Printer messages are kept, not printed** (PR-3). A line written with `printed` false
+(`write_as(component, event, False, **fields)`; the flag is positional, so a field named
+`printed` stays a field) goes to the minute's file only. The only such line is the
+connector's `printer_message`, written so by `relaying.relay_log`. Each minute that kept
+any, the file begins with a line `printer_messages_kept` (`count`, `bytes`: the lines' own
+bytes), which is printed, so that standard output shows they arrive.
 
 **The writer as built** (`penguin_front.log.Log`): `write(event, **fields)` writes a line of
 the front server's own (component `front`); `write_as(component, event, **fields)` a line it
@@ -2636,6 +2644,14 @@ and then printer delivery's real one):
   is no wider than that: a secret of any other form, such as a connector's token in a field of
   another name (`connector_token`) or inside a sentence (`"Authorization: Bearer …"`), is
   written as given, and keeping it out is the relay's own duty (the contract's "The log").
+  A connector's `printer_message` line (PR-3) is kept for the file and not printed, and
+  inside its `message` only the value of a key named `access_code` (`PRINTER_MESSAGE_WITHHELD`,
+  in any case, at any depth) is withheld: every other key and value there, a printer's
+  `download` or `token` included, is written as the connector sent it, the relay's keys
+  are not searched for and no key is renamed (the plan's decision 16; tests in
+  `tests/test_relay_log.py`, among them
+  `test_a_key_named_download_inside_a_printer_message_is_kept_as_sent`). The rest of that
+  line, and every other line, is withheld as above.
   It never raises, takes the log's lock only to print and to keep the line, and never calls
   the relay. The relay's lines (one for each call and connector request, each
   refusal, each change of a delivery job, `delivery_ended`) and which telemetry reports it
@@ -3848,7 +3864,12 @@ named:
     log folder kept to ninety days and a size (PR-3, T3.3, T3.10, T3.11). Built of it (T3.3):
     the abilities header `X-PenguinSlicer-Abilities` passes through `connector_routes.routing`
     unchanged in both directions, which `tests/test_connector_routes.py` holds against the
-    stand-in and against the real relay; `_to_relay` needed no change. The rest is not built.
+    stand-in and against the real relay; `_to_relay` needed no change. Built of it (T3.10):
+    the log's byte bound, the `printer_message` line kept and not printed with
+    `printer_messages_kept` each minute, and only `access_code` withheld inside a message
+    ([The log](#the-log), [Running the relay](#running-the-relay-from-phase-5)), a telemetry
+    request of 1,048,576 bytes passing the running server against the stand-in. The rest
+    (T3.11) is not built.
 13. **`GET /connector.py` and `GET /connector/<wheel>`**, the connector's code served with no
     sign-in (PR-4, T4.5). Not built.
 14. **The printer object's new fields and the stand-in that follows them**: the stages seen,
