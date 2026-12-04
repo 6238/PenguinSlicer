@@ -582,5 +582,28 @@ def test_the_following_tells_the_group_noted_beside_a_slice_job(tmp_path, clock,
         assert follower.group_of(OTHER, "j1") == (False, None)
         assert follower.group_of(USER, "j2") == (False, None)
         assert isinstance(app.extensions["penguin_front"]["gatherer"], Gatherer)
+        assert app.extensions["penguin_front"]["gatherer"].loop.seconds == gathering.LOG_GATHER_S
+    finally:
+        shut(app, standin)
+
+
+def test_the_loop_gathers_at_the_setting_penguin_log_gather_s(tmp_path, clock, standin):
+    from front_helpers import environ, shut
+
+    from penguin_front.app import create_app
+    from penguin_front.settings import Settings
+
+    app = create_app(Settings.from_environ(environ(tmp_path, PENGUIN_SLICE_URL=standin.url,
+                                                   PENGUIN_LOG_GATHER_S="0.05")),
+                     clock=clock, log=Lines())
+    try:
+        found = app.extensions["penguin_front"]["gatherer"]
+        assert found.loop.seconds == 0.05
+        found.start()
+        found.loop.wait_for_runs(1)
+        clock.wait_for_sleepers(1)
+        clock.advance(0.05)
+        found.loop.wait_for_runs(2, BACKSTOP_S)
+        found.stop()
     finally:
         shut(app, standin)

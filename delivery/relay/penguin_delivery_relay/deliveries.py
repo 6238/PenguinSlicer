@@ -121,8 +121,12 @@ def _number(value):
 class Delivery:
     """One delivery job. Plain attributes; the relay's lock guards every access."""
 
-    def __init__(self, job_id, code, *, filename, group_number, now):
+    def __init__(self, job_id, code, *, filename, group_number, now,
+                 stale_after_s=STALE_AFTER_SECONDS):
         self.job_id = job_id
+        #: The connector's silence past which a running report is stale (the relay's setting
+        #: `stale_after_s`, STALE_AFTER_SECONDS by default).
+        self.stale_after_s = stale_after_s
         self.code = code
         self.filename = filename
         self.group_number = group_number
@@ -412,14 +416,14 @@ class Delivery:
     def _stale_age(self, now):
         """How old the last word is, when it is too old to show as fresh; else None.
 
-        The connector silent for STALE_AFTER_SECONDS; during the print, the printer
+        The connector silent for `stale_after_s`; during the print, the printer
         unreachable (at once) or its own report unchanged for PRINTER_QUIET_SECONDS. The
         age is the printer's, measured by the connector from the last document it received,
         plus the time since the connector last spoke. And at once, while the printer's own
         reports no longer show a print they showed (the vanish rule's two minutes): the
         figures are from the last report that showed it, and the age counts from then."""
         silent = now - self.last_word_at
-        if self.state == RUNNING and silent > STALE_AFTER_SECONDS:
+        if self.state == RUNNING and silent > self.stale_after_s:
             return silent
         if (self.stage in FOLLOWING and self.not_seen_since is not None
                 and self.last_shown_at is not None):

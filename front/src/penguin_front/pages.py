@@ -59,7 +59,15 @@ class Pages:
     assets: dict
 
 
-def load_pages(folder, version):
+#: The page's figure of seconds between its asks of the printer's status, written into the
+#: page only when the front server's setting PENGUIN_PRINTER_POLL_S gives one: the page reads
+#: it in place of its own (contracts/wizard-front-server.md, "The wizard's built files").
+POLL_META = '<meta name="penguinslicer-printer-poll-s" content="{seconds:g}">'
+
+
+def load_pages(folder, version, printer_poll_s=None):
+    """`printer_poll_s`: when given, the page's asks of the printer's status come this many
+    seconds apart (`POLL_META`, after the version's tag)."""
     index_path = folder / "index.html"
     try:
         text = index_path.read_bytes().decode("utf-8")
@@ -76,6 +84,10 @@ def load_pages(folder, version):
         for path in sorted(folder_of_assets.iterdir()):
             if path.is_file() and not path.name.startswith("."):
                 assets[path.name] = path.read_bytes()
+    if printer_poll_s is not None:
+        # Just after the tag that holds the placeholder.
+        end = text.index(">", text.index(PLACEHOLDER)) + 1
+        text = text[:end] + POLL_META.format(seconds=printer_poll_s) + text[end:]
     return Pages(text.replace(PLACEHOLDER, version).encode("utf-8"), assets)
 
 

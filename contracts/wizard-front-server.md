@@ -343,6 +343,12 @@ the content security policy).*
   `<meta name="penguinslicer-version" content="__PENGUINSLICER_VERSION__">`. The front server
   reads `index.html` once at start, replaces that one placeholder with its version, and serves
   the result as [`GET /`](#get---the-wizards-page). The page reads its version from that tag.
+- **The printer's status, asked more often.** When the front server's setting
+  `PENGUIN_PRINTER_POLL_S` is given (seconds above zero, for a joined run on one machine that
+  waits on no real time), the front server writes
+  `<meta name="penguinslicer-printer-poll-s" content="<seconds>">` just after the version's tag,
+  and the page asks the printer's status that many seconds apart instead of its own ten. Unset,
+  as when hosted, no such tag is written.
 - **Where the front server finds them.** The setting `PENGUIN_WIZARD_DIST`, the folder;
   unset, `wizard/dist/` of the checkout the front server runs from. A folder without
   `index.html` or without the placeholder stops the start with a log line naming the folder.

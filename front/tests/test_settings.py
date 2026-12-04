@@ -59,6 +59,17 @@ def test_each_setting_is_read():
     assert (s.groups_reread_s, s.threads, s.stop_s) == (86400, 40, 25)
 
 
+def test_the_intervals_a_joined_run_shortens_are_the_defaults_unless_given():
+    s = Settings.from_environ(DEV)
+    assert s.log_gather_s == 5.0
+    assert (s.relay_held_wait_s, s.relay_stale_after_s, s.printer_poll_s) == (None, None, None)
+    s = Settings.from_environ(dict(DEV, PENGUIN_LOG_GATHER_S="0.05",
+                                   PENGUIN_RELAY_HELD_WAIT_S="1", PENGUIN_RELAY_STALE_AFTER_S="4.5",
+                                   PENGUIN_PRINTER_POLL_S="0.25"))
+    assert (s.log_gather_s, s.relay_held_wait_s, s.relay_stale_after_s, s.printer_poll_s) == \
+        (0.05, 1.0, 4.5, 0.25)
+
+
 def test_the_development_identity_is_off_when_unset_or_zero():
     for value in (None, "", "0"):
         env = {"PENGUIN_COOKIE_KEY": KEY, "PENGUIN_RELAY_SECRET_KEY": RELAY_KEY}
@@ -123,6 +134,12 @@ def test_a_missing_cookie_key_with_the_development_identity_off_stops_the_start(
     ("PENGUIN_FRONT_THREADS", "many"),
     ("PENGUIN_FRONT_STOP_S", "-1"),
     ("PENGUIN_FRONT_STOP_S", "1.5"),
+    ("PENGUIN_LOG_GATHER_S", "0"),
+    ("PENGUIN_LOG_GATHER_S", "0.0"),
+    ("PENGUIN_RELAY_HELD_WAIT_S", "-1"),
+    ("PENGUIN_RELAY_STALE_AFTER_S", "soon"),
+    ("PENGUIN_PRINTER_POLL_S", "0.0001"),
+    ("PENGUIN_PRINTER_POLL_S", "1e3"),
 ])
 def test_a_setting_of_the_wrong_form_stops_the_start_naming_it(name, value):
     with pytest.raises(SettingError) as refused:

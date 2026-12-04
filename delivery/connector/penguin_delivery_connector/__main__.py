@@ -36,8 +36,9 @@ from penguin_delivery_connector.printer import PrinterLink, discover
 from penguin_delivery_connector.printer_messages import PrinterMessages
 from penguin_delivery_connector.relay_client import (ChallengeDetected, RelayClient, RelayError,
                                                   TokenRejected, Unpaired)
-from penguin_delivery_connector.run_loop import (EXCHANGE_INTERVAL, IDLE_LOG_EVERY, HeldThread,
-                                              RunLoop)
+from penguin_delivery_connector.run_loop import (EXCHANGE_INTERVAL, IDLE_LOG_EVERY,
+                                              RESTART_JITTER_SECONDS, SYNC_PRINTING_SECONDS,
+                                              HeldThread, RunLoop)
 
 #: The one model printer delivery supports so far (README.md, "Which printers are
 #: supported"). A printer reporting another is paired all the same, with a warning.
@@ -454,7 +455,9 @@ def _run_logged(args, *, log, download_dir, clock, sleep, wall, boot):
                    start_record_path=args.start_record,
                    pairing_code_path=args.pairing_code,
                    held_executor=HeldThread(), telemetry=telemetry,
-                   exchange_interval=args.pairing_offer_seconds)
+                   exchange_interval=args.pairing_offer_seconds,
+                   sync_printing_seconds=args.sync_printing_seconds,
+                   restart_jitter_seconds=args.restart_jitter_seconds)
     log(f"The printer connector, version {VERSION}, is running for PenguinSlicer at "
         f"{config.backend_url}; printer at {config.printer_ip}; files in "
         f"{os.path.dirname(args.config)}")
@@ -586,6 +589,28 @@ def _offer_seconds(text):
     return seconds
 
 
+def _seconds_above_zero(text):
+    """`run --sync-printing-seconds`: a number of seconds above zero."""
+    try:
+        seconds = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'not a number of seconds: {text!r}') from None
+    if not 0 < seconds < float('inf'):
+        raise argparse.ArgumentTypeError(f'not a number of seconds above zero: {text!r}')
+    return seconds
+
+
+def _seconds_zero_or_more(text):
+    """`run --restart-jitter-seconds`: a number of seconds, zero or more."""
+    try:
+        seconds = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'not a number of seconds: {text!r}') from None
+    if not 0 <= seconds < float('inf'):
+        raise argparse.ArgumentTypeError(f'not a number of seconds of zero or more: {text!r}')
+    return seconds
+
+
 def _common(parser):
     parser.add_argument('--home', default=None,
                         help='the directory for the configuration, state and downloads '
@@ -623,6 +648,15 @@ def build_parser():
                      default=EXCHANGE_INTERVAL, metavar='SECONDS',
                      help='how often to offer the pairing code until it is typed (default '
                           f'{EXCHANGE_INTERVAL:.0f}; shorter only for tests on one machine)')
+    run.add_argument('--sync-printing-seconds', type=_seconds_above_zero,
+                     default=SYNC_PRINTING_SECONDS, metavar='SECONDS',
+                     help='how often to tell PenguinSlicer about a print under way (default '
+                          f'{SYNC_PRINTING_SECONDS:.0f}; shorter only for tests on one machine)')
+    run.add_argument('--restart-jitter-seconds', type=_seconds_zero_or_more,
+                     default=RESTART_JITTER_SECONDS, metavar='SECONDS',
+                     help='the longest wait, drawn at random, after PenguinSlicer says it is '
+                          f'restarting (default {RESTART_JITTER_SECONDS:.0f}; shorter only for '
+                          'tests on one machine)')
 
     status = sub.add_parser('status', help='report on the config, the printer and PenguinSlicer')
     _common(status)

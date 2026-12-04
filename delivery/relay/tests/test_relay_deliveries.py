@@ -7,6 +7,7 @@ The page's calls are the Relay's (as `ALEX`); the connector is played by plain r
 `connector_app` (service_fakes.Bench); the clock is the bench's, moved by the test, and the
 relay's round (`tick`) is run by the test where the relay's thread would run it."""
 
+import dataclasses
 import json
 
 import pytest
@@ -54,8 +55,8 @@ def without_keeping(report):
 class Shop:
     """The contract's Relay with its group paired and its connector synced idle."""
 
-    def __init__(self):
-        self.bench = Bench(settings=SETTINGS).paired()
+    def __init__(self, settings=SETTINGS):
+        self.bench = Bench(settings=settings).paired()
         self.clock = self.bench.clock
         self.relay = self.bench.relay
         self.engine = self.relay.engine
@@ -226,6 +227,17 @@ class TestStaleness:
         shop.sync(shop.printing(job_id, percent=11))
         back = shop.report(job_id)
         assert 'stale' not in back and back['percent'] == 11
+
+    def test_the_connectors_silence_before_a_print_is_stale_is_the_setting_stale_after_s(self):
+        assert RelaySettings().stale_after_s == dl.STALE_AFTER_SECONDS == 40
+        shop = Shop(dataclasses.replace(SETTINGS, stale_after_s=2))
+        job_id = shop.through_to_printing()
+        shop.sync(shop.printing(job_id, percent=10))
+        shop.clock.advance(2)
+        assert 'stale' not in shop.report(job_id)
+        shop.clock.advance(1)
+        stale = shop.report(job_id)
+        assert stale['stale'] is True and stale['stale_age_s'] == 3
 
     def test_a_printer_whose_report_stopped_changing_marks_the_print_stale(self, shop):
         job_id = shop.through_to_printing()

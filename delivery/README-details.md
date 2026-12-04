@@ -1124,14 +1124,14 @@ asks for the measurements that set them. Every other time limit of printer deliv
 | `SYNC_INTERVAL` | `run_loop.py` | 5 s | The connector's sync when nothing changes, with a relay that does not say it holds, and for an idle connector with no runner for a held sync |
 | `PROGRESS_SYNC_SECONDS` | `run_loop.py` | 1 s | With a relay that does not hold, the quickest sync while a job's progress moves |
 | `SYNC_TAKING_SECONDS` | `run_loop.py` | 1 s | With a relay that holds, the sync while the connector takes a delivery job |
-| `SYNC_PRINTING_SECONDS` | `run_loop.py` | 10 s | With a relay that holds, the sync while the printer prints or holds a paused print |
-| `RESTART_JITTER_SECONDS` | `run_loop.py` | 10 s | The longest random wait before the next sync after a relay answered that it is stopping |
+| `SYNC_PRINTING_SECONDS` | `run_loop.py` | 10 s | With a relay that holds, the sync while the printer prints or holds a paused print; `run --sync-printing-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 1 s), the default unchanged |
+| `RESTART_JITTER_SECONDS` | `run_loop.py` | 10 s | The longest random wait before the next sync after a relay answered that it is stopping; `run --restart-jitter-seconds SECONDS` (zero or more) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.5 s), the default unchanged |
 | `RelayClient.HELD_SYNC_TIMEOUT` | `relay_client.py` | 75 s | How long a held sync waits for its answer |
 | `RelaySettings.held_wait_s` | `contract.py` | 55 s | How long the relay holds an idle connector's sync that asks to be held |
-| `EXCHANGE_INTERVAL` | `run_loop.py` | 30 s | How often the connector asks to trade its pairing code for a token; `run --pairing-offer-seconds SECONDS` (at least 1) replaces it for one run, a setting for tests on one machine (the joined suite gives 6 s), the default unchanged |
+| `EXCHANGE_INTERVAL` | `run_loop.py` | 30 s | How often the connector asks to trade its pairing code for a token; `run --pairing-offer-seconds SECONDS` (at least 1) replaces it for one run, a setting for tests on one machine (the joined suite gives 1 s), the default unchanged |
 | `BACKOFF_START`, `BACKOFF_CAP` | `run_loop.py` | 5 s, 60 s | The first and the longest wait after a failure |
 | `LOG_EVERY`, `IDLE_LOG_EVERY` | `run_loop.py` | 1 min, 10 min | How often the connector repeats a waiting line, and its idle line |
-| `STALE_AFTER_SECONDS` | `deliveries.py` | 40 s | A connector not heard for longer than this makes the report stale |
+| `STALE_AFTER_SECONDS` | `deliveries.py` | 40 s | A connector not heard for longer than this makes the report stale; the default of `RelaySettings.stale_after_s`, which the front server sets only when its `PENGUIN_RELAY_STALE_AFTER_S` is given |
 | `PRINTER_QUIET_SECONDS` | `deliveries.py` | 60 s | A printer silent this long, past the gate, makes the report stale |
 | `PRINT_VANISH_SECONDS` | `deliveries.py` | 2 min | Reports of the print not under way, before `delivery.print_vanished` |
 | `RESTORED_VANISH_SECONDS` | `deliveries.py` | 5 min | The same, for a print taken up from its record after a restart, its start command said sent, until this process has seen it under way: the printer has the connector's `START_SETTLE_SECONDS` to show a print whose command went just before the restart |
@@ -1439,7 +1439,7 @@ it has not ended within 10 s (`STOP_CEILING_S`); a subscription made after the s
 `connector_requests_per_minute` (60), `offers_per_minute` (60),
 `offers_per_address_per_minute` (10), `downloads_per_address_per_minute` (30),
 `online_s` (120), `offer_fresh_s` (90), `code_life_s` (900), `token_collection_s` (900), `record_keep_s`
-(86,400) and `tick_s` (5). No setting names a connector's version: no connector is refused
+(86,400), `tick_s` (5) and `stale_after_s` (40, `STALE_AFTER_SECONDS`). No setting names a connector's version: no connector is refused
 for its version, and whether it is out of date is decided by its abilities
 (`abilities.RELAYS`).
 
@@ -1988,8 +1988,8 @@ not collected after fifteen minutes on a fake clock is removed and the printer r
 `no_printer`, and at 14 minutes 59 seconds it is still `awaiting_connector`; `pair` with a
 model other than the H2S says so and pairs; the printer's name and model reach the record
 from the connector's settings, and a printer found by its typed address is named by the relay.
-One connector id in two groups (`relay/tests/test_relay_one_group_per_connector.py`, and joined,
-`together/tests/test_printer_one_group_per_connector.py`): a stranger offering her own code
+One connector id in two groups (`relay/tests/test_relay_one_group_per_connector.py`, and
+through the front server's cookie and routing, `front/tests/test_real_relay.py`): a stranger offering her own code
 under a paired connector's id, with no token or with a token of another group, is never on
 offer, and typing it pairs nothing; a stranger's offer made before a group paired the
 connector, typed into her own group after that pairing (its token collected or not), pairs

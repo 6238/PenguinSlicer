@@ -811,8 +811,7 @@ deploy does. The result is the same, and the printer details call that connector
 throughout. At a replacement of the relay's secret key, that connector is given a new token
 like any other. In the joined suite, on
 one machine against the simulated printer, the real front server is stopped and started
-again while a print waits for its connector, while it prints and after it has ended, and the
-print goes on each time. The faults on the link between
+again while a print runs, and the print goes on. The faults on the link between
 the connector and the relay (a timeout, a reset, a proxy's page, a duplicate, a broken
 download and the rest) are run through the same relay, with deploys among them.
 
@@ -1767,13 +1766,15 @@ tests that look for it.
 **Joined, on one machine against the simulated printer.** The front server's command runs
 the relay; the joined suite starts the real front server, the real slice service, the
 real connector and the simulated printer, each by its own command, and drives them over HTTP
-and with the real wizard in a browser: pairing from the code the connector shows, a plate
-sliced, sent and followed to a finished print, the refusals, cancels in time and too late,
-a print gone quiet and stopped following, unpairing, a connector switched off and on again,
-the connector's reports about itself in the log, the simulated printer's messages in the
-log folder as it sent them (none before the pairing, none lost or written twice across a
-restart of the front server, none with the setting off), restarts of the front server
-during a delivery job, and a replacement of the relay's secret key. On the wizard's side, the
+and with the real wizard in a browser. It is a short smoke run of only what real processes
+show: pairing from the code the connector shows, a plate sliced, sent and followed to a
+finished print, a restart of the front server while a print runs, and the connector's
+reports about itself and the printer's messages in the log folder with no secret in them.
+Every other rule (the refusals, cancels, a print gone quiet, unpairing, restarts, a
+replaced key) is tested once, in this component's everyday tests on a fake clock. No joined
+test waits on real time: the connector's offer of its code, its sync while a print runs and
+its wait after a restart of the front server are each a setting of the connector's that the
+joined run shortens to a second or less, the defaults unchanged. On the wizard's side, the
 printer-status icon, pairing in the printer details, Send, the print card and the
 last-print note are built and walked over that chain ([the wizard's guide](../wizard/README.md)).
 

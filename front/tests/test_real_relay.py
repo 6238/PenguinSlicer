@@ -224,6 +224,30 @@ def test_a_walk_from_pairing_to_a_finished_print_through_the_front_server(
     assert [line["event"] for line in log.events("sliced_file_served")] == ["sliced_file_served"]
 
 
+def test_a_user_of_another_group_cannot_take_a_paired_connector_by_its_id(
+        app, client, connector, clock):
+    """A connector id belongs to one group (delivery/README-details.md), through the front
+    server's cookie and routing: a signed-in user of another group who knows a paired
+    connector's id offers a pairing code of her own under it and types it into her own group.
+    Neither pairs anything: her group has no printer, and the first group's is still its own."""
+    paired(client, connector)
+    other = app.test_client()
+    other.set_cookie(COOKIE_NAME, CookieKey(KEY).seal(Identity(
+        "mallory", "Mallory Stone", (("other-group", "Other Group"),), None, int(clock.now()))))
+    other_group = {"X-PenguinSlicer-Group": "other-group", "X-PenguinSlicer-Wizard": "1"}
+    hers = Connector(app.test_client(), connector=CONNECTOR, code="X4KZ-9QW2")
+    assert hers.offer().status_code == 404
+    typed = other.post("/api/printer/pairing", json={"code": "x4kz 9qw2"}, headers=other_group)
+    assert (typed.status_code, typed.get_json()["code"]) == (404, "delivery.pairing_code_unknown")
+    again = hers.offer()
+    assert again.status_code == 404 and "token" not in again.get_json()
+    theirs = other.get("/api/printer", headers=other_group).get_json()["printer"]
+    assert theirs["state"] == "no_printer"
+    ours = page(client, "GET", "/api/printer").get_json()["printer"]
+    assert (ours["state"], ours["pairing"]) == ("free", "complete")
+    assert ours["name"] == "Shop H2S"
+
+
 def test_a_paired_connectors_printer_messages_reach_the_log_through_the_real_relay(
         client, connector, log):
     """The contract's example request (contracts/connector-relay.md, printer messages in the

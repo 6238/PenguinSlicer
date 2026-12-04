@@ -73,7 +73,8 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     app.extensions[EXTENSION] = {
         "settings": settings, "clock": clock, "log": log, "version": version,
         "cookie_key": cookie_key,
-        "pages": pages.load_pages(settings.wizard_dist, version),
+        "pages": pages.load_pages(settings.wizard_dist, version,
+                                  printer_poll_s=settings.printer_poll_s),
         "state_bucket": state_bucket or FolderBucket(settings.state_dir, clock),
         "slice": slice_client or SliceClient(settings.slice_url),
         "part_uploads": RateLimit(clock, parts.PART_UPLOADS_PER_MINUTE),
@@ -102,9 +103,11 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     # Started by the running server too: what the slice service holds, found again at start.
     ctx["collector"] = Collector(clock=clock, slice_client=ctx["slice"],
                                  bucket=ctx["state_bucket"], follower=ctx["follower"], log=log)
-    # And the gathering of the slice service's log lines, every 5 seconds (LOG_GATHER_S).
+    # And the gathering of the slice service's log lines, every 5 seconds (LOG_GATHER_S, or
+    # PENGUIN_LOG_GATHER_S).
     ctx["gatherer"] = Gatherer(clock=clock, slice_client=ctx["slice"],
-                               bucket=ctx["state_bucket"], follower=ctx["follower"], log=log)
+                               bucket=ctx["state_bucket"], follower=ctx["follower"], log=log,
+                               every_s=settings.log_gather_s)
     for part in (pages, identity, configuration, settings_table, parts, slices, asking,
                  streams, reports, printer):
         part.register(app)

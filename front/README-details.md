@@ -2413,7 +2413,7 @@ own bound; built in phase 5,
 [Running the relay](#running-the-relay-from-phase-5)), then ends every page's progress stream
 (`stream_closed` `why` `stopping`), then stops following and lets each sliced file being
 stored at that moment be stored, waiting for at most `FINISH_STORING_S` (10 s, *proposed*: in
-`together/tests/test_limits.py` a 52,428,800-byte file's stand-in slice, storing and download
+a 52,428,800-byte file's stand-in slice, storing and download across real processes
 together took 0.89 s on one machine; what is left of the stop's own bound `PENGUIN_FRONT_STOP_S` when that is shorter; past it the line
 `stop_storing_cut` (`bound_s`), and what was cut short is removed by a later sweep, as
 [Two hours](#two-hours-the-sweep-and-the-backstop) says), then stops the sweep and the
@@ -2650,7 +2650,10 @@ and then printer delivery's real one):
   `sliced_files=SlicedFiles(state bucket, clock, package, log)` (below), `clock` the front
   server's, `log` the function below,
   `secret_keys=SecretKeys(current, previous)` from the two settings, and
-  `settings=RelaySettings(dev=<the development identity>)` with no other field set. With the
+  `settings=RelaySettings(dev=<the development identity>, printer_messages=…)`, with
+  `held_wait_s` and `stale_after_s` only when `PENGUIN_RELAY_HELD_WAIT_S` and
+  `PENGUIN_RELAY_STALE_AFTER_S` give them (`relaying.relay_intervals`) and no other field
+  set. With the
   development identity on and no key given, the current key is 32 random bytes made at start
   and kept in memory only, and the start writes the line `relay_key_made` after its `start`
   line, as for the cookie key.
@@ -2998,7 +3001,15 @@ addresses with no path (a trailing `/` is dropped), no user or password, and a p
 given, from 1 to 65535. The three folders are absolute paths. `PENGUIN_VERSION` has the
 version's form and a real date and time. `PENGUIN_GROUPS_REREAD` is `never` (the default) or a whole number of
 seconds of at least 1. `PENGUIN_FRONT_THREADS` is a whole number from 1 to 1,000.
-`PENGUIN_FRONT_STOP_S` is unset or a whole number of at least 1. `PENGUIN_COOKIE_KEY`, when
+`PENGUIN_FRONT_STOP_S` is unset or a whole number of at least 1. The four intervals a
+joined run on one machine shortens, so that no test waits on real time, are each unset or a
+number of seconds above zero with at most three decimals: `PENGUIN_LOG_GATHER_S`, the
+seconds between two gatherings of the slice service's lines (5 unset, `LOG_GATHER_S`);
+`PENGUIN_RELAY_HELD_WAIT_S` and `PENGUIN_RELAY_STALE_AFTER_S`, the relay's `held_wait_s` and
+`stale_after_s`, passed to it only when given ([Running the relay](#running-the-relay-from-phase-5));
+and `PENGUIN_PRINTER_POLL_S`, which, given, the front server writes into the page it serves as
+`<meta name="penguinslicer-printer-poll-s" content="…">` after the version's tag, the page then
+asking the printer's status that many seconds apart instead of its ten. `PENGUIN_COOKIE_KEY`, when
 the development identity is off, must be set and not empty; its value never appears in the
 settings' printed form. From phase 5 (built), `PENGUIN_RELAY_SECRET_KEY`, when the
 development identity is off, must be set to 64 hexadecimal digits (either case), read as its
@@ -3067,6 +3078,9 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_FRONT_STOP_S` | unset: no bound of its own | below Railway's, once known |
 | `PENGUIN_RELAY_SECRET_KEY` (phase 5) | unset with the development identity on: a key made at start and kept in memory | required, 64 hexadecimal digits |
 | `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` (phase 5) | unset | set during a replacement only, 64 hexadecimal digits |
+| `PENGUIN_LOG_GATHER_S` | unset: 5 s | unset |
+| `PENGUIN_RELAY_HELD_WAIT_S`, `PENGUIN_RELAY_STALE_AFTER_S` (phase 5) | unset: the relay's 55 s and 40 s | unset |
+| `PENGUIN_PRINTER_POLL_S` (phase 5) | unset: the page's 10 s | unset |
 
 **The relay's key on one machine** (phase 5, built). With the development identity on and
 `PENGUIN_RELAY_SECRET_KEY` unset, the front server makes a random key of 32 bytes when it
@@ -3127,14 +3141,15 @@ and the folders it gave them, never by importing their code. As built:
   in, `X-PenguinSlicer-Group`, `X-PenguinSlicer-Page`, `X-PenguinSlicer-Wizard` on each
   changing request, and the progress stream read as server-sent events on a thread of its
   own.
-- **The tests** (`together/tests/`): the walk from upload to download on real parts; the
-  configuration and the table of settings, compressed and plain; failures and refusals
-  passed byte for byte (a slice that fails, a plate off its plate, a part refused, the busy
-  answer, the two refusals for size); a repeated submission, a replacement, another plate
-  not replaced; a part the part store forgot; the gathered log; a quiet slice's 15-second
-  repeat and keep-alive (about 16 s, the suite's slowest test); the rows of "The slice
-  container restarts" that need no page; and two rows of "The front server restarts" (a
-  slice running, and one that ended while it was down).
+- **The tests** (`together/tests/`) are a smoke run of ten, each for what only real
+  processes show, listed in [its README](../together/README.md#what-the-run-holds); every
+  other behaviour is held by a fast suite. Over HTTP: the walk from upload to download on
+  real parts; a slice service killed mid-slice, one stopped as a deploy stops it, and a slice
+  collected at start after it ended while the front server was down; and a stopping slice
+  service exiting once its last lines are gathered. No test waits on real time: the
+  intervals a test would wait through are settings the run sets near zero, among them this
+  server's `PENGUIN_LOG_GATHER_S`, `PENGUIN_RELAY_HELD_WAIT_S` and `PENGUIN_PRINTER_POLL_S`
+  ([its README](../together/README.md#no-real-waits)), and a test over its bound fails.
 - **One walk with the real Orca**, `make -C together test-orca`, outside `make -C together
   test`: the same walk for one small real plate with the pinned Orca, under the real-Orca
   lock (`flock /var/tmp/penguin-locks/real-orca.lock`), the downloaded sliced file checked
@@ -3149,18 +3164,9 @@ and the folders it gave them, never by importing their code. As built:
   clock; every wait is for the page to reach a state, asked on each animation frame, behind
   the same backstop. Covered: the phase's "Done when" on real parts, from adding them to the
   download, the bytes downloaded being those the stand-in Orca wrote (the wrapper keeps a copy
-  of each sliced file when a test is marked `keep_sliced`), the layer preview drawing the
-  sliced file and the layer bar changing it; each row of "The slice container restarts" that
-  needs a page (an open page after a crash mid-slice, a closed page opened again, a waiting
-  slice ended by a stop and shown waiting while the slicer restarts, a finished slice
-  unchanged), the slice service restarted at that row's moment; a failed slice with the slice
-  service's sentences and the wizard's buttons; a plate changed while it slices and after, the
-download being the changed plate's sliced file by its bytes (the stand-in Orca writes each
-instance's place into the G-code), never the out-of-date one's; a
-  page reloaded while its slice runs, following the same slice job to its result with no
-  second submission; settings changed in advanced settings, and every setting of the real table at its bounds
-  accepted by the slice service exactly when the wizard takes it; and the open page's sign-in
-  trip across a front server restarted with a new cookie key. The address-space limit is given
+  of each sliced file), the layer preview drawing the sliced file and the layer bar changing
+  it, on the servers the run shares; and an open page following a slice that signs in again by
+  the trip when the front server restarts with a new cookie key. The address-space limit is given
   to each server (`JOINED_SERVER_AS_BYTES`), not to pytest, since Chromium cannot start
   under it.
 - **The real-Orca walk in the browser** (`tests_orca/test_real_orca_browser.py`, in
@@ -3247,46 +3253,13 @@ PenguinSlicer"); run before, it says the connector is paired and changes nothing
 the four processes, each from its own command with a port the system chooses (the simulated
 printer `--mqtt-port 0 --ftps-port 0`, found by the line naming its ports; the connector's
 `pair` answered on its standard input, its `run` stopped by `SIGINT`), the front server given
-a relay key as it is given its cookie key (`PENGUIN_RELAY_SECRET_KEY`, and
-`PENGUIN_RELAY_SECRET_KEY_PREVIOUS` for the test of a replaced key). A second user of the
-development group, for the tests that need one, is a cookie the suite has the front server's
-own code seal with the cookie key it gave it (`joined/seal_cookie.py`, run with the front
-server's Python): the development identity is one user, and nothing is added to the front
-server for a second. Covered: pairing from the connector's code to `free`; a plate sliced and
-sent, followed on its stream from `waiting_for_connector` to `done`, the file the simulated
-printer received being the sliced file's bytes; a send refused `delivery.not_paired`,
-`delivery.job_in_flight` (a second user's send while the first waits for its switched-off
-connector), `delivery.printer_busy` (once the connector's sync reports `running`),
-`delivery.printer_unreachable` (the simulated printer switched off while idle),
-`delivery.connector_never_reported` (the connector switched off, then the front server
-restarted), `delivery.printer_state_unrecognised` (the scenario `no_main_state`),
-`delivery.printer_paused` (the scenario `pause_resume`, each status document held 12 s so
-one of the connector's syncs, 10 s apart while printing, carries the pause) and
-`front.sliced_file_expired` (the sliced file removed from the state folder, as the backstop
-removes one); `delivery.connector_silent` (two minutes of the relay's real timer) and
-`delivery.no_printer_status` (a sync with no status, which the connector never sends) are not
-produced across the processes; a cancel while the upload is
-refused and tried again, and one too late; a print gone quiet (the printer gone mid-print),
-stopped following by its sender and refused `front.delivery_unknown` to the second user;
-unpairing, after which the connector's sync is `403 unpaired`; the connector stopped and started
-with no pairing again; the connector's telemetry in the log folder, one connector's story read from
-its lines alone and no secret in any line: every event of the first set the four processes can
-produce, each named in the test with the test that makes it arrive (`ACROSS`: starting,
-pairing, connecting to the printer, every stage of a delivery job with its id, the printer
-lost, failing and found again, the relay out of reach across a restart, `fetch_failed` with the
-sliced file removed before the fetch, `upload_failed` with the scenario `upload_refused`, an
-`error` raised on purpose by a folder at `start.json.tmp` in the connector's home, so that no
-start is sent and the job ends `delivery.start_not_recorded`, `connector_late` with the connector
-stopped by `SIGSTOP` in the wait between two passes of its loop from the print's second
-running status document to its last, four of the simulated printer's 2.5 s steps
-(`Connector.hold_up`, `HELD_UP_STEP_S`: the monotonic clock it measures each wait on counts on
-while it is stopped), and `connector_unpaired`), and the two it cannot (`computer_slept`,
-which needs the wall clock to jump past the connector's own, and `reports_dropped`, whose three
-causes `memory_full`, `refused` and `too_large` need an hour and a half of unsent reports, a
-body the connector never sends or a fault of its own) named with the reason (`NOT_ACROSS`), the two lists held to printer delivery's fixture of the first set; restarts of the front server while a delivery job
-waits for its connector, while a print runs and after it ended, and of the slice service while a
-print runs; a pairing code typed just before a restart and one typed just after; and the
-relay's key replaced, the previous key accepted and the connector given a new token. The
+a relay key as it is given its cookie key (`PENGUIN_RELAY_SECRET_KEY`). Covered, once: the
+connector's story of a print in the log folder, read from its lines alone, with the printer's
+messages and no secret in any line. Every refusal, cancel, restart and telemetry event of the
+relay and the connector is held by printer delivery's suite on its fake clock, and the front
+server's side of each by this server's fast suite against the real relay
+(`tests/test_real_relay.py`, `tests/test_printer_restarts.py`), among them a user of another
+group who cannot take a paired connector by its id. The
 joined test of a connector of the previous version against the real front server
 (the connector of version 1.0.0 at 69616ec) was retired
 with the connector's rename, since the names on the wire changed with no old form kept and
@@ -3297,9 +3270,9 @@ printer delivery's suite (`delivery/tests/test_abilities_together.py` and its de
 keys tests), and the header's passage through the front server is held by
 `tests/test_connector_routes.py`. What the
 joining found is in [the seam of the front server and the relay](../docs/orchestration/printer/seam-front-relay.md).
-The connector offers its pairing code every 6 s in the suite (`run --pairing-offer-seconds`,
-`joined.printer.OFFER_S`; 30 s by default), but for the test of a code typed across a restart,
-which needs the thirty.
+The connector offers its pairing code every second in the suite (`run --pairing-offer-seconds`,
+`joined.printer.OFFER_S`; 30 s by default), and its other rhythms are shortened likewise
+([the suite's README](../together/README.md#no-real-waits)).
 
 **The printer in the browser** (`together/tests/test_browser_printer.py`,
 `joined/wizard_printer.py`): the real wizard in Chromium over the same five processes, the
@@ -3307,14 +3280,10 @@ fixtures `wizard_front` and `wizard_connector`. Covered: the walk from a page wi
 through pairing in the printer details, a plate sliced and sent from the Send step, the print
 card and the icon following the delivery job through every stage (the share sent on both, the
 simulated printer reading the upload at a pace, `--upload-bytes-per-second`, of a sliced file
-padded to 8 MB) to the last-print note and the printer received the plate's bytes; a send
-refused because a second user's plate got there first, the refusal's sentence in place of Send
-and the busy card after it; Cancel sending in time, and too late (the page's stream held, as on
-a slow network, while the print starts); a refresh during a print, back to its print card; the
-front server restarted during a print, the stream back and the print on to its end; the connector
-switched off during a print, gone quiet after the relay's 40 s, Stop following; a print the
-printer reports failed (the scenario `error_mid_print`), with its Details folded on the card and
-Send back; and unpairing.
+padded to 8 MB) to the last-print note; and the front server restarted during a print, the
+stream back and the print on to its end. The page asks the printer's status every second in
+the suite (`PENGUIN_PRINTER_POLL_S`). Every other case of the printer's page is held by the
+wizard's own suites against its fake front server.
 With the real Orca, `tests_orca/test_real_orca_printer.py` in `make -C together test-orca`. What
 the joining found is in [the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md).
 

@@ -18,8 +18,6 @@ Both run from printer delivery's environment (`make -C delivery install`). Nothi
 imports printer delivery's code.
 """
 
-import os
-import platform
 import re
 import signal
 import subprocess
@@ -28,7 +26,7 @@ from pathlib import Path
 from .paths import ROOT
 from .processes import Running
 from .servers import _clean_environ, _each
-from .waits import BACKSTOP_S, Backstop
+from .waits import BACKSTOP_S
 
 DELIVERY = ROOT / "delivery"
 DELIVERY_PYTHON = DELIVERY / ".venv" / "bin" / "python"
@@ -38,22 +36,16 @@ LOOPBACK = "127.0.0.1"
 #: takes a few seconds.
 STEP_S = 0.5
 #: Seconds between the connector's offers of its pairing code (`run --pairing-offer-seconds`; 30
-#: by default, printer delivery's EXCHANGE_INTERVAL): six, so that a pairing waits at most six
-#: seconds for the offer after the code is typed, and an idle connector's offers stay within the
-#: relay's ten a minute from one address. A test that needs the thirty seconds passes them.
-OFFER_S = 6
-
-
-def _futex_with_timeout(number):
-    """A test of `/proc/<pid>/task/<tid>/syscall`'s fields: the thread is in the system call
-    `futex` (numbered `number` on this machine) with a time limit, which is how CPython's
-    wait on an event with a timeout (the connector's loop between two passes) shows."""
-    return lambda fields: fields[0] == str(number) and len(fields) > 4 and fields[4] != "0x0"
-
-
-#: The futex system call's number by machine: a thread waiting on a timed event is in it.
-_MAIN_THREAD_IN_TIMED_WAIT = {"aarch64": _futex_with_timeout(98),
-                              "x86_64": _futex_with_timeout(202)}
+#: by default, printer delivery's EXCHANGE_INTERVAL): one, the option's least, so that a pairing
+#: waits at most a second for the offer after the code is typed. A test types the code just
+#: after the first offer, so a pairing makes two or three offers, within the relay's ten a
+#: minute from one address.
+OFFER_S = 1
+#: The connector's other rhythms, shortened for the run so that no test waits on real time: a
+#: sync each second while the printer prints (`--sync-printing-seconds`, 10 by default), within
+#: the relay's 120 syncs a minute, so that each stage of a print reaches the page; and a wait of
+#: at most half a second after a relay that says it is stopping (`--restart-jitter-seconds`, 10).
+CONNECTOR_INTERVALS = ("--sync-printing-seconds", 1, "--restart-jitter-seconds", 0.5)
 
 
 class SimulatedPrinter:
@@ -154,10 +146,11 @@ class Connector:
 
     def start(self, offer_s=OFFER_S):
         """`run`, the connector itself, from its home, offering its pairing code every `offer_s`
-        seconds until it is typed."""
+        seconds until it is typed, with the run's shorter rhythms (`CONNECTOR_INTERVALS`)."""
         self.starts += 1
         self.running = Running(f"connector-{self.starts}",
-                               self._command("run", "--pairing-offer-seconds", offer_s),
+                               self._command("run", "--pairing-offer-seconds", offer_s,
+                                             *CONNECTOR_INTERVALS),
                                cwd=DELIVERY,
                                env=_clean_environ({}), log_path=self.home / "connector.log")
         return self
@@ -172,29 +165,6 @@ class Connector:
 
     def restart(self):
         return self.start()
-
-    def hold_up(self):
-        """Stop the connector where it stands (`SIGSTOP`, as a computer too busy to run it does),
-        once its loop's thread is in its wait between two passes, so that the wait it is in
-        is the one held up; `let_go` lets it run on. The monotonic clock the connector measures
-        its waits on keeps counting while it is stopped, and the wall clock with it."""
-        in_wait = _MAIN_THREAD_IN_TIMED_WAIT.get(platform.machine())
-        status = Path(f"/proc/{self.running.pid}/task/{self.running.pid}/syscall")
-        stop = Backstop(BACKSTOP_S, "the connector's loop in its wait between two passes")
-        while in_wait is not None:
-            try:
-                fields = status.read_text().split()
-            except OSError:
-                break                       # not readable here: stopped wherever it stands
-            if fields and in_wait(fields):
-                break
-            if not stop.left():
-                stop.fail("never in its wait", [" ".join(fields)])
-            os.sched_yield()                # give the processor to others between two reads
-        self.running.signal(signal.SIGSTOP)
-
-    def let_go(self):
-        self.running.signal(signal.SIGCONT)
 
     def wait_for(self, pattern, what, since=0):
         """The first line of its screen from `since` on matching `pattern`."""

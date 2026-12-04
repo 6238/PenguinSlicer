@@ -16,7 +16,15 @@ import { isPrinter } from './printer-model.js';
 
 const PATH = '/api/printer';
 
-export function createPrinterStatus({ api, clock, store }) {
+// The seconds between two asks, from the page's tag `penguinslicer-printer-poll-s` when the
+// front server wrote one (its setting PENGUIN_PRINTER_POLL_S, for a joined run that waits on no
+// real time); PRINTER_POLL_S when there is none or it is not a number of seconds above zero.
+export function pollSecondsOf(content) {
+  const seconds = typeof content === 'string' && /^\d+(\.\d+)?$/.test(content) ? Number(content) : NaN;
+  return seconds > 0 ? seconds : PRINTER_POLL_S;
+}
+
+export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S }) {
   let started = false;
   let asking = false;
   let again = false;
@@ -42,7 +50,7 @@ export function createPrinterStatus({ api, clock, store }) {
 
   function schedule() {
     if (timer !== null) clock.cancel(timer);
-    timer = clock.after(PRINTER_POLL_S * 1000, () => { timer = null; ask(); });
+    timer = clock.after(pollS * 1000, () => { timer = null; ask(); });
   }
 
   async function ask() {

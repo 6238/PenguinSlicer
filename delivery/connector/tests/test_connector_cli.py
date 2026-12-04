@@ -478,6 +478,26 @@ class TestRun(RunTestCase):
                 main_mod.build_parser().parse_args(
                     ['run', '--config', self.path, '--pairing-offer-seconds', bad])
 
+    def test_run_syncs_a_print_and_waits_after_a_restart_ten_seconds_unless_told(self):
+        self.write_config()
+        self.run_run()
+        self.assertEqual((self.loops[-1].sync_printing_seconds,
+                          self.loops[-1].restart_jitter_seconds), (10.0, 10.0))
+
+    def test_run_takes_the_printing_and_restart_rhythms_a_test_gives_it(self):
+        self.write_config()
+        self.run_run(extra=['--sync-printing-seconds', '0.5', '--restart-jitter-seconds', '0'])
+        self.assertEqual((self.loops[-1].sync_printing_seconds,
+                          self.loops[-1].restart_jitter_seconds), (0.5, 0.0))
+
+    def test_a_printing_rhythm_of_zero_or_a_negative_wait_is_refused(self):
+        for option, bad in (('--sync-printing-seconds', '0'), ('--sync-printing-seconds', 'inf'),
+                            ('--sync-printing-seconds', 'soon'),
+                            ('--restart-jitter-seconds', '-1'),
+                            ('--restart-jitter-seconds', 'nan')):
+            with self.assertRaises(SystemExit), mock.patch('sys.stderr', io.StringIO()):
+                main_mod.build_parser().parse_args(['run', '--config', self.path, option, bad])
+
     def test_ctrl_c_shuts_the_executor_down_and_exits_zero(self):
         self.write_config()
         self.assertEqual(self.run_run(), 0)
