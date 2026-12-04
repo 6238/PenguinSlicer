@@ -122,7 +122,9 @@ def assert_error_report(answer, code, status):
 
 def test_the_contracts_table_is_read_whole():
     table = contract_requests()
-    assert len(table) == 29 and table[("GET", "/api/me")] == "2"
+    # 30 since the print stop was built (PR-11).
+    assert len(table) == 30 and table[("GET", "/api/me")] == "2"
+    assert table[("POST", "/api/printer/print-stop")] == "5"
     assert table[("GET", "/connector.py")] == table[("GET", "/connector/<wheel>")] == "5"
     assert table[("GET", "/signin")] == "2 (development identity), 3"
 

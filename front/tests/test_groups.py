@@ -34,7 +34,7 @@ PRINTER = {
     ("GET", "/api/printer/deliveries/<delivery>/events"),
     ("POST", "/api/printer/deliveries/<delivery>/cancel"),
     ("POST", "/api/printer/deliveries/<delivery>/stop-following"),
-    ("GET", "/api/printer/mine"),
+    ("GET", "/api/printer/mine"), ("POST", "/api/printer/print-stop"),
 }
 
 

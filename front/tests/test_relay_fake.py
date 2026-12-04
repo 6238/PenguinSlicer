@@ -78,7 +78,9 @@ def relay(**extra):
 def test_the_contract_is_read():
     calls = contract_calls()
     assert set(calls) == {"printer", "pair", "unpair", "send", "delivery", "cancel",
-                          "stop_following", "mine", "subscribe"}
+                          "stop_following", "mine", "subscribe", "stop_print"}
+    assert calls["stop_print"] == (["asker", "print_id"],
+                                   {("POST", "/api/printer/print-stop")}, {202, 409, 429})
     assert calls["pair"][0] == ["asker", "code"]
     assert calls["send"][2] == {202, 409, 429}
     assert calls["cancel"][2] == {200, 202, 409, 429}
@@ -166,13 +168,21 @@ def test_the_answers_mapped_are_the_printer_files_a_relay_call_answers():
                        ("stop_following", "printer-already-finished.json"),
                        ("stop_following", "printer-stop-following-not-started.json")]:
         assert answers[(call, file)][0] == 409 or file == "printer-rate-limited.json", file
-    for call in ("send", "unpair", "cancel", "stop_following"):
+    for call in ("send", "unpair", "cancel", "stop_following", "stop_print"):
         assert answers[(call, "printer-change-rate-limited.json")] == \
             (429, {"Retry-After": "20"}), call
+    # The print stop's refusals, its not_started the stop-following's own file.
+    for file in ("printer-print-stop-nothing-printing.json",
+                 "printer-print-stop-already-finished.json",
+                 "printer-print-stop-unavailable.json",
+                 "printer-stop-following-not-started.json"):
+        assert answers[("stop_print", file)] == (409, {}), file
+    assert answers[("stop_print", "printer-print-stop-accepted.json")] == (202, {})
     # The front server's own answers, and the requests' bodies, are not the relay's.
     own = {"printer-send-expired.json", "printer-delivery-unknown.json",
            "printer-send-slice-unknown.json", "printer-send-not-ready.json",
            "printer-send-bad-request.json", "printer-pairing-bad-request.json",
+           "printer-print-stop-bad-request.json",
            "printer-delivery-too-many-streams.json", "printer-state-bucket-unreachable.json"}
     bodies = {"printer-send-request.json", "printer-pairing-request.json"}
     assert (own | bodies).isdisjoint(files)
@@ -193,7 +203,8 @@ def test_each_call_answers_its_example_by_default_as_an_answer_of_the_contract()
 
 def invoke(stand_in, call):
     extra = {"pair": ("ABC-123",), "send": (sliced_file(),), "delivery": ("j5b20e7c4",),
-             "cancel": ("j5b20e7c4",), "stop_following": ("j5b20e7c4",)}.get(call, ())
+             "cancel": ("j5b20e7c4",), "stop_following": ("j5b20e7c4",),
+             "stop_print": ("j5b20e7c4",)}.get(call, ())
     return getattr(stand_in, call)(ASKER, *extra)
 
 
@@ -234,7 +245,8 @@ def test_calls_are_recorded_with_the_asker_and_their_arguments():
                               ("cancel", {"asker": ASKER, "delivery_id": "j5b20e7c4"})]
 
 
-@pytest.mark.parametrize("call", ["delivery", "cancel", "stop_following", "subscribe"])
+@pytest.mark.parametrize("call", ["delivery", "cancel", "stop_following", "subscribe",
+                                  "stop_print"])
 def test_unknown_delivery_is_raised_on_demand_by_the_calls_that_name_one(call):
     stand_in = relay()
     stand_in.fail(call, UnknownDelivery("j00000000"))

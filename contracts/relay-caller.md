@@ -207,6 +207,17 @@ answers a status or a body other than those the page's contract lists for its re
 | `stop_following(asker, delivery_id: str)` | `POST /api/printer/deliveries/<delivery>/stop-following` | `200` `{"progress": …}`; `409` with its refusals; `429` |
 | `mine(asker)` | `GET /api/printer/mine` | `200` `{"live": …, "last_print": …}`; `429` (counted with `printer`) |
 | `subscribe(asker, delivery_id: str, listener)` | `GET /api/printer/deliveries/<delivery>/events` | A `Subscription` ([Following a delivery job](#following-a-delivery-job)) |
+| `stop_print(asker, print_id: str)` | `POST /api/printer/print-stop` | `202` `{"printer": …}`; `409`, in this order, `delivery.already_finished`, `delivery.nothing_printing`, `delivery.not_started` (with `action` `cancel`), `delivery.print_stop_unavailable`; `429` `delivery.rate_limited` |
+
+**`stop_print`** takes `print_id`, the printer object's `current.print`: a delivery job's id,
+or the id of the connector's watch of a print not sent from PenguinSlicer. `409`
+`delivery.not_started` when `print_id` names a delivery job of the group whose start the
+relay has not yet allowed. A `print_id` that is a watch id (`w` and sixteen hexadecimal
+digits) other than the watch the relay holds for the asker's printer is answered `409`
+`delivery.nothing_printing`, never `UnknownDelivery`. Its `429` is counted in the user's
+limit of sends that are not repeats, cancels, stop-followings and unpairings. The print stop
+is written to the paired-printer record before the call answers; a store that fails raises
+`StoreUnavailable` and changes nothing.
 
 What each answer holds, field by field, and which refusal comes first, are the page's
 contract's ([The printer, from phase 5](wizard-front-server.md#the-printer-from-phase-5)).
@@ -216,10 +227,11 @@ progress streams for each user.
 
 **What a call raises.** Two exceptions, and nothing else in honest use:
 
-- `UnknownDelivery`, from `delivery`, `cancel`, `stop_following` and `subscribe`, only when
-  the delivery job is not known or belongs to another group than `asker.group`, the two
-  alike. A delivery job of another user of the same group is answered as the asker's own:
-  every user of a group may follow, cancel and stop following any of its delivery jobs.
+- `UnknownDelivery`, from `delivery`, `cancel`, `stop_following`, `subscribe` and
+  `stop_print`, only when the delivery job is not known or belongs to another group than
+  `asker.group`, the two alike. A delivery job of another user of the same group is answered
+  as the asker's own: every user of a group may follow, cancel, stop following and stop any of
+  its delivery jobs.
   `mine` stays the asker's own. The front server answers `404` `front.delivery_unknown`.
 - `StoreUnavailable`, from any call, when a read or a write of the store failed, or a record
   the call needed is of a format the relay does not read ([The relay's records](#the-relays-records)).
@@ -499,7 +511,8 @@ code. A line names a printer by its connector id and group.
 - **Printer delivery** tests the relay through these calls alone, with `FolderStore` and a fake
   store, fake sliced files, a fake clock and a list as its log: each call's answers equal the
   example files of the page's contract in shape; `UnknownDelivery` for a delivery job of
-  another user and of another group and one not known, alike; `StoreUnavailable` from every
+  another group and one not known, alike, and a delivery job of another user of the group
+  answered as the asker's own; `StoreUnavailable` from every
   call on a failing store, with nothing changed; every final report carrying `sliced_file_kept`;
   the listener's order, its `None` at a stop, and its silence after a final report; a record
   of an unknown `format` refused with its line; the records written equal the example files
@@ -526,7 +539,6 @@ and no component's test reads these examples, which are under
 
 | Name | Shape | Built in |
 |---|---|---|
-| `stop_print(asker, print_id: str) -> Answer` | For `POST /api/printer/print-stop`. `print_id` is the printer object's `current.print`: a delivery job's id, or the id of the watch of a print not sent from PenguinSlicer. `202` `{"printer": …}`; `409`, in this order, `delivery.already_finished`, `delivery.nothing_printing`, `delivery.not_started` (with `action` `cancel`: `print_id` names a delivery job of the group whose start the relay has not yet allowed), `delivery.print_stop_unavailable`; `429` `delivery.rate_limited`, counted in the user's limit of sends that are not repeats, cancels, stop-followings and unpairings. A `print_id` that is a watch id (`w` and sixteen hexadecimal digits) other than the watch the relay holds for the asker's printer is answered `409` `delivery.nothing_printing`, never `UnknownDelivery`. The print stop is written to the paired-printer record before the call answers; a store that fails raises `StoreUnavailable` and changes nothing | PR-11 |
 | The paired-printer record's `print_stop` | `{"id", "print", "watch", "job", "asked_by": {"user_key", "name"}, "asked_at", "given_at", "sent_at", "state"}`, or left out when the group has no print stop ([example](examples/to-be-built/relay-caller/paired-printer-print-stop.json)); the fields are below. One print stop for a printer at a time. `format` stays 1 | PR-11 |
 | A delivery job's record | New fields, each left out when unset, so that a relay of the previous deploy reads the record; `format` stays 1: `print_from`, `needs`, `stopped_by` of a user (`{"kind": "user", "user_key", "name"}`), `printer_file` and `file_removed_at`; the fields are below. Example: [delivery-record-print-from.json](examples/to-be-built/relay-caller/delivery-record-print-from.json) | PR-11 (`stopped_by` a user), PR-12 (`printer_file`, `file_removed_at`), PR-14 (`print_from`, `needs`) |
 | `PlateNeeds` | `PlateNeeds(material: str \| None, nozzle_diameter_mm: float \| None, nozzle_flow: str \| None)`, what a plate needs of the printer, the three fields of the sliced file's summary ([the sliced file](sliced-file.md#to-be-built-printer-delivery-after-the-first-prints)); `nozzle_flow` is `"standard"`, `"high_flow"` or `None`. `SlicedFile` gains `needs: PlateNeeds \| None`, `None` for a sliced file whose summary carries none of the three; the front server passes a field of the wrong type as `None` | PR-13 |

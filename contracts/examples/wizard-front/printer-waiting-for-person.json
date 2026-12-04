@@ -11,6 +11,9 @@
       "description": "12 instances: Gusset Plate and L Bracket",
       "delivery": "j8c03a5f1",
       "sent_at": "2026-11-28T18:02:45Z",
+      "print": "j8c03a5f1",
+      "stop_offered": true,
+      "print_stop": null,
       "percent": null,
       "sent_percent": null,
       "layer": null,
@@ -22,7 +25,7 @@
         "message": "No print plate detected. Please make sure it is placed correctly.",
         "kind": "print_error"
       },
-      "at_the_printer": "Fix the error showing on the printer's screen, then resume the print from the printer's screen.",
+      "at_the_printer": "Fix the error showing on the printer's screen, then resume the print from the printer's screen. To stop the print instead, press Stop print.",
       "stale": false,
       "stale_age_s": null
     },

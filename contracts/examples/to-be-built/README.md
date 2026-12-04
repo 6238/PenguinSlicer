@@ -35,10 +35,3 @@ here has its row, and every row its file.
 | `wizard-front/printer-send-filament-source-gone.json` | A send refused: the chosen filament source is no longer there | PR-14 |
 | `wizard-front/printer-send-filament-source-unnamable.json` | A send refused: the chosen filament source is one a start cannot name | PR-14 |
 | `wizard-front/printer-delivery-filament-source-empty-at-start.json` | A delivery job that failed: the filament source was empty when the print started | PR-14 |
-| `wizard-front/printer-delivery-stopped-by-user.json` | A delivery job whose print a user stopped | PR-11 |
-| `wizard-front/printer-print-stop-accepted.json` | A print stop accepted | PR-11 |
-| `wizard-front/printer-print-stop-nothing-printing.json` | A print stop refused: nothing is printing | PR-11 |
-| `wizard-front/printer-print-stop-already-finished.json` | A print stop refused: the print has already finished | PR-11 |
-| `wizard-front/printer-print-stop-unavailable.json` | A print stop refused: the connector cannot stop a print | PR-11 |
-| `wizard-front/printer-print-stop-lapsed.json` | The printer's status after a print stop that could not reach the printer | PR-11 |
-| `wizard-front/printer-print-stop-not-stopped.json` | The printer's status after a print stop the printer did not obey | PR-11 |

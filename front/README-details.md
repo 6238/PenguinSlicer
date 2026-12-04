@@ -2787,8 +2787,9 @@ and then printer delivery's real one):
   client before the relay's own refusal over 65,536 bytes; every body the relay may take, and
   every body up to the bound, reaches the relay whole (`tests/test_connector_routes.py`, through
   `server.serve`).
-- **The page's requests** (`penguin_front.printer`): the nine requests of the contract's
-  table, registered only when the application has a relay, so that without one each is `404`
+- **The page's requests** (`penguin_front.printer`): the ten requests of the contract's
+  table, the print stop (`POST /api/printer/print-stop`, the relay's `stop_print`) among
+  them, registered only when the application has a relay, so that without one each is `404`
   `front.no_such_request` as before. Each is marked as acting for a group, makes
   `Asker(user_key, user_name, group)` from the cookie and the checked group, and calls its
   call (`printer.call`); the `Answer` goes out as JSON with its status and its headers
@@ -2799,9 +2800,10 @@ and then printer delivery's real one):
   whose `detail` is "no delivery job `<id>` in group `<group>`" (a delivery job is its
   group's: one of another group and one not known are alike);
   `StoreUnavailable` is `503` `front.state_bucket_unreachable`; any other exception is `500`
-  `front.unexpected` with its trace. The pairing's `code` and the send's `slice` must be
-  strings in a JSON object, or `400` `front.bad_request` before any call; the code passes to
-  `pair` as the page typed it and is in no line. No limit of the front server's own applies.
+  `front.unexpected` with its trace. The pairing's `code`, the send's `slice` and the print
+  stop's `print` must be strings in a JSON object, or `400` `front.bad_request` before any
+  call; the print stop's `print` passes to `stop_print` as the page sent it, opaque; the code
+  passes to `pair` as the page typed it and is in no line. No limit of the front server's own applies.
 - **The one-line description** (`penguin_front.description`): `describe_bytes` of the body
   the submission passes to the slice service, by the contract's rule, at most 200
   characters; a body the front server cannot describe (not JSON, no instance, an instance

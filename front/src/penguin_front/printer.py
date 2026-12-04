@@ -69,6 +69,8 @@ def register(app):
     app.add_url_rule("/api/printer/deliveries/<delivery>/stop-following",
                      "printer_stop_following", stop_following, methods=["POST"])
     app.add_url_rule("/api/printer/mine", "printer_mine", mine, methods=["GET"])
+    app.add_url_rule("/api/printer/print-stop", "printer_print_stop", print_stop,
+                     methods=["POST"])
 
 
 # Asking the relay.
@@ -165,6 +167,16 @@ def stop_following(delivery):
 def mine():
     """`GET /api/printer/mine`."""
     return answered(call("mine", asker()))
+
+
+@acts_for_group
+def print_stop():
+    """`POST /api/printer/print-stop`: the print the page names (`current.print`, a delivery
+    job's id or a watch's id, opaque here) to the relay's `stop_print`, which any user of the
+    group may ask."""
+    who = asker()
+    print_id = _object_with("print")
+    return answered(call("stop_print", who, print_id, delivery_id=print_id))
 
 
 @acts_for_group
