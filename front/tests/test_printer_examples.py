@@ -324,14 +324,19 @@ def test_the_stand_in_reads_only_the_rows_of_as_built_examples(tmp_path):
         "free | 5 |\n"
         "| [printer-free-for-plate.json](../to-be-built/wizard-front/printer-free-for-plate.json)"
         " | The `200` answer to `GET /api/printer`: for a plate | 5 |\n"
-        "| [printer-print-stop-accepted.json](printer-print-stop-accepted.json) | The `202` "
-        "answer to `POST /api/printer/print-stop` | 5 |\n")
+        "| [printer-never-built.json](printer-never-built.json) | The `202` "
+        "answer to `POST /api/printer/never-built` | 5 |\n")
     assert relay_fake.example_answers(tmp_path) == {("printer", "printer-free.json"): (200, {})}
 
 
-def test_requests_to_be_built_are_not_offered(client):
+def test_the_print_stop_moved_out_of_to_be_built_is_read_and_offered(client):
+    # Built in PR-11: its heading is read as built, with its answers, and the request is
+    # offered.
+    assert (202, None) in CONTRACT_ANSWERS[("POST", "/api/printer/print-stop")]
+    assert (409, "delivery.nothing_printing") in CONTRACT_ANSWERS[
+        ("POST", "/api/printer/print-stop")]
     answer = open_(client, "POST", "/api/printer/print-stop", data=json.dumps({"print": "j1"}))
-    assert (answer.status_code, answer.get_json()["code"]) == (404, "front.no_such_request")
+    assert answer.status_code == 202
 
 
 def test_every_printer_example_answer_is_named_in_the_readme():

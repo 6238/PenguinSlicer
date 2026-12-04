@@ -9,8 +9,8 @@ import re
 import pytest
 
 import relay_fake
-from front_helpers import DEV_GROUP, Lines, front
-from penguin_front.cookie import COOKIE_NAME
+from front_helpers import DEV_GROUP, KEY, Lines, front
+from penguin_front.cookie import COOKIE_NAME, CookieKey, Identity
 from printer_helpers import (ASKER, EXAMPLES, VERSION, app, bucket, calls, client,  # noqa: F401
                              example, log, open_, relay)
 from test_rules import BUILT, contract_requests, offered
@@ -24,11 +24,15 @@ REQUESTS = {
     "cancel": ("POST", "/api/printer/deliveries/j5b20e7c4/cancel", None),
     "stop_following": ("POST", "/api/printer/deliveries/j5b20e7c4/stop-following", None),
     "mine": ("GET", "/api/printer/mine", None),
+    "stop_print": ("POST", "/api/printer/print-stop", {"print": "j5b20e7c4"}),
 }
 #: What each call is given beside the asker.
 ARGUMENTS = {"pair": {"code": "b6mq dn77"}, "delivery": {"delivery_id": "j5b20e7c4"},
              "cancel": {"delivery_id": "j5b20e7c4"},
-             "stop_following": {"delivery_id": "j5b20e7c4"}}
+             "stop_following": {"delivery_id": "j5b20e7c4"},
+             "stop_print": {"print_id": "j5b20e7c4"}}
+#: The calls that name a delivery job, or a print, and so may raise `UnknownDelivery`.
+NAMING = ["delivery", "cancel", "stop_following", "stop_print"]
 #: Every answer of the examples' README that a call of these requests may give.
 ANSWERS = sorted((call, file) for call, file in relay_fake.example_answers()
                  if call in REQUESTS)
@@ -44,9 +48,11 @@ def ask(client, call, headers=None, **kwargs):
 # Offered only with a relay.
 
 def test_with_a_relay_every_phase_2_and_phase_5_request_of_the_contract_is_offered(app):
-    # The page's nine printer requests, and the printer connector's file and its code.
+    # The page's ten printer requests, the print stop the last, and the printer connector's
+    # file and its code.
     phase_5 = {request for request, phase in contract_requests().items() if phase == "5"}
-    assert len({(m, p) for m, p in phase_5 if p.startswith("/api/printer")}) == 9
+    assert len({(m, p) for m, p in phase_5 if p.startswith("/api/printer")}) == 10
+    assert ("POST", "/api/printer/print-stop") in phase_5
     assert phase_5 - {(m, p) for m, p in phase_5 if p.startswith("/api/printer")} == {
         ("GET", "/connector.py"), ("GET", "/connector/<wheel>")}
     assert offered(app) == BUILT | phase_5
@@ -133,10 +139,12 @@ def test_without_a_cookie_no_request_reaches_the_relay(app, relay, call):
 
 
 @pytest.mark.parametrize("path, field", [("/api/printer/pairing", "code"),
-                                         ("/api/printer/deliveries", "slice")])
+                                         ("/api/printer/deliveries", "slice"),
+                                         ("/api/printer/print-stop", "print")])
 @pytest.mark.parametrize("body", [b"", b"not json", b"[1]", b'"a string"', b"{}",
-                                  b'{"code": 7, "slice": 7}', b'{"code": null, "slice": null}',
-                                  b'{"code": ["x"], "slice": {"a": 1}}'])
+                                  b'{"code": 7, "slice": 7, "print": 7}',
+                                  b'{"code": null, "slice": null, "print": null}',
+                                  b'{"code": ["x"], "slice": {"a": 1}, "print": true}'])
 def test_a_malformed_body_is_front_bad_request_and_never_reaches_the_relay(
         client, relay, path, field, body):
     answer = open_(client, "POST", path, data=body)
@@ -146,7 +154,7 @@ def test_a_malformed_body_is_front_bad_request_and_never_reaches_the_relay(
 
 # The relay's two exceptions, and any other.
 
-@pytest.mark.parametrize("call", ["delivery", "cancel", "stop_following"])
+@pytest.mark.parametrize("call", NAMING)
 def test_unknown_delivery_is_front_delivery_unknown_as_the_contracts_example(
         client, relay, call):
     relay.fail(call, relay_fake.UnknownDelivery("by the test"))
@@ -156,7 +164,9 @@ def test_unknown_delivery_is_front_delivery_unknown_as_the_contracts_example(
     got = answer.get_json()
     assert {k: v for k, v in got.items() if k != "detail"} == \
         {k: v for k, v in expected.items() if k != "detail"}
-    assert got["detail"] == "no delivery job j5b20e7c4 sent by this user in group dev-group"
+    # A delivery job is its group's: the detail names the group, never a sender
+    # (contracts/wizard-front-server.md, "A delivery job is its group's").
+    assert got["detail"] == "no delivery job j5b20e7c4 in group dev-group"
 
 
 @pytest.mark.parametrize("call", sorted(REQUESTS))
@@ -177,6 +187,27 @@ def test_any_other_exception_of_the_relay_is_front_unexpected_with_its_trace(
     assert "a fault of the relay" in line["trace"]
 
 
+def another_user(app, clock):
+    """A client signed in as Sam Rivera, another user of the development group."""
+    other = app.test_client()
+    other.set_cookie(COOKIE_NAME, CookieKey(KEY).seal(Identity(
+        "u-sam", "Sam Rivera", (("dev-group", "Development Group"),), None,
+        int(clock.now()))))
+    return other
+
+
+@pytest.mark.parametrize("call", NAMING)
+def test_another_user_of_the_group_reaches_the_relay_for_a_delivery_job(app, relay, clock,
+                                                                         call):
+    # Any user of the group may follow, cancel, stop following and stop any delivery job of
+    # the group: the front server asks the relay with the other user's asker and passes its
+    # answer, deciding nothing of the sender itself.
+    answer = ask(another_user(app, clock), call)
+    assert answer.status_code < 300
+    [arguments] = calls(relay, call)
+    assert arguments["asker"] == relay_fake.Asker("u-sam", "Sam Rivera", "dev-group")
+
+
 def test_the_front_server_applies_no_limit_of_its_own_to_these_requests(client, relay):
     for _ in range(300):
         assert ask(client, "printer").status_code == 200
@@ -185,7 +216,7 @@ def test_the_front_server_applies_no_limit_of_its_own_to_these_requests(client, 
 
 def test_the_examples_detail_of_delivery_unknown_has_the_form_the_front_server_writes():
     detail = example("printer-delivery-unknown.json")["detail"]
-    assert re.fullmatch(r"no delivery job j[0-9a-f]{8} sent by this user in group \S+", detail)
+    assert re.fullmatch(r"no delivery job j[0-9a-f]{8} in group \S+", detail)
 
 
 def but_detail(report):
@@ -205,6 +236,20 @@ def test_store_unavailable_is_the_examples_answer_its_detail_naming_the_call(cli
         f"{own}\nthe relay's {call}: StoreUnavailable: the store, by the test"
     assert re.fullmatch(re.escape(own) + r"\nthe relay's printer: StoreUnavailable: .+",
                         expected["detail"])
+
+
+def test_a_print_stop_without_a_print_is_the_examples_bad_request(client, relay):
+    answer = ask(client, "stop_print", data=json.dumps({"delivery": "j5b20e7c4"}))
+    assert (answer.status_code, answer.get_json()) == \
+        (400, example("printer-print-stop-bad-request.json"))
+    assert relay.calls == []
+
+
+def test_a_print_stop_passes_a_watchs_id_as_the_page_sent_it(client, relay):
+    # The page treats `current.print` as opaque: a watch's id reaches the relay unchanged,
+    # and the relay alone decides whether it names the print going on.
+    ask(client, "stop_print", data=json.dumps({"print": "w2b7e40c9d1a85f36"}))
+    assert calls(relay, "stop_print") == [{"asker": ASKER, "print_id": "w2b7e40c9d1a85f36"}]
 
 
 def test_a_pairing_without_a_code_is_the_examples_bad_request(client, relay):

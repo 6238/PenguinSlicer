@@ -81,6 +81,7 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `POST` | `/api/printer/deliveries/<delivery>/cancel` | Cancel a send before the printer starts | 5 |
 | `POST` | `/api/printer/deliveries/<delivery>/stop-following` | Give up a print nobody can hear, by its sender | 5 |
 | `GET` | `/api/printer/mine` | The signed-in user's live delivery job and last print | 5 |
+| `POST` | `/api/printer/print-stop` | Stop the print the printer is running, by any user of the group | 5 |
 | `GET` | `/connector.py` | The printer connector's one file, naming this front server's address; no sign-in | 5 |
 | `GET` | `/connector/<wheel>` | The printer connector's code, one wheel, which `connector.py` fetches; no sign-in | 5 |
 
@@ -96,19 +97,6 @@ front server reads them again itself
 The connector's own requests to the relay, and the connector's offer of a pairing code, are printer
 delivery's and are not part of this contract
 ([printer delivery's guide](../delivery/README.md#how-a-group-and-a-connector-are-paired)).
-
-### To be built: printer delivery after the first prints
-
-One request fixed by
-[the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md)
-and not yet built: the print stop
-([`POST /api/printer/print-stop`](#post-apiprinterprint-stop--stop-a-print)), built in PR-11
-of [the plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md#the-pull-requests).
-The pull request that builds it moves its row into the table above.
-
-| Method | Path | For | Phase |
-|---|---|---|---|
-| `POST` | `/api/printer/print-stop` | Stop the print the printer is running, by any user of the group | 5 |
 
 ## Rules for every request
 
@@ -1005,11 +993,18 @@ names it.
   server passes unchanged with the status the relay gives; the front server's own are
   `front.*`. Every code a page can meet on these requests, its status and what the page does
   with it are in [The codes of the printer requests](#the-codes-of-the-printer-requests).
-- **A delivery job is its sender's.** Every request that names a delivery job
-  (`/api/printer/deliveries/<delivery>`, and the three below it) answers `404`
-  `front.delivery_unknown` for a delivery job sent by another user, one of another group, and
-  one not known, the three answers alike in status and body. Other users of the group see the
-  print through `GET /api/printer` only.
+- **A delivery job is its group's.** Every user of the group may follow, cancel, stop
+  following and stop any delivery job of the group: there are no permissions inside a group
+  ([the design's Security](../docs/specs/2026-12-03-printer-after-first-prints-design.md#security)).
+  Every request that names a delivery job (`/api/printer/deliveries/<delivery>`, the three
+  below it, and the print stop) answers any user of the group, and answers `404` `front.delivery_unknown`
+  for a delivery job of another group and for one not known, the two alike in status and
+  body; its `detail` reads "no delivery job `<id>` in group `<group>`"
+  ([printer-delivery-unknown.json](examples/wizard-front/printer-delivery-unknown.json)).
+  `GET /api/printer/mine` stays the signed-in user's own. A user who did not send the print
+  sees its card where the busy card was, drawn from `current` at each status answer, with the
+  same one button as the sender
+  ([printer-printing-anothers.json](examples/wizard-front/printer-printing-anothers.json)).
 - **Limits,** counted by printer delivery for the signed-in user, each refused `429`
   `delivery.rate_limited` with a `Retry-After` header in whole seconds, 1 to 60, whose
   sentence names the wait: in seconds when `Retry-After` is 30 or less ("Wait 12 seconds,
@@ -1021,7 +1016,7 @@ names it.
   |---|---|
   | `GET /api/printer`, `GET /api/printer/mine` and a `POST /api/printer/deliveries` that is a repeat of a live send, together | 120 |
   | `GET /api/printer/deliveries/<delivery>` | 120 |
-  | `POST /api/printer/deliveries` that is not a repeat, `POST …/cancel`, `POST …/stop-following` and `DELETE /api/printer/pairing`, together | 10 |
+  | `POST /api/printer/deliveries` that is not a repeat, `POST …/cancel`, `POST …/stop-following`, `POST /api/printer/print-stop` and `DELETE /api/printer/pairing`, together | 10 |
   | `POST /api/printer/pairing` answered with a wrong code | 10 |
 
   A progress stream counts toward the user's four progress streams, on slice jobs and
@@ -1070,7 +1065,7 @@ the answer.
 | 6 | `unreachable` | The connector answers, but reports that it cannot reach the printer | Offline |
 | 7 | `not_understood` | The connector reports a main state of the printer that printer delivery does not know | The grey dot and "?" |
 | 8 | `printing`, `heating` or `waiting_for_person` | The printer reports a print going on that has no delivery job (started at its own screen): `waiting_for_person` when paused, `heating` while its stage is heating the bed or the nozzle, `printing` otherwise | Heating, Printing or Waiting |
-| 9 | `failed` | The printer reports that its last print ended badly (failed or stopped at the printer) and nothing has started since | Failed |
+| 9 | `failed` | The printer reports that its last print ended badly and nothing has started since. A print that was stopped, from PenguinSlicer or at the printer's screen, does not hold here: after it the state is `free`, as after a print that finished | Failed |
 | 10 | `free` | The printer reports no print, or that its last print finished | Free |
 
 A delivery job's stage gives the state of rule 5:
@@ -1099,16 +1094,70 @@ server restarted). It is `null` otherwise.
 | `from_penguinslicer` | boolean | `true` for a delivery job; `false` for a print started at the printer's own screen |
 | `sender` | object or null | `{"name": "Alex Chen", "you": false}`: the sender's display name, and whether the sender is the signed-in user, decided by user key and never by name. `null` when `from_penguinslicer` is false |
 | `description` | string or null | The one-line description of the plate, written by the front server ([The one-line description of a plate](#the-one-line-description-of-a-plate)). `null` when `from_penguinslicer` is false |
-| `delivery` | string or null | The delivery job's id, to its sender only; `null` for every other user and for a print started at the printer |
+| `delivery` | string or null | The delivery job's id, for every user of the group; `null` only for a print started at the printer |
 | `sent_at` | string or null | When the send was accepted; `null` for a print started at the printer |
-| `percent` | number or null | The printer's own percent done, 0 to 100; `null` before the print reports it, during `sending`, and after a restart of the front server until the connector's next sync |
+| `print` | string or null | The id a print stop names: the delivery job's id for a print sent from PenguinSlicer; for a print started at the printer, the id of the connector's watch of it, `w` and sixteen lowercase hexadecimal digits, a new one after every break in the watch. `null` for a print started at the printer while the connector reports no watch of it (a connector without the ability to stop a print, or none yet after a restart of the front server). The page treats it as opaque |
+| `stop_offered` | boolean | `true` when the connector listed the ability to stop a print in its last request and the print's start has been allowed (for a print started at the printer, when `print` is not `null`); `false` otherwise. The page offers Stop print exactly when it is `true` |
+| `print_stop` | object or null | The group's print stop of this print ([Stopping a print](#stopping-a-print), below); `null` when there is none |
+| `percent` | number or null | The printer's own percent done, 0 to 100; `null` until the relay holds the print's figures to be this print's (below), during `sending`, and after a restart of the front server until the connector's next sync |
 | `sent_percent` | integer or null | With `sending` only, the share of the plate on its way: of the sliced file's bytes, the share the connector has uploaded to the printer so far, in whole percent rounded down, 0 to 100, from the bytes its delivery job's report names (`bytes_sent`, `bytes_total`) while it uploads. `null` while the delivery job waits or the connector fetches the file (nothing has reached the printer yet), from the start on, for a print started at the printer, and whenever the connector has not reported both figures. The same for every user of the group. No time is given for the rest of the upload, since nothing measures it |
-| `layer`, `total_layers` | integer or null | The layer printing now and the layers in all, as the printer reports them; `null` when not reported |
-| `remaining_min` | integer or null | The printer's own minutes left; `null` when not reported |
-| `waiting_label` | string or null | With `waiting_for_person`: what the printer waits for, in words a user understands ("Paused: the filament ran out"); `null` otherwise |
-| `at_the_printer` | string or null | With `waiting_for_person`: what to do at the printer ("Load new filament, then resume the print on the printer's screen."); `null` otherwise |
+| `layer`, `total_layers` | integer or null | The layer printing now and the layers in all, as the printer reports them; `null` when not reported, and until the relay holds the print's figures to be this print's |
+| `remaining_min` | integer or null | The printer's own minutes left; `null` when not reported, and until the relay holds the print's figures to be this print's. It stays while the print waits for a person |
+| `printer_stages_seen` | list of strings | The stable names of the printer's stages this print has passed (`heating_bed`, `leveling_bed`, `heating_nozzle`, `printing` and the rest of the relay's table), in the order first seen; a stage the relay's table does not list is never in it. Empty before the first. The same for every user of the group |
+| `printer_fault` | object or null | With `waiting_for_person`, the fault the printer waits on ([a fault](#a-fault), below); `null` otherwise |
+| `at_the_printer` | string or null | With `waiting_for_person`, the relay's one fixed sentence: "Fix the error showing on the printer's screen, then resume the print from the printer's screen. To stop the print instead, press Stop print.", without its last sentence when `stop_offered` is `false`; `null` otherwise. The wait is said by `printer_fault`, and is never joined to a stage's name |
 | `stale` | boolean | `true` when nothing fresh has been heard of the print for more than 40 seconds (at exactly 40 it is still fresh), and at once when the printer cannot be reached or its own reports no longer show a print they showed (the figures then being from the last report that showed it): the print has gone quiet ([A print that has gone quiet](../wizard/README.md#a-print-that-has-gone-quiet)). Always `false` for a print started at the printer |
 | `stale_age_s` | integer or null | With `stale` true: the seconds since the last fresh word, as of this answer; `null` otherwise |
+
+**This print's figures.** The relay keeps the first percent and layer it reads after the
+start was allowed (for a print not sent from PenguinSlicer, when it first sees the print),
+and holds the figures to be this print's once the percent is above zero and differs from
+that first percent, or the layer is at least 1, below the layer count and differs from that
+first layer; then for the rest of the print. Until then `percent`, `layer`, `total_layers`
+and `remaining_min` are each `null`, so the layer, layer count, percent and minutes a
+previous print left on the printer are never shown as this print's.
+
+#### A fault
+
+`printer_fault`, wherever it is carried:
+`{"code": "0500-8061", "message": <the printer's sentence> or null, "kind": "print_error" or "health"}`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `code` | string | The fault's key as the printer reports it, in capital hexadecimal digits shown in groups of four joined by hyphens: eight digits for an error of the print (`0500-8061`), sixteen for a health report (`0300-1200-0002-0001`) |
+| `message` | string or null | The printer's own sentence for that code, from the relay's table for the printer's model, which Orca ships ("No print plate detected. Please make sure it is placed correctly."); `null` when the table does not hold the code, holds it with no sentence, or no table serves the printer's model. A page quotes it, marked as the printer's, and shows it as its characters, never as markup |
+| `kind` | string | `print_error` for the printer's error of the print, `health` for a health report. With both standing, the error of the print is the one given; of several health reports, the most serious |
+
+The waiting card shows the printer's sentence quoted with its code, or the code alone when
+`message` is `null`, then `at_the_printer`, and no expected finish. A connector that does not
+pass on the printer's report (a connector of the previous version) is shown as it reports:
+its figures as it gives them, no stages, and no sentence of the fault, only its code.
+
+#### Stopping a print
+
+From the moment Send is pressed until the print ends, the card offers one of Cancel sending,
+until the relay has allowed the start, and Stop print after. Any user of the group may stop
+any print the printer is running, whoever sent it and wherever it was started
+([`POST /api/printer/print-stop`](#post-apiprinterprint-stop--stop-a-print)).
+
+**A print stop**, `current.print_stop`, and the same object in a delivery job's progress
+report:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `state` | string | `asked` (written, not yet given to the connector), `given` (given to the connector in a sync's answer), `sent` (the connector said it told the printer to stop), `lapsed` (the connector did not tell the printer within a minute of the asking), `not_stopped` (the printer still showed the print thirty seconds after it was told) |
+| `by` | object | `{"name": "Sam Rivera", "you": true}`: who asked, and whether it was the signed-in user, decided by user key |
+| `asked_at` | string | When it was asked |
+| `error` | object or null | With `lapsed`, the [error report](error-report.md) `delivery.print_stop_lapsed`, "The print could not be stopped from here." and "Stop it at the printer's screen."; with `not_stopped`, `delivery.printer_did_not_stop`, "The printer did not stop." and "Stop the print at the printer's screen."; `null` otherwise. Both `retryable` true |
+
+While a print stop is `asked`, `given` or `sent` the page shows that it is stopping and offers
+no second press. After `lapsed` or `not_stopped` it shows the report's sentences and offers
+Stop print again; pressing it makes a new print stop. When the print ends, however it ends,
+the print stop is gone and `print_stop` is `null`. A print that finishes before it is stopped
+ends `done`.
+
+Examples: [printer-print-stop-lapsed.json](examples/wizard-front/printer-print-stop-lapsed.json)
+and [printer-print-stop-not-stopped.json](examples/wizard-front/printer-print-stop-not-stopped.json).
 
 **`last_print`**, the group's latest delivery job that has ended, kept until a day after it
 ended, or `null`. A later send of the group replaces it only when that delivery job ends. A
@@ -1120,11 +1169,13 @@ pairing's last print is `null` here, for every page, whether or not it saw the u
 |---|---|---|
 | `sender` | object | `{"name", "you"}`, as in `current` |
 | `description` | string | The one-line description of the plate |
-| `delivery` | string or null | The delivery job's id, to its sender only |
+| `delivery` | string | The delivery job's id, for every user of the group |
 | `sent_at` | string | When the send was accepted |
 | `ended_at` | string | When the delivery job ended |
-| `ended` | string | How it ended: `done` (the printer reported the print finished); `failed` (it ended without a finished print, by a fault or a refusal at the printer, or without having started); `cancelled` (cancelled before the start); `stopped_following` (its sender stopped following it); `given_up` (the relay stopped following it after a day without word). The last two mean that how the print ended is not known |
-| `error` | object or null | The [error report](error-report.md) with which it ended: present with `failed`, `stopped_following` and `given_up` (the last two always `delivery.outcome_unknown`); `null` with `done` and `cancelled` |
+| `ended` | string | How it ended: `done` (the printer reported the print finished); `failed` (it ended without a finished print, by a fault or a refusal at the printer, or without having started); `cancelled` (cancelled before the start); `stopped` (the print was stopped, from PenguinSlicer or at the printer's screen); `stopped_following` (a user of the group stopped following it); `given_up` (the relay stopped following it after a day without word). The last two mean that how the print ended is not known |
+| `stopped_by` | object or null | With `stopped`, who stopped it, as the final report's `stopped_by` ([How a print ended](#how-a-print-ended)); `null` otherwise |
+| `error` | object or null | The [error report](error-report.md) with which it ended: present with `failed`, `stopped_following` and `given_up` (the last two always `delivery.outcome_unknown`); `null` with `done`, `cancelled` and `stopped` |
+| `printer_fault` | object or null | The fault the print ended with ([a fault](#a-fault)), as the final report's; `null` when none, and `null` with `stopped`, a cancelling code being the sign of a stop and not a fault |
 | `layer`, `total_layers` | integer or null | The last layer the printer reported for it, and the layers in all; `null` when the printer reported none |
 
 Users of one group see each other's names and descriptions; nobody outside the group sees
@@ -1154,15 +1205,24 @@ way, 40 percent of it uploaded),
 [printer-printing-yours.json](examples/wizard-front/printer-printing-yours.json) (the user's
 own print),
 [printer-busy-at-the-printer.json](examples/wizard-front/printer-busy-at-the-printer.json) (a
-print started at the printer's screen),
+print started at the printer's screen, its figures this print's),
 [printer-waiting-for-person.json](examples/wizard-front/printer-waiting-for-person.json)
-(another user's print waiting for filament),
+(the user's own print waiting at its start because the plate is not in place: its figures
+not yet this print's),
+[printer-printing-anothers.json](examples/wizard-front/printer-printing-anothers.json)
+(another user's print, as every user of the group sees it),
 [printer-gone-quiet.json](examples/wizard-front/printer-gone-quiet.json) (offline, with a
 followed print gone quiet),
 [printer-offline-at-least.json](examples/wizard-front/printer-offline-at-least.json) (offline
 since before a restart of the front server),
 [printer-failed.json](examples/wizard-front/printer-failed.json) (the last print failed at
-layer 51) and
+layer 51, with the printer's fault),
+[printer-free-after-stop.json](examples/wizard-front/printer-free-after-stop.json) (free,
+after a print was stopped at the printer's screen),
+[printer-print-stop-lapsed.json](examples/wizard-front/printer-print-stop-lapsed.json) (a
+print stop that did not reach the printer),
+[printer-print-stop-not-stopped.json](examples/wizard-front/printer-print-stop-not-stopped.json)
+(a print stop the printer did not obey) and
 [printer-not-followed.json](examples/wizard-front/printer-not-followed.json) (offline, after
 the user stopped following a print).
 
@@ -1234,7 +1294,7 @@ request is then refused, and the connector says on its own screen that it has be
 |---|---|---|---|
 | `200` | Unpaired, or the group had no printer paired | `{"printer": <the printer object>}`, its `state` `no_printer` | [printer-unpaired.json](examples/wizard-front/printer-unpaired.json) |
 | `409` | A delivery job of the group has not ended | `delivery.unpair_while_printing`, `retryable` true | [printer-unpair-while-printing.json](examples/wizard-front/printer-unpair-while-printing.json) |
-| `429` | The user's limit of sends that are not repeats, cancels, stop-followings and unpairings | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
+| `429` | The user's limit of sends that are not repeats, cancels, stop-followings, print stops and unpairings | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
 
 **Mark:** yes. **Repeat:** safe; unpairing a group with no record answers the same `200`.
 **Limit:** with sends that are not repeats, cancels and stop-followings, 10 a minute for
@@ -1364,22 +1424,24 @@ contract's. A field the report does not carry is left out, never `null`.
 | `state` | always | `queued` (the connector has not collected it), `running`, or one of the final `done`, `failed`, `cancelled` |
 | `stage` | always | One of the nine stages below; a final report keeps the stage it ended in |
 | `stage_label` | always | The stage in words, printer delivery's own; the page shows it under the print card's track and never acts on it |
-| `fraction` | when known | How far through the whole delivery job, 0 to 1: the stages before the print take its first tenth (fetching 0 to 0.02, uploading 0.02 to 0.08, `starting` and `start_not_shown` 0.08 throughout, and `printing` at 0 percent 0.10) and the print's percent the rest; `1.0` on `done`; left out while waiting, when the printer reports no percent, and on `failed` and `cancelled` |
+| `fraction` | when known | How far through the whole delivery job, 0 to 1: the stages before the print take its first tenth (fetching 0 to 0.02, uploading 0.02 to 0.08, `starting` and `start_not_shown` 0.08 throughout, and `printing` at 0 percent 0.10) and the print's percent the rest; `1.0` on `done`; left out while waiting, while `printing` while `percent` is left out (it is never computed from a percent not yet this print's), and on `failed` and `cancelled` |
 | `elapsed_s` | always | Seconds, to one decimal place, since the connector collected it; `0.0` while `queued` |
-| `expected_s` | while `printing` with `remaining_min` | `elapsed_s` plus the printer's minutes left, to one decimal place |
+| `expected_s` | while `printing` with `remaining_min` | `elapsed_s` plus the printer's minutes left, to one decimal place; left out while `remaining_min` is, and while `waiting_for_person` |
 | `sequence` | always | Rises by one with every report of the delivery job, within one front server process (see the stream's rule below) |
 | `file` | always | The sliced file's name |
 | `cancel_requested` | while a cancel is marked and has not taken effect | `true` |
 | `bytes_sent`, `bytes_total` | while `downloading` or `uploading` | The bytes moved so far and in all |
 | `waited_s` | while `start_not_shown` | Seconds since the start command, or since the start was allowed for a connector restarted since |
-| `printer_stage`, `printer_stage_label` | while `printing` or `waiting_for_person`, and kept on the final report | What the printer reports it is doing, as a stable name (`heating_bed`, `heating_nozzle`, `leveling_bed`, `cleaning_nozzle`, `printing`, `paused_by_user` and the rest, `stage_<n>` for one printer delivery does not know) and in words |
-| `percent`, `layer`, `total_layers`, `remaining_min` | each when the printer reports it, kept on the final report | The printer's own figures, passed as reported, never smoothed |
-| `waiting_for`, `waiting_label`, `at_the_printer` | while `waiting_for_person` | What the printer waits for, as a stable name (`paused`, `paused_by_user`, `paused_filament_runout`, `paused_cover_open` and the rest of printer delivery's table) and in words, and what to do at the printer |
-| `printer_error`, `printer_error_meaning` | while `waiting_for_person`, when the printer has set an error code | The printer's code, and its meaning where printer delivery knows it |
+| `printer_stage`, `printer_stage_label` | while `printing` or `waiting_for_person`, and kept on the final report | What the printer reports it is doing, as a stable name (`heating_bed`, `heating_nozzle`, `leveling_bed`, `cleaning_nozzle`, `printing`, `paused_by_user` and the rest of the relay's table) and in words; left out for a stage the relay's table does not list, whose number goes to the log |
+| `printer_stages_seen` | while `printing` or `waiting_for_person`, kept on the final report | As `current.printer_stages_seen` of [the printer object](#the-printer-object) |
+| `percent`, `layer`, `total_layers`, `remaining_min` | each once the relay holds it to be this print's, as `current`'s are, kept on the final report | The printer's own figures, passed as reported, never smoothed; left out before |
+| `at_the_printer` | while `waiting_for_person` | The relay's fixed sentence, as in `current` |
 | `unrecognised` | when the printer reported a value printer delivery does not know | The value, for the log; the page never shows it |
 | `stale`, `stale_age_s` | while nothing fresh has been heard for more than 40 seconds, and at once while the printer cannot be reached or its own reports no longer show a print they showed | `true`, and the seconds since the last fresh word, as of this report or answer |
-| `error` | with `failed` | The [error report](error-report.md); `delivery.outcome_unknown` when the sender stopped following it or the relay gave it up |
-| `failure_details` | with `failed`, when the printer itself reported the print failed (`error` `delivery.print_failed`) | A string of at most 300 characters, for a user to read under the failed print card's folded Details: what the printer reported of the fault, its own error code as a person reads it ("The printer reported error 0300 4002.", or that it gave none), and where to look for more ("The printer's screen shows the fault and its own help for it."). Printer delivery's own words from the printer's report alone: never a cause or a check printer delivery does not know. Left out on every other report, and on a failure the printer did not report (a fetch, an upload or a start that failed, a print stopped at the printer, a print that vanished, `delivery.outcome_unknown`). Kept on the final report, so a stream reopened, `GET /api/printer/deliveries/<delivery>` and `GET /api/printer/mine` carry it after a restart |
+| `error` | with `failed` | The [error report](error-report.md); `delivery.outcome_unknown` when a user of the group stopped following it or the relay gave it up |
+| `printer_fault` | while `waiting_for_person`; always on a final report | While waiting, the fault the printer waits on; on a final report the fault the print ended with, [a fault](#a-fault) as in `current`, `null` when none (as for a job that ended before the print, or a stopped print). Kept on the final report, so a stream reopened, `GET /api/printer/deliveries/<delivery>` and `GET /api/printer/mine` carry it after a restart |
+| `stopped_by` | on a final `cancelled` report of a print that was stopped | `{"kind": "user", "name", "you"}` for a print stop from PenguinSlicer, `you` decided by user key for each answer; `{"kind": "printer"}` for a stop at the printer's screen ([How a print ended](#how-a-print-ended)) |
+| `print_stop` | while the group's print stop names this delivery job | The print stop, as in `current` ([Stopping a print](#stopping-a-print)) |
 | `sliced_file_kept` | on a final report only, always present there | Named apart from a slice job's `sliced_file`, which is the sliced file's details and a different shape. Put in by printer delivery, from the front server's reckoning of the sliced file's keeping (the relay asks it through `sliced_files.expiry` of [the relay and its caller](relay-caller.md#the-sliced-files)), so the front server passes it on unchanged. `{"slice", "expires_at", "expires_in_s"}`: the slice job's id, the sliced file's new moment of expiry (two hours after this delivery job ended, or two hours after the slice ended if that is later) and the seconds from this answer to it, which the page counts on its own clock; `null` when the sliced file is no longer kept |
 
 The nine stages, in the order a delivery job meets them; a delivery job may skip a stage, and
@@ -1394,7 +1456,7 @@ returns from `waiting_for_person` to `printing`:
 | `uploading` | Sending the file to the printer | `running` | The connector uploads it to the printer | Yes |
 | `starting` | Starting the print | `running` | The start was allowed; the start command and the wait for the printer to show the print | No |
 | `start_not_shown` | The printer has the file and has not shown the print yet | `running` | The start command went a minute ago and the printer has not shown the print | No |
-| `printing` | Printing | `running`, then `done` or `failed` | The printer's own reports | No |
+| `printing` | Printing | `running`, then `done`, `failed`, or `cancelled` when the print was stopped | The printer's own reports | No |
 | `waiting_for_person` | The printer is waiting for someone | `running` | The print is under way and waits for someone at the printer; never an end | No |
 
 The labels are printer delivery's words from phase 5; a stage is never renamed once released,
@@ -1402,12 +1464,40 @@ from the first release, and a new one is added to this table in the commit that 
 stage a page does not know is shown by its `stage_label` alone, under Sending.
 
 Examples: [printer-delivery-printing.json](examples/wizard-front/printer-delivery-printing.json)
-(printing, at layer 76 of 200),
+(printing, at layer 76 of 200, its figures this print's),
+[printer-delivery-waiting.json](examples/wizard-front/printer-delivery-waiting.json)
+(waiting for a person, its figures not yet this print's),
 [printer-delivery-done.json](examples/wizard-front/printer-delivery-done.json) (done, with
 `sliced_file_kept`),
 [printer-delivery-failed.json](examples/wizard-front/printer-delivery-failed.json) (failed at
-layer 51 on the printer's fault, with `failure_details`), and the reports in
-[printer-delivery-events.txt](examples/wizard-front/printer-delivery-events.txt).
+layer 51 on the printer's fault, a code its table does not hold),
+[printer-delivery-ended-while-waiting.json](examples/wizard-front/printer-delivery-ended-while-waiting.json),
+[printer-delivery-stopped-at-printer.json](examples/wizard-front/printer-delivery-stopped-at-printer.json),
+[printer-delivery-stopped-by-user.json](examples/wizard-front/printer-delivery-stopped-by-user.json),
+[printer-delivery-upload-failed.json](examples/wizard-front/printer-delivery-upload-failed.json)
+(`delivery.upload_failed`, whose sentence says the printer's storage may be full), and the
+reports in [printer-delivery-events.txt](examples/wizard-front/printer-delivery-events.txt).
+
+#### How a print ended
+
+| What the relay sees | The final report | `last_print.ended` |
+|---|---|---|
+| The printer reports the print finished | `done` | `done` |
+| The print ended after the connector told the printer to stop it | `cancelled`, `stopped_by` `{"kind": "user", …}`, naming the user who pressed Stop print | `stopped` |
+| The print ended with a sign of a stop at the printer's screen (the printer's fault is one of the relay's cancelling codes). A cancelling code is the sign of the stop, not a fault: a stopped print's `printer_fault` is `null` | `cancelled`, `stopped_by` `{"kind": "printer"}` | `stopped` |
+| The print ended while it waited for a person with a fault, with no sign of a stop | `failed`, `delivery.print_ended_while_waiting` ("The print ended while the printer was waiting for someone."), with `printer_fault` | `failed` |
+| Any other bad ending of a print | `failed`, `delivery.print_failed` ("The print failed."), with `printer_fault` | `failed` |
+
+A stopped print's final report has `state` `cancelled`, which
+[the progress report](progress-report.md) allows once the work has stopped, with
+`stopped_by`, and never `cancel_reason`. So a page of the previous version shows it as a
+cancel, and never meets a final state it does not know. After a stop the printer's `state`
+is `free` (rule 9 of `state` does not hold for a stopped print), as after a print that
+finished ([printer-free-after-stop.json](examples/wizard-front/printer-free-after-stop.json)).
+The remedies of `delivery.start_being_sent` and `delivery.cancel_too_late` name Stop print:
+"Look at the printer: if this print starts, press Stop print or stop it at the printer's
+screen; if it does not, wait for this print's report to end before sending it again." and
+"Press Stop print, or stop the print at the printer's screen, if it should not go on."
 
 #### `GET /api/printer/deliveries/<delivery>`
 
@@ -1417,7 +1507,7 @@ asking every two seconds where a stream cannot be had.
 **Answers.** `200` `{"progress": <the delivery job's progress report>}`, with `sliced_file_kept`
 when it is final ([printer-delivery-printing.json](examples/wizard-front/printer-delivery-printing.json),
 [printer-delivery-done.json](examples/wizard-front/printer-delivery-done.json)). `404`
-`front.delivery_unknown` for a delivery job of another user or group, or not known
+`front.delivery_unknown` for a delivery job of another group, or not known
 ([printer-delivery-unknown.json](examples/wizard-front/printer-delivery-unknown.json)).
 `429` `delivery.rate_limited`, with `Retry-After`, past 120 of these in the user's minute,
 the page asking again after the wait and showing nothing
@@ -1474,8 +1564,8 @@ on which the page follows the delivery job by asking
 | `409` | The relay has allowed the start, and the connector has not said the start command went | `delivery.start_being_sent`, `retryable` false | [printer-cancel-start-being-sent.json](examples/wizard-front/printer-cancel-start-being-sent.json) |
 | `409` | The connector said the start command went, or the printer showed the print | `delivery.cancel_too_late`, `retryable` false | [printer-cancel-too-late.json](examples/wizard-front/printer-cancel-too-late.json) |
 | `409` | It ended `done` or `failed` | `delivery.already_finished`, `retryable` false | [printer-already-finished.json](examples/wizard-front/printer-already-finished.json) |
-| `404` | Not known, or not the user's | `front.delivery_unknown` | [printer-delivery-unknown.json](examples/wizard-front/printer-delivery-unknown.json) |
-| `429` | The user's limit of sends that are not repeats, cancels, stop-followings and unpairings | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
+| `404` | Not known, or of another group | `front.delivery_unknown` | [printer-delivery-unknown.json](examples/wizard-front/printer-delivery-unknown.json) |
+| `429` | The user's limit of sends that are not repeats, cancels, stop-followings, print stops and unpairings | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
 
 Neither `409` of the start says the print started; the page goes on following.
 
@@ -1486,7 +1576,7 @@ unpairing, 10 a minute for each user.
 
 #### `POST /api/printer/deliveries/<delivery>/stop-following` — stop following
 
-**For:** Stop following, offered to and accepted from the sender of the print only, for a
+**For:** Stop following, offered to and accepted from any user of the group, for a
 delivery job past the start whose report is stale ([Stop following](../delivery/README.md#stop-following)).
 
 **Answers.**
@@ -1498,8 +1588,8 @@ delivery job past the start whose report is stale ([Stop following](../delivery/
 | `409` | Past the start, the printer answers and has not shown the print yet | `delivery.start_not_shown_yet`, `retryable` false | [printer-stop-following-start-not-shown-yet.json](examples/wizard-front/printer-stop-following-start-not-shown-yet.json) |
 | `409` | The start was not yet allowed | `delivery.not_started`, `retryable` false, `action` `cancel` | [printer-stop-following-not-started.json](examples/wizard-front/printer-stop-following-not-started.json) |
 | `409` | It ended otherwise | `delivery.already_finished`, `retryable` false | [printer-already-finished.json](examples/wizard-front/printer-already-finished.json) |
-| `404` | Not known, or not the user's | `front.delivery_unknown` | [printer-delivery-unknown.json](examples/wizard-front/printer-delivery-unknown.json) |
-| `429` | The user's limit of sends that are not repeats, cancels, stop-followings and unpairings | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
+| `404` | Not known, or of another group | `front.delivery_unknown` | [printer-delivery-unknown.json](examples/wizard-front/printer-delivery-unknown.json) |
+| `429` | The user's limit of sends that are not repeats, cancels, stop-followings, print stops and unpairings | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
 
 **Mark:** yes. **Repeat:** a repeat after it was accepted answers `200` with the same final
 report. **Limit:** with sends that are not repeats, cancels and unpairing, 10 a minute for
@@ -1535,6 +1625,49 @@ the page asks again after the wait and shows nothing.
 
 **Repeat:** safe. **Limit:** with `GET /api/printer`, 120 a minute for each user.
 
+### `POST /api/printer/print-stop` — stop a print
+
+**For:** Stop print on the print card, after the card's question ("Stop Alex Chen's print of
+2 instances of Pulley v3? This cannot be undone."), offered to any user of the group when
+`current.stop_offered` is `true` ([Stopping a print](#stopping-a-print)).
+
+**Request.** `{"print": "<current.print>"}`. A body that is not a JSON object, or whose
+`print` is missing or not a string, is `400` `front.bad_request` and never reaches the relay
+([printer-print-stop-bad-request.json](examples/wizard-front/printer-print-stop-bad-request.json)).
+
+**What the relay does.** It writes the print stop to the paired-printer record, with who
+asked and when, before it answers, so that a deploy does not lose it. One print stop for a
+printer at a time: a second press, by the same user or another, while one is `asked`, `given`
+or `sent` for the same print is answered `202` with that one, and changes nothing. It gives
+the print stop to the connector at each sync; the connector tells the printer only when it
+has watched that same print without a break since before the print stop was asked, so a
+print stop never reaches a print that began later; a print stop pressed before the printer
+shows the print names the delivery job, and the connector acts on the first watch of that
+job's print that its own process started, so it too never reaches a print that began later.
+
+**Answers,** checked in this order after the front server's `400`:
+
+| Status | When | Body | Example |
+|---|---|---|---|
+| `202` | Accepted, or a print stop of this print is already `asked`, `given` or `sent` | `{"printer": <the printer object>}`, the print stop in its `current` | [printer-print-stop-accepted.json](examples/wizard-front/printer-print-stop-accepted.json) |
+| `429` | The user's limit of sends that are not repeats, cancels, stop-followings, print stops and unpairings | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
+| `404` | `print` is neither a watch's id nor a delivery job of the current group | `front.delivery_unknown` | [printer-delivery-unknown.json](examples/wizard-front/printer-delivery-unknown.json) |
+| `409` | `print` names a delivery job of the group that has ended | `delivery.already_finished`, `retryable` false | [printer-print-stop-already-finished.json](examples/wizard-front/printer-print-stop-already-finished.json) |
+| `409` | Nothing is printing: `current` is `null`, or `print` is a watch's id other than the watch the relay holds for the printer | `delivery.nothing_printing`, `retryable` false | [printer-print-stop-nothing-printing.json](examples/wizard-front/printer-print-stop-nothing-printing.json) |
+| `409` | `print` names a delivery job of the group whose start the relay has not yet allowed | `delivery.not_started`, `retryable` false, `action` `cancel` | [printer-stop-following-not-started.json](examples/wizard-front/printer-stop-following-not-started.json) |
+| `409` | The connector did not list the ability to stop a print in its last request | `delivery.print_stop_unavailable`, `retryable` false | [printer-print-stop-unavailable.json](examples/wizard-front/printer-print-stop-unavailable.json) |
+| `503` | The relay's store could not be written | `front.state_bucket_unreachable`, `retryable` true | [printer-state-bucket-unreachable.json](examples/wizard-front/printer-state-bucket-unreachable.json) |
+
+A print stop asked while the connector is silent, restarted or cannot reach the printer is
+accepted, and lapses after its minute. `delivery.already_finished` reads "This print has
+already ended, so there is nothing to cancel, stop or stop following.", and
+`delivery.not_started` "This print has not been started on the printer yet, so it can still
+be cancelled.", so that each fits every request that answers it.
+
+**Mark:** yes. **Repeat:** a press repeated while the print stop is live answers `202` with
+the same one. **Limit:** with sends that are not repeats, cancels, stop-followings and
+unpairing, 10 a minute for each user.
+
 ### The codes of the printer requests
 
 Every error report a page can meet on these requests, in an answer or as the `error` of a
@@ -1547,20 +1680,30 @@ delivery's and the page shows them as they are; a code not listed is shown and n
 | `front.slice_unknown` | `404` | send | false | Shows it in place of Send, with Slice again |
 | `front.sliced_file_not_ready` | `409` | send | false | A fault of the page; shown |
 | `front.sliced_file_expired` | `410` | send | false | The expired message, with Slice again |
-| `front.delivery_unknown` | `404` | a delivery job's requests | false | Asks `GET /api/printer/mine` and follows `live` when it uses the plate's slice job, else shows `last_print` when it does, else nothing |
+| `front.delivery_unknown` | `404` | a delivery job's requests, print stop | false | Asks `GET /api/printer/mine` and follows `live` when it uses the plate's slice job, else shows `last_print` when it does, else nothing |
 | `front.too_many_streams` | `429` | a delivery job's stream | true | Follows by asking every two seconds; shows nothing |
-| `delivery.rate_limited` | `429`, `Retry-After` | any | true | On pairing: the field and Pair off for the wait, with the sentence. On a status request or a delivery job's report: asks again after the wait, showing nothing. On a send, cancel, stop-following or unpairing: the sentence where the button is |
+| `delivery.rate_limited` | `429`, `Retry-After` | any | true | On pairing: the field and Pair off for the wait, with the sentence. On a status request or a delivery job's report: asks again after the wait, showing nothing. On a send, cancel, stop-following, print stop or unpairing: the sentence where the button is |
 | `delivery.pairing_code_unknown` | `404` | pair | true | The sentence in red under the field; to a request it had sent before, asks `GET /api/printer` first and shows the success if a printer is now paired |
 | `delivery.already_paired` | `409` | pair | false | The sentence in red under the field |
 | `delivery.unpair_while_printing` | `409` | unpair | true | The sentence under the link, which stays off; asks `GET /api/printer` |
 | `delivery.not_paired`, `delivery.connector_never_reported`, `delivery.connector_silent`, `delivery.no_printer_status`, `delivery.printer_unreachable`, `delivery.printer_state_unrecognised`, `delivery.printer_busy`, `delivery.printer_paused` | `409` | send | as listed above | The sentence in place of Send; never sent again by itself; asks `GET /api/printer` at once |
 | `delivery.job_in_flight` | `409` | send | true | To a send it had sent before: asks `GET /api/printer/mine` and follows `live` when it uses the same slice job. Otherwise as the row above |
 | `delivery.start_being_sent`, `delivery.cancel_too_late` | `409` | cancel | false | The sentence on the print card; Cancel sending goes; goes on following |
-| `delivery.already_finished` | `409` | cancel, stop-following | false | Asks the delivery job's report and shows how it ended |
+| `delivery.already_finished` | `409` | cancel, stop-following, print stop | false | Asks the delivery job's report and shows how it ended |
 | `delivery.still_reporting`, `delivery.start_not_shown_yet` | `409` | stop-following | false | Stopping is refused; asks the delivery job's report and shows its figures |
-| `delivery.not_started` | `409` | stop-following | false | Its `action` `cancel`: offers Cancel sending |
+| `delivery.not_started` | `409` | stop-following, print stop | false | Its `action` `cancel`: offers Cancel sending |
 | `delivery.outcome_unknown` | (in a report) | a final `failed` report | false | The card goes; "Stopped following your print on Shop H2S. How it ended is not known." after the user's own Stop following, else the report's sentences; never shown as a failed print |
-| Any other `delivery.*` | (in a report) | a final `failed` report | as given | The failure on the print card in its sentences, with the report's `failure_details` under the folded Details when it carries one; with `action` `slice_again`, Slice again; Send comes back for the same sliced plate while `sliced_file_kept` is not `null` |
+| `delivery.print_failed` | (in a report) | a final `failed` report | true | "The print failed at 8:50 pm.", then the printer's sentence of `printer_fault` quoted; the layer reached, the stages seen and the fault's code under the folded Details |
+| `delivery.print_ended_while_waiting` | (in a report) | a final `failed` report | true | A line that says the print ended while the printer waited, neither stopped nor failed, with the time, then the printer's sentence quoted; Details as above |
+| Any other `delivery.*` | (in a report) | a final `failed` report | as given | The failure on the print card in its sentences; with `action` `slice_again`, Slice again; Send comes back for the same sliced plate while `sliced_file_kept` is not `null` |
+
+| `delivery.nothing_printing` | `409` | print stop | false | The sentence on the print card; asks `GET /api/printer` |
+| `delivery.print_stop_unavailable` | `409` | print stop | false | The sentence on the print card; Stop print goes |
+| `delivery.print_stop_lapsed`, `delivery.printer_did_not_stop` | (in `print_stop.error`) | the printer's status, a delivery job's report | true | The sentences on the print card in amber; Stop print comes back |
+
+A final `cancelled` report with `stopped_by` is shown as stopped ("Stopped by Sam Rivera at
+8:50 pm.", "Stopped by you at 8:50 pm.", "Stopped at the printer at 8:50 pm."), never as
+"Sending cancelled"; the wizard writes these lines in the browser's time.
 
 ### What a restart of the front server does
 
@@ -1569,7 +1712,7 @@ quietly, which the rules for repeating above make safe. Then:
 
 | Request | In the seconds after a restart |
 |---|---|
-| `GET /api/printer` | The paired-printer record and the delivery jobs' records are in the state bucket, so `state` is never `no_printer` for a paired group. Until a connector's first sync, at most ten seconds plus up to ten of random wait after the front server answers again, its printer is `not_heard_from`, with `current` naming a delivery job that has not ended, its figures `null`; `last_print` is as before. A connector whose offline time was recorded before the restart is `offline` with `silent_at_least` false; one that went silent just before the restart is `not_heard_from` for two minutes, then `offline` with `silent_at_least` true and `silent_for_s` counted from the restart |
+| `GET /api/printer` | The paired-printer record and the delivery jobs' records are in the state bucket, so `state` is never `no_printer` for a paired group. Until a connector's first sync, at most ten seconds plus up to ten of random wait after the front server answers again, its printer is `not_heard_from`, with `current` naming a delivery job that has not ended, its figures `null`; `last_print` is as before. A connector whose offline time was recorded before the restart is `offline` with `silent_at_least` false; one that went silent just before the restart is `not_heard_from` for two minutes, then `offline` with `silent_at_least` true and `silent_for_s` counted from the restart. A delivery job's figures already held to be this print's stay so, the marks being in its record, and are `null` until the connector's next sync brings them; a print started at the printer has no record, so its figures are withheld again until they are seen to change |
 | `POST /api/printer/pairing` | Codes on offer are in the relay's memory and are lost: a code typed before the connector offers it again, within half a minute, is `404` `delivery.pairing_code_unknown`. A code typed just before the restart is already in its record; the connector collects its token at its next offer |
 | `DELETE /api/printer/pairing` | As before the restart |
 | `POST /api/printer/deliveries` | Refused `delivery.connector_never_reported` until the group's connector syncs, then as before |
@@ -1578,6 +1721,7 @@ quietly, which the rules for repeating above make safe. Then:
 | `…/cancel` | A cancel is written to the record before it is answered; a delivery job the connector holds learns of it at the connector's next sync |
 | `…/stop-following` | A delivery job past the start whose connector has not synced since the restart is stale once more than 40 seconds have passed since the restart, and may be stopped following from then |
 | `GET /api/printer/mine` | From the records, as before the restart |
+| `POST /api/printer/print-stop` | A print stop is written to the paired-printer record before it is answered. One asked before the restart is given to the connector at its next sync, and its minute counts from when it was asked, across the restart. A connector's word that it told the printer, lost to the restart, is said again at its next sync. `GET /api/printer` reads `current.print_stop` from the paired-printer record; for a print started at the printer, `print` is `null` and `stop_offered` `false` until the connector's next sync names its watch |
 
 A delivery job's deadlines run on across a restart: the 3 minutes to be collected and the 15
 from collection to the start are counted from the times its record holds. The day without word
@@ -1590,7 +1734,7 @@ after which the relay gives a print up starts again at a restart.
 | Who sent a delivery job, with "(you)" for the user's own | `GET /api/printer`: `current.sender` and `last_print.sender` (`name`, `you`) |
 | The plate's one-line description | `GET /api/printer`: `current.description`, `last_print.description` |
 | When a print ended and, for a failure, its layer | `GET /api/printer`: `last_print.ended_at`, `last_print.ended`, `last_print.layer`, `last_print.total_layers`; the final report's `layer` and `total_layers`; `GET /api/printer/mine`: `last_print.ended_at` |
-| Stop following accepted from the sender only | `POST /api/printer/deliveries/<delivery>/stop-following`, a delivery job's request and so its sender's only; the link offered when `current.delivery` is not `null` and `current.stale` is true |
+| Stop following accepted from any user of the group | `POST /api/printer/deliveries/<delivery>/stop-following`; the link offered when `current.delivery` is not `null` and `current.stale` is true |
 | The printer's name as the printer reports it | `GET /api/printer`: `name` |
 | The sliced file each delivery job used | The delivery job object's `slice`; the final report's `sliced_file_kept.slice` |
 | The user's live delivery job and last print | `GET /api/printer/mine`: `live`, `last_print` |
@@ -1600,7 +1744,14 @@ after which the relay gives a print up starts again at a restart.
 | A connector too old | `GET /api/printer`: `connector.outdated` |
 | When the sliced file expires after a print | The final report's `sliced_file_kept` |
 | The share of a plate sent, while it is on its way | `GET /api/printer`: `current.sent_percent`; the sender's own print card also from its report's `bytes_sent` and `bytes_total` |
-| A failed print's details, under the print card's folded Details | The final `failed` report's `failure_details` |
+| Every user's card for the print going on, and every user's Cancel sending and Stop following | `GET /api/printer`: `current.delivery`, for every user of the group |
+| How a print ended, and who stopped it | `GET /api/printer`: `last_print.ended`, `last_print.stopped_by`, `last_print.printer_fault`; the final report's `state`, `stopped_by`, `printer_fault` and `error` |
+| Whether to offer Stop print, and the id to name | `GET /api/printer`: `current.stop_offered`, `current.print` |
+| Who asked a print stop, whether it is still on its way, and why it did not stop the print | `GET /api/printer`: `current.print_stop`; a delivery job's report: `print_stop` |
+| The layer reached, the stages and the fault's code, under a print's folded Details | The final report's `layer`, `total_layers`, `printer_stages_seen` and `printer_fault.code` |
+| A print's figures, only once they are this print's, and "not known yet" before | `GET /api/printer`: `current.percent`, `current.layer`, `current.total_layers`, `current.remaining_min`, each `null` until then; a delivery job's report: the same fields and `expected_s`, left out until then |
+| Which stages of the printer to tick | `GET /api/printer`: `current.printer_stages_seen`; a delivery job's report: `printer_stages_seen` |
+| The printer's own words for the fault a print waits on, its code, and what to do at the printer | `GET /api/printer`: `current.printer_fault`, `current.at_the_printer`; a delivery job's report: `printer_fault`, `at_the_printer` |
 
 ### To be built: printer delivery after the first prints
 
@@ -1721,238 +1872,8 @@ again by itself, and `GET /api/printer` asked at once.
 | Code | In | Example | Built in |
 |---|---|---|---|
 | `delivery.filament_source_empty_at_start` | A final `failed` report, at the stage `starting`: when the printer connector was about to start the print, the chosen slot held no spool, so it started nothing and removed the file it had sent. `retryable` true | [`printer-delivery-filament-source-empty-at-start.json`](examples/to-be-built/wizard-front/printer-delivery-filament-source-empty-at-start.json) | PR-14 |
-| `delivery.upload_failed` | A final `failed` report, at the stage `uploading`, as today; its sentence now says the printer's storage may be full. `retryable` true | [`printer-delivery-upload-failed.json`](examples/to-be-built/wizard-front/printer-delivery-upload-failed.json) | PR-10 |
 
-The page shows each as it shows any other `delivery.*` failure in a report.
-
-#### A delivery job is its group's
-
-Built in PR-10. Every user of the group may follow, cancel and stop following any delivery
-job of the group: there are no permissions inside a group
-([the design's Security](../docs/specs/2026-12-03-printer-after-first-prints-design.md#security)).
-So, in place of "A delivery job is its sender's" under
-[Rules for every printer request](#rules-for-every-printer-request):
-
-- `current.delivery` and `last_print.delivery` carry the delivery job's id for every user of
-  the group, not to its sender only; each is `null` only for a print not sent from
-  PenguinSlicer.
-- Every request that names a delivery job (`/api/printer/deliveries/<delivery>`, the three
-  below it, and the print stop below) answers any user of the group. It answers `404`
-  `front.delivery_unknown` for a delivery job of another group and for one not known, the two
-  alike in status and body; its `detail` reads "no delivery job `<id>` in group `<group>`"
-  ([`printer-delivery-unknown.json`](examples/to-be-built/wizard-front/printer-delivery-unknown.json)).
-- Stop following is offered to, and accepted from, any user of the group.
-- `GET /api/printer/mine` stays the signed-in user's own.
-
-A user who did not send the print sees its card where the busy card was, drawn from
-`current` at each status answer, with the same one button as the sender
-([`printer-printing-anothers.json`](examples/to-be-built/wizard-front/printer-printing-anothers.json):
-another user's print, as every user of the group sees it). PR-9 moves a copy of it over the
-as-built examples and leaves it in place: in its copy `current.delivery` is `null`, and
-`last_print` has neither `stopped_by` nor `printer_fault`. PR-10 moves it over its copy as
-shown here and deletes it.
-
-#### The print going on now: its figures, its stages and the printer's fault
-
-Built in PR-9. [`current`](#the-printer-object) changes so:
-
-| Field | Type | Meaning |
-|---|---|---|
-| `percent`, `layer`, `total_layers`, `remaining_min` | number or null | Each `null` until the relay holds it to be this print's, then the printer's own figure for the rest of the print. The relay keeps the first percent and layer it reads after the start was allowed (for a print not sent from PenguinSlicer, when it first sees the print), and a figure is this print's once the percent is above zero and differs from that first percent, or the layer is at least 1, below the layer count and differs from that first layer. So the layer, layer count, percent and minutes a previous print left on the printer are never shown as this print's. `remaining_min` stays while the print waits for a person |
-| `printer_stages_seen` | list of strings | The stable names of the printer's stages this print has passed (`heating_bed`, `leveling_bed`, `heating_nozzle`, `printing` and the rest of the relay's table), in the order first seen; a stage the relay's table does not list is never in it. Empty before the first. The same for every user of the group |
-| `printer_fault` | object or null | With `waiting_for_person`, the fault the printer waits on, below; `null` otherwise |
-| `at_the_printer` | string or null | With `waiting_for_person`, the relay's one fixed sentence: "Fix the error showing on the printer's screen, then resume the print from the printer's screen. To stop the print instead, press Stop print.", without its last sentence when `stop_offered` is `false`; `null` otherwise |
-| `waiting_label` | | Goes: the fault is said by `printer_fault`, and the wait is never joined to a stage's name |
-
-**A fault**, `printer_fault`, wherever it is carried:
-`{"code": "0500-8061", "message": <the printer's sentence> or null, "kind": "print_error" or "health"}`.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `code` | string | The fault's key as the printer reports it, in capital hexadecimal digits shown in groups of four joined by hyphens: eight digits for an error of the print (`0500-8061`), sixteen for a health report (`0300-1200-0002-0001`) |
-| `message` | string or null | The printer's own sentence for that code, from the relay's table for the printer's model, which Orca ships ("No print plate detected. Please make sure it is placed correctly."); `null` when the table does not hold the code, holds it with no sentence, or no table serves the printer's model. A page quotes it, marked as the printer's, and shows it as its characters, never as markup |
-| `kind` | string | `print_error` for the printer's error of the print, `health` for a health report. With both standing, the error of the print is the one given; of several health reports, the most serious |
-
-The waiting card shows the printer's sentence quoted with its code, or the code alone when
-`message` is `null`, then `at_the_printer`, and no expected finish. A connector that does not
-pass on the printer's report (a connector of the previous version) is shown as it reports:
-its figures as it gives them, no stages, and no sentence of the fault, only its code.
-
-Examples: [`printer-waiting-for-person.json`](examples/to-be-built/wizard-front/printer-waiting-for-person.json)
-(the user's own print waiting at its start because the plate is not in place: its figures
-not yet this print's) and
-[`printer-busy-at-the-printer.json`](examples/to-be-built/wizard-front/printer-busy-at-the-printer.json)
-(a print started at the printer's screen, its figures this print's).
-
-#### Stopping a print
-
-Built in PR-11. From the moment Send is pressed until the print ends, the card offers one of
-Cancel sending, until the relay has allowed the start, and Stop print after. Any user of the
-group may stop any print the printer is running, whoever sent it and wherever it was started.
-Three fields join `current`:
-
-| Field | Type | Meaning |
-|---|---|---|
-| `print` | string or null | The id a print stop names: the delivery job's id for a print sent from PenguinSlicer; for a print started at the printer, the id of the connector's watch of it, `w` and sixteen lowercase hexadecimal digits, a new one after every break in the watch. `null` for a print started at the printer while the connector reports no watch of it (a connector without the ability to stop a print, or none yet after a restart of the front server). The page treats it as opaque |
-| `stop_offered` | boolean | `true` when the connector listed the ability to stop a print in its last request and the print's start has been allowed (for a print started at the printer, when `print` is not `null`); `false` otherwise. The page offers Stop print exactly when it is `true` |
-| `print_stop` | object or null | The group's print stop of this print, below; `null` when there is none |
-
-**A print stop**, `current.print_stop`, and the same object in a delivery job's progress
-report:
-
-| Field | Type | Meaning |
-|---|---|---|
-| `state` | string | `asked` (written, not yet given to the connector), `given` (given to the connector in a sync's answer), `sent` (the connector said it told the printer to stop), `lapsed` (the connector did not tell the printer within a minute of the asking), `not_stopped` (the printer still showed the print thirty seconds after it was told) |
-| `by` | object | `{"name": "Sam Rivera", "you": true}`: who asked, and whether it was the signed-in user, decided by user key |
-| `asked_at` | string | When it was asked |
-| `error` | object or null | With `lapsed`, the [error report](error-report.md) `delivery.print_stop_lapsed`, "The print could not be stopped from here." and "Stop it at the printer's screen."; with `not_stopped`, `delivery.printer_did_not_stop`, "The printer did not stop." and "Stop the print at the printer's screen."; `null` otherwise. Both `retryable` true |
-
-While a print stop is `asked`, `given` or `sent` the page shows that it is stopping and offers
-no second press. After `lapsed` or `not_stopped` it shows the report's sentences and offers
-Stop print again; pressing it makes a new print stop. When the print ends, however it ends,
-the print stop is gone and `print_stop` is `null`. A print that finishes before it is stopped
-ends `done`.
-
-Examples: [`printer-print-stop-lapsed.json`](examples/to-be-built/wizard-front/printer-print-stop-lapsed.json)
-and [`printer-print-stop-not-stopped.json`](examples/to-be-built/wizard-front/printer-print-stop-not-stopped.json).
-
-#### `POST /api/printer/print-stop` — stop a print
-
-Built in PR-11. **For:** Stop print on the print card, after the card's question ("Stop Alex
-Chen's print of 2 instances of Pulley v3? This cannot be undone.").
-
-**Request.** `{"print": "<current.print>"}`. A body that is not a JSON object, or whose
-`print` is missing or not a string, is `400` `front.bad_request` and never reaches the relay.
-
-**What the relay does.** It writes the print stop to the paired-printer record, with who
-asked and when, before it answers, so that a deploy does not lose it. One print stop for a
-printer at a time: a second press, by the same user or another, while one is `asked`, `given`
-or `sent` for the same print is answered `202` with that one, and changes nothing. It gives
-the print stop to the connector at each sync; the connector tells the printer only when it
-has watched that same print without a break since before the print stop was asked, so a
-print stop never reaches a print that began later; a print stop pressed before the printer
-shows the print names the delivery job, and the connector acts on the first watch of that
-job's print that its own process started, so it too never reaches a print that began later.
-
-**Answers,** checked in this order after the front server's `400`:
-
-| Status | When | Body | Example |
-|---|---|---|---|
-| `202` | Accepted, or a print stop of this print is already `asked`, `given` or `sent` | `{"printer": <the printer object>}`, its `current.print_stop` the print stop | [`printer-print-stop-accepted.json`](examples/to-be-built/wizard-front/printer-print-stop-accepted.json) |
-| `429` | The user's limit of sends that are not repeats, cancels, stop-followings, print stops and unpairings | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
-| `404` | `print` is neither a watch's id nor a delivery job of the current group | `front.delivery_unknown` | [`printer-delivery-unknown.json`](examples/to-be-built/wizard-front/printer-delivery-unknown.json) |
-| `409` | `print` names a delivery job of the group that has ended | `delivery.already_finished`, `retryable` false | [`printer-print-stop-already-finished.json`](examples/to-be-built/wizard-front/printer-print-stop-already-finished.json) |
-| `409` | Nothing is printing: `current` is `null`, or `print` is a watch's id other than the watch the relay holds for the printer | `delivery.nothing_printing`, `retryable` false | [`printer-print-stop-nothing-printing.json`](examples/to-be-built/wizard-front/printer-print-stop-nothing-printing.json) |
-| `409` | `print` names a delivery job of the group whose start the relay has not yet allowed | `delivery.not_started`, `retryable` false, `action` `cancel` | [printer-stop-following-not-started.json](examples/wizard-front/printer-stop-following-not-started.json) (its message reworded as below) |
-| `409` | The connector did not list the ability to stop a print in its last request | `delivery.print_stop_unavailable`, `retryable` false | [`printer-print-stop-unavailable.json`](examples/to-be-built/wizard-front/printer-print-stop-unavailable.json) |
-| `503` | The relay's store could not be written | `front.state_bucket_unreachable`, `retryable` true | [printer-state-bucket-unreachable.json](examples/wizard-front/printer-state-bucket-unreachable.json) |
-
-A print stop asked while the connector is silent, restarted or cannot reach the printer is
-accepted, and lapses after its minute. Two messages are reworded so that each fits every
-request that answers it: `delivery.already_finished`'s reads "This print has already ended,
-so there is nothing to cancel, stop or stop following.", and `delivery.not_started`'s "This
-print has not been started on the printer yet, so it can still be cancelled." PR-11 writes
-the new sentences into the as-built examples
-[printer-already-finished.json](examples/wizard-front/printer-already-finished.json) and
-[printer-stop-following-not-started.json](examples/wizard-front/printer-stop-following-not-started.json),
-which the not_started row cites.
-
-**Mark:** yes. **Repeat:** a press repeated while the print stop is live answers `202` with
-the same one. **Limit:** counted with sends that are not repeats, cancels, stop-followings and
-unpairing, 10 a minute for each user; the row of that limit under
-[Rules for every printer request](#rules-for-every-printer-request) gains
-`POST /api/printer/print-stop`.
-
-#### A delivery job's progress report, its new fields
-
-Fields of [a delivery job's progress report](#a-delivery-jobs-progress-report) that change.
-As in every progress report, a field the report does not carry is left out, never `null`.
-
-| Field | When | Meaning | Built in |
-|---|---|---|---|
-| `percent`, `layer`, `total_layers`, `remaining_min` | each once the relay holds it to be this print's, as `current`'s are, kept on the final report | The printer's own figures; left out before | PR-9 |
-| `expected_s` | while `printing` with `remaining_min` | Left out while `remaining_min` is, and while `waiting_for_person` | PR-9 |
-| `fraction` | while `printing`, left out while `percent` is; before the print, as built | The share of the whole delivery job, as built; while `printing` it is never computed from a percent not yet this print's | PR-9 |
-| `printer_stage`, `printer_stage_label` | while `printing` or `waiting_for_person`, kept on the final report | Left out for a stage the relay's table does not list (no `stage_<n>`); the stage's number goes to the log | PR-9 |
-| `printer_stages_seen` | while `printing` or `waiting_for_person`, kept on the final report | As `current.printer_stages_seen` | PR-9 |
-| `printer_fault` | while `waiting_for_person`; always on a final report | The fault, as in `current`; on a final report the fault the print ended with, `null` when none (as for a job that ended before the print, or a stopped print) | PR-9 (waiting), PR-10 (final) |
-| `at_the_printer` | while `waiting_for_person` | The relay's fixed sentence, as in `current` | PR-9 |
-| `waiting_for`, `waiting_label`, `printer_error`, `printer_error_meaning` | | Go | PR-9 |
-| `failure_details` | | Goes: a page shows `printer_fault` | PR-10 |
-| `stopped_by` | on a final `cancelled` report of a print that was stopped | `{"kind": "user", "name", "you"}` for a print stop from PenguinSlicer, `you` decided by user key for each answer; `{"kind": "printer"}` for a stop at the printer's screen | PR-10 (`printer`), PR-11 (`user`) |
-| `print_stop` | while the group's print stop names this delivery job | The print stop, as in `current` | PR-11 |
-
-A stopped print's final report has `state` `cancelled`, which
-[the progress report](progress-report.md) allows once the work has stopped, with
-`stopped_by`, and never `cancel_reason`. So a page of the previous version shows it as a
-cancel, and never meets a final state it does not know.
-
-Examples: [`printer-delivery-printing.json`](examples/to-be-built/wizard-front/printer-delivery-printing.json)
-(printing, its figures this print's),
-[`printer-delivery-waiting.json`](examples/to-be-built/wizard-front/printer-delivery-waiting.json)
-(waiting for a person, its figures not yet this print's),
-[`printer-delivery-stopped-by-user.json`](examples/to-be-built/wizard-front/printer-delivery-stopped-by-user.json),
-[`printer-delivery-stopped-at-printer.json`](examples/to-be-built/wizard-front/printer-delivery-stopped-at-printer.json),
-[`printer-delivery-failed.json`](examples/to-be-built/wizard-front/printer-delivery-failed.json)
-(failed on the printer's fault, a code its table does not hold) and
-[`printer-delivery-ended-while-waiting.json`](examples/to-be-built/wizard-front/printer-delivery-ended-while-waiting.json).
-
-#### How a print ended
-
-Built in PR-10, the ending by a user in PR-11.
-
-| What the relay sees | The final report | `last_print.ended` | Built in |
-|---|---|---|---|
-| The printer reports the print finished | `done` | `done` | as built |
-| The print ended after the connector told the printer to stop it | `cancelled`, `stopped_by` `{"kind": "user", …}` | `stopped` | PR-11 |
-| The print ended with a sign of a stop at the printer's screen (the printer's fault is one of the relay's cancelling codes). A cancelling code is the sign of the stop, not a fault: a stopped print's `printer_fault` is `null` | `cancelled`, `stopped_by` `{"kind": "printer"}` | `stopped` | PR-10 |
-| The print ended while it waited for a person with a fault, with no sign of a stop | `failed`, `delivery.print_ended_while_waiting` ("The print ended while the printer was waiting for someone."), with `printer_fault` | `failed` | PR-10 |
-| Any other bad ending of a print | `failed`, `delivery.print_failed`, whose message is now "The print failed.", with `printer_fault` | `failed` | PR-10 |
-
-`delivery.print_stopped` goes. [`last_print`](#the-printer-object) gains:
-
-| Field | Type | Meaning |
-|---|---|---|
-| `ended` | string | Gains `stopped`: the print was stopped, from PenguinSlicer or at the printer's screen |
-| `stopped_by` | object or null | With `stopped`, who stopped it, as the final report's `stopped_by`; `null` otherwise |
-| `error` | object or null | `null` with `stopped`, as with `done` and `cancelled` |
-| `printer_fault` | object or null | The fault the print ended with, as the final report's; `null` when none, and `null` with `stopped`, a cancelling code being the sign of a stop and not a fault |
-
-After a stop, from PenguinSlicer or at the printer, the printer's `state` is `free` (rule 9 of
-`state` does not hold for a stopped print), as after a print that finished
-([`printer-free-after-stop.json`](examples/to-be-built/wizard-front/printer-free-after-stop.json)).
-The remedies of `delivery.start_being_sent` and `delivery.cancel_too_late` name Stop print:
-"Look at the printer: if this print starts, press Stop print or stop it at the printer's
-screen; if it does not, wait for this print's report to end before sending it again." and
-"Press Stop print, or stop the print at the printer's screen, if it should not go on."
-
-#### The codes, their new rows
-
-In [The codes of the printer requests](#the-codes-of-the-printer-requests):
-
-| Code | Status | On | `retryable` | The page | Built in |
-|---|---|---|---|---|---|
-| `delivery.nothing_printing` | `409` | print stop | false | The sentence on the print card; asks `GET /api/printer` | PR-11 |
-| `delivery.already_finished` | `409` | cancel, stop-following, print stop | false | Asks the delivery job's report and shows how it ended | PR-11 (print stop) |
-| `delivery.not_started` | `409` | stop-following, print stop | false | Its `action` `cancel`: offers Cancel sending | PR-11 (print stop) |
-| `delivery.print_stop_unavailable` | `409` | print stop | false | The sentence on the print card; Stop print goes | PR-11 |
-| `delivery.rate_limited` | `429`, `Retry-After` | print stop | true | The sentence where Stop print is | PR-11 |
-| `front.delivery_unknown` | `404` | a delivery job's requests, print stop | false | As listed above | PR-10 |
-| `delivery.print_stop_lapsed`, `delivery.printer_did_not_stop` | (in `print_stop.error`) | the printer's status, a delivery job's report | true | The sentences on the print card in amber; Stop print comes back | PR-11 |
-| `delivery.print_failed` | (in a report) | a final `failed` report | true | "The print failed at 8:50 pm.", then the printer's sentence of `printer_fault` quoted; the layer reached, the stages seen and the fault's code under the folded Details | PR-10 |
-| `delivery.print_ended_while_waiting` | (in a report) | a final `failed` report | true | A line that says the print ended while the printer waited, neither stopped nor failed, with the time, then the printer's sentence quoted; Details as above | PR-10 |
-| Any other `delivery.*` | (in a report) | a final `failed` report | as given | As listed above, without `failure_details` | PR-10 |
-
-A final `cancelled` report with `stopped_by` is shown as stopped ("Stopped by Sam Rivera at
-8:50 pm.", "Stopped by you at 8:50 pm.", "Stopped at the printer at 8:50 pm."), never as
-"Sending cancelled"; the wizard writes these lines in the browser's time.
-
-#### What a restart of the front server does, its new rows
-
-| Request | In the seconds after a restart | Built in |
-|---|---|---|
-| `POST /api/printer/print-stop` | A print stop is written to the paired-printer record before it is answered. One asked before the restart is given to the connector at its next sync, and its minute counts from when it was asked, across the restart. A connector's word that it told the printer, lost to the restart, is said again at its next sync | PR-11 |
-| `GET /api/printer` | `current.print_stop` is read from the paired-printer record. For a print started at the printer, `print` is `null` and `stop_offered` `false` until the connector's next sync names its watch. A delivery job's figures already held to be this print's stay so, the marks being in its record, and are `null` until the connector's next sync brings them; a print started at the printer has no record, so its figures are withheld again until they are seen to change | PR-9, PR-11 |
+The page shows it as it shows any other `delivery.*` failure in a report.
 
 #### What the wizard needs, its new rows
 
@@ -1962,14 +1883,6 @@ A final `cancelled` report with `stopped_by` is shown as stopped ("Stopped by Sa
 | The source preselected, and the warnings to show | `GET /api/printer?slice=<id>`: `for_plate.print_from`, `for_plate.warnings` | PR-14 |
 | Whether the nozzle allows Send, and the sentence when it does not | `GET /api/printer?slice=<id>`: `for_plate.send_allowed`, `for_plate.refusal` | PR-13 |
 | The connector lacking an ability the relay has | `GET /api/printer`: `connector.outdated` | PR-3 |
-| A print's figures, only once they are this print's, and "not known yet" before | `GET /api/printer`: `current.percent`, `current.layer`, `current.total_layers`, `current.remaining_min`, each `null` until then; a delivery job's report: the same fields and `expected_s`, left out until then | PR-9 |
-| Which stages of the printer to tick | `GET /api/printer`: `current.printer_stages_seen`; a delivery job's report: `printer_stages_seen` | PR-9 |
-| The printer's own words for the fault a print waits on, its code, and what to do at the printer | `GET /api/printer`: `current.printer_fault`, `current.at_the_printer`; a delivery job's report: `printer_fault`, `at_the_printer` | PR-9 |
-| Every user's card for the print going on, and every user's Cancel sending and Stop following | `GET /api/printer`: `current.delivery`, for every user of the group | PR-10 |
-| How a print ended, and who stopped it | `GET /api/printer`: `last_print.ended`, `last_print.stopped_by`, `last_print.printer_fault`; the final report's `state`, `stopped_by`, `printer_fault` and `error` | PR-10, PR-11 |
-| The layer reached, the stages and the fault's code, under a print's folded Details | The final report's `layer`, `total_layers`, `printer_stages_seen` and `printer_fault.code` | PR-10 |
-| Whether to offer Stop print, and the id to name | `GET /api/printer`: `current.stop_offered`, `current.print` | PR-11 |
-| Who asked a print stop, whether it is still on its way, and why it did not stop the print | `GET /api/printer`: `current.print_stop`; a delivery job's report: `print_stop` | PR-11 |
 
 #### The examples' keys
 
@@ -1987,20 +1900,6 @@ fields to them as it builds.
 | `wizard-front/printer-free-with-sources.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.nozzle`, `printer.filament_sources`, `printer.for_plate`, `printer.nozzle.diameter_mm`, `printer.nozzle.flow`, `printer.filament_sources[].place`, `printer.filament_sources[].material`, `printer.filament_sources[].colour`, `printer.filament_sources[].name`, `printer.filament_sources[].identified`, `printer.filament_sources[].loaded`, `printer.filament_sources[].empty`, `printer.filament_sources[].choosable`, `printer.filament_sources[].reason`, `printer.last_print.sender`, `printer.last_print.description`, `printer.last_print.delivery`, `printer.last_print.sent_at`, `printer.last_print.ended_at`, `printer.last_print.ended`, `printer.last_print.stopped_by`, `printer.last_print.error`, `printer.last_print.printer_fault`, `printer.last_print.layer`, `printer.last_print.total_layers` |
 | `wizard-front/printer-free-for-plate.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.nozzle`, `printer.filament_sources`, `printer.for_plate`, `printer.nozzle.diameter_mm`, `printer.nozzle.flow`, `printer.filament_sources[].place`, `printer.filament_sources[].material`, `printer.filament_sources[].colour`, `printer.filament_sources[].name`, `printer.filament_sources[].identified`, `printer.filament_sources[].loaded`, `printer.filament_sources[].empty`, `printer.filament_sources[].choosable`, `printer.filament_sources[].reason`, `printer.for_plate.print_from`, `printer.for_plate.send_allowed`, `printer.for_plate.refusal`, `printer.for_plate.warnings`, `printer.for_plate.warnings[].place`, `printer.for_plate.warnings[].message`, `printer.last_print.sender`, `printer.last_print.description`, `printer.last_print.delivery`, `printer.last_print.sent_at`, `printer.last_print.ended_at`, `printer.last_print.ended`, `printer.last_print.stopped_by`, `printer.last_print.error`, `printer.last_print.printer_fault`, `printer.last_print.layer`, `printer.last_print.total_layers` |
 | `wizard-front/printer-free-for-plate-nozzle-refused.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.nozzle`, `printer.filament_sources`, `printer.for_plate`, `printer.nozzle.diameter_mm`, `printer.nozzle.flow`, `printer.filament_sources[].place`, `printer.filament_sources[].material`, `printer.filament_sources[].colour`, `printer.filament_sources[].name`, `printer.filament_sources[].identified`, `printer.filament_sources[].loaded`, `printer.filament_sources[].empty`, `printer.filament_sources[].choosable`, `printer.filament_sources[].reason`, `printer.for_plate.print_from`, `printer.for_plate.send_allowed`, `printer.for_plate.refusal`, `printer.for_plate.warnings` |
-| `wizard-front/printer-printing-anothers.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.current.from_penguinslicer`, `printer.current.sender`, `printer.current.description`, `printer.current.delivery`, `printer.current.sent_at`, `printer.current.percent`, `printer.current.sent_percent`, `printer.current.layer`, `printer.current.total_layers`, `printer.current.remaining_min`, `printer.current.printer_stages_seen`, `printer.current.printer_fault`, `printer.current.at_the_printer`, `printer.current.stale`, `printer.current.stale_age_s`, `printer.current.sender.name`, `printer.current.sender.you`, `printer.last_print.sender`, `printer.last_print.description`, `printer.last_print.delivery`, `printer.last_print.sent_at`, `printer.last_print.ended_at`, `printer.last_print.ended`, `printer.last_print.stopped_by`, `printer.last_print.error`, `printer.last_print.printer_fault`, `printer.last_print.layer`, `printer.last_print.total_layers` |
-| `wizard-front/printer-busy-at-the-printer.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.current.from_penguinslicer`, `printer.current.sender`, `printer.current.description`, `printer.current.delivery`, `printer.current.sent_at`, `printer.current.percent`, `printer.current.sent_percent`, `printer.current.layer`, `printer.current.total_layers`, `printer.current.remaining_min`, `printer.current.printer_stages_seen`, `printer.current.printer_fault`, `printer.current.at_the_printer`, `printer.current.stale`, `printer.current.stale_age_s` |
-| `wizard-front/printer-waiting-for-person.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.current.from_penguinslicer`, `printer.current.sender`, `printer.current.description`, `printer.current.delivery`, `printer.current.sent_at`, `printer.current.percent`, `printer.current.sent_percent`, `printer.current.layer`, `printer.current.total_layers`, `printer.current.remaining_min`, `printer.current.printer_stages_seen`, `printer.current.printer_fault`, `printer.current.at_the_printer`, `printer.current.stale`, `printer.current.stale_age_s`, `printer.current.printer_fault.code`, `printer.current.printer_fault.message`, `printer.current.printer_fault.kind` |
-| `wizard-front/printer-print-stop-accepted.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.current.from_penguinslicer`, `printer.current.sender`, `printer.current.description`, `printer.current.delivery`, `printer.current.sent_at`, `printer.current.print`, `printer.current.stop_offered`, `printer.current.print_stop`, `printer.current.percent`, `printer.current.sent_percent`, `printer.current.layer`, `printer.current.total_layers`, `printer.current.remaining_min`, `printer.current.printer_stages_seen`, `printer.current.printer_fault`, `printer.current.at_the_printer`, `printer.current.stale`, `printer.current.stale_age_s`, `printer.current.print_stop.state`, `printer.current.print_stop.by`, `printer.current.print_stop.asked_at`, `printer.current.print_stop.error`, `printer.current.print_stop.by.name`, `printer.current.print_stop.by.you` |
-| `wizard-front/printer-print-stop-lapsed.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.current.from_penguinslicer`, `printer.current.sender`, `printer.current.description`, `printer.current.delivery`, `printer.current.sent_at`, `printer.current.print`, `printer.current.stop_offered`, `printer.current.print_stop`, `printer.current.percent`, `printer.current.sent_percent`, `printer.current.layer`, `printer.current.total_layers`, `printer.current.remaining_min`, `printer.current.printer_stages_seen`, `printer.current.printer_fault`, `printer.current.at_the_printer`, `printer.current.stale`, `printer.current.stale_age_s`, `printer.current.print_stop.state`, `printer.current.print_stop.by`, `printer.current.print_stop.asked_at`, `printer.current.print_stop.error`, `printer.current.print_stop.by.name`, `printer.current.print_stop.by.you`, `printer.current.print_stop.error.code`, `printer.current.print_stop.error.message`, `printer.current.print_stop.error.remedy`, `printer.current.print_stop.error.retryable`, `printer.current.print_stop.error.detail` |
-| `wizard-front/printer-print-stop-not-stopped.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.current.from_penguinslicer`, `printer.current.sender`, `printer.current.description`, `printer.current.delivery`, `printer.current.sent_at`, `printer.current.print`, `printer.current.stop_offered`, `printer.current.print_stop`, `printer.current.percent`, `printer.current.sent_percent`, `printer.current.layer`, `printer.current.total_layers`, `printer.current.remaining_min`, `printer.current.printer_stages_seen`, `printer.current.printer_fault`, `printer.current.at_the_printer`, `printer.current.stale`, `printer.current.stale_age_s`, `printer.current.print_stop.state`, `printer.current.print_stop.by`, `printer.current.print_stop.asked_at`, `printer.current.print_stop.error`, `printer.current.print_stop.by.name`, `printer.current.print_stop.by.you`, `printer.current.print_stop.error.code`, `printer.current.print_stop.error.message`, `printer.current.print_stop.error.remedy`, `printer.current.print_stop.error.retryable`, `printer.current.print_stop.error.detail` |
-| `wizard-front/printer-free-after-stop.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.last_print.sender`, `printer.last_print.description`, `printer.last_print.delivery`, `printer.last_print.sent_at`, `printer.last_print.ended_at`, `printer.last_print.ended`, `printer.last_print.stopped_by`, `printer.last_print.error`, `printer.last_print.printer_fault`, `printer.last_print.layer`, `printer.last_print.total_layers`, `printer.last_print.stopped_by.kind` |
-| `wizard-front/printer-delivery-printing.json` | `progress`, `progress.job`, `progress.state`, `progress.stage`, `progress.stage_label`, `progress.fraction`, `progress.elapsed_s`, `progress.expected_s`, `progress.sequence`, `progress.file`, `progress.printer_stage`, `progress.printer_stage_label`, `progress.printer_stages_seen`, `progress.percent`, `progress.layer`, `progress.total_layers`, `progress.remaining_min` |
-| `wizard-front/printer-delivery-waiting.json` | `progress`, `progress.job`, `progress.state`, `progress.stage`, `progress.stage_label`, `progress.elapsed_s`, `progress.sequence`, `progress.file`, `progress.printer_stages_seen`, `progress.printer_fault`, `progress.at_the_printer`, `progress.printer_fault.code`, `progress.printer_fault.message`, `progress.printer_fault.kind` |
-| `wizard-front/printer-delivery-stopped-by-user.json` | `progress`, `progress.job`, `progress.state`, `progress.stage`, `progress.stage_label`, `progress.elapsed_s`, `progress.sequence`, `progress.file`, `progress.stopped_by`, `progress.printer_stage`, `progress.printer_stage_label`, `progress.printer_stages_seen`, `progress.printer_fault`, `progress.percent`, `progress.layer`, `progress.total_layers`, `progress.remaining_min`, `progress.sliced_file_kept`, `progress.stopped_by.kind`, `progress.stopped_by.name`, `progress.stopped_by.you` |
-| `wizard-front/printer-delivery-stopped-at-printer.json` | `progress`, `progress.job`, `progress.state`, `progress.stage`, `progress.stage_label`, `progress.elapsed_s`, `progress.sequence`, `progress.file`, `progress.stopped_by`, `progress.printer_stage`, `progress.printer_stage_label`, `progress.printer_stages_seen`, `progress.printer_fault`, `progress.percent`, `progress.layer`, `progress.total_layers`, `progress.remaining_min`, `progress.sliced_file_kept`, `progress.stopped_by.kind` |
-| `wizard-front/printer-delivery-failed.json` | `progress`, `progress.job`, `progress.state`, `progress.stage`, `progress.stage_label`, `progress.elapsed_s`, `progress.sequence`, `progress.file`, `progress.printer_stage`, `progress.printer_stage_label`, `progress.printer_stages_seen`, `progress.printer_fault`, `progress.percent`, `progress.layer`, `progress.total_layers`, `progress.remaining_min`, `progress.error`, `progress.sliced_file_kept`, `progress.printer_fault.code`, `progress.printer_fault.message`, `progress.printer_fault.kind` |
-| `wizard-front/printer-delivery-ended-while-waiting.json` | `progress`, `progress.job`, `progress.state`, `progress.stage`, `progress.stage_label`, `progress.elapsed_s`, `progress.sequence`, `progress.file`, `progress.printer_stages_seen`, `progress.printer_fault`, `progress.percent`, `progress.layer`, `progress.total_layers`, `progress.remaining_min`, `progress.error`, `progress.sliced_file_kept`, `progress.printer_fault.code`, `progress.printer_fault.message`, `progress.printer_fault.kind` |
-| `wizard-front/printer-delivery-upload-failed.json` | `progress`, `progress.job`, `progress.state`, `progress.stage`, `progress.stage_label`, `progress.elapsed_s`, `progress.sequence`, `progress.file`, `progress.printer_fault`, `progress.error`, `progress.sliced_file_kept` |
 | `wizard-front/printer-delivery-filament-source-empty-at-start.json` | `progress`, `progress.job`, `progress.state`, `progress.stage`, `progress.stage_label`, `progress.elapsed_s`, `progress.sequence`, `progress.file`, `progress.printer_fault`, `progress.error`, `progress.sliced_file_kept` |
 
 ## The printer connector's file and its code

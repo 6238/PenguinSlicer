@@ -9,11 +9,13 @@
     "last_print": {
       "sender": {"name": "Sam Rivera", "you": false},
       "description": "4 instances of L Bracket",
-      "delivery": null,
+      "delivery": "j2c8e5a17",
       "sent_at": "2026-11-28T16:31:10Z",
       "ended_at": "2026-11-28T17:25:00Z",
       "ended": "done",
+      "stopped_by": null,
       "error": null,
+      "printer_fault": null,
       "layer": 134,
       "total_layers": 134
     },

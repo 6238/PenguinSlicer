@@ -1348,3 +1348,25 @@ QoS 2 is not answered, since neither form uses it. `start_at_screen(name)` appen
 `started` (a print of that file) and records no command. The other way, a separate list of
 all commands beside `commands` kept for starts, would have left two lists that differ only
 by a stop.
+
+**T9.5, T10.3 and T11.5 (front track): the contracts moved in three steps, each whole, and
+every as-built example brought to the shape its pull request builds.** Each step moved its
+pull request's examples, its contract text and its rows of the examples' keys, and added
+its new fields to every as-built example that carries the same object (`current`,
+`last_print`, a progress report, a delivery job's record), since the contract says a pull
+request whose tests hold the as-built examples adds its own fields to them; so
+`printer-sending.json`, `printer-printing-yours.json`, `printer-gone-quiet.json`, the events
+stream, `printer-mine.json` and the rest changed too, and the events stream's first
+`printing` report, at 0 percent, now carries no figures, no `fraction` and no `expected_s`.
+`delivery-record-printing.json` (a PR-9 row that T9.5 did not list) moved with the PR-9 set,
+and `delivery-record-ended.json` gained the marks. A new example,
+`printer-print-stop-bad-request.json`, is the print stop's `400`, which the contract lists and
+the examples' check requires. Left in "To be built" for the tasks that build them: the
+connector-relay shapes of PR-11 (`watching`, the sync answer's `print_stop`,
+`print_stops_sent`, the ability `print_stop`), the paired-printer record's `print_stop` and
+`stopped_by` of a user in a delivery job's record. The other way was to move each example
+only when its own component's code was built at the join, which leaves the stand-ins on the
+old shapes while the other tracks build the new. The wizard's fakes, `delivery/together/caller.py`
+and `together/joined/page.py` that T9.5 and T11.5 name are other tracks' files and were not
+touched; the real-relay test `test_a_print_stop_survives_the_application_built_again_on_the_same_state`
+waits for the relay track's `stop_print` and belongs to the join.

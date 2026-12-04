@@ -16,7 +16,6 @@ here has its row, and every row its file.
 
 | File | What it is | Built in |
 |---|---|---|
-| `connector-relay/sync-body-report.json` | A sync's body carrying the printer's report (`printer_report`) | PR-9 |
 | `connector-relay/sync-answer-print-stop.json` | A sync's answer giving the connector a print stop (`print_stop`) | PR-11 |
 | `connector-relay/sync-answer-remove.json` | A sync's answer naming printed files to remove (`remove`) | PR-12 |
 | `connector-relay/job-print-from.json` | A job given to the connector with its filament source (`print_from`) | PR-14 |
@@ -27,8 +26,6 @@ here has its row, and every row its file.
 | `wizard-front/slice-summary.json` | The page's answer with the sliced file's details, its summary carrying what the plate needs | PR-13 |
 | `wizard-front/slice-events.txt` | A slice job's progress stream, its last report's summary carrying what the plate needs | PR-13 |
 | `relay-caller/delivery-record-print-from.json` | A delivery job's record with its filament source and what the plate needs | PR-14 |
-| `relay-caller/delivery-record-stopped.json` | A delivery job's record of a print that was stopped (`ended: "cancelled"` with `stopped_by`) | PR-10 |
-| `relay-caller/delivery-record-printing.json` | A delivery job's record while printing, with the stages seen and the marks of this print's figures | PR-9 |
 | `relay-caller/paired-printer-print-stop.json` | A paired-printer record holding a print stop | PR-11 |
 | `wizard-front/printer-free-with-sources.json` | The printer's status, free, with its nozzle and filament sources | PR-13, PR-14 |
 | `wizard-front/printer-free-for-plate.json` | The printer's status asked with a sliced plate, carrying `for_plate` | PR-13, PR-14 |
@@ -38,21 +35,3 @@ here has its row, and every row its file.
 | `wizard-front/printer-send-filament-source-gone.json` | A send refused: the chosen filament source is no longer there | PR-14 |
 | `wizard-front/printer-send-filament-source-unnamable.json` | A send refused: the chosen filament source is one a start cannot name | PR-14 |
 | `wizard-front/printer-delivery-filament-source-empty-at-start.json` | A delivery job that failed: the filament source was empty when the print started | PR-14 |
-| `wizard-front/printer-delivery-upload-failed.json` | A delivery job that failed at the upload, saying the printer's storage may be full | PR-10 |
-| `wizard-front/printer-printing-anothers.json` | The printer's status while it prints another user's print, as every user of the group sees it | PR-9, PR-10 |
-| `wizard-front/printer-busy-at-the-printer.json` | The printer's status while it prints something not sent from PenguinSlicer | PR-9 |
-| `wizard-front/printer-waiting-for-person.json` | The printer's status while a print waits for a person, with the printer's fault | PR-9 |
-| `wizard-front/printer-delivery-printing.json` | A delivery job printing, its figures this print's | PR-9 |
-| `wizard-front/printer-delivery-waiting.json` | A delivery job whose print waits for a person | PR-9 |
-| `wizard-front/printer-delivery-stopped-by-user.json` | A delivery job whose print a user stopped | PR-11 |
-| `wizard-front/printer-delivery-stopped-at-printer.json` | A delivery job whose print was stopped at the printer's screen | PR-10 |
-| `wizard-front/printer-delivery-failed.json` | A delivery job whose print failed, with the printer's fault | PR-10 |
-| `wizard-front/printer-delivery-ended-while-waiting.json` | A delivery job whose print ended while it waited for a person | PR-10 |
-| `wizard-front/printer-print-stop-accepted.json` | A print stop accepted | PR-11 |
-| `wizard-front/printer-print-stop-nothing-printing.json` | A print stop refused: nothing is printing | PR-11 |
-| `wizard-front/printer-print-stop-already-finished.json` | A print stop refused: the print has already finished | PR-11 |
-| `wizard-front/printer-print-stop-unavailable.json` | A print stop refused: the connector cannot stop a print | PR-11 |
-| `wizard-front/printer-print-stop-lapsed.json` | The printer's status after a print stop that could not reach the printer | PR-11 |
-| `wizard-front/printer-print-stop-not-stopped.json` | The printer's status after a print stop the printer did not obey | PR-11 |
-| `wizard-front/printer-free-after-stop.json` | The printer's status, free, after a print was stopped | PR-10 |
-| `wizard-front/printer-delivery-unknown.json` | A delivery job not known in the asker's group | PR-10 |

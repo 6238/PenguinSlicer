@@ -1,7 +1,0 @@
-{
-  "code": "front.delivery_unknown",
-  "message": "The server knows of no such print.",
-  "remedy": "Look at the printer's status at the top of the panel.",
-  "retryable": false,
-  "detail": "no delivery job j77c1d0e9 in group 61a9c0d2e4b7f80012345678"
-}
