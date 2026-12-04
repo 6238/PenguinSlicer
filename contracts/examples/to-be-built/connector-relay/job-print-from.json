@@ -1,0 +1,11 @@
+{
+  "id": "j5b20e7c4",
+  "download_path": "/printer/download/j5b20e7c4/e1c94a07b3d25f68a0c71e93b4d2f586",
+  "filename": "Gusset_Plate-20261128-1205.gcode.3mf",
+  "created_at": 1795889550.0,
+  "size": 9437184,
+  "sha256": "4b9e0c7d21f35a86e0d4c3b2a19f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7",
+  "cancel": false,
+  "start_granted": false,
+  "print_from": {"kind": "ams", "unit": 0, "slot": 2}
+}

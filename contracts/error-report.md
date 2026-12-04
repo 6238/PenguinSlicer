@@ -80,7 +80,11 @@ go to the `detail`, and so to the log, for whoever runs PenguinSlicer:
   so that a check over the words needs no judgement of the sense (a sentence about what
   the page asked too often says "questions", "sends" or "changes");
 - a code, of PenguinSlicer's or of Orca's, an exit status or a signal;
-- the name of a component, a route, a setting of the service, or a function.
+- the name of a component, a route, a setting of the service, or a function;
+- the words of before the printer connector's rename: its old name, "the PenguinSlicer
+  program", "PenguinSlicer's printer program", or that the computer it runs on is beside
+  the printer. A sentence says "the printer connector" and "the computer the printer
+  connector runs on".
 
 A sentence may still say "the slicer" for what slices a plate and "the server" for
 PenguinSlicer's end of the connection, as in a busy slicer or a server being slow, where
@@ -165,7 +169,7 @@ codes a user can act on; an upload's failure of the service gets the service's w
 ### Printer delivery's
 
 Every `delivery.*` code is one the user can act on, since each is about the printer, the
-computer beside it or the user's print, except `delivery.request_too_large`, a failure of
+computer the printer connector runs on or the user's print, except `delivery.request_too_large`, a failure of
 the service. Their sentences are in
 [printer delivery's details](../delivery/README-details.md#error-reports).
 
@@ -265,9 +269,47 @@ itself, by these codes, so each is never renamed once released
   [contracts/scripts/check_user_words.py](scripts/check_user_words.py), standard library
   only, fails when a code the wizard's source names has no kind under
   [Every code and its kind](#every-code-and-its-kind), when an example of a failure of the
-  service does not carry exactly the service's words, or when any other example's `message`
+  service does not carry exactly the service's words, when any other example's `message`
   or `remedy` holds one of the unambiguous words of
-  [What a user never reads](#what-a-user-never-reads).
+  [What a user never reads](#what-a-user-never-reads), or when any example's `message` or
+  `remedy`, of either kind, holds a word of before the connector's rename (the script's
+  `NOT_THE_CONNECTORS_WORDS`: the connector's old name, "the PenguinSlicer program",
+  "PenguinSlicer's printer program", or that the computer is beside the printer).
+  Printer delivery's fast suite runs the script's check over the repository's examples,
+  and over a copy with one such word planted.
+
+## To be built: printer delivery after the first prints
+
+Fixed by [the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md)
+and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)). Each names the
+pull request of
+[the plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md#the-pull-requests)
+that builds it, which moves its text into the body above.
+
+- **New codes of printer delivery,** each one the user can act on, as every `delivery.*` code
+  but `delivery.request_too_large` is: `delivery.nozzle_mismatch` (PR-13);
+  `delivery.filament_source_gone`, `delivery.filament_source_empty`,
+  `delivery.filament_source_unnamable` and `delivery.filament_source_empty_at_start` (PR-14);
+  `delivery.print_ended_while_waiting` (PR-10); `delivery.nothing_printing`,
+  `delivery.print_stop_unavailable`, `delivery.print_stop_lapsed` and
+  `delivery.printer_did_not_stop` (PR-11); and the six codes of the connection check, shown
+  on the connector's own screen
+  ([the connector and the relay](connector-relay.md#to-be-built-printer-delivery-after-the-first-prints),
+  PR-5). `delivery.print_stopped` goes (PR-10). The sentences of the codes a page meets, and
+  when each is met, are in
+  [the page's contract](wizard-front-server.md#to-be-built-printer-delivery-after-the-first-prints-1).
+- **The printer's own words for a fault** (PR-9, PR-10). A failed print, and a print waiting
+  for a person, carry the printer's fault as `printer_fault`: its code, and the printer's own
+  sentence for it, which the relay looks up by code in the table of fault messages that Orca
+  ships for the printer's model. That sentence is the printer's, not Orca's and not
+  PenguinSlicer's: it is never an error report's `message`, `remedy` or `detail`. A user
+  interface quotes it, marked as the printer's ("The printer says: \"No print plate detected.
+  Please make sure it is placed correctly.\" (0500-8061)"), and shows it as its characters.
+  The rule [Orca's words reach a user in one place only](#rules) gains this one more place.
+- **Details of a print that ended** (PR-10). The final report's `failure_details` goes. Under
+  **Details** a user interface folds, for a print that ended, the layer it reached, the
+  printer's stages it passed and the fault's code (`printer_fault.code`), and nothing else of
+  [Details](#details)'s list changes.
 
 ## Examples
 

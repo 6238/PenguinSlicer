@@ -2489,7 +2489,7 @@ Printer delivery's side: [the front server's requests](../delivery/README-detail
 and [the interface the relay offers its caller](../delivery/README-details.md#the-interface-the-relay-offers-its-caller).
 
 The **relay** is the half of printer delivery that runs on a server; the **connector** is the
-half on the computer beside the printer, which opens no port and only calls out. From phase 5
+half on the connector's computer, which opens no port and only calls out. From phase 5
 the relay runs inside the front server's process, and the connector reaches it at the same
 public address. The relay stays a separate component with its own tests. The seam between
 the two is fixed by [the relay and its caller](../contracts/relay-caller.md): the front
@@ -2830,7 +2830,12 @@ each call), `tests/test_printer_examples.py` (every answer the page's contract l
 printer request, each status with its code in the request's table or prose, and the `503`
 and `404` of the relay's two exceptions, has an example file named in the examples' README
 beside that request, a complete error report or answer, `Retry-After` beside each
-`delivery.rate_limited`), `tests/test_relay_store.py`,
+`delivery.rate_limited`; the contract read without its sections headed "To be built", the
+requests of its as-built headings being the phase 5 rows of its table of requests, with no
+count written in the test; the stand-in reading only the examples' README rows whose file
+is in the as-built folder and whose request a call answers today; and a request still to
+be built, `POST /api/printer/print-stop`, answered `404` `front.no_such_request`),
+`tests/test_relay_store.py`,
 `tests/test_relay_start.py` (the two settings, the relay made, started before serving and
 stopped first, a start that fails and is never stopped), `tests/test_relay_log.py` (the
 relay's `log`: the contract's two example lines field for field, in standard output and the
@@ -3418,7 +3423,11 @@ collects the result.
   and takes no `message` of its own; every other `message` and `remedy`, every sentence of
   the configuration's broken rules (each case of `tests/test_configuration.py`), and the
   two reports made in the slice service's name hold none of the check's words a user never
-  reads, nor "Onshape", "student", "mentor" or "team" but in "the PenguinSlicer team"; and
+  reads, nor "Onshape", "student", "mentor" or "team" but in "the PenguinSlicer team", nor
+  the printer connector's names of before its rename (the check's list
+  `NOT_THE_CONNECTORS_WORDS`: its old name, "the PenguinSlicer program", "PenguinSlicer's
+  printer program", or that the computer is beside the printer), each refused when planted
+  on purpose and the connector's own words allowed; and
   only the configuration gives a `message` in place of a code's own, so the walk misses
   none.
 - Every size a user reads is written by the rule, tested at each boundary it names and at
@@ -3817,6 +3826,33 @@ against the simulated printer; nothing has met the H2S. The build records are
     the "As built" of [Running the relay](#running-the-relay-from-phase-5). Beside it, the
     development identity's warning on an address other than loopback
     ([The development identity](#the-development-identity)).
+
+**After the first prints at the H2S**
+([the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+[its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)). Built:
+the words of the printer requests' example files, which say "the printer connector" and never
+the connector's names of before its rename, read by `tests/test_words.py` (PR-2). The shapes of
+the items below are fixed under "To be built" in
+[the page's contract](../contracts/wizard-front-server.md) and
+[the relay and its caller](../contracts/relay-caller.md#to-be-built-printer-delivery-after-the-first-prints),
+with their examples under
+[contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md); the front tests
+read only the contract's as-built rows until each is built. Not built, each in the pull request
+named:
+
+12. **The connector's abilities through the front server, and a printer message in the log**:
+    the relay's telemetry lines that carry a printer message written to the log folder, and the
+    log folder kept to ninety days and a size (PR-3, T3.3, T3.10, T3.11). Not built.
+13. **`GET /connector.py` and `GET /connector/<wheel>`**, the connector's code served with no
+    sign-in (PR-4, T4.5). Not built.
+14. **The printer object's new fields and the stand-in that follows them**: the stages seen,
+    this print's figures, the printer's fault, and a delivery job of the group (PR-9, T9.5;
+    PR-10, T10.3). Not built.
+15. **`POST /api/printer/print-stop`**, the page's print stop (PR-11, T11.5). Not built.
+16. **What the plate needs, passed from the sliced file's summary** to the send's checks
+    (PR-13, T13.4). Not built.
+17. **The send's `print_from`**, carried to the relay and refused when malformed (PR-14, T14.3).
+    Not built.
 
 ### In no phase
 

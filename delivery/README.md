@@ -32,14 +32,14 @@ state).
 
 A user who has sliced a plate presses Send on the wizard's Send step. From that moment
 printer delivery owns the sliced file's way to the printer: it hands the file to the
-computer beside the printer, uploads it, starts the print, follows the print to its end,
-and reports each stage so that the Send step and the printer-status icon can show it. It
-also answers, at any time, what the printer is doing, whoever started the print.
+printer connector, which uploads it to the printer, starts the print and follows it to its
+end, and it reports each stage so that the Send step and the printer-status icon can show
+it. It also answers, at any time, what the printer is doing, whoever started the print.
 
 It is a component of its own because it is the only one that knows printers. It owns:
 
 - the link between a group (the users who share one configuration and one printer) and
-  the connector beside its printer;
+  the printer connector that reaches its printer;
 - the **delivery job**: one sliced file on its way to one printer, from the moment it is
   sent until the print ends;
 - the decision to start a print, and the guarantee that a print is never started twice;
@@ -95,8 +95,8 @@ a **stand-in caller** of its own, which signs every request in as one user, for 
 tests and for trying printer delivery alone on one machine. The relay holds the delivery
 jobs and the printer's last status, and answers the caller's pages.
 
-**The connector** runs on **the connector's computer**: the computer next to the printer, on
-the printer's network. It is a plain program for Windows, macOS or Linux. It has never
+**The connector** runs on **the connector's computer**: the computer the connector runs on,
+anywhere that reaches the printer over the network. It is a plain program for Windows, macOS or Linux. It has never
 yet been run on Windows, the likely system. It talks to the printer over the local
 network and to the relay over the internet.
 
@@ -189,7 +189,7 @@ and not designed; the plan names a connector that is a single file as possible l
 
 ## Pairing
 
-Pairing links a group to the connector beside its printer. A group has one printer.
+Pairing links a group to the printer connector that reaches its printer. A group has one printer.
 
 ### How a group and a connector are paired
 
@@ -1704,7 +1704,11 @@ with no secret in any of them
 connector's short reports about itself proven by its token, kept within their limits and
 written in the log as the connector's ([Connector telemetry](#connector-telemetry)); and every
 sentence, name and line of printer delivery said without the old words for users, the
-computer next to the printer named "the computer beside the printer" in what a user reads.
+connector named "the printer connector" and its computer "the computer the printer
+connector runs on" in what a user reads, which never says that computer is beside the
+printer; and a standing check, run by every component's fast suite, that the connector's
+name of before its rename is in no file of the repository but the dated records and the
+tests that look for it.
 
 **Joined, on one machine against the simulated printer.** The front server's command runs
 the relay; the joined suite starts the real front server, the real slice service, the
@@ -1720,6 +1724,17 @@ last-print note are built and walked over that chain ([the wizard's guide](../wi
 **Not built.**
 
 - The session at the H2S, and recordings in place of invented scenarios.
+- The work of [the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+  whose contracts are written and whose code is not: the printer's own messages kept in
+  the log; the connector set up with a download and two short commands, from a file the
+  front server serves; the connection check; the connector's screen while it runs; a
+  printer message from the log turned into a test; the printer's own words for its faults,
+  read from tables taken from Orca; the relay reading stages, faults and this print's
+  figures from the printer's report; the print card for every user of the group, and how a
+  print ended; stopping a print from the page; printed files removed from the printer;
+  what the plate needs against the printer's nozzle; and choosing the filament source.
+  [Its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)
+  builds them in that order, and the details' "To be built" names each pull request.
 
 **Never done.** Run against the real printer by this code. Run on Windows. Reached by a
 connector on another computer, and so held through Cloudflare and Railway: nothing is hosted
@@ -1799,7 +1814,7 @@ it, and each matters because it can take a working printer away from its group w
 anyone meaning to.
 
 1. **A group that has a paired-printer record types a second code.** A connector is
-   offering the code, perhaps a new computer beside the same printer, perhaps a second
+   offering the code, perhaps the printer connector on a new computer for the same printer, perhaps a second
    printer. Replacing the record silently unpairs the first connector, which then says on
    its screen that it has been unpaired; if a print was being followed, the case above
    arises. Refusing tells the user that the group already has a printer and to unpair it
@@ -1825,9 +1840,7 @@ anyone meaning to.
    or remove a record whose token was not collected within the code's fifteen minutes,
    so that the group reads "No printer" again and the pairing form returns to the
    printer details. Recommendation: remove it after the fifteen minutes, and have the
-   wizard say until then that the connector has not finished pairing, in the wizard's own
-   words for the connector ("the PenguinSlicer program on the computer beside the
-   printer").
+   wizard say until then that the printer connector has not finished pairing.
 
 What is built is the recommendation of each case: the relay refuses a second code with
 that sentence; pair says the connector is already paired and changes nothing unless asked to

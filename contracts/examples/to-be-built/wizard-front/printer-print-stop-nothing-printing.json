@@ -1,0 +1,7 @@
+{
+  "code": "delivery.nothing_printing",
+  "message": "Nothing is printing now, so there is nothing to stop.",
+  "remedy": "Look at the printer's status at the top of the panel.",
+  "retryable": false,
+  "detail": "print stop of w2b7e40c9d1a85f36 asked in group 61a9c0d2e4b7f80012345678; the relay holds no watch of a print for connector d3f8a61c09b27e450"
+}

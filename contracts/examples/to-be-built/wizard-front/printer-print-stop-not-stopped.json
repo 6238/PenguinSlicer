@@ -1,0 +1,42 @@
+{
+  "printer": {
+    "state": "printing",
+    "name": "Shop H2S",
+    "pairing": "complete",
+    "silent_for_s": null,
+    "silent_at_least": null,
+    "current": {
+      "from_penguinslicer": false,
+      "sender": null,
+      "description": null,
+      "delivery": null,
+      "sent_at": null,
+      "print": "w2b7e40c9d1a85f36",
+      "stop_offered": true,
+      "print_stop": {
+        "state": "not_stopped",
+        "by": {"name": "Alex Chen", "you": false},
+        "asked_at": "2026-11-28T19:21:40Z",
+        "error": {
+          "code": "delivery.printer_did_not_stop",
+          "message": "The printer did not stop.",
+          "remedy": "Stop the print at the printer's screen.",
+          "retryable": true,
+          "detail": "print stop s7a1d5e3c90b2f648 of watch w2b7e40c9d1a85f36 was sent to the printer at 2026-11-28T19:21:42Z and the printer still showed the print RUNNING at 2026-11-28T19:22:12Z"
+        }
+      },
+      "percent": 27,
+      "sent_percent": null,
+      "layer": 44,
+      "total_layers": 160,
+      "remaining_min": 70,
+      "printer_stages_seen": ["heating_bed", "heating_nozzle", "printing"],
+      "printer_fault": null,
+      "at_the_printer": null,
+      "stale": false,
+      "stale_age_s": null
+    },
+    "last_print": null,
+    "connector": {"version": "1.1.0", "outdated": false}
+  }
+}

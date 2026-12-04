@@ -1,0 +1,22 @@
+{
+  "connector": "d3f8a61c09b27e450",
+  "boot": "b71c0e2a",
+  "version": "1.1.0",
+  "platform": {"os": "Windows", "os_version": "10.0.19045", "machine": "AMD64", "runtime": "CPython 3.12.7"},
+  "reports": [
+    {"n": 18, "at": "2026-11-28T18:12:40.512Z", "event": "printer_connected", "level": "info",
+     "fields": {"attempt": 4, "took_ms": 412, "tls_version": "TLSv1.2"}}
+  ],
+  "printer_messages": [
+    {"seq": 1, "at": "2026-11-28T18:12:41.204Z", "bytes": 161,
+     "message": {"print": {"command": "push_status", "msg": 1, "sequence_id": "2041",
+                           "gcode_state": "RUNNING", "mc_percent": 3, "mc_remaining_time": 39,
+                           "layer_num": 2, "total_layer_num": 48}}},
+    {"seq": 2, "at": "2026-11-28T18:12:41.733Z", "bytes": 15,
+     "raw_base64": "ABP/cHVzaF9zdGF0dXM/"},
+    {"seq": 3, "at": "2026-11-28T18:12:42.019Z", "bytes": 105,
+     "message": {"system": {"command": "get_access_code", "sequence_id": "2042",
+                            "access_code": "[access code]", "result": "success"}},
+     "access_code_found": true}
+  ]
+}

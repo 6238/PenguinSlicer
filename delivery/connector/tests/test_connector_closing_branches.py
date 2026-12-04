@@ -1,7 +1,7 @@
 """Branches of the connector's package that no other test reached once printer delivery's final
 fixes had merged (batch printer-closing-leftovers: branch coverage of the package had fallen
-from 98.2% at 0df33aa). Each test is a case the connector can meet on a computer beside a
-printer, and asserts what the connector then does."""
+from 98.2% at 0df33aa). Each test is a case the connector can meet on a computer that reaches
+a real printer, and asserts what the connector then does."""
 
 import errno
 import os
@@ -118,7 +118,7 @@ def test_an_offer_answered_outdated_says_to_install_the_new_version(tmp_path):
     loop, relay, logged = make_loop(tmp_path, pairing_code='K9M2T4PQ')
     relay.exchange_error = Outdated('1.0.0', '1.1.0')
     loop.tick()
-    assert any(line.startswith('outdated: PenguinSlicer accepts this connector from version '
+    assert any(line.startswith('outdated: PenguinSlicer accepts the printer connector from version '
                                '1.1.0 on') for line in logged), logged
     assert relay.token is None
 

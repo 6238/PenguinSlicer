@@ -1,0 +1,493 @@
+# Decisions taken while building
+
+**T0 (PR-2): the old records are written into the test, and the paired-printer record is
+checked where every record is read.** The test of a record from before the rename holds
+the two example records as they stood at `039fdf4` as literals in the test file, not read
+from `git show` when the test runs, so that the fast suite needs no git history (a shallow
+clone has none); the paired-printer record is made to wait for its token by a code hash
+and no token collected. PR-1 had already merged when this was built, so the test lands in
+PR-2. The fix makes the relay's one read of a record refuse a paired-printer record whose
+`connector` is not a string, which covers the index of code hashes, the loading of a group
+and the first round alike. The other way was a check at the index alone, which would have
+left the group's loading to fail with a `KeyError` on the same record.
+
+**T0 (PR-2), for T2.12: the standing check of the old name must pass over
+`delivery/relay/tests/records_before_the_rename.py`.** That one small module holds the two
+records written before the rename, with the connector id under its old key, as data on
+purpose; the test that reads them imports them from it, and nothing else in the relay's
+code, tests or documents uses the old name. T2.12's list of paths passed over was amended
+to name this file, and the check is not to rename its key, which would turn the test into a test of
+new records. The other way was to pass over `test_relay_service.py` itself, which would
+hide any later slip anywhere in that large file.
+
+**T2.1 (PR-2): what `check_to_be_built.py` counts as an error report.** An object is an
+error report when its `code` is a component's code (`slice.`, `front.`, `delivery.` or
+`wizard.` and a name) and it holds a `message` or a `remedy`; it must then carry every field
+that [the error report](../../../contracts/error-report.md)'s table "Fields" marks required. A `message` alone is
+enough to make it one, so a report missing its `remedy` is caught. The printer's fault
+(`{code: "0500-8061", message, kind}`) and the connector's acknowledgement (`{ok, error,
+code, detail}`) are not reports by this rule, as they must not be. The other way was
+check_user_words.py's rule (`code`, `message` and `remedy` all present), which cannot see a
+report missing its `message` or `remedy`.
+
+**T2.1 (PR-2): the words of before the rename are listed in `check_to_be_built.py`
+for now.** The script holds its own `NOT_THE_CONNECTORS_WORDS` (the six patterns of T2.1
+item 3) because T2.1 may not touch `check_user_words.py`. When T2.2 adds the list of the same
+name to `check_user_words.py`, `check_to_be_built.py` should take it from there (it already
+loads that module for `NEVER_READ_RE`) and drop its own, so the list lives once. Both
+scripts spell the old name in their patterns and self-tests, so T2.12's standing check must
+pass over `contracts/scripts/check_to_be_built.py` among the words tests' own patterns.
+The other way was to spell the word in pieces to dodge the standing check, which would hide
+what the pattern matches.
+
+**T2.1 (PR-2): two fast suites run the script, not three.** The places that run
+`check_user_words.py` today are the slice service's `tests/test_errors.py` and the front
+server's `tests/test_words.py`; the wizard's suite copies that script's list into its own
+test and runs no script. Each of the two runs the check on the tree (with missing files
+allowed) and the self-test. The other way was to add a Python test to the wizard's tools
+suite for the sake of a third, which would run the same check a third time.
+
+**T2.1 (PR-2): a row of a "To be built" table finds its example anywhere under
+`contracts/examples/`.** A bare file name is looked for at any depth there, and a path is
+looked for under `to-be-built/` and then as-built. That a file named in the README is under
+`to-be-built/` is item 1's check, not item 4's. The other way was to require the example
+under `to-be-built/` alone, which would fail a "To be built" row that also names, for
+comparison, an as-built example it does not change. A path that itself begins
+`to-be-built/` (alone or after `contracts/examples/`) is looked for there alone, since such
+a row names no as-built example.
+
+**T2.2 (PR-2): the connector's one string with the old words waits in a named set until
+T2.4.** Printer delivery's words test reads every string of the connector's code, and the
+connector's screen still says "PenguinSlicer's printer program" (`__main__.py`, the `run`
+and `status` lines), which T2.4 rewords and T2.2 may not touch. So `tests/test_words.py`
+holds `CONNECTOR_STRINGS_NOT_YET_REWORDED`, one (file, string) pair: that string is passed
+over, and the test fails if it is no longer found saying an old word, so the set can only
+shrink; T2.4 empties it, and that is its test seen to fail. The other way was to leave the
+connector's folder out of the new words until T2.4, which would let a new string with the
+old words slip in anywhere in the connector meanwhile.
+
+**T2.2 (PR-2): the words list lives once, in `check_user_words.py`.**
+`check_to_be_built.py` now takes `NOT_THE_CONNECTORS_WORDS_RE` from it, and printer
+delivery's tests load it from there too (`tests/secret_guard.py`, whose screen guard and
+`tests/test_words.py` both use it). The relay's own `test_relay_service.py` keeps plain
+lowercase phrases, as it already did for the three words. The other way was a copy of the
+list in each place, which drifts.
+
+**T2.2 (PR-2): "shop network" is held out by its own test in printer delivery only.** "Any
+other kind of network goes" is a rule for printer delivery's sentences, which now say "on
+its network". `test_no_code_sentence_or_remedy_names_a_kind_of_network` refuses any word
+before "network" but "its", "the" and "a" in a code's sentence or remedy. It is not added to
+the contracts' list, which is the spec's list of the old names and which the wizard and the
+front server also apply. The other way was to add "shop network" to that list, which would
+make the list mean two things.
+
+**T2.2 (PR-2): two sentences read better than the word-for-word swap.**
+`delivery.start_without_instance`'s remedy says "update the printer connector to the current
+version" (not "the connector on the computer the printer connector runs on"), and
+`delivery.start_not_recorded`'s remedy names "the printer connector's folder", since a user
+reads "the printer connector", never "the connector". Every other sentence replaces "the
+computer beside the printer" by "the computer the printer connector runs on" word for word.
+
+**T2.2 (PR-2): the wizard's fast suite is red between T2.2 and T2.3.** Four of the wizard's
+tests quote the old pairing sentence and the old stage label through its fakes, which T2.3
+changes (`printer-cases.json`, `pairing.test.js`); the plan orders T2.3 straight after T2.2
+for this. The other way was to change the wizard's fakes here, which is T2.3's.
+
+**T2.2 (PR-2): the error report's contract states the rule against the old words.** The
+spec's list of the words a sentence never says (error-report.md "Printer delivery's", the
+kinds of codes) named only printer delivery's codes; `check_user_words.py` applies the list
+to every example's message and remedy, of either kind and any component. So "What a user
+never reads" gains a bullet naming the old words, and "The contract checks itself" says the
+script refuses them; printer delivery's `tests/test_words.py` runs the script's `check()`
+over the repository and over a copy with a front server's example planted with "computer
+beside", so a fast suite holds it. The other way was to narrow the script to printer
+delivery's codes, which would let the wizard's and the front server's sentences keep the
+old words.
+
+**T2.2 (PR-2): printer delivery's guides lose "beside the printer" here.**
+[Its guide](../../../delivery/README.md)'s
+opening, its pairing case of a second code, its untaken-token case (which quoted the
+wizard's old words), and the lines "the connector beside its printer", with
+[its details](../../../delivery/README-details.md)' no-port line and its pairing line, now say the printer connector and
+the computer it runs on, since the connector may run on any computer that reaches the
+printer. No later task owned them. The other way was to leave them for T2.12, whose
+bullets name only "The words" and "To be built".
+
+**T2.3 (PR-2): the wizard's words test refuses "beside the printer" and "beside a printer",
+not "beside it".** T2.3 named `/\bbeside (?:the printer|a printer|it)\b/i`, but the Layout
+step's own sentences say an instance "waits beside it" and "10 beside it", beside the plate,
+which are right. A computer said to be beside anything is caught by `/\bcomputer beside\b/i`,
+so "does not answer the computer beside it" is still refused. The other way was to reword
+the Layout step's sentences, which the spec does not ask for.
+
+**T2.3 (PR-2): the page "How to pair a printer" is read without its code, fenced and
+inline.** The words test runs the whole list of what a user never reads over the page, and
+inline code there is a command or an address (`http://`, `--force-reinstall`) that the list
+would refuse as "HTTP". The page says "the printer connector" wherever it said "the program",
+so one name holds on the page, and its section "When the program is out of date" is now
+"When the printer connector is out of date"; the wizard's link to it (`UPDATE_GUIDE` in
+`wizard/src/printer-model.js`) follows the new anchor. One phrase beyond the words changed:
+"in its own folder on that computer" became "on that computer", since "folder" is on the
+list. The other ways were to read the page for the old names only, or to keep the old
+heading and anchor; either leaves the page saying two names for one thing.
+
+**T2.4 (PR-2): the connector's screen names itself "The printer connector, version X",
+and the set of strings waiting for their words is gone.** `status` heads its lines "The
+printer connector, version X" and `run` starts with "The printer connector, version X, is
+running for PenguinSlicer at ...", one form for both. With T2.4's strings reworded,
+`CONNECTOR_STRINGS_NOT_YET_REWORDED` in `delivery/tests/test_words.py` was empty, so it and
+its bookkeeping were removed rather than kept as an empty set. A new test there,
+`test_no_string_of_the_connector_says_program_or_a_kind_of_network`, holds the connector's
+strings (docstrings apart) to no "program" and no "school" or "shop" network, which the
+contracts' list does not cover. The other way was to keep the empty set for a later task,
+which no task needs.
+
+**T2.4 (PR-2): only the lines the plan names lose "this connector".** The run loop's other
+log lines that say "this connector" mid-sentence (an earlier run of this connector, the new
+token it gave this connector, another connector holds the start, and the like) are left as
+they are: the spec forbids the old names, not "connector", and the plan reworded only the
+lines that address the administrator about pairing, version and the token. The `--help` is
+held to no bare "connector" by a test. The other way was to reword every log line, which
+would touch tests far from the words for no rule the spec states.
+
+**T2.4 (PR-2), for T2.12: `front/tests/test_words.py` spells the old name.** Its planted
+cases ("Start the" and the old name) are the front server's words test refusing the list on
+purpose, so T2.12's standing check must pass over this file, as over printer delivery's
+`tests/test_words.py`. The front server's `NOT_THE_USERS` takes the patterns from
+`check_user_words.py`'s `NOT_THE_CONNECTORS_WORDS`, not a copy, so the list lives once.
+
+**T2.5 (PR-2): the examples are held to what crosses the wire, not to the fakes.**
+`delivery/tests/test_connector_relay_contract.py` runs a `link_faults.Shop` with `linked=True`:
+the connector's real `RunLoop`, `RelayClient` and `PrinterLink` pair with the contract's
+`Relay` and print one delivery job, and the test records each body and answer as it crosses
+the link. So the sync body's keys are those of the snapshot a connector at a real printer
+sends, not those of `connector_fakes.FakePrinter`. The other way was a `RunLoop` on
+`FakeRelay`, as the task's wording suggests, which would have held the example to a fake's
+snapshot.
+
+**T2.5 (PR-2): `sync-body.json` carries the `starting` stage.** The only `job_progress` a
+shop's connector syncs is `{"id", "stage": "starting", "start_sent": true}`: the in-process
+download and upload end between two syncs. The test requires the example's `job_progress` to
+have been seen in a real sync, so the example carries that one, and the contract lists every
+stage with its fields in prose. The other way was to slow the stand-in printer's upload so that
+an `uploading` stage is synced, which adds machinery for no rule.
+
+**T2.5 (PR-2): the fetch of the sliced file is a route of the contract.**
+`GET /printer/download/<delivery>/<download>` is not under `/printer/connector/`, but the
+relay serves it to the connector, so the contract heads it like the others and the route test
+compares every route of `connector_app`'s url map (but Flask's `static`), with each variable
+part written alike. The other way was to compare only `/printer/connector/` and leave the
+fetch out of the test.
+
+**T2.5 (PR-2): telemetry's events stay printer delivery's list.** The contract fixes the
+request, its fields, its answers and its limits, and names the relay's rule that an event or
+a field it does not know is dropped and counted; the events table and its fixture file
+`events.json` stay in printer delivery's details, which the contract links. A new event is
+then a change of one half that the other already tolerates. The other way was to move the
+events table into the contract, which makes every new event a contract change.
+
+**T2.5 (PR-2): the contract follows the code where the details did not.** The details' route
+table said the sliced file is served "while the delivery job has not ended and its start
+command has not gone"; the code checks only that the job has not ended, so the contract says
+that, and the table is replaced by a link to the contract.
+
+**T2.5 (PR-2): [the relay and its caller](../../../contracts/relay-caller.md) touched before
+T2.8.** Its opening paragraph said
+the connector's requests are "in no contract", and its routing bullet linked to printer
+delivery's details for the routes; both now point to
+[the connector and the relay](../../../contracts/connector-relay.md). T2.8 owns the file
+later; these two sentences would otherwise be false from this commit on.
+
+**T2.6 (PR-2): the examples' key sets live in a table of the contract.** Under
+[the connector and the relay](../../../contracts/connector-relay.md)'s "To be built" section, a table headed `| Example | Keys |` lists, for
+each example, its keys as paths (`printer.model`; `printer_messages[].seq` for the keys of a
+list's items taken together). `check_to_be_built.py` holds each example to exactly those
+keys at its top and at each path whose keys are listed, and fails any `.json` under
+`to-be-built/connector-relay/` that has no row. An object whose keys are not listed (the
+printer's report, a printer message, a telemetry report's `fields`) is not checked inside:
+those are the printer's or another table's. The other way was a key list inside the script,
+which would be a second place for the contract's shapes.
+
+**T2.6 (PR-2): each example shows the moment of the pull request that builds it.**
+`sync-body-report.json` is PR-9's body: the as-built snapshot without the six fields
+T9.1b removes (`waiting_for`, `waiting_label`, `at_the_printer`, `stage`, `stage_label`,
+`error`), with `printer_report` and `printer_report_cut`; the contract says a relay without
+`fault_codes` reads each missing field as `null`, which the relay's `.get` reads do today.
+`printer_report_cut` is always sent with the report, `false` when whole, so its key set is
+fixed. The sync answers of PR-11 and PR-12 carry `printer_messages: true`, since every relay
+from PR-3 on lists it. `watching`, `print_stops_sent` and `removed` have no example of their
+own: the task names none, and the table fixes them. `job-print-from.json` is the job object
+alone. `telemetry-connection-checked.json` is one telemetry report, as the folder's README
+says, not a whole request. The other way was to show every field of every pull request in
+one body, which would not be what any connector sends.
+
+**T2.6 (PR-2): `filament-source-places.json` lists every place, each with `use_ams` and
+`ams_mapping`.** Twenty-five entries: the external spool (`[0]`, no AMS), units 0 to 3 with
+slots 0 to 3 (`unit * 4 + slot`), and units 128 to 135 with slot 0 (the unit's number). A
+list of data both sides compare against leaves no formula to read; the other way was a
+range and a formula written as text, which each side would have to interpret.
+
+**T2.6 (PR-2): the as-built part of
+[the connector and the relay](../../../contracts/connector-relay.md) was touched in two lines.** Its
+opening sentence now says the file describes the code as built "but for its last section",
+and its contents list names that section; otherwise the opening would be false. And
+[the contracts' README](../../../contracts/README.md)'s paragraph on the script names the new check.
+
+**T2.7 (PR-2): the sliced file's "To be built" holds the profiles sentence as it is to read,
+and no table of keys.** The sentence under Contents stays as built and the section quotes
+its new wording ("Printer delivery never opens the sliced file: what the plate needs ... it
+reads from the summary"), taken from the spec's table of what changes elsewhere, so the body
+stays true of the code until PR-13 moves it. The opening "Everything in this file is true
+of the code as built" gained "but its last section", as T2.6 did for [the connector and the relay](../../../contracts/connector-relay.md).
+The four examples are the as-built ones with the three fields added at the end of each
+summary; no `| Example | Keys |` table was written, since the check requires one only under
+`connector-relay/`, and the other way, a keys table for four copies of one summary, would
+repeat the three-row field table.
+
+**T2.8 (PR-2): the relay-caller examples have a table of keys, and each holds only what is
+built by its pull request and those before it.** The check requires a `| Example | Keys |`
+table only under `connector-relay/`, but records are what a deploy must read both ways, so
+[the relay and its caller](../../../contracts/relay-caller.md) lists the keys of its five examples too and the script holds them (the
+other way, no table, would leave a misspelt record field unseen until a pull request moves
+the example). `delivery-record-printing.json` (PR-9) has the marks alone;
+`delivery-record-stopped.json` (PR-10) adds `stopped_by` of the kind PR-10 builds,
+`{"kind": "printer"}`, the user's kind being in the table only; `delivery-record-print-from.json`
+(PR-14) has every new field. So a pull request moving its example over needs no field a later
+one builds. The final report inside a record is not listed: its keys are the page's contract's
+(T2.10). Also: `ConnectorFiles` carries `code_of` as T4.1's interface gives it (the PR-2 task
+listed three fields); `stop_print`'s `429` "counted with the changes" is the user's limit of
+sends that are not repeats, cancels, stop-followings and unpairings, as the page's contract
+names it; and the `printer_message` line carries T3's fields and `group` as well, since the contract's log names a printer by
+its connector id and group, the relay keys everything of a printer by both, and it takes
+printer messages only from a paired connector, whose group is always known.
+
+**T2.8 (PR-2): a stop asked with a watch id that is not the current watch is "nothing is
+printing".** `stop_print` takes a delivery job's id or a watch id, and `UnknownDelivery`
+covers delivery jobs only. A watch id other than the watch the relay holds for the
+asker's printer (a page showing a print that has ended, or a watch the connector broke
+and began again under a new id) is answered `409` `delivery.nothing_printing`, never
+`UnknownDelivery`. A watch is not a record a user owns, so there is nothing "not known"
+to say about it; what the user needs to hear is that no print of that id is going. The
+other way, `UnknownDelivery` for any id not current, shows a user whose print just ended
+"not known" in place of "nothing is printing".
+
+**T2.11: the front server's tests read the page's contract as built.** The count of printer
+requests in `front/tests/test_printer_examples.py` is no longer a number: the requests of
+the as-built headings under "The printer, from phase 5" must equal the phase 5 rows of the
+contract's table "The requests at a glance". A section headed "To be built" (at any level)
+is cut from the text, up to the next heading of its level or above, before the requests or
+the codes' rows are read, since T2.9 puts its section inside the printer's. The stand-in
+relay's `example_answers` passes over a README row whose link leaves the as-built folder or
+that names no request a call answers today, without opening its file. The other way, reading
+the count from the headings alone, would be the same reading twice and would prove nothing.
+`contract_requests` in `front/tests/test_rules.py`, which every front test that reads the
+table "The requests at a glance" calls, reads that table as built too (the cut, `as_built`,
+lives beside it), so rows that PR-2 adds under "To be built", such as T2.9's connector
+requests and T2.10's print stop, leave the counts of `test_rules.py` (27) and
+`test_printer_requests.py` (`len(phase_5) == 9`) unchanged; the PR that builds a request
+moves its row into the table and updates the count. The other way, cutting only in the one
+test that asked for it, left the other two to fail on the first row PR-2 adds.
+
+**T2.9 (PR-2): the page's contract names its to-be-built examples in code spans, and holds
+the printer object's examples to their keys.** `check_to_be_built.py` finds the example a
+"To be built" row names only in a code span, and the page's contract names examples as
+links; so each row of a code in the new sections writes its example as a link around a code
+span (`` [`printer-send-nozzle-mismatch.json`](…) ``), and the check then fails when the file
+is missing (seen failing before the examples were written). The three examples that carry
+the printer object have a `| Example | Keys |` table, as T2.8 did for the records, so a
+field misspelt or left out of `nozzle`, `filament_sources[]` or `for_plate` fails the check;
+the error-report examples are held by the script's error-report rule and need none. The
+other way was to widen the script's pattern to bare links, which is T2.1's file and would
+have changed what it reads in every contract.
+
+**T2.9 (PR-2): what the plan left open in the page's new shapes.** `for_plate` is present in
+every printer object, `null` but with `GET /api/printer?slice=<id>`, because the contract's
+rule is that every field of the printer object is always present. The relay gives a warning
+for every choosable source and the page shows the one of the source chosen; a source whose
+material differs and that is not identified gets the material sentence. `retryable`:
+`nozzle_mismatch`, `filament_source_gone` and `filament_source_unnamable` false (the same
+request cannot succeed without a change of nozzle or of choice), `filament_source_empty`,
+`filament_source_empty_at_start` and `upload_failed` true (a spool loaded or room made, the
+same request succeeds). The sentences are the plan's where it gives them (the nozzle's,
+the reasons, the warnings) and otherwise new: the nozzle's remedy says to fit the nozzle the
+plate was sliced for, since the spec offers no other profile yet. `GET /connector/<name>`
+for any name but the one wheel, and either route without a relay, is `404`
+`front.no_such_request`, as any path not offered; `HEAD` is answered for both, as T4.5
+tests. The other way for each was to leave it to the pull request that builds it, which
+would let the wizard's and the front server's builders choose apart.
+
+**T2.9 (PR-2): `GET /connector.py`'s refusal is a plain sentence, not an error report.** The
+plan (decision 37, T4.5) fixes a `409` with a plain-text sentence that names the setting,
+read by a person in a browser's download or in the file `uv` was told to run, where a JSON
+error report would be unreadable. The contract says so and why. The other way, an error report as every other refusal, would put JSON into a file
+named `connector.py`.
+
+**T2.9 (PR-2): a send's `print_from` is one of two exact shapes, and `null` is refused.**
+The front server passes `print_from` on and the relay stores it in the delivery job's record
+as the page sent it, so the page's contract fixes it exactly: `{"kind": "external"}`, or the
+keys `kind` (`"ams"`), `unit` and `slot` and no other, `unit` and `slot` JSON integers that
+are not booleans (Python's `isinstance(True, int)` holds, so the check must say so). Any
+other key, type or `kind`, and an explicit `null`, is `400` `front.bad_request` before the
+relay. `null` is refused rather than read as left out because no page sends it, and one rule
+("absent, or one of two shapes") leaves the wizard's and the front server's builders nothing
+to choose. The other way, `null` the same as left out, is as safe but adds a second spelling
+of the external spool with no sender.
+
+**T2.9 (PR-2): `connector.outdated` is decided by abilities alone, `"unknown"` included.**
+The as-built printer object says `outdated` is always `true` with `"unknown"`; from PR-3 the
+rule is plan T3.1's, an ability the relay lists that the connector did not, and `version`
+decides nothing. The "To be built" text says so and names the case of a connector that lists
+no ability, which is outdated whatever its version. The other way, keeping `"unknown"` as
+outdated, would mark a connector that lists every ability but sends no User-Agent outdated,
+against T3.1's test that it is not.
+
+**T2.9 (PR-2): with a connector that cannot start from a chosen source, only the external
+spool is choosable.** A connector that passes on the printer's report (`fault_codes`) but
+lacks `filament_sources`, such as one left running across PR-14's deploy, has its sources
+reported, yet is never given `print_from` and prints from the external spool. So the relay
+marks every source but the external spool not choosable, with the reason "The printer
+connector cannot start a print from this unit." (an empty slot included, one rule for all),
+preselects among choosable sources only, and refuses a send naming another source
+`delivery.filament_source_unnamable`. The Send step then never names one source while the
+printer draws from another, as the spec's row on a printer that ignores the slot asks. The
+contract's `choosable` row says so, and T14.1's rules and tests carry the case. The other
+way, accepting the choice and dropping it, prints from a spool the page did not name and
+says nothing.
+
+**T2.9 (PR-2): the three printer-object examples are moved twice, by PR-13 and PR-14.**
+They show the printer object as PR-14 gives it (a slot preselected, warnings, AMS slots
+choosable). PR-13 builds the fields but neither the preselection, the warnings nor the
+ability, so it moves copies holding its own values (`print_from` null, `warnings` `[]`, every
+source but the external spool not choosable by the rule above) and leaves the examples
+under `to-be-built/`; PR-14 moves them as they stand and deletes them, as PR-9 and PR-10 do
+with `printer-printing-anothers.json`. The to-be-built README's rows say "PR-13, PR-14" and
+its opening says what a row of two pull requests means; the contract's paragraph after
+`connector.outdated`, T13.3 and T13.7 and T14.7 say the same. The other way, giving the
+examples to PR-14 alone, leaves PR-13's nozzle verdict and its sources with no example to
+hold the front server's and the wizard's stand-ins to.
+
+**T2.9 (PR-2): the external spool is never `empty`.** No sensor reports whether the
+external holder has a spool, so a missing `tray_type` there means only that the material is
+not reported (`material` null); an AMS slot is empty when it has no `tray_type` or its
+presence bit is reported unset, as T13.2 says, and T13.2 now says the external spool is
+never empty and tests it. The other way, empty when untyped, would make the external spool
+not choosable and refuse every send from an external spool nobody typed in at the printer's
+screen.
+
+**T2.10 (PR-2): a print stop for a delivery job whose start is not yet allowed is
+`409 delivery.not_started`, with `action` `cancel`.** The plan names three `409`s for the
+print stop and none for this case, which a second tab or a stale page can meet; the spec says
+Cancel sending is the way until the start is allowed. The existing code already makes the
+page offer Cancel sending, so its message is reworded to fit both requests ("This print has
+not been started on the printer yet, so it can still be cancelled."), as
+`delivery.already_finished`'s is to name the print stop. The other way, folding the case into
+`delivery.print_stop_unavailable`, would give one code two remedies (start the connector
+again; cancel sending). [relay-caller.md](../../../contracts/relay-caller.md)'s
+`stop_print` row was changed to match, listing the same four `409`s in the page contract's
+order.
+
+**T2.10 (PR-2): figures not yet this print's are left out of the progress report, `null` in
+`current`.** The plan says "each null"; the progress report's contract leaves out a field it
+does not carry and never sends `null`, and `current` always carries every field. So each
+keeps its own rule. `printer_fault` is the one field present on every final report (`null`
+when none), as T2.8's record examples already show it, so a page can tell "no fault" from a
+report of the previous version.
+
+**T2.10 (PR-2): `current` gains `printer_stages_seen`.** The plan names the field for the
+progress report only, but PR-10 draws another user's card from `current` alone with the same
+track, so the ticks need it there too. `waiting_for` goes from the progress report with
+`waiting_label`: the connector stops sending it in T9.1b and the relay's reading has no such
+field. The other way, a second request for another user's card, is a request the plan does
+not have.
+
+**T2.10 (PR-2): the print stop's answers, in order, and its repeats.** After the front
+server's `400`: `429`, `404 front.delivery_unknown` (neither a watch's id nor a delivery job
+of the group), `delivery.already_finished`, `delivery.nothing_printing`,
+`delivery.not_started`, `delivery.print_stop_unavailable`, then `202`. A press while a print
+stop of the same print is `asked`, `given` or `sent` answers `202` with that one and is still
+counted in the limit of changes. A store that fails is `503 front.state_bucket_unreachable`,
+as every relay call's. `print_stop.error` is non-null only with `lapsed` and `not_stopped`,
+both `retryable` true, since a second press is a new print stop. When the print ends,
+`print_stop` is gone; it is on no final report.
+
+**T2.10 (PR-2): each example holds its own pull request's fields and no later one's,** as
+T2.8 did for the records. So `printer-waiting-for-person.json` (PR-9) has no `print`,
+`stop_offered` or `print_stop`, and its `at_the_printer` lacks "press Stop print", since no
+connector can stop a print before PR-11; its print is the viewer's own (`you` true) so that
+its `delivery` is the same before and after PR-10 gives the id to every user.
+`printer-printing-anothers.json` is moved twice: PR-9's copy has `delivery` null and
+`last_print` without `stopped_by` and `printer_fault`. A `| Example | Keys |` row holds each
+example that carries the printer object or a progress report, so the check fails when
+`printer-print-stop-lapsed.json` loses its `error`.
+
+**T2.10 (PR-2): the fault's code is shown in groups of four joined by hyphens**
+(`0500-8061`, `0300-1200-0002-0001`), the form the spec quotes. The waiting example takes the
+one fault seen at the H2S, at the start of a print, so its figures are not yet this print's
+and show the "not known yet" case; the failed example's code has no message, the code-alone
+case.
+
+**T2.10 review (PR-2): a cancelling code is the sign of a stop, not a fault,** so a stopped
+print's `printer_fault` is `null`, on its final report and in `last_print`. The examples of
+T2.8 and T2.10 already said so, and the card of a stopped print says who stopped it, never
+the printer's sentence "The task was canceled." The other way, the code carried in
+`printer_fault`, would have the card quote the printer for a stop a person chose. The same
+review gave the examples of PR-10, PR-13 and PR-14 that T2.9 wrote the PR-10 fields
+(`printer_fault` `null` on the two final reports that ended before the print; `stopped_by`,
+`printer_fault` and a delivery job's id in `last_print`) and a Keys row each, rather than
+narrowing the rule that every final report carries `printer_fault`: one rule with no
+exception is the simpler thing for the builders of PR-10 and PR-14.
+
+**T2.12 (PR-2): the standing check passes over the mockup's folder,** `docs/mockups/print-wizard/`,
+as it does the dated records. The check found the old name once outside the words tests, in
+the mockup's [DECISIONS.md](../../mockups/print-wizard/DECISIONS.md) (an old error code), and
+[CLAUDE.md](../../../CLAUDE.md) says the mockup is never
+edited. The other way, renaming the code there, would edit the reference the wizard is held
+to. The one other finding, a docstring in `slice/src/penguin_slice/jobs.py` that called the
+sweeper's thread by the old name, now says "a background thread (Python's thread flag set)".
+
+**T2.12 (PR-2): the passed-over files are the scripts and words tests that spell the old name,**
+each named in the script: `check_no_old_name.py` itself, `check_user_words.py`,
+`check_to_be_built.py`, `delivery/tests/test_words.py`, `front/tests/test_words.py`,
+`wizard/tests/user-words.test.js` and `delivery/relay/tests/records_before_the_rename.py`. A
+whole file is passed over rather than a marked line: the list stays short, and the files are
+the ones whose purpose is to look for the word. The other way, a marker comment on each
+allowed line, would be finer but spreads the rule over seven files. Two test files that
+spelled the old name once each, not being words tests, no longer spell it and are searched:
+`delivery/tests/test_secret_guard.py` plants a sentence built from `OLD_CONNECTOR_KEY` of
+`records_before_the_rename.py`, and `delivery/relay/tests/test_relay_service.py` matches the
+relay's sentences against `NOT_THE_CONNECTORS_WORDS` (through `tests/secret_guard.py`) and
+"beside a printer" and "shop network", as whole words, in place of the plain lowercase phrases
+the T2.2 entry above describes. Python's thread flag is found in the parsed code of a `.py`
+file, in two forms only: the keyword argument `daemon=True` or `False` of a call to `Thread`
+or `Timer`, and the attribute `.daemon` of a receiver named `thread`, `self` or `deadline`
+(the slice service's timer and a fake timer in its tests). Every legitimate use in the tree is
+one of these, so a parameter (`def run(daemon=False)`), a field of another receiver
+(`if job.daemon:`), a keyword of another call, a string, a comment, a module path and a field
+read in JavaScript are all refused; the self-test plants each. A file that does not parse has
+no exemption. The other way, taking the flag's form out of any line by a pattern, passed every
+one of those leftovers in a `.py` file.
+
+**T2.12 (PR-2): every fast suite runs the standing check, the wizard's included.** The slice
+service's, printer delivery's and the front server's suites run it beside
+`check_user_words.py`. The wizard's suite runs no contract script in pytest, so a new file,
+`wizard/tests/python/test_no_old_name.py`, runs the check and its self-test in its tools'
+tests, as the task's "so every fast suite runs it" asks. The other way, only where
+`check_user_words.py` runs, would leave the wizard's suite blind to it. A binary file (a NUL in
+its first 8,000 bytes, git's own rule) has its path checked and its bytes not.
+
+**PR-2's whole-diff sweep: where the connector's computer is still said to be beside the
+printer, and what is left.** [The plan](../penguin-slicer-plan.md)'s Terms defined the
+connector's computer as "the computer next to the printer, on the printer's network"; it now
+gives the design's definition (the computer the connector runs on, anywhere that reaches the
+printer over the network). [The guide for the owner's review of the printer work](../../printer-review-guide.md)
+quoted two sentences the wizard no longer shows and defined the same term the old way; its
+definitions and those two quotations now follow the wizard, and its table of past decisions
+(the rows on the nine stage labels and on the connector's new name) is left as the record it
+is. Three comments in tests and the joined suite's helper that said "a computer beside a
+printer" are reworded. Left as they are, on purpose:
+[the walk for the session at the H2S](../../guides/session-at-the-h2s.md), which quotes the old
+sentences and which PR-3 marks superseded and PR-15 rewrites (T15.1); and
+[the owner's phase 2 review feedback](../../phase-2-review-feedback.md) and
+[the guide to it](../../phase-2-feedback-review-guide.md), records of a review that quote what
+the page said then. The other way, rewording the walk here, would edit a document two later
+pull requests already own.

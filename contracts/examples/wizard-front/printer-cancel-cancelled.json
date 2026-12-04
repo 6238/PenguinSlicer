@@ -3,7 +3,7 @@
     "job": "j7d03a9e5",
     "state": "cancelled",
     "stage": "waiting_for_connector",
-    "stage_label": "Waiting for the computer beside the printer",
+    "stage_label": "Waiting for the printer connector",
     "elapsed_s": 0.0,
     "sequence": 2,
     "file": "Motor_Mount-20261128-1402.gcode.3mf",

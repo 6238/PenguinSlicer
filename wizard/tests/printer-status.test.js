@@ -328,15 +328,15 @@ test('no printer paired: the note and the link to how to pair a printer', () => 
 });
 
 // The page "How to pair a printer" (docs/guides/how-to-pair-a-printer.md), read on GitHub since
-// nothing serves it, with its section on a program that is out of date.
+// nothing serves it, with its section on a printer connector that is out of date.
 const PAGE_ON_GITHUB = 'https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md';
 
 test('the two links lead to the page on how to pair a printer, which exists with the section the second names', () => {
   const page = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'guides', 'how-to-pair-a-printer.md'), 'utf8');
   assert.match(page, /^# How to pair a printer$/m);
-  assert.match(page, /^## When the program is out of date$/m);
+  assert.match(page, /^## When the printer connector is out of date$/m);
   const old = details({ ...printerOf('printer-free.json'), connector: { version: '1.0.3', outdated: true } });
-  assert.equal(old.rows.at(-1).link.href, `${PAGE_ON_GITHUB}#when-the-program-is-out-of-date`);
+  assert.equal(old.rows.at(-1).link.href, `${PAGE_ON_GITHUB}#when-the-printer-connector-is-out-of-date`);
 });
 
 test('free after another user\'s print that finished: nothing printing, and the last print with its sender', () => {
@@ -443,14 +443,14 @@ test('offline since before a restart: "at least"', () => {
 test('the connector out of the printer\'s reach, and a state not understood, with no print followed', () => {
   const free = printerOf('printer-free.json');
   assert.deepEqual(text(details({ ...free, state: 'unreachable', last_print: null })),
-    ['Shop H2S does not answer the computer beside it. Check that the printer is switched on and on its network.']);
+    ['Shop H2S does not answer the computer the printer connector runs on. Check that the printer is switched on and on its network.']);
   assert.deepEqual(text(details({ ...free, state: 'not_understood', last_print: null })),
     ['Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer\'s screen.']);
 });
 
 test('not heard from yet, and just after a code was typed', () => {
   const paired = printerOf('printer-paired.json');
-  assert.deepEqual(text(details(paired)), ['The PenguinSlicer program on the computer beside the printer has not finished pairing.']);
+  assert.deepEqual(text(details(paired)), ['The printer connector has not finished pairing.']);
   assert.deepEqual(text(details({ ...paired, pairing: 'complete' })), ['Waiting to hear from Shop H2S.']);
 });
 
@@ -475,14 +475,14 @@ test('an old connector: the line and the link, under any row', () => {
   const free = printerOf('printer-free.json');
   const d = details({ ...free, connector: { version: '1.0.3', outdated: true } });
   const last = d.rows.at(-1);
-  assert.equal(last.note, 'The PenguinSlicer program on the computer beside Shop H2S is out of date.');
+  assert.equal(last.note, 'The printer connector for Shop H2S is out of date.');
   assert.equal(last.link.text, 'How to update it');
   assert.equal(d.rows.length, 3);
 });
 
 test('an old connector\'s line comes under a print\'s rows too, and under every state but no printer', () => {
   const outdated = { version: '1.0.3', outdated: true };
-  const line = 'The PenguinSlicer program on the computer beside Shop H2S is out of date.';
+  const line = 'The printer connector for Shop H2S is out of date.';
   for (const name of ['printer-printing-yours.json', 'printer-busy-at-the-printer.json', 'printer-waiting-for-person.json',
     'printer-gone-quiet.json', 'printer-failed.json', 'printer-not-followed.json', 'printer-offline-at-least.json']) {
     const d = details({ ...printerOf(name), connector: outdated });

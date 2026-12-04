@@ -1,0 +1,83 @@
+{
+  "printer": {
+    "state": "free",
+    "name": "Shop H2S",
+    "pairing": "complete",
+    "silent_for_s": null,
+    "silent_at_least": null,
+    "current": null,
+    "last_print": {
+      "sender": {"name": "Sam Rivera", "you": false},
+      "description": "4 instances of L Bracket",
+      "delivery": "j2c8e5a17",
+      "sent_at": "2026-11-28T16:31:10Z",
+      "ended_at": "2026-11-28T17:25:00Z",
+      "ended": "done",
+      "stopped_by": null,
+      "error": null,
+      "printer_fault": null,
+      "layer": 134,
+      "total_layers": 134
+    },
+    "connector": {"version": "1.1.0", "outdated": false},
+    "nozzle": {"diameter_mm": 0.4, "flow": "high_flow"},
+    "filament_sources": [
+      {
+        "place": {"kind": "external"},
+        "material": "PLA",
+        "colour": "#1A1A1A",
+        "name": "Generic PLA",
+        "identified": false,
+        "loaded": false,
+        "empty": false,
+        "choosable": true,
+        "reason": null
+      },
+      {
+        "place": {"kind": "ams", "unit": 0, "slot": 0},
+        "material": "PLA",
+        "colour": "#FFFFFF",
+        "name": "Bambu PLA Basic",
+        "identified": true,
+        "loaded": false,
+        "empty": false,
+        "choosable": true,
+        "reason": null
+      },
+      {
+        "place": {"kind": "ams", "unit": 0, "slot": 1},
+        "material": "PETG",
+        "colour": "#F2C200",
+        "name": "Bambu PETG HF",
+        "identified": true,
+        "loaded": false,
+        "empty": false,
+        "choosable": true,
+        "reason": null
+      },
+      {
+        "place": {"kind": "ams", "unit": 0, "slot": 2},
+        "material": "PLA",
+        "colour": "#E4572E",
+        "name": "Bambu PLA Basic",
+        "identified": true,
+        "loaded": true,
+        "empty": false,
+        "choosable": true,
+        "reason": null
+      },
+      {
+        "place": {"kind": "ams", "unit": 0, "slot": 3},
+        "material": null,
+        "colour": null,
+        "name": null,
+        "identified": false,
+        "loaded": false,
+        "empty": true,
+        "choosable": false,
+        "reason": "This slot is empty."
+      }
+    ],
+    "for_plate": null
+  }
+}

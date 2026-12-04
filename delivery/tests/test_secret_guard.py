@@ -9,6 +9,7 @@ from penguin_delivery_connector.config import ConnectorConfig
 from penguin_delivery_connector.run_loop import RunLoop
 
 from connector_fakes import FakePrinter, FakeRelay
+from records_before_the_rename import OLD_CONNECTOR_KEY  # the connector's old name, spelled once
 from service_fakes import ALEX, KEY, Bench, sliced_file
 
 
@@ -91,7 +92,9 @@ def test_a_token_access_code_or_key_on_the_connectors_screen_is_found(
     assert connector_said(no_secret_in_a_line, f'refused {text}')
 
 
-@pytest.mark.parametrize('text', ['ask your team', 'a Mentor', 'STUDENTS'])
+@pytest.mark.parametrize('text', ['ask your team', 'a Mentor', 'STUDENTS',
+                                  f'Start the {OLD_CONNECTOR_KEY}.',
+                                  'the computer beside the printer'])
 def test_an_old_word_on_the_connectors_screen_is_found(no_secret_in_a_line, text):
     shown = []
     loop = RunLoop(ConnectorConfig(backend_url='https://relay.test'), FakeRelay(), FakePrinter(),

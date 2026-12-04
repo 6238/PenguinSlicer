@@ -79,6 +79,24 @@ stages in order, are written out in
 [the contract between the wizard and the front server](wizard-front-server.md#a-delivery-jobs-progress-report),
 where a page meets them.
 
+### To be built: printer delivery after the first prints
+
+Fixed by [the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md)
+and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)); the fields are
+written out in
+[the page's contract](wizard-front-server.md#a-delivery-jobs-progress-report-its-new-fields).
+Nothing in this file's fields or rules changes:
+
+- **A stopped print ends `cancelled`** (PR-10 for a stop at the printer's screen, PR-11 for a
+  print stop from PenguinSlicer). The print is stopped, so its work has stopped, which is
+  when this contract allows `cancelled`. The report carries printer delivery's own field
+  `stopped_by`, saying who stopped it, and never `cancel_reason`, which stays a slice job's.
+- **A figure is left out until it is this print's** (PR-9): a delivery job's `percent`,
+  `layer`, `total_layers`, `remaining_min`, `expected_s` and, while printing, `fraction` are
+  left out until printer delivery holds them to be the print's own and not what the previous
+  print left on the printer; before the print, `fraction` runs through the stages as built.
+  Left out, as every field a report does not carry, and never `null`.
+
 ## Rules
 
 - A job sends a report on every change of `state` or `stage`, and at least every second

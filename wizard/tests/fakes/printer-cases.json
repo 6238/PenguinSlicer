@@ -65,7 +65,7 @@
      "setup": {"printer": "printer-free.json"},
      "requests": [
        {"method": "POST", "path": "/api/printer/deliveries", "body": "printer-send-request.json", "status": 202, "file": "printer-send-accepted.json"},
-       {"method": "GET", "path": "/api/printer/deliveries/j5b20e7c4", "status": 200, "body_json": {"progress": {"job": "j5b20e7c4", "state": "queued", "stage": "waiting_for_connector", "stage_label": "Waiting for the computer beside the printer", "elapsed_s": 0.0, "sequence": 1, "file": "Gusset_Plate-20261128-1205.gcode.3mf"}}},
+       {"method": "GET", "path": "/api/printer/deliveries/j5b20e7c4", "status": 200, "body_json": {"progress": {"job": "j5b20e7c4", "state": "queued", "stage": "waiting_for_connector", "stage_label": "Waiting for the printer connector", "elapsed_s": 0.0, "sequence": 1, "file": "Gusset_Plate-20261128-1205.gcode.3mf"}}},
        {"method": "POST", "path": "/api/printer/deliveries", "body": "printer-send-request.json", "status": 202, "file": "printer-send-accepted.json"},
        {"method": "POST", "path": "/api/printer/deliveries", "send_json": {"slice": "77aa00bb"}, "status": 409, "file": "printer-send-job-in-flight.json"}]},
     {"name": "send: accepted after a print that failed",
@@ -129,7 +129,7 @@
      "requests": [{"method": "POST", "path": "/api/printer/deliveries/j7d03a9e5/cancel", "status": 202, "file": "printer-cancel-marked.json"}]},
     {"name": "cancel: a queued delivery job the connector has not collected is cancelled at once, its sliced file kept, and a repeat is answered alike",
      "setup": {"deliveries": {"j7d03a9e5": {
-       "report": {"job": "j7d03a9e5", "state": "queued", "stage": "waiting_for_connector", "stage_label": "Waiting for the computer beside the printer", "elapsed_s": 0.0, "sequence": 1, "file": "Motor_Mount-20261128-1402.gcode.3mf"},
+       "report": {"job": "j7d03a9e5", "state": "queued", "stage": "waiting_for_connector", "stage_label": "Waiting for the printer connector", "elapsed_s": 0.0, "sequence": 1, "file": "Motor_Mount-20261128-1402.gcode.3mf"},
        "slice": "a3c0f5d1", "kept": {"slice": "a3c0f5d1", "expires_at": "2026-11-28T16:20:02Z", "expires_in_s": 7200}}}},
      "requests": [
        {"method": "POST", "path": "/api/printer/deliveries/j7d03a9e5/cancel", "status": 200, "file": "printer-cancel-cancelled.json"},

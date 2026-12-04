@@ -1,0 +1,29 @@
+{
+  "component": "connector",
+  "event": "printer_message",
+  "fields": {
+    "connector": "d3f8a61c09b27e450",
+    "group": "61a9c0d2e4b7f80012345678",
+    "boot": "b71c0e2a",
+    "seq": 1,
+    "connector_time": "2026-11-28T18:12:41.204Z",
+    "bytes": 161,
+    "message": {"print": {"command": "push_status", "msg": 1, "sequence_id": "2041",
+                          "gcode_state": "RUNNING", "mc_percent": 3, "mc_remaining_time": 39,
+                          "layer_num": 2, "total_layer_num": 48}}
+  },
+  "line": {
+    "time": "2026-11-28T18:12:50.318Z",
+    "component": "connector",
+    "event": "printer_message",
+    "connector": "d3f8a61c09b27e450",
+    "group": "61a9c0d2e4b7f80012345678",
+    "boot": "b71c0e2a",
+    "seq": 1,
+    "connector_time": "2026-11-28T18:12:41.204Z",
+    "bytes": 161,
+    "message": {"print": {"command": "push_status", "msg": 1, "sequence_id": "2041",
+                          "gcode_state": "RUNNING", "mc_percent": 3, "mc_remaining_time": 39,
+                          "layer_num": 2, "total_layer_num": 48}}
+  }
+}

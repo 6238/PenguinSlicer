@@ -15,6 +15,10 @@ from pathlib import Path
 
 import pytest
 
+import relay_fake
+from printer_helpers import app, bucket, client, log, open_  # noqa: F401
+from test_rules import as_built, contract_requests
+
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 PAGE = CONTRACTS / "wizard-front-server.md"
 RELAY = CONTRACTS / "relay-caller.md"
@@ -25,8 +29,9 @@ REPORT_FIELDS = {"code": str, "message": str, "remedy": str, "retryable": bool, 
 
 
 def printer_sections():
-    """{(method, path): its section's text}, for each request of "The printer, from phase 5"."""
-    text = PAGE.read_text().split("## The printer, from phase 5", 1)[1].split("\n## ", 1)[0]
+    """{(method, path): its section's text}, for each request of "The printer, from phase 5"
+    as built."""
+    text = as_built(PAGE.read_text()).split("## The printer, from phase 5", 1)[1].split("\n## ", 1)[0]
     sections = {}
     for match in re.finditer(r"^#{3,4} `([A-Z]+) (/api/[^`]+)`.*$", text, re.M):
         rest = text[match.end():]
@@ -63,8 +68,9 @@ def contract_codes():
     """{code: (retryable, action or None)}, as the contract's rows give them: a request's row
     ("`delivery.not_started`, `retryable` false, `action` `cancel`"), the table of the codes
     of the printer requests and the table of the front server's error reports. Two rows that
-    give one code a different `retryable` or `action` fail the reading."""
-    text = PAGE.read_text()
+    give one code a different `retryable` or `action` fail the reading. Rows under "To be
+    built" are not read."""
+    text = as_built(PAGE.read_text())
     found = {}
 
     def give(code, retryable, action):
@@ -146,7 +152,11 @@ def body(file):
 
 def test_the_contract_is_read():
     answers = CONTRACT_ANSWERS
-    assert len(answers) == 9
+    # The requests of the as-built headings are the phase 5 rows of the contract's table of
+    # requests as built: no count is written here, so a request moved out of "To be built" is
+    # read, and a row still under "To be built" is not.
+    glance = {request for request, phase in contract_requests().items() if phase == "5"}
+    assert glance and set(answers) == glance
     assert (409, "delivery.printer_paused") in answers[("POST", "/api/printer/deliveries")]
     assert (429, "delivery.rate_limited") in answers[("DELETE", "/api/printer/pairing")]
     assert (429, "front.too_many_streams") in \
@@ -260,6 +270,65 @@ def test_every_connector_id_in_the_examples_has_the_contracts_form():
     wrong = [(name, connector) for name, connector in found
              if not re.fullmatch(r"d[0-9a-f]{16}", connector)]
     assert not wrong, wrong
+
+
+#: A contract with a "To be built" section inside the printer's, as PR-2 writes them: its
+#: request headings, its rows and its codes are not yet the code's.
+PLANTED = """\
+## The printer, from phase 5
+
+### `GET /api/printer` — the printer's status
+
+| `200` | free | the printer object |
+
+### To be built: printer delivery after the first prints
+
+#### `POST /api/printer/print-stop` — stop a print
+
+| `202` | accepted | the printer object |
+| `409` | nothing | `delivery.nothing_printing`, `retryable` false |
+
+##### `GET /api/printer/deeper` — a heading below it
+
+### The codes of the printer requests
+
+| `delivery.rate_limited` | a | b | true | |
+
+## The front server's error reports
+"""
+
+
+def test_the_headings_under_to_be_built_are_not_read():
+    text = as_built(PLANTED)
+    assert "print-stop" not in text and "deeper" not in text
+    assert "nothing_printing" not in text
+    assert "### `GET /api/printer`" in text
+    assert "### The codes of the printer requests" in text
+    assert "## The front server's error reports" in text
+    assert re.findall(r"^#{3,4} `([A-Z]+) (/api/[^`]+)`", text, re.M) == [("GET", "/api/printer")]
+
+
+def test_a_to_be_built_section_at_the_end_is_not_read():
+    fenced = "```\n# To be built in a shell comment, no heading\n```\n"
+    text = as_built(f"## A\n\n{fenced}one\n\n## To be built: later\n\n### `POST /api/x`\n\ntwo\n")
+    assert text == f"## A\n\n{fenced}one\n\n"
+
+
+def test_the_stand_in_reads_only_the_rows_of_as_built_examples(tmp_path):
+    (tmp_path / "printer-free.json").write_text("{}")
+    (tmp_path / "README.md").write_text(
+        "| [printer-free.json](printer-free.json) | The `200` answer to `GET /api/printer`: "
+        "free | 5 |\n"
+        "| [printer-free-for-plate.json](../to-be-built/wizard-front/printer-free-for-plate.json)"
+        " | The `200` answer to `GET /api/printer`: for a plate | 5 |\n"
+        "| [printer-print-stop-accepted.json](printer-print-stop-accepted.json) | The `202` "
+        "answer to `POST /api/printer/print-stop` | 5 |\n")
+    assert relay_fake.example_answers(tmp_path) == {("printer", "printer-free.json"): (200, {})}
+
+
+def test_requests_to_be_built_are_not_offered(client):
+    answer = open_(client, "POST", "/api/printer/print-stop", data=json.dumps({"print": "j1"}))
+    assert (answer.status_code, answer.get_json()["code"]) == (404, "front.no_such_request")
 
 
 def test_every_printer_example_answer_is_named_in_the_readme():

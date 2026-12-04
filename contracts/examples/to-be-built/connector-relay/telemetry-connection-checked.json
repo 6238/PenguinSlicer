@@ -1,0 +1,8 @@
+{
+  "n": 4,
+  "at": "2026-11-28T17:58:03.447Z",
+  "event": "connection_checked",
+  "level": "warning",
+  "fields": {"step": "login", "outcome": "failed", "reason": "refused", "took_ms": 318,
+             "system": "windows", "command": "pair"}
+}

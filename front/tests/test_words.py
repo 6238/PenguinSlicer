@@ -38,8 +38,54 @@ def _check_user_words():
 
 WORDS = _check_user_words()
 KINDS = WORDS.kinds(CONTRACT.read_text())
-#: "team" is never a user's word but in the one phrase the service's words use.
-NOT_THE_USERS = re.compile(r"student|mentor|\bteam\b|Onshape", re.IGNORECASE)
+#: "team" is never a user's word but in the one phrase the service's words use. Nor are the
+#: printer connector's names of before its rename (the contracts' list
+#: NOT_THE_CONNECTORS_WORDS, held once in check_user_words.py).
+NOT_THE_USERS = re.compile(r"student|mentor|\bteam\b|Onshape|\b(?:"
+                           + "|".join(WORDS.NOT_THE_CONNECTORS_WORDS) + r")\b", re.IGNORECASE)
+
+
+def _check_to_be_built():
+    """The contracts' check of the examples of shapes not yet built
+    (contracts/scripts/check_to_be_built.py), run wherever check_user_words.py is."""
+    spec = importlib.util.spec_from_file_location(
+        "check_to_be_built", ROOT / "contracts" / "scripts" / "check_to_be_built.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+TO_BE_BUILT = _check_to_be_built()
+
+
+def test_the_examples_of_shapes_not_yet_built_hold_to_their_rules():
+    assert TO_BE_BUILT.check(ROOT) == []
+
+
+def test_the_check_of_shapes_not_yet_built_fails_on_each_bad_file_it_plants():
+    assert TO_BE_BUILT.self_test() == []
+
+
+def _check_no_old_name():
+    """The standing check that the printer connector's name of before its rename is in no
+    tracked file (contracts/scripts/check_no_old_name.py), run wherever check_user_words.py
+    is."""
+    spec = importlib.util.spec_from_file_location(
+        "check_no_old_name", ROOT / "contracts" / "scripts" / "check_no_old_name.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+NO_OLD_NAME = _check_no_old_name()
+
+
+def test_no_tracked_file_holds_the_connectors_name_of_before_the_rename():
+    assert NO_OLD_NAME.check(ROOT) == []
+
+
+def test_the_check_of_the_old_name_fails_on_each_name_it_plants():
+    assert NO_OLD_NAME.self_test() == []
 
 
 def assert_readable(code, message, remedy):
@@ -49,6 +95,22 @@ def assert_readable(code, message, remedy):
         assert not NOT_THE_USERS.search(text.replace("the PenguinSlicer team", "")), \
             f"{code}: the {field} names a word of the inside or of a user: {text!r}"
         assert text.endswith(".") and text[0].isupper(), f"{code}: {text!r} is no sentence"
+
+
+@pytest.mark.parametrize("text", [
+    "Start the daemon.", "The PenguinSlicer program has not finished pairing.",
+    "Ask at the computer beside the printer.", "PenguinSlicer's printer program 1.0",
+    "Check the computer beside it.", "Ask your team."])
+def test_a_sentence_with_a_word_a_user_never_reads_is_refused(text):
+    with pytest.raises(AssertionError):
+        assert_readable("front.planted", text, "Try again.")
+
+
+@pytest.mark.parametrize("text", [
+    "The printer connector has not finished pairing.",
+    "Ask at the computer the printer connector runs on.", "Put it beside the plate."])
+def test_a_sentence_in_the_printer_connectors_words_is_readable(text):
+    assert_readable("front.planted", text, "Try again.")
 
 
 def test_the_service_words_are_the_contracts_character_for_character():

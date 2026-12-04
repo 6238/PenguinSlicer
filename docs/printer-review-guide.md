@@ -62,7 +62,8 @@ Orca** and the **mockup** mean what they mean in the phase 2 guide. The printer 
 
 - **Printer delivery** is the component that gets a sliced file printed. It has two halves:
   the **relay**, which runs inside the front server, and the **connector**, a program on the
-  **connector's computer**, the computer next to the printer. The connector only ever calls out
+  **connector's computer**, the computer it runs on, anywhere that reaches the printer over
+  the network. The connector only ever calls out
   to the relay; its regular request is the **sync**. Each connector has a **connector id**, which
   it chooses itself, keeps for good and is named by in the log. A **held sync** is one the relay keeps
   open while nothing happens, so that it can answer at once when there is something to
@@ -72,7 +73,7 @@ Orca** and the **mockup** mean what they mean in the phase 2 guide. The printer 
   way to one printer, from the send until the print ends.
 - A **group** is the users who share one configuration and one printer. An
   **administrator** is whoever pairs the group's printer, which any user of the group may do.
-- **Pairing** joins a group to the connector beside its printer: the connector shows a **pairing
+- **Pairing** joins a group to the connector that reaches its printer: the connector shows a **pairing
   code**, a user types it into the **printer details** (the box that opens from the
   **printer-status icon** in the wizard's header), and the connector then collects its
   **token**, which proves its requests from then on.
@@ -191,8 +192,8 @@ driving Chromium with the real Orca, walking once and picturing each step at 320
 printer paired to a finished print:
 
 1. Pair the printer as in 1.1. Look at the printer details before and after: the pairing
-   form, then, with the grey dot, "The PenguinSlicer program on the computer beside the
-   printer has not finished pairing.", then Free.
+   form, then, with the grey dot, "The printer connector has not finished pairing.", then
+   Free.
 2. On the Parts step add two real parts from
    [contracts/examples/parts/real/](../contracts/examples/parts/real/); go through Settings and
    Layout as in phase 2; slice on the Preview step.
@@ -222,7 +223,8 @@ seen over the real processes but by hand:
   ended is not known. After two minutes the icon says Offline (no joined test waits that
   long). Start `run` again: the connector needs no new pairing.
 - **The printer switched off.** Stop the simulated printer (Ctrl-C) while idle: the icon turns
-  Offline and Send waits with "Bambu Lab printer does not answer the computer beside it".
+  Offline and Send waits with "Bambu Lab printer does not answer the computer the printer
+  connector runs on".
   Start it again on the same ports. Only the front server's refusal of a send to it is joined;
   the icon and the Send step's sentence are not joined.
 - **Other things the printer does.** Restart the simulated printer with another
@@ -244,7 +246,7 @@ seen over the real processes but by hand:
   starts (otherwise the printer is unpaired, 1.1): the card keeps its last figures and goes on.
 - **The connector's own screen and its status command**:
   `uv run --directory delivery python -m penguin_delivery_connector status --home /var/tmp/penguin-connector`
-  says what the connector sees and shows its connector id, on the line "this program's id". Not
+  says what the connector sees and shows its connector id, on the line "the printer connector's id". Not
   joined: printer delivery's own suite holds the status command.
 
 One case is worth a look before the session at the H2S: in one walk after the review of

@@ -1,0 +1,20 @@
+{
+  "progress": {
+    "job": "j5b20e7c4",
+    "state": "running",
+    "stage": "printing",
+    "stage_label": "Printing",
+    "fraction": 0.442,
+    "elapsed_s": 1649.0,
+    "expected_s": 3629.0,
+    "sequence": 57,
+    "file": "Gusset_Plate-20261128-1205.gcode.3mf",
+    "printer_stage": "printing",
+    "printer_stage_label": "Printing",
+    "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"],
+    "percent": 38,
+    "layer": 76,
+    "total_layers": 200,
+    "remaining_min": 33
+  }
+}

@@ -57,7 +57,8 @@ configuration through, fetch every sliced file, and fetch the slice service's lo
 since the slice container can write nowhere.
 
 **Apart from printer delivery.** Printer delivery has two halves. The **connector** is a
-program on **the connector's computer**, the computer beside the printer. The **relay** is
+program on **the connector's computer**, the computer it runs on, anywhere that reaches
+the printer over the network. The **relay** is
 the half on a server, and is written to run inside some application that signs users in
 and holds sliced files. From phase 5 the front server is that application. The relay
 stays a separate component with its own tests; the front server supplies what the relay
@@ -94,7 +95,7 @@ the log bucket, which the next section explains.
 ```mermaid
 flowchart TB
     wz["wizard, in the browser"] --> cf["Cloudflare proxy"]
-    dm["connector, beside a printer"] --> cf
+    dm["connector, on its computer"] --> cf
     cf --> fr["front server"]
     fr <--> os["Onshape"]
     fr -->|"private network"| sl["slice container"]
@@ -1797,7 +1798,20 @@ met the H2S. Joined:
   wire changed with no old form kept and no version had been released; old and new
   together are tested again when abilities are built
   ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
-  "Old and new together").
+  "Old and new together"). From then on, a connector that lists no abilities stands for an
+  older connector, across the two halves.
+
+**Not built of phase 5: printer delivery after the first prints at the H2S**
+([the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+[its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)). Its
+shapes are written in the contracts, marked as not yet built, and none of its code is. The
+front server's part: the printer's own messages kept in the log folder, which keeps ninety
+days and stays within a size; the printer connector's code served to anyone who asks, so that
+setting it up is a download and two short commands; the printer's status carrying the stages
+the printer was seen in, this print's figures, the printer's fault in its own words and a
+print of the group sent by another user; stopping a print from the page; what the plate needs
+checked against the printer's nozzle; and the filament source a user chose carried with the
+send. The words of the printer's example files already say "the printer connector".
 
 **Built of phase 5 since:** the command that lists the connectors still to be given a new
 token after the relay's secret key is replaced ([Secrets](#secrets)), and the warning a

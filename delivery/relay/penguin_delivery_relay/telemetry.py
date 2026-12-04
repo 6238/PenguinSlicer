@@ -2,8 +2,9 @@
 
 `POST /printer/connector/telemetry` (connector_app.py) hands each request to `Intake.take`, which
 answers it and turns each report it keeps into one line of component `connector` through the
-caller's `log`. Everything here is printer delivery's own, in no contract: the front server
-only routes the request and writes the lines.
+caller's `log`. The request, its answers and its limits are fixed by
+contracts/connector-relay.md; the events and their fields are printer delivery's own list. The
+front server only routes the request and writes the lines.
 
 What the relay does with a request:
 

@@ -380,7 +380,7 @@ class JobPool:
         return len(expired)
 
     def start_sweeper(self, interval_s=SWEEP_INTERVAL_S, also=(), wait=None):
-        """A daemon thread that sweeps every `interval_s` until shutdown(), calling each of
+        """A background thread (Python's thread flag set) that sweeps every `interval_s` until shutdown(), calling each of
         `also` after each sweep (the part store's sweep). `wait(interval_s)` lets one interval
         pass and returns True to end the sweeper: the pool's closing by default, a test's
         clock in the fast suite; the sweeper also ends once the pool closes."""

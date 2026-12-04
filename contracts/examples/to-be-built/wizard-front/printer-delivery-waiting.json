@@ -1,0 +1,18 @@
+{
+  "progress": {
+    "job": "j8c03a5f1",
+    "state": "running",
+    "stage": "waiting_for_person",
+    "stage_label": "The printer is waiting for someone",
+    "elapsed_s": 212.6,
+    "sequence": 19,
+    "file": "Gusset_Plate-20261128-1159.gcode.3mf",
+    "printer_stages_seen": ["heating_bed"],
+    "printer_fault": {
+      "code": "0500-8061",
+      "message": "No print plate detected. Please make sure it is placed correctly.",
+      "kind": "print_error"
+    },
+    "at_the_printer": "Fix the error showing on the printer's screen, then resume the print from the printer's screen."
+  }
+}

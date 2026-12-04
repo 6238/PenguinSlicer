@@ -157,19 +157,27 @@ def _request_call(method, path):
     return None
 
 
-def example_answers():
+def example_answers(folder=EXAMPLES):
     """{(call, file): (status, headers)} for every example file the README gives as a relay
     call's answer: a phase 5 row "The `<status>` answer to `<request>`", for each request it
     names that a call answers, unless the file is one of the front server's own reports
-    (`front.*`), which no relay call answers."""
+    (`front.*`), which no relay call answers.
+
+    Only as-built rows are read: a row whose link leaves `folder` (an example under
+    `to-be-built/`) or that names no request a call answers today (a request still to be
+    built) is passed over, its file never opened."""
     answers = {}
-    for line in (EXAMPLES / "README.md").read_text().splitlines():
-        row = re.match(r"^\| \[([\w.-]+)\]\([^)]+\) \| The `(\d{3})` answer to (.+) \| 5 \|$",
+    for line in (folder / "README.md").read_text().splitlines():
+        row = re.match(r"^\| \[([\w.-]+)\]\(([^)]+)\) \| The `(\d{3})` answer to (.+) \| 5 \|$",
                        line)
         if not row:
             continue
-        file, status, what = row.groups()
-        body = json.loads((EXAMPLES / file).read_text())
+        file, link, status, what = row.groups()
+        calls = {_request_call(method, path)
+                 for method, path in re.findall(r"`([A-Z]+) ([^`]+)`", what)} - {None}
+        if link != file or not calls:
+            continue
+        body = json.loads((folder / file).read_text())
         if str(body.get("code", "")).startswith("front."):
             continue
         retry = re.search(r"`Retry-After: (\d+)`", what)

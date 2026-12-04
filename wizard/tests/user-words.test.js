@@ -44,11 +44,17 @@ export const NEVER_READ = [
   /\b(?:server|service|slicer|process|program)\s+(?:crashed|restarted|stopped|started|failed|was killed)\b/i,
   /\bthe (?:server|service) (?:is|was) restarting\b/i,
   // the names of components, routes, codes, the wire's words
-  /\bslice service\b/i, /\bfront server\b/i, /\brelay\b/i, /\bconnector\b/i, /\bworker\b/i, /\bAPI\b/, /\/api\//,
+  /\bslice service\b/i, /\bfront server\b/i, /\brelay\b/i, /\bworker\b/i, /\bAPI\b/, /\/api\//,
   /\bJSON\b/, /\bstatus \d{3}\b/i, /\b(?:slice|front|delivery|wizard)\.[a-z_]+\b/,
   /\bstore\b/i, /\bcache\b/i, /\bstack\b/i, /\bexception\b/i,
   // role words (the one exception is "the PenguinSlicer team" of the service's words)
   /\bstudents?\b/i, /\bmentors?\b/i, /\badministrators?\b/i, /\bteams?\b/i,
+  // the printer connector's one name (the design of Thu 2026-12-03, "The words a user reads"):
+  // never the old names, the bare "connector" or a computer said to be beside the printer. The
+  // contracts' list refuses "beside it" too; here an instance waits "beside it", beside the plate,
+  // so a computer beside anything is caught by "computer beside" instead.
+  /\bdaemons?\b/i, /(?<!printer )\bconnectors?\b/i, /the PenguinSlicer program/i, /PenguinSlicer's printer program/i,
+  /\bcomputer beside\b/i, /\bbeside (?:the printer|a printer)\b/i,
 ];
 const TEAM = 'the PenguinSlicer team';
 const CODE = /^wizard\.[a-z_]+$/;
@@ -192,4 +198,62 @@ test('the check finds what it is for: each kind of word of the inside, planted, 
     serviceWords.SERVICE_WORDS.message, serviceWords.SERVICE_WORDS.remedy, 'The slicer is restarting; your plate will start when it is back.',
     'The server is being slow. Your browser is retrying in 5 s.', 'Waiting for the slicer: 2 slices ahead of yours.',
   ]) assert.deepEqual(forbidden(allowed), [], allowed);
+});
+
+test('the check finds the printer connector\'s old names, planted, and lets its one name through', () => {
+  for (const planted of [
+    'Start the daemon.', 'The PenguinSlicer program has not finished pairing.', 'the computer beside the printer',
+    'PenguinSlicer\'s printer program', 'Restart the connector.', 'Shop H2S does not answer the computer beside it.',
+    'No computer beside a printer is showing that code right now.',
+    'Wait beside the printer.', 'Stand beside a printer.', 'Two daemons run.', 'Both connectors are paired.',
+  ]) assert.notDeepEqual(forbidden(planted), [], planted);
+  for (const allowed of [
+    'The printer connector has not finished pairing.', 'beside the plate', 'your CAD program',
+    'Shop H2S does not answer the computer the printer connector runs on.',
+    'Slab #2 no longer fits on the plate and waits beside it.', '90 instances on the plate, 10 beside it.',
+  ]) assert.deepEqual(forbidden(allowed), [], allowed);
+});
+
+// The page "How to pair a printer" as paragraphs, without its code: its fenced blocks and its
+// inline code are commands and addresses a user types, not sentences. A paragraph is a run of
+// non-blank lines outside the fenced blocks, joined with single spaces so that a name wrapped
+// across a line break is read whole, with the number of its first line.
+export function guideParagraphs(text) {
+  const out = [];
+  let fenced = false;
+  let current = null;
+  const close = () => {
+    if (current) out.push([current.first, current.lines.join(' ').replace(/`[^`]*`/g, '')]);
+    current = null;
+  };
+  text.split('\n').forEach((line, index) => {
+    if (/^\s*```/.test(line)) { close(); fenced = !fenced; return; }
+    if (fenced) return;
+    if (line.trim() === '') { close(); return; }
+    if (!current) current = { first: index + 1, lines: [] };
+    current.lines.push(line.trim());
+  });
+  close();
+  return out;
+}
+
+test('guideParagraphs leaves out the page\'s code, fenced and inline, and joins the lines of each paragraph', () => {
+  const paragraphs = guideParagraphs('Type this:\n\n   ```\n   python -m daemon\n   ```\n\nThen `daemon run` in\nthe window.\n\n\nAsk the `a\nb` end.');
+  assert.deepEqual(paragraphs.map(([, text]) => text), ['Type this:', 'Then  in the window.', 'Ask the  end.']);
+  assert.deepEqual(paragraphs.map(([n]) => n), [1, 7, 11]);
+});
+
+test('the page\'s check reads a name wrapped across a line break whole', () => {
+  const faultsOf = (text) => guideParagraphs(text).flatMap(([, paragraph]) => forbidden(paragraph));
+  assert.notDeepEqual(faultsOf('It shows a new code; ask the PenguinSlicer\nprogram again.'), []);
+  assert.notDeepEqual(faultsOf('Ask the computer\nbeside it.'), []);
+  assert.deepEqual(faultsOf('Start the printer\nconnector again.'), []);
+});
+
+test('the page How to pair a printer says none of the old words', () => {
+  const page = readFileSync(new URL('../../docs/guides/how-to-pair-a-printer.md', import.meta.url), 'utf8');
+  const paragraphs = guideParagraphs(page);
+  assert.ok(paragraphs.length > 30, `only ${paragraphs.length} paragraphs read`);
+  const faults = paragraphs.flatMap(([n, text]) => forbidden(text).map((word) => `paragraph at line ${n}: "${word}" in ${JSON.stringify(text)}`));
+  assert.deepEqual(faults, []);
 });

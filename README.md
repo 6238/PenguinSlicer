@@ -24,7 +24,7 @@ holds everything someone changing the component needs.
 | Folder | Component | What it does |
 |---|---|---|
 | [slice/](slice/README.md) | Slice service | Takes a plate configuration, runs Orca Slicer, returns a sliced file, through its HTTP interface |
-| [delivery/](delivery/README.md) | Printer delivery | Sends a sliced file to a printer and reports how the print goes: the relay inside the front server and the connector beside the printer (built, and tested against a simulated printer only; unproven at the H2S) |
+| [delivery/](delivery/README.md) | Printer delivery | Sends a sliced file to a printer and reports how the print goes: the relay inside the front server and the connector on a computer that reaches the printer (built, and tested against a simulated printer only; unproven at the H2S) |
 | [wizard/](wizard/README.md) | Wizard | The step-by-step user interface: the code in the browser (built for phase 2: all five steps, opened directly in a browser with parts from files, ending in a downloaded sliced file; and for phase 5, the printer-status icon, pairing, sending to the printer and the print card, joined against a simulated printer and unproven at the H2S) |
 | [front/](front/README.md) | Front server | Serves the wizard's pages, signs users in, calls the slice service, keeps sliced files and configurations, and runs the relay (built for phase 2: on one machine, with a made-up development identity and a folder for each bucket; and for phase 5, running the relay, joined against a simulated printer and unproven at the H2S) |
 | `onshape/` | Onshape integration | Makes PenguinSlicer work inside Onshape: the Onshape app and its panel, what is selected, and the export of the selected parts with the document's units to the wizard (not started) |
@@ -38,6 +38,8 @@ The shapes that pass between the components are the [contracts](contracts/README
 [the sliced file](contracts/sliced-file.md),
 [the slice service's HTTP interface](contracts/slice-http-interface.md),
 [the relay and its caller](contracts/relay-caller.md),
+[the connector and the relay](contracts/connector-relay.md) (the two halves of printer
+delivery),
 [the error report](contracts/error-report.md) and
 [the progress report](contracts/progress-report.md).
 

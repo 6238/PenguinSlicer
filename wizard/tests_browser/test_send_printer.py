@@ -316,7 +316,7 @@ def offline_exact():
 MESSAGES = [
     (offline_exact, "Shop H2S has not been heard from for 7 minutes, so Send waits.",
      "Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file."),
-    (lambda: other("unreachable"), "Shop H2S does not answer the computer beside it, so Send waits.",
+    (lambda: other("unreachable"), "Shop H2S does not answer the computer the printer connector runs on, so Send waits.",
      "Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file."),
     (lambda: other("not_understood"), "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits.",
      "Look at the printer's screen; your sliced plate stays ready. Or download the file."),

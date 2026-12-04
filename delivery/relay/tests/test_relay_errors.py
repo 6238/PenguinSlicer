@@ -103,8 +103,8 @@ def test_connector_silent_names_the_minutes():
     bench.clock.advance(7 * 60)
     report = refused_send(bench)
     assert report['code'] == 'delivery.connector_silent'
-    assert report['message'] == ('The computer beside the printer was last heard from 7 '
-                                 'minutes ago.')
+    assert report['message'] == ('The computer the printer connector runs on was last heard '
+                                 'from 7 minutes ago.')
     assert_contract_shape(report)
 
 
@@ -361,7 +361,8 @@ CONNECTOR_SENTENCES = [
     ('delivery.start_timeout', {'seconds': 60},
      'The printer did not show the print as started within 60 seconds.'),
     ('delivery.printer_unreachable_at_start', {'minutes': 10},
-     'The computer beside the printer could not reach the printer for 10 minutes.'),
+     'The computer the printer connector runs on could not reach the printer for 10 '
+     'minutes.'),
     ('delivery.printer_busy_at_start', {'name': 'bracket.gcode.3mf', 'percent': 42},
      'The printer was busy with another print, bracket.gcode.3mf, 42 percent done, when '
      'this one arrived.'),

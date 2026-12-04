@@ -30,7 +30,7 @@ QUEUED, RUNNING, DONE, FAILED, CANCELLED = 'queued', 'running', 'done', 'failed'
 FINAL = frozenset({DONE, FAILED, CANCELLED})
 
 STAGES = (
-    ('waiting_for_connector', 'Waiting for the computer beside the printer'),
+    ('waiting_for_connector', 'Waiting for the printer connector'),
     ('waiting_for_printer', 'Waiting for the printer to answer'),
     ('waiting_for_earlier_print',
      'Waiting for the printer to show that no earlier print is about to start'),

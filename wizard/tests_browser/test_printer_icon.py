@@ -103,7 +103,7 @@ DETAILS = [
     ("printer-offline-at-least.json", ["Not heard from for at least 3 minutes."]),
     ("printer-failed.json", ["Stopped", "layer 51 of 134"]),
     ("printer-not-followed.json", ["Not heard from for 21 minutes.", "Stopped following your print at", "How it ended is not known."]),
-    ("printer-paired.json", ["The PenguinSlicer program on the computer beside the printer has not finished pairing."]),
+    ("printer-paired.json", ["The printer connector has not finished pairing."]),
     ("printer-no-printer.json", ["No printer", "PenguinSlicer needs to be paired with a printer.", "How to pair a printer"]),
 ]
 

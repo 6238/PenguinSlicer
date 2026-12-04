@@ -1002,7 +1002,7 @@ def _one_line(value):
 def discover(timeout=5.0, *, sock_factory=None, clock=None):
     """Listen for Bambu printers announcing themselves on UDP 2021.
 
-    Returns a list of {'serial', 'model', 'name', 'ip'}. School networks often block
+    Returns a list of {'serial', 'model', 'name', 'ip'}. Many networks do not pass on
     broadcasts, so `pair` treats an empty list as normal and asks for an IP address.
 
     `clock` is the monotonic clock the deadline is measured on, injected by the tests.

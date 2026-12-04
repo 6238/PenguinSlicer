@@ -15,9 +15,9 @@ export const PRINTER_STATES = new Set([
 
 // Where "How to pair a printer" and "How to update it" lead: the page on how to pair a printer,
 // docs/guides/how-to-pair-a-printer.md, which nothing serves, read on GitHub; the second at its
-// section on a program that is out of date (wizard/README-details.md).
+// section on a printer connector that is out of date (wizard/README-details.md).
 export const PAIRING_GUIDE = 'https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md';
-export const UPDATE_GUIDE = `${PAIRING_GUIDE}#when-the-program-is-out-of-date`;
+export const UPDATE_GUIDE = `${PAIRING_GUIDE}#when-the-printer-connector-is-out-of-date`;
 
 // Whether a body of GET /api/printer holds a printer the page can show: a state of the contract,
 // and every field the icon and the details read of the type the contract gives it (null or left

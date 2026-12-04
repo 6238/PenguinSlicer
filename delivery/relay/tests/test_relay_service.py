@@ -5,6 +5,7 @@ each record written to the relay-caller's example records."""
 
 import hashlib
 import json
+import re
 
 import pytest
 from werkzeug.http import parse_options_header
@@ -18,6 +19,14 @@ from penguin_delivery_relay.testing import store_tests
 from service_fakes import (ALEX, ALEX_ELSEWHERE, CODE, CONNECTOR, EXAMPLES, EXAMPLES_CONNECTOR, GROUP, IDLE, KEY, OLD_KEY,
                            OTHER_CONNECTOR, OTHER_GROUP, SAM, Bench, Clock, MemoryStore,
                            SlicedFiles, example, running, same_shape, sliced_file)
+from records_before_the_rename import OLD_DELIVERY_RECORD, OLD_PAIRED_RECORD_WAITING
+from secret_guard import NOT_THE_CONNECTORS_WORDS
+
+#: The words of before the connector's rename, and the network named as a kind, matched as
+#: whole words, case ignored.
+OLD_WORDS_OR_A_NETWORK = re.compile(
+    r'\b(?:' + '|'.join(NOT_THE_CONNECTORS_WORDS + ('beside a printer', 'shop network'))
+    + r')\b', re.IGNORECASE)
 
 
 @pytest.fixture
@@ -1629,6 +1638,27 @@ def test_a_record_that_cannot_be_read_is_refused(bench, broken):
     assert bench.log.events('record_unreadable')
 
 
+@pytest.mark.parametrize('name, old, offered', [
+    (f'printer/deliveries/{GROUP}/j5b20e7c4.json', OLD_DELIVERY_RECORD, 404),
+    (f'printer/paired/{GROUP}.json', OLD_PAIRED_RECORD_WAITING, 503)],
+    ids=['delivery job', 'paired printer waiting for its token'])
+def test_a_record_with_the_key_of_before_the_rename_is_unreadable_and_raises_nothing_else(
+        bench, name, old, offered):
+    """The renamed relay reads no old key: each old record is a `record_unreadable` line and
+    StoreUnavailable to every caller, the store left as it was. A connector's offer of the
+    code is 404 where no pairing waits, and 503 where the waiting pairing cannot be read."""
+    bench.store.records[name] = json.dumps(old).encode('utf-8')
+    bench.relay.tick()
+    assert bench.log.events('records_unread')
+    for call in (lambda: bench.relay.printer(ALEX), lambda: bench.relay.mine(ALEX),
+                 lambda: bench.relay.pair(ALEX, CODE)):
+        with pytest.raises(StoreUnavailable):
+            call()
+    assert bench.offer().status_code == offered
+    assert bench.log.events('record_unreadable')
+    assert bench.store.records[name] == json.dumps(old).encode('utf-8')
+
+
 def test_every_call_on_a_failing_store_raises_store_unavailable(bench):
     bench.paired()
     job = bench.send()
@@ -2007,12 +2037,16 @@ def test_no_sentence_a_page_can_meet_uses_the_old_words():
         shown = text.replace('the PenguinSlicer team', '')
         for word in ('student', 'mentor', 'team'):
             assert word not in shown.lower(), text
+        # Nor the words of before the connector's rename (the design of Thu 2026-12-03,
+        # "The words a user reads"), held once in contracts' NOT_THE_CONNECTORS_WORDS, nor
+        # a kind of network.
+        assert not OLD_WORDS_OR_A_NETWORK.search(text), text
 
 
 def test_the_stage_labels_are_the_contracts():
     from penguin_delivery_relay import deliveries
     assert deliveries.STAGE_LABELS['waiting_for_connector'] == (
-        'Waiting for the computer beside the printer')
+        'Waiting for the printer connector')
     assert deliveries.STAGE_LABELS['downloading'] == 'Fetching the file'
 
 

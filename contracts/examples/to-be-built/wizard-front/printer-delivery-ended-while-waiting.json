@@ -1,0 +1,30 @@
+{
+  "progress": {
+    "job": "j6f19c2d8",
+    "state": "failed",
+    "stage": "waiting_for_person",
+    "stage_label": "The printer is waiting for someone",
+    "elapsed_s": 1922.7,
+    "sequence": 48,
+    "file": "Bearing_Block-20261128-1031.gcode.3mf",
+    "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"],
+    "printer_fault": {
+      "code": "0500-8061",
+      "message": "No print plate detected. Please make sure it is placed correctly.",
+      "kind": "print_error"
+    },
+    "percent": 23,
+    "layer": 30,
+    "total_layers": 134,
+    "remaining_min": 52,
+    "error": {
+      "code": "delivery.print_ended_while_waiting",
+      "message": "The print ended while the printer was waiting for someone.",
+      "remedy": "Look at the printer and clear its screen, then send the print again.",
+      "retryable": true,
+      "detail": "the printer went from PAUSE to IDLE with print_error 05008061 standing and no cancelling code; 23 percent, layer 30 of 134",
+      "where": {"stage": "waiting_for_person"}
+    },
+    "sliced_file_kept": {"slice": "a3d70e5b", "expires_at": "2026-11-28T13:04:51Z", "expires_in_s": 7190}
+  }
+}

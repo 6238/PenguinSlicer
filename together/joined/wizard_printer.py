@@ -61,7 +61,7 @@ def close_details(w):
 
 
 def pair_in_the_details(w, front, connector):
-    """Pairing as an administrator does it: `pair` on the computer beside the printer shows a
+    """Pairing as an administrator does it: `pair` on the connector's computer shows a
     code, `run` offers it (the front server's log shows the offer refused until the code is
     typed), the code is typed into the printer details' pairing form, and the connector's next
     offer collects its token. Waits until the icon shows the printer free; gives the printer's

@@ -1,0 +1,21 @@
+{
+  "progress": {
+    "job": "j5b20e7c4",
+    "state": "failed",
+    "stage": "uploading",
+    "stage_label": "Sending the file to the printer",
+    "elapsed_s": 9.6,
+    "sequence": 7,
+    "file": "Gusset_Plate-20261128-1205.gcode.3mf",
+    "printer_fault": null,
+    "error": {
+      "code": "delivery.upload_failed",
+      "message": "The file could not be sent to the printer; the printer's storage may be full.",
+      "remedy": "Check that the printer is switched on and on its network and that its storage has room, then send the print again.",
+      "retryable": true,
+      "detail": "upload of Gusset_Plate-20261128-1205-j5b20e7c4.gcode.3mf failed: 552 Requested action aborted: exceeded storage allocation",
+      "where": {"stage": "uploading"}
+    },
+    "sliced_file_kept": {"slice": "5e2b8c19", "expires_at": "2026-11-28T20:12:41Z", "expires_in_s": 7194}
+  }
+}

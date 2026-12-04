@@ -56,15 +56,25 @@ says.
   [the sliced file](contracts/sliced-file.md),
   [the slice service's HTTP interface](contracts/slice-http-interface.md),
   [the relay and its caller](contracts/relay-caller.md) (phase 5),
+  [the connector and the relay](contracts/connector-relay.md) (phase 5),
   [the error report](contracts/error-report.md) and
   [the progress report](contracts/progress-report.md). Each describes the code as built
-  unless it says otherwise. Two scripts beside them, standard library only, hold the
-  components to the contracts: `python3 contracts/scripts/check_user_words.py` checks the
-  error report's words (the service's two sentences for a failure of the service, and no
-  word of the inside of the service in any other sentence a user reads), and
+  unless it says otherwise; a shape fixed and not yet built is written under a heading
+  "To be built" in its contract, with its example under `contracts/examples/to-be-built/`
+  ([Shapes not yet built](contracts/README.md#shapes-not-yet-built)). Four scripts beside
+  them, standard library only, hold the components to the contracts:
+  `python3 contracts/scripts/check_user_words.py` checks the error report's words (the
+  service's two sentences for a failure of the service, no word of the inside of the
+  service in any other sentence a user reads, and none of the printer connector's names of
+  before its rename); `python3 contracts/scripts/check_to_be_built.py` holds the examples
+  not yet built to their rules; `python3 contracts/scripts/check_no_old_name.py` fails when
+  the printer connector's name of before its rename is in any tracked file's text or name,
+  but the dated records under `docs/`, the words tests and Python's thread flag; and
   `python3 contracts/scripts/make_nesting_plates.py --check` checks the shared plates of
   nested parts that hold the wizard's and the slice service's placement checks in
-  agreement (without `--check` it writes them). The fast suites run both.
+  agreement (without `--check` it writes them). The fast suites run all four;
+  `check_to_be_built.py` and `check_no_old_name.py` also have a `--self-test` that plants
+  the faults each must find.
 - **The wizard looks like the mockup.**
   [docs/mockups/print-wizard](docs/mockups/print-wizard/index.html), at version 8, is the
   reference for the look and is kept; it is never edited and never thrown away. The

@@ -1,0 +1,7 @@
+{
+  "code": "delivery.filament_source_unnamable",
+  "message": "The printer connector cannot start a print from the filament source chosen.",
+  "remedy": "Choose another filament source, then send the print again.",
+  "retryable": false,
+  "detail": "print_from ams unit 4 slot 0: a unit of a kind the start command cannot name"
+}

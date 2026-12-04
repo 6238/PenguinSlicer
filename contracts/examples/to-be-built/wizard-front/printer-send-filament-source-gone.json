@@ -1,0 +1,7 @@
+{
+  "code": "delivery.filament_source_gone",
+  "message": "The printer no longer reports the filament source chosen to print from.",
+  "remedy": "Choose a filament source again, then send the print.",
+  "retryable": false,
+  "detail": "print_from ams unit 1 slot 0 is not among the printer's filament sources in its last report"
+}

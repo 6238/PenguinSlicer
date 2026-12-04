@@ -13,6 +13,7 @@ outside its own folder.
 | Sliced file | Slice service | Front server, then printer delivery | [sliced-file.md](sliced-file.md) |
 | The slice service's HTTP interface: the front server's requests and the slice service's answers | Front server | Slice service, and back | [slice-http-interface.md](slice-http-interface.md) |
 | The relay and its caller: the calls the relay offers inside the front server's process, what the front server supplies, and the relay's records (phase 5) | Front server | Printer delivery's relay, and back | [relay-caller.md](relay-caller.md) |
+| The connector and the relay: the connector's requests to the relay under `/printer/` and the relay's answers, the two halves of printer delivery, which deploy at different moments (phase 5) | Printer delivery's connector | Printer delivery's relay, and back | [connector-relay.md](connector-relay.md) |
 | Error report | Every component | Its caller | [error-report.md](error-report.md) |
 | Progress report | Every component | Its caller | [progress-report.md](progress-report.md) |
 
@@ -37,9 +38,49 @@ for the builders of both sides: no contract leaves a name for one builder to set
   same name in both: `printer`, `filament` and `process` for Orca's profile names,
   `overrides` for settings that replace values of the process profile, `units` (`"mm"` or
   `"in"`) for a part's units label, `sha256` for the hash of a part's bytes.
+- **The printer connector has one name.** The program that runs on a computer that reaches
+  the printer is the printer connector, in code, file names, documents and the sentences a
+  user reads ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+  "The words a user reads"). `python3 contracts/scripts/check_no_old_name.py` (standard
+  library only), run by every fast suite, lists the tracked files and fails, naming the
+  file and the line, when its name of before the rename is in a file's text or name, in any
+  letter case. It passes over the dated records under `docs/` (specs, plans, build
+  records, handoffs, research and the mockup), the words tests that spell the old name in
+  their own patterns, the relay's test records written before the rename, and Python's own
+  thread flag in a Python file's parsed code: the keyword argument set to `True` or `False`
+  in a call to `Thread` or `Timer`, and the attribute read or set on a receiver named
+  `thread`, `self` or `deadline`.
+  `--self-test` plants the old name in a field, a test's name, a file's name, a JavaScript
+  attribute, a module path, a Python parameter, another receiver's attribute, another
+  call's keyword and a string, and fails unless the check fails on each.
 - **A change in one commit.** Example files for each contract are in `examples/`. A change
   to a contract changes its definition, its examples and the tests of every component that
   uses it, in one commit.
+
+## Shapes not yet built
+
+A name or shape fixed for a later pull request, before any component builds it, is written
+into its contract under a heading that begins "To be built" (for printer delivery after the
+first prints, "To be built: printer delivery after the first prints"), each with the pull
+request that builds it. Its examples go under
+[examples/to-be-built/](examples/to-be-built/README.md), whose README lists every file
+there, with what it is and the pull request that builds it. No component's test reads an
+example there as built, so `main` keeps working between pull requests. The pull request
+that builds a shape moves its text out of "To be built" into the body of the contract, moves
+its example over the as-built one of the same path under `examples/`, and deletes it from
+`to-be-built/` with its row.
+
+`python3 contracts/scripts/check_to_be_built.py` (standard library only) holds the folder to
+these rules, and the fast suites that run `check_user_words.py` run it too: every file is in
+the README and every row has its file; every example parses, a stream example line by line;
+every error report among them has the error report's required fields, and its `message`
+and `remedy` hold neither a word a user never reads nor the words of before the rename; every
+code of a "To be built" table whose row names an example has that example; and no example
+there has the same bytes as the as-built one of the same path. An example that a table
+headed "Example" and "Keys" under a "To be built" heading names has exactly the keys its
+row lists, at its top and at each key path the row lists keys under; every example under
+`to-be-built/connector-relay/` has such a row.
+`--self-test` plants one bad file of each kind and fails unless the check fails on each.
 
 ## Sizes a user reads
 
