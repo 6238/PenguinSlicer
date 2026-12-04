@@ -240,7 +240,7 @@ after a sync answer whose `printer_messages` is `true`. Each entry:
 | `at` | When the connector heard it, in the form of a telemetry report's `at` |
 | `bytes` | Its length as the printer sent it |
 | `message` | The message, when the printer's payload is a JSON object: that object |
-| `raw_base64` | In place of `message`, when the payload is not a JSON object: its bytes in base64 |
+| `raw_base64` | In place of `message`, when the payload is not a JSON object, or is one no request body may hold or the log cannot write whole (holding `NaN`, an infinity or a number past a double's range, or nested deeper than 63 levels, the object counted): its bytes in base64 |
 | `access_code_found` | `true` when the connector replaced its access code inside the message by `[access code]`; left out otherwise |
 
 An entry is at most 262,144 bytes as serialised; the connector drops a larger one and counts

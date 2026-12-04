@@ -452,9 +452,13 @@ class Telemetry:
     # -- sending ----------------------------------------------------------------------------
 
     def due(self):
-        self._say_printer_messages_dropped()
+        # The store's drops are only asked about here, and said (taken into a report) by
+        # _send alone: said at each poll, a full store would make a report a second and
+        # push the oldest reports out of the memory.
         with self._lock:
             has = bool(self._queue) or bool(self._dropped)
+        if not has and self.printer_messages is not None:
+            has = self.printer_messages.has_dropped()
         if not has and self._printer_messages_go(self._token()):
             has = bool(self.printer_messages.waiting(MAX_PROVEN_BODY_BYTES))
         return has and (self._next_at is None or self.clock() >= self._next_at)

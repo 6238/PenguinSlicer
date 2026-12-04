@@ -369,6 +369,25 @@ def test_a_long_silence_of_the_server_drops_the_oldest_printer_messages_first_an
     assert slept == list(range(1, 101))
 
 
+def test_a_silence_longer_than_the_reports_memory_with_the_store_full_keeps_the_early_reports():
+    """The store full and a message a second, polled every second, for longer than the
+    reports' memory holds reports: drops are said once per request made, not once per poll,
+    so the reports from the start of the silence are still there to send."""
+    rig = Rig(max_bytes=2_000)
+    rig.store.told(True)
+    rig.relay.telemetry_answers = [RelayUnreachable('no answer')] * 10_000
+    rig.telemetry.note('computer_slept', slept_s=7)
+    for second in range(tm.QUEUE_REPORTS * 3):
+        rig.hear({'print': {'n': second, 'pad': 'x' * 200}})
+        rig.telemetry.send_due()
+        rig.clock.advance(1)
+    queued = rig.telemetry.pending()
+    assert queued[0]['event'] == 'computer_slept'
+    said = [r for r in queued if r['event'] == 'printer_messages_dropped']
+    assert 0 < len(said) <= len(rig.relay.telemetry_bodies)
+    assert 'memory_full' not in rig.telemetry._dropped
+
+
 # -- the access code -------------------------------------------------------------------
 
 def test_the_access_code_inside_a_message_is_replaced_and_marked(rig):
@@ -376,9 +395,12 @@ def test_the_access_code_inside_a_message_is_replaced_and_marked(rig):
     rig.hear({'system': {'command': 'get_access_code', 'access_code': ACCESS_CODE,
                          'note': f'code is {ACCESS_CODE}.', ACCESS_CODE: 'as a key',
                          'as_number': int(ACCESS_CODE), 'list': [int(ACCESS_CODE), 7],
-                         'other': 40917254}})
+                         'as_float': float(ACCESS_CODE), 'other': 40917254}})
+    rig.hear(b'{"system": {"as_exponent": 4.0917253e7}}')
     rig.hear(status(1))
-    [first, second] = rig.store.waiting(tm.MAX_PROVEN_BODY_BYTES)
+    [first, exponent, second] = rig.store.waiting(tm.MAX_PROVEN_BODY_BYTES)
+    assert exponent['message'] == {'system': {'as_exponent': ACCESS_CODE_MARK}}
+    assert exponent['access_code_found'] is True
     assert first['access_code_found'] is True
     system = first['message']['system']
     assert system['access_code'] == ACCESS_CODE_MARK
@@ -386,6 +408,7 @@ def test_the_access_code_inside_a_message_is_replaced_and_marked(rig):
     assert system[ACCESS_CODE_MARK] == 'as a key'
     assert system['as_number'] == ACCESS_CODE_MARK
     assert system['list'] == [ACCESS_CODE_MARK, 7] and system['other'] == 40917254
+    assert system['as_float'] == ACCESS_CODE_MARK
     assert ACCESS_CODE not in json.dumps(first)
     assert 'access_code_found' not in second
 
@@ -409,6 +432,43 @@ def test_bytes_that_are_not_utf8_travel_as_base64(rig):
     assert [base64.b64decode(e['raw_base64']) for e in entries] == \
         [b'\xc3\x28{"a": 1}', b'[1, 2]', b'"text"', b'{"a": NaN}', b'']
     assert all('message' not in e for e in entries)
+
+
+def test_a_number_past_a_doubles_range_travels_as_base64_and_the_request_still_serialises(rig):
+    """`1e999` parses to an infinity, which no JSON body may hold: held as a `message` it
+    would stop every later request at serialising."""
+    import requests
+    rig.store.told(True)
+    payload = b'{"print": {"nozzle_temper": 1e999}}'
+    rig.hear(payload)
+    [entry] = rig.store.waiting(tm.MAX_PROVEN_BODY_BYTES)
+    assert 'message' not in entry
+    assert base64.b64decode(entry['raw_base64']) == payload
+    requests.Request('POST', 'https://relay.test/printer/telemetry',
+                     json={'printer_messages': [entry]}).prepare()
+
+
+def nested(depth):
+    """A JSON object of `depth` levels of objects, the outermost counted."""
+    return (b'{"a":' * depth) + b'1' + (b'}' * depth)
+
+
+def test_a_message_nested_deeper_than_the_log_writes_whole_travels_as_base64():
+    """The front server's log writes a message whole to 63 levels; deeper, and a message
+    so deep the access code's replacement cannot walk it, goes as its bytes, never lost."""
+    rig = Rig()
+    rig.store.told(True)
+    for depth in (63, 64, 600, 5000):
+        rig.hear(nested(depth).replace(b'1}', ACCESS_CODE.encode() + b'}', 1))
+    entries = rig.store.waiting(tm.MAX_PROVEN_BODY_BYTES)
+    assert [e['seq'] for e in entries] == [1, 2, 3, 4]
+    assert 'message' in entries[0] and 'raw_base64' not in entries[0]
+    for entry, depth in zip(entries[1:], (64, 600, 5000)):
+        assert base64.b64decode(entry['raw_base64']) == \
+            nested(depth).replace(b'1}', ACCESS_CODE_MARK.encode() + b'}', 1)
+        assert entry['access_code_found'] is True
+    assert all(e['access_code_found'] is True for e in entries)
+    assert rig.store.dropped() is None
 
 
 # -- the body's sizes ------------------------------------------------------------------

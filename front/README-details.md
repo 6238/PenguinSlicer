@@ -2599,7 +2599,11 @@ The front server:
   mark or origin check, and no limit of its own but the web server's bound on any request's
   body ([the limits](#limits), refused from 7,864,321 bytes, far above the relay's own:
   1,048,576 for a paired connector's telemetry, 32,768 for any other telemetry and 65,536
-  on every other route), which a connector never meets. These are the only requests besides `/`,
+  on every other route), which a connector never meets. Under that bound the web server
+  takes in the whole body of any request, from anyone, token or not, before the relay's code
+  runs, so a body the relay refuses "unread" has still been received and held (spooled) by
+  the web server, up to 7,864,320 bytes a request; a bound of the relay's paths' own at the
+  web server is not built. These are the only requests besides `/`,
   `/signin`, `/signin/callback`, `/api/signout` and `/signed-out` that need no sign-in.
 - **Says whether printer messages are taken** (PR-3, built): the setting
   `PENGUIN_PRINTER_MESSAGES`, `on` or `off`, unset or empty meaning `on`

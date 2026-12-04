@@ -63,10 +63,18 @@ class LogFile:
                 except Exception:           # noqa: BLE001
                     pass
 
+    def _open(self, truncate=False):
+        """`connector.log` for appending, made mode 600 as the pairing code's own file is:
+        `run` writes its screen lines here, the pairing code's among them. (On Windows the
+        mode is ignored and the file is the user's as any other.)"""
+        flags = os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if truncate else os.O_APPEND)
+        flags |= getattr(os, 'O_BINARY', 0)
+        return os.fdopen(os.open(self._path(0), flags, 0o600), 'ab')
+
     def _write(self, data):
         if self._file is None:
-            os.makedirs(self.folder, exist_ok=True)
-            self._file = open(self._path(0), 'ab')
+            os.makedirs(self.folder, mode=0o700, exist_ok=True)
+            self._file = self._open()
             self._size = self._file.tell()
         if self._size and self._size + len(data) > self.max_bytes:
             if not self._rotate() and self._size + len(data) > 2 * self.max_bytes:
@@ -82,7 +90,7 @@ class LogFile:
         self._close()
         try:
             if self.files == 1:
-                self._file = open(self._path(0), 'wb')
+                self._file = self._open(truncate=True)
                 self._size = 0
                 return True
             for index in range(self.files - 1, 0, -1):
@@ -92,7 +100,7 @@ class LogFile:
         except OSError:
             self.failures += 1
             rotated = False
-        self._file = open(self._path(0), 'ab')
+        self._file = self._open()
         self._size = self._file.tell()
         return rotated
 

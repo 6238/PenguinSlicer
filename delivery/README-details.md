@@ -512,7 +512,9 @@ time (`connector/penguin_delivery_connector/log_file.py`, `LogFile`). It is five
 A failure to write or to rotate is counted and never stops the connector. The file is closed
 before each rotation, since on Windows an open file cannot be renamed; after a rotation that
 failed, lines are written until the file is twice its size, then dropped and counted until a
-rotation succeeds. Printer messages are never written to it. `pair` and `status` write no
+rotation succeeds. Since the screen's lines include the pairing code being offered, the files
+are made mode 600 and their folder 700, as the code's own file is (`LogFile._open`; the modes
+are ignored on Windows). Printer messages are never written to it. `pair` and `status` write no
 log file (`connector/tests/test_connector_log_file.py`).
 
 The connector is started by hand. Not in this version: running it as a service or at
@@ -3287,14 +3289,20 @@ that paho's `on_message` is the library's bound method until the connector wraps
 
 **Holding them** (`penguin_delivery_connector/printer_messages.py`, `PrinterMessages`).
 `arrived` gives each message the next `seq`, from 1 for this run, and makes its entry:
-`message` when the payload is a JSON object (not one holding `NaN` or `Infinity`, which
-the relay could not read back), else `raw_base64`. Before that the access code is replaced
-by `[access code]` and `access_code_found` set: in an object, wherever its characters are
-in a text or a key, or a number equals it; in any other payload, wherever its UTF-8 bytes
-are. An entry over 262,144 bytes as the relay client sends it (`MAX_ENTRY_BYTES`) is
+`message` when the payload is a JSON object, else `raw_base64`. An object holding `NaN`,
+`Infinity` or a number past a double's range (`1e999`), which no request body may hold, and
+one nested deeper than 63 levels, the object itself counted (`MAX_MESSAGE_DEPTH`; the front
+server's log writes a value whole to 64 levels, the line being the first), travel as
+`raw_base64` too, so that every message reaches the log folder whole. Before that the
+access code is replaced by `[access code]` and `access_code_found` set: in an object,
+wherever its characters are in a text or a key, or a number, integer or not, equals it; in
+any other payload, wherever its UTF-8 bytes are. An entry over 262,144 bytes as the relay client sends it (`MAX_ENTRY_BYTES`) is
 dropped (`too_large`); held entries over 8,388,608 bytes (`MAX_HELD_BYTES`) drop the oldest
 (`memory`). Each reason dropped for is said in one `printer_messages_dropped` telemetry
-report, with the count and the bytes as the printer sent them. The store has three states,
+report, with the count and the bytes as the printer sent them, made only as a request is
+about to be sent (`Telemetry._send`; `due` only asks `has_dropped`), so a full store makes at
+most one report per reason per request and never pushes the reports of a long silence out
+of the memory. The store has three states,
 set by each sync answer's `printer_messages` (`told`, called by the run loop): not yet told
 (the state at start: messages are held), told yes (held and offered for sending), told no
 (what is held is discarded, and each message as it arrives, uncounted). An unpaired

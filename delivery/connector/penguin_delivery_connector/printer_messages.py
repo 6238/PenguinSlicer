@@ -18,6 +18,7 @@ and each message is discarded as it arrives, uncounted).
 
 import base64
 import json
+import math
 import threading
 from collections import deque
 
@@ -30,6 +31,10 @@ MAX_ENTRY_BYTES = 262_144
 MAX_HELD_BYTES = 8_388_608
 #: What replaces the access code inside a message.
 ACCESS_CODE_MARK = '[access code]'
+#: The deepest a message travels as `message`, the object itself counted as one level: the
+#: front server's log writes a value whole to 64 levels, the line being the first. A deeper
+#: one travels as `raw_base64`, whole.
+MAX_MESSAGE_DEPTH = 63
 
 _NOT_TOLD, _YES, _NO = 'not_told', 'yes', 'no'
 
@@ -44,14 +49,40 @@ def _refuse_constant(name):
     raise ValueError(f'{name} is not JSON')
 
 
+def _finite_float(text):
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(f'{text} is past the range of a double')
+    return value
+
+
+def _deeper_than(value, limit):
+    """Whether `value` holds objects and lists nested more than `limit` levels, itself
+    counted; without recursion, so any depth json.loads returns is measured."""
+    stack = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if depth > limit:
+            return True
+        children = item.values() if isinstance(item, dict) else item
+        stack.extend((child, depth + 1) for child in children
+                     if isinstance(child, (dict, list)))
+    return False
+
+
 def _parse_object(payload):
-    """The payload as a JSON object, or None when it is not one (not UTF-8, not JSON, NaN or
-    Infinity, which the relay cannot read back, or JSON that is not an object)."""
+    """The payload as a JSON object, or None when it is not one the relay can read back and
+    the front server's log write whole: not UTF-8, not JSON, NaN, Infinity or a number past
+    a double's range, JSON that is not an object, or one nested deeper than
+    MAX_MESSAGE_DEPTH."""
     try:
-        value = json.loads(payload.decode('utf-8'), parse_constant=_refuse_constant)
+        value = json.loads(payload.decode('utf-8'), parse_constant=_refuse_constant,
+                           parse_float=_finite_float)
     except (ValueError, RecursionError):
         return None
-    return value if isinstance(value, dict) else None
+    if not isinstance(value, dict) or _deeper_than(value, MAX_MESSAGE_DEPTH):
+        return None
+    return value
 
 
 class _Replacer:
@@ -76,7 +107,7 @@ class _Replacer:
             return {self.text(key): self.walk(item) for key, item in value.items()}
         if isinstance(value, list):
             return [self.walk(item) for item in value]
-        if (self.number is not None and isinstance(value, int)
+        if (self.number is not None and isinstance(value, (int, float))
                 and not isinstance(value, bool) and value == self.number):
             self.found = True
             return ACCESS_CODE_MARK
@@ -204,6 +235,11 @@ class PrinterMessages:
             reason = sorted(self._dropped)[0]
             count, total = self._dropped.pop(reason)
             return {'count': count, 'bytes': total, 'reason': reason}
+
+    def has_dropped(self) -> bool:
+        """Whether anything was dropped and not yet said; takes nothing."""
+        with self._lock:
+            return bool(self._dropped)
 
     def held_bytes(self) -> int:
         with self._lock:

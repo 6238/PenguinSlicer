@@ -54,6 +54,23 @@ class TestLogFile(FolderCase):
         self.assertRegex(self.read()[0], r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ')
         self.assertEqual((log.failures, log.dropped), (0, 0))
 
+    def test_the_files_are_readable_by_their_owner_alone_as_they_may_hold_a_pairing_code(self):
+        """`run` writes its screen lines here, the pairing code's among them: the files are
+        made as the code's own file is, mode 600, their folder 700, and so after a rotation
+        and with one file. (Windows has no such modes; the flags are harmless there.)"""
+        for files in (5, 1):
+            folder = os.path.join(self.dir, f'logs-{files}')
+            log = LogFile(folder, self.wall, max_bytes=100, files=files)
+            for n in range(6):
+                log.write(f'pairing code: ABCD-EFGH line {n} ' + 'x' * 30)
+            log.close()
+            self.assertEqual(log.failures, 0)
+            if os.name == 'posix':
+                self.assertEqual(os.stat(folder).st_mode & 0o777, 0o700)
+                for name in os.listdir(folder):
+                    self.assertEqual(os.stat(os.path.join(folder, name)).st_mode & 0o777,
+                                     0o600, name)
+
     def test_filled_past_its_size_the_oldest_file_is_gone_and_the_newest_line_is_kept(self):
         log = LogFile(self.folder, self.wall, max_bytes=200)
         lines = [f'line {n:03d} ' + 'x' * 40 for n in range(60)]

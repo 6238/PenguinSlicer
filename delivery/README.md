@@ -331,7 +331,7 @@ it:
 | The pairing code being offered | So that the run command offers the code the pair command showed, and shows a new one when it runs out | From the pair command until the connector collects its token; each code lasts fifteen minutes |
 | The start note: which print the connector was about to start, or has started, and has not yet seen settle | So that a restart can never lead to a second start | The minutes between a start command and the printer showing what became of it |
 | The sliced file being delivered | It is fetched from the relay, then uploaded to the printer | The length of one delivery; anything left by a connector that stopped is removed when it next starts |
-| Log files: every line the running connector shows on its screen, each with its date and time. Never a printer message | So that what the connector said can be read after its window was closed, on a computer nobody was watching | Five files of two megabytes each, the oldest removed as a new one begins |
+| Log files: every line the running connector shows on its screen, each with its date and time, the pairing code it offers among them; readable only by the connector's own user. Never a printer message | So that what the connector said can be read after its window was closed, on a computer nobody was watching | Five files of two megabytes each, the oldest removed as a new one begins |
 | A one-word marker of the last run: running, or stopped on purpose. Never a secret | So that the next start reports whether the previous run was cut off ([Connector telemetry](#connector-telemetry)) | Rewritten at each start and stop |
 
 The settings file is readable only by the connector's own user. It is not protected further:

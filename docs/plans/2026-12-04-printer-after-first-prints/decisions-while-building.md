@@ -743,3 +743,25 @@ named the removed command, its checklist to be read against the plan's list by P
 the pull request's description, which tells the owner what to do after the deploy and
 names the one choice that is the owner's here (what the log withholds inside a printer
 message), written when the pull request is opened.
+
+**PR-3 review fixes: printer messages that cannot travel as objects go as bytes; drops said
+per request; the log file mode 600; the web server's bound left as it is.** A message the
+relay cannot read back or the log cannot write whole (a number past a double's range such as
+`1e999`, which `requests` refuses to serialise and would have stopped every later request;
+or nesting deeper than 63 levels, which the log cut to a note and which, deeper still, the
+access-code walk lost uncounted) now travels as `raw_base64`, whole, the contract's row
+widened to say so: the connector measures depth without recursion, so no depth loses a
+message. The other way, cutting at the front server and saying so in the contract, breaks
+"written as sent". The store's drops are said only when a request is about to go, `due`
+asking `has_dropped` without taking them, so a full store over a long silence makes one report
+per reason per request, not one a second that pushed the silence's own reports out; the other
+way, a rate limit on the report, adds a clock for no gain. The access code as a number is
+replaced as a float too (`12345678.0`, `1.2345678e7`). The connector's log file holds the
+pairing code's screen lines, so its files are made mode 600 and its folder 700, as the code's
+own file is, rather than keeping the code off the file, which would make the file disagree
+with the screen it records. Deferred: a bound of the relay's own paths at the web server
+(refusing a stated length over 1,048,576 under `/printer/` before the body is read). It
+needs a change to waitress's parser by path, the bound was so before this batch, and no
+connector meets it; the front server's details now say plainly that the web server takes in
+up to 7,864,320 bytes of any request before the relay's limits apply, and the stale comment
+in `server.large_body_refusal` is corrected.
