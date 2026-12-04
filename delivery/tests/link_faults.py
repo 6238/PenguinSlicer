@@ -1,9 +1,9 @@
-"""A fault-injecting link between the daemon and the relay, and a shop to drive through it.
+"""A fault-injecting link between the connector and the relay, and a shop to drive through it.
 
 `FaultyLink` is a `requests`-shaped session (like together/transport.py's) that hands each
 request to the relay app in the same process, unless a scripted fault says otherwise:
 
-| Fault | What the daemon sees |
+| Fault | What the connector sees |
 |---|---|
 | `timeout` | the request times out; the relay never saw it |
 | `late` | the relay handled it, but the answer came after the timeout |
@@ -22,9 +22,9 @@ The link can also be down until a time on the shared clock, or flap. Faults are 
 exchange (`pair`, `sync`, `ack`, `start`, `download`) and each is used once.
 
 `Shop` puts the contract's Relay (on the fakes of service_fakes, its round every five
-seconds of the shop's clock), one or more daemons (the real RunLoop and RelayClient), the
+seconds of the shop's clock), one or more connectors (the real RunLoop and RelayClient), the
 stand-in printer and the page's calls on two fake clocks that move together, and `drive`
-runs them second by second with no real waiting. The daemon pairs as the contract says: it
+runs them second by second with no real waiting. The connector pairs as the contract says: it
 offers its code, a user types it (`online`), and it collects its token.
 """
 
@@ -34,25 +34,25 @@ from urllib.parse import urlsplit
 import requests
 from hypothesis import HealthCheck, Phase, settings
 
-from penguin_delivery_daemon.config import DaemonConfig
-from penguin_delivery_daemon.relay_client import RelayClient
-from penguin_delivery_daemon.run_loop import InlineExecutor, RunLoop
+from penguin_delivery_connector.config import ConnectorConfig
+from penguin_delivery_connector.relay_client import RelayClient
+from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
 from penguin_delivery_relay import RelaySettings, UnknownDelivery
 
-import daemon_fakes
-from service_fakes import ALEX, CODE, DAEMON, Bench, sliced_file
+import connector_fakes
+from service_fakes import ALEX, CODE, CONNECTOR, Bench, sliced_file
 from together.stand_in import StandInPrinter
 from together.transport import InProcessResponse
 
 BASE = 'https://relay.test'
 #: The relay's settings in the shop: development mode, and the page's own limits out of the
 #: way, since the shop's page asks after the delivery job every second it changes. The
-#: daemon's limits are the contract's.
+#: connector's limits are the contract's.
 SHOP_SETTINGS = RelaySettings(dev=True, status_per_minute=10 ** 6,
                               progress_per_minute=10 ** 6, changes_per_minute=10 ** 6)
-#: The name of the shop's sliced file; the daemon uploads it as `sample_part-<id>...`.
+#: The name of the shop's sliced file; the connector uploads it as `sample_part-<id>...`.
 SLICED_NAME = 'sample_part.gcode.3mf'
-#: The printer object's states before the daemon is heard with a picture understood.
+#: The printer object's states before the connector is heard with a picture understood.
 UNHEARD = ('no_printer', 'not_heard_from', 'offline', 'not_understood')
 
 #: The settings of the random sequences (`make test-properties`, marker `properties`).
@@ -71,7 +71,7 @@ FAULTS = ('timeout', 'late', 'reset_before', 'reset_after', 'dns', 'tls', '500',
           '503', '429', '429_hint', 'html', 'truncated', 'wrong_shape', 'duplicate', 'slow')
 DOWNLOAD_FAULTS = ('stop_partway', 'stall', 'wrong_length', 'wrong_content')
 EXCHANGES = ('pair', 'sync', 'ack', 'start', 'download')
-#: The most simulated seconds one daemon's job thread may sleep in a Shop test.
+#: The most simulated seconds one connector's job thread may sleep in a Shop test.
 JOB_SLEEP_LIMIT_SECONDS = 12 * 3600
 
 
@@ -85,13 +85,13 @@ def exchange_of(path):
     return path.rsplit('/', 1)[-1]
 
 
-class DaemonDied(BaseException):
-    """Raised from a hook to stand in for the daemon process being killed at that point:
-    no `except Exception` in the daemon catches it, and the Shop starts a new process."""
+class ConnectorDied(BaseException):
+    """Raised from a hook to stand in for the connector process being killed at that point:
+    no `except Exception` in the connector catches it, and the Shop starts a new process."""
 
 
 def die():
-    raise DaemonDied()
+    raise ConnectorDied()
 
 
 class Canned:
@@ -241,23 +241,23 @@ class CountingPrinter(StandInPrinter):
         self.spoke_at = clock()
         self.before_upload = None       # one-shot hooks
         self.after_start = None
-        # A quiet status stream: the socket stays open, the daemon keeps the last document,
+        # A quiet status stream: the socket stays open, the connector keeps the last document,
         # and its age grows, while the printer goes on doing what it does.
         self.quiet_spells = 0
         self.frozen = None
         self.quiet_since = None
-        #: The snapshot the daemon last read, and, for each start command, the one it had
+        #: The snapshot the connector last read, and, for each start command, the one it had
         #: read just before: the evidence it started on.
         self.last_read = None
         self.start_evidence = []
-        #: Every start command the daemon tried to send, whether or not it reached the
+        #: Every start command the connector tried to send, whether or not it reached the
         #: printer, in order; `started` (the stand-in's) is those the printer accepted.
         self.commanded = []
         #: A one-shot fault of the next start command: 'before' (the connection drops
         #: before the command reaches the printer) or 'after' (it reaches the printer, and
         #: the connection drops before the answer). Either way the call raises.
         self.start_raises = None
-        #: Every picture the daemon read: (shop time, picture).
+        #: Every picture the connector read: (shop time, picture).
         self.reads = []
         #: Start commands that reached the printer while it was printing (its own truth).
         self.busy_starts = []
@@ -272,7 +272,7 @@ class CountingPrinter(StandInPrinter):
 
     def outage(self, shop, at, seconds):
         """Switch the printer off `at` seconds from now for `seconds`, on the shop's timers,
-        so it happens wherever the daemon is: in a sync or inside its job's waits."""
+        so it happens wherever the connector is: in a sync or inside its job's waits."""
         def down():
             self.outages += 1
 
@@ -359,7 +359,7 @@ class CountingPrinter(StandInPrinter):
             hook, self.before_upload = self.before_upload, None
             hook()
         if self.off:
-            from penguin_delivery_daemon.printer import UploadFailed
+            from penguin_delivery_connector.printer import UploadFailed
             raise UploadFailed('the printer is off')
         return super().upload(local_path, remote_name, **kwargs)
 
@@ -432,7 +432,7 @@ class _ShopMqtt:
 
 
 class ShopLibrary:
-    """bambulabs_api.Printer as the daemon's PrinterLink meets it, over the stand-in's
+    """bambulabs_api.Printer as the connector's PrinterLink meets it, over the stand-in's
     truth: it merges every status document into the last, keeps the last connection's
     picture across a reconnect, and calls the connect hook on each (re)connect. On a
     connection the printer's whole document arrives only `whole_after` seconds later
@@ -498,13 +498,13 @@ class ShopLibrary:
 
 
 class LinkedPrinter:
-    """The stand-in printer as the daemon hears it through the real PrinterLink over
-    ShopLibrary: what the daemon reads is what PrinterLink makes of the documents. The
-    upload, the delete and the start go to the stand-in directly. One per daemon process:
-    a restarted daemon connects anew."""
+    """The stand-in printer as the connector hears it through the real PrinterLink over
+    ShopLibrary: what the connector reads is what PrinterLink makes of the documents. The
+    upload, the delete and the start go to the stand-in directly. One per connector process:
+    a restarted connector connects anew."""
 
     def __init__(self, shop, inner, whole_after=0):
-        from penguin_delivery_daemon.printer import PrinterLink
+        from penguin_delivery_connector.printer import PrinterLink
         self.inner = inner
         self.library = ShopLibrary(shop, inner, whole_after)
         self.link = PrinterLink('127.0.0.1', 'STANDIN0001', 'not-a-code',
@@ -532,7 +532,7 @@ class LinkedPrinter:
 
 
 class Shop:
-    """`linked`: the daemon hears the printer through the real PrinterLink over
+    """`linked`: the connector hears the printer through the real PrinterLink over
     ShopLibrary (merged documents, reconnects, partial documents for `whole_after` seconds
     of each connection), instead of reading the stand-in's snapshot directly.
 
@@ -541,23 +541,23 @@ class Shop:
     `tick_s` seconds of the shop's clock, as its thread would. The page's calls are made as
     `ALEX`, the sliced file is `SLICED_NAME` holding `CONTENT`."""
 
-    def __init__(self, tmp_path, *, daemon_clock_offset=0.0, rand=lambda: 0.5,
+    def __init__(self, tmp_path, *, connector_clock_offset=0.0, rand=lambda: 0.5,
                  linked=False, whole_after=0):
         self.tmp_path = tmp_path
         self.bench = Bench(settings=SHOP_SETTINGS)
         self.next_round = self() + SHOP_SETTINGS.tick_s
-        self.mono = daemon_fakes.FakeClock(now=1000.0 + daemon_clock_offset)
+        self.mono = connector_fakes.FakeClock(now=1000.0 + connector_clock_offset)
         self.timers = []
         self.sent = 0
-        self.link = FaultyLink(self.relay.daemon_app, self)
+        self.link = FaultyLink(self.relay.connector_app, self)
         self.printer = CountingPrinter(self)
-        self.config = DaemonConfig(backend_url=BASE, pairing_code=CODE, daemon_id=DAEMON,
+        self.config = ConnectorConfig(backend_url=BASE, pairing_code=CODE, connector_id=CONNECTOR,
                                    path=str(tmp_path / 'config.toml'))
         self.rand = rand
         self.linked = linked
         self.whole_after = whole_after
         self.heard = None
-        #: Every ask of the start gate: {'at', 'job', 'picture'} (the daemon's last read).
+        #: Every ask of the start gate: {'at', 'job', 'picture'} (the connector's last read).
         self.start_asks = []
         #: When each job's start was granted, by the relay that granted it.
         self.gate_at = {}
@@ -567,7 +567,7 @@ class Shop:
         self._depth = 0
         self.logged = []
         self.errors = []
-        self.loops = [self.new_daemon()]
+        self.loops = [self.new_connector()]
         self.reports = []
         self.report_relays = []
         self._last_seen = {}
@@ -588,7 +588,7 @@ class Shop:
             entry[1]()
 
     def at(self, seconds_from_now, action):
-        """Run `action` once the shared clock has moved on this far, wherever the daemon
+        """Run `action` once the shared clock has moved on this far, wherever the connector
         is at that moment (in a sync, or in its job's wait)."""
         self.timers.append((self() + seconds_from_now, action))
 
@@ -608,11 +608,11 @@ class Shop:
         self.relay_restarts.append(self())
         self.relay.stop()
         self.bench = self.bench.restarted()
-        self.link.use_app(self.relay.daemon_app)
+        self.link.use_app(self.relay.connector_app)
 
     def job_sleep(self, seconds):
-        """The job thread sleeps; meanwhile the daemon's tick thread goes on syncing. With
-        one thread, that is: move the clocks a second at a time and tick every daemon,
+        """The job thread sleeps; meanwhile the connector's tick thread goes on syncing. With
+        one thread, that is: move the clocks a second at a time and tick every connector,
         which is the same interleaving two threads would have at the job's wait points."""
         whole = int(seconds)
         for _ in range(whole):
@@ -626,15 +626,15 @@ class Shop:
         if seconds - whole:
             self.advance(seconds - whole)
 
-    def new_daemon(self, instance=None):
+    def new_connector(self, instance=None):
         client = RelayClient(BASE, token=self.config.token or None, session=self.link)
 
         def save_token(token, path):
             self.config.token = token
 
         # The job thread's waits, bounded tighter than the suite's default: each simulated
-        # second here also ticks every daemon, so a wait with no end must fail early.
-        sleep = daemon_fakes.SleepBound(self.job_sleep, 'the shop daemon',
+        # second here also ticks every connector, so a wait with no end must fail early.
+        sleep = connector_fakes.SleepBound(self.job_sleep, 'the shop connector',
                                         seconds=JOB_SLEEP_LIMIT_SECONDS)
         heard = self.printer
         if self.linked:
@@ -648,11 +648,11 @@ class Shop:
 
     @property
     def start_record_path(self):
-        """The note of a start command, in the daemon's home: it outlives every process."""
+        """The note of a start command, in the connector's home: it outlives every process."""
         return str(self.tmp_path / 'start.json')
 
-    def restart_daemon(self):
-        self.loops = [self.new_daemon()]
+    def restart_connector(self):
+        self.loops = [self.new_connector()]
 
     def _start_asked(self, path):
         job = path.rstrip('/').split('/')[-2]
@@ -713,17 +713,17 @@ class Shop:
                 continue
             try:
                 loop.tick()
-            except DaemonDied:
+            except ConnectorDied:
                 if self._depth:
                     raise                       # unwind the dying process to the top
-                self.restart_daemon()           # a new process starts from the config
+                self.restart_connector()           # a new process starts from the config
             except BaseException as e:          # a crash: recorded, never expected
                 self.errors.append(e)
                 raise
 
     def drive(self, seconds, until=None, step=1):
         """Run every part for `seconds` of simulated time, a tick each `step` seconds. A
-        `step` above one is for hours of simulated time: the daemon then syncs once a step
+        `step` above one is for hours of simulated time: the connector then syncs once a step
         instead of every five seconds."""
         for _ in range(int(seconds // step)):
             if until is not None and until():
@@ -733,15 +733,15 @@ class Shop:
         return until() if until is not None else None
 
     def offered(self):
-        """Has an offer of the daemon's code reached the relay?"""
-        return any(path == '/printer/daemon/pair' for _method, path in self.link.delivered)
+        """Has an offer of the connector's code reached the relay?"""
+        return any(path == '/printer/connector/pair' for _method, path in self.link.delivered)
 
     def online(self, seconds=120):
-        """The daemon paired as the contract says, and heard: the daemon offers its code, a
-        user types it, the daemon collects its token and syncs a picture the relay
+        """The connector paired as the contract says, and heard: the connector offers its code, a
+        user types it, the connector collects its token and syncs a picture the relay
         understands. (Until the printer's whole document arrives, the printer is not
         understood and the relay rightly refuses a send.)"""
-        assert self.drive(seconds, self.offered), 'the daemon never offered its code'
+        assert self.drive(seconds, self.offered), 'the connector never offered its code'
         answer = self.relay.pair(ALEX, CODE)
         assert answer.status == 201, answer.body
         assert self.drive(seconds, lambda: self.status()['state'] not in UNHEARD), \
@@ -794,7 +794,7 @@ def file_of(job_id):
 
 
 def _whole_and_fresh(picture):
-    from penguin_delivery_daemon import run_loop as rl
+    from penguin_delivery_connector import run_loop as rl
     return (picture is not None and picture.get('whole') is not False
             and picture.get('state') not in ('unreachable', 'unrecognised')
             and isinstance(picture.get('report_age_s'), (int, float))
@@ -812,12 +812,12 @@ def check_start_path(shop, jobs, *, shown, cancels=(), exempt_done=False, exempt
     """The start path's invariants, from what the printer was sent and what everyone was
     told. `shown`: the files the printer showed as printing (its own truth). `cancels`:
     (job, error code or None, shop time, the files commanded by then) of each cancel and
-    its answer. `exempt_done` and `exempt_end`: a printer so slow, or a daemon so blind,
+    its answer. `exempt_done` and `exempt_end`: a printer so slow, or a connector so blind,
     that the two stated limits of README-details.md allow a done, or an end, without the print shown;
     `slow` the same for "did not start", and `allow_overlap` for a start command while
     the printer prints. `longer_hold`: a damaged note, which holds the printer for longer
     on purpose. Returns nothing; raises AssertionError naming the broken invariant."""
-    from penguin_delivery_daemon import run_loop as rl
+    from penguin_delivery_connector import run_loop as rl
     printer = shop.printer
     # 1. One start command per file, counting the ones that never reached the printer;
     #    none while the printer was printing (its own truth).
@@ -867,9 +867,9 @@ def check_start_path(shop, jobs, *, shown, cancels=(), exempt_done=False, exempt
                 ('"the start command has already been sent", none was', job_id, at)
     # 5. A hold never holds the printer past START_SETTLE_SECONDS of whole, fresh pictures
     #    after the gate, nor once the held print has been seen going. (Only while the
-    #    relay that granted the gate runs: after a relay restart the daemon's note holds
+    #    relay that granted the gate runs: after a relay restart the connector's note holds
     #    the printer, its time counted from after the restart, which is the safe side.) The
-    #    slack: the daemon looks every PRINTER_POLL_SECONDS, and its word reaches the
+    #    slack: the connector looks every PRINTER_POLL_SECONDS, and its word reaches the
     #    relay at the next sync.
     slack = rl.PRINTER_POLL_SECONDS + 3
     for at, job_id, _state, stage, _code in shop.observed:

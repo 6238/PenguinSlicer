@@ -1,7 +1,7 @@
 """Every test's waits have a bound.
 
-Each sleep a test injects into the daemon (the run loop's, the configuration wait's, each
-command's) is wrapped in daemon_fakes.SleepBound: a wait in the code under test that never
+Each sleep a test injects into the connector (the run loop's, the configuration wait's, each
+command's) is wrapped in connector_fakes.SleepBound: a wait in the code under test that never
 ends -- a regression, a mutation -- fails the test in seconds with a message naming it,
 instead of spinning for ever on a fake clock. Waits on real threads and events carry their
 own timeouts in the tests that use them.
@@ -11,7 +11,7 @@ The run loop's `sleep` is a property here, not a plain attribute: whatever a tes
 unbounded sleep in its place.
 
 Two more layers sit outside every test: the fake clocks count their steps and fail past
-daemon_fakes.CLOCK_STEP_LIMIT (so a spinning loop cannot grow without limit), and
+connector_fakes.CLOCK_STEP_LIMIT (so a spinning loop cannot grow without limit), and
 pytest-timeout ends any test that runs past the limit set in pyproject.toml.
 
 No test waits on the wall clock: tests/wall_clock.py's GUARD, installed here as pytest loads
@@ -19,7 +19,7 @@ this file (before it imports any test module, so that a name a test file imports
 at its top is the guard's stand-in), fails any test that reaches `time.sleep` or one of
 time's clocks (`monotonic`, `time`, `perf_counter`, `clock_gettime` and their `_ns` forms)
 from printer delivery's code or its tests, and any test that leaves a run loop to sleep on
-a real `threading.Event` (its default sleep); such a test is given daemon_fakes.ThreadClock's
+a real `threading.Event` (its default sleep); such a test is given connector_fakes.ThreadClock's
 event instead. A call made while the tests are collected fails the first test, and one
 made after the last test's check fails the session's end. `asyncio.sleep` is guarded the
 same way. Reads of the
@@ -37,7 +37,7 @@ from wall_clock import GUARD
 
 GUARD.install()     # before anything else of printer delivery is imported
 
-from daemon_fakes import SleepBound     # noqa: E402  (after the guard, on purpose)
+from connector_fakes import SleepBound     # noqa: E402  (after the guard, on purpose)
 
 
 def _bounded(function, what):
@@ -116,14 +116,14 @@ def no_secret_in_a_line(monkeypatch):
                     f'{line!r:.300}, holds {secret[:4]}...', pytrace=False)
     said = guard.old_words()
     if said:
-        pytest.fail(f'{len(said)} line(s) the daemon wrote to its screen say "student", '
+        pytest.fail(f'{len(said)} line(s) the connector wrote to its screen say "student", '
                     f'"mentor" or "team"; the first: {said[0]!r:.300}', pytrace=False)
 
 
 @pytest.fixture(autouse=True)
 def bounded_sleeps(monkeypatch):
-    from penguin_delivery_daemon import __main__ as daemon_main
-    from penguin_delivery_daemon import config, run_loop
+    from penguin_delivery_connector import __main__ as connector_main
+    from penguin_delivery_connector import config, run_loop
 
     monkeypatch.setattr(run_loop.RunLoop, 'sleep', property(_get_sleep, _set_sleep),
                         raising=False)
@@ -131,4 +131,4 @@ def bounded_sleeps(monkeypatch):
                         _bounded(config.wait_for_config, 'wait_for_config'))
     for name in ('cmd_pair', 'cmd_run', 'cmd_status', 'cmd_record', 'wait_for_paired_config',
                  '_connect_and_identify'):
-        monkeypatch.setattr(daemon_main, name, _bounded(getattr(daemon_main, name), name))
+        monkeypatch.setattr(connector_main, name, _bounded(getattr(connector_main, name), name))

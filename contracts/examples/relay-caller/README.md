@@ -7,11 +7,11 @@ whose examples are the printer's files in [wizard-front/](../wizard-front/README
 
 | File | What it is |
 |---|---|
-| [paired-printer-record.json](paired-printer-record.json) | A paired-printer record, the token collected and the daemon online |
+| [paired-printer-record.json](paired-printer-record.json) | A paired-printer record, the token collected and the connector online |
 | [delivery-record.json](delivery-record.json) | A delivery job's record while its print goes on, the start allowed and sent |
 | [delivery-record-ended.json](delivery-record-ended.json) | A delivery job's record after its print finished, with its final report |
 | [log-line-delivery-ended.json](log-line-delivery-ended.json) | The `fields` the relay hands its caller's `log` for the line that ends a delivery job, and the line the front server writes from them |
-| [log-line-telemetry.json](log-line-telemetry.json) | The same for one daemon telemetry report, a failed attempt to connect to the printer |
+| [log-line-telemetry.json](log-line-telemetry.json) | The same for one connector telemetry report, a failed attempt to connect to the printer |
 
 The ids, names and times are those of the printer's files in
 [wizard-front/](../wizard-front/README.md): the group 6238 (Popcorn Penguins), its printer

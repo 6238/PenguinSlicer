@@ -70,7 +70,7 @@ def test_the_development_identity_on_another_address_starts_with_a_plain_warning
     assert warning["host"] == host
     for words in (host, "development identity", "anyone who can reach",
                   "pair a printer", "start a print", "127.0.0.1",
-                  "daemons over plain HTTP"):
+                  "connectors over plain HTTP"):
         assert words in warning["detail"], (words, warning["detail"])
     # The same words for the person who typed the command.
     assert said.startswith("penguin_front serve: warning: ")

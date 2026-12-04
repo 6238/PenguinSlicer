@@ -1,0 +1,7 @@
+{
+  "code": "delivery.connector_never_reported",
+  "message": "The computer beside the printer has not checked in yet.",
+  "remedy": "Ask an administrator to check that the computer beside the printer is switched on and online.",
+  "retryable": true,
+  "detail": "connector d3f8a61c09b27e450 has not synced since the front server started at 2026-11-28T18:40:02Z"
+}

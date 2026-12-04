@@ -12,7 +12,7 @@ example files, and hold the stand-in to both:
   `Retry-After` beside each `429`;
 - a scripted answer the contract does not list for a call refused, so no test can make the
   stand-in answer what the real relay never would;
-- the subscription's rules, the secret keys' length, and `daemon_app` recording what reached
+- the subscription's rules, the secret keys' length, and `connector_app` recording what reached
   it.
 """
 
@@ -83,7 +83,7 @@ def test_the_contract_is_read():
     assert calls["send"][2] == {202, 409, 429}
     assert calls["cancel"][2] == {200, 202, 409, 429}
     assert "Relay" in contract_imports() and len(contract_imports()) == 13
-    assert contract_own_calls() == ["slice_use", "previous_key_daemons", "started_at"]
+    assert contract_own_calls() == ["slice_use", "previous_key_connectors", "started_at"]
 
 
 def test_the_stand_in_offers_every_name_the_contract_imports():
@@ -98,7 +98,7 @@ def test_every_call_of_the_contract_is_offered_with_its_arguments():
         assert offered == arguments, name
     for name in contract_own_calls():
         assert hasattr(stand_in, name), name
-    for name in ("start", "stop", "tick", "daemon_app"):
+    for name in ("start", "stop", "tick", "connector_app"):
         assert callable(getattr(stand_in, name)), name
 
 
@@ -251,7 +251,7 @@ def test_unknown_delivery_cannot_be_scripted_for_a_call_that_names_none(call):
 
 
 @pytest.mark.parametrize("call", sorted(set(contract_calls()) | {"slice_use",
-                                                                "previous_key_daemons"}))
+                                                                "previous_key_connectors"}))
 def test_store_unavailable_is_raised_on_demand_by_every_call(call):
     stand_in = relay()
     stand_in.fail(call, StoreUnavailable("the store failed"))
@@ -260,8 +260,8 @@ def test_store_unavailable_is_raised_on_demand_by_every_call(call):
             stand_in.subscribe(ASKER, "j5b20e7c4", lambda report: None)
         elif call == "slice_use":
             stand_in.slice_use("g6238", "5e2b8c19")
-        elif call == "previous_key_daemons":
-            stand_in.previous_key_daemons()
+        elif call == "previous_key_connectors":
+            stand_in.previous_key_connectors()
         else:
             invoke(stand_in, call)
 
@@ -290,7 +290,7 @@ def test_slice_use_answers_what_the_test_sets_and_records_its_question():
     stand_in.uses[("g6238", "5e2b8c19")] = SliceUse(live=True, last_ended_at=None)
     assert stand_in.slice_use("g6238", "5e2b8c19").live is True
     assert stand_in.calls[-1] == ("slice_use", {"group": "g6238", "slice": "5e2b8c19"})
-    assert stand_in.previous_key_daemons() == []
+    assert stand_in.previous_key_connectors() == []
 
 
 def test_started_at_is_the_clocks_moment_at_start(clock):
@@ -380,35 +380,35 @@ def test_close_may_be_called_from_any_thread():
     assert subscription.closed
 
 
-# The daemon's requests.
+# The connector's requests.
 
-def test_daemon_app_records_what_reached_it_and_answers_json():
+def test_connector_app_records_what_reached_it_and_answers_json():
     stand_in = relay()
-    environ = {"REQUEST_METHOD": "POST", "PATH_INFO": "/printer/daemon/sync",
+    environ = {"REQUEST_METHOD": "POST", "PATH_INFO": "/printer/connector/sync",
                "QUERY_STRING": "a=1", "REMOTE_ADDR": "192.0.2.7", "wsgi.url_scheme": "https",
                "CONTENT_LENGTH": "2", "CONTENT_TYPE": "application/json",
                "HTTP_AUTHORIZATION": "Bearer t", "wsgi.input": io.BytesIO(b"{}")}
     started = []
-    body = b"".join(stand_in.daemon_app(environ, lambda s, h: started.append((s, h))))
-    assert started[0][0] == "200 OK" and json.loads(body) == {"stand_in": "daemon_app"}
-    seen = stand_in.daemon_requests[0]
-    assert (seen.method, seen.path, seen.query, seen.body) == ("POST", "/printer/daemon/sync",
+    body = b"".join(stand_in.connector_app(environ, lambda s, h: started.append((s, h))))
+    assert started[0][0] == "200 OK" and json.loads(body) == {"stand_in": "connector_app"}
+    seen = stand_in.connector_requests[0]
+    assert (seen.method, seen.path, seen.query, seen.body) == ("POST", "/printer/connector/sync",
                                                                "a=1", b"{}")
     assert (seen.remote_addr, seen.url_scheme) == ("192.0.2.7", "https")
     assert seen.headers["Authorization"] == "Bearer t"
     assert seen.headers["Content-Type"] == "application/json"
 
 
-def test_daemon_app_answers_what_the_test_scripts_or_raises_what_it_plants():
+def test_connector_app_answers_what_the_test_scripts_or_raises_what_it_plants():
     stand_in = relay()
-    stand_in.daemon_answer = ("401 Unauthorized", [("Content-Type", "application/json"),
+    stand_in.connector_answer = ("401 Unauthorized", [("Content-Type", "application/json"),
                                                     ("Cache-Control", "max-age=60")],
                               b'{"error": "repair"}')
     environ = {"REQUEST_METHOD": "GET", "PATH_INFO": "/printer/x", "wsgi.input": io.BytesIO()}
     started = []
-    assert b"".join(stand_in.daemon_app(environ, lambda s, h: started.append(s))) == \
+    assert b"".join(stand_in.connector_app(environ, lambda s, h: started.append(s))) == \
         b'{"error": "repair"}'
     assert started == ["401 Unauthorized"]
-    stand_in.daemon_answer = RuntimeError("escaped the relay")
+    stand_in.connector_answer = RuntimeError("escaped the relay")
     with pytest.raises(RuntimeError):
-        stand_in.daemon_app(environ, lambda s, h: None)
+        stand_in.connector_app(environ, lambda s, h: None)

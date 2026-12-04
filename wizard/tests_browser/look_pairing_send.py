@@ -6,7 +6,7 @@ server answering the printer's requests, set to the same states with the mockup'
 480, 520 and 680 px, on the Send step with a sliced plate: a free printer, with the caret's menu
 open; another user's print; another user's print waiting for a person; offline; no printer paired.
 Then the screens the mockup never drew, the built page's alone: a printer not heard from yet, out
-of the daemon's reach, a state not understood, a print started at the printer, a send refused, the
+of the connector's reach, a state not understood, a print started at the printer, a send refused, the
 pairing form in the printer details (empty, and after a wrong code), and Unpair this printer with
 its confirmation and while a followed print goes on. Written in pairs to
 docs/orchestration/printer/look/wizard-p2-pairing-send/, with index.html, which shows each pair side
@@ -45,7 +45,7 @@ MOCKUP_STATES = [
 ]
 BUILT_ONLY = [
     ("paired", "Not heard from yet, just after pairing: the line, Send off"),
-    ("unreachable", "Out of the daemon's reach: the amber message"),
+    ("unreachable", "Out of the connector's reach: the amber message"),
     ("not-understood", "A state not understood: the amber message"),
     ("at-the-printer", "A print started at the printer: the busy card with no sender"),
     ("pair-form", "The printer details with no printer paired: the pairing form"),

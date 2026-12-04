@@ -1,4 +1,4 @@
-"""The contract's Relay (contracts/relay-caller.md) through its calls and its daemon routes
+"""The contract's Relay (contracts/relay-caller.md) through its calls and its connector routes
 alone, on a fake store, fake sliced files, a fake clock and a list as its log. Each page's
 answer is held to the page's example file for it (contracts/examples/wizard-front/), and
 each record written to the relay-caller's example records."""
@@ -15,8 +15,8 @@ from penguin_delivery_relay import (Answer, Asker, FolderStore, Relay, RelaySett
 from penguin_delivery_relay import records as rec
 from penguin_delivery_relay.testing import store_tests
 
-from service_fakes import (ALEX, ALEX_ELSEWHERE, CODE, DAEMON, EXAMPLES, EXAMPLES_DAEMON, GROUP, IDLE, KEY, OLD_KEY,
-                           OTHER_DAEMON, OTHER_GROUP, SAM, Bench, Clock, MemoryStore,
+from service_fakes import (ALEX, ALEX_ELSEWHERE, CODE, CONNECTOR, EXAMPLES, EXAMPLES_CONNECTOR, GROUP, IDLE, KEY, OLD_KEY,
+                           OTHER_CONNECTOR, OTHER_GROUP, SAM, Bench, Clock, MemoryStore,
                            SlicedFiles, example, running, same_shape, sliced_file)
 
 
@@ -120,13 +120,13 @@ def test_a_wait_of_more_than_half_a_minute_is_said_as_a_minute(bench):
 
 # -- pairing ---------------------------------------------------------------------------
 
-def test_a_typed_code_a_daemon_offers_writes_the_record_and_is_the_example(bench):
+def test_a_typed_code_a_connector_offers_writes_the_record_and_is_the_example(bench):
     assert bench.offer().get_json() == {'error': 'not paired'}
     answer = bench.relay.pair(ALEX, 'b6mq dn77')
     assert answer == Answer(201, example('wizard-front/printer-paired.json'), {})
     record = bench.paired_record()
     same_shape(record, example('relay-caller/paired-printer-record.json'))
-    assert record['group'] == GROUP and record['daemon'] == DAEMON
+    assert record['group'] == GROUP and record['connector'] == CONNECTOR
     assert record['printer_name'] == 'Shop H2S' and record['printer_model'] == 'H2S'
     assert record['paired_by'] == {'user_key': ALEX.user_key, 'name': 'Alex Chen'}
     assert record['paired_at'] == '2026-11-28T18:12:30Z'
@@ -134,20 +134,20 @@ def test_a_typed_code_a_daemon_offers_writes_the_record_and_is_the_example(bench
     assert record['token_collected_at'] is None and record['token_key'] is None
 
 
-def test_the_next_offer_collects_a_token_naming_the_daemon_and_the_group(bench):
+def test_the_next_offer_collects_a_token_naming_the_connector_and_the_group(bench):
     bench.offer()
     bench.relay.pair(ALEX, CODE)
     bench.clock.advance(17)
     answer = bench.offer()
     assert answer.status_code == 200
-    assert bench.relay.read_token(answer.get_json()['token']) == (DAEMON, GROUP)
+    assert bench.relay.read_token(answer.get_json()['token']) == (CONNECTOR, GROUP)
     record = bench.paired_record()
     assert record['code_hash'] is None
     assert record['token_collected_at'] == '2026-11-28T18:12:47Z'
     assert record['token_key'] == hashlib.sha256(KEY).hexdigest()[:16]
     printer = bench.relay.printer(ALEX).body['printer']
     assert (printer['state'], printer['pairing']) == ('not_heard_from', 'complete')
-    assert printer['daemon'] == {'version': '1.1.0', 'outdated': False}
+    assert printer['connector'] == {'version': '1.1.0', 'outdated': False}
     # The code is dead: offered again it collects nothing, typed again it is wrong.
     assert bench.offer().status_code == 404
     assert bench.relay.pair(SAM, CODE).status == 404
@@ -188,11 +188,11 @@ def test_the_same_code_typed_twice_before_collection_answers_201_twice_and_write
 
 def test_a_code_typed_for_a_group_with_a_printer_is_already_paired(bench):
     bench.paired()
-    bench.offer(code='ZZZZ1111', daemon=OTHER_DAEMON)
+    bench.offer(code='ZZZZ1111', connector=OTHER_CONNECTOR)
     before = bench.paired_record()
     answer = bench.relay.pair(SAM, 'ZZZZ1111')
     expected = example('wizard-front/printer-already-paired.json')
-    expected['detail'] = expected['detail'].replace(EXAMPLES_DAEMON, DAEMON)
+    expected['detail'] = expected['detail'].replace(EXAMPLES_CONNECTOR, CONNECTOR)
     assert answer == Answer(409, expected, {})
     assert bench.paired_record() == before
 
@@ -216,13 +216,13 @@ def test_a_right_code_is_not_counted_as_a_wrong_one(bench):
         assert bench.relay.pair(ALEX, CODE).status == 201
 
 
-def test_a_daemon_as_built_offering_only_its_code_pairs_under_a_daemon_id_of_its_code(bench):
-    assert bench.offer(daemon=None, name=None, model=None).status_code == 404
+def test_a_connector_as_built_offering_only_its_code_pairs_under_a_connector_id_of_its_code(bench):
+    assert bench.offer(connector=None, name=None, model=None).status_code == 404
     assert bench.relay.pair(ALEX, CODE).status == 201
     record = bench.paired_record()
-    assert record['daemon'].startswith('d') and len(record['daemon']) == 17
+    assert record['connector'].startswith('d') and len(record['connector']) == 17
     assert record['printer_name'] == 'Bambu Lab printer'
-    assert bench.offer(daemon=None, name=None, model=None).status_code == 200
+    assert bench.offer(connector=None, name=None, model=None).status_code == 200
 
 
 def test_a_printer_that_sends_no_name_is_named_by_its_model(bench):
@@ -238,10 +238,10 @@ def test_nothing_read_from_the_store_is_enough_to_obtain_a_token(bench):
     bench.relay.pair(ALEX, CODE)
     record = bench.paired_record()
     stranger = Bench(store=bench.store, clock=bench.clock)
-    for guess in (record['code_hash'], record['code_hash'][:8], record['daemon']):
-        answer = stranger.offer(code=guess, daemon=record['daemon'])
+    for guess in (record['code_hash'], record['code_hash'][:8], record['connector']):
+        answer = stranger.offer(code=guess, connector=record['connector'])
         assert answer.get_json() == {'error': 'not paired'}, guess
-    bench.offer()                                  # the daemon collects its token
+    bench.offer()                                  # the connector collects its token
     text = json.dumps({name: json.loads(data) for name, data in bench.store.records.items()})
     assert CODE not in text and bench.token not in text
     assert stranger.sync(token='forged').status_code == 401
@@ -253,7 +253,7 @@ def test_a_restart_just_after_a_code_is_typed_loses_nothing(bench):
     restarted = bench.restarted()
     restarted.relay._started_at = bench.clock.now()
     assert restarted.offer().status_code == 200    # the record was already in the store
-    assert restarted.relay.read_token(restarted.token) == (DAEMON, GROUP)
+    assert restarted.relay.read_token(restarted.token) == (CONNECTOR, GROUP)
     assert restarted.relay.printer(ALEX).body['printer']['pairing'] == 'complete'
 
 
@@ -269,7 +269,7 @@ def test_a_code_typed_in_the_half_minute_after_a_restart_is_wrong_until_offered_
 
 def test_a_pairing_repeated_after_its_answer_was_lost_is_wrong_and_the_printer_shows_paired(
         bench):
-    """The page's recovery: the first answer was lost, the daemon collected its token, the
+    """The page's recovery: the first answer was lost, the connector collected its token, the
     repeat gets the wrong-code answer, and the printer's status shows it paired."""
     bench.offer()
     bench.relay.pair(ALEX, CODE)                   # its answer never reached the page
@@ -279,11 +279,11 @@ def test_a_pairing_repeated_after_its_answer_was_lost_is_wrong_and_the_printer_s
     assert (printer['pairing'], printer['name']) == ('complete', 'Shop H2S')
 
 
-def test_a_send_goes_to_the_daemon_the_record_names_and_no_other(bench):
+def test_a_send_goes_to_the_connector_the_record_names_and_no_other(bench):
     other = Asker('7b2e4c1a3d9f6e5c0a8b3456', 'Kim Lee', OTHER_GROUP)
-    bench.offer(code='ZZZZ1111', daemon=OTHER_DAEMON)
+    bench.offer(code='ZZZZ1111', connector=OTHER_CONNECTOR)
     bench.relay.pair(other, 'ZZZZ1111')
-    bench.offer(code='ZZZZ1111', daemon=OTHER_DAEMON)
+    bench.offer(code='ZZZZ1111', connector=OTHER_CONNECTOR)
     other_token = bench.token
     assert bench.sync(token=other_token).status_code == 200
     bench.paired()
@@ -312,7 +312,7 @@ def test_a_code_first_offered_fifteen_minutes_ago_is_no_longer_on_offer(bench):
 
 def test_a_code_whose_offers_paused_keeps_the_time_of_its_first_offer(bench):
     """An offer gone stale between two rounds of the relay is not forgotten while the
-    code's fifteen minutes run, so a daemon that lost the relay for a while cannot
+    code's fifteen minutes run, so a connector that lost the relay for a while cannot
     restart the count by offering again."""
     bench.offer()
     bench.clock.advance(10 * 60)
@@ -324,18 +324,18 @@ def test_a_code_whose_offers_paused_keeps_the_time_of_its_first_offer(bench):
     assert bench.relay.pair(ALEX, CODE).status == 404
 
 
-def test_an_offer_whose_daemon_was_silent_a_codes_whole_life_is_forgotten(bench):
+def test_an_offer_whose_connector_was_silent_a_codes_whole_life_is_forgotten(bench):
     bench.offer()
     bench.clock.advance(15 * 60)
     bench.relay.tick()
-    assert [daemon for daemon, _hash in bench.relay._offers] == [DAEMON]
+    assert [connector for connector, _hash in bench.relay._offers] == [CONNECTOR]
     bench.clock.advance(1)
     bench.relay.tick()
     assert bench.relay._offers == {}
 
 
 def test_a_code_offered_between_junk_codes_still_dies_at_fifteen_minutes(bench):
-    """Other codes offered under the same daemon id between the repeats of a code do not
+    """Other codes offered under the same connector id between the repeats of a code do not
     restart its fifteen minutes."""
     for _ in range(40):                       # 20 minutes, the code and a junk one in turn
         bench.offer()
@@ -387,12 +387,12 @@ def test_a_name_of_control_characters_alone_is_no_name(bench):
     assert bench.relay.pair(ALEX, CODE).body['printer']['name'] == 'Bambu Lab printer'
 
 
-def test_a_new_code_from_the_same_daemon_starts_its_own_fifteen_minutes(bench):
+def test_a_new_code_from_the_same_connector_starts_its_own_fifteen_minutes(bench):
     bench.offer()
     bench.clock.advance(16 * 60)
-    bench.offer(code='ZZZZ1111')              # the daemon's new code, made after 15 min
+    bench.offer(code='ZZZZ1111')              # the connector's new code, made after 15 min
     assert bench.relay.pair(ALEX, 'zzzz-1111').status == 201
-    assert bench.paired_record()['daemon'] == DAEMON
+    assert bench.paired_record()['connector'] == CONNECTOR
 
 
 def test_an_offer_typed_in_time_is_collected_after_the_codes_fifteen_minutes(bench):
@@ -411,7 +411,7 @@ def test_a_record_whose_token_is_not_collected_in_fifteen_minutes_is_removed(ben
     bench.relay.pair(ALEX, CODE)
     bench.clock.advance(14 * 60 + 59)
     bench.relay.tick()
-    assert bench.relay.printer(ALEX).body['printer']['pairing'] == 'awaiting_daemon'
+    assert bench.relay.printer(ALEX).body['printer']['pairing'] == 'awaiting_connector'
     bench.clock.advance(1)
     bench.relay.tick()
     assert bench.relay.printer(ALEX).body['printer']['state'] == 'no_printer'
@@ -437,7 +437,7 @@ def test_a_group_id_of_any_characters_names_a_record_the_store_takes(bench, grou
     assert len(names) == 1 and '..' not in names[0] and names[0].count('/') == 2
     assert json.loads(bench.store.records[names[0]])['group'] == group
     bench.offer()
-    assert bench.relay.read_token(bench.token) == (DAEMON, group)
+    assert bench.relay.read_token(bench.token) == (CONNECTOR, group)
     assert bench.sync().status_code == 200
 
 
@@ -448,7 +448,7 @@ def test_unpairing_removes_the_record_and_is_the_example(bench):
     expected = Answer(200, example('wizard-front/printer-unpaired.json'), {})
     assert bench.relay.unpair(SAM) == expected
     assert bench.relay.unpair(SAM) == expected
-    # The daemon's next request is refused as unpaired.
+    # The connector's next request is refused as unpaired.
     assert bench.sync().status_code == 403
     assert bench.sync().get_json() == {'error': 'unpaired'}
 
@@ -464,7 +464,7 @@ def test_unpairing_while_a_delivery_job_has_not_ended_is_refused(bench):
         assert answer.body[key] == expected[key]
     assert answer.body['detail'] == (f'delivery job {job} of group {GROUP} has not ended '
                                      '(stage printing)')
-    assert bench.paired_record()['daemon'] == DAEMON
+    assert bench.paired_record()['connector'] == CONNECTOR
 
 
 # -- sending ---------------------------------------------------------------------------
@@ -482,12 +482,12 @@ def test_an_accepted_send_is_the_example_and_writes_the_record(bench):
     assert answer.body == expected
     record = bench.record(job)
     same_shape(record, example('relay-caller/delivery-record.json'))
-    assert record['daemon'] == DAEMON and record['slice'] == '5e2b8c19'
+    assert record['connector'] == CONNECTOR and record['slice'] == '5e2b8c19'
     assert record['sender'] == {'user_key': ALEX.user_key, 'name': 'Alex Chen'}
     assert record['description'] == '8 instances of Gusset Plate'
     assert record['sent_at'] == '2026-11-28T18:12:30Z'
     assert len(record['download']) == 32 and int(record['download'], 16) >= 0
-    # The send goes to the daemon the record names.
+    # The send goes to the connector the record names.
     assert bench.sync().get_json()['job']['id'] == job
 
 
@@ -497,15 +497,15 @@ def test_a_send_without_a_record_is_not_paired(bench):
     assert 'where' not in answer.body
 
 
-def test_a_send_to_a_daemon_that_has_not_synced_is_never_reported(bench):
+def test_a_send_to_a_connector_that_has_not_synced_is_never_reported(bench):
     bench.offer()
     bench.relay.pair(ALEX, CODE)
-    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.daemon_never_reported'
+    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.connector_never_reported'
     bench.offer()
-    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.daemon_never_reported'
+    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.connector_never_reported'
 
 
-def test_a_send_to_a_daemon_silent_two_minutes_names_the_minutes(bench):
+def test_a_send_to_a_connector_silent_two_minutes_names_the_minutes(bench):
     bench.paired()
     bench.clock.advance(120)
     assert bench.relay.send(ALEX, sliced_file()).status == 202 or True
@@ -513,7 +513,7 @@ def test_a_send_to_a_daemon_silent_two_minutes_names_the_minutes(bench):
     bench2.paired()
     bench2.clock.advance(121)
     answer = bench2.relay.send(ALEX, sliced_file())
-    assert answer.body['code'] == 'delivery.daemon_silent'
+    assert answer.body['code'] == 'delivery.connector_silent'
     assert '2 minutes ago' in answer.body['message']
 
 
@@ -822,7 +822,7 @@ def test_a_free_printer_after_another_users_finished_print_is_the_example(bench)
     assert printer['last_print']['description'] == '4 instances of L Bracket'
     assert (printer['last_print']['ended'], printer['last_print']['error']) == ('done', None)
     assert (printer['last_print']['layer'], printer['last_print']['total_layers']) == (134, 134)
-    assert printer['daemon'] == expected['printer']['daemon']
+    assert printer['connector'] == expected['printer']['connector']
 
 
 def test_two_users_of_one_display_name_are_told_apart_by_user_key(bench):
@@ -882,7 +882,7 @@ def test_a_failed_last_print_reads_failed_with_its_layer(bench):
 
 def test_a_plate_on_its_way_reads_the_share_uploaded_to_every_user_of_the_group(bench):
     # `current.sent_percent`: null until the upload begins, then the share of the sliced
-    # file's bytes the daemon has uploaded, rounded down, to the sender and to the others.
+    # file's bytes the connector has uploaded, rounded down, to the sender and to the others.
     bench.paired()
     job = bench.collected()
     for asker in (ALEX, SAM):
@@ -925,9 +925,9 @@ def test_a_delivery_job_that_has_ended_in_its_upload_gives_no_share_sent(state):
     assert Relay._sent_percent({**report, 'state': 'running'}) == 40
 
 
-def test_a_daemon_reporting_more_bytes_sent_than_the_file_holds_gives_a_share_of_100(bench):
+def test_a_connector_reporting_more_bytes_sent_than_the_file_holds_gives_a_share_of_100(bench):
     # Nothing upstream checks bytes_sent against bytes_total: the share sent is held to the
-    # contract's 0 to 100, so a daemon's odd report never reaches a page as a share it cannot show.
+    # contract's 0 to 100, so a connector's odd report never reaches a page as a share it cannot show.
     bench.paired()
     job = bench.collected()
     bench.uploading(job, sent=9_437_185, total=9_437_184)
@@ -1041,7 +1041,7 @@ def test_a_queued_job_reads_sending_and_a_heating_print_heating(bench):
     assert bench.relay.printer(ALEX).body['printer']['state'] == 'heating'
 
 
-def test_a_daemon_paired_and_never_synced_is_not_heard_from_then_offline(bench):
+def test_a_connector_paired_and_never_synced_is_not_heard_from_then_offline(bench):
     bench.offer()
     bench.relay.pair(ALEX, CODE)
     bench.offer()
@@ -1053,20 +1053,20 @@ def test_a_daemon_paired_and_never_synced_is_not_heard_from_then_offline(bench):
         'offline', 121, False)
 
 
-def test_an_old_daemon_reads_outdated_and_one_naming_no_version_unknown(bench):
+def test_an_old_connector_reads_outdated_and_one_naming_no_version_unknown(bench):
     bench.paired()
-    bench.client.post('/printer/daemon/sync', json=IDLE,
+    bench.client.post('/printer/connector/sync', json=IDLE,
                       headers={'User-Agent': 'penguincam-printer/1.0.0',
                                'Authorization': f'Bearer {bench.token}'})
-    assert bench.relay.printer(ALEX).body['printer']['daemon'] == {'version': '1.0.0',
+    assert bench.relay.printer(ALEX).body['printer']['connector'] == {'version': '1.0.0',
                                                                     'outdated': True}
-    bench.client.post('/printer/daemon/sync', json=IDLE,
+    bench.client.post('/printer/connector/sync', json=IDLE,
                       headers={'Authorization': f'Bearer {bench.token}'})
-    assert bench.relay.printer(ALEX).body['printer']['daemon'] == {'version': 'unknown',
+    assert bench.relay.printer(ALEX).body['printer']['connector'] == {'version': 'unknown',
                                                                     'outdated': True}
 
 
-def test_a_daemon_silent_since_before_a_restart_is_offline_at_least_as_the_example(bench):
+def test_a_connector_silent_since_before_a_restart_is_offline_at_least_as_the_example(bench):
     bench.paired()
     bench.clock.advance(30)
     after = bench.restarted()
@@ -1099,7 +1099,7 @@ def test_a_subscription_gets_each_new_report_in_order_then_closes_on_the_final(b
     heard = []
     subscription = bench.relay.subscribe(ALEX, job, heard.append)
     assert isinstance(subscription, Subscription)
-    assert subscription.first['stage'] == 'waiting_for_daemon'
+    assert subscription.first['stage'] == 'waiting_for_connector'
     bench.sync()
     bench.uploading(job)
     bench.start(job)
@@ -1235,7 +1235,7 @@ def test_a_report_made_between_first_and_joining_the_list_is_handed_over(bench):
         'id': job, 'stage': 'downloading', 'bytes_sent': 4718592, 'bytes_total': 9437184}))
     heard = []
     subscription = bench.relay.subscribe(ALEX, job, heard.append)
-    assert subscription.first['stage'] == 'waiting_for_daemon'
+    assert subscription.first['stage'] == 'waiting_for_connector'
     assert [report['stage'] for report in heard] == ['downloading']
     assert heard[0]['sequence'] > subscription.first['sequence']
     assert not subscription.closed
@@ -1325,11 +1325,11 @@ def test_a_start_sent_is_written_before_the_ack_is_answered(bench):
     assert answer.status_code == 503 and answer.get_json() == {'error': 'store unavailable'}
     assert bench.record(job)['start_sent_at'] is None
     bench.store.fail_writes = False
-    # The daemon repeats its acknowledgement after its wait.
+    # The connector repeats its acknowledgement after its wait.
     answer = bench.ack(job)
     assert answer.status_code == 200 and answer.get_json() == {'ok': True}
     assert bench.record(job)['start_sent_at'] is not None
-    # Once written, a third is the daemon's acknowledgement of a job no longer held.
+    # Once written, a third is the connector's acknowledgement of a job no longer held.
     assert bench.ack(job).status_code == 404
 
 
@@ -1384,7 +1384,7 @@ def test_a_change_that_raises_store_unavailable_is_not_counted(bench, call):
         assert bench.relay.mine(ALEX).body == {'live': None, 'last_print': None}
         assert bench.sync().get_json()['job'] is None
     else:
-        assert bench.paired_record()['daemon'] == DAEMON
+        assert bench.paired_record()['connector'] == CONNECTOR
         assert bench.relay.printer(ALEX).body['printer']['state'] == 'free'
     answer = do()
     assert answer.status in (200, 202), answer
@@ -1432,7 +1432,7 @@ def test_a_listener_is_told_none_once_when_the_delivery_jobs_record_has_gone(ben
     assert answer.status_code == 503 and answer.get_json() == {'error': 'store unavailable'}
     assert heard == [None] and subscription.closed
     assert bench.log.events('record_gone')
-    # The daemon's repeat is handed nothing, and the printer takes a new send.
+    # The connector's repeat is handed nothing, and the printer takes a new send.
     assert bench.sync().get_json() == {'job': None, 'holds': True, 'stopping': False}
     bench.relay.tick()
     assert heard == [None]
@@ -1522,20 +1522,20 @@ def test_a_pairing_written_by_another_process_at_the_same_moment(bench):
     for process in (bench, third):
         assert process.relay.printer(ALEX).body['printer']['state'] == 'no_printer'
     bench.offer()
-    third.offer(code='ZZZZ2222', daemon=OTHER_DAEMON)
+    third.offer(code='ZZZZ2222', connector=OTHER_CONNECTOR)
     other = bench.restarted()
     other.offer()
     assert other.relay.pair(SAM, CODE).status == 201
     # The same code typed in the first process: its write meets the other's record.
     assert bench.relay.pair(ALEX, CODE).status == 201
     assert bench.paired_record()['paired_by']['name'] == 'Sam Rivera'
-    # Another daemon's code typed in the third: the group already has a printer.
+    # Another connector's code typed in the third: the group already has a printer.
     answer = third.relay.pair(ALEX, 'ZZZZ2222')
     assert (answer.status, answer.body['code']) == (409, 'delivery.already_paired')
-    assert bench.paired_record()['daemon'] == DAEMON
+    assert bench.paired_record()['connector'] == CONNECTOR
 
 
-def test_after_a_restart_a_waiting_job_reaches_the_daemon_from_its_record(bench):
+def test_after_a_restart_a_waiting_job_reaches_the_connector_from_its_record(bench):
     bench.paired()
     job = bench.send()
     after = bench.restarted()
@@ -1648,9 +1648,9 @@ def test_every_call_on_a_failing_store_raises_store_unavailable(bench):
     assert fresh.relay.delivery(ALEX, job).body['progress']['state'] == 'queued'
 
 
-# -- the daemon's requests -----------------------------------------------------------
+# -- the connector's requests -----------------------------------------------------------
 
-def test_the_daemon_fetches_the_sliced_file_through_the_callers_sliced_files(bench):
+def test_the_connector_fetches_the_sliced_file_through_the_callers_sliced_files(bench):
     bench.paired()
     job = bench.collected()
     path = bench.sync().get_json()['job']['download_path']
@@ -1745,7 +1745,7 @@ def test_a_sync_whose_stage_is_not_a_name_is_ignored(bench):
     assert bench.relay.delivery(ALEX, job).body['progress']['stage'] == before
 
 
-def test_an_old_token_of_a_daemon_paired_again_is_unpaired_until_it_collects(bench):
+def test_an_old_token_of_a_connector_paired_again_is_unpaired_until_it_collects(bench):
     bench.paired()
     old_token = bench.token
     assert bench.relay.unpair(ALEX).status == 200
@@ -1771,7 +1771,7 @@ def test_a_token_that_does_not_verify_is_repair_and_plain_http_is_refused(bench)
     assert bench.sync(token='nonsense').get_json() == {'error': 'repair'}
     hosted = Bench(settings=RelaySettings(dev=False))
     assert hosted.offer().status_code == 403
-    answer = hosted.client.post('/printer/daemon/pair', json={'code': CODE},
+    answer = hosted.client.post('/printer/connector/pair', json={'code': CODE},
                                 base_url='https://relay.test')
     assert answer.status_code == 404
 
@@ -1782,13 +1782,13 @@ def test_a_token_under_the_previous_key_is_still_accepted(bench):
     after = Bench(store=bench.store, clock=bench.clock, files=bench.files, keys=keys)
     after.token = bench.token
     assert after.sync().status_code == 200
-    assert after.relay.previous_key_daemons() == [
-        {'group': GROUP, 'daemon': DAEMON, 'printer_name': 'Shop H2S'}]
-    assert bench.relay.previous_key_daemons() == []
+    assert after.relay.previous_key_connectors() == [
+        {'group': GROUP, 'connector': CONNECTOR, 'printer_name': 'Shop H2S'}]
+    assert bench.relay.previous_key_connectors() == []
 
 
 def test_a_body_too_large_and_an_unknown_route_answer_json(bench):
-    answer = bench.client.post('/printer/daemon/sync', data=b'x' * 70000,
+    answer = bench.client.post('/printer/connector/sync', data=b'x' * 70000,
                                headers={'Content-Type': 'application/json'})
     assert answer.status_code == 413
     assert answer.get_json()['error_report']['code'] == 'delivery.request_too_large'
@@ -1799,7 +1799,7 @@ def test_offers_past_ten_from_one_address_are_refused_while_others_pass(bench):
     for _ in range(10):
         assert bench.offer().status_code == 404
     assert bench.offer().status_code == 429
-    other = bench.client.post('/printer/daemon/pair', json={'code': CODE},
+    other = bench.client.post('/printer/connector/pair', json={'code': CODE},
                               environ_base={'REMOTE_ADDR': '10.0.0.9'})
     assert other.status_code == 404
 
@@ -1808,25 +1808,25 @@ HTTPS = 'https://relay.test'
 
 
 def hosted_and_paired():
-    """A relay outside `dev`, its daemon paired over HTTPS and synced once."""
+    """A relay outside `dev`, its connector paired over HTTPS and synced once."""
     hosted = Bench(settings=RelaySettings(dev=False))
-    body = {'code': CODE, 'daemon': DAEMON, 'printer_name': 'Shop H2S'}
+    body = {'code': CODE, 'connector': CONNECTOR, 'printer_name': 'Shop H2S'}
     post = hosted.client.post
-    assert post('/printer/daemon/pair', json=body, base_url=HTTPS).status_code == 404
+    assert post('/printer/connector/pair', json=body, base_url=HTTPS).status_code == 404
     assert hosted.relay.pair(ALEX, CODE).status == 201
-    answer = post('/printer/daemon/pair', json=body, base_url=HTTPS)
+    answer = post('/printer/connector/pair', json=body, base_url=HTTPS)
     assert answer.status_code == 200
     hosted.token = answer.get_json()['token']
-    assert post('/printer/daemon/sync', json=IDLE, headers=hosted.headers(),
+    assert post('/printer/connector/sync', json=IDLE, headers=hosted.headers(),
                 base_url=HTTPS).status_code == 200
     return hosted
 
 
 @pytest.mark.parametrize('method, path', [
-    ('POST', '/printer/daemon/sync'),
-    ('POST', '/printer/daemon/jobs/{job}/ack'),
-    ('POST', '/printer/daemon/jobs/{job}/start'),
-    ('GET', '/printer/daemon/ping'),
+    ('POST', '/printer/connector/sync'),
+    ('POST', '/printer/connector/jobs/{job}/ack'),
+    ('POST', '/printer/connector/jobs/{job}/start'),
+    ('GET', '/printer/connector/ping'),
 ])
 def test_a_valid_token_over_plain_http_is_refused_outside_dev_on_every_token_route(
         method, path):
@@ -1840,10 +1840,10 @@ def test_a_valid_token_over_plain_http_is_refused_outside_dev_on_every_token_rou
     answer = hosted.client.open(route, method=method, **kwargs)
     assert answer.status_code == 403
     assert answer.get_json() == {'error': 'HTTPS required'}
-    refused = [line for line in hosted.log.events('daemon_request')
+    refused = [line for line in hosted.log.events('connector_request')
                if line.get('code') == 'https_required']
     assert len(refused) == 1 and refused[0]['status'] == 403
-    assert refused[0]['daemon'] == DAEMON
+    assert refused[0]['connector'] == CONNECTOR
     # The same request over HTTPS passes the gate.
     assert hosted.client.open(route, method=method, base_url=HTTPS,
                               **kwargs).status_code == 200
@@ -1855,13 +1855,13 @@ def test_a_start_with_no_instance_is_the_start_without_instance_report(bench):
     bench.paired()
     job = bench.collected()
     for body in ({}, {'instance': 7}, {'instance': None}, {'instance': ['a']}):
-        answer = bench.client.post(f'/printer/daemon/jobs/{job}/start', json=body,
+        answer = bench.client.post(f'/printer/connector/jobs/{job}/start', json=body,
                                    headers=bench.headers())
         assert answer.status_code == 400, body
         report = answer.get_json()['error_report']
         assert report['code'] == 'delivery.start_without_instance'
         assert answer.get_json()['error']
-    lines = [line for line in bench.log.events('daemon_request') if line['route'] == 'start']
+    lines = [line for line in bench.log.events('connector_request') if line['route'] == 'start']
     assert [line['outcome'] for line in lines] == ['no_instance'] * 4
     assert bench.record(job)['start_allowed_at'] is None
     assert bench.start(job).get_json()['start'] is True
@@ -1869,7 +1869,7 @@ def test_a_start_with_no_instance_is_the_start_without_instance_report(bench):
 
 def test_a_start_of_an_unknown_delivery_job_is_404(bench):
     bench.paired()
-    answer = bench.client.post('/printer/daemon/jobs/0123456789abcdef/start',
+    answer = bench.client.post('/printer/connector/jobs/0123456789abcdef/start',
                                json={'instance': bench.instance}, headers=bench.headers())
     assert answer.status_code == 404
     assert answer.get_json() == {'error': 'unknown job'}
@@ -1877,56 +1877,56 @@ def test_a_start_of_an_unknown_delivery_job_is_404(bench):
 
 def test_a_ping_answers_ok_waiting_online(bench):
     bench.paired()
-    answer = bench.client.get('/printer/daemon/ping', headers=bench.headers())
+    answer = bench.client.get('/printer/connector/ping', headers=bench.headers())
     assert answer.status_code == 200
     assert answer.get_json() == {'ok': True, 'waiting': False, 'online': True}
-    assert [line['status'] for line in bench.log.events('daemon_request')
+    assert [line['status'] for line in bench.log.events('connector_request')
             if line['route'] == 'ping'] == [200]
 
 
 @pytest.mark.parametrize('headers', [{}, {'Authorization': 'Bearer nonsense'}])
 def test_a_ping_without_a_token_that_verifies_is_repair(bench, headers):
     bench.paired()
-    answer = bench.client.get('/printer/daemon/ping', headers=headers)
+    answer = bench.client.get('/printer/connector/ping', headers=headers)
     assert answer.status_code == 401
     assert answer.get_json() == {'error': 'repair'}
 
 
-def test_a_ping_from_an_offline_daemon_leaves_it_offline_and_a_send_refused(bench):
+def test_a_ping_from_an_offline_connector_leaves_it_offline_and_a_send_refused(bench):
     bench.paired()
     bench.clock.advance(121)
     assert bench.relay.printer(ALEX).body['printer']['state'] == 'offline'
-    assert bench.client.get('/printer/daemon/ping', headers=bench.headers()).status_code == 200
+    assert bench.client.get('/printer/connector/ping', headers=bench.headers()).status_code == 200
     assert bench.relay.printer(ALEX).body['printer']['state'] == 'offline'
-    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.daemon_silent'
+    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.connector_silent'
 
 
-def test_a_ping_ack_or_start_is_no_sync_for_a_daemon_that_never_synced(bench):
+def test_a_ping_ack_or_start_is_no_sync_for_a_connector_that_never_synced(bench):
     bench.offer()
     bench.relay.pair(ALEX, CODE)
     bench.offer()
-    assert bench.client.get('/printer/daemon/ping', headers=bench.headers()).status_code == 200
+    assert bench.client.get('/printer/connector/ping', headers=bench.headers()).status_code == 200
     assert bench.ack('0123456789abcdef').status_code == 404
     assert bench.start('0123456789abcdef').status_code == 404
-    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.daemon_never_reported'
+    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.connector_never_reported'
 
 
 @pytest.mark.parametrize('route', ['sync', 'ack', 'start', 'ping'])
 def test_each_token_route_past_its_limit_is_429_with_a_line(route):
     bench = Bench(settings=RelaySettings(dev=True, syncs_per_minute=1,
-                                         daemon_requests_per_minute=1))
+                                         connector_requests_per_minute=1))
     bench.paired()
     ask = {'sync': lambda: bench.sync(),
            'ack': lambda: bench.ack('0123456789abcdef'),
            'start': lambda: bench.start('0123456789abcdef'),
-           'ping': lambda: bench.client.get('/printer/daemon/ping',
+           'ping': lambda: bench.client.get('/printer/connector/ping',
                                             headers=bench.headers())}[route]
     if route != 'sync':
         ask()
     answer = ask()
     assert answer.status_code == 429
     assert int(answer.headers['Retry-After']) >= 1
-    assert [line for line in bench.log.events('daemon_request')
+    assert [line for line in bench.log.events('connector_request')
             if line['route'] == route and line['status'] == 429][0]['code'] == 'rate_limited'
 
 
@@ -1938,12 +1938,12 @@ def test_downloads_past_the_addresss_limit_are_429_with_a_line():
     assert bench.fetch(path).status_code == 200
     answer = bench.fetch(path)
     assert answer.status_code == 429
-    assert [line['code'] for line in bench.log.events('daemon_request')
+    assert [line['code'] for line in bench.log.events('connector_request')
             if line['route'] == 'download' and line['status'] == 429] == ['rate_limited']
 
 
 def unavailable_lines(bench, route):
-    return [line for line in bench.log.events('daemon_request')
+    return [line for line in bench.log.events('connector_request')
             if line['route'] == route and line['status'] == 503]
 
 
@@ -1951,12 +1951,12 @@ def test_a_token_route_on_a_failing_store_is_503_store_unavailable(bench):
     bench.paired()
     fresh = bench.restarted()
     fresh.store.failing = True
-    answer = fresh.client.get('/printer/daemon/ping', headers=fresh.headers())
+    answer = fresh.client.get('/printer/connector/ping', headers=fresh.headers())
     assert answer.status_code == 503
     assert answer.get_json() == {'error': 'store unavailable'}
     assert len(unavailable_lines(fresh, 'ping')) == 1
     fresh.store.failing = False
-    assert fresh.client.get('/printer/daemon/ping', headers=fresh.headers()).status_code == 200
+    assert fresh.client.get('/printer/connector/ping', headers=fresh.headers()).status_code == 200
 
 
 def test_an_offer_on_a_failing_store_is_503_store_unavailable(bench):
@@ -2011,7 +2011,7 @@ def test_no_sentence_a_page_can_meet_uses_the_old_words():
 
 def test_the_stage_labels_are_the_contracts():
     from penguin_delivery_relay import deliveries
-    assert deliveries.STAGE_LABELS['waiting_for_daemon'] == (
+    assert deliveries.STAGE_LABELS['waiting_for_connector'] == (
         'Waiting for the computer beside the printer')
     assert deliveries.STAGE_LABELS['downloading'] == 'Fetching the file'
 

@@ -3,10 +3,10 @@ an administrator reads says "student", "mentor" or "team", in any case. The term
 plan name them the user and the administrator, and the users who share a printer a group.
 
 Held three ways: every error code's sentence and remedy and every stage's label; every
-string written in printer delivery's code (each line the daemon prints, its screen and its
+string written in printer delivery's code (each line the connector prints, its screen and its
 `pair` text, every error report and every log line is built from them; a docstring is not
 a sentence anyone is shown, and is left to review, but for a module's docstring that its
-`--help` prints); and every line a daemon's run loop
+`--help` prints); and every line a connector's run loop
 writes to its screen in any test of the suite (tests/secret_guard.py, at each test's end).
 The sentences of the codes the page's example files carry are the example files'."""
 
@@ -17,7 +17,7 @@ import re
 
 import pytest
 
-from penguin_delivery_daemon import printer as pr
+from penguin_delivery_connector import printer as pr
 from penguin_delivery_relay import deliveries, errors
 
 DELIVERY = os.path.normpath(os.path.join(os.path.dirname(__file__), '..'))
@@ -27,7 +27,7 @@ EXAMPLES = os.path.normpath(os.path.join(DELIVERY, '..', 'contracts', 'examples'
 OLD_WORDS = re.compile(r'student|mentor|(?<!the PenguinSlicer )team', re.IGNORECASE)
 #: The code a user or an administrator meets: the two halves, the together run and the
 #: simulated printer, which print to a person's screen by hand.
-CODE_FOLDERS = ('relay/penguin_delivery_relay', 'daemon/penguin_delivery_daemon',
+CODE_FOLDERS = ('relay/penguin_delivery_relay', 'connector/penguin_delivery_connector',
                 'together', 'simulator', 'scripts')
 
 
@@ -73,17 +73,17 @@ def test_no_string_in_printer_deliverys_code_says_the_old_words():
     assert found == []
 
 
-#: The relay, in a sentence an administrator reads: the daemon's screen, its `--help` and its
+#: The relay, in a sentence an administrator reads: the connector's screen, its `--help` and its
 #: failure reasons name it as printer delivery's guide names it for a person, PenguinSlicer.
 RELAY_WORD = re.compile(r'\brelay\b', re.IGNORECASE)
-DAEMON_FOLDER = os.path.join(DELIVERY, 'daemon', 'penguin_delivery_daemon')
+CONNECTOR_FOLDER = os.path.join(DELIVERY, 'connector', 'penguin_delivery_connector')
 
 
-def test_no_sentence_of_the_daemon_names_the_relay():
-    """Every string of the daemon's code but its docstrings: each line it prints and each
+def test_no_sentence_of_the_connector_names_the_relay():
+    """Every string of the connector's code but its docstrings: each line it prints and each
     failure reason it sends is built from them (batch printer-closing-leftovers)."""
     found = [f'{os.path.relpath(path, DELIVERY)}:{line}: {text!r:.80}'
-             for path in code_files() if path.startswith(DAEMON_FOLDER + os.sep)
+             for path in code_files() if path.startswith(CONNECTOR_FOLDER + os.sep)
              for line, text in strings_in(path) if RELAY_WORD.search(text)]
     assert found == []
 

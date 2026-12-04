@@ -1,9 +1,9 @@
 """The final review's findings on the relay, each a test that fails for the finding's reason:
 
 - a download address in the lines of a body too large and of an exception;
-- a token that is the same text for good and works again when its daemon is paired again;
+- a token that is the same text for good and works again when its connector is paired again;
 - a sync with a number that is not finite, answered 500 from inside the engine;
-- control and direction characters of the daemon's snapshot reaching a user;
+- control and direction characters of the connector's snapshot reaching a user;
 - a page's id written uncut into the log;
 - after a restart, the relay's round reaching only the groups some request has read, and a
   token collected past its fifteen minutes;
@@ -17,7 +17,7 @@ import pytest
 
 from penguin_delivery_relay import RelaySettings, UnknownDelivery
 
-from service_fakes import ALEX, CODE, DAEMON, GROUP, Bench, running, sliced_file
+from service_fakes import ALEX, CODE, CONNECTOR, GROUP, Bench, running, sliced_file
 
 
 @pytest.fixture
@@ -38,7 +38,7 @@ def test_a_too_large_body_on_a_download_address_writes_no_download_address(bench
     secret = path.rsplit('/', 1)[1]
     answer = bench.client.get(path, data=b'x' * 70000)
     assert answer.status_code == 413
-    [line] = bench.log.events('daemon_request')[-1:]
+    [line] = bench.log.events('connector_request')[-1:]
     assert line['route'] == 'too_large'
     assert secret not in every_line_text(bench) and job
     assert line['path'].startswith('/printer/download/')    # the route is still readable
@@ -55,7 +55,7 @@ def test_an_exception_on_a_download_address_writes_no_download_address(bench, mo
 
     monkeypatch.setattr(bench.relay, 'find_download', broken)
     assert bench.fetch(path).status_code == 500
-    [line] = bench.log.events('daemon_request_failed')
+    [line] = bench.log.events('connector_request_failed')
     assert secret not in every_line_text(bench)
     assert line['path'].startswith('/printer/download/')
 
@@ -80,7 +80,7 @@ def test_a_token_of_an_earlier_pairing_never_works_again(bench):
 def test_a_token_from_before_tokens_named_their_pairing_works_and_is_replaced(bench):
     bench.paired()
     legacy = bench.relay._serializer(bench.keys.current).dumps(
-        {'daemon': DAEMON, 'group': GROUP})
+        {'connector': CONNECTOR, 'group': GROUP})
     answer = bench.sync(token=legacy)
     assert answer.status_code == 200
     renewed = answer.get_json()['token']
@@ -89,35 +89,35 @@ def test_a_token_from_before_tokens_named_their_pairing_works_and_is_replaced(be
     assert 'token' not in bench.sync(token=renewed).get_json()
 
 
-def test_a_daemons_token_in_its_telemetry_text_is_cut_out(bench):
+def test_a_connectors_token_in_its_telemetry_text_is_cut_out(bench):
     bench.paired()
-    body = {'daemon': DAEMON, 'boot': 'b71c0e2a', 'version': '1.1.0',
+    body = {'connector': CONNECTOR, 'boot': 'b71c0e2a', 'version': '1.1.0',
             'platform': {'system': 'Linux', 'release': '6', 'machine': 'x86_64',
                          'python': '3.11'},
             'reports': [{'n': 1, 'event': 'error', 'at': '2026-11-28T18:12:31Z',
                          'fields': {'where': 'syncing', 'kind': 'ValueError',
                                     'message': f'bad answer to {bench.token} here'}}]}
-    answer = bench.client.post('/printer/daemon/telemetry', json=body,
+    answer = bench.client.post('/printer/connector/telemetry', json=body,
                                headers=bench.headers())
     assert answer.status_code == 200, answer.get_json()
-    lines = [fields for component, _e, fields in bench.log if component == 'daemon']
+    lines = [fields for component, _e, fields in bench.log if component == 'connector']
     assert lines and bench.token not in json.dumps(lines)
 
 
-def test_a_daemons_token_in_its_telemetry_trace_is_cut_out(bench):
+def test_a_connectors_token_in_its_telemetry_trace_is_cut_out(bench):
     """A trace is kept from its newest end: the cut of a bare token holds there too."""
     bench.paired()
-    body = {'daemon': DAEMON, 'boot': 'b71c0e2a', 'version': '1.1.0',
+    body = {'connector': CONNECTOR, 'boot': 'b71c0e2a', 'version': '1.1.0',
             'platform': {'system': 'Linux', 'release': '6', 'machine': 'x86_64',
                          'python': '3.11'},
             'reports': [{'n': 1, 'event': 'error', 'at': '2026-11-28T18:12:31Z',
                          'fields': {'where': 'syncing', 'kind': 'ValueError',
                                     'message': 'bad answer',
                                     'trace': f'relay.sync > {bench.token} > relay.f:3'}}]}
-    answer = bench.client.post('/printer/daemon/telemetry', json=body,
+    answer = bench.client.post('/printer/connector/telemetry', json=body,
                                headers=bench.headers())
     assert answer.status_code == 200, answer.get_json()
-    lines = [fields for component, _e, fields in bench.log if component == 'daemon']
+    lines = [fields for component, _e, fields in bench.log if component == 'connector']
     assert lines and bench.token not in json.dumps(lines)
     assert '<token>' in json.dumps(lines)
 
@@ -131,7 +131,7 @@ def test_a_sync_whose_progress_has_a_number_that_is_not_finite_is_answered(bench
     body = ('{"state": "idle", "job_progress": {"id": "%s", "stage": "uploading", '
             '"bytes_sent": %s, "bytes_total": %s, "fraction": %s, "waited_s": %s}}'
             % (job, number, number, number, number))
-    answer = bench.client.post('/printer/daemon/sync', data=body,
+    answer = bench.client.post('/printer/connector/sync', data=body,
                                headers=dict(bench.headers(),
                                             **{'Content-Type': 'application/json'}))
     assert answer.status_code == 200
@@ -181,7 +181,7 @@ def test_a_print_going_quiet_and_coming_back_writes_a_line_each_way(bench):
     assert quiet['stale_age_s'] >= 41 and quiet['user_key'] == ALEX.user_key
     assert bench.sync(running(file, 40)).status_code == 200
     [back] = bench.log.events('delivery_heard_again')
-    assert (back['delivery'], back['daemon']) == (job, DAEMON)
+    assert (back['delivery'], back['connector']) == (job, CONNECTOR)
     assert len(bench.log.events('delivery_quiet')) == 1
 
 

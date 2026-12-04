@@ -17,7 +17,7 @@ Each step says which it is:
   looks for exists only at the H2S. Each says what of it was not tried.
 
 The session is planned in [the plan's phase 5](../plans/penguin-slicer-plan.md#phase-5-the-real-printer):
-one session at the H2S, with the daemon saving every status document, gives the simulated
+one session at the H2S, with the connector saving every status document, gives the simulated
 printer real sequences and measures what the rule after a start command depends on. What it
 must settle is the checklist [Before trusting it at the H2S](../../delivery/README-details.md#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm)
 in printer delivery's details, and the list [What only the session at the H2S can settle](../../delivery/README.md#what-only-the-session-at-the-h2s-can-settle)
@@ -32,10 +32,10 @@ space for the answer.
 - [Choosing where the front server runs](#choosing-where-the-front-server-runs)
 - [Part 1: before the day, at home](#part-1-before-the-day-at-home)
 - [Part 2: at the printer, before anything runs](#part-2-at-the-printer-before-anything-runs)
-- [Part 3: the daemon's computer meets the printer](#part-3-the-daemons-computer-meets-the-printer)
+- [Part 3: the connector's computer meets the printer](#part-3-the-connectors-computer-meets-the-printer)
 - [Part 4: prints started at the printer, recorded](#part-4-prints-started-at-the-printer-recorded)
 - [Part 5: the front server, and pairing](#part-5-the-front-server-and-pairing)
-- [Part 6: prints started by the daemon](#part-6-prints-started-by-the-daemon)
+- [Part 6: prints started by the connector](#part-6-prints-started-by-the-connector)
 - [Reading the log](#reading-the-log)
 - [When a step fails](#when-a-step-fails)
 - [Stopping safely](#stopping-safely)
@@ -50,15 +50,15 @@ test. Every sequence the simulated printer plays, every error code's meaning and
 timing is invented from those. The session replaces the inventions with what the printer
 really does, in two halves:
 
-1. **Prints started at the printer**, from its own screen, while the daemon's record command
+1. **Prints started at the printer**, from its own screen, while the connector's record command
    saves every status document. This needs no PenguinSlicer server at all.
-2. **Prints started by the daemon**, sent from the wizard through the front server, with the
+2. **Prints started by the connector**, sent from the wizard through the front server, with the
    record command running beside it where the printer allows two connections. This is what
    shows the first status documents after PenguinSlicer's own start command, the upload's
    secure connection and the printer's file listing: the plan names those three as the
    things that can stop delivery outright.
 
-Daemon telemetry (the short reports the daemon sends the front server about itself) writes
+Connector telemetry (the short reports the connector sends the front server about itself) writes
 most of the measurements into the front server's log as they happen, so most of what is to
 be written down is also in the log folder you bring back.
 
@@ -69,12 +69,12 @@ be written down is also in the log folder you bring back.
 - **A network cable** for the printer if it can use one, so that its network can be unplugged
   and plugged back by hand (Part 6). If it is on Wi-Fi only, switching its Wi-Fi off at its
   screen does the same.
-- **The daemon's computer**: the computer that runs the daemon, on the printer's network.
+- **The connector's computer**: the computer that runs the connector, on the printer's network.
   Which computer, and whether it also runs the front server, depends on the setup chosen
   below. For the simplest setup it is a Mac with Apple silicon, or a Linux computer, that can
   run all of PenguinSlicer.
-- **A Windows computer, if the daemon is to be tried on Windows** (the likely daemon's
-  computer for real use, where the daemon has never run). It runs the daemon only.
+- **A Windows computer, if the connector is to be tried on Windows** (the likely connector's
+  computer for real use, where the connector has never run). It runs the connector only.
 - **This walk and [the sheet](#the-sheet)**, printed or on another screen.
 - **A phone or camera** for pictures of the printer's menus and of its screen when it shows a
   fault: the pairing page needs to say where things are.
@@ -85,71 +85,71 @@ in [Part 2](#part-2-at-the-printer-before-anything-runs); nothing needs to be br
 
 ## Choosing where the front server runs
 
-A print started by the daemon needs a relay, and the relay runs inside the front server. The
-daemon only ever calls out: it must be able to reach the front server's address from the
+A print started by the connector needs a relay, and the relay runs inside the front server. The
+connector only ever calls out: it must be able to reach the front server's address from the
 printer's network. The hosted front server does not exist yet (hosting is phase 3 of the plan), and the
-daemon has no address of its own: its pair command is always given the address of a front
+connector has no address of its own: its pair command is always given the address of a front
 server you started, with `--backend`.
 
-<a id="the-renaming-change"></a>**The renaming change.** The daemon was changed while this
-walk was written, and the change reached `main` on Sun 2026-11-29 (pull request #79): a daemon
+<a id="the-renaming-change"></a>**The renaming change.** The connector was changed while this
+walk was written, and the change reached `main` on Sun 2026-11-29 (pull request #79): a connector
 installed from `main` since then has it, one installed earlier does not. The change makes the
-front server's address required (a daemon from before it, given none, falls back to an
-address where no PenguinSlicer runs), and has the daemon
+front server's address required (a connector from before it, given none, falls back to an
+address where no PenguinSlicer runs), and has the connector
 call itself "PenguinSlicer's printer program" and speak of "PenguinSlicer" on its screen where
 it said "penguincam-printer", "backend" and "the relay". This walk calls it the renaming
-change. Where the daemon's screen differs on the two sides of it, the walk gives the new words
-first and the old in brackets. Whichever daemon you run, always give the pair command
+change. Where the connector's screen differs on the two sides of it, the walk gives the new words
+first and the old in brackets. Whichever connector you run, always give the pair command
 `--backend`. These are the options.
 
 ```mermaid
 flowchart TB
     subgraph A["Setup A: one computer"]
-        a_daemon["daemon"] --> a_front["front server<br/>on 127.0.0.1"]
+        a_connector["connector"] --> a_front["front server<br/>on 127.0.0.1"]
         a_front --- a_slice["slice service"]
         a_browser["browser"] --> a_front
     end
     subgraph B["Setup B: two computers"]
-        b_daemon["daemon on Windows"] --> b_tunnel["SSH tunnel"]
+        b_connector["connector on Windows"] --> b_tunnel["SSH tunnel"]
         b_tunnel --> b_front["front server<br/>on 127.0.0.1 of the Mac"]
     end
     subgraph C["Setup C: on the network"]
-        c_daemon["daemon"] --> c_front["front server<br/>on the network address"]
+        c_connector["connector"] --> c_front["front server<br/>on the network address"]
         c_anyone["anyone on that network"] --> c_front
     end
-    a_daemon --> printer["the H2S"]
-    b_daemon --> printer
-    c_daemon --> printer
+    a_connector --> printer["the H2S"]
+    b_connector --> printer
+    c_connector --> printer
 ```
 
-**Setup A: everything on the daemon's computer (recommended).** A Mac with Apple silicon or a
+**Setup A: everything on the connector's computer (recommended).** A Mac with Apple silicon or a
 Linux computer on the printer's network runs the slice service, the front server, a browser
-with the wizard, and the daemon, exactly as
+with the wizard, and the connector, exactly as
 [the printer on one machine](../../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer)
 runs them against the simulated printer, with the real printer in its place. Nothing listens
 anywhere but on the computer itself, so nobody else on the network can reach the front server.
 What it needs: the repository, `uv`, Node (for the wizard's tools), about 600 MB for Orca and
 the environments, and that computer staying awake. This is the setup the trial followed.
 
-**Setup B: the front server on a Mac, the daemon on a Windows computer.** The Mac runs
-everything of Setup A but the daemon, still listening on its own address 127.0.0.1 only. The
-Windows computer runs the daemon alone and reaches the Mac's front server through an SSH
+**Setup B: the front server on a Mac, the connector on a Windows computer.** The Mac runs
+everything of Setup A but the connector, still listening on its own address 127.0.0.1 only. The
+Windows computer runs the connector alone and reaches the Mac's front server through an SSH
 tunnel that it opens itself, so the front server is still reachable by nobody else. What it
 needs beyond Setup A: Remote Login switched on in the Mac's settings (System Settings,
 General, Sharing), the Mac's user name and network address, and Python 3.11 or newer on the
 Windows computer (its own `ssh` command is built in). This is the only way in this walk to try
-the daemon on Windows with prints started by the daemon. Not tried: there was no SSH server
+the connector on Windows with prints started by the connector. Not tried: there was no SSH server
 where the walk was tried.
 
 **Setup C: the front server listening on the network.** The front server is started with
-`--host 0.0.0.0` and the daemon is given `http://<the computer's network address>:8600`. It
+`--host 0.0.0.0` and the connector is given `http://<the computer's network address>:8600`. It
 works without SSH, but the front server runs with the development identity, which signs in
 whoever opens its address: anyone on that network could pair the printer, send to it or
 unpair it while it runs. Printer delivery's guide and details say the same: this setup is
 the owner's choice alone, not a recommendation. Use it only on a network with nobody else on
 it, never on a school's or a shop's shared network. Not tried.
 
-**No front server at all.** [Part 3](#part-3-the-daemons-computer-meets-the-printer) and
+**No front server at all.** [Part 3](#part-3-the-connectors-computer-meets-the-printer) and
 [Part 4](#part-4-prints-started-at-the-printer-recorded) need none. If neither setup can be
 made to work on the day, do those two parts: they give the recordings, the upload's secure
 connection, the file listing and every timing of a print started at the printer, and leave the
@@ -184,31 +184,31 @@ command after this one is typed from the repository's folder (`PenguinSlicer`).
 so nothing mixes with an earlier trial.
 
 **On the Windows computer** (Setup B only), install Python 3.11 or newer from python.org,
-ticking "Add python.exe to PATH". Then bring the daemon across by one of two routes, and in a
+ticking "Add python.exe to PATH". Then bring the connector across by one of two routes, and in a
 PowerShell window type the commands of that route.
 
 *Route 1, a copy of the whole repository* (cloned with `git`, or downloaded from GitHub as a
 ZIP file and unpacked). In PowerShell, in the repository's folder:
 
 ```
-py -m pip install .\delivery\daemon
-py -m penguin_delivery_daemon --help
+py -m pip install .\delivery\connector
+py -m penguin_delivery_connector --help
 ```
 
-*Route 2, the daemon's archive alone.* On the Mac, `make -C delivery daemon-tarball` writes one
-file into `delivery/dist/`: `penguinslicer-daemon.tar.gz`, or `penguincam-printer-daemon.tar.gz`
-from a daemon before [the renaming change](#the-renaming-change). Copy that file to the Windows
+*Route 2, the connector's archive alone.* On the Mac, `make -C delivery connector-tarball` writes one
+file into `delivery/dist/`: `penguinslicer-connector.tar.gz`, or `penguincam-printer-connector.tar.gz`
+from a connector before [the renaming change](#the-renaming-change). Copy that file to the Windows
 computer and, in PowerShell, in the folder that holds it (Windows 10 and later have `tar`
 built in), unpack it and install the folder it unpacks to, which has the archive's name
 without `.tar.gz`:
 
 ```
-tar -xzf penguinslicer-daemon.tar.gz
-py -m pip install .\penguinslicer-daemon
-py -m penguin_delivery_daemon --help
+tar -xzf penguinslicer-connector.tar.gz
+py -m pip install .\penguinslicer-connector
+py -m penguin_delivery_connector --help
 ```
 
-(From the older archive, type `penguincam-printer-daemon` for `penguinslicer-daemon` in the
+(From the older archive, type `penguincam-printer-connector` for `penguinslicer-connector` in the
 first two lines.)
 
 Then, by either route, make the session's own folder on the Windows computer, which every
@@ -224,18 +224,18 @@ Python environment: it worked and listed the four commands. Route 1 was tried on
 same way. Never tried on Windows.*
 
 **Write down:** whether the Windows install worked, and any message it printed.
-**Settles:** "`py -m pip install .\delivery\daemon` works in a fresh Python 3.11 or newer" on
-the checklist's list for the daemon's computer.
+**Settles:** "`py -m pip install .\delivery\connector` works in a fresh Python 3.11 or newer" on
+the checklist's list for the connector's computer.
 
 ### 1.2 Rehearse the whole walk against the simulated printer
 
 *Tried against the simulated printer: this is what the trial did.*
 
-Before the day, take steps [3.1](#31-pair-the-daemon-with-the-printer) and
-[3.2](#32-ask-the-daemon-what-it-sees), then [Part 5](#part-5-the-front-server-and-pairing) and
-the first step of [Part 6](#part-6-prints-started-by-the-daemon), once, with the simulated
+Before the day, take steps [3.1](#31-pair-the-connector-with-the-printer) and
+[3.2](#32-ask-the-connector-what-it-sees), then [Part 5](#part-5-the-front-server-and-pairing) and
+the first step of [Part 6](#part-6-prints-started-by-the-connector), once, with the simulated
 printer in place of the H2S, so that the commands are familiar and the computer is known to
-work. Part 5 has no pair command of its own: the daemon's run command of 5.2 needs the
+work. Part 5 has no pair command of its own: the connector's run command of 5.2 needs the
 settings that the pair command of 3.1 writes, and without them it waits for ever for a
 settings file that nothing writes.
 
@@ -251,7 +251,7 @@ address `127.0.0.1`. Then, in another terminal, type the pair command of 3.1 wit
 uses its own and never needs it):
 
 ```
-uv run --directory delivery python -m penguin_delivery_daemon pair --home /var/tmp/h2s-session/daemon --backend http://127.0.0.1:8600 --dev --printer-ports 18883,18990
+uv run --directory delivery python -m penguin_delivery_connector pair --home /var/tmp/h2s-session/connector --backend http://127.0.0.1:8600 --dev --printer-ports 18883,18990
 ```
 
 With `--printer-ports` the pair command does not listen for printers: it asks at once for the
@@ -269,8 +269,8 @@ mkdir -p /var/tmp/h2s-session
 
 *Only at the real printer (reading, not trying).*
 
-The daemon needs the printer in its **LAN-only mode** with its **Developer Mode** on; the
-daemon says so when a printer does not answer it, because Bambu's firmware refuses a print
+The connector needs the printer in its **LAN-only mode** with its **Developer Mode** on; the
+connector says so when a printer does not answer it, because Bambu's firmware refuses a print
 started by other software in any other mode. Read Bambu's own pages for the H2S on these two
 settings before the day.
 
@@ -318,30 +318,30 @@ off the sheet you bring back: write it on a separate slip and leave the slip at 
 **Settles:** where the printer shows its access code, address and serial number, for the
 pairing page.
 
-## Part 3: the daemon's computer meets the printer
+## Part 3: the connector's computer meets the printer
 
-Every command in this part is typed on the daemon's computer. Each daemon command is given
+Every command in this part is typed on the connector's computer. Each connector command is given
 twice: first for a Mac or Linux computer, typed in the repository's folder, then for Windows,
 typed in PowerShell. The two differ in more than their first words: every command for a Mac or
-Linux computer names the daemon's folder `/var/tmp/h2s-session/daemon`, and every command for
-Windows names `C:\h2s-session\daemon`. Type each one as written. A daemon command given another
+Linux computer names the connector's folder `/var/tmp/h2s-session/connector`, and every command for
+Windows names `C:\h2s-session\connector`. Type each one as written. A connector command given another
 folder, or none, finds no settings there: the status command then says "No config file at"
 that folder and the record command "No usable config file at" it, each saying to run the
 pair command with PenguinSlicer's address first.
-The one exception is the second pair command of [3.1](#31-pair-the-daemon-with-the-printer) on
-Windows, which names no folder on purpose, to see where the daemon puts its settings when it is
+The one exception is the second pair command of [3.1](#31-pair-the-connector-with-the-printer) on
+Windows, which names no folder on purpose, to see where the connector puts its settings when it is
 told nothing; its folder is removed at once and no other command uses it.
 
-### 3.1 Pair the daemon with the printer
+### 3.1 Pair the connector with the printer
 
 *Partly tried: the simulated printer cannot announce itself on a network, so the trial typed
 its address; listening for printers is only at the real printer.*
 
-The pair command finds the printer and writes the daemon's settings. It needs the front
+The pair command finds the printer and writes the connector's settings. It needs the front
 server's address now, even though the front server is not started until Part 5. For Setup A:
 
 ```
-uv run --directory delivery python -m penguin_delivery_daemon pair --home /var/tmp/h2s-session/daemon --backend http://127.0.0.1:8600 --dev
+uv run --directory delivery python -m penguin_delivery_connector pair --home /var/tmp/h2s-session/connector --backend http://127.0.0.1:8600 --dev
 ```
 
 For Setup B on the Windows computer, after opening the tunnel of [step 5.1](#51-start-the-slice-service-and-the-front-server)
@@ -349,14 +349,14 @@ For Setup B on the Windows computer, after opening the tunnel of [step 5.1](#51-
 computer's own 127.0.0.1):
 
 ```
-py -m penguin_delivery_daemon pair --home C:\h2s-session\daemon --backend http://127.0.0.1:8600 --dev
+py -m penguin_delivery_connector pair --home C:\h2s-session\connector --backend http://127.0.0.1:8600 --dev
 ```
 
 `--dev` allows a front server reached over plain HTTP; it is right here because the address
-is the computer's own. `--home` names the folder where the daemon keeps its settings, and
-every later daemon command of the walk names the same folder.
+is the computer's own. `--home` names the folder where the connector keeps its settings, and
+every later connector command of the walk names the same folder.
 
-**What should appear.** For five seconds the daemon listens for printers announcing
+**What should appear.** For five seconds the connector listens for printers announcing
 themselves on the network. If it hears the H2S it lists it with a number, its model and the
 name its owner gave it: type the number. If it hears none ("No printers heard"), type the
 address and then the serial number. Then it asks for the access code, connects, and waits up
@@ -381,23 +381,23 @@ Developer Mode switched off and once with it on, and write down which, if either
 
 **On Windows only, then: where the settings go when no folder is named.** *Not tried: the
 trial's computer was not Windows. The same command with no folder was tried on Linux against
-the simulated printer, where the folder is another one; the folder the daemon chooses on
-Windows is checked by the daemon's own tests.* [How to pair a printer](how-to-pair-a-printer.md)
+the simulated printer, where the folder is another one; the folder the connector chooses on
+Windows is checked by the connector's own tests.* [How to pair a printer](how-to-pair-a-printer.md)
 gives the pair and run commands with no folder, so that is what a person pairing at home gets;
-the session's commands all name `C:\h2s-session\daemon`, so this is checked apart, once, and
-then removed. First see that no daemon has been paired on this computer before:
+the session's commands all name `C:\h2s-session\connector`, so this is checked apart, once, and
+then removed. First see that no connector has been paired on this computer before:
 
 ```
 Test-Path "$env:LOCALAPPDATA\PenguinDelivery"
 ```
 
-It should say `False`. If it says `True`, a daemon was paired here before: leave that folder
+It should say `False`. If it says `True`, a connector was paired here before: leave that folder
 alone, skip this check, and write down that it was skipped. Otherwise pair once more, naming
 no folder, and answer exactly as in the first pair command (the same printer, the same access
 code):
 
 ```
-py -m penguin_delivery_daemon pair --backend http://127.0.0.1:8600 --dev
+py -m penguin_delivery_connector pair --backend http://127.0.0.1:8600 --dev
 ```
 
 **What should appear:** the same as before, but the line "Settings:" names
@@ -411,7 +411,7 @@ Test-Path "$env:LOCALAPPDATA\PenguinDelivery\config.toml"
 ```
 
 It should say `True`. **Do not type this pair's pairing code anywhere, and do not run the run
-command it printed**: the session's daemon is the one paired from `C:\h2s-session\daemon`.
+command it printed**: the session's connector is the one paired from `C:\h2s-session\connector`.
 Remove the folder at once, since it holds the printer's access code:
 
 ```
@@ -421,25 +421,25 @@ Remove-Item -Recurse -Force "$env:LOCALAPPDATA\PenguinDelivery"
 **Write down:** the "Settings:" line and the folder in the printed run command, word for word
 (with your Windows user name replaced by `USER`), and what each `Test-Path` said.
 
-### 3.2 Ask the daemon what it sees
+### 3.2 Ask the connector what it sees
 
 *Tried against the simulated printer.*
 
 ```
-uv run --directory delivery python -m penguin_delivery_daemon status --home /var/tmp/h2s-session/daemon
+uv run --directory delivery python -m penguin_delivery_connector status --home /var/tmp/h2s-session/connector
 ```
 
 On Windows:
 
 ```
-py -m penguin_delivery_daemon status --home C:\h2s-session\daemon
+py -m penguin_delivery_connector status --home C:\h2s-session\connector
 ```
 
-**What should appear:** the daemon's version, PenguinSlicer's address as given to pair, the
-printer's address, serial and name, the daemon's id, the pairing code it shows, whether it has
+**What should appear:** the connector's version, PenguinSlicer's address as given to pair, the
+printer's address, serial and name, the connector's id, the pairing code it shows, whether it has
 a token (not yet), then "printer: answering, state idle" (or the state the printer is in), and
 last a line on PenguinSlicer: before pairing, that it is not paired yet and is waiting for the
-pairing code to be typed. (A daemon from before [the renaming change](#the-renaming-change)
+pairing code to be typed. (A connector from before [the renaming change](#the-renaming-change)
 says instead "backend: not reachable" until the front server runs.) Once paired, the same command says that PenguinSlicer
 answers and shows the printer online. It never shows the access code.
 
@@ -450,7 +450,7 @@ answers and shows the printer online. It never shows the access code.
 *Partly tried: the commands ran against the simulated printer, whose secure connection is set
 by its scenario, with the access code read by `read -s` as below.*
 
-The daemon uploads over FTP with TLS on port 990 and judges an upload by the size the
+The connector uploads over FTP with TLS on port 990 and judges an upload by the size the
 printer lists for the file afterwards. These three commands, with `curl` (built into macOS,
 Linux and Windows 10 and later), look at the same things by hand, from a Mac or Linux computer
 on the printer's network. Replace `ADDRESS` with the printer's address. Each is safe: the
@@ -490,7 +490,7 @@ exactly as printed (a picture is fine); the answer to the removal, word for word
 first command shows nothing, run it again without the part from `2>&1` on and keep the whole
 output.
 **Settles:** "the TLS version on port 990", "the format of the `LIST` lines" and "the H2S's answer
-to a delete for a file it does not have". The daemon reads a 550 that says the file is not
+to a delete for a file it does not have". The connector reads a 550 that says the file is not
 there ("No such file", "not found", "does not exist") as that answer; any other wording is
 logged as a removal it could not confirm, and is to be added.
 
@@ -501,13 +501,13 @@ logged as a removal it could not confirm, and is to be added.
 In a terminal of its own:
 
 ```
-uv run --directory delivery python -m penguin_delivery_daemon record --home /var/tmp/h2s-session/daemon --out /var/tmp/h2s-session/recordings/01-idle.jsonl --seconds 600
+uv run --directory delivery python -m penguin_delivery_connector record --home /var/tmp/h2s-session/connector --out /var/tmp/h2s-session/recordings/01-idle.jsonl --seconds 600
 ```
 
 On Windows:
 
 ```
-py -m penguin_delivery_daemon record --home C:\h2s-session\daemon --out C:\h2s-session\recordings\01-idle.jsonl --seconds 600
+py -m penguin_delivery_connector record --home C:\h2s-session\connector --out C:\h2s-session\recordings\01-idle.jsonl --seconds 600
 ```
 
 On Windows every recording goes into `C:\h2s-session\recordings\`, the folder of the
@@ -550,13 +550,13 @@ sheet. Keep the printer's screen in view and write down what it shows at each ch
 is only at the real printer.*
 
 ```
-uv run --directory delivery python -m penguin_delivery_daemon record --home /var/tmp/h2s-session/daemon --out /var/tmp/h2s-session/recordings/02-whole-print.jsonl
+uv run --directory delivery python -m penguin_delivery_connector record --home /var/tmp/h2s-session/connector --out /var/tmp/h2s-session/recordings/02-whole-print.jsonl
 ```
 
 On Windows:
 
 ```
-py -m penguin_delivery_daemon record --home C:\h2s-session\daemon --out C:\h2s-session\recordings\02-whole-print.jsonl
+py -m penguin_delivery_connector record --home C:\h2s-session\connector --out C:\h2s-session\recordings\02-whole-print.jsonl
 ```
 
 Start a short print on the printer's screen. When it has finished and the screen says so,
@@ -580,13 +580,13 @@ H2S reports after a finished print.
 *Only at the real printer.*
 
 ```
-uv run --directory delivery python -m penguin_delivery_daemon record --home /var/tmp/h2s-session/daemon --out /var/tmp/h2s-session/recordings/03-paused.jsonl
+uv run --directory delivery python -m penguin_delivery_connector record --home /var/tmp/h2s-session/connector --out /var/tmp/h2s-session/recordings/03-paused.jsonl
 ```
 
 On Windows:
 
 ```
-py -m penguin_delivery_daemon record --home C:\h2s-session\daemon --out C:\h2s-session\recordings\03-paused.jsonl
+py -m penguin_delivery_connector record --home C:\h2s-session\connector --out C:\h2s-session\recordings\03-paused.jsonl
 ```
 
 Start a print, pause it on the screen once it is printing, wait two full minutes, resume it,
@@ -598,7 +598,7 @@ sets `print_error` while a print is paused" and a recording of a paused print.
 This recording cannot tell whether a paused H2S keeps sending status documents: the record
 command writes a line only when what the printer said has changed, so a paused printer that
 goes on sending the same document leaves no line either, just as one that sends nothing. That
-question is answered in [6.8](#68-a-print-the-printer-reports-failed), with a print the daemon
+question is answered in [6.8](#68-a-print-the-printer-reports-failed), with a print the connector
 sent, or by the outside tool of 3.4 if one is at hand.
 
 ### 4.3 Waiting for a person: the door, and the filament
@@ -641,7 +641,7 @@ printer meanwhile.
 
 **Write down:** whether the printer offers to resume the print when it comes back, and what
 it does if the offer is accepted. **Settles:** "what the H2S reports after it is switched off
-mid-print and on again". (When this happens to a print the daemon sent, the delivery job has
+mid-print and on again". (When this happens to a print the connector sent, the delivery job has
 already ended as "print vanished" after two minutes of idle reports; if the printer then
 resumes, the print goes on unfollowed.)
 
@@ -663,7 +663,7 @@ grep -oh '"gcode_state": "[^"]*"' /var/tmp/h2s-session/recordings/*.jsonl | sort
 
 PenguinSlicer knows six: `IDLE`, `PREPARE`, `RUNNING`, `PAUSE`, `FINISH` and `FAILED`. Against
 the simulated printer the command printed `FINISH`, `IDLE`, `PREPARE` and `RUNNING`, each with
-its count. The daemon reads the value without regard to capitals, so `running` is `RUNNING`:
+its count. The connector reads the value without regard to capitals, so `running` is `RUNNING`:
 write down a known state in other capitals, which is no failure. **Any other value is a failure
 of the kind in [When a step fails](#when-a-step-fails)**: while the printer reports it, every
 send is refused, so write it down at once and see there what to do.
@@ -702,7 +702,7 @@ jq -s '[range(1; length) as $i | select(.[$i].print.gcode_state == "RUNNING" and
 ```
 
 A line is written at each change, so the printer spoke at least that often while printing.
-The daemon takes a report older than 15 seconds as not fresh; a longest silence well under 15
+The connector takes a report older than 15 seconds as not fresh; a longest silence well under 15
 seconds shows that a printing H2S keeps its reports fresh. A longer one does not show the
 opposite, since the printer may have sent unchanged documents in between. (The simulated
 printer, which sends every three seconds: 3.55.)
@@ -730,16 +730,16 @@ export PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32)
 PENGUIN_DEV_IDENTITY=1 PENGUIN_STATE_DIR=/var/tmp/h2s-session/state PENGUIN_LOG_DIR=/var/tmp/h2s-session/log uv run --project front python -m penguin_front serve 2>&1 | tee -a /var/tmp/h2s-session/front-terminal.log
 ```
 
-The first line of the second terminal gives the front server its key for the daemon's token
+The first line of the second terminal gives the front server its key for the connector's token
 for as long as that terminal stays open: if the front server has to be stopped and started
-again, start it again in the same terminal, and the daemon stays paired. A front server started
-without the key makes one of its own, and the daemon must then be paired again after every
+again, start it again in the same terminal, and the connector stays paired. A front server started
+without the key makes one of its own, and the connector must then be paired again after every
 restart.
 
 **What should appear:** the slice service writes a line with `slice_service_started` and its
 port, 8640. The front server writes lines of JSON, the first with `"event": "start"` and its
 port, 8600, then `"relay_started"`. Its terminal keeps showing every line of the front server,
-the relay and the daemon's telemetry, and the same lines are written once a minute into
+the relay and the connector's telemetry, and the same lines are written once a minute into
 `/var/tmp/h2s-session/log` ([Reading the log](#reading-the-log)).
 
 Open `http://127.0.0.1:8600/` in the browser. The wizard opens on its Parts step, signed in as
@@ -758,23 +758,23 @@ It asks for the Mac's password once and then shows nothing; it holds the tunnel 
 In a second PowerShell window, `curl.exe http://127.0.0.1:8600/` should then answer with the
 wizard's page. *Not tried.*
 
-### 5.2 Run the daemon and pair
+### 5.2 Run the connector and pair
 
 *Tried against the simulated printer.*
 
-In a terminal of its own on the daemon's computer:
+In a terminal of its own on the connector's computer:
 
 ```
-uv run --directory delivery python -m penguin_delivery_daemon run --home /var/tmp/h2s-session/daemon 2>&1 | tee -a /var/tmp/h2s-session/daemon-terminal.log
+uv run --directory delivery python -m penguin_delivery_connector run --home /var/tmp/h2s-session/connector 2>&1 | tee -a /var/tmp/h2s-session/connector-terminal.log
 ```
 
 On Windows, in a PowerShell window of its own:
 
 ```
-py -m penguin_delivery_daemon run --home C:\h2s-session\daemon 2>&1 | Tee-Object -Append C:\h2s-session\daemon-terminal.log
+py -m penguin_delivery_connector run --home C:\h2s-session\connector 2>&1 | Tee-Object -Append C:\h2s-session\connector-terminal.log
 ```
 
-**What should appear on the daemon's screen:** a first line naming the program and its
+**What should appear on the connector's screen:** a first line naming the program and its
 version (1.1.0), PenguinSlicer's address and the printer's address; a warning that it is in development mode, talking
 over an unverified connection (right here); the pairing code with the instruction to type it
 into PenguinSlicer; then, once a minute, that it is waiting for the code.
@@ -785,15 +785,15 @@ button. Type the code and press Pair.
 
 **What should appear:** in the browser, "Paired with" the printer's name "Everyone in
 Development Group can now send to it."; the icon shows a grey dot and "…", then **Free**: up
-to about forty seconds in all, since the daemon offers its code every thirty seconds and the
-page asks for the printer's status every ten (in the trial, 29 seconds to the daemon's token and
-40 to Free). On the daemon's screen, "paired with PenguinSlicer", then the idle line,
+to about forty seconds in all, since the connector offers its code every thirty seconds and the
+page asks for the printer's status every ten (in the trial, 29 seconds to the connector's token and
+40 to Free). On the connector's screen, "paired with PenguinSlicer", then the idle line,
 "nothing sent to print: waiting for a print from PenguinSlicer (the printer reports idle)"
 (before [the renaming change](#the-renaming-change): "idle: the printer is idle, the relay is
 answering; waiting for a print"). The printer's name is
 "Bambu Lab printer" when its address had to be typed in 3.1.
 
-**Telemetry:** the front server's log now holds, for this daemon, `daemon_started` (with the
+**Telemetry:** the front server's log now holds, for this connector, `connector_started` (with the
 operating system and its version), `printer_connecting`, `printer_connected` with `took_ms` and
 `tls_version` (the secure connection of the printer's status channel), and `pairing_offered`;
 the relay's own line `token_collected` marks the pairing.
@@ -808,23 +808,23 @@ channel's half); the printer's name as the wizard shows it.
 *Partly tried: the simulated printer takes both connections; whether the H2S does is only at
 the real printer.*
 
-With the daemon running, start the record command in another terminal:
+With the connector running, start the record command in another terminal:
 
 ```
-uv run --directory delivery python -m penguin_delivery_daemon record --home /var/tmp/h2s-session/daemon --out /var/tmp/h2s-session/recordings/07-beside-run.jsonl
+uv run --directory delivery python -m penguin_delivery_connector record --home /var/tmp/h2s-session/connector --out /var/tmp/h2s-session/recordings/07-beside-run.jsonl
 ```
 
 On Windows:
 
 ```
-py -m penguin_delivery_daemon record --home C:\h2s-session\daemon --out C:\h2s-session\recordings\07-beside-run.jsonl
+py -m penguin_delivery_connector record --home C:\h2s-session\connector --out C:\h2s-session\recordings\07-beside-run.jsonl
 ```
 
-**What should appear:** both keep working: the record command saves documents, and the daemon's
+**What should appear:** both keep working: the record command saves documents, and the connector's
 screen shows no "lost the printer" line and the icon stays Free.
 
 **Write down:** whether both stayed connected for a minute. If either lost the printer, stop
-the record command (Ctrl-C) and do Part 6 without it: then the daemon's telemetry
+the record command (Ctrl-C) and do Part 6 without it: then the connector's telemetry
 (`first_status_after_start`) is the only measure of the first status documents after a start,
 and the recordings of Part 4 are the only sequences. **Settles:** "whether `record` and `run`
 can be connected at once".
@@ -832,7 +832,7 @@ can be connected at once".
 Leave the record command running through Part 6 if it can. Start a new file for each step
 (Ctrl-C, then the same command with the next number), so that each print has its own file.
 
-## Part 6: prints started by the daemon
+## Part 6: prints started by the connector
 
 Before each send, check that the plate is clear. Every send here is made from the wizard: add
 the parts on the Parts step (choose **millimetres** beside the upload area for the pulley:
@@ -845,11 +845,11 @@ is sliced, then press Send on the Send step.
 *Tried against the simulated printer.*
 
 Slice the pulley and press **Send**. Watch three things at once: the print card on the Send
-step, the daemon's screen, and the printer's screen.
+step, the connector's screen, and the printer's screen.
 
 **What should appear:** the print card goes Sending, Starting, Heating, Printing (with percent,
 layer of total layers and minutes left) and Done; the icon follows it, up to ten seconds
-behind. The daemon's screen says, for the delivery job: downloading the sliced file, uploading
+behind. The connector's screen says, for the delivery job: downloading the sliced file, uploading
 to the printer as `<part>-<date>-<time>-<delivery job>.gcode.3mf`, "uploaded; the printer has
 all N bytes", "starting the print", "start accepted; waiting for the printer to report" the
 file, and "PenguinSlicer has been told it started" once it sees the print going (before
@@ -862,7 +862,7 @@ own secure connection), `gate_answered` (`outcome` `start`), `start_sent`,
 `first_status_after_start` (`after_ms`: how long after the start command the first whole,
 fresh status document came; `shows_print`: whether it already named the print;
 `printer_state` and `stage_code`), and `job_ended` with `ok` true. That last line means only
-that the daemon's own part is done, the print seen going; the print's end is the relay's line
+that the connector's own part is done, the print seen going; the print's end is the relay's line
 `delivery_ended`, with `to_printer_s`, `printed_s` and `ended`. Between them, the relay writes
 `delivery_stage` at each change of stage.
 
@@ -872,13 +872,13 @@ beginning; from the log, `upload_done`'s `tls_version` and `took_ms`, and
 track at each stage (what it says while heating, and so on); a picture of the card while it
 heats and while it prints. If `shows_print` is false, the recording beside it (07 onwards)
 holds the documents that came before the print showed: note the file's name. Whether the
-daemon's screen said, before "starting the print", that it was "waiting for a fresh report from
-the printer (its last is" so many "s old)": the daemon says so when the idle printer's last
+connector's screen said, before "starting the print", that it was "waiting for a fresh report from
+the printer (its last is" so many "s old)": the connector says so when the idle printer's last
 status document was more than 15 seconds old, and also when the printer has not yet sent its
-main state since the daemon connected, whatever the age; either way it then asks for a whole
+main state since the connector connected, whatever the age; either way it then asks for a whole
 document every ten seconds. Write down the age it gave and how long the wait lasted, and read
 the age: only an age over 15 says the idle printer's last report was too old; an age of 15 or
-less means the daemon was waiting for the printer's first whole report since it connected.
+less means the connector was waiting for the printer's first whole report since it connected.
 **Settles:** "the
 first documents after a start command" after a finished print, "how long the H2S takes to show
 the print after the start command" for a small file, the upload's TLS version and "whether a
@@ -890,7 +890,7 @@ less, means the idle H2S's last report was not too old when the delivery job cam
 
 *Partly tried: the refusal's half was tried with the simulated printer's scenario
 `start_ignored` (the printer takes the file and the start command and does nothing), with
-the plate of 6.4: the card, the daemon's screen and the log gave what is written below,
+the plate of 6.4: the card, the connector's screen and the log gave what is written below,
 `start_not_shown` 60 s after the start command and the end 5 minutes 42 seconds after Send.
 Whether the H2S accepts a start from a stopped print is only at the real printer.*
 
@@ -899,12 +899,12 @@ With the printer's screen still showing the stopped print of [4.4](#44-a-print-s
 
 **What should appear,** if the H2S accepts a start from that state: as in 6.1. If it refuses
 until its screen is cleared, the card says Starting, and after a minute "The printer has the
-file and has not shown the print yet" under it; the daemon's screen says "the printer has" the
+file and has not shown the print yet" under it; the connector's screen says "the printer has" the
 file "and has not shown the print yet" with the seconds since the start command. After five
 minutes of watched time (a minute or so more by the clock, since the time the printer is not
 answering is not counted) the card's title reads "Print stopped" with "The printer did not show
 the print as started within 300 seconds." and "Look at the printer before sending again,
-because the part may be printing already.", and the daemon's screen says "the printer did not
+because the part may be printing already.", and the connector's screen says "the printer did not
 start the file within 300s". In the log: `first_status_after_start` with `shows_print` false,
 the relay's `delivery_stage` with `stage` `start_not_shown`, and `delivery_ended` with code
 `delivery.start_timeout`. Meanwhile the icon may read "Printing" with no share while the card
@@ -950,9 +950,9 @@ share rising. **Settles:** "fetch and upload times of a 14 MB and a 50 MB sliced
 
 *Partly tried: against the simulated printer reading the upload at 256 kB a second, with
 the 3.8 MB plate of 6.4, Cancel sending was pressed with the card at 53% and took effect at
-60%: the card went within a second and the notice and the daemon's lines below appeared as
-written. The simulated printer keeps no part of an upload it did not finish, so the daemon
-found nothing to remove; whether the H2S keeps a partial file, and whether the daemon's
+60%: the card went within a second and the notice and the connector's lines below appeared as
+written. The simulated printer keeps no part of an upload it did not finish, so the connector
+found nothing to remove; whether the H2S keeps a partial file, and whether the connector's
 removal takes it off the listing, is only at the real printer. The listing was not taken in
 the trial.*
 
@@ -962,11 +962,11 @@ Send the largest plate and, while the card still says Sending with a share below
 
 **What should appear:** the card goes within a second or two, and a notice says "Sending
 cancelled. Nothing reached" the printer's name "and nothing will print."; the icon reads Free
-again. The daemon's screen says "cancel requested; stopping before the print starts", then
+again. The connector's screen says "cancel requested; stopping before the print starts", then
 either "removed" the file "from the printer" or that the file "was not on the printer", then
 "cancelled; it was never started on the printer". The listing does not hold the file.
 
-**Write down:** what the daemon's screen said; whether the file is in the listing.
+**Write down:** what the connector's screen said; whether the file is in the listing.
 **Settles:** "a cancel during the upload removes the partial file from the printer's list".
 
 ### 6.6 The printer's network cut before the start
@@ -976,20 +976,20 @@ open and says nothing, as a pulled cable does) and then sent; the real cable is 
 real printer.*
 
 The checklist asks for the printer's network to be cut between the end of the upload and the
-start. The daemon starts within a second of the upload's end, too quickly to pull a cable in
+start. The connector starts within a second of the upload's end, too quickly to pull a cable in
 between, so do the nearest thing: unplug the printer's network cable (or switch its Wi-Fi
-off) and **at once** press Send on the pulley, within a few seconds. If you wait, the daemon
+off) and **at once** press Send on the pulley, within a few seconds. If you wait, the connector
 notices the printer has gone, the icon reads Offline and Send is refused because the printer
 does not answer; then plug the network back, wait for Free, and try again more quickly. Leave
 the network unplugged for two minutes, then press **Cancel sending**.
 
 **What should appear:** the card shows the delivery job waiting for the printer (in the
 trial, first "Waiting for the printer to answer"); the cancel is accepted at once, and within a
-second or two the delivery job ends cancelled, the daemon's screen saying it was never started
+second or two the delivery job ends cancelled, the connector's screen saying it was never started
 on the printer. Plug the network back in and check that the icon returns to Free.
 
 Then, with the largest plate, unplug the printer's network while the share sent rises past 90
-percent, wait two minutes and plug it back. **Write down** what the card and the daemon's
+percent, wait two minutes and plug it back. **Write down** what the card and the connector's
 screen did in each. **Settles:** the line about the network unplugged before the start, as far
 as it can be done by hand.
 
@@ -1001,8 +1001,8 @@ Switch the printer's Developer Mode off (LAN-only mode stays on) and send the pu
 the delivery job to end, then switch Developer Mode back on.
 
 **Write down:** whether the printer took the upload; whether the print started; what the card
-and the daemon's screen said; what the printer's screen said. **Settles:** "whether the H2S in
-fact refuses a start from the daemon unless it is in LAN-only mode with Developer Mode on".
+and the connector's screen said; what the printer's screen said. **Settles:** "whether the H2S in
+fact refuses a start from the connector unless it is in LAN-only mode with Developer Mode on".
 
 ### 6.8 A print the printer reports failed
 
@@ -1018,14 +1018,14 @@ with the print card in view, then resume it, and once it prints again stop it at
 screen. The delivery job ends failed.
 
 **While it is paused**, the card reads "Waiting for a person: paused at the printer". This is
-the measure of whether a paused H2S keeps sending status documents. The daemon measures the
+the measure of whether a paused H2S keeps sending status documents. The connector measures the
 age of the printer's last document from every document that arrives, changed or not, and the
 card marks a print stale once the printer has said nothing for 60 seconds. So if, about a
 minute after the pause, a note appears under the card, "No news from" the printer "since" a
 time, "The print may still be running; these figures are from then.", the paused H2S sent
 nothing for that minute; if the card stays without that note for the two minutes, it kept
-sending. Check the daemon's screen at the same moment: the note also appears when the daemon
-itself has not reached PenguinSlicer for 40 seconds, and then the daemon's screen says so.
+sending. Check the connector's screen at the same moment: the note also appears when the connector
+itself has not reached PenguinSlicer for 40 seconds, and then the connector's screen says so.
 
 **What should appear.** The card's title reads "Print stopped", with the share and the layer
 it reached, and the icon reads Failed. For a print stopped at the printer, the card says "The
@@ -1058,22 +1058,22 @@ Finder shows the colon as a slash; type the name in the terminal:
 `cp contracts/examples/parts/real/pulley-v3.stl '/var/tmp/h2s-session/pulley: v3?.stl'`),
 add that file on the Parts step, slice and send it.
 
-**What should appear:** the daemon's screen says it uploads as
+**What should appear:** the connector's screen says it uploads as
 `pulley__v3_-<date>-<time>-<delivery job>.gcode.3mf`, each of the colon, the space and the
 question mark made an underscore (so in the trial), and the print goes on as in 6.1.
 
-**Write down:** the name the daemon's screen says it uploads under. **Settles:** "a delivery
-job whose file name holds `:` or `?` uploads under a safe name" (on Windows, when the daemon
+**Write down:** the name the connector's screen says it uploads under. **Settles:** "a delivery
+job whose file name holds `:` or `?` uploads under a safe name" (on Windows, when the connector
 runs there).
 
-### 6.10 Stop the daemon, start it again
+### 6.10 Stop the connector, start it again
 
 *Tried against the simulated printer.*
 
-Press Ctrl-C in the daemon's terminal while nothing is being sent.
+Press Ctrl-C in the connector's terminal while nothing is being sent.
 
 **What should appear:** "stopping", and the terminal's prompt back. Within two minutes the icon
-reads Offline. Start it again with the run command of [5.2](#52-run-the-daemon-and-pair): after
+reads Offline. Start it again with the run command of [5.2](#52-run-the-connector-and-pair): after
 its first line and the development-mode warning it goes straight to its idle line of 5.2
 ("nothing sent to print: waiting for a print from PenguinSlicer", or before
 [the renaming change](#the-renaming-change) "the relay is answering; waiting for a print"),
@@ -1082,21 +1082,21 @@ If a print it sent earlier has not yet been seen to end, its next send first wai
 is waiting for the printer to show what became of that earlier print: that is the rule that a
 print is never started twice, working as it should.
 
-**Telemetry:** `daemon_stopping` with `why` `keyboard`, then, at the new start,
-`daemon_started` with `previous_run` `clean`. **Settles:** "Ctrl-C stops it cleanly" on Windows.
+**Telemetry:** `connector_stopping` with `why` `keyboard`, then, at the new start,
+`connector_started` with `previous_run` `clean`. **Settles:** "Ctrl-C stops it cleanly" on Windows.
 
 ### 6.11 The printer's storage, and removing a printed file
 
 *Only at the real printer.*
 
-The daemon never removes a file it has printed, so the files of every print gather on the
+The connector never removes a file it has printed, so the files of every print gather on the
 printer; whether it should is undecided until this step
 ([Printed files left on the printer](../../delivery/README.md#printed-files-left-on-the-printer)).
 Look on the printer's screen for its storage: how large it is and how much is free. Then, while
 the print of a step above is still going, try to remove its file with the third command of
 [3.3](#33-the-printers-file-side-by-hand-secure-connection-listing-removal), giving the file's
-name as the daemon's screen showed it in place of `no-such-file.gcode.3mf`; then list the files
-(the second command). Once that print has ended, remove another of the daemon's printed files
+name as the connector's screen showed it in place of `no-such-file.gcode.3mf`; then list the files
+(the second command). Once that print has ended, remove another of the connector's printed files
 the same way.
 
 **Write down:** the storage's size and what is free; the printer's answer to each removal, word
@@ -1107,8 +1107,8 @@ for word; whether the file was gone from the listing; whether the print under wa
 
 *Only at the real printer.*
 
-This command uses the daemon's own connection to the printer and its reading of the status
-documents, but none of the daemon's rules for when a print may start, and no front server: it
+This command uses the connector's own connection to the printer and its reading of the status
+documents, but none of the connector's rules for when a print may start, and no front server: it
 prints the printer's whole status document, uploads a sliced file, starts it, prints each change until the
 printer reports it printing, and prints the status document again. It starts a real print.
 Download a small sliced file first (the pulley's, from the Send step's **Download**), then, on
@@ -1124,8 +1124,8 @@ DELIVERY_PRINTER_IP=ADDRESS DELIVERY_PRINTER_SERIAL=SERIAL DELIVERY_PRINTER_ACCE
 output, with `| tee /var/tmp/h2s-session/hardware-smoke.txt` added at the end of the command.
 The last status document it prints, under "raw status while printing (this becomes the
 fixture)", is the printer's raw status document, meant to replace
-`delivery/daemon/tests/fixtures/h2s_status.json`, the recorded document the tests of how the
-daemon reads the printer's state are pinned to ([What to bring back](#what-to-bring-back-and-where-it-goes)
+`delivery/connector/tests/fixtures/h2s_status.json`, the recorded document the tests of how the
+connector reads the printer's state are pinned to ([What to bring back](#what-to-bring-back-and-where-it-goes)
 says where the output goes). **Settles:** the confirmation at the printer that the pinned
 version of the printer library works, which taking a new version of it asks for, and a real
 status document of the H2S for the tests.
@@ -1135,7 +1135,7 @@ status document of the H2S for the tests.
 *Only at the real printer. It may spoil the print under way: do it only with a print you are
 willing to lose.*
 
-The daemon never sends a start command while the printer prints, so what the H2S does with one
+The connector never sends a start command while the printer prints, so what the H2S does with one
 is known only by sending one another way. While a print started at the printer's screen is
 going, run the command of 6.12 again.
 
@@ -1145,27 +1145,27 @@ start command while it is printing".
 
 ## Reading the log
 
-The front server writes every line of its own, of the relay and of each daemon's telemetry in
+The front server writes every line of its own, of the relay and of each connector's telemetry in
 two places: on its terminal at once (kept in `/var/tmp/h2s-session/front-terminal.log` by the
 command of 5.1), and once a minute into files of the log folder,
 `/var/tmp/h2s-session/log/<year>/<month>/<day>/<time>-<letters>.jsonl`, named in UTC. Each line is
 one JSON object whose first three fields are `time` (UTC, the front server's clock),
-`component` (`front`, `slice`, `relay` or `daemon`) and `event`. The daemon's telemetry lines
-also carry `daemon_time`, the daemon's own clock, beside the front server's. Both are UTC,
+`component` (`front`, `slice`, `relay` or `connector`) and `event`. The connector's telemetry lines
+also carry `connector_time`, the connector's own clock, beside the front server's. Both are UTC,
 eight hours ahead of Pacific time in winter: subtract eight hours to compare them with the
 times written on the sheet.
 
-Every line about this daemon carries its id, `daemon` (it starts with `d`; the daemon's `status`
+Every line about this connector carries its id, `connector` (it starts with `d`; the connector's `status`
 command shows it). Every line about one delivery job carries its id, `delivery` (it starts with
-`j`; the daemon's screen shows it on every line of the job).
+`j`; the connector's screen shows it on every line of the job).
 
-To read what the daemon reported, in order:
+To read what the connector reported, in order:
 
 ```
-grep -h '"component": "daemon"' /var/tmp/h2s-session/log/*/*/*/*.jsonl
+grep -h '"component": "connector"' /var/tmp/h2s-session/log/*/*/*/*.jsonl
 ```
 
-To read one delivery job from the send to its end, everything the relay and the daemon said
+To read one delivery job from the send to its end, everything the relay and the connector said
 of it (replace the id):
 
 ```
@@ -1178,23 +1178,23 @@ To find one measurement, for example the upload's secure connection:
 grep -h '"event": "upload_done"' /var/tmp/h2s-session/log/*/*/*/*.jsonl
 ```
 
-With `jq` installed, `jq -c 'select(.component == "daemon") | {time, event, after_ms, shows_print, tls_version, took_ms}'`
+With `jq` installed, `jq -c 'select(.component == "connector") | {time, event, after_ms, shows_print, tls_version, took_ms}'`
 in place of `grep` shows the fields alone. The lines of the last minute reach the folder only
 at the next minute, or when the front server stops; the terminal's copy has them at once.
 
 **Diagnosing from the log.** A failure at the printer shows in the log as follows, so that it
-can be read afterwards without the daemon's screen:
+can be read afterwards without the connector's screen:
 
 | What went wrong | What the log shows |
 |---|---|
-| The daemon cannot reach the printer | `printer_connect_failed` with `reason` (`timeout`, `refused`, `tls`, `access_code`, `no_route`) and `detail`; `printer_connection_lost` when a connection drops |
-| The daemon cannot reach the front server | Nothing while it lasts; then `relay_unreachable` with `for_s`, `failures` and `last_reason` once it is back |
+| The connector cannot reach the printer | `printer_connect_failed` with `reason` (`timeout`, `refused`, `tls`, `access_code`, `no_route`) and `detail`; `printer_connection_lost` when a connection drops |
+| The connector cannot reach the front server | Nothing while it lasts; then `relay_unreachable` with `for_s`, `failures` and `last_reason` once it is back |
 | The upload fails | `upload_failed` for each attempt, with `reason` and `detail`; the relay's `delivery_stage` and `delivery_ended` with the error's `code` |
 | The printer does not show the print | `start_sent`, then `first_status_after_start` with `shows_print` false; the relay's `delivery_stage` with `stage` `start_not_shown` after a minute, and `delivery_ended` with code `delivery.start_timeout` after five minutes of watched time |
 | The printer reports a fault | The relay's `delivery_stage` with `stage` `waiting_for_person` while the printer waits for a person; when the print ends, `delivery_stage` and `delivery_ended` with the delivery job's code, `delivery.print_failed` for a fault and `delivery.print_stopped` for a stop at the printer. The printer's own code (such as 0700 8011) is not in the log: it is on the print card's Details, on the printer's screen, and as `print_error` in the recording that ran beside the print (5.3) |
 | The printer reports a main state PenguinSlicer does not know | The relay's `send` line with `status` 409 and `code` `delivery.printer_state_unrecognised` for each refused send; the value itself is not in the log, only in the recordings ([4.6](#46-read-the-recordings)) |
-| The daemon itself fails | `error` with `doing`, `kind`, `message` and `where` |
-| The daemon's computer slept or ran slow | `computer_slept` with `slept_s`; `daemon_late` with `asked_s` and `took_s` |
+| The connector itself fails | `error` with `doing`, `kind`, `message` and `where` |
+| The connector's computer slept or ran slow | `computer_slept` with `slept_s`; `connector_late` with `asked_s` and `took_s` |
 
 ## When a step fails
 
@@ -1208,7 +1208,7 @@ printer drops the upload after its first thousand bytes), and of the third with
 `start_ignored` (the printer takes the start command and does nothing); each showed what is
 written below. What the H2S does is only at the real printer.*
 
-1. **The upload's secure connection.** The upload fails on every attempt: the daemon's screen
+1. **The upload's secure connection.** The upload fails on every attempt: the connector's screen
    says "the upload did not work (" a reason "); trying again in 4s", then "in 8s", and after
    the third attempt the card's title reads "Print stopped" with "The file could not be sent to
    the printer." and "Check that the printer is switched on and on the shop network, then send
@@ -1218,10 +1218,10 @@ written below. What the H2S does is only at the real printer.*
    protocol"), and the relay's `delivery_ended` with code `delivery.upload_failed`. Keep the
    output of all three commands of
    [3.3](#33-the-printers-file-side-by-hand-secure-connection-listing-removal), run again
-   without `| grep`, and the daemon's terminal. Prints started at the printer
+   without `| grep`, and the connector's terminal. Prints started at the printer
    ([Part 4](#part-4-prints-started-at-the-printer-recorded)) still give the recordings.
 2. **The printer's file listing.** The upload ends but the printer does not list the file, or
-   lists it with another size: the daemon's screen gives that as its reason, for example "the
+   lists it with another size: the connector's screen gives that as its reason, for example "the
    upload did not work (the printer has 16384 of 3835440 bytes)", tries twice more, removes
    the file ("removed" the file "from the printer"), and the delivery job fails with the same
    card and the same lines in the log as in 1. The listing of 3.3, word for word, is what a
@@ -1239,27 +1239,27 @@ written below. What the H2S does is only at the real printer.*
 Other failures:
 
 - **The pair command says the printer did not answer.** Check LAN-only mode and Developer Mode,
-  and type the access code again (it is case-sensitive). If it still fails, run the daemon's
+  and type the access code again (it is case-sensitive). If it still fails, run the connector's
   status command and the first command of 3.3: they tell apart a printer that answers on its
   file side but not its status channel.
 - **The pairing code is refused in the browser** ("No computer beside a printer is showing that
-  code right now"). The daemon offers its code every thirty seconds: wait half a minute and type
-  it again. Check that the daemon's screen shows the same code and the same relay's address.
-- **The icon stays at "…" or turns Offline.** The daemon's screen says what it waits for. In
+  code right now"). The connector offers its code every thirty seconds: wait half a minute and type
+  it again. Check that the connector's screen shows the same code and the same relay's address.
+- **The icon stays at "…" or turns Offline.** The connector's screen says what it waits for. In
   Setup B, check that the tunnel's window is still open.
 - **Every send is refused with "The printer reported something this version of PenguinSlicer
   does not know, so it cannot tell whether the printer is free."** *Not tried against the
   simulated printer: none of its scenarios sends a main state outside the six. The sentence
   and the refusal are those of printer delivery's own tests.* The printer sent a main
   state outside the six PenguinSlicer knows, and while it reports that state nothing can be
-  sent; the daemon's status command says "printer: answering, state unrecognised". Do not try
+  sent; the connector's status command says "printer: answering, state unrecognised". Do not try
   to send around it. Run the first command of [4.6](#46-read-the-recordings) on the recording
   running at that moment (start the record command of 5.3 if none is) and write down the new
   value and what the printer's screen showed; it is to be added to PenguinSlicer's table after
   the session. Go on with the steps of Part 4, which need no send, and try a send again once
   the printer's state has changed (after a print at its screen, or after switching it off and
   on). The log holds the refused sends as described in [Reading the log](#reading-the-log).
-- **A delivery job never leaves "waiting for the printer".** The daemon has no fresh status
+- **A delivery job never leaves "waiting for the printer".** The connector has no fresh status
   document from the printer: check the printer's network. Cancel sending works in this stage.
 
 ## Stopping safely
@@ -1267,7 +1267,7 @@ Other failures:
 1. Let any delivery job end (Done, failed or cancelled). A delivery job before its start can be
    cancelled with **Cancel sending**; a running print is stopped only at the printer's screen.
 2. Press Ctrl-C in the record command's terminal: it says how many documents it saved.
-3. Press Ctrl-C in the daemon's terminal: it says "stopping".
+3. Press Ctrl-C in the connector's terminal: it says "stopping".
 4. Press Ctrl-C in the front server's terminal: it writes its last lines into the log folder
    and stops. Then in the slice service's terminal. In Setup B, close the tunnel's window.
 5. Put the printer back in the mode it is used in, if that is not LAN-only mode with Developer
@@ -1279,17 +1279,17 @@ Everything below goes into the repository through a pull request, in a folder of
 `docs/orchestration/printer/h2s-session/` with the date in the name of each file. The repository
 is public: before adding a file, search it for the access code and the serial number (for
 example `grep -c 'SERIAL' file`), and replace the serial number by `SERIAL` wherever it appears.
-The access code is never written by the daemon into the recordings, the log or its screen; the
+The access code is never written by the connector into the recordings, the log or its screen; the
 search makes sure.
 
 | What | Where it is | Where it goes |
 |---|---|---|
 | The recordings, `01-idle.jsonl` onwards | `/var/tmp/h2s-session/recordings/`; those made on Windows in `C:\h2s-session\recordings\` | `docs/orchestration/printer/h2s-session/recordings/` as they are (from Windows, with `-windows` added before `.jsonl` where a name is already taken); an agent then makes scenarios of them (below) |
 | The log folder | `/var/tmp/h2s-session/log/` (on the Mac in Setup B) | `docs/orchestration/printer/h2s-session/log/` |
-| The terminals' copies | `/var/tmp/h2s-session/front-terminal.log`, `daemon-terminal.log`; on Windows `C:\h2s-session\daemon-terminal.log` | `docs/orchestration/printer/h2s-session/` (the Windows one as `daemon-terminal-windows.log`) |
+| The terminals' copies | `/var/tmp/h2s-session/front-terminal.log`, `connector-terminal.log`; on Windows `C:\h2s-session\connector-terminal.log` | `docs/orchestration/printer/h2s-session/` (the Windows one as `connector-terminal-windows.log`) |
 | The sheet, filled in | paper or a file | `docs/orchestration/printer/h2s-session/notes.md`, typed up |
 | The pictures | phone | `docs/orchestration/printer/h2s-session/pictures/` |
-| The printer library's own check (6.12) | `/var/tmp/h2s-session/hardware-smoke.txt` | `docs/orchestration/printer/h2s-session/` as it is; an agent then replaces `delivery/daemon/tests/fixtures/h2s_status.json` by its last raw status document, with the serial replaced, and runs printer delivery's fast suite |
+| The printer library's own check (6.12) | `/var/tmp/h2s-session/hardware-smoke.txt` | `docs/orchestration/printer/h2s-session/` as it is; an agent then replaces `delivery/connector/tests/fixtures/h2s_status.json` by its last raw status document, with the serial replaced, and runs printer delivery's fast suite |
 
 **From a recording to a scenario of the simulated printer** (for whoever replaces the invented
 scenarios, as [the scenarios' README](../../delivery/simulator/scenarios/README.md) says): copy
@@ -1299,7 +1299,7 @@ needed first, which the trial found: remove every line before the first that nam
 of `subtask_name`, by `{subtask}` (and by `{file}` where the whole file name with
 `.gcode.3mf` stands), so that the simulated printer reports the name of whatever file is sent to
 it. Without the second edit the simulated printer plays a print of the recorded file's name, the
-daemon never sees its own print, and after five minutes the delivery job fails saying the
+connector never sees its own print, and after five minutes the delivery job fails saying the
 printer started a different file. Then run `make -C delivery test-sim`, which checks that every
 scenario loads, and play the new scenario once by hand: start the simulated printer with
 `--scenario` and its name, as in [1.2](#12-rehearse-the-whole-walk-against-the-simulated-printer),
@@ -1312,7 +1312,7 @@ in the third column; "not measured" is an answer.
 
 | What | Step | Answer |
 |---|---|---|
-| Daemon installs on Windows in a fresh Python | 1.1 | |
+| Connector installs on Windows in a fresh Python | 1.1 | |
 | What the printer gives up in LAN-only mode with Developer Mode (Bambu's documentation) | 1.3 | |
 | Menus for LAN-only mode and Developer Mode; firmware version | 2.1 | |
 | Where the access code, address and serial number are shown | 2.2 | |
@@ -1360,7 +1360,7 @@ in the third column; "not measured" is an answer.
 What this walk does not reach, and why, is in [the record of the batch that wrote it](../orchestration/printer/records/printer-h2s-session-walk.md)
 under "Targets missed" and "Not done": among them, whether the H2S answers a request for a
 whole status document every ten seconds for ten minutes without complaint (nothing in a session
-makes the daemon ask for that long); how long its answer to such a request takes, which the
+makes the connector ask for that long); how long its answer to such a request takes, which the
 walk bounds from above (4.6) but measures exactly only with the outside tool of 3.4; whether
 it sends whole documents or only changed fields, and how often it repeats an unchanged one,
 both only with that tool; how old an idle printer's last report may be, seen only when it is

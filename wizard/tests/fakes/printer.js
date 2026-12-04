@@ -19,15 +19,15 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const PRINTER_CODES = JSON.parse(readFileSync(join(HERE, 'printer-codes.json'), 'utf8'));
 
 const FINAL = new Set(['done', 'failed', 'cancelled']);
-const NOT_STARTED = new Set(['waiting_for_daemon', 'waiting_for_printer', 'waiting_for_earlier_print', 'downloading', 'uploading']);
+const NOT_STARTED = new Set(['waiting_for_connector', 'waiting_for_printer', 'waiting_for_earlier_print', 'downloading', 'uploading']);
 // The print's figures, which a report read from its record after a restart leaves out until the
-// daemon's next sync (the contract's "What a restart of the front server does").
+// connector's next sync (the contract's "What a restart of the front server does").
 export const PRINT_FIGURES = ['percent', 'layer', 'total_layers', 'remaining_min', 'expected_s', 'fraction'];
 // The printer's word on a print under way, which the relay's report rebuilt from its record after
 // a restart carries none of either (delivery/relay, Relay.restore).
 export const PRINTER_WORD = ['printer_stage', 'printer_stage_label', 'waiting_for', 'waiting_label', 'at_the_printer',
   'printer_error', 'printer_error_meaning', 'unrecognised'];
-// The code the daemon of the example files offers (printer-pairing-request.json, read).
+// The code the connector of the example files offers (printer-pairing-request.json, read).
 export const OFFERED_CODE = 'B6MQDN77';
 
 // The kind of a printer request, by its method and route, as printer-codes.json names them; null
@@ -133,7 +133,7 @@ export class FakePrinter {
   pair(body, ok, refuse) {
     if (!isObject(body) || typeof body.code !== 'string') return refuse('front.bad_request');
     const code = readCode(body.code);
-    if (code === this.pairedCode && this.printer.printer.pairing === 'awaiting_daemon') return ok(201, this.printer);
+    if (code === this.pairedCode && this.printer.printer.pairing === 'awaiting_connector') return ok(201, this.printer);
     if (!this.offered.has(code)) return refuse('delivery.pairing_code_unknown');
     if (this.printer.printer.state !== 'no_printer') return refuse('delivery.already_paired');
     this.offered.delete(code);
@@ -146,13 +146,13 @@ export class FakePrinter {
     if (!isObject(body) || typeof body.slice !== 'string') return refuse('front.bad_request');
     const live = this.live();
     if (live && live[1].slice === body.slice) return ok(202, { delivery: this.object(live[0], live[1]) });
-    const { state, pairing, daemon } = this.printer.printer;
+    const { state, pairing, connector } = this.printer.printer;
     // The first refusal of the send's table that the state shows. not_heard_from: never reported
-    // when nothing has been heard from the daemon since the pairing or the front server's start
-    // (`daemon` null), else the printer's status not yet known. sending and starting: a delivery
+    // when nothing has been heard from the connector since the pairing or the front server's start
+    // (`connector` null), else the printer's status not yet known. sending and starting: a delivery
     // job of the group in flight while the printer is not (yet) printing. printing: busy once the
     // printer's own report shows the print, as the relay reads it (the contract's paragraph after
-    // the send's order); a delivery job of the group whose stage turned printing on the daemon's
+    // the send's order); a delivery job of the group whose stage turned printing on the connector's
     // word, before its next sync brings the printer's report (every figure of the print still
     // null), is still in flight.
     const { current } = this.printer.printer;
@@ -160,8 +160,8 @@ export class FakePrinter {
       && ['percent', 'layer', 'total_layers', 'remaining_min'].every((f) => current[f] === null || current[f] === undefined);
     const byState = {
       no_printer: 'delivery.not_paired',
-      not_heard_from: pairing === 'awaiting_daemon' || daemon === null ? 'delivery.daemon_never_reported' : 'delivery.no_printer_status',
-      offline: 'delivery.daemon_silent',
+      not_heard_from: pairing === 'awaiting_connector' || connector === null ? 'delivery.connector_never_reported' : 'delivery.no_printer_status',
+      offline: 'delivery.connector_silent',
       unreachable: 'delivery.printer_unreachable',
       not_understood: 'delivery.printer_state_unrecognised',
       sending: 'delivery.job_in_flight',
@@ -228,7 +228,7 @@ export class FakePrinter {
   // A restart of the front server: each delivery job's report is read from its record, its
   // sequence the record's (lower than one a page may have seen), its print's figures left out.
   // A print under way comes back as the real relay rebuilds it from its record: `printing`, with
-  // none of the printer's word (no printer_stage, no waiting) until the daemon's next sync.
+  // none of the printer's word (no printer_stage, no waiting) until the connector's next sync.
   restart(sequence) {
     for (const d of this.deliveries.values()) {
       const report = { ...d.report, sequence };

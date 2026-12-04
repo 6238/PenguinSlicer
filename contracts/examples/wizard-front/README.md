@@ -84,10 +84,10 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-send-slice-unknown.json](printer-send-slice-unknown.json) | The `404` answer to `POST /api/printer/deliveries`: no sliced file of that slice job for this user in the current group; the front server's own report | 5 |
 | [printer-send-not-ready.json](printer-send-not-ready.json) | The `409` answer to `POST /api/printer/deliveries`: the slice has not finished, or its sliced file is not stored; the front server's own report | 5 |
 | [printer-send-not-paired.json](printer-send-not-paired.json) | The `409` answer to `POST /api/printer/deliveries`: no printer paired | 5 |
-| [printer-send-daemon-never-reported.json](printer-send-daemon-never-reported.json) | The `409` answer to `POST /api/printer/deliveries`: the daemon has not synced since the front server started | 5 |
-| [printer-send-daemon-silent.json](printer-send-daemon-silent.json) | The `409` answer to `POST /api/printer/deliveries`: the daemon's last sync is seven minutes old | 5 |
-| [printer-send-no-printer-status.json](printer-send-no-printer-status.json) | The `409` answer to `POST /api/printer/deliveries`: the daemon has synced without the printer's status | 5 |
-| [printer-send-printer-unreachable.json](printer-send-printer-unreachable.json) | The `409` answer to `POST /api/printer/deliveries`: the daemon cannot reach the printer | 5 |
+| [printer-send-connector-never-reported.json](printer-send-connector-never-reported.json) | The `409` answer to `POST /api/printer/deliveries`: the connector has not synced since the front server started | 5 |
+| [printer-send-connector-silent.json](printer-send-connector-silent.json) | The `409` answer to `POST /api/printer/deliveries`: the connector's last sync is seven minutes old | 5 |
+| [printer-send-no-printer-status.json](printer-send-no-printer-status.json) | The `409` answer to `POST /api/printer/deliveries`: the connector has synced without the printer's status | 5 |
+| [printer-send-printer-unreachable.json](printer-send-printer-unreachable.json) | The `409` answer to `POST /api/printer/deliveries`: the connector cannot reach the printer | 5 |
 | [printer-send-state-unrecognised.json](printer-send-state-unrecognised.json) | The `409` answer to `POST /api/printer/deliveries`: the printer reports a state printer delivery does not know | 5 |
 | [printer-send-refused-busy.json](printer-send-refused-busy.json) | The `409` answer to `POST /api/printer/deliveries`: the printer is busy | 5 |
 | [printer-send-refused-paused.json](printer-send-refused-paused.json) | The `409` answer to `POST /api/printer/deliveries`: the printer has a paused print | 5 |
@@ -99,9 +99,9 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-delivery-unknown.json](printer-delivery-unknown.json) | The `404` answer to `GET /api/printer/deliveries/<delivery>`, `GET …/events`, `POST …/cancel` and `POST …/stop-following` naming a delivery job not the user's; the front server's own report | 5 |
 | [printer-delivery-too-many-streams.json](printer-delivery-too-many-streams.json) | The `429` answer to `GET …/events` when the user already holds four progress streams, sent with no `Retry-After`; the front server's own report | 5 |
 | [printer-delivery-events.txt](printer-delivery-events.txt) | `GET /api/printer/deliveries/<delivery>/events`: the `version` event, reports from the send to the end (some skipped), a comment line and the final `done` | 5 |
-| [printer-cancel-cancelled.json](printer-cancel-cancelled.json) | The `200` answer to `POST …/cancel`: cancelled before the daemon collected it | 5 |
-| [printer-cancel-marked.json](printer-cancel-marked.json) | The `202` answer to `POST …/cancel`: marked while the daemon uploads | 5 |
-| [printer-cancel-start-being-sent.json](printer-cancel-start-being-sent.json) | The `409` answer to `POST …/cancel` once the relay has allowed the start, before the daemon has said the start command went | 5 |
+| [printer-cancel-cancelled.json](printer-cancel-cancelled.json) | The `200` answer to `POST …/cancel`: cancelled before the connector collected it | 5 |
+| [printer-cancel-marked.json](printer-cancel-marked.json) | The `202` answer to `POST …/cancel`: marked while the connector uploads | 5 |
+| [printer-cancel-start-being-sent.json](printer-cancel-start-being-sent.json) | The `409` answer to `POST …/cancel` once the relay has allowed the start, before the connector has said the start command went | 5 |
 | [printer-cancel-too-late.json](printer-cancel-too-late.json) | The `409` answer to `POST …/cancel` after the start command | 5 |
 | [printer-already-finished.json](printer-already-finished.json) | The `409` answer to `POST …/cancel` and `POST …/stop-following` for a delivery job that has ended (here `done`) | 5 |
 | [printer-stop-following.json](printer-stop-following.json) | The `200` answer to `POST …/stop-following` | 5 |

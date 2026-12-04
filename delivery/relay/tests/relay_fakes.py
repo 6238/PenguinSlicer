@@ -1,4 +1,4 @@
-"""Shared stand-ins for the engine's tests (relay.py): a fake wall clock and the daemon's
+"""Shared stand-ins for the engine's tests (relay.py): a fake wall clock and the connector's
 snapshots. Nothing here touches a socket, a file or the real clock."""
 
 IDLE = {'state': 'idle', 'file': '', 'percent': None, 'remaining_min': None,

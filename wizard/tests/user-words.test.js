@@ -44,7 +44,7 @@ export const NEVER_READ = [
   /\b(?:server|service|slicer|process|program)\s+(?:crashed|restarted|stopped|started|failed|was killed)\b/i,
   /\bthe (?:server|service) (?:is|was) restarting\b/i,
   // the names of components, routes, codes, the wire's words
-  /\bslice service\b/i, /\bfront server\b/i, /\brelay\b/i, /\bdaemon\b/i, /\bworker\b/i, /\bAPI\b/, /\/api\//,
+  /\bslice service\b/i, /\bfront server\b/i, /\brelay\b/i, /\bconnector\b/i, /\bworker\b/i, /\bAPI\b/, /\/api\//,
   /\bJSON\b/, /\bstatus \d{3}\b/i, /\b(?:slice|front|delivery|wizard)\.[a-z_]+\b/,
   /\bstore\b/i, /\bcache\b/i, /\bstack\b/i, /\bexception\b/i,
   // role words (the one exception is "the PenguinSlicer team" of the service's words)

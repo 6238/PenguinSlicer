@@ -257,7 +257,7 @@ class FrontServer:
         self.slice_url = slice_url
         self.cookie_key = secrets.token_urlsafe(32)
         # The relay's secret key, given like the cookie key, so that a restart keeps every
-        # daemon's token (with none given, the development identity makes one at each start).
+        # connector's token (with none given, the development identity makes one at each start).
         self.relay_key = secrets.token_hex(32)
         self.relay_key_previous = None
         self.env = dict(env or {})

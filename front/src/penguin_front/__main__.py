@@ -1,8 +1,8 @@
-"""The front server's commands: serve PenguinSlicer's address, and list the daemons still to
+"""The front server's commands: serve PenguinSlicer's address, and list the connectors still to
 be given a new token after the relay's secret key is replaced.
 
     uv run --project front python -m penguin_front serve [--host 127.0.0.1] [--port 8600]
-    uv run --project front python -m penguin_front previous-key-daemons
+    uv run --project front python -m penguin_front previous-key-connectors
 
 The settings come from the environment (settings.py); a setting it refuses stops the command
 before it does anything, with a message naming the setting on standard error and exit
@@ -23,8 +23,8 @@ def parse_args(argv):
     serve_cmd = commands.add_parser("serve", help="serve PenguinSlicer's address")
     serve_cmd.add_argument("--host", default=DEFAULT_HOST)
     serve_cmd.add_argument("--port", type=int, default=DEFAULT_PORT)
-    commands.add_parser("previous-key-daemons",
-                        help="list the daemons still to be given a new token after the "
+    commands.add_parser("previous-key-connectors",
+                        help="list the connectors still to be given a new token after the "
                              "relay's secret key is replaced")
     return parser.parse_args(argv)
 
@@ -34,7 +34,7 @@ def main(argv=None, environ=None, stdout=None, stderr=None, clock=None):
 
     args = parse_args(sys.argv[1:] if argv is None else argv)
     stdout, stderr = stdout or sys.stdout, stderr or sys.stderr
-    if args.command == "previous-key-daemons":
+    if args.command == "previous-key-connectors":
         from . import renewing
         from .clock import RealClock
 

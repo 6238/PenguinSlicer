@@ -93,11 +93,11 @@ class SliceUse:
 @dataclass(frozen=True)
 class RelaySettings:
     """Every figure of the relay's, with its default. The front server sets `dev` and no
-    other field (`dev`: the daemon's requests are accepted over plain HTTP)."""
+    other field (`dev`: the connector's requests are accepted over plain HTTP)."""
 
     dev: bool = False
-    #: The held wait: the longest the relay holds an idle daemon's sync that asks to be held
-    #: (daemon_app.py, README-details.md "How often a daemon talks to the relay").
+    #: The held wait: the longest the relay holds an idle connector's sync that asks to be held
+    #: (connector_app.py, README-details.md "How often a connector talks to the relay").
     held_wait_s: float = 55.0
     #: The rate limits, each a count per minute (README-details.md, "Limits on the rate of
     #: requests").
@@ -106,17 +106,17 @@ class RelaySettings:
     changes_per_minute: int = 10
     wrong_codes_per_minute: int = 10
     syncs_per_minute: int = 120
-    daemon_requests_per_minute: int = 60
+    connector_requests_per_minute: int = 60
     offers_per_minute: int = 60
     offers_per_address_per_minute: int = 10
     downloads_per_address_per_minute: int = 30
-    #: A daemon is online while its last sync is at most this old.
+    #: A connector is online while its last sync is at most this old.
     online_s: float = 120.0
     #: An offer of a pairing code counts as made now while it was last repeated within
-    #: this many seconds (the daemon repeats it every 30 s).
+    #: this many seconds (the connector repeats it every 30 s).
     offer_fresh_s: float = 90.0
     #: A pairing code is on offer for at most this long after its first offer, however
-    #: often it is repeated (the daemon makes a new code when it runs out).
+    #: often it is repeated (the connector makes a new code when it runs out).
     code_life_s: float = 15 * 60.0
     #: A paired-printer record whose token is not collected within this long of the typing
     #: is removed.
@@ -125,17 +125,17 @@ class RelaySettings:
     record_keep_s: float = 24 * 60 * 60.0
     #: How often the relay's own thread does its round (`tick`).
     tick_s: float = 5.0
-    #: The version of the daemon printer delivery names as current; an older one reads
+    #: The version of the connector printer delivery names as current; an older one reads
     #: `outdated` in the printer object.
-    current_daemon_version: str = '1.1.0'
-    #: The oldest daemon version the relay accepts: a daemon below it is refused on every
+    current_connector_version: str = '1.1.0'
+    #: The oldest connector version the relay accepts: a connector below it is refused on every
     #: route with a token and on the offer of a pairing code, `403 {"error": "outdated"}`;
     #: the fetch of a sliced file, whose address is its whole authority, is not refused.
-    #: None, the default, refuses no daemon (the
-    #: guide's recommendation, "Daemon versions"); a daemon whose version cannot be read is
+    #: None, the default, refuses no connector (the
+    #: guide's recommendation, "Connector versions"); a connector whose version cannot be read is
     #: never refused.
-    oldest_daemon_version: Optional[str] = None
-    #: Daemon telemetry's limits (README-details.md, "Daemon telemetry"). A paired daemon:
+    oldest_connector_version: Optional[str] = None
+    #: Connector telemetry's limits (README-details.md, "Connector telemetry"). A paired connector:
     #: requests a minute (`429` past them), reports kept a minute (the rest sent later) and
     #: reports kept a day (the rest dropped, with one line).
     telemetry_requests_per_minute: int = 12

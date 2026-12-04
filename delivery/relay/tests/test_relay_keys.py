@@ -1,10 +1,10 @@
 """Phase 5's item 11: the relay's two secret keys, and replacing the current one.
 
-The relay accepts a token signed with either key; a daemon whose token was signed with the
+The relay accepts a token signed with either key; a connector whose token was signed with the
 previous key is handed a new one, signed with the current key, in its sync's answer, and
-its paired-printer record's `token_key` moves to the current key once the daemon uses the
+its paired-printer record's `token_key` moves to the current key once the connector uses the
 new token. Each use of the previous key writes a `previous_key_used` line, and
-`previous_key_daemons` lists the daemons whose records still show the previous key. In an
+`previous_key_connectors` lists the connectors whose records still show the previous key. In an
 emergency the leaked key is not kept as the previous one, and every token is refused."""
 
 import hashlib
@@ -14,8 +14,8 @@ import pytest
 from penguin_delivery_relay import RelaySettings, SecretKeys
 from penguin_delivery_relay import records as rec
 
-from service_fakes import (AGENT, ALEX, DAEMON, GROUP, KEY, OTHER_GROUP, Bench, sliced_file)
-from test_relay_limits import OTHER_CODE, RIO, SECOND_DAEMON
+from service_fakes import (AGENT, ALEX, CONNECTOR, GROUP, KEY, OTHER_GROUP, Bench, sliced_file)
+from test_relay_limits import OTHER_CODE, RIO, SECOND_CONNECTOR
 
 NEW_KEY = b'n' * 32
 
@@ -41,7 +41,7 @@ def replaced(bench, *, keep_previous=True):
 def test_the_record_shows_the_key_its_token_was_issued_under(bench):
     bench.paired()
     assert bench.paired_record()['token_key'] == fingerprint(KEY)
-    assert bench.relay.read_token(bench.token) == (DAEMON, GROUP)
+    assert bench.relay.read_token(bench.token) == (CONNECTOR, GROUP)
 
 
 def test_a_token_under_the_previous_key_is_accepted_and_answered_with_a_new_one(bench):
@@ -53,15 +53,15 @@ def test_a_token_under_the_previous_key_is_accepted_and_answered_with_a_new_one(
     new = answer.get_json()['token']
     assert new != old
     # The new token is signed with the current key alone.
-    assert Bench(keys=SecretKeys(current=NEW_KEY)).relay.read_token(new) == (DAEMON, GROUP)
+    assert Bench(keys=SecretKeys(current=NEW_KEY)).relay.read_token(new) == (CONNECTOR, GROUP)
     assert Bench(keys=SecretKeys(current=KEY)).relay.read_token(new) is None
-    # Until the daemon uses it, the record still shows the previous key.
+    # Until the connector uses it, the record still shows the previous key.
     assert after.paired_record()['token_key'] == fingerprint(KEY)
-    assert after.relay.previous_key_daemons() == [
-        {'group': GROUP, 'daemon': DAEMON, 'printer_name': 'Shop H2S'}]
+    assert after.relay.previous_key_connectors() == [
+        {'group': GROUP, 'connector': CONNECTOR, 'printer_name': 'Shop H2S'}]
 
 
-def test_the_record_moves_to_the_current_key_once_the_daemon_uses_the_new_token(bench):
+def test_the_record_moves_to_the_current_key_once_the_connector_uses_the_new_token(bench):
     bench.paired()
     after = replaced(bench)
     after.token = after.sync().get_json()['token']
@@ -69,19 +69,19 @@ def test_the_record_moves_to_the_current_key_once_the_daemon_uses_the_new_token(
     assert answer.status_code == 200
     assert 'token' not in answer.get_json()
     assert after.paired_record()['token_key'] == fingerprint(NEW_KEY)
-    assert after.relay.previous_key_daemons() == []
+    assert after.relay.previous_key_connectors() == []
     [moved] = after.log.events('token_key_moved')
-    assert (moved['daemon'], moved['group']) == (DAEMON, GROUP)
+    assert (moved['connector'], moved['group']) == (CONNECTOR, GROUP)
 
 
-def test_a_record_that_names_another_daemon_by_the_write_is_not_moved(bench):
-    """The race the gate cannot see: a request whose daemon passed the gate, the group's
-    record naming another daemon by the time the move is written (paired again meanwhile).
-    The move is the record's daemon's alone."""
+def test_a_record_that_names_another_connector_by_the_write_is_not_moved(bench):
+    """The race the gate cannot see: a request whose connector passed the gate, the group's
+    record naming another connector by the time the move is written (paired again meanwhile).
+    The move is the record's connector's alone."""
     bench.paired()
     after = replaced(bench)
     paired_at = after.paired_record()['paired_at']
-    assert after.relay.key_used(SECOND_DAEMON, GROUP, 'current', 'sync', paired_at) is None
+    assert after.relay.key_used(SECOND_CONNECTOR, GROUP, 'current', 'sync', paired_at) is None
     assert after.paired_record()['token_key'] == fingerprint(KEY)
     assert after.log.events('token_key_moved') == []
 
@@ -98,10 +98,10 @@ def test_each_use_of_the_previous_key_writes_a_line(bench):
     after = replaced(bench)
     after.sync()
     after.sync()
-    after.client.get('/printer/daemon/ping', headers=after.headers())
+    after.client.get('/printer/connector/ping', headers=after.headers())
     lines = after.log.events('previous_key_used')
     assert [line['route'] for line in lines] == ['sync', 'sync', 'ping']
-    assert all((line['daemon'], line['group']) == (DAEMON, GROUP) for line in lines)
+    assert all((line['connector'], line['group']) == (CONNECTOR, GROUP) for line in lines)
 
 
 @pytest.mark.parametrize('route', ['ack', 'start', 'ping'])
@@ -111,10 +111,10 @@ def test_the_previous_key_is_accepted_on_every_route_with_a_token(bench, route):
     after = replaced(bench)
     answer = {'ack': lambda: after.ack(job, ok=False, code='delivery.job_failed'),
               'start': lambda: after.start(job),
-              'ping': lambda: after.client.get('/printer/daemon/ping',
+              'ping': lambda: after.client.get('/printer/connector/ping',
                                                headers=after.headers())}[route]()
     assert answer.status_code == 200
-    # Only the sync hands out the new token: every daemon syncs.
+    # Only the sync hands out the new token: every connector syncs.
     assert 'token' not in answer.get_json()
 
 
@@ -131,31 +131,31 @@ def test_a_token_under_a_removed_key_is_refused_repair(bench):
 
 def test_an_emergency_replacement_refuses_every_token(bench):
     bench.paired()
-    bench.offer(code=OTHER_CODE, daemon=SECOND_DAEMON)
+    bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR)
     bench.relay.pair(RIO, OTHER_CODE)
-    bench.offer(code=OTHER_CODE, daemon=SECOND_DAEMON)
+    bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR)
     second = bench.token
     after = replaced(bench, keep_previous=False)
-    for token in (second, bench.relay.issue_token(DAEMON, GROUP,
+    for token in (second, bench.relay.issue_token(CONNECTOR, GROUP,
                                                   bench.paired_record()['paired_at'])):
         answer = after.sync(token=token)
         assert (answer.status_code, answer.get_json()) == (401, {'error': 'repair'})
-    assert after.relay.previous_key_daemons() == []
+    assert after.relay.previous_key_connectors() == []
     assert after.log.events('previous_key_used') == []
 
 
-def test_previous_key_daemons_lists_exactly_the_daemons_not_yet_renewed(bench):
+def test_previous_key_connectors_lists_exactly_the_connectors_not_yet_renewed(bench):
     bench.paired()
     first = bench.token
-    bench.offer(code=OTHER_CODE, daemon=SECOND_DAEMON, name='Lab X1')
+    bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR, name='Lab X1')
     bench.relay.pair(RIO, OTHER_CODE)
-    bench.offer(code=OTHER_CODE, daemon=SECOND_DAEMON, name='Lab X1')
+    bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR, name='Lab X1')
     second = bench.token
     after = replaced(bench)
     renewed = after.sync(token=second).get_json()['token']
     after.sync(token=renewed)
-    assert after.relay.previous_key_daemons() == [
-        {'group': GROUP, 'daemon': DAEMON, 'printer_name': 'Shop H2S'}]
+    assert after.relay.previous_key_connectors() == [
+        {'group': GROUP, 'connector': CONNECTOR, 'printer_name': 'Shop H2S'}]
     assert after.paired_record(OTHER_GROUP)['token_key'] == fingerprint(NEW_KEY)
     assert after.sync(token=first).status_code == 200
 
@@ -184,7 +184,7 @@ def test_a_store_that_fails_the_move_answers_the_sync_and_tries_again_at_the_nex
     assert after.paired_record()['token_key'] == fingerprint(NEW_KEY)
 
 
-def test_a_daemon_unpaired_meanwhile_is_refused_and_no_record_is_written(bench):
+def test_a_connector_unpaired_meanwhile_is_refused_and_no_record_is_written(bench):
     bench.paired()
     after = replaced(bench)
     after.token = after.sync().get_json()['token']
@@ -193,12 +193,12 @@ def test_a_daemon_unpaired_meanwhile_is_refused_and_no_record_is_written(bench):
     assert f'printer/paired/{GROUP}.json' not in after.store.records
 
 
-def test_a_daemon_paired_after_the_replacement_collects_a_token_under_the_current_key():
+def test_a_connector_paired_after_the_replacement_collects_a_token_under_the_current_key():
     keys = SecretKeys(current=NEW_KEY, previous=KEY)
     bench = Bench(keys=keys)
     bench.paired()
     assert bench.paired_record()['token_key'] == fingerprint(NEW_KEY)
-    assert bench.relay.previous_key_daemons() == []
+    assert bench.relay.previous_key_connectors() == []
     assert 'token' not in bench.sync().get_json()
 
 
@@ -219,19 +219,19 @@ def test_no_line_holds_either_key_or_either_token(bench):
 def test_the_hosted_relay_hands_the_new_token_only_over_https():
     bench = Bench(settings=RelaySettings(dev=False))
     bench.keys = SecretKeys(current=KEY)
-    body = {'code': 'B6MQDN77', 'daemon': DAEMON}
+    body = {'code': 'B6MQDN77', 'connector': CONNECTOR}
     post = bench.client.post
-    post('/printer/daemon/pair', json=body, base_url='https://relay.test', headers=AGENT)
+    post('/printer/connector/pair', json=body, base_url='https://relay.test', headers=AGENT)
     bench.relay.pair(ALEX, 'B6MQDN77')
-    token = post('/printer/daemon/pair', json=body, base_url='https://relay.test',
+    token = post('/printer/connector/pair', json=body, base_url='https://relay.test',
                  headers=AGENT).get_json()['token']
     after = Bench(store=bench.store, clock=bench.clock, files=bench.files,
                   keys=SecretKeys(current=NEW_KEY, previous=KEY),
                   settings=RelaySettings(dev=False))
     headers = dict(AGENT, Authorization=f'Bearer {token}')
-    plain = after.client.post('/printer/daemon/sync', json={}, headers=headers)
+    plain = after.client.post('/printer/connector/sync', json={}, headers=headers)
     assert plain.status_code == 403 and 'token' not in plain.get_json()
-    secure = after.client.post('/printer/daemon/sync', json={}, headers=headers,
+    secure = after.client.post('/printer/connector/sync', json={}, headers=headers,
                                base_url='https://relay.test')
     assert secure.status_code == 200 and secure.get_json()['token']
 

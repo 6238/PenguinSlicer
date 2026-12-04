@@ -5,7 +5,7 @@ requires-python = ">=3.11"
 [manifest]
 members = [
     "penguin-delivery",
-    "penguin-delivery-daemon",
+    "penguin-delivery-connector",
     "penguin-delivery-relay",
 ]
 
@@ -640,7 +640,7 @@ name = "penguin-delivery"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "penguin-delivery-daemon" },
+    { name = "penguin-delivery-connector" },
     { name = "penguin-delivery-relay" },
 ]
 
@@ -656,7 +656,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "penguin-delivery-daemon", editable = "daemon" },
+    { name = "penguin-delivery-connector", editable = "connector" },
     { name = "penguin-delivery-relay", editable = "relay" },
 ]
 
@@ -671,9 +671,9 @@ dev = [
 ]
 
 [[package]]
-name = "penguin-delivery-daemon"
+name = "penguin-delivery-connector"
 version = "1.1.0"
-source = { editable = "daemon" }
+source = { editable = "connector" }
 dependencies = [
     { name = "bambulabs-api" },
     { name = "paho-mqtt" },

@@ -7,11 +7,11 @@ printer-closing-leftovers.
     together/.venv/bin/python together/look_closing_walk.py index <folder>
     together/.venv/bin/python together/look_closing_walk.py last <front server's address> <folder>
 
-From no printer paired: pairing with the daemon's code, real parts laid out and sliced (the real
+From no printer paired: pairing with the connector's code, real parts laid out and sliced (the real
 Orca, under the real-Orca lock, by the slice service the front server calls), the plate sent and
 followed to a finished print and the last-print note; then a second plate, sent and cancelled
 while it uploads; the same plate sent again and the page refreshed during its print; and
-unpairing. The pairing code is the one the daemon's `pair` showed; the daemon's `run` must be
+unpairing. The pairing code is the one the connector's `pair` showed; the connector's `run` must be
 running and the printer must not be paired. The simulated printer must read an upload at a pace
 (`--upload-bytes-per-second 40000`) so that Cancel sending meets it on its way, and play its print
 slowly enough for the details to be pictured during it (`--step-seconds 15`).
@@ -245,8 +245,8 @@ def last_step(url, folder):
 FINAL = "../final/{w}-{n}-{name}-mockup.png"
 STEPS = [
     ("no-printer", "No printer paired: the icon says so; its details hold the pairing form", FINAL),
-    ("code-typed", "The daemon's code typed into the form", FINAL),
-    ("paired-waiting", "Paired: the notification, and the grey dot until the daemon's first sync", None),
+    ("code-typed", "The connector's code typed into the form", FINAL),
+    ("paired-waiting", "Paired: the notification, and the grey dot until the connector's first sync", None),
     ("free", "The printer free", FINAL),
     ("parts", "The Parts step with two real parts", FINAL),
     ("settings", "The Settings step", FINAL),

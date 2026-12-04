@@ -12,7 +12,7 @@ printer-status icon with the printer details, pairing and unpairing, the Send st
 a printer, the print card after Send with Cancel sending, a print that has gone quiet with Stop
 following, the last-print note, and coming back to the Send step to a print are built, with the
 page's following of a print's progress underneath them, and joined with the real front server,
-relay and daemon against a simulated printer on one machine; none of it has met a real printer.
+relay and connector against a simulated printer on one machine; none of it has met a real printer.
 One item of phase 5 is not built: the Layout step's line of figures still names the printer
 profile, not the paired printer.
 What waits for the real printer, and for later phases, is listed in
@@ -132,11 +132,11 @@ The plan's terms hold here. The ones this guide leans on, each in a sentence:
   plate configuration being sliced by the slice service. The **sliced file** is what Orca
   writes and the printer runs.
 - A **delivery job** is one sliced file on its way to one printer, from Send to the end of
-  its print. The **daemon** is printer delivery's program on the computer beside the
-  printer (the plan calls that computer the daemon's computer); the wizard never talks to
+  its print. The **connector** is printer delivery's program on the computer beside the
+  printer (the plan calls that computer the connector's computer); the wizard never talks to
   it, and the panel calls it "the PenguinSlicer program on the computer beside the
   printer". The **relay** is printer delivery's other half,
-  which runs inside the front server, hands delivery jobs to the daemon and holds the
+  which runs inside the front server, hands delivery jobs to the connector and holds the
   printer's last status.
 
 A user never reads the word "job". What is sliced and printed is a plate, named in words
@@ -1647,7 +1647,7 @@ button is off and follows the stage ("Sending…", "Heating…", "Printing…", 
 person…"). Under the track the card gives the stage in the words of printer delivery's
 progress report, whose nine stages are in
 [printer delivery's guide](../delivery/README.md#the-stages-what-a-user-sees-and-what-can-be-cancelled).
-The three waits (for the daemon, for the printer, for an earlier print), the fetch and
+The three waits (for the connector, for the printer, for an earlier print), the fetch and
 the upload stand under Sending, and starting and "start not shown yet" under Starting. Printer
 delivery calls a print printing as soon as the computer beside the printer says the start went
 through; until the printer's own first report arrives, the card still stands under Starting, so
@@ -1694,7 +1694,7 @@ estimate".
 | Busy with the user's own other plate, sent from another tab or browser | The busy card in the user's own words: "Shop H2S is busy: printing your other plate." ("receiving your other plate." while it is on its way, "waiting for a person, printing your other plate." while it waits, with what to do at the printer in amber), what it is, how far, the time left and the expected finish, and the same line: "Send comes back when the printer is free; nothing queues." Send is off and this sliced plate stays ready. The print card is not shown here: it belongs to the tab that sent the plate, and the printer details show the print with "(you)". A print the page cannot yet tell apart from its own plate's (a send of its own just accepted, or the front server not yet asked which plate the user's print is, at the opening or after a change of group) is never called "your other plate": Send stays off and follows the print's stage instead, until the front server says which plate it is; when the front server refused to say, the page asks again with the printer's next status, so the busy card comes back within about ten seconds |
 | Busy with a print nobody sent from PenguinSlicer | The busy card with what the printer itself reports: "Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.", with the percent, layer, time left and expected finish, and no sender or description, since there is none. The same line about nothing queuing |
 | Offline | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", with Download. No guess at the cause |
-| Out of the daemon's reach | An amber message: "Shop H2S does not answer the computer beside it, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download |
+| Out of the connector's reach | An amber message: "Shop H2S does not answer the computer beside it, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download |
 | A state not understood | An amber message: "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download |
 | Not heard from yet | Send is off, with one line: "Waiting to hear from Shop H2S." This lasts a few seconds after the front server restarts and up to half a minute after pairing |
 | No printer paired | An amber message with a link that opens the printer details, where the pairing form is ([Pairing a printer](#pairing-a-printer)), and Download. The step has no pairing form of its own, and nothing on it names a printer |
@@ -1710,7 +1710,7 @@ has cleared.
 
 ### A print that has gone quiet
 
-During a print the daemon reports every ten seconds. If nothing has arrived for 40 seconds
+During a print the connector reports every ten seconds. If nothing has arrived for 40 seconds
 the print has **gone quiet** (printer delivery's guide calls such a progress report
 stale): the print card keeps its last figures, greyed, and an amber
 line on it says "No news from Shop H2S since 11:02 am. The print may still be running;
@@ -1723,7 +1723,7 @@ the print for two minutes, printer delivery takes the print as ended and the car
 the failed print card. After two
 minutes without news the printer-status icon turns to Offline. "Gone quiet" is about a
 print, from 40 seconds; "Offline" is about the printer, from two minutes. When both hold,
-which is whenever a followed print's daemon has been silent for more than two minutes,
+which is whenever a followed print's connector has been silent for more than two minutes,
 the print's rows win: the icon says Offline, and the Send step and the printer details go
 on showing the print card or the busy card with its greyed figures, not the Offline
 message, which says nothing of the print.
@@ -1735,13 +1735,13 @@ following**. It asks in a confirmation: "Stop following this print? PenguinSlice
 longer show its progress and cannot say how it ended. The print itself is not stopped;
 that is done at the printer's screen." with **Stop following** and Keep following. After
 it, the card goes, a notification says "Stopped following your print on Shop H2S. How it
-ended is not known.", and Send comes back once the daemon answers again and the printer
+ended is not known.", and Send comes back once the connector answers again and the printer
 is free. If the printer starts reporting the print again before the user confirms,
 stopping is refused and the card simply shows the fresh figures. The wizard only
 withholds the link from other users; that a request to stop following really comes from
 the sender is checked by printer delivery
 ([its guide](../delivery/README.md#stop-following)). If the sender is away, the print
-holds the printer until the daemon reports again or until the relay gives the print up
+holds the printer until the connector reports again or until the relay gives the print up
 by its own rule, after a day without word. A plate that the relay had not yet allowed to
 start needs none of this: Cancel sending is still offered.
 
@@ -1765,7 +1765,7 @@ header and not on the Send step alone.
 | Heating, or Printing 61% (blue, pulsing) | A print is going on, whoever started it |
 | Waiting (amber) | The print waits for a person at the printer |
 | Failed (red) | A print ended on a fault someone at the printer has to see to |
-| Offline (grey) | The daemon has not been heard from for two minutes; or the daemon answers but cannot reach the printer |
+| Offline (grey) | The connector has not been heard from for two minutes; or the connector answers but cannot reach the printer |
 | A grey dot and "?" | The printer reports a state PenguinSlicer does not understand yet, so nobody can tell whether it is free |
 | No printer (grey) | The current group has no printer paired |
 | A grey dot and "…" | A printer is paired and nothing has been heard from it yet: for a few seconds after the front server restarts, for up to half a minute after pairing, and while the wizard's own page shows that a sign-in could not be made ([Signing in](#signing-in)) |
@@ -1773,12 +1773,12 @@ header and not on the Send step alone.
 A printer not yet heard from shows the grey dot and "…", with "Waiting to hear from Shop
 H2S." on the Send step, so that a user sees a state and not a hole; a print card that
 was showing keeps its last figures for those seconds. A page first opened during those
-seconds shows the same grey dot and "…", and the Send step's line, until the daemon's
+seconds shows the same grey dot and "…", and the Send step's line, until the connector's
 next report.
 
 The printer's name ("Shop H2S") is the one the printer itself reports, the name its owner
-gave it at the printer. The daemon sends it when the printer is paired, and nobody types
-it ([printer delivery's guide](../delivery/README.md#how-a-group-and-a-daemon-are-paired)).
+gave it at the printer. The connector sends it when the printer is paired, and nobody types
+it ([printer delivery's guide](../delivery/README.md#how-a-group-and-a-connector-are-paired)).
 
 **The printer details** are a joined box that opens from the icon, as a tab that grows
 down from it. They open after the pointer has rested on the icon for a moment, so a
@@ -1799,7 +1799,7 @@ They hold basic information only, under the printer's name:
 | Failed | Who sent it, and when it stopped and at which layer |
 | A print gone quiet | The last figures, and "No news since 11:02 am.", with Stop following for the sender of the print only. This row holds for as long as the print is followed, also after the icon has turned to Offline |
 | Offline, with no print followed | "Not heard from for 7 minutes." If the front server has restarted since it last heard from the printer, it can only say "Not heard from for at least 3 minutes." |
-| Out of the daemon's reach | "Shop H2S does not answer the computer beside it. Check that the printer is switched on and on its network." |
+| Out of the connector's reach | "Shop H2S does not answer the computer beside it. Check that the printer is switched on and on its network." |
 | A state not understood | "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen." |
 | Not heard from yet | "Waiting to hear from Shop H2S." Just after a code was typed: "The PenguinSlicer program on the computer beside the printer has not finished pairing." |
 | No printer paired | "PenguinSlicer needs to be paired with a printer.", and the pairing form |
@@ -1814,7 +1814,7 @@ built until the owner rules. And when the program beside the printer is older th
 current one: "The PenguinSlicer program on the computer beside Shop H2S is out of date.",
 with the link "How to update it" to the
 [page on how to pair a printer](../docs/guides/how-to-pair-a-printer.md), as printer
-delivery's guide recommends ([Daemon versions](../delivery/README.md#daemon-versions)).
+delivery's guide recommends ([Connector versions](../delivery/README.md#connector-versions)).
 
 Users of one group see each other's names and a one-line description of the plate that is
 printing. Nobody outside the group sees either.
@@ -1849,8 +1849,8 @@ What happens when a code is typed into the form:
 
 | What happens | What the user sees |
 |---|---|
-| The code is one a daemon is showing | The form goes. A notification says "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it." The icon shows a grey dot and "…" until the daemon first reports, within about half a minute, and then the printer's state |
-| No daemon is showing that code | At once, in red under the field, printer delivery's sentence, of this kind: "No computer beside a printer is showing that code right now. Check the code and try again in a moment." Every wrong code gets this one answer, whether it was mistyped, has run out or was already used, so that a guesser learns nothing from the answer. It is also the answer for a right code typed in the half minute after the front server restarts, which is why it says "in a moment" |
+| The code is one a connector is showing | The form goes. A notification says "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it." The icon shows a grey dot and "…" until the connector first reports, within about half a minute, and then the printer's state |
+| No connector is showing that code | At once, in red under the field, printer delivery's sentence, of this kind: "No computer beside a printer is showing that code right now. Check the code and try again in a moment." Every wrong code gets this one answer, whether it was mistyped, has run out or was already used, so that a guesser learns nothing from the answer. It is also the answer for a right code typed in the half minute after the front server restarts, which is why it says "in a moment" |
 | Too many wrong codes from this user | The field and the button are off, with printer delivery's sentence, of this kind: "Too many wrong codes. Wait a minute, then try again." The wait it names follows from printer delivery's limit, built at ten wrong codes a minute for each user |
 | The group already has a printer paired | In red under the field, printer delivery's sentence, of this kind: "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code." The form is offered only when no printer is paired, so a user meets this only when another page paired one a moment before |
 
@@ -2411,12 +2411,12 @@ to.
 | Outside Onshape, a sign-in with Onshape that lasts thirty days from its last use; inside the panel, the Connect button with its small window and a sign-in that lasts as long as Onshape's | The front server, phases 3 and 4 | [Signing in](#signing-in) |
 | Signing out, outside Onshape | The front server, phase 3 | [Sign-out](#sign-out) |
 | A user's groups read again from Onshape by the front server itself: at every sign-in with Onshape, and inside the panel when a document's company is one the sign-in does not list | The front server, phases 3 and 4 | [The current group](#the-current-group) |
-| The printer's own name, sent by the daemon when the printer is paired | Printer delivery, phase 5 | [The printer-status icon](#the-printer-status-icon) |
+| The printer's own name, sent by the connector when the printer is paired | Printer delivery, phase 5 | [The printer-status icon](#the-printer-status-icon) |
 | A request to stop following accepted only from the sender of the print | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 | Whether Onshape tells a panel the user and the company | The Onshape integration, phase 4 | [To be confirmed inside Onshape, in phase 4](#to-be-confirmed-inside-onshape-in-phase-4) |
 | Who sent a print, a one-line description of the plate, when the last print ended and who sent it, the layer of a failure | Printer delivery, phase 5 | The printer details, the busy card, the last-print note |
 | The signed-in user's own running print and last print | Printer delivery, phase 5 | A page coming back |
-| The time a daemon went silent, kept across a restart of the front server | Printer delivery, phase 5 | "Not heard from for 7 minutes." |
+| The time a connector went silent, kept across a restart of the front server | Printer delivery, phase 5 | "Not heard from for 7 minutes." |
 | A print started at the printer reported as a print with no sender | Printer delivery, phase 5 | The busy card |
 
 ## How well it must do it
@@ -2674,7 +2674,7 @@ to start. A print is stopped at the printer.
 
 **A restart or a deploy** costs a user a pause and nothing else. The front server restarting pauses requests, which are retried, and closes progress
 streams, which reopen; nobody is signed out. For a few seconds the printer-status icon
-shows a grey dot and "…" and a print card keeps its last figures, until the daemon next
+shows a grey dot and "…" and a print card keeps its last figures, until the connector next
 reports. The slice service restarting loses a waiting or running slice, which the page
 starts again by itself from the browser's storage, so the slicing card goes back to its
 start with a line saying why. A plate submitted while the slice service is stopping
@@ -3009,7 +3009,7 @@ step, with the machine's figures and never a part's name. A use in which the vie
 no frame rate to report, and sends no summary. The layout code failing on a part is told apart from
 the page asking the layout code for something wrong, which is reported as the page's own failure.
 
-Of phase 5, every item but one is built and joined with the real front server, relay and daemon
+Of phase 5, every item but one is built and joined with the real front server, relay and connector
 against the simulated printer, and unproven at the H2S; the one not built is the last below. The wizard's fast tests and browser tests run it
 against a stand-in that answers every printer request as the contract and its examples say; the
 joined suite runs it over the real chain (the last item below). Built:
@@ -3111,7 +3111,7 @@ joined suite runs it over the real chain (the last item below). Built:
   help), not what to check, which only the printer's own help knows.
 
 - **Joined with the real front server and relay**: the real wizard has been walked in a browser
-  over the real front server, the real relay, the real daemon and the simulated printer, on one
+  over the real front server, the real relay, the real connector and the simulated printer, on one
   machine: from a page with no printer paired, through pairing in the printer details, slicing
   and Send, to a finished print and the last-print note, the print card and the icon following
   every stage; and the common cases around it (a send refused because another user's plate got
@@ -3248,12 +3248,12 @@ What the printer-status icon and the printer details show afterwards is not deci
 given up, two endings apart from a failed print, each with a sentence that the outcome is
 unknown. The icon's "Failed" means a fault at the printer that
 someone has to see to, and the printer details' Failed row says when the print stopped
-and at which layer; neither is true here. The daemon is still silent at that moment, so
+and at which layer; neither is true here. The connector is still silent at that moment, so
 the printer's own state is not known either.
 
 | Option | What a user sees | What it costs |
 |---|---|---|
-| A state of its own: the icon shows what the daemon reports once it is heard from (Offline until then), and the printer details carry one line until the next print, "Stopped following Alex Chen's print at 11:40 am. How it ended is not known." or "Gave up following Alex Chen's print after 24 hours without news. How it ended is not known." | The truth, in words that never say the print failed | Printer delivery must report this ending apart from a failure at the printer, which is an ask on it; the line is the wizard's, since it is a state |
+| A state of its own: the icon shows what the connector reports once it is heard from (Offline until then), and the printer details carry one line until the next print, "Stopped following Alex Chen's print at 11:40 am. How it ended is not known." or "Gave up following Alex Chen's print after 24 hours without news. How it ended is not known." | The truth, in words that never say the print failed | Printer delivery must report this ending apart from a failure at the printer, which is an ask on it; the line is the wizard's, since it is a state |
 | Shown as Failed | A red icon and "failed" for a print that may have finished well | Nothing to build. It sends someone to the printer to look for a fault |
 | Nothing is shown | The print vanishes from the panel; the sender, coming back, finds no trace of it | Nothing |
 
@@ -3384,15 +3384,15 @@ showing the sentence.
   ([Unpairing while a delivery job has not ended](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended)).
 - **Pairing again.** A group that types a code while it has a printer is refused with
   printer delivery's sentence (the group already has a printer, unpair it first), and
-  until a pairing's daemon finishes it the printer details say that the PenguinSlicer
+  until a pairing's connector finishes it the printer details say that the PenguinSlicer
   program on the computer beside the printer has not finished pairing; a pairing not
   finished within fifteen minutes is removed. Those are printer delivery's
   recommendations, and what is built
   ([Pairing again: three cases](../delivery/README.md#pairing-again-three-cases)).
-- **An old daemon.** The printer details tell the group when its daemon is older than the
+- **An old connector.** The printer details tell the group when its connector is older than the
   current one, with how to install the new one. That is printer delivery's
   recommendation, and what is built
-  ([Daemon versions](../delivery/README.md#daemon-versions)).
+  ([Connector versions](../delivery/README.md#connector-versions)).
 - **What the printer's required mode costs a group,** which the page on how to pair a
   printer must state once it is known
   ([The printer's required mode](../delivery/README.md#the-printers-required-mode)).

@@ -3,7 +3,7 @@ data: {"version": "20261128T170512Z-9c4e21a"}
 
 event: progress
 id: 1
-data: {"job": "j5b20e7c4", "state": "queued", "stage": "waiting_for_daemon", "stage_label": "Waiting for the computer beside the printer", "elapsed_s": 0.0, "sequence": 1, "file": "Gusset_Plate-20261128-1205.gcode.3mf"}
+data: {"job": "j5b20e7c4", "state": "queued", "stage": "waiting_for_connector", "stage_label": "Waiting for the computer beside the printer", "elapsed_s": 0.0, "sequence": 1, "file": "Gusset_Plate-20261128-1205.gcode.3mf"}
 
 event: progress
 id: 3

@@ -1,7 +1,7 @@
 {
   "format": 1,
   "group": "61a9c0d2e4b7f80012345678",
-  "daemon": "d3f8a61c09b27e450",
+  "connector": "d3f8a61c09b27e450",
   "printer_name": "Shop H2S",
   "printer_model": "H2S",
   "paired_by": {"user_key": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Alex Chen"},

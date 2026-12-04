@@ -231,34 +231,34 @@ def test_the_contract_codes_are_read():
     assert len(CODES) >= 30
 
 
-def _daemon_ids(value):
-    """Every daemon id an example holds: a field `daemon` that is text, and the word after
-    "daemon " in any text (an error report's `detail`)."""
+def _connector_ids(value):
+    """Every connector id an example holds: a field `connector` that is text, and the word after
+    "connector " in any text (an error report's `detail`)."""
     if isinstance(value, dict):
         for key, item in value.items():
-            if key == "daemon" and isinstance(item, str):
+            if key == "connector" and isinstance(item, str):
                 yield item
             else:
-                yield from _daemon_ids(item)
+                yield from _connector_ids(item)
     elif isinstance(value, list):
         for item in value:
-            yield from _daemon_ids(item)
+            yield from _connector_ids(item)
     elif isinstance(value, str):
-        yield from re.findall(r"\bdaemon (d[0-9a-z]+)\b", value)
+        yield from re.findall(r"\bconnector (d[0-9a-z]+)\b", value)
 
 
-def test_every_daemon_id_in_the_examples_has_the_contracts_form():
+def test_every_connector_id_in_the_examples_has_the_contracts_form():
     # contracts/relay-caller.md, the paired-printer record: `d` and sixteen lowercase
     # hexadecimal digits, the only form the real relay accepts.
-    form = re.search(r"`daemon` \| string \| The daemon id[^|]*: `d` and (\w+) lowercase "
+    form = re.search(r"`connector` \| string \| The connector id[^|]*: `d` and (\w+) lowercase "
                      r"hexadecimal digits", RELAY.read_text())
-    assert form and form.group(1) == "sixteen", "the contract's form of a daemon id is read"
+    assert form and form.group(1) == "sixteen", "the contract's form of a connector id is read"
     found = []
     for path in sorted((CONTRACTS / "examples").rglob("*.json")):
-        found += [(path.name, daemon) for daemon in _daemon_ids(json.loads(path.read_text()))]
+        found += [(path.name, connector) for connector in _connector_ids(json.loads(path.read_text()))]
     assert len({name for name, _ in found}) >= 9, found
-    wrong = [(name, daemon) for name, daemon in found
-             if not re.fullmatch(r"d[0-9a-f]{16}", daemon)]
+    wrong = [(name, connector) for name, connector in found
+             if not re.fullmatch(r"d[0-9a-f]{16}", connector)]
     assert not wrong, wrong
 
 

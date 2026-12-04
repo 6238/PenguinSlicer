@@ -19,7 +19,7 @@ from waitress.channel import HTTPChannel
 from waitress.task import ErrorTask
 from waitress.utilities import RequestEntityTooLarge
 
-from . import configuration, daemon_routes, parts, slices
+from . import configuration, connector_routes, parts, slices
 from .app import EXTENSION, VERSION_HEADER, create_app
 from .errors import error_report
 from .parts import MAX_PART_BYTES
@@ -51,12 +51,12 @@ CONNECTION_LIMIT = 400
 #: machine (together/tests/test_limits.py, 52,428,800 bytes): the stand-in's slice, the
 #: storing and the download back took 0.89 s together.
 FINISH_STORING_S = 10
-#: The longest a stop lets the answers to the daemons' requests in flight be sent once the
+#: The longest a stop lets the answers to the connectors' requests in flight be sent once the
 #: relay has stopped (*proposed*), or the stop's own bound when that is shorter: the relay's
-#: stop answers every held sync at once, and a daemon's fetch of a sliced file in flight is
+#: stop answers every held sync at once, and a connector's fetch of a sliced file in flight is
 #: let finish within it. Measured on one machine (tests/test_real_relay.py): fifty held
 #: syncs answered and sent in well under a second.
-DAEMON_ANSWERS_S = 5
+CONNECTOR_ANSWERS_S = 5
 #: How long one round of that wait waits for the web server's sockets; the round ends at
 #: once when a socket is ready.
 SEND_ROUND_S = 0.05
@@ -90,7 +90,7 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
                          "detail": str(exc)}), file=stdout, flush=True)
         print(f"penguin_front serve: {exc}", file=stderr, flush=True)
         return 2
-    in_flight = InFlight(app, apart=daemon_routes.is_daemon_request)
+    in_flight = InFlight(app, apart=connector_routes.is_connector_request)
     server = waitress.create_server(in_flight, host=args.host, port=args.port,
                                     threads=settings.threads, ident="",
                                     max_request_body_size=MAX_BODY_BYTES + 1,
@@ -138,8 +138,8 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
 def _run(server):
     """Serve until asked to stop (a signal, or `stop_server`). Unlike waitress's own `run`,
     the stop leaves every connection open and the web server's threads running, so that the
-    stop can answer the daemons' requests in flight once the relay has stopped
-    (`_send_daemon_answers`) before it closes them. The wait for the sockets is waitress's
+    stop can answer the connectors' requests in flight once the relay has stopped
+    (`_send_connector_answers`) before it closes them. The wait for the sockets is waitress's
     `select` loop, as its own `run` uses by default (at most `CONNECTION_LIMIT` connections,
     well under `select`'s 1,024)."""
     try:
@@ -149,31 +149,31 @@ def _run(server):
         pass
 
 
-def _send_daemon_answers(server, in_flight, clock, log, bound):
+def _send_connector_answers(server, in_flight, clock, log, bound):
     """After the relay's stop has answered every held sync: no new connection is taken, and
-    the web server's loop runs until each daemon's request in flight has been answered and
+    the web server's loop runs until each connector's request in flight has been answered and
     every answer waiting in a connection's buffer has been sent, for at most `bound` seconds
-    on the clock; past it the line `stop_daemon_answers_cut` (`bound_s`, `in_flight`)."""
+    on the clock; past it the line `stop_connector_answers_cut` (`bound_s`, `in_flight`)."""
     wasyncore.dispatcher.close(server)       # the listening socket only
     end = clock.now() + bound
     while True:
-        if not daemon_answers_waiting(list(server._map.values()), in_flight):
+        if not connector_answers_waiting(list(server._map.values()), in_flight):
             return
         if clock.now() >= end:
-            log.write("stop_daemon_answers_cut", bound_s=bound,
+            log.write("stop_connector_answers_cut", bound_s=bound,
                       in_flight=in_flight.count_apart())
             return
         wasyncore.poll(SEND_ROUND_S, server._map)
 
 
-def daemon_answers_waiting(channels, in_flight):
-    """Whether the stop still has a daemon's answer to send: a daemon's request being served,
-    or a connection that carried a daemon's request (`daemon`) with a request queued and not
+def connector_answers_waiting(channels, in_flight):
+    """Whether the stop still has a connector's answer to send: a connector's request being served,
+    or a connection that carried a connector's request (`connector`) with a request queued and not
     yet started or an answer not yet all sent. A page's connection is never waited for: its
     progress stream is ended after, and a page that reads slowly must not hold the stop."""
     if in_flight.count_apart():
         return True
-    return any(getattr(channel, "daemon", False)
+    return any(getattr(channel, "connector", False)
                and (getattr(channel, "total_outbufs_len", 0) or getattr(channel, "requests", ()))
                for channel in channels)
 
@@ -218,7 +218,7 @@ def dev_identity_reachable(host):
     return (f"the development identity is on and the front server listens on {host}, not "
             "only on this machine's loopback address (127.0.0.1): anyone who can reach "
             "that address is signed in without a password, and can pair a printer and "
-            "start a print on it; and the relay accepts daemons over plain HTTP, so their "
+            "start a print on it; and the relay accepts connectors over plain HTTP, so their "
             "tokens and the sliced files they fetch cross the network unencrypted")
 
 
@@ -245,8 +245,8 @@ def _begin(args, settings, app, log, ctx, server, on_listening, stderr):
     if ctx["relay"] is not None:
         if ctx["relay_key_made"]:
             log.write("relay_key_made", detail="no relay secret key given: one was made and "
-                      "is kept in memory only, so after a restart every daemon's token fails "
-                      "and each daemon must be paired again")
+                      "is kept in memory only, so after a restart every connector's token fails "
+                      "and each connector must be paired again")
         # Before the web server serves its first request, as the relay's contract asks. A
         # start that fails stops the front server's start (`RelayStartFailed`): a front
         # server that served pages but no printer would hide the fault, and a deploy that
@@ -277,17 +277,17 @@ def _end(follower, ctx, server, log, settings, in_flight, clock):
     deadline = StopDeadline(clock, settings.stop_s)
     # The relay first, while the web server still holds its connections: it answers its
     # held syncs at once and calls each delivery job's listener with None, so its progress
-    # streams end with the pages' others below; then the daemons' answers are sent before
-    # anything is closed, so that each daemon reconnects to the next start at once.
+    # streams end with the pages' others below; then the connectors' answers are sent before
+    # anything is closed, so that each connector reconnects to the next start at once.
     if ctx.get("relay_started"):
         stop_relay(ctx["relay"], log)
-        _send_daemon_answers(server, in_flight, clock, log, deadline.bound(DAEMON_ANSWERS_S))
+        _send_connector_answers(server, in_flight, clock, log, deadline.bound(CONNECTOR_ANSWERS_S))
     ctx["collector"].stop()
     ctx["streams"].stop()
     follower.stop()
     # A sliced file being written now is let finish, for a bounded time: a write cut short
     # leaves a temporary file (the sweep of the next start removes it) and the slice job to be
-    # collected again. The followings are daemon threads, ended with the process.
+    # collected again. The followings are background threads, ended with the process.
     bound = deadline.bound(FINISH_STORING_S)
     if not follower.finish_storing(bound):
         log.write("stop_storing_cut", bound_s=bound)
@@ -334,9 +334,9 @@ def large_body_refusal(method, path, length):
                                      f"cap {slices.MAX_PLATE_CONFIGURATION_BYTES:,}")
     if (method, path) == ("PUT", "/api/configuration"):
         return 422, configuration.over_size(length)
-    if path.startswith(daemon_routes.PREFIX):
+    if path.startswith(connector_routes.PREFIX):
         # The relay's own limit (65,536 bytes) is far below: this bound is met only by a
-        # body no daemon sends, and it keeps the web server from spooling it to disk.
+        # body no connector sends, and it keeps the web server from spooling it to disk.
         return 400, error_report("front.bad_request",
                                  f"a body of {length:,} bytes or more on the relay's path, "
                                  f"over the {MAX_BODY_BYTES:,} any request may hold; it was "
@@ -368,20 +368,20 @@ def _channel_refusing_large_bodies(log, version):
             self.content_length = len(body)
             self.write(body)
             log.write("error", code=report["code"], status=status, method=method,
-                      path=daemon_routes.logged_path({"PATH_INFO": path}),
+                      path=connector_routes.logged_path({"PATH_INFO": path}),
                       detail=report.get("detail"))
 
     class Channel(HTTPChannel):
         error_task_class = RefusingTask
-        #: Whether this connection has carried a daemon's request: the stop waits for such a
-        #: connection's queued requests and unsent answers (`daemon_answers_waiting`).
-        daemon = False
+        #: Whether this connection has carried a connector's request: the stop waits for such a
+        #: connection's queued requests and unsent answers (`connector_answers_waiting`).
+        connector = False
 
         def received(self, data):
             taken = super().received(data)
-            if not self.daemon:
+            if not self.connector:
                 with self.requests_lock:
-                    self.daemon = any(request.path.startswith(daemon_routes.PREFIX)
+                    self.connector = any(request.path.startswith(connector_routes.PREFIX)
                                       for request in self.requests)
             return taken
 

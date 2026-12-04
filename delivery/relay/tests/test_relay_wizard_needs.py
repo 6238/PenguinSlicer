@@ -1,7 +1,7 @@
 """Phase 5's items 8 and 9 on the contract's Relay, beside the tests of
 `test_relay_service.py` that the relay's calls were built with:
 
-- the sliced file read from the store at the daemon's fetch, with no copy of the relay's
+- the sliced file read from the store at the connector's fetch, with no copy of the relay's
   own, and opened for a delivery job that has not ended however old its slice is;
 - what the printer's status and the user's own work carry over a day: the last print
   there for a day after it ended and gone after, Stop following from the sender only, and
@@ -44,7 +44,7 @@ def test_a_whole_delivery_leaves_nothing_on_disk_but_the_records(tmp_path):
 
 def test_the_fetch_opens_the_sliced_file_of_a_live_job_past_two_hours_after_its_slice(bench):
     # The contract's case: a plate sliced 1 h 55 min before its send and fetched at
-    # 2 h 05 min, after the daemon waited ten minutes for the printer.
+    # 2 h 05 min, after the connector waited ten minutes for the printer.
     bench.files.slice_ended['5e2b8c19'] = bench.clock.now() - (60 + 55) * 60
     bench.paired()
     job = bench.collected()
@@ -141,7 +141,7 @@ def test_a_fresh_report_within_the_day_starts_the_day_again(bench):
     bench.clock.advance(DAY - 60)
     bench.relay.tick()
     assert bench.record(job)['ended'] is None
-    bench.sync(running(file, 70))                 # the daemon is back: fresh word
+    bench.sync(running(file, 70))                 # the connector is back: fresh word
     bench.clock.advance(DAY - 60)
     bench.relay.tick()
     assert bench.record(job)['ended'] is None

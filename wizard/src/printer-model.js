@@ -29,7 +29,7 @@ export function isPrinter(printer) {
     && optional(printer.silent_for_s, isNumber)
     && optional(printer.current, isCurrent)
     && optional(printer.last_print, isLastPrint)
-    && optional(printer.daemon, isObject);
+    && optional(printer.connector, isObject);
 }
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -121,7 +121,7 @@ export function detailsOf(printer, { now, answeredAt = now, offsetMin, unpairedA
   if (!isPrinter(printer)) return { title: null, rows: [{ note: T.STATUS_NOT_KNOWN }] };
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   const sinceAnswerS = Math.max(0, (now - answeredAt) / 1000);
-  const { state, name, current, daemon } = printer;
+  const { state, name, current, connector } = printer;
   const earlier = (p) => p && isNumber(unpairedAt) && Date.parse(p.ended_at) <= unpairedAt;
   const last = earlier(printer.last_print) ? null : printer.last_print;
   if (state === 'no_printer') {
@@ -145,14 +145,14 @@ export function detailsOf(printer, { now, answeredAt = now, offsetMin, unpairedA
   } else if (state === 'unreachable') rows.push({ note: T.UNREACHABLE(name) });
   else if (state === 'not_understood') rows.push({ note: T.NOT_UNDERSTOOD(name) });
   if (state === 'not_heard_from') {
-    rows.push({ note: printer.pairing === 'awaiting_daemon' ? T.NOT_FINISHED_PAIRING : T.WAITING_TO_HEAR(name) });
+    rows.push({ note: printer.pairing === 'awaiting_connector' ? T.NOT_FINISHED_PAIRING : T.WAITING_TO_HEAR(name) });
   }
-  // under any row: a print no longer followed, until the next print; and an old daemon
+  // under any row: a print no longer followed, until the next print; and an old connector
   if (!current && last && (last.ended === 'stopped_following' || last.ended === 'given_up')) {
     const whose = T.WHOSE(last.sender.name, last.sender.you);
     rows.push({ note: last.ended === 'given_up' ? T.GAVE_UP(whose) : T.STOPPED_FOLLOWING(whose, time(Date.parse(last.ended_at))) });
   }
-  if (daemon && daemon.outdated) rows.push({ note: T.OUTDATED(name), link: { text: T.HOW_TO_UPDATE, href: UPDATE_GUIDE } });
+  if (connector && connector.outdated) rows.push({ note: T.OUTDATED(name), link: { text: T.HOW_TO_UPDATE, href: UPDATE_GUIDE } });
   return { title: name, rows };
 }
 

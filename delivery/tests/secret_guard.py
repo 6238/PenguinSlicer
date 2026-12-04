@@ -1,20 +1,20 @@
 """No secret in any line the relay hands its caller's log, in any test of the suite.
 
 The conftest installs the guard around every test. While a test runs, it notes every line
-the contract's `Relay` hands to the caller's `log` (component `relay` and `daemon`), and
+the contract's `Relay` hands to the caller's `log` (component `relay` and `connector`), and
 every secret that passes through printer delivery: the relay's secret keys (as given, and in
 hexadecimal), every token the relay issues, every pairing code the relay is offered or a
 user types (as normalised, in its display form and in lower case), every unguessable part
-of a download address, and every printer access code, pairing code and token a daemon's
-settings take, at their creation or set afterwards. It notes too every line a daemon's run
+of a download address, and every printer access code, pairing code and token a connector's
+settings take, at their creation or set afterwards. It notes too every line a connector's run
 loop writes to its screen, which may hold no secret but the pairing code (shown there on
 purpose, for the administrator to type). At the test's end it fails the test when any line
 holds any of them whole.
 
-It notes as well every report a daemon's telemetry keeps to send (daemon telemetry,
+It notes as well every report a connector's telemetry keeps to send (connector telemetry,
 README-details.md), which may hold none of those secrets, no pairing code, none of the
-daemon's folders (its home, the user's home, its downloads) and no file's contents (each
-sliced file a test's fake relay hands a daemon or a test's fake sliced files hold).
+connector's folders (its home, the user's home, its downloads) and no file's contents (each
+sliced file a test's fake relay hands a connector or a test's fake sliced files hold).
 
 A secret shorter than eight characters is not looked for: it would be found by chance. Nor
 is a part of one: no part has a length that is both safe to show and sure not to be found
@@ -24,10 +24,10 @@ import json
 import threading
 
 MIN_SECRET_CHARS = 8
-#: The component the guard files the daemon's screen lines under.
-DAEMON_SCREEN = 'daemon screen'
-#: The component the guard files the daemon's telemetry reports under.
-DAEMON_REPORT = 'daemon report'
+#: The component the guard files the connector's screen lines under.
+CONNECTOR_SCREEN = 'connector screen'
+#: The component the guard files the connector's telemetry reports under.
+CONNECTOR_REPORT = 'connector report'
 
 
 class SecretGuard:
@@ -35,7 +35,7 @@ class SecretGuard:
         self._lock = threading.Lock()
         self.lines = []
         self.secrets = set()
-        self.codes = set()          # pairing codes: secret everywhere but the daemon's screen
+        self.codes = set()          # pairing codes: secret everywhere but the connector's screen
         self.private = set()        # folders and file contents: never in a report
 
     # -- what is noted --------------------------------------------------------------------
@@ -68,21 +68,21 @@ class SecretGuard:
             self.lines.append((component, event, fields))
 
     def note_report(self, report, folders):
-        """A report a daemon's telemetry keeps to send, and the daemon's folders."""
+        """A report a connector's telemetry keeps to send, and the connector's folders."""
         for folder in folders:
             self.note_secret(folder, into=self.private)
         with self._lock:
-            self.lines.append((DAEMON_REPORT, report.get('event'), report))
+            self.lines.append((CONNECTOR_REPORT, report.get('event'), report))
 
     def note_contents(self, data):
         """A file's contents, which no report may hold."""
         self.note_secret(bytes(data), into=self.private)
 
     def note_screen(self, text):
-        """A line the daemon writes to its screen. The screen shows the pairing code on
+        """A line the connector writes to its screen. The screen shows the pairing code on
         purpose, for the administrator to type it; every other secret is looked for."""
         with self._lock:
-            self.lines.append((DAEMON_SCREEN, None, text))
+            self.lines.append((CONNECTOR_SCREEN, None, text))
 
     # -- the check ------------------------------------------------------------------------
 
@@ -95,8 +95,8 @@ class SecretGuard:
             in_reports = sorted(self.secrets | self.codes | self.private)
         hits = []
         for component, event, fields in lines:
-            secrets = (everywhere if component == DAEMON_SCREEN
-                       else in_reports if component == DAEMON_REPORT else with_codes)
+            secrets = (everywhere if component == CONNECTOR_SCREEN
+                       else in_reports if component == CONNECTOR_REPORT else with_codes)
             try:
                 text = json.dumps([component, event, fields], default=repr)
             except Exception:       # a line that is not JSON is checked as its repr
@@ -108,13 +108,13 @@ class SecretGuard:
         return hits
 
     def old_words(self):
-        """Every line the daemon wrote to its screen that says "student", "mentor" or
+        """Every line the connector wrote to its screen that says "student", "mentor" or
         "team", in any case (README-details.md, "The words")."""
         import re
         words = re.compile(r'student|mentor|team', re.IGNORECASE)
         with self._lock:
             return [text for component, _event, text in self.lines
-                    if component == DAEMON_SCREEN and words.search(text)]
+                    if component == CONNECTOR_SCREEN and words.search(text)]
 
     def reset(self):
         with self._lock:
@@ -129,7 +129,7 @@ GUARD = SecretGuard()
 
 def install(monkeypatch):
     """Wrap the places every secret and every line pass through, for one test."""
-    from penguin_delivery_daemon import config as daemon_config
+    from penguin_delivery_connector import config as connector_config
     from penguin_delivery_relay import service
 
     GUARD.reset()
@@ -153,8 +153,8 @@ def install(monkeypatch):
 
     issue = service.Relay.issue_token
 
-    def issue_token(self, daemon, group_id, paired_at):
-        token = issue(self, daemon, group_id, paired_at)
+    def issue_token(self, connector, group_id, paired_at):
+        token = issue(self, connector, group_id, paired_at)
         GUARD.note_secret(token)
         return token
 
@@ -179,24 +179,24 @@ def install(monkeypatch):
 
     monkeypatch.setattr(service, 'normalize_code', normalize_code)
 
-    # Every value a daemon's settings take, at their creation and each time one is set
+    # Every value a connector's settings take, at their creation and each time one is set
     # afterwards (a token saved after a pairing or a renewal, an access code typed later):
     # the dataclass's own __init__ sets each field through __setattr__ too.
-    config_setattr = daemon_config.DaemonConfig.__setattr__
+    config_setattr = connector_config.ConnectorConfig.__setattr__
 
-    def daemon_config_setattr(self, name, value):
+    def connector_config_setattr(self, name, value):
         config_setattr(self, name, value)
         if name in ('access_code', 'token'):
             GUARD.note_secret(value or None)
         elif name == 'pairing_code':
             GUARD.note_code(value or None)
 
-    monkeypatch.setattr(daemon_config.DaemonConfig, '__setattr__', daemon_config_setattr)
+    monkeypatch.setattr(connector_config.ConnectorConfig, '__setattr__', connector_config_setattr)
 
-    # Every line a daemon's run loop writes to its screen, through the `log` it is given or
+    # Every line a connector's run loop writes to its screen, through the `log` it is given or
     # one a test assigns later. A property, as the conftest's `sleep` is, so that the run
     # loop's __init__ and its defaults stay as written.
-    from penguin_delivery_daemon import run_loop
+    from penguin_delivery_connector import run_loop
 
     def get_log(loop):
         return loop.__dict__['_guarded_log']
@@ -209,28 +209,28 @@ def install(monkeypatch):
 
     monkeypatch.setattr(run_loop.RunLoop, 'log', property(get_log, set_log), raising=False)
 
-    # Every report a daemon's telemetry keeps to send, with the daemon's folders.
-    from penguin_delivery_daemon import telemetry as daemon_telemetry
+    # Every report a connector's telemetry keeps to send, with the connector's folders.
+    from penguin_delivery_connector import telemetry as connector_telemetry
 
-    keep = daemon_telemetry.Telemetry._keep
+    keep = connector_telemetry.Telemetry._keep
 
     def keep_report(self, report):
         GUARD.note_report(json.loads(json.dumps(report)), self.homes + self.folders)
         return keep(self, report)
 
-    monkeypatch.setattr(daemon_telemetry.Telemetry, '_keep', keep_report)
+    monkeypatch.setattr(connector_telemetry.Telemetry, '_keep', keep_report)
 
-    # Every sliced file a test's fake relay hands a daemon, and a test's fake sliced files.
-    import daemon_fakes
+    # Every sliced file a test's fake relay hands a connector, and a test's fake sliced files.
+    import connector_fakes
     import service_fakes
 
-    download = daemon_fakes.FakeRelay.download
+    download = connector_fakes.FakeRelay.download
 
     def fake_download(self, *args, **kwargs):
         GUARD.note_contents(self.content)
         return download(self, *args, **kwargs)
 
-    monkeypatch.setattr(daemon_fakes.FakeRelay, 'download', fake_download)
+    monkeypatch.setattr(connector_fakes.FakeRelay, 'download', fake_download)
     add = service_fakes.SlicedFiles.add
 
     def add_file(self, sliced, data=b'sliced file bytes'):

@@ -212,11 +212,11 @@ def test_the_relays_log_writes_a_line_of_the_relays_component_with_its_fields():
     lines = Lines()
     write = relay_log(lines)
     write("relay", "pair", {"group": "g6238", "status": 201})
-    write("daemon", "printer_connect_failed", {"daemon": "d0123456789abcdef"})
+    write("connector", "printer_connect_failed", {"connector": "d0123456789abcdef"})
     assert lines.lines == [
         {"component": "relay", "event": "pair", "group": "g6238", "status": 201},
-        {"component": "daemon", "event": "printer_connect_failed",
-         "daemon": "d0123456789abcdef"}]
+        {"component": "connector", "event": "printer_connect_failed",
+         "connector": "d0123456789abcdef"}]
 
 
 def test_the_relays_log_never_raises():
@@ -294,7 +294,7 @@ def test_a_key_made_at_start_is_said_in_a_line_after_the_start_line(tmp_path, cl
     events = [line["event"] for line in lines]
     assert events.index("relay_key_made") > events.index("start")
     made_line = lines[events.index("relay_key_made")]
-    assert "restart" in made_line["detail"] and "daemon" in made_line["detail"]
+    assert "restart" in made_line["detail"] and "connector" in made_line["detail"]
 
 
 def test_a_key_given_writes_no_line_of_a_key_made(tmp_path, clock, run):
@@ -323,7 +323,7 @@ def test_asked_to_stop_the_relay_is_stopped_first_before_the_streams_and_the_sto
     assert [line["event"] for line in lines][-1] == "stop"
 
 
-def test_a_daemons_request_the_relay_holds_is_answered_at_the_stop_and_reaches_the_daemon(
+def test_a_connectors_request_the_relay_holds_is_answered_at_the_stop_and_reaches_the_connector(
         tmp_path, clock, run):
     # The relay answers its held syncs at its stop (contracts/relay-caller.md, "Start,
     # restart and stop"); the front server stops the relay while its web server still holds
@@ -334,10 +334,10 @@ def test_a_daemons_request_the_relay_holds_is_answered_at_the_stop_and_reaches_t
     answers, threads = [], []
 
     def use(port, relay, _app):
-        relay.hold_daemon_requests = True
+        relay.hold_connector_requests = True
 
         def sync():
-            answer = httpx.post(f"http://127.0.0.1:{port}/printer/daemon/sync", json={},
+            answer = httpx.post(f"http://127.0.0.1:{port}/printer/connector/sync", json={},
                                 timeout=BACKSTOP_S)
             answers.append((answer.status_code, answer.json()))
         threads.append(threading.Thread(target=sync, daemon=True))

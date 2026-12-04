@@ -16,12 +16,12 @@ full explanation:
 | The wizard, the code in the browser | [wizard/README.md](../wizard/README.md) |
 | The front server | [front/README.md](../front/README.md) |
 | The slice service | [slice/README.md](../slice/README.md) |
-| Printer delivery: the relay and the daemon | [delivery/README.md](../delivery/README.md) |
+| Printer delivery: the relay and the connector | [delivery/README.md](../delivery/README.md) |
 
 What of this design runs on one machine is built, in phase 2: the front server and the
 slice service with a folder standing in for each bucket, the browser's storage, coming
 back, the restarts of either server and the log gathered into the folder for the log
-bucket. The printer's part (the relay inside the front server, the daemon, pairing, the
+bucket. The printer's part (the relay inside the front server, the connector, pairing, the
 syncs, the records of delivery jobs and the restarts around them) is built too, in phase
 5, and run on one machine against a simulated printer only; nothing of it has met a real
 printer. Hosting and signing in with Onshape are not built. Each guide says what
@@ -47,7 +47,7 @@ each decision made there now lives.
   two hours after its slice ended or two hours after its last print ended, whichever is
   later, so the same plate can be sent again after a print of any length.
 - **What must last is in two object stores.** The state bucket holds each group's
-  configuration and paired-printer record (which daemon is the group's), the sliced
+  configuration and paired-printer record (which connector is the group's), the sliced
   files, and a record of each delivery job. The log bucket holds log lines.
 - **A deploy at any moment interrupts no user.** The project is deployed continuously,
   so a restart of either container is routine: connections drop briefly and come back
@@ -62,11 +62,11 @@ each decision made there now lives.
   machine and the tests make no calls; the hosted service makes two at each sign-in and
   no others until phase 4.
 - **A pairing code is used once.** After pairing, the state bucket holds a record linking
-  a group to its daemon, and nothing read from the state bucket lets anyone start a
+  a group to its connector, and nothing read from the state bucket lets anyone start a
   print.
-- **An idle daemon and the relay exchange about one request a minute, and a send still
-  reaches the daemon at once,** because the relay holds its answer until it has a
-  delivery job to hand over. During a print the daemon syncs every ten seconds.
+- **An idle connector and the relay exchange about one request a minute, and a send still
+  reaches the connector at once,** because the relay holds its answer until it has a
+  delivery job to hand over. During a print the connector syncs every ten seconds.
 - **The log records every error, the figures needed to size the service, and who uses
   it.** Its lines go to Railway's log view and to the log bucket, one file each minute
   holding the lines of every component, which the owner's coding agents can read.
@@ -86,23 +86,23 @@ server** and **wizard** are the plan's too, repeated here with what the hosted d
 | **wizard** | The code in the browser: the pages a user sees and what they keep in the browser's storage. It talks only to the front server. |
 | **slice container** | The container on Railway that runs one slice service process and nothing else. |
 | **state bucket** | The object store that holds everything that must outlast a restart of the front server: each group's configuration and paired-printer record, the sliced files, and a record of each delivery job. |
-| **log bucket** | The object store that holds log lines and daemon telemetry as files. |
-| **paired-printer record** | One small document per group in the state bucket: the id of the group's daemon, the printer's display name (the name the printer itself reports, sent by the daemon when it is paired), who paired it and when, which of the relay's secret keys signed the token the daemon is known to use (moved to the current key once the daemon has used a token signed with it), the time of the daemon's last sync, written once when the daemon goes offline and cleared at the daemon's next sync (built so, the recommendation of an item still open to the owner: [printer delivery's item](../delivery/README.md#clearing-the-recorded-time-of-silence)), and, until the daemon has its token, a hash of the pairing code. |
-| **daemon id** | A random id a daemon makes for itself when its `pair` command is run, and keeps. It names the daemon in its token, in the paired-printer record and in the relay's memory. |
+| **log bucket** | The object store that holds log lines and connector telemetry as files. |
+| **paired-printer record** | One small document per group in the state bucket: the id of the group's connector, the printer's display name (the name the printer itself reports, sent by the connector when it is paired), who paired it and when, which of the relay's secret keys signed the token the connector is known to use (moved to the current key once the connector has used a token signed with it), the time of the connector's last sync, written once when the connector goes offline and cleared at the connector's next sync (built so, the recommendation of an item still open to the owner: [printer delivery's item](../delivery/README.md#clearing-the-recorded-time-of-silence)), and, until the connector has its token, a hash of the pairing code. |
+| **connector id** | A random id a connector makes for itself when its `pair` command is run, and keeps. It names the connector in its token, in the paired-printer record and in the relay's memory. |
 | **progress stream** | The connection, of server-sent events, on which a page follows a slice job and, from phase 5, a delivery job. |
 | **part store** | The slice service's folder of uploaded parts, each kept for two hours after it was last used. It is a cache: the browser's storage is the record of a user's parts. |
 | **user key** | The signed-in user's Onshape id, which the front server passes to the slice service with every request to say whose part or slice job it is. The slice service compares user keys and never interprets them. |
 | **development identity** | A fixed made-up user and group that the front server signs in when a setting tells it to, for work on one machine. |
 | **send** | The request by which a user's page asks the relay to print a sliced file. It creates a delivery job. |
-| **sync** | The request a daemon posts to the relay, carrying the printer's status and its delivery job's progress; the answer tells the daemon what to do. |
-| **held wait** | The time, up to 55 seconds, for which the relay holds back its answer to an idle daemon's sync, ending the moment a delivery job arrives for that daemon. |
+| **sync** | The request a connector posts to the relay, carrying the printer's status and its delivery job's progress; the answer tells the connector what to do. |
+| **held wait** | The time, up to 55 seconds, for which the relay holds back its answer to an idle connector's sync, ending the moment a delivery job arrives for that connector. |
 
 ## The shape
 
 ```mermaid
 flowchart TB
     br["wizard, in the browser"] --> cf["Cloudflare proxy"]
-    dm["daemon"] --> cf
+    dm["connector"] --> cf
     cf --> fr["front server"]
     fr -->|"private network"| sl["slice container"]
     fr --> sb[("state bucket")]
@@ -113,17 +113,17 @@ flowchart TB
 ```
 
 One address serves everything: `https://penguinslicer.popcornpenguins.com/`. The wizard's
-pages, the address a daemon is given for the relay and the redirect address of the
+pages, the address a connector is given for the relay and the redirect address of the
 Onshape app are all on it. The domain's DNS is at Cloudflare, whose proxy hides the
 host's address and turns away floods of requests; it holds no logic of PenguinSlicer's.
-The browser and the daemons talk only to the front server, and the front server calls the
+The browser and the connectors talk only to the front server, and the front server calls the
 slice service over Railway's private network. So the slice service's HTTP interface is
 not reachable from the internet, and the browser never makes a cross-origin request.
 
 **Why two containers.** Orca reads files that strangers upload. The slice container holds
 no credentials, so a flaw in Orca reaches no sign-in secret and no bucket. The split also
 keeps Orca's memory spike, and a deploy of the slice container, from cutting off every
-daemon, and lets a change to the wizard be deployed without touching a running slice.
+connector, and lets a change to the wizard be deployed without touching a running slice.
 Railway bills by use, so two containers cost what one would. What the split adds is the
 front server passing parts and slice jobs through, fetching each sliced file, and a route
 from which it fetches the slice service's log lines.
@@ -204,7 +204,7 @@ guide that explains each in full. Once sign-in, printers and the log have been d
 5. **The page draws the preview** from the sliced file, which it fetches through the
    front server.
 6. **The user presses Send** (from phase 5). The relay writes a record of the delivery
-   job to the state bucket. The daemon fetches the sliced file through the front server
+   job to the state bucket. The connector fetches the sliced file through the front server
    and hands it to the printer.
 
 ### Parts
@@ -227,14 +227,14 @@ the page keeps and when it uploads are in
 
 When a slice ends, the front server fetches the sliced file from the slice container and
 stores it in the state bucket, whether or not a page is open. That copy is the one the
-browser previews and downloads and the one the relay hands to the daemon; the browser
+browser previews and downloads and the one the relay hands to the connector; the browser
 never stores or uploads a sliced file, so a printer only ever receives a file the slice
 service made. A sliced file is 0.08 to 14.1 MB on the plates measured so far
 ([What was measured](../slice/README.md#what-was-measured)). The 14.1 MB is from twelve
 of the robot's largest block with supports, in a measuring run with the memory ceiling
 raised to 3,000 MB: the built ceiling of 2,000 MB stops that plate, and the largest file of
 a plate it lets through is 10.8 MB. A sliced file is at most 50 MB: the slice service ends a slice whose file would be larger, and the front server
-refuses to store a larger one. So each fetch by a browser or a daemon stays well inside
+refuses to store a larger one. So each fetch by a browser or a connector stays well inside
 the 100 MB Cloudflare allows one request.
 
 A sliced file is kept until two hours after its slice ended or two hours after its last
@@ -348,34 +348,34 @@ plain page saying that PenguinSlicer needs Chrome
 
 ## Printers
 
-A group is linked to the daemon beside its printer by pairing: any signed-in user of the
-group types the pairing code the daemon shows into PenguinSlicer, once, from any
+A group is linked to the connector beside its printer by pairing: any signed-in user of the
+group types the pairing code the connector shows into PenguinSlicer, once, from any
 computer, in the wizard's printer details, and the relay writes the group's
-paired-printer record to the state bucket and gives the daemon its token, after which the
-code is dead and a daemon switched off for any length of time reconnects with no pairing
-again. The printer's name is the one the printer itself reports, sent by the daemon when
+paired-printer record to the state bucket and gives the connector its token, after which the
+code is dead and a connector switched off for any length of time reconnects with no pairing
+again. The printer's name is the one the printer itself reports, sent by the connector when
 it is paired; nobody types it. Any user of the group may unpair, except while a print is
-being followed. A print whose daemon has gone silent can be given up ("stop following")
+being followed. A print whose connector has gone silent can be given up ("stop following")
 by the user who sent it and by nobody else; if that user is away, the stale print holds
-the printer until the daemon reports again or the relay gives the print up after a day
-without word. The daemon opens no port, so everything passes through the sync, and while the
+the printer until the connector reports again or the relay gives the print up after a day
+without word. The connector opens no port, so everything passes through the sync, and while the
 printer is idle the relay holds its answer for up to 55 seconds (the held wait), so an
-idle daemon costs about one request a minute and a send still reaches it at once. During
-a print the daemon syncs every 10 seconds; the printer-status icon shows Offline after 2
+idle connector costs about one request a minute and a send still reaches it at once. During
+a print the connector syncs every 10 seconds; the printer-status icon shows Offline after 2
 minutes without a sync, and a running delivery job's report is stale after 40 seconds.
-When a daemon goes offline the relay notes the time of its last sync in the paired-printer
+When a connector goes offline the relay notes the time of its last sync in the paired-printer
 record, one write at that moment, so the wizard can say how long a printer has been
-silent even after a restart of the front server. A daemon that went silent just before
-a restart has no time noted; after the restart, a paired daemon not heard from within two
+silent even after a restart of the front server. A connector that went silent just before
+a restart has no time noted; after the restart, a paired connector not heard from within two
 minutes, for which the record holds no offline time, is shown as silent for at least the
-time since the front server started. The relay clears the noted time at the daemon's
+time since the front server started. The relay clears the noted time at the connector's
 next sync, and tries a clearing the bucket refused again at each following sync; that is
 the recommendation of an item still open to the owner
 ([Clearing the recorded time of silence](../delivery/README.md#clearing-the-recorded-time-of-silence)).
 
 Pairing, sending and unpairing, the syncs and every limit are in printer delivery's guide:
 [Pairing](../delivery/README.md#pairing),
-[How the relay tells a daemon to print](../delivery/README.md#how-the-relay-tells-a-daemon-to-print),
+[How the relay tells a connector to print](../delivery/README.md#how-the-relay-tells-a-connector-to-print),
 [The life of a delivery job](../delivery/README.md#the-life-of-a-delivery-job),
 [Stop following](../delivery/README.md#stop-following),
 [How long a printer has been silent](../delivery/README.md#how-long-a-printer-has-been-silent)
@@ -399,8 +399,8 @@ what went wrong, whether the service is the right size, and who is using it.
   wrong pairing code, a request for something that belongs to another user.
 - Every start of a container, with the version that started.
 - Every saved configuration found invalid, with the group and what is wrong.
-- A daemon's errors, which arrive as daemon telemetry, in a request of the daemon's own
-  beside its sync ([its design](../delivery/README.md#daemon-telemetry)).
+- A connector's errors, which arrive as connector telemetry, in a request of the connector's own
+  beside its sync ([its design](../delivery/README.md#connector-telemetry)).
 - Every failure in the browser, which the page reports to the front server: what
   failed, on which step, the page's version, the browser's name and version, whether 3D
   is drawn in software, and the hash of the part concerned. Never a part's bytes or
@@ -444,7 +444,7 @@ current group.
 - **The log bucket** keeps them ninety days, long enough to look into a problem that is
   reported weeks after it happened, after which R2 deletes them. The front server is the
   only thing that writes to it, so it gathers for every component: its own lines, the
-  relay's and the daemons' telemetry, the page's reports, and the slice service's, which
+  relay's and the connectors' telemetry, the page's reports, and the slice service's, which
   it fetches every 5 seconds from a route on the private network (the slice container has
   no credential to write them itself).
 - **One file each minute holds the lines of all components.** A file is written once
@@ -456,7 +456,7 @@ current group.
 Each file is newline-separated JSON: one JSON object on each line, one line for each log
 line, so a file is read a line at a time with ordinary tools. Every line carries the
 time, the component that wrote it, and whichever of these it concerns: the group, the user key, the
-slice job, the delivery job and the daemon. A user's name is written at sign-in and on
+slice job, the delivery job and the connector. A user's name is written at sign-in and on
 an error, and found for any other line by its user key. The slice service knows only the user key,
 so the front server adds the group to the slice service's lines as it gathers them.
 
@@ -464,7 +464,7 @@ so the front server adds the group to the slice service's lines as it gathers th
 
 One command, kept in the repository and built in phase 3, reads the log bucket. Picking
 out one component's lines is its job, not the store's, and it shows every time in
-Pacific time. It pulls everything about one component, one group, one user, one daemon
+Pacific time. It pulls everything about one component, one group, one user, one connector
 or one job, and it reports: errors counted by code, the
 users and groups active each day, slices and prints for each group, the busiest hours,
 the slices that came near a limit, and the year's calls to Onshape.
@@ -478,9 +478,9 @@ hold users' names and part names, so the log bucket is private.
 ## All the state, in one table
 
 Every kind of state the two containers, the buckets and the browser keep, where it
-lives, and what a restart of the container holding it does. What the daemon keeps on its
+lives, and what a restart of the container holding it does. What the connector keeps on its
 own computer is described under
-[What the daemon keeps on its computer](../delivery/README.md#what-the-daemon-keeps-on-its-computer).
+[What the connector keeps on its computer](../delivery/README.md#what-the-connector-keeps-on-its-computer).
 
 | State | Lives in | How long | A restart of that container |
 |---|---|---|---|
@@ -492,11 +492,11 @@ own computer is described under
 | A sliced file not yet collected | The slice container's disk | The moments until the front server has stored it | Gone; that slice runs again |
 | Sliced files, at most 50 MB each, with their summaries | The state bucket | Until two hours after the slice ended or two hours after its last print ended, whichever is later; at most about four days after it was last stored, by R2's three-day backstop rule | Kept |
 | Configuration | The state bucket, one document per group | Until edited; an invalid one is left untouched and the default is served in its place | Kept |
-| Paired-printer record, with the time of its daemon's last sync, noted when the daemon goes offline | The state bucket, one per group | Until unpaired; the time is written once each time the daemon goes offline and cleared at the daemon's next sync, a clearing the bucket refused being tried again at each following sync (built so, the recommendation of an item still open to the owner: [Clearing the recorded time of silence](../delivery/README.md#clearing-the-recorded-time-of-silence)) | Kept |
+| Paired-printer record, with the time of its connector's last sync, noted when the connector goes offline | The state bucket, one per group | Until unpaired; the time is written once each time the connector goes offline and cleared at the connector's next sync, a clearing the bucket refused being tried again at each following sync (built so, the recommendation of an item still open to the owner: [Clearing the recorded time of silence](../delivery/README.md#clearing-the-recorded-time-of-silence)) | Kept |
 | Delivery jobs, each naming the sliced file it used | The state bucket, one record each | Until a day after the delivery job ends | Kept |
-| Printer status and the progress of a print | The relay's memory | Until the next sync replaces them | Gone; the daemon's next sync brings them back, within seconds |
-| Pairing codes that daemons are offering | The relay's memory | Fifteen minutes at most, while the daemon keeps offering | Gone; back within half a minute, as each daemon offers again |
-| Log lines of every component, daemon telemetry and the page's reports, one file each minute | The log bucket | Ninety days | Kept, except the last minute of lines before a crash of the front server, and the slice service's last 5 seconds of lines before a crash of the slice container ([The slice service's lines at a deploy](#the-slice-services-lines-at-a-deploy)), which stay only in Railway's log view (seven days) |
+| Printer status and the progress of a print | The relay's memory | Until the next sync replaces them | Gone; the connector's next sync brings them back, within seconds |
+| Pairing codes that connectors are offering | The relay's memory | Fifteen minutes at most, while the connector keeps offering | Gone; back within half a minute, as each connector offers again |
+| Log lines of every component, connector telemetry and the page's reports, one file each minute | The log bucket | Ninety days | Kept, except the last minute of lines before a crash of the front server, and the slice service's last 5 seconds of lines before a crash of the slice container ([The slice service's lines at a deploy](#the-slice-services-lines-at-a-deploy)), which stay only in Railway's log view (seven days) |
 
 ## Restarts and deploys
 
@@ -525,15 +525,15 @@ to be typed again.
 |---|---|
 | Any page was open | Its requests pause and its progress stream reconnects. Nobody is signed out, because the hosted service's cookie key is a setting of the front server and not something in its memory (on one machine, with the development identity on and no key given, the key is made at start, and the development user is signed in again at once) |
 | A slice was running | It keeps running in the slice container. The page shows its progress again once reconnected, and the front server, having asked the slice service for its slice jobs at start, stores the sliced file when the slice ends |
-| A delivery job was waiting for its daemon | The daemon's next sync is accepted, since its token still verifies, and receives the delivery job from its record in the state bucket. It fetches the sliced file through the front server, which reads it from the state bucket |
-| A print was running | It goes on. Until the daemon's next sync brings the printer's status and progress back, which is within ten seconds, plus the daemon's short random wait, of the front server answering again, the printer's status is not known: the printer-status icon shows a grey dot and "…", the Send step says it is waiting to hear from the printer, and a print card that has shown Heating or Printing stays at that stage with no figure until the printer's own word comes back, never going back to Starting ([the wizard's guide](../wizard/README.md#after-send), [the printer-status icon](../wizard/README.md#the-printer-status-icon)) |
-| A daemon had gone silent just before the restart | Its offline time was never noted. Two minutes after the restart its printer shows Offline, silent for at least the time since the front server started |
-| A pairing code had just been typed in | The paired-printer record is already in the state bucket, and the daemon gets its token when it next offers its code, which the relay checks against the record |
-| A user types a pairing code in the half minute after the restart | They are told, as for any wrong code, that no daemon is showing that code and to try again in a moment |
+| A delivery job was waiting for its connector | The connector's next sync is accepted, since its token still verifies, and receives the delivery job from its record in the state bucket. It fetches the sliced file through the front server, which reads it from the state bucket |
+| A print was running | It goes on. Until the connector's next sync brings the printer's status and progress back, which is within ten seconds, plus the connector's short random wait, of the front server answering again, the printer's status is not known: the printer-status icon shows a grey dot and "…", the Send step says it is waiting to hear from the printer, and a print card that has shown Heating or Printing stays at that stage with no figure until the printer's own word comes back, never going back to Starting ([the wizard's guide](../wizard/README.md#after-send), [the printer-status icon](../wizard/README.md#the-printer-status-icon)) |
+| A connector had gone silent just before the restart | Its offline time was never noted. Two minutes after the restart its printer shows Offline, silent for at least the time since the front server started |
+| A pairing code had just been typed in | The paired-printer record is already in the state bucket, and the connector gets its token when it next offers its code, which the relay checks against the record |
+| A user types a pairing code in the half minute after the restart | They are told, as for any wrong code, that no connector is showing that code and to try again in a moment |
 
 The records of delivery jobs are in the state bucket, not the relay's memory, because a
-daemon that is told the relay no longer knows its delivery job treats the job as finished
-and drops it. Before a daemon sends the printer the command to start, it asks the relay,
+connector that is told the relay no longer knows its delivery job treats the job as finished
+and drops it. Before a connector sends the printer the command to start, it asks the relay,
 which allows it once for each delivery job. The record holds whether that was allowed,
 which is what keeps a print from being started twice.
 
@@ -556,7 +556,7 @@ A crash gets the treatment above. A deploy is planned, so it can do better.
 - **A container asked to stop finishes what it is doing.** The slice container finishes
   the slice it is running and waits for the front server to fetch the sliced file. The
   front server finishes the uploads and downloads in progress, and closes its progress
-  streams and answers its held syncs, so that pages and daemons reconnect to its
+  streams and answers its held syncs, so that pages and connectors reconnect to its
   replacement. Each
   has the time Railway allows a stopping container. A slice still waiting when the slice
   container stops is ended early, with the reason that the slice service was asked to
@@ -566,7 +566,7 @@ A crash gets the treatment above. A deploy is planned, so it can do better.
   waiting, says the slicer is restarting, and submits again by itself for up to 300
   seconds
   ([What a user sees while the slice service stops](../slice/README.md#what-a-user-sees-while-the-slice-service-stops)).
-- **Every client retries.** The daemon waits and tries again when the relay does not
+- **Every client retries.** The connector waits and tries again when the relay does not
   answer. The page does the same for every request it makes, so a request that falls in
   the gap is ridden out by retrying. It retries quietly at first, so a user sees nothing
   if the gap is under 20 seconds. After 20 seconds of failed retries it shows a message
@@ -633,9 +633,9 @@ of the rules here it is the one most easily broken by accident.
   have passed since the user last interacted with it, and in either case it waits while
   a request of its own is pending. It says nothing afterwards
   ([the wizard's guide](../wizard/README.md#the-page-reloading-itself-for-a-new-version)).
-- **An installed daemon,** which may be much older than the relay, keeps working. A
-  change to the relay may add to what it sends a daemon, and may not remove or change
-  what an installed daemon relies on.
+- **An installed connector,** which may be much older than the relay, keeps working. A
+  change to the relay may add to what it sends a connector, and may not remove or change
+  what an installed connector relies on.
 - **A record in the state bucket** written by the old front server is read by the new one.
   Each record carries the number of its format.
 
@@ -667,7 +667,12 @@ container's table; it lives at the repository's root as a project of its own,
 [together/](../together/README.md), and is built
 ([the front server's details](../front/README-details.md#running-phase-2-on-one-machine)).
 Tests of the same kind run
-the previous version's page and daemon against the new front server. After each deploy, a
+the previous version's page and connector against the new front server. The joined test of
+a connector of the previous version against the real front server was retired with the
+connector's rename, since the names on the wire changed with no old form kept and no version
+had been released; old and new together are tested again when abilities are built
+([the design of Thu 2026-12-03](specs/2026-12-03-printer-after-first-prints-design.md),
+"Old and new together"). After each deploy, a
 short scripted check runs against the hosted service; when it fails it tells the owner,
 who puts the previous version back by hand. Something outside the host that watches the
 service comes later, once users rely on it.
@@ -681,7 +686,7 @@ or wait in, and others are told the slicer is busy; every slice is bounded in me
 time, the log shows who slices, and that is accepted. The part store is bounded by a
 limit on the disk it may take in all, and the front server limits how fast one user may
 upload parts, so one user cannot fill the slice container's disk. Limits on the rate of
-requests are counted for the signed-in user or the daemon. The one request that has neither, a daemon without a
+requests are counted for the signed-in user or the connector. The one request that has neither, a connector without a
 token offering its pairing code, is counted for the address Cloudflare reports it came
 from (as built on one machine, the connection's own address; reading Cloudflare's is the
 front server's work in phase 3), as well as for the whole relay, so one stranger cannot use up the offers of
@@ -713,19 +718,19 @@ the same sign-in as anyone else.
 
 **Printers.** The aim is that nobody outside a group can reach its printer.
 
-- **Pairing needs the code on the daemon's screen.** The code is forty random bits, good
+- **Pairing needs the code on the connector's screen.** The code is forty random bits, good
   for fifteen minutes and used once, and wrong attempts are limited for each signed-in
   user.
 - **Sending needs a sign-in to the group.** A print is started only by a signed-in user
-  whose current group has a paired-printer record naming the daemon, and the front
+  whose current group has a paired-printer record naming the connector, and the front
   server accepts a current group only if the cookie lists it.
 - **Nothing read from the state bucket can start a print.** Nothing it holds, the
   configuration included, does once read: a paired-printer record holds a hash of the code only until
-  its daemon has its token (see [How a group and a daemon are paired](../delivery/README.md#how-a-group-and-a-daemon-are-paired)). The two keys in the list of secrets
-  below could forge a sign-in or a daemon's token, which is why they are secrets. Someone who
+  its connector has its token (see [How a group and a connector are paired](../delivery/README.md#how-a-group-and-a-connector-are-paired)). The two keys in the list of secrets
+  below could forge a sign-in or a connector's token, which is why they are secrets. Someone who
   could write to the state bucket could plant a record of a delivery job, which is why
   only the front server's credential and the owner can write to it.
-- **The daemon opens no port.** It only calls out to the relay, so nothing on the
+- **The connector opens no port.** It only calls out to the relay, so nothing on the
   internet can call the computer beside the printer.
 
 Inside a group there is no further limit, except that only the sender of a print may
@@ -738,7 +743,7 @@ needs them.
 
 1. The Onshape app's client id and secret.
 2. The cookie key, which encrypts the cookie.
-3. The relay's secret key, which signs the daemons' tokens.
+3. The relay's secret key, which signs the connectors' tokens.
 4. The credential with which the front server reads and writes the two buckets.
 5. The credential that only reads the log bucket.
 6. The owner's own sign-in to Cloudflare, which reaches both buckets.
@@ -754,7 +759,7 @@ at any deploy.
 | Secret | How a planned replacement loses nothing |
 |---|---|
 | The cookie key | The front server holds two keys: the current one, and the previous one for reading only. A cookie read with the previous key is written back with the current one |
-| The relay's secret key | The relay accepts a token signed with either key, and answers a daemon whose token was signed with the previous key by giving it a new one, which the daemon saves. Each paired-printer record notes which key signed the token its daemon is known to use, moved to the current key once the daemon has used its new token ([the procedure](../delivery/README-details.md#replacing-the-relays-secret-key)) |
+| The relay's secret key | The relay accepts a token signed with either key, and answers a connector whose token was signed with the previous key by giving it a new one, which the connector saves. Each paired-printer record notes which key signed the token its connector is known to use, moved to the current key once the connector has used its new token ([the procedure](../delivery/README-details.md#replacing-the-relays-secret-key)) |
 | The buckets' credentials | A new credential is made at Cloudflare and given to the front server, or for the read-only one to the owner's secrets, and the old one is then cancelled |
 | The Onshape app's secret | Onshape's developer portal makes a new secret for the same app. No cookie depends on it, so nobody is signed out |
 | The owner's sign-in to Cloudflare | Changed at Cloudflare; nothing in PenguinSlicer holds it |
@@ -762,10 +767,10 @@ at any deploy.
 The previous key of either pair is removed after one week, or sooner for the relay's
 secret key once every paired-printer record shows the current key. The front server
 writes a log line each time a previous key is used, and a command of the front server
-prints the daemons still to be given a new token
+prints the connectors still to be given a new token
 ([the command](../front/README-details.md#running-the-relay-from-phase-5), step 3 of
 [the procedure](../delivery/README-details.md#replacing-the-relays-secret-key)): once it
-lists none, the relay's previous key can be removed before the week is out. So a daemon switched off for the whole week after the
+lists none, the relay's previous key can be removed before the week is out. So a connector switched off for the whole week after the
 relay's secret key is replaced must be paired again. Likewise a user who does not open
 PenguinSlicer in the week after the cookie key is replaced signs in again. With no
 replacement under way neither limit applies.
@@ -820,8 +825,8 @@ Each of these is believed and not yet checked.
   make a new secret for an app. Whether the old secret stops working at that moment,
   which would fail sign-ins until the front server has the new one, and whether, from
   phase 4, tokens issued under the old secret can still be renewed, were not checked.
-- **A daemon through Cloudflare.** Whether Cloudflare's protection against automated
-  clients ever challenges a daemon's requests was not checked.
+- **A connector through Cloudflare.** Whether Cloudflare's protection against automated
+  clients ever challenges a connector's requests was not checked.
 - **The cookie's size.** A browser cookie holds about 4 kB, and it must carry the user's
   identity, groups and both Onshape tokens, encrypted. The front server keeps a user's
   groups, in Onshape's order, for as long as the cookie stays under 3,800 bytes and drops
@@ -837,7 +842,7 @@ Each of these is believed and not yet checked.
   left above the memory ceiling) were never measured.
 - **Cost.** By Railway's published rates the two containers together cost about $7 a
   month with a few slices a day. About $40 a month is the figure for 5,000 slices and
-  1,000 daemons, which also needs the asynchronous server listed in
+  1,000 connectors, which also needs the asynchronous server listed in
   [the plan](plans/penguin-slicer-plan.md#known-future-work). The
   buckets hold a few hours of sliced files and some small records, and cost cents. The
   first month's bill settles it.

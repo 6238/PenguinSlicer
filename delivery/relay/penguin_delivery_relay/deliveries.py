@@ -1,7 +1,7 @@
 """Delivery jobs and their progress reports (contracts/progress-report.md).
 
 A delivery job is one sliced file's way from a send to the end of its print. The relay's
-job slot (relay.py) holds a job only until the daemon acknowledges the start; the delivery
+job slot (relay.py) holds a job only until the connector acknowledges the start; the delivery
 job here lives on after that, following the print through the printer's own reports, until
 it reaches a final state.
 
@@ -10,13 +10,13 @@ three final. Stages, in order:
 
 | Stage | State | Comes from |
 |---|---|---|
-| `waiting_for_daemon` | queued | the send; the daemon has not collected the job |
-| `waiting_for_printer` | running | the daemon: the printer is off or unreachable |
-| `waiting_for_earlier_print` | running | the daemon: an earlier start command still holds the printer |
-| `downloading` | running | the daemon fetching the sliced file |
-| `uploading` | running | the daemon sending it to the printer, `fraction` from bytes sent |
+| `waiting_for_connector` | queued | the send; the connector has not collected the job |
+| `waiting_for_printer` | running | the connector: the printer is off or unreachable |
+| `waiting_for_earlier_print` | running | the connector: an earlier start command still holds the printer |
+| `downloading` | running | the connector fetching the sliced file |
+| `uploading` | running | the connector sending it to the printer, `fraction` from bytes sent |
 | `starting` | running | the start gate passed; the start command and the wait for the printer to report it |
-| `start_not_shown` | running | the daemon: the printer has the file and has not shown the print yet; `waited_s` beside it |
+| `start_not_shown` | running | the connector: the printer has the file and has not shown the print yet; `waited_s` beside it |
 | `printing` | running | the printer's reports; `printer_stage`, `percent`, `layer`, `total_layers`, `remaining_min` beside it |
 | `waiting_for_person` | running | the printer's reports: the print is under way, but the printer waits for someone (a pause, an error code, a door open, filament run out); `waiting_for`, `waiting_label`, `at_the_printer`, `printer_error`, `printer_error_meaning` beside it. Back to `printing` when it resumes |
 
@@ -30,7 +30,7 @@ QUEUED, RUNNING, DONE, FAILED, CANCELLED = 'queued', 'running', 'done', 'failed'
 FINAL = frozenset({DONE, FAILED, CANCELLED})
 
 STAGES = (
-    ('waiting_for_daemon', 'Waiting for the computer beside the printer'),
+    ('waiting_for_connector', 'Waiting for the computer beside the printer'),
     ('waiting_for_printer', 'Waiting for the printer to answer'),
     ('waiting_for_earlier_print',
      'Waiting for the printer to show that no earlier print is about to start'),
@@ -42,25 +42,25 @@ STAGES = (
     ('waiting_for_person', 'The printer is waiting for someone'),
 )
 STAGE_LABELS = dict(STAGES)
-#: The stages a daemon may report for a job it holds; the two below are the relay's.
-DAEMON_STAGES = frozenset({'waiting_for_printer', 'waiting_for_earlier_print', 'downloading',
+#: The stages a connector may report for a job it holds; the two below are the relay's.
+CONNECTOR_STAGES = frozenset({'waiting_for_printer', 'waiting_for_earlier_print', 'downloading',
                            'uploading', 'starting', 'start_not_shown'})
 #: Past the start gate, before the printer's report shows the print.
 STARTING = frozenset({'starting', 'start_not_shown'})
 #: The stages in which the relay follows the print through the printer's own reports.
 FOLLOWING = frozenset({'printing', 'waiting_for_person'})
-#: Past the start gate, this long with no fresh word (the daemon silent, or the printer
+#: Past the start gate, this long with no fresh word (the connector silent, or the printer
 #: unreachable or quiet) and the relay stops following the delivery job by itself: it ends
 #: `failed` with `delivery.outcome_unknown`, which says the outcome is not known. The one
 #: place where time ends a delivery job.
 OUTCOME_UNKNOWN_AFTER_SECONDS = 24 * 60 * 60
-#: What to do at the printer when the daemon's snapshot names no remedy.
+#: What to do at the printer when the connector's snapshot names no remedy.
 AT_THE_PRINTER = "Look at the printer's screen, deal with what it shows, then resume the print there."
 
 #: How far through the whole delivery job each stage begins and ends, for `fraction`.
 #: The print itself is most of it; the split before it is a convention, not a measurement.
 STAGE_SPAN = {
-    'waiting_for_daemon': (0.0, 0.0),
+    'waiting_for_connector': (0.0, 0.0),
     'waiting_for_printer': (0.0, 0.0),
     'waiting_for_earlier_print': (0.0, 0.0),
     'downloading': (0.0, 0.02),
@@ -71,25 +71,25 @@ STAGE_SPAN = {
     'waiting_for_person': (0.10, 1.0),
 }
 
-#: No word from the daemon for longer than this, and a running report is marked stale:
-#: four missed syncs at the ten seconds a printing daemon syncs (README-details.md, "How
-#: often a daemon talks to the relay").
+#: No word from the connector for longer than this, and a running report is marked stale:
+#: four missed syncs at the ten seconds a printing connector syncs (README-details.md, "How
+#: often a connector talks to the relay").
 STALE_AFTER_SECONDS = 40
 #: The printer's own report unchanged for this long during a print, and it is marked stale.
 PRINTER_QUIET_SECONDS = 60
 #: A print the printer's own reports stop showing as under way (another file, no file, or
 #: idle with ours still named), for this long, has vanished. Only reports count: an
-#: unreachable printer or a silent daemon never makes a print vanish.
+#: unreachable printer or a silent connector never makes a print vanish.
 PRINT_VANISH_SECONDS = 120
 #: A print taken up from its record after a restart, its start command said sent, that this
 #: process has not yet seen under way: the command may have gone a moment before the
-#: restart, and a printer has the daemon's five minutes to show it (START_SETTLE_SECONDS of
+#: restart, and a printer has the connector's five minutes to show it (START_SETTLE_SECONDS of
 #: run_loop.py), so it vanishes only after this long of reports that do not show it. Once
 #: seen under way, PRINT_VANISH_SECONDS again.
 RESTORED_VANISH_SECONDS = 300
 #: The printer states in which a print of ours is under way or has ended with a report.
 _FOLLOWED = frozenset({'running', 'paused', 'finished', 'error'})
-#: The snapshot state of a printer whose main state the daemon does not know. A followed
+#: The snapshot state of a printer whose main state the connector does not know. A followed
 #: print under it is never ended or vanished, and counts as stale (so stop-following works).
 UNRECOGNISED_STATE = 'unrecognised'
 #: A final delivery job's last report is kept this long for a late caller, whatever ended
@@ -104,7 +104,7 @@ _EXTRAS = ('printer_stage', 'printer_stage_label', 'percent', 'layer', 'total_la
 _GOING = frozenset({'running', 'paused'})
 
 
-#: The largest figure of a daemon's report the relay takes, as for its snapshot.
+#: The largest figure of a connector's report the relay takes, as for its snapshot.
 MAX_NUMBER = 10 ** 9
 
 
@@ -129,7 +129,7 @@ class Delivery:
         self.created_at = now
         self.running_since = None
         self.state = QUEUED
-        self.stage = 'waiting_for_daemon'
+        self.stage = 'waiting_for_connector'
         self.stage_fraction = None
         self.extras = {}
         self.error = None
@@ -154,9 +154,9 @@ class Delivery:
         #: The start gate was passed (or the printer named the file): from here the file
         #: may be printing, so only the printer's word, or stop_following, ends the job.
         self.gate_passed = False
-        #: The daemon said the start command went to the printer (or the printer showed the
+        #: The connector said the start command went to the printer (or the printer showed the
         #: print). Between the gate and this, nobody may be told the print started, nor that
-        #: the command went: a daemon that died in between cannot know whether it did.
+        #: the command went: a connector that died in between cannot know whether it did.
         self.start_sent = False
         #: When the job last had fresh word (not stale), for OUTCOME_UNKNOWN_AFTER_SECONDS.
         self.fresh_at = now
@@ -245,8 +245,8 @@ class Delivery:
             self._change(now, state=RUNNING)
 
     def heard(self, now):
-        """The daemon spoke for this job's printer. The stale marker is worked out again by
-        `refresh`, after the sync's snapshot has been read: a daemon that speaks for a
+        """The connector spoke for this job's printer. The stale marker is worked out again by
+        `refresh`, after the sync's snapshot has been read: a connector that speaks for a
         printer it cannot reach is word, but not word from the printer."""
         self.last_word_at = now
 
@@ -258,17 +258,17 @@ class Delivery:
         """Does the printer's report name this job's file as a print under way? Only this
         moves a job past the gate to `printing` on the printer's word: an end naming the
         file may be the previous print's, left over (see "How a start is decided"), so an
-        end before the print was seen comes from the daemon's acknowledgement."""
+        end before the print was seen comes from the connector's acknowledgement."""
         return snapshot.get('state') in _GOING and self._names_us(snapshot)
 
     def _names_us(self, snapshot):
         return (self.job_id in (snapshot.get('job_name') or '')
                 or self.job_id in (snapshot.get('file') or ''))
 
-    def daemon_progress(self, progress, now):
-        """A stage the daemon reports for the job it holds. Anything else is ignored."""
+    def connector_progress(self, progress, now):
+        """A stage the connector reports for the job it holds. Anything else is ignored."""
         stage = progress.get('stage')
-        if not isinstance(stage, str) or stage not in DAEMON_STAGES or self.stage in FOLLOWING:
+        if not isinstance(stage, str) or stage not in CONNECTOR_STAGES or self.stage in FOLLOWING:
             return
         extras = {}
         sent, total = _number(progress.get('bytes_sent')), _number(progress.get('bytes_total'))
@@ -278,7 +278,7 @@ class Delivery:
             extras = {'bytes_sent': int(sent), 'bytes_total': int(total)}
         elif _number(progress.get('fraction')) is not None:
             fraction = max(0.0, min(1.0, progress['fraction']))
-        # Only the daemon's explicit word: a daemon restarted between the gate and the
+        # Only the connector's explicit word: a connector restarted between the gate and the
         # command reports `start_not_shown` with `start_sent` false, because it cannot know.
         if self.gate_passed and progress.get('start_sent') is True:
             self.start_sent = True
@@ -294,7 +294,7 @@ class Delivery:
         self._change(now, state=RUNNING, stage=stage, stage_fraction=fraction, extras=extras)
 
     def started(self, now):
-        """The daemon acknowledged the start, or the printer's report named the file: from
+        """The connector acknowledged the start, or the printer's report named the file: from
         here the printer's reports lead. A second word of the same changes nothing."""
         self.gate_passed = True
         self.start_sent = True
@@ -326,7 +326,7 @@ class Delivery:
 
     def printer_word(self, snapshot):
         """What the sync's snapshot says of the printer itself: whether it is reachable,
-        and how old its own report is (`report_age_s`, measured by the daemon from the
+        and how old its own report is (`report_age_s`, measured by the connector from the
         last document the printer sent)."""
         self.printer_quiet_s = _number(snapshot.get('report_age_s'))
         self.printer_unreachable = snapshot.get('state') == 'unreachable'
@@ -412,10 +412,10 @@ class Delivery:
     def _stale_age(self, now):
         """How old the last word is, when it is too old to show as fresh; else None.
 
-        The daemon silent for STALE_AFTER_SECONDS; during the print, the printer
+        The connector silent for STALE_AFTER_SECONDS; during the print, the printer
         unreachable (at once) or its own report unchanged for PRINTER_QUIET_SECONDS. The
-        age is the printer's, measured by the daemon from the last document it received,
-        plus the time since the daemon last spoke. And at once, while the printer's own
+        age is the printer's, measured by the connector from the last document it received,
+        plus the time since the connector last spoke. And at once, while the printer's own
         reports no longer show a print they showed (the vanish rule's two minutes): the
         figures are from the last report that showed it, and the age counts from then."""
         silent = now - self.last_word_at
@@ -436,7 +436,7 @@ class Delivery:
 
         Silence never ends a delivery job: a print may run while the link or the printer
         is quiet, and when word returns the report goes on from it. Only evidence that the
-        print has ended ends one (the printer's own report, the daemon's acknowledgement, or
+        print has ended ends one (the printer's own report, the connector's acknowledgement, or
         a start gate that was never passed). The one exception: past the gate, a day with
         no fresh word at all, when the relay stops following it (`delivery.outcome_unknown`,
         which says the outcome is not known)."""

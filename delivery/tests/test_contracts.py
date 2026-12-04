@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from penguin_delivery_daemon import printer as daemon_printer
+from penguin_delivery_connector import printer as connector_printer
 from penguin_delivery_relay import errors
 from penguin_delivery_relay import relay as relay_module
 
@@ -132,16 +132,16 @@ def test_the_sliced_file_example_name_round_trips_through_the_job_suffix():
     name = SLICED_FILE['file']
     assert name.endswith('.gcode.3mf')
     job_id = relay_module.new_job_id()
-    remote = daemon_printer.suffixed_name(name, job_id)
+    remote = connector_printer.suffixed_name(name, job_id)
     assert remote == f"{name[:-len('.gcode.3mf')]}-{job_id}.gcode.3mf"
-    assert daemon_printer.strip_job_suffix(remote) == name
+    assert connector_printer.strip_job_suffix(remote) == name
     assert relay_module.strip_job_suffix(remote) == name
     # The contract promises the name never already looks suffixed.
-    assert daemon_printer.strip_job_suffix(name) == name
+    assert connector_printer.strip_job_suffix(name) == name
     assert relay_module.strip_job_suffix(name) == name
 
 
-def test_the_plate_the_daemon_starts_is_the_one_plate_of_the_sliced_file_contract():
+def test_the_plate_the_connector_starts_is_the_one_plate_of_the_sliced_file_contract():
     plates = set(re.findall(r'Metadata/plate_(\d+)\.gcode`', read('sliced-file.md')))
-    assert plates == {str(daemon_printer.PLATE_NUMBER)}
+    assert plates == {str(connector_printer.PLATE_NUMBER)}
     assert 'There is always exactly one plate, plate 1' in read('sliced-file.md')

@@ -1,4 +1,4 @@
-"""The relay and the daemon together: the daemon's real RelayClient and RunLoop talking to
+"""The relay and the connector together: the connector's real RelayClient and RunLoop talking to
 the contract's Relay behind the stand-in caller (together/caller.py) through an in-process
 session, the page's requests made to the same application, the printer played by the
 stand-in, and both clocks fake. No socket, no thread, no real waiting -- each step of a
@@ -13,14 +13,14 @@ import pytest
 from werkzeug.test import Client
 from werkzeug.wrappers import Response
 
-from penguin_delivery_daemon import __main__ as daemon_main
-from penguin_delivery_daemon import printer as daemon_printer
-from penguin_delivery_daemon.config import DaemonConfig
-from penguin_delivery_daemon.relay_client import RelayClient
-from penguin_delivery_daemon.run_loop import InlineExecutor, RunLoop
+from penguin_delivery_connector import __main__ as connector_main
+from penguin_delivery_connector import printer as connector_printer
+from penguin_delivery_connector.config import ConnectorConfig
+from penguin_delivery_connector.relay_client import RelayClient
+from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
 from penguin_delivery_relay import relay as relay_module
 
-import daemon_fakes
+import connector_fakes
 import relay_fakes
 from service_fakes import Clock, Log
 from together import __main__ as together_main
@@ -31,11 +31,11 @@ from together.transport import InProcessResponse, InProcessSession
 BASE = 'https://relay.test'
 CONTENT = b'sliced bytes for the stand-in printer'
 CODE = 'B6MQDN77'
-DAEMON = 'd0123456789abcdef'
+CONNECTOR = 'd0123456789abcdef'
 
 
-class DaemonDied(BaseException):
-    """Stands in for the daemon process being killed: no `except Exception` catches it."""
+class ConnectorDied(BaseException):
+    """Stands in for the connector process being killed: no `except Exception` catches it."""
 
 
 class JsonResponse(Response):
@@ -45,13 +45,13 @@ class JsonResponse(Response):
 
 
 class Bench:
-    """The stand-in caller with its relay, one daemon, one stand-in printer, and the two
-    fake clocks moved together: the front server's and the daemon's monotonic one."""
+    """The stand-in caller with its relay, one connector, one stand-in printer, and the two
+    fake clocks moved together: the front server's and the connector's monotonic one."""
 
     def __init__(self, tmp_path, printer=None, executor=None, mono=None):
         self.tmp_path = tmp_path
         self.wall = Clock()
-        self.mono = mono or daemon_fakes.FakeClock()
+        self.mono = mono or connector_fakes.FakeClock()
         self.sliced_path = str(tmp_path / 'sample_part.gcode.3mf')
         with open(self.sliced_path, 'wb') as handle:
             handle.write(CONTENT)
@@ -64,17 +64,17 @@ class Bench:
         self.pages = Client(self.caller.app, JsonResponse)
         self.printer = printer or StandInPrinter()
         self.logged = []
-        self.config = DaemonConfig(backend_url=BASE, pairing_code=CODE, daemon_id=DAEMON,
+        self.config = ConnectorConfig(backend_url=BASE, pairing_code=CODE, connector_id=CONNECTOR,
                                    printer_name='Stand-in printer', printer_model='Stand-in',
                                    path=str(tmp_path / 'config.toml'))
-        self.loop = self.new_daemon(executor)
+        self.loop = self.new_connector(executor)
 
     def advance(self, seconds):
         self.wall.advance(seconds)
         self.mono.advance(seconds)
 
-    def new_daemon(self, executor=None):
-        """A daemon process starting from its settings: its token and its daemon id."""
+    def new_connector(self, executor=None):
+        """A connector process starting from its settings: its token and its connector id."""
         client = RelayClient(BASE, token=self.config.token or None, session=self.session)
         return RunLoop(self.config, client, self.printer, clock=self.mono,
                        sleep=self.advance, log=lambda *a: self.logged.append(
@@ -116,14 +116,14 @@ def bench(tmp_path):
 
 
 def test_a_delivery_job_goes_through_every_state_the_page_can_see(tmp_path):
-    executor = daemon_fakes.StepExecutor()
+    executor = connector_fakes.StepExecutor()
     b = Bench(tmp_path, executor=executor)
     b.online()
     sent = b.send()
     assert sent.status_code == 202
     delivery = sent.get_json()['delivery']['id']
     report = b.progress(delivery)
-    assert (report['state'], report['stage']) == ('queued', 'waiting_for_daemon')
+    assert (report['state'], report['stage']) == ('queued', 'waiting_for_connector')
 
     b.sync()                                     # the sync hands the delivery job out
     assert b.progress(delivery)['state'] == 'running'
@@ -146,7 +146,7 @@ def test_a_delivery_job_goes_through_every_state_the_page_can_see(tmp_path):
     assert report['sliced_file_kept']['slice'] == SLICE
 
 
-def test_the_downloaded_copy_is_gone_from_the_daemon_after_the_job(bench):
+def test_the_downloaded_copy_is_gone_from_the_connector_after_the_job(bench):
     bench.online()
     bench.send()
     bench.sync()
@@ -176,31 +176,31 @@ def test_a_printer_that_refuses_the_start_reaches_the_page(tmp_path):
     assert b.progress(delivery)['error']['code'] == 'delivery.start_refused'
 
 
-def test_a_job_no_daemon_collects_expires_and_reaches_the_page(bench):
+def test_a_job_no_connector_collects_expires_and_reaches_the_page(bench):
     bench.online()
     delivery = bench.send().get_json()['delivery']['id']
-    bench.advance(3 * 60 + 1)                    # the daemon is silent all this time
+    bench.advance(3 * 60 + 1)                    # the connector is silent all this time
     bench.caller.relay.tick()
     report = bench.progress(delivery)
     assert report['error']['code'] == 'delivery.job_not_picked_up'
 
 
-def test_a_daemon_that_died_before_the_upload_is_replaced_and_finishes_the_job(tmp_path):
-    executor = daemon_fakes.StepExecutor()
+def test_a_connector_that_died_before_the_upload_is_replaced_and_finishes_the_job(tmp_path):
+    executor = connector_fakes.StepExecutor()
     b = Bench(tmp_path, executor=executor)
     b.online()
     delivery = b.send().get_json()['delivery']['id']
     b.sync()                                     # handed out to the first process ...
     executor.pending.clear()                     # ... which dies before doing anything
     b.config.token = b.loop.relay.token          # what it saved
-    b.loop = b.new_daemon()
+    b.loop = b.new_connector()
     b.sync()                                     # the relay offers the job again
     assert b.printer.started == [f'sample_part-{delivery}.gcode.3mf']
     b.sync()
     assert b.progress(delivery)['stage'] == 'printing'
 
 
-def test_a_daemon_that_died_after_the_start_does_not_print_twice(tmp_path):
+def test_a_connector_that_died_after_the_start_does_not_print_twice(tmp_path):
     class DiesAfterStart(StandInPrinter):
         armed = True
 
@@ -208,17 +208,17 @@ def test_a_daemon_that_died_after_the_start_does_not_print_twice(tmp_path):
             accepted = super().start(remote_name)
             if self.armed:
                 self.armed = False
-                raise DaemonDied()
+                raise ConnectorDied()
             return accepted
 
     b = Bench(tmp_path, printer=DiesAfterStart())
     b.online()
     delivery = b.send().get_json()['delivery']['id']
-    with pytest.raises(DaemonDied):
+    with pytest.raises(ConnectorDied):
         b.sync()
     assert b.progress(delivery)['state'] == 'running'     # no acknowledgement yet
     b.config.token = b.loop.relay.token
-    b.loop = b.new_daemon()
+    b.loop = b.new_connector()
     b.sync()
     b.sync()
     assert len(b.printer.started) == 1
@@ -226,11 +226,11 @@ def test_a_daemon_that_died_after_the_start_does_not_print_twice(tmp_path):
     assert any('already has' in line for line in b.logged)
 
 
-def test_a_second_daemon_offering_the_used_code_gets_no_token(bench):
+def test_a_second_connector_offering_the_used_code_gets_no_token(bench):
     bench.online()
     second = RelayClient(BASE, session=bench.session)
-    assert second.exchange(CODE, daemon='d00000000000000a1') is None
-    assert second.exchange(CODE, daemon=DAEMON) is None
+    assert second.exchange(CODE, connector='d00000000000000a1') is None
+    assert second.exchange(CODE, connector=CONNECTOR) is None
 
 
 def test_a_real_h2s_report_is_recognised_as_our_running_print(tmp_path):
@@ -240,18 +240,18 @@ def test_a_real_h2s_report_is_recognised_as_our_running_print(tmp_path):
     holder = {}
 
     def factory(ip, access_code, serial):
-        holder['bambu'] = daemon_fakes.FakeBambuPrinter(ip, access_code, serial)
-        holder['bambu'].report = dict(daemon_fakes.H2S['idle'])
+        holder['bambu'] = connector_fakes.FakeBambuPrinter(ip, access_code, serial)
+        holder['bambu'].report = dict(connector_fakes.H2S['idle'])
 
         def as_the_h2s_reports(remote_name):
-            return dict(daemon_fakes.H2S['running_as_reported_by_h2s'],
+            return dict(connector_fakes.H2S['running_as_reported_by_h2s'],
                         subtask_name=remote_name[:-len('.gcode.3mf')])
 
         holder['bambu'].report_after_start = as_the_h2s_reports
         return holder['bambu']
 
-    mono = daemon_fakes.FakeClock()
-    link = daemon_printer.PrinterLink('10.0.0.42', '01P00A', 'not-a-real-code',
+    mono = connector_fakes.FakeClock()
+    link = connector_printer.PrinterLink('10.0.0.42', '01P00A', 'not-a-real-code',
                                       printer_factory=factory, clock=mono)
     link.connect()
     b = Bench(tmp_path, printer=link, mono=mono)
@@ -270,31 +270,31 @@ def test_a_real_h2s_report_is_recognised_as_our_running_print(tmp_path):
 # --- the two halves agree where they cannot import each other --------------------------
 
 def test_the_pairing_code_alphabet_is_the_same_on_both_sides():
-    assert daemon_main.ALPHABET == relay_module.ALPHABET
-    assert daemon_main.CODE_LENGTH == relay_module.CODE_LENGTH
+    assert connector_main.ALPHABET == relay_module.ALPHABET
+    assert connector_main.CODE_LENGTH == relay_module.CODE_LENGTH
 
 
-def test_a_code_the_daemon_mints_is_one_the_relay_accepts_unchanged():
+def test_a_code_the_connector_mints_is_one_the_relay_accepts_unchanged():
     for _ in range(200):
-        code = daemon_main.generate_pairing_code()
+        code = connector_main.generate_pairing_code()
         assert relay_module.normalize_code(code) == code
-        assert relay_module.normalize_code(daemon_main.format_pairing_code(code)) == code
+        assert relay_module.normalize_code(connector_main.format_pairing_code(code)) == code
 
 
-def test_a_job_id_the_relay_mints_is_one_the_daemon_strips_again():
+def test_a_job_id_the_relay_mints_is_one_the_connector_strips_again():
     for _ in range(200):
         job_id = relay_module.new_job_id()
-        name = daemon_printer.suffixed_name('sample_part.gcode.3mf', job_id)
-        assert daemon_printer.strip_job_suffix(name) == 'sample_part.gcode.3mf'
+        name = connector_printer.suffixed_name('sample_part.gcode.3mf', job_id)
+        assert connector_printer.strip_job_suffix(name) == 'sample_part.gcode.3mf'
         assert relay_module.strip_job_suffix(name) == 'sample_part.gcode.3mf'
 
 
-def test_the_daemons_snapshot_is_what_the_relay_reads():
-    snapshot = daemon_printer.map_status(daemon_fakes.H2S['paused'])
+def test_the_connectors_snapshot_is_what_the_relay_reads():
+    snapshot = connector_printer.map_status(connector_fakes.H2S['paused'])
     relay = relay_module.PrinterRelay(clock=relay_fakes.FakeClock(), key=str)
-    relay.note_daemon(DAEMON)
-    relay.store_status(DAEMON, snapshot)
-    ok, reason, _ = relay.claim_job(DAEMON, job_id='j1', download_path='/d',
+    relay.note_connector(CONNECTOR)
+    relay.store_status(CONNECTOR, snapshot)
+    ok, reason, _ = relay.claim_job(CONNECTOR, job_id='j1', download_path='/d',
                                     filename='f', group_number=None)
     # The H2S reports the subtask name, without the extension.
     assert (ok, reason) == (False, 'Paused, sample_part')
@@ -334,12 +334,12 @@ def test_the_stand_in_refuses_to_start_a_file_it_was_not_sent():
     assert printer.snapshot()['state'] == 'idle'
 
 
-def test_the_stand_in_answers_a_delete_with_the_daemons_outcomes():
+def test_the_stand_in_answers_a_delete_with_the_connectors_outcomes():
     printer = StandInPrinter()
-    assert printer.delete('missing.gcode.3mf') == (daemon_printer.NOT_ON_PRINTER,
+    assert printer.delete('missing.gcode.3mf') == (connector_printer.NOT_ON_PRINTER,
                                                    '550 No such file.')
     printer.received['p.gcode.3mf'] = b'x'
-    assert printer.delete('p.gcode.3mf') == (daemon_printer.REMOVED, '250 Deleted.')
+    assert printer.delete('p.gcode.3mf') == (connector_printer.REMOVED, '250 Deleted.')
     assert printer.deleted == ['missing.gcode.3mf', 'p.gcode.3mf']
 
 
@@ -375,14 +375,14 @@ def test_the_runs_log_leaves_out_the_pages_own_asking():
     log = together_main.relay_log(lambda who, text: said.append((who, text)))
     log('relay', 'printer', {'status': 200, 'state': 'free'})
     log('relay', 'printer', {'status': 429, 'state': None})
-    log('daemon', 'computer_slept', {'slept_s': 40})
-    assert said == [('relay', 'printer status=429'), ('daemon', 'computer_slept slept_s=40')]
+    log('connector', 'computer_slept', {'slept_s': 40})
+    assert said == [('relay', 'printer status=429'), ('connector', 'computer_slept slept_s=40')]
 
 
 def in_turns():
     """The together run's threads on one fake clock that moves only when every one of them
-    waits on it (daemon_fakes.ThreadClock): no wall-clock time passes in the run."""
-    return daemon_fakes.ThreadClock(now=0.0, in_turns=True)
+    waits on it (connector_fakes.ThreadClock): no wall-clock time passes in the run."""
+    return connector_fakes.ThreadClock(now=0.0, in_turns=True)
 
 
 @pytest.mark.threads
@@ -406,7 +406,7 @@ def test_the_together_run_over_loopback_on_an_ephemeral_port():
 
 @pytest.mark.threads
 def test_the_together_run_says_so_when_no_end_comes_in_time():
-    """A printer that takes the start and never shows the print: the daemon holds the
+    """A printer that takes the start and never shows the print: the connector holds the
     printer for its settle time, so no end comes; the run gives up at its deadline, on
     the fake clock, and exits 1."""
     class NeverShows(StandInPrinter):
@@ -425,9 +425,9 @@ def test_the_together_run_says_so_when_no_end_comes_in_time():
 
 @pytest.mark.threads
 def test_a_job_thread_busy_on_the_printer_holds_the_run_still():
-    """In turns, the page, the daemon's loop and its job thread each take part in the
+    """In turns, the page, the connector's loop and its job thread each take part in the
     clock. While the job thread is busy in an upload (here: held on an event the test
-    controls), the page and the daemon's loop both wait on the clock and it must not move;
+    controls), the page and the connector's loop both wait on the clock and it must not move;
     a party that did not take part would let it jump to the run's deadline. When the run
     ends, every party has left."""
     import threading
@@ -437,7 +437,7 @@ def test_a_job_thread_busy_on_the_printer_holds_the_run_still():
     class HeldUpload(StandInPrinter):
         def upload(self, *args, **kwargs):
             entered.set()
-            assert release.wait(daemon_fakes.THREAD_CLOCK_CEILING), 'never released'  # ceiling
+            assert release.wait(connector_fakes.THREAD_CLOCK_CEILING), 'never released'  # ceiling
             return super().upload(*args, **kwargs)
 
     clock = in_turns()
@@ -451,15 +451,15 @@ def test_a_job_thread_busy_on_the_printer_holds_the_run_still():
     runner = threading.Thread(target=runs, daemon=True)
     runner.start()
     try:
-        assert entered.wait(daemon_fakes.THREAD_CLOCK_CEILING), out.getvalue()   # ceiling
+        assert entered.wait(connector_fakes.THREAD_CLOCK_CEILING), out.getvalue()   # ceiling
         held_at = clock()
-        clock.wait_for_waiters(2)                # the page and the daemon's loop wait ...
+        clock.wait_for_waiters(2)                # the page and the connector's loop wait ...
         assert clock.taking_part() == 3, out.getvalue()
         assert clock() == held_at, out.getvalue()     # ... and time stands still
         assert 'no end within' not in out.getvalue()
     finally:
         release.set()
-        runner.join(daemon_fakes.THREAD_CLOCK_CEILING)                           # ceiling
+        runner.join(connector_fakes.THREAD_CLOCK_CEILING)                           # ceiling
     assert not runner.is_alive()
     assert result['status'] == 0, out.getvalue()
     assert clock.taking_part() == 0              # every party left when it ended
@@ -495,7 +495,7 @@ def test_a_server_that_does_not_stop_fails_the_stop_at_its_ceiling():
         server_address = ('127.0.0.1', 0)
 
         def handle_request(self):
-            held.wait(daemon_fakes.THREAD_CLOCK_CEILING)                # a ceiling
+            held.wait(connector_fakes.THREAD_CLOCK_CEILING)                # a ceiling
 
     class NoWake(together_main.Serving):
         def _wake(self):
@@ -507,7 +507,7 @@ def test_a_server_that_does_not_stop_fails_the_stop_at_its_ceiling():
             serving.stop()
     finally:
         held.set()
-        serving._thread.join(daemon_fakes.THREAD_CLOCK_CEILING)        # a ceiling
+        serving._thread.join(connector_fakes.THREAD_CLOCK_CEILING)        # a ceiling
     assert not serving._thread.is_alive()
 
 
@@ -515,14 +515,14 @@ def test_a_thread_of_the_run_that_does_not_stop_fails_at_its_ceiling():
     import threading
 
     held = threading.Event()
-    thread = threading.Thread(target=held.wait, args=(daemon_fakes.THREAD_CLOCK_CEILING,))
+    thread = threading.Thread(target=held.wait, args=(connector_fakes.THREAD_CLOCK_CEILING,))
     thread.start()
     try:
-        with pytest.raises(RuntimeError, match="the daemon's loop did not stop within 0 s"):
-            together_main.joined(thread, "the daemon's loop", ceiling=0)
+        with pytest.raises(RuntimeError, match="the connector's loop did not stop within 0 s"):
+            together_main.joined(thread, "the connector's loop", ceiling=0)
     finally:
         held.set()
-        thread.join(daemon_fakes.THREAD_CLOCK_CEILING)                 # a ceiling
+        thread.join(connector_fakes.THREAD_CLOCK_CEILING)                 # a ceiling
     together_main.joined(thread, 'an ended thread', ceiling=0)          # ended: no failure
 
 
@@ -542,7 +542,7 @@ class RecordingEvent:
         return self.flag
 
 
-def test_real_time_runs_the_daemons_clock_faster_than_the_wall_clock():
+def test_real_time_runs_the_connectors_clock_faster_than_the_wall_clock():
     """`make together` by hand, the one clock of the run that is not fake: checked here
     against stand-ins of the wall clock and of its events, never waited on."""
     seconds = iter([10.0, 10.5])

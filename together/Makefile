@@ -9,11 +9,12 @@ ORCA_LOCK ?= /var/tmp/penguin-locks/real-orca.lock
 # and a limit on its address space. The two servers each test starts are processes of their
 # own, outside this limit; each test stops them, and pytest's own end stops any left.
 # The whole suite took 960 s on one machine with the printer's HTTP tests (Sat 2026-11-28), and
-# 785 s with the printer's browser tests too once the daemon offered its pairing code every 6 s
-# (Sun 2026-11-29, batch printer-join-2-wizard-browser), and 1,102 s with the daemon's story
-# across the processes and the previous version's daemon (Sun 2026-11-29, batch
+# 785 s with the printer's browser tests too once the connector offered its pairing code every 6 s
+# (Sun 2026-11-29, batch printer-join-2-wizard-browser), and 1,102 s with the connector's story
+# across the processes and the previous version's connector (Sun 2026-11-29, batch
 # printer-fixes-front-together), and 1,069 s and 1,055 s for 71 tests (Sun 2026-11-29, batch
-# printer-closing-leftovers).
+# printer-closing-leftovers). The test of the previous version's connector counted in these was
+# retired with the connector's rename.
 RUN_LIMIT_S ?= 1800
 RUN_MEMORY ?= 4G
 PYTHON = $(CURDIR)/.venv/bin/python
@@ -33,7 +34,7 @@ BROWSERS := $(shell d="$${PLAYWRIGHT_BROWSERS_PATH:-$$HOME/.cache/ms-playwright}
 export PLAYWRIGHT_BROWSERS_PATH := $(BROWSERS)
 
 # The suite's environment, the two servers' environments it starts them from, printer
-# delivery's (the daemon and the simulated printer), and the wizard's build tools with
+# delivery's (the connector and the simulated printer), and the wizard's build tools with
 # Playwright's Chromium. The real Orca (about 506 MB) is installed only by
 # test-orca.
 install:

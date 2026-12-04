@@ -119,9 +119,9 @@ def test_the_details_of_each_example(page, printer_server, name, says):
     assert "student" not in text.lower() and "mentor" not in text.lower() and "team" not in text.lower()
 
 
-def test_the_details_of_an_old_daemon_carry_its_line_and_link(page, printer_server):
+def test_the_details_of_an_old_connector_carry_its_line_and_link(page, printer_server):
     body = example("printer-free.json")
-    body["printer"]["daemon"] = {"version": "1.0.3", "outdated": True}
+    body["printer"]["connector"] = {"version": "1.0.3", "outdated": True}
     w = open_with(page, printer_server, body)
     w.page.click("#pstat")
     link = w.page.locator("#pstat-pop a", has_text="How to update it")

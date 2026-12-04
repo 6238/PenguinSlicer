@@ -1,7 +1,7 @@
-"""The daemon against the simulated printer, over real loopback sockets (`make test-sim`).
+"""The connector against the simulated printer, over real loopback sockets (`make test-sim`).
 
 The real PrinterLink and the real pinned printer library talk MQTT over TLS and implicit
-FTPS to simulator/printer.py; the relay is the daemon tests' FakeRelay and the clock is
+FTPS to simulator/printer.py; the relay is the connector tests' FakeRelay and the clock is
 fake. Every wait is on an event: the library's own message callback says when a status
 document has arrived, and the library's MQTT client reconnects after a drop only when the
 test lets it (network_fakes.ReconnectGate, installed for every test by this folder's
@@ -15,12 +15,12 @@ import unittest
 
 import pytest
 
-from penguin_delivery_daemon import printer as pr
-from penguin_delivery_daemon import run_loop as rl
-from penguin_delivery_daemon.config import DaemonConfig
+from penguin_delivery_connector import printer as pr
+from penguin_delivery_connector import run_loop as rl
+from penguin_delivery_connector.config import ConnectorConfig
 from penguin_delivery_relay.relay import PrinterRelay
 
-from daemon_fakes import JOB, SUFFIXED, FakeClock, FakeRelay, ThreadClock
+from connector_fakes import JOB, SUFFIXED, FakeClock, FakeRelay, ThreadClock
 from network_fakes import Arrivals
 from simulator.printer import SimulatedPrinter, load_scenario, read_recording, scenario_names
 
@@ -76,7 +76,7 @@ class SimTestCase(unittest.TestCase):
         return True
 
     def run_job(self, content=CONTENT, on_sleep=None):
-        """Deliver one job. `on_sleep(loop)` runs after each of the daemon's waits, once
+        """Deliver one job. `on_sleep(loop)` runs after each of the connector's waits, once
         the printer has caught up: where a test steps the printer on."""
         holder = {}
         relay = FakeRelay(token='signed')
@@ -103,11 +103,11 @@ class SimTestCase(unittest.TestCase):
         self.link.request_report = request_report
 
         def sleep(seconds):
-            """The daemon waits: let the printer catch up first (the start command and
+            """The connector waits: let the printer catch up first (the start command and
             its answer travel asynchronously), then send its next status document."""
             self.clock.sleep(seconds)
             if requests:
-                # The daemon asked for a whole report: let the request arrive, and the
+                # The connector asked for a whole report: let the request arrive, and the
                 # answer too, when the printer gives one.
                 before = requests.pop()
                 requests.clear()
@@ -123,7 +123,7 @@ class SimTestCase(unittest.TestCase):
             if on_sleep is not None:
                 on_sleep(holder['loop'])
 
-        config = DaemonConfig(backend_url='https://example.test', pairing_code='7K3MQ9XW',
+        config = ConnectorConfig(backend_url='https://example.test', pairing_code='7K3MQ9XW',
                               token='signed', path=os.path.join(self.tmp, 'c.toml'))
         loop = rl.RunLoop(config, relay, self.link, clock=self.clock, sleep=sleep,
                           log=self.logged.append, executor=rl.InlineExecutor(),
@@ -153,9 +153,9 @@ class TestWholePrint(SimTestCase):
         self.assertIn('cleaning_nozzle', stages)
         self.assertIn('printing', stages)
 
-    def test_the_relay_follows_the_print_to_done_from_the_daemons_snapshots(self):
+    def test_the_relay_follows_the_print_to_done_from_the_connectors_snapshots(self):
         relay = PrinterRelay(clock=FakeClock())
-        relay.note_daemon('7K3MQ9XW')
+        relay.note_connector('7K3MQ9XW')
         relay.store_status('7K3MQ9XW', self.link.snapshot())
         relay.claim_job('7K3MQ9XW', job_id='j8f3a2c1', download_path='/d',
                         filename=JOB['filename'], group_number=None)
@@ -176,7 +176,7 @@ class TestWholePrint(SimTestCase):
         self.assertEqual(self.link.delete(SUFFIXED), (pr.NOT_ON_PRINTER, '550 No such file.'))
 
     def test_any_certificate_is_accepted(self):
-        """The daemon accepts any certificate the printer presents (the Upstream section
+        """The connector accepts any certificate the printer presents (the Upstream section
         of README-details.md): the library connects with verification off on both protocols. Pinned
         here so a change upstream is noticed."""
         self.assertEqual(self.link.snapshot()['state'], pr.IDLE)
@@ -184,12 +184,12 @@ class TestWholePrint(SimTestCase):
 
 class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
     """The whole delivery, end to end, with nothing faked but the clocks and the front
-    server: the daemon's real RunLoop, RelayClient and PrinterLink, the real printer
+    server: the connector's real RunLoop, RelayClient and PrinterLink, the real printer
     library over loopback sockets to the simulated printer, and the contract's Relay behind
     the stand-in caller (together/caller.py), reached through an in-process session. The
-    daemon offers its pairing code, the page types it, the daemon collects its token, the
+    connector offers its pairing code, the page types it, the connector collects its token, the
     page sends the sliced file, and the delivery job goes through each stage of a delivery
-    to a free printer (waiting for the daemon, downloading, uploading, starting, printing,
+    to a free printer (waiting for the connector, downloading, uploading, starting, printing,
     with each of the scenario's printer stages) to a finished print, which the page reads
     as `done`. (`waiting_for_printer`, `waiting_for_earlier_print`, `start_not_shown` and
     `waiting_for_person` are stages of a busy, slow or waiting printer, held by the shop
@@ -201,7 +201,7 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
         from service_fakes import Clock, Log
         from together.caller import SLICE, USER, StandInCaller
         from together.transport import InProcessSession
-        from penguin_delivery_daemon.relay_client import RelayClient
+        from penguin_delivery_connector.relay_client import RelayClient
 
         sliced = os.path.join(self.tmp, 'sample_part.gcode.3mf')
         with open(sliced, 'wb') as handle:
@@ -224,7 +224,7 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
 
         def sleep(seconds):
             """Both clocks move; after the start command, the printer's answer is let in
-            before the daemon looks again."""
+            before the connector looks again."""
             front.advance(seconds)
             self.clock.sleep(seconds)
             if starts:
@@ -233,8 +233,8 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
                     last = self.sim.published[-1]
                     self.wait_until(lambda: self.has(last), 'the answer to the start')
 
-        config = DaemonConfig(backend_url=base, pairing_code='B6MQDN77',
-                              daemon_id='d3f8a61c09b27e450', printer_name='Shop H2S',
+        config = ConnectorConfig(backend_url=base, pairing_code='B6MQDN77',
+                              connector_id='d3f8a61c09b27e450', printer_name='Shop H2S',
                               printer_model='H2S', path=os.path.join(self.tmp, 'c.toml'))
         client = RelayClient(base, session=session)
         loop = rl.RunLoop(config, client, self.link, clock=self.clock, sleep=sleep,
@@ -301,10 +301,10 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
         self.assertEqual(self.sim.started, [remote])
         self.assertEqual(len(self.sim.commands), 1)
         while self.step():
-            tick(10)                             # a printing daemon syncs every 10 s
+            tick(10)                             # a printing connector syncs every 10 s
         stages = [(r['state'], r['stage']) for r in reports if r is not None]
-        self.assertEqual(stages[:5], [('queued', 'waiting_for_daemon'),
-                                      ('running', 'waiting_for_daemon'),
+        self.assertEqual(stages[:5], [('queued', 'waiting_for_connector'),
+                                      ('running', 'waiting_for_connector'),
                                       ('running', 'downloading'),
                                       ('running', 'uploading'),
                                       ('running', 'starting')])
@@ -371,7 +371,7 @@ class TestUploadRefused(SimTestCase):
     def test_a_file_that_never_arrived_is_said_so_from_the_printers_answer(self):
         """Review 6, defect 6, and delivery review 2, defects 1 and 2, through the real
         library: the delete is sent, the printer answers "550 No such file", the library's
-        failure line for it is kept off the daemon's log, and the log says the file was not
+        failure line for it is kept off the connector's log, and the log says the file was not
         on the printer, not that it was removed."""
         self.run_job()
         self.assertTrue(any(f'{SUFFIXED} was not on the printer' in line
@@ -526,7 +526,7 @@ class TestIdleWithAStageLeftOver(SimTestCase):
 
 
 class TestQuietWhileBusy(SimTestCase):
-    """Round 3, defect 3: the daemon holds an old idle document while someone prints at
+    """Round 3, defect 3: the connector holds an old idle document while someone prints at
     the printer. It asks for a whole report before going on, and the answer refuses."""
     scenario = 'quiet_while_busy'
 
@@ -618,10 +618,10 @@ class TestSlowStart(SimTestCase):
 
 def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
     """`python -m simulator` (review 4, defect 5): it says where it listens and what to
-    give `pair`, a hand-run daemon's PrinterLink reaches it, and a start command plays
+    give `pair`, a hand-run connector's PrinterLink reaches it, and a start command plays
     the scenario's print one document per step.
 
-    Its rounds run on a fake clock (daemon_fakes.ThreadClock): each round the test waits
+    Its rounds run on a fake clock (connector_fakes.ThreadClock): each round the test waits
     for the simulator to reach its wait, moves the clock one step on, and waits for the
     document that round sent, if any, to reach the link, so each document is played and
     received in turn with no wall-clock time between them."""
@@ -686,7 +686,7 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
     text = out.getvalue()
     assert f'MQTT {sim.mqtt_port}, FTPS {sim.ftps_port}' in text
     assert '--printer-ports' in text and 'access code 12345678' in text
-    # The pair command it names is one the daemon takes the first time: with the address.
+    # The pair command it names is one the connector takes the first time: with the address.
     assert "pair --backend <PenguinSlicer's address> --dev --printer-ports" in text
     assert f'received {SUFFIXED}' in text and "'gcode_state': 'FINISH'" in text
     assert text.rstrip().endswith('stopped')
@@ -735,13 +735,13 @@ class TestLostMidPrint(SimTestCase):
 
 
 class FollowedByTheRelay(SimTestCase):
-    """Round 2, defect 1: the daemon's snapshots of a print, one per status document, fed
+    """Round 2, defect 1: the connector's snapshots of a print, one per status document, fed
     to the relay. A wait for a person is never an end."""
 
     def follow(self):
         relay = PrinterRelay(clock=FakeClock())
         code = '7K3MQ9XW'
-        relay.note_daemon(code)
+        relay.note_connector(code)
         relay.store_status(code, self.link.snapshot())
         relay.claim_job(code, job_id='j8f3a2c1', download_path='/d',
                         filename=JOB['filename'], group_number=None)
@@ -835,10 +835,10 @@ class TestAccessAndAddress(SimTestCase):
 
 class TestRecording(SimTestCase):
     def test_a_recording_of_the_simulated_print_plays_back_as_a_scenario(self):
-        from penguin_delivery_daemon import __main__ as main_mod
-        from penguin_delivery_daemon import config as cfg
+        from penguin_delivery_connector import __main__ as main_mod
+        from penguin_delivery_connector import config as cfg
         home = os.path.join(self.tmp, 'home')
-        cfg.save_config(cfg.DaemonConfig(printer_ip='127.0.0.1', printer_serial=self.sim.serial,
+        cfg.save_config(cfg.ConnectorConfig(printer_ip='127.0.0.1', printer_serial=self.sim.serial,
                                          access_code=self.access_code,
                                          pairing_code='7K3MQ9XW'),
                         path=os.path.join(home, 'config.toml'))

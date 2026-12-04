@@ -2,7 +2,7 @@
 
 It keeps the bytes it was sent, and once started it reports `running` under the name it
 was uploaded as, without the extension, the way the H2S reports `subtask_name` (the
-daemon's `job_name`). It is not the simulated printer (`delivery/simulator/`), which plays
+connector's `job_name`). It is not the simulated printer (`delivery/simulator/`), which plays
 the printer's own protocols over sockets; this one sits at the PrinterLink seam.
 """
 
@@ -57,7 +57,7 @@ class StandInPrinter:
 
     def delete(self, remote_name):
         """PrinterLink.delete's answer: (outcome, the printer's answer), the outcomes spelled
-        as penguin_delivery_daemon.printer's REMOVED and NOT_ON_PRINTER."""
+        as penguin_delivery_connector.printer's REMOVED and NOT_ON_PRINTER."""
         with self._lock:
             existed = self.received.pop(remote_name, None) is not None
             self.deleted.append(remote_name)

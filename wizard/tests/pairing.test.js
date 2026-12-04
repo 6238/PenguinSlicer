@@ -100,7 +100,7 @@ test('a wrong code is printer delivery\'s sentence in red under the field, at on
 test('a lost answer followed by the wrong-code answer to the resend shows the success when the group now has a printer', async () => {
   const { clock, server, store, notices, pairing } = await setUp();
   // the first attempt reaches the relay, which pairs, and its answer is lost; the resend meets the
-  // code already collected (the fake's daemon took its token), so it is the wrong-code answer
+  // code already collected (the fake's connector took its token), so it is the wrong-code answer
   server.script('POST', PAIRING, steps.drop(), steps.report(file('printer-pairing-code-unknown.json'), { status: 404 }));
   server.setPrinter(file('printer-free.json'));
   const outcome = pairing.pair('b6mq dn77');

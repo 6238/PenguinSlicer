@@ -55,7 +55,7 @@ def test_the_form_is_in_the_details_with_no_printer_and_pairs_with_the_code_in_s
     w.until("return document.querySelector('#notices .n-what') !== null;")
     assert w.page.locator("#notices .n-what").inner_text() == PAIRED
     assert pairings(printer_server) == [{"code": "b6mq dn77"}]
-    # the form goes; the icon shows the grey dot and "…" until the daemon first reports
+    # the form goes; the icon shows the grey dot and "…" until the connector first reports
     assert pop.locator(".pp-pair").is_hidden()
     assert icon(w)["text"] == "…"
     assert "has not finished pairing" in pop.inner_text()

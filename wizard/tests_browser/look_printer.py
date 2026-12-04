@@ -47,16 +47,16 @@ MOCKUP_STATES = [
     ("unpaired", "No printer paired"),
 ]
 BUILT_ONLY = [
-    ("paired", "Just paired: not heard from yet, the daemon not finished pairing"),
+    ("paired", "Just paired: not heard from yet, the connector not finished pairing"),
     ("not-heard-from", "Not heard from yet (after a restart of the front server)"),
     ("heating", "Heating, the user's own print"),
     ("at-the-printer", "A print started at the printer's own screen"),
     ("gone-quiet", "Offline, with the user's followed print gone quiet"),
     ("offline-at-least", "Offline since before a restart of the front server: at least"),
-    ("unreachable", "The daemon cannot reach the printer"),
+    ("unreachable", "The connector cannot reach the printer"),
     ("not-understood", "A state not understood"),
     ("not-followed", "Offline, after the user stopped following a print"),
-    ("outdated", "Free, with the daemon out of date"),
+    ("outdated", "Free, with the connector out of date"),
 ]
 
 
@@ -178,7 +178,7 @@ def body_of(kind, words, now):
         return example("printer-paired.json")
     if kind == "not-heard-from":
         body = example("printer-printing-yours.json")
-        body["printer"].update({"state": "not_heard_from", "last_print": None, "daemon": None})
+        body["printer"].update({"state": "not_heard_from", "last_print": None, "connector": None})
         body["printer"]["current"].update({"percent": None, "layer": None, "total_layers": None, "remaining_min": None})
         return body
     if kind == "heating":
@@ -198,7 +198,7 @@ def body_of(kind, words, now):
     if kind == "not-followed":
         return example("printer-not-followed.json")
     if kind == "outdated":
-        free["printer"]["daemon"] = {"version": "1.0.3", "outdated": True}
+        free["printer"]["connector"] = {"version": "1.0.3", "outdated": True}
         return free
     raise ValueError(kind)
 

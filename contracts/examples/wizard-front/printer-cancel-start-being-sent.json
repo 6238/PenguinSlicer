@@ -3,6 +3,6 @@
   "message": "The computer beside the printer has been told to start this print and may already have sent the start command, so it can no longer be cancelled from here.",
   "remedy": "Look at the printer: if this print starts, stop it on the printer's own screen; if it does not, wait for this print's report to end before sending it again.",
   "retryable": false,
-  "detail": "the start of delivery job j5b20e7c4 was allowed at 2026-11-28T18:14:02Z and the daemon has not said the start command went",
+  "detail": "the start of delivery job j5b20e7c4 was allowed at 2026-11-28T18:14:02Z and the connector has not said the start command went",
   "where": {"stage": "starting"}
 }

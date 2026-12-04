@@ -1,4 +1,4 @@
-"""Phase 5's item 7 with both halves together: the daemon's real RelayClient and RunLoop,
+"""Phase 5's item 7 with both halves together: the connector's real RelayClient and RunLoop,
 its held sync on a thread of its own, talking to the contract's Relay through an
 in-process session, with both clocks fake. The held sync sleeps on the relay's fake clock;
 the test waits for it to reach its wait (an event), then makes what ends it.
@@ -9,7 +9,7 @@ import threading
 
 import pytest
 
-from daemon_fakes import StepExecutor
+from connector_fakes import StepExecutor
 from test_pairing_together import Shop
 
 #: A ceiling on a real wait for the held sync's thread to end, reached only by a test that
@@ -53,11 +53,11 @@ def shop(tmp_path):
     return shop
 
 
-def test_the_daemon_learns_that_the_relay_holds_from_its_first_sync(shop):
+def test_the_connector_learns_that_the_relay_holds_from_its_first_sync(shop):
     assert shop.loop.relay_holds is True
 
 
-def test_a_send_during_a_held_sync_reaches_the_daemon_at_once(shop):
+def test_a_send_during_a_held_sync_reaches_the_connector_at_once(shop):
     shop.tick()                                   # idle: the held sync goes out
     shop.wall.wait_for_sleepers(1)                # and the relay holds it
     answer = shop.send()
@@ -66,11 +66,11 @@ def test_a_send_during_a_held_sync_reaches_the_daemon_at_once(shop):
     delivery = answer.body['delivery']['id']
     assert shop.loop.running_job_id == delivery and len(shop.jobs.pending) == 1
     assert shop.relay_bench.record(delivery)['collected_at'] is not None
-    syncs = [f for f in shop.relay_bench.log.events('daemon_request') if f['route'] == 'sync']
+    syncs = [f for f in shop.relay_bench.log.events('connector_request') if f['route'] == 'sync']
     assert syncs[-1]['held_s'] == 0               # answered the moment the send came
 
 
-def test_an_idle_daemons_held_sync_is_answered_after_55_s_and_posted_again(shop):
+def test_an_idle_connectors_held_sync_is_answered_after_55_s_and_posted_again(shop):
     shop.tick()
     shop.wall.wait_for_sleepers(1)
     made = len(shop.session.calls)
@@ -84,7 +84,7 @@ def test_an_idle_daemons_held_sync_is_answered_after_55_s_and_posted_again(shop)
     shop.runner.wait()
 
 
-def test_a_deploy_answers_the_held_sync_and_the_daemon_waits_its_random_time(shop):
+def test_a_deploy_answers_the_held_sync_and_the_connector_waits_its_random_time(shop):
     shop.loop.rand = lambda: 0.3
     shop.tick()
     shop.wall.wait_for_sleepers(1)

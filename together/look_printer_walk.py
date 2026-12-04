@@ -5,7 +5,7 @@ the wizard's panel at each step, for the record of batch printer-join-2-wizard-b
     together/.venv/bin/python together/look_printer_walk.py <front server's address> <width> <pairing code> <folder>
     together/.venv/bin/python together/look_printer_walk.py index <folder>
 
-The pairing code is the one the daemon's `pair` showed; the daemon's `run` must be running and
+The pairing code is the one the connector's `pair` showed; the connector's `run` must be running and
 the printer must not be paired. Each step's picture is `<width>-<nn>-<step>-wizard.png` in the
 folder. It waits on the page's own state, as the joined suite does, behind a backstop; it is not
 a test and asserts only what it must to know that a step has settled. Run it with the real Orca
@@ -145,8 +145,8 @@ def main(url, width, code, folder):
 #: Each step's picture's name and what it shows, for the index page.
 STEPS = [
     ("no-printer", "No printer paired: the icon says so; its details hold the pairing form"),
-    ("code-typed", "The daemon's code typed into the form"),
-    ("paired-waiting", "Paired: the notification, and the grey dot until the daemon's first sync"),
+    ("code-typed", "The connector's code typed into the form"),
+    ("paired-waiting", "Paired: the notification, and the grey dot until the connector's first sync"),
     ("free", "The printer free, named as the relay names a printer found by its typed address"),
     ("parts", "The Parts step with two real parts"),
     ("settings", "The Settings step"),

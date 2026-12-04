@@ -39,7 +39,7 @@ sliced plate from the wizard's Send step to the Bambu Lab H2S and watching it pr
 the owner, in conversation with the orchestrating session, directed that it be built without
 a separate design spec: "write the contract based on known requirements from past reviews and
 the implementation of the wizard and front server; then implement all known changes to the
-print delivery component required to meet the known requirements"; then, "for daemon
+print delivery component required to meet the known requirements"; then, "for connector
 telemetry design and build a mechanism that allows log to be passed similar to how the wizard
 passes log; begin with events for connecting to the printers; sending jobs; errors and
 exceptions", and "implement the other two component halves" (the front server's and the
@@ -61,27 +61,27 @@ named.
 Orca** and the **mockup** mean what they mean in the phase 2 guide. The printer work adds:
 
 - **Printer delivery** is the component that gets a sliced file printed. It has two halves:
-  the **relay**, which runs inside the front server, and the **daemon**, a program on the
-  **daemon's computer**, the computer next to the printer. The daemon only ever calls out
-  to the relay; its regular request is the **sync**. Each daemon has a **daemon id**, which
+  the **relay**, which runs inside the front server, and the **connector**, a program on the
+  **connector's computer**, the computer next to the printer. The connector only ever calls out
+  to the relay; its regular request is the **sync**. Each connector has a **connector id**, which
   it chooses itself, keeps for good and is named by in the log. A **held sync** is one the relay keeps
   open while nothing happens, so that it can answer at once when there is something to
-  print. The **start gate** is the relay's answer that lets the daemon send a print's start
+  print. The **start gate** is the relay's answer that lets the connector send a print's start
   command, given once for each delivery job, so that a print is never started twice.
 - A **send** is a user pressing Send; it makes a **delivery job**, one sliced file on its
   way to one printer, from the send until the print ends.
 - A **group** is the users who share one configuration and one printer. An
   **administrator** is whoever pairs the group's printer, which any user of the group may do.
-- **Pairing** joins a group to the daemon beside its printer: the daemon shows a **pairing
+- **Pairing** joins a group to the connector beside its printer: the connector shows a **pairing
   code**, a user types it into the **printer details** (the box that opens from the
-  **printer-status icon** in the wizard's header), and the daemon then collects its
+  **printer-status icon** in the wizard's header), and the connector then collects its
   **token**, which proves its requests from then on.
 - The **print card** is the card on which the Send step follows the user's own print; the
   **busy card** stands in its place for a print the user did not send.
 - A print has **gone quiet** when no news of it has come for 40 seconds, or at once when the
   printer cannot be reached or no longer shows it (printer delivery's guide calls such a
   progress report stale); **Stop following** is the sender's way to let such a print go.
-- **Daemon telemetry** is the daemon's short reports about itself, written into the front
+- **Connector telemetry** is the connector's short reports about itself, written into the front
   server's log.
 - The **simulated printer** is printer delivery's stand-in for the H2S; the **stand-in
   relay** is the front server's stand-in for printer delivery's relay, used in its own
@@ -106,7 +106,7 @@ The guide has five parts:
 
 **Inside the agent container.** The orchestrator starts a running copy for the owner on a
 published port: open **http://localhost:6238/** in Chrome on the Mac. Beside it run the
-daemon and the simulated printer, so a printer can be paired and a plate printed.
+connector and the simulated printer, so a printer can be paired and a plate printed.
 
 **To start the same copy by hand** (from the record of batch printer-closing-leftovers,
 [For the owner to look at](orchestration/printer/records/printer-closing-leftovers.md#for-the-owner-to-look-at)):
@@ -126,8 +126,8 @@ make -C wizard build
 uv run --project slice python -m penguin_slice serve --work /var/tmp/penguin-slice 2>&1 | tee /var/tmp/penguin-running/slice.log
 PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) PENGUIN_BASE_URL=http://localhost:6238 uv run --project front python -m penguin_front serve --host 0.0.0.0 --port 6238 2>&1 | tee /var/tmp/penguin-running/front.log
 uv run --directory delivery python -m simulator --scenario whole_print --mqtt-port 18883 --ftps-port 18990 2>&1 | tee /var/tmp/penguin-running/printer.log
-uv run --directory delivery python -m penguin_delivery_daemon pair --home /var/tmp/penguin-daemon --backend http://127.0.0.1:6238 --dev --printer-ports 18883,18990
-uv run --directory delivery python -m penguin_delivery_daemon run --home /var/tmp/penguin-daemon 2>&1 | tee /var/tmp/penguin-running/daemon.log
+uv run --directory delivery python -m penguin_delivery_connector pair --home /var/tmp/penguin-connector --backend http://127.0.0.1:6238 --dev --printer-ports 18883,18990
+uv run --directory delivery python -m penguin_delivery_connector run --home /var/tmp/penguin-connector 2>&1 | tee /var/tmp/penguin-running/connector.log
 ```
 
 The front server starts with a warning on its screen and a `dev_identity_reachable` line in
@@ -138,14 +138,14 @@ signed in. In the container only the Mac reaches it ([Part 3](#the-front-server-
 
 1. `pair` asks for the printer's address, serial and access code: answer `127.0.0.1`,
    `SIM00H2S0001` and `12345678` (the simulated printer prints them when it starts). It
-   prints a pairing code such as `BA99-6HGK`. Start the daemon's `run` (the last command)
+   prints a pairing code such as `BA99-6HGK`. Start the connector's `run` (the last command)
    before typing the code: the relay learns a code only when `run` offers it, so a code
    typed earlier is refused as unknown.
 2. In Chrome at `http://localhost:6238`, the icon at the top right says **No printer**. Click
    it: the printer details open with the field **Pairing code**. Type the code and press
    **Pair**. The details say the pairing is not finished yet, and the icon shows a grey dot
    and "…".
-3. Within thirty seconds (the daemon offers its code every thirty seconds) the daemon's `run`
+3. Within thirty seconds (the connector offers its code every thirty seconds) the connector's `run`
    says `paired with PenguinSlicer`, and up to ten seconds later (the page asks the printer's
    status every ten seconds) the icon turns to **Free**: about forty seconds in all at most;
    the walk for the session at the H2S took 40 s
@@ -153,15 +153,15 @@ signed in. In the container only the Mac reaches it ([Part 3](#the-front-server-
    "Bambu Lab printer", the relay's name for a printer whose address was typed
    ([Part 4](#a-printer-found-by-its-typed-address-is-bambu-lab-printer)).
 
-This guide's batch paired a daemon this way, by `curl` in place of the browser, on ports of
-its own on Sun 11-29 20:31 PT: the code was typed, the daemon said `paired with
+This guide's batch paired a connector this way, by `curl` in place of the browser, on ports of
+its own on Sun 11-29 20:31 PT: the code was typed, the connector said `paired with
 PenguinSlicer` and the printer's status read `free`.
 
 **Three things to know about the running copy.**
 
 - The relay's secret key is made at each start and kept by nobody, so a restart of the front
-  server unpairs the printer. To pair again: wait for the running daemon to say it has been
-  unpaired, then run `pair` with no `--backend` (it takes the address from the daemon's
+  server unpairs the printer. To pair again: wait for the running connector to say it has been
+  unpaired, then run `pair` with no `--backend` (it takes the address from the connector's
   settings) and type the new code. A key of 64 hexadecimal digits kept in the Mac's Keychain
   and given as `PENGUIN_RELAY_SECRET_KEY` would keep the pairing across restarts.
 - The simulated printer as started above plays each status document for 3 s and takes an
@@ -173,9 +173,9 @@ PenguinSlicer` and the printer's status read `free`.
 - To stop each, by its process id: `pgrep -f 'penguin_front serve --host 0.0.0.0 --port 6238'`,
   `pgrep -f 'penguin_slice serve --work /var/tmp/penguin-slice'`,
   `pgrep -f 'simulator --scenario whole_print --mqtt-port 18883'` and
-  `pgrep -f 'penguin_delivery_daemon run --home /var/tmp/penguin-daemon'` each name the
+  `pgrep -f 'penguin_delivery_connector run --home /var/tmp/penguin-connector'` each name the
   Python process and its `uv` parent; `kill -TERM` the front server's and the slice service's
-  Python, `kill -INT` the simulated printer's and the daemon's (as Ctrl-C does). The front
+  Python, `kill -INT` the simulated printer's and the connector's (as Ctrl-C does). The front
   server writes `stop` in its log when it has stopped.
 
 **On any other machine,** the same five commands, with the default host 127.0.0.1 and a port
@@ -216,11 +216,11 @@ processes, unless it says "not joined". A case marked so is held only by the wiz
 tests, against its fake front servers, or by printer delivery's own suite, and has never been
 seen over the real processes but by hand:
 
-- **A print gone quiet.** Stop the daemon (Ctrl-C) during a print. After 40 s the card greys
+- **A print gone quiet.** Stop the connector (Ctrl-C) during a print. After 40 s the card greys
   its figures with "No news from Bambu Lab printer since …", and **Stop following** appears
   for the sender. Press it and confirm: the card goes and a notification says how the print
   ended is not known. After two minutes the icon says Offline (no joined test waits that
-  long). Start `run` again: the daemon needs no new pairing.
+  long). Start `run` again: the connector needs no new pairing.
 - **The printer switched off.** Stop the simulated printer (Ctrl-C) while idle: the icon turns
   Offline and Send waits with "Bambu Lab printer does not answer the computer beside it".
   Start it again on the same ports. Only the front server's refusal of a send to it is joined;
@@ -242,9 +242,9 @@ seen over the real processes but by hand:
   card only for another user's plate.
 - **A restart of the front server during a print**, with the same relay key given to both
   starts (otherwise the printer is unpaired, 1.1): the card keeps its last figures and goes on.
-- **The daemon's own screen and its status command**:
-  `uv run --directory delivery python -m penguin_delivery_daemon status --home /var/tmp/penguin-daemon`
-  says what the daemon sees and shows its daemon id, on the line "this program's id". Not
+- **The connector's own screen and its status command**:
+  `uv run --directory delivery python -m penguin_delivery_connector status --home /var/tmp/penguin-connector`
+  says what the connector sees and shows its connector id, on the line "this program's id". Not
   joined: printer delivery's own suite holds the status command.
 
 One case is worth a look before the session at the H2S: in one walk after the review of
@@ -261,12 +261,12 @@ mockup draws one (steps 3, 19, 21 and 25 have none). Then each batch's folder:
 | Folder | What it shows | Made again by |
 |---|---|---|
 | [look/final-fixes/](orchestration/printer/look/final-fixes/index.html) | The screens the final review's fixes changed: the wait after the upload, the card just after a restart, the user's other plate, the Send step after Unpair, a new pairing | `make -C wizard look-final-fixes` (broken: [Part 2](#the-wizard)) |
-| [look/final/](orchestration/printer/look/final/index.html) | The first walk over the real front server, relay and daemon, with the real Orca, Sun 11-29 00:55 to 01:10 PT | `together/look_printer_walk.py`, by hand |
+| [look/final/](orchestration/printer/look/final/index.html) | The first walk over the real front server, relay and connector, with the real Orca, Sun 11-29 00:55 to 01:10 PT | `together/look_printer_walk.py`, by hand |
 | [look/wizard-p3-after-send-quiet-last-print-whole/](orchestration/printer/look/wizard-p3-after-send-quiet-last-print-whole/index.html) | The print card in each stage, a print gone quiet, the last-print note, and screens the mockup never drew | `make -C wizard look-print-card` (broken) |
 | [look/wizard-p2-pairing-send/](orchestration/printer/look/wizard-p2-pairing-send/index.html) | The Send step with a printer, pairing and unpairing | `make -C wizard look-pairing-send` |
 | [look/wizard-p1-fake-following-icon/](orchestration/printer/look/wizard-p1-fake-following-icon/index.html) | The printer-status icon and the printer details in each state | `make -C wizard look-printer` |
 
-Only look/closing/ and look/final/ were made against the real front server, relay and daemon;
+Only look/closing/ and look/final/ were made against the real front server, relay and connector;
 every folder of the table but look/final/ was made against the wizard's fake front servers. Where the built page differs from the mockup on purpose, Part 3 lists it
 ([departures from the mockup](#the-wizard-departures-from-the-mockup)).
 
@@ -275,15 +275,15 @@ every folder of the table but look/final/ was made against the wizard's fake fro
 [Printer delivery's guide](../delivery/README.md) has never been read by the owner; it was
 written before this work and rewritten through it. Read it for:
 
-- [Two halves, and why the daemon opens no port](../delivery/README.md#two-halves-and-why-the-daemon-opens-no-port)
+- [Two halves, and why the connector opens no port](../delivery/README.md#two-halves-and-why-the-connector-opens-no-port)
   and [What the administrator does, once](../delivery/README.md#what-the-administrator-does-once):
-  what a group asks of its administrator, at the printer and at the daemon's computer.
+  what a group asks of its administrator, at the printer and at the connector's computer.
 - [How a start is decided, so that a print is never started twice](../delivery/README.md#how-a-start-is-decided-so-that-a-print-is-never-started-twice):
   the hardest rule, and the one whose timings the session at the H2S must measure.
 - [Security](../delivery/README.md#security), with
   [Who may send, and the accepted risk](../delivery/README.md#who-may-send-and-the-accepted-risk):
   what is accepted on purpose, among it the new risks this work found.
-- [The log, and daemon telemetry](../delivery/README.md#the-log-and-daemon-telemetry): the
+- [The log, and connector telemetry](../delivery/README.md#the-log-and-connector-telemetry): the
   owner's direction on telemetry, as built.
 - [What is built and what is not](../delivery/README.md#what-is-built-and-what-is-not) and
   [What is undecided or unmeasured](../delivery/README.md#what-is-undecided-or-unmeasured):
@@ -303,19 +303,19 @@ already-paired sentence stands), 11 (how long a returning page waits for the pri
 status) and 13 (the wording of a pairing not finished yet). Its entries are among the decisions of
 [Part 3](#3-decisions-the-owner-may-want-to-overrule).
 
-### 1.6 The telemetry: one daemon's story in the log
+### 1.6 The telemetry: one connector's story in the log
 
-The front server writes every line of its own, of the relay and of each daemon's telemetry
+The front server writes every line of its own, of the relay and of each connector's telemetry
 into one file a minute in its log folder: for the running copy,
 `/var/tmp/penguin-front/log/<year>/<month>/<day>/<time>-<letters>.jsonl`, named in UTC. Each
-line is one JSON object; its `component` is `front`, `slice`, `relay` or `daemon`. Every line
-about one daemon carries its id, `daemon` (it starts with `d`; the daemon's status command
+line is one JSON object; its `component` is `front`, `slice`, `relay` or `connector`. Every line
+about one connector carries its id, `connector` (it starts with `d`; the connector's status command
 shows it), and every line about one delivery job its id, `delivery` (it starts with `j`). To
-read one daemon's story in order, everything the daemon reported beside everything the relay
+read one connector's story in order, everything the connector reported beside everything the relay
 saw of it:
 
 ```
-grep -h '"daemon": "d442906b840f3650b"' /var/tmp/penguin-front/log/*/*/*/*.jsonl
+grep -h '"connector": "d442906b840f3650b"' /var/tmp/penguin-front/log/*/*/*/*.jsonl
 ```
 
 and one delivery job's, from the send to its end:
@@ -327,38 +327,38 @@ grep -h '"delivery": "jccb2c62b"' /var/tmp/penguin-front/log/*/*/*/*.jsonl
 The lines of the last minute reach the folder at the next minute, or when the front server
 stops. **A real excerpt**, from the closing walk's log folder
 (`/var/tmp/penguin-closing-walk-5/log/`, Sun 11-29 20:00 to 20:04 PT), the first plate's
-daemon and delivery job, each line shortened to its time in Pacific time, its component, its
+connector and delivery job, each line shortened to its time in Pacific time, its component, its
 event and the fields that tell the story:
 
 | Time (PT) | Component | Event | What it says |
 |---|---|---|---|
-| 20:00:17 | daemon | `daemon_started` | Version 1.1.0, Linux on aarch64, CPython 3.11.13; not paired; first run; `verified` false (no token yet) |
-| 20:00:17 | daemon | `printer_connecting` | Attempt 1, the printer's address typed |
+| 20:00:17 | connector | `connector_started` | Version 1.1.0, Linux on aarch64, CPython 3.11.13; not paired; first run; `verified` false (no token yet) |
+| 20:00:17 | connector | `printer_connecting` | Attempt 1, the printer's address typed |
 | 20:00:18 | relay | `pair` | 201: the pairing code typed into the group `dev-group` |
-| 20:00:27 | daemon | `printer_connected` | 4 ms, TLS 1.2; `pairing_offered` follows, the code good for 900 s |
-| 20:00:47 | relay | `token_collected` | The daemon collected its token, 29 s after the code was typed |
-| 20:01:01 | relay | `send`, `delivery_stage` | 202: delivery job `jccb2c62b`, 240,040 bytes; queued, then waiting for the daemon |
-| 20:01:02 | daemon | `job_received` | Now `verified` true, with its group |
+| 20:00:27 | connector | `printer_connected` | 4 ms, TLS 1.2; `pairing_offered` follows, the code good for 900 s |
+| 20:00:47 | relay | `token_collected` | The connector collected its token, 29 s after the code was typed |
+| 20:01:01 | relay | `send`, `delivery_stage` | 202: delivery job `jccb2c62b`, 240,040 bytes; queued, then waiting for the connector |
+| 20:01:02 | connector | `job_received` | Now `verified` true, with its group |
 | 20:01:02 to 20:01:13 | relay | `delivery_stage` | Waiting for the printer, uploading, starting, printing |
-| 20:01:12 to 20:01:22 | daemon | `fetch_done`, `upload_done`, `gate_answered`, `start_sent`, `first_status_after_start`, `job_ended` | Fetch 17 ms; upload 6,207 ms over TLS 1.2; the start allowed; the printer's first status 0 ms after the start, showing the print; the daemon's part over |
+| 20:01:12 to 20:01:22 | connector | `fetch_done`, `upload_done`, `gate_answered`, `start_sent`, `first_status_after_start`, `job_ended` | Fetch 17 ms; upload 6,207 ms over TLS 1.2; the start allowed; the printer's first status 0 ms after the start, showing the print; the connector's part over |
 | 20:02:44 | relay | `delivery_ended` | Done: 12 s to the printer, 91 s printing |
 
-The daemon's reports reach the front server up to about ten seconds after the daemon noted
-them (each line carries both clocks, `daemon_time` beside `time`), since the daemon sends at
+The connector's reports reach the front server up to about ten seconds after the connector noted
+them (each line carries both clocks, `connector_time` beside `time`), since the connector sends at
 most one telemetry request every ten seconds. Two raw lines, as written (times in UTC):
 
 ```
-{"time": "2026-11-30T04:00:17.352Z", "component": "daemon", "event": "daemon_started", "daemon": "d442906b840f3650b", "group": null, "verified": false, "daemon_version": "1.1.0", "os": "Linux", "os_version": "6.8.0-117-generic", "machine": "aarch64", "runtime": "CPython 3.11.13", "boot": "930330d1", "n": 1, "daemon_time": "2026-11-30T04:00:17.327Z", "level": "info", "paired": false, "previous_run": "first", "relay_host": "127.0.0.1"}
-{"time": "2026-11-30T04:01:22.847Z", "component": "daemon", "event": "upload_done", "daemon": "d442906b840f3650b", "group": "dev-group", "verified": true, "daemon_version": "1.1.0", "os": "Linux", "os_version": "6.8.0-117-generic", "machine": "aarch64", "runtime": "CPython 3.11.13", "boot": "930330d1", "n": 7, "daemon_time": "2026-11-30T04:01:13.177Z", "level": "info", "delivery": "jccb2c62b", "took_ms": 6207, "bytes": 240040, "attempts": 1, "tls_version": "TLSv1.2"}
+{"time": "2026-11-30T04:00:17.352Z", "component": "connector", "event": "connector_started", "connector": "d442906b840f3650b", "group": null, "verified": false, "connector_version": "1.1.0", "os": "Linux", "os_version": "6.8.0-117-generic", "machine": "aarch64", "runtime": "CPython 3.11.13", "boot": "930330d1", "n": 1, "connector_time": "2026-11-30T04:00:17.327Z", "level": "info", "paired": false, "previous_run": "first", "relay_host": "127.0.0.1"}
+{"time": "2026-11-30T04:01:22.847Z", "component": "connector", "event": "upload_done", "connector": "d442906b840f3650b", "group": "dev-group", "verified": true, "connector_version": "1.1.0", "os": "Linux", "os_version": "6.8.0-117-generic", "machine": "aarch64", "runtime": "CPython 3.11.13", "boot": "930330d1", "n": 7, "connector_time": "2026-11-30T04:01:13.177Z", "level": "info", "delivery": "jccb2c62b", "took_ms": 6207, "bytes": 240040, "attempts": 1, "tls_version": "TLSv1.2"}
 ```
 
-The closing walk produced 22 daemon lines, none of an error, since nothing failed. The
-joined suite makes the daemon fail on purpose (the printer lost and found again, the relay out
-of reach, a failed fetch, a failed upload, an exception raised in the daemon, the daemon held
+The closing walk produced 22 connector lines, none of an error, since nothing failed. The
+joined suite makes the connector fail on purpose (the printer lost and found again, the relay out
+of reach, a failed fetch, a failed upload, an exception raised in the connector, the connector held
 up past its wait) and holds every event of the owner's first set, and of the five events added
 to it ([Part 3](#telemetrys-three-security-questions)), to arrive in the log folder with no
 secret in any line, but two of the five added it cannot produce across the processes: the
-computer having slept, and reports the daemon had to drop
+computer having slept, and reports the connector had to drop
 ([printer-fixes-front-together, decision 3](orchestration/printer/records/printer-fixes-front-together.md#decisions-made)).
 What each failure looks like in the log is the table "Diagnosing from the log" in
 [the walk for the session at the H2S](guides/session-at-the-h2s.md#reading-the-log).
@@ -384,12 +384,12 @@ the H2S.
 ### 1.8 The joined suite, and how to run it
 
 The joined suite starts the real front server running the real relay, the real slice service
-with the stand-in Orca, the real daemon and the simulated printer, each from its own command
+with the stand-in Orca, the real connector and the simulated printer, each from its own command
 on a port the system chooses, and drives them over HTTP and with the real wizard in Chromium:
 pairing, a plate sent and followed to a finished print, every refusal of a send the processes
 can produce, cancels in time and too late, a print gone quiet and Stop following, unpairing, a
-daemon switched off and on, restarts of the front server during a delivery job, a replaced
-relay key, a daemon of the previous version, one group per daemon, and the daemon's story in
+connector switched off and on, restarts of the front server during a delivery job, a replaced
+relay key, one group per connector, and the connector's story in
 the log folder ([the joined suite's README](../together/README.md)). From the repository's
 root:
 
@@ -420,7 +420,7 @@ tests added by this guide's batch check that, which makes the joined suite 81 te
 figures above count 71.
 
 Each server's output is kept in the test's temporary folder; a failed test's folder holds the
-front server's log folder, where the daemon's lines are.
+front server's log folder, where the connector's lines are.
 
 ### 1.9 Which documents to read, in this order
 
@@ -453,7 +453,7 @@ says otherwise.
 **Above all: nothing has met the real printer.** Every sequence of status documents the
 simulated printer plays, the meaning of every printer error code, and every timing the rules
 after a start command rest on are invented from one recorded status document and two
-observations of an earlier test. The daemon has never run on Windows, and no daemon has
+observations of an earlier test. The connector has never run on Windows, and no connector has
 reached a relay on another computer. [What only the session at the H2S can settle](#what-only-the-session-at-the-h2s-can-settle)
 gathers what that leaves open.
 
@@ -469,7 +469,7 @@ gathers what that leaves open.
 | While a plate is on its way | no layer, time left or expected finish, which the mockup shows ([printer-join-2, decision 4](orchestration/printer/records/printer-join-2-wizard-browser.md#decisions-made)) | the mockup | the look | Yes; see [Part 4](#time-left-and-expected-finish-while-a-plate-is-on-its-way) |
 | Between the upload's end and the start | the icon reads "Sending" with no figure for a second or two on one machine; the card keeps its bar full at 100% ([printer-fixes-wizard, finding 3](orchestration/printer/records/printer-fixes-wizard.md#the-findings-each-with-what-became-of-it)) | the share shown throughout | the joined walk | Slightly |
 | A failed print's Details | do not say what to check, as the mockup's do ([printer-join-2, decision 6](orchestration/printer/records/printer-join-2-wizard-browser.md#decisions-made)) | the mockup | the look | Yes; see [Part 4](#what-a-failed-prints-details-say) |
-| A page opened between a restart of the front server and the daemon's next sync | shows the print card under Starting for a print under way, for at most about twenty seconds ([printer-join-2](orchestration/printer/records/printer-join-2-wizard-browser.md#targets-missed)) | the print's stage | by reading | Briefly |
+| A page opened between a restart of the front server and the connector's next sync | shows the print card under Starting for a print under way, for at most about twenty seconds ([printer-join-2](orchestration/printer/records/printer-join-2-wizard-browser.md#targets-missed)) | the print's stage | by reading | Briefly |
 | The user's other plate after a change of group or a refusal | shown as the greyed button following its stage, not the busy card, until the front server says which plate it is: at most one status (10 s) after it answers again ([printer-fixes-wizard](orchestration/printer/records/printer-fixes-wizard.md#targets-missed)) | the busy card | Node tests | Briefly |
 | A page clock off by hours | could hide the last-print note of a new pairing's print, or show an earlier pairing's: the page compares its clock with the front server's ([printer-fixes-wizard](orchestration/printer/records/printer-fixes-wizard.md#targets-missed)) | the pairing's own prints | by reading | Only with a clock that far off |
 | The paired printer's name on the Layout step's figures line | not built: the line names the printer profile ("Bambu Lab H2S 0.6 nozzle") with a printer paired or not ([printer-fixes-documents, decision 15](orchestration/printer/records/printer-fixes-documents.md#decisions-made)) | the guide's design | by reading | Slightly |
@@ -479,14 +479,14 @@ gathers what that leaves open.
 | What | Figure | Target | Where measured | A user affected |
 |---|---|---|---|---|
 | The first printer status after a delivery job's own deadline | still names the ended delivery job as the print on its way, for one answer, at most ten seconds on the page ([printer-closing-leftovers](orchestration/printer/records/printer-closing-leftovers.md#targets-missed)) | the job ended | a test written for coverage | Briefly |
-| Offers of a pairing code | six addresses offering without pause, or thirty unpaired daemons at their own pace, use up the relay's sixty a minute, and pairing waits for the minute to pass for everybody; stated in the guide as accepted ([printer-fixes-delivery](orchestration/printer/records/printer-fixes-delivery.md#targets-missed)) | pairing always possible | by reading | Only under abuse, or with many unpaired daemons |
-| A daemon id known before its daemon is paired | can be taken first by a signed-in user of another group, who then keeps the real daemon from pairing until her group unpairs; she gains nothing of the other group's ([printer-fixes-delivery](orchestration/printer/records/printer-fixes-delivery.md#targets-missed)) | a daemon pairs with its own group | a test | Only under abuse; an accepted risk in the guide |
+| Offers of a pairing code | six addresses offering without pause, or thirty unpaired connectors at their own pace, use up the relay's sixty a minute, and pairing waits for the minute to pass for everybody; stated in the guide as accepted ([printer-fixes-delivery](orchestration/printer/records/printer-fixes-delivery.md#targets-missed)) | pairing always possible | by reading | Only under abuse, or with many unpaired connectors |
+| A connector id known before its connector is paired | can be taken first by a signed-in user of another group, who then keeps the real connector from pairing until her group unpairs; she gains nothing of the other group's ([printer-fixes-delivery](orchestration/printer/records/printer-fixes-delivery.md#targets-missed)) | a connector pairs with its own group | a test | Only under abuse; an accepted risk in the guide |
 | A refused request for a print's progress stream | counts toward no limit: 500 requests write 500 lines of under 200 bytes ([printer-fixes-delivery, decision 15](orchestration/printer/records/printer-fixes-delivery.md#decisions-made)) | every request counted | a test | No |
 | After a restart, a print said sent and not yet shown | is refused Stop following as "still reporting" rather than "not shown yet" ([printer-delivery-second-look](orchestration/printer/records/printer-delivery-second-look.md#targets-missed)) | the right refusal | by reading | Rarely; only in that moment |
-| The daemon's stop | a termination signal (a service manager's stop) is not caught, so it writes no stopping report; only Ctrl-C is ([the details, Daemon telemetry](../delivery/README-details.md#daemon-telemetry)) | a clean stop | by reading | No; the next start reports the run as cut off |
+| The connector's stop | a termination signal (a service manager's stop) is not caught, so it writes no stopping report; only Ctrl-C is ([the details, Connector telemetry](../delivery/README-details.md#connector-telemetry)) | a clean stop | by reading | No; the next start reports the run as cut off |
 | Printed files on the printer | never removed, against the plan's "nothing accumulates on disk"; a failed upload does not say the storage may be full ([the guide](../delivery/README.md#printed-files-left-on-the-printer)) | nothing accumulates | by reading | Some day an upload fails; see [Part 4](#open-items-of-the-living-guides) |
-| Capacity | 100 threads and about fifty idle daemons' held syncs never measured hosted; the held wait never held through Cloudflare and Railway ([the guide](../delivery/README.md#capacity)) | measured | none | Not on one machine |
-| Coverage, statements and branches together, of the relay's and the daemon's packages | 99.33% and 98.28%, back above 99.2% and 98.2% at 0df33aa after falling to 97.1% and 97.6% ([printer-closing-leftovers, item 14](orchestration/printer/records/printer-closing-leftovers.md#the-items-one-by-one)) | never falls | `make -C delivery coverage` | No: met |
+| Capacity | 100 threads and about fifty idle connectors' held syncs never measured hosted; the held wait never held through Cloudflare and Railway ([the guide](../delivery/README.md#capacity)) | measured | none | Not on one machine |
+| Coverage, statements and branches together, of the relay's and the connector's packages | 99.33% and 98.28%, back above 99.2% and 98.2% at 0df33aa after falling to 97.1% and 97.6% ([printer-closing-leftovers, item 14](orchestration/printer/records/printer-closing-leftovers.md#the-items-one-by-one)) | never falls | `make -C delivery coverage` | No: met |
 
 ### The front server
 
@@ -501,9 +501,9 @@ gathers what that leaves open.
 
 | What | Figure | Target | Where measured | A user affected |
 |---|---|---|---|---|
-| Not reached across the real processes | Offline at two minutes, a daemon silent at a send, a printer with no status ([printer-join-2](orchestration/printer/records/printer-join-2-wizard-browser.md#not-done)); a restart of the front server just after a daemon went silent ([printer-join-1](orchestration/printer/records/printer-join-1-real-relay.md#targets-missed)); the computer having slept and reports dropped ([printer-fixes-front-together](orchestration/printer/records/printer-fixes-front-together.md#decisions-made)) | every row | the joined suite | No; each is tested against fakes |
+| Not reached across the real processes | Offline at two minutes, a connector silent at a send, a printer with no status ([printer-join-2](orchestration/printer/records/printer-join-2-wizard-browser.md#not-done)); a restart of the front server just after a connector went silent ([printer-join-1](orchestration/printer/records/printer-join-1-real-relay.md#targets-missed)); the computer having slept and reports dropped ([printer-fixes-front-together](orchestration/printer/records/printer-fixes-front-together.md#decisions-made)) | every row | the joined suite | No; each is tested against fakes |
 | The suite's time | 1,054.7 and 1,069.3 s for 71 tests ([printer-closing-leftovers](orchestration/printer/records/printer-closing-leftovers.md#every-suite-on-the-final-main)) | inside its 1,800 s limit | `make -C together test` | No |
-| The test of a daemon held up | not proven free of a rare failure: two windows of microseconds remain ([printer-fixes-front-together](orchestration/printer/records/printer-fixes-front-together.md#targets-missed)) | never fails | five runs | No |
+| The test of a connector held up | not proven free of a rare failure: two windows of microseconds remain ([printer-fixes-front-together](orchestration/printer/records/printer-fixes-front-together.md#targets-missed)) | never fails | five runs | No |
 
 ### Tests written after their code, and the documents
 
@@ -521,13 +521,13 @@ the living documents have none
 
 - **The session at the H2S, and recordings in place of the invented scenarios.**
 - **The paired printer's name on the Layout step** (above).
-- **A raw mode of the daemon's record command**, without which the session cannot tell
+- **A raw mode of the connector's record command**, without which the session cannot tell
   whether the H2S sends whole status documents or only changes, nor how often it repeats an
   unchanged one ([printer-h2s-session-walk, decision 4](orchestration/printer/records/printer-h2s-session-walk.md#decisions-made)).
 - **A joined test that a page opened after a new pairing shows no earlier last print**: the
   relay's test and a check across the real processes stand for it
   ([printer-closing-leftovers, Not done](orchestration/printer/records/printer-closing-leftovers.md#not-done)).
-- **Not measured**: a daemon on another computer; Windows; the fetch and the upload of a 14 MB
+- **Not measured**: a connector on another computer; Windows; the fetch and the upload of a 14 MB
   and a 50 MB plate (the share sent was seen rising on a 3.8 MB plate only); the front server's
   memory with fifty held syncs; Setups B and C of the walk for the session.
 
@@ -545,7 +545,7 @@ the step that settles it and a space for the answer.
   printer sends; whether it answers a request for a whole report every 10 s for ten minutes;
   how old its last report may be (taken as fresh up to 15 s).
 - What an idle H2S reports at power-on, after a finished print and after a stopped one; any
-  main state the daemon's table does not list, which as built refuses every send.
+  main state the connector's table does not list, which as built refuses every send.
 - Whether a pause, an open door or a filament run-out sets an error code, and whether the
   printer ever reports "failed" for something a person can clear.
 - The codes for a stop on the screen, for filament run out and for an open door (assumed
@@ -554,7 +554,7 @@ the step that settles it and a space for the answer.
 
 **What happens after a start command.**
 
-- The first status documents after the daemon's start command, one by one: after a finished
+- The first status documents after the connector's start command, one by one: after a finished
   print, after a stopped one, from power-on. They set the two minutes before a left-over end
   can count.
 - How long the H2S takes to show a print, for a small and a large file. It sets the minute
@@ -579,24 +579,24 @@ the step that settles it and a space for the answer.
 
 **The printer's mode and the administrator's steps.**
 
-- Whether the H2S really refuses a start from the daemon unless it is in LAN-only mode with
+- Whether the H2S really refuses a start from the connector unless it is in LAN-only mode with
   Developer Mode on, and what it gives up in that mode.
 - Where its menus, access code, address and serial number are; whether it announces itself on
   a school's network; what name it reports.
-- How someone who is not a developer installs the daemon.
+- How someone who is not a developer installs the connector.
 
-**The daemon's computer, on Windows.** Installing in a fresh Python; pair writing its settings
+**The connector's computer, on Windows.** Installing in a fresh Python; pair writing its settings
 in the default folder; run and Ctrl-C; status and record; finding the printer through the
 firewall; a file name with ":" or "?"; whether record and run can be connected at once.
 
 **What the wizard shows.** The printer's real words while heating, waiting and failing; the
 failure sentences and the codes the Details name; the share sent on a real upload.
 
-**Telemetry from a real daemon about a real printer.** `first_status_after_start` and both
-TLS versions, which the daemon reports for every printer from then on.
+**Telemetry from a real connector about a real printer.** `first_status_after_start` and both
+TLS versions, which the connector reports for every printer from then on.
 
-**What needs the hosted front server as well** (phase 3): a relay a daemon reaches from another
-machine; whether Cloudflare challenges a daemon; the held wait and progress streams through
+**What needs the hosted front server as well** (phase 3): a relay a connector reaches from another
+machine; whether Cloudflare challenges a connector; the held wait and progress streams through
 Cloudflare and Railway; the memory with fifty held syncs.
 
 ## 3. Decisions the owner may want to overrule
@@ -613,94 +613,94 @@ kept beside phase 2's records.
 
 #### Telemetry's three security questions
 
-The plan names three security questions of daemon telemetry. Each was answered by the first
+The plan names three security questions of connector telemetry. Each was answered by the first
 batch and built by printer delivery's sixth
-([printer-0, decisions 26 to 28, 40 to 42, 48 to 50 and 54](orchestration/phase-2/records/printer-0-contracts-and-telemetry-design.md#daemon-telemetry);
+([printer-0, decisions 26 to 28, 40 to 42, 48 to 50 and 54](orchestration/phase-2/records/printer-0-contracts-and-telemetry-design.md);
 [delivery-6, decisions 4 to 10](orchestration/printer/records/delivery-6-telemetry-words-whole.md#decisions-made)):
 
-- **What proves a report comes from a paired daemon: the daemon's token**, the one its syncs
-  carry. A report whose token names another daemon than the report's is refused. A report with
+- **What proves a report comes from a paired connector: the connector's token**, the one its syncs
+  carry. A report whose token names another connector than the report's is refused. A report with
   no token, before pairing or after an unpairing when telemetry is most needed, is still kept,
   marked unproven, never put with a group, and counted for its address and against a daily
   figure for the whole relay. The rate limit is counted before the token is proven. To
-  overrule: refuse reports without a token, and lose the view of a daemon that cannot pair.
-- **What a report never holds:** the printer's access code, the daemon's token, a pairing code,
-  the contents of any file, the settings file's text, the daemon's environment, or a path on
-  the daemon's computer, which could name its user. The daemon removes the three secrets from
+  overrule: refuse reports without a token, and lose the view of a connector that cannot pair.
+- **What a report never holds:** the printer's access code, the connector's token, a pairing code,
+  the contents of any file, the settings file's text, the connector's environment, or a path on
+  the connector's computer, which could name its user. The connector removes the three secrets from
   any message and cuts every text to a fixed length; the relay cuts again, and removes a pairing
   code in its display form too. The guide's recommendation named the first three; the rest are
   the builder's.
-- **The limits.** The daemon sends at most one request every ten seconds, of at most 50 reports
+- **The limits.** The connector sends at most one request every ten seconds, of at most 50 reports
   and 32 KB; a report is at most 2 KB, and an error's report is shortened to fit, its trace
-  first, so that it is never lost for its size. The relay lets a paired daemon make 12 requests
+  first, so that it is never lost for its size. The relay lets a paired connector make 12 requests
   a minute and keeps 60 of its reports a minute and 5,000 a day. Without a token: 60 requests a
   minute from one address, 30 reports a minute and 1,000 a day kept for an address, and 300 a
-  minute and 10,000 a day for the whole relay. The daemon keeps at most 500 unsent reports in
+  minute and 10,000 a day for the whole relay. The connector keeps at most 500 unsent reports in
   its memory, none on its disk; the relay remembers at most 2,000 unproven senders. At the
-  most a line is about 2.75 KB, so a broken paired daemon adds about 14 MB of log a day, one
+  most a line is about 2.75 KB, so a broken paired connector adds about 14 MB of log a day, one
   address without a token about 2.75 MB, and every report without a token together about
-  27.5 MB ([the guide's Limits](../delivery/README.md#daemon-telemetry); printer-0 gave 2.5 KB,
+  27.5 MB ([the guide's Limits](../delivery/README.md#connector-telemetry); printer-0 gave 2.5 KB,
   12.5 MB and 25 MB, before the relay's own cut). The cost of the whole relay's 10,000: a
-  stranger with ten or more addresses can use it up, and every unpaired daemon's reports are
+  stranger with ten or more addresses can use it up, and every unpaired connector's reports are
   then dropped until midnight UTC. To overrule: the figures, each a setting of the relay
   ([Part 4](#the-allowance-for-unproven-telemetry)).
 
 **Telemetry travels in a request of its own,** beside the sync, not inside it. A held sync waits
-up to 55 seconds and an unpaired daemon has no sync, so only a request of its own covers both.
-The older text of printer delivery's guide said a daemon's errors arrive with its ordinary
+up to 55 seconds and an unpaired connector has no sync, so only a request of its own covers both.
+The older text of printer delivery's guide said a connector's errors arrive with its ordinary
 requests; the guide, the architecture and the plan were reworded. To overrule: put the reports
 in the sync and accept the delay and the gap before pairing
-([printer-0, decision 25](orchestration/phase-2/records/printer-0-contracts-and-telemetry-design.md#daemon-telemetry)).
+([printer-0, decision 25](orchestration/phase-2/records/printer-0-contracts-and-telemetry-design.md)).
 
 The owner's first set of events (connecting to the printers, sending jobs, errors and
 exceptions) was kept and five events added for what the plan calls hard to foresee: the relay
-out of reach, the computer slept, the daemon running late, the pairing code offered, reports
+out of reach, the computer slept, the connector running late, the pairing code offered, reports
 dropped (printer-0, decision 30).
 
-#### One group per daemon: the security fault the final review found
+#### One group per connector: the security fault the final review found
 
 **What it was.** The relay kept what it held for a printer (the print about to be handed out,
-the daemon's waiting sync, its last sync, its offers) by the daemon's id alone, and nothing
-stopped two groups' records from naming the same daemon. A daemon's id is chosen by the daemon
+the connector's waiting sync, its last sync, its offers) by the connector's id alone, and nothing
+stopped two groups' records from naming the same connector. A connector's id is chosen by the connector
 and is no secret: it is in every log line, the status command prints it, and a refusal shown to
-every user of a group gave it. Any signed-in user who knew another group's daemon id could
+every user of a group gave it. Any signed-in user who knew another group's connector id could
 offer a pairing code of her own under that id, type it into her own group, and then her sends
-printed on the other group's printer, and her forged daemon could collect the other group's
-plates and fetch their sliced files. An honest case reached the same state: a daemon's pair
+printed on the other group's printer, and her forged connector could collect the other group's
+plates and fetch their sliced files. An honest case reached the same state: a connector's pair
 command run again with its option to start afresh, and the new code typed into a second group.
 
 **How it was found.** By the final review's reviewer who read the code, on the real relay in
 printer delivery's own test bench, as an attack and as the honest case; no earlier record or
-test had a case of one daemon in two groups.
+test had a case of one connector in two groups.
 
 **How it was closed** ([printer-fixes-delivery, decisions 1 to 6 and 18](orchestration/printer/records/printer-fixes-delivery.md#decisions-made)):
 
-- Everything the relay holds for a printer is now kept for the group and the daemon together.
-- An offer under the id of a daemon a group has paired counts only when it carries that
-  daemon's token of that pairing, so a stranger's code under it pairs nothing. A code ends
+- Everything the relay holds for a printer is now kept for the group and the connector together.
+- An offer under the id of a connector a group has paired counts only when it carries that
+  connector's token of that pairing, so a stranger's code under it pairs nothing. A code ends
   another group's pairing only when its offer was proven against that very pairing; the second
   review of the fix found that an offer made before the group paired still could, and that was
   closed too.
 - A token names the pairing it was issued for, so the token of an earlier pairing never works
-  again. Tokens issued before are accepted and replaced at the daemon's next sync, so no
-  installed daemon is cut off.
-- A code offered by two daemons pairs neither.
-- **What happens to the first group when its daemon is paired into a second:** the first
+  again. Tokens issued before are accepted and replaced at the connector's next sync, so no
+  installed connector is cut off.
+- A code offered by two connectors pairs neither.
+- **What happens to the first group when its connector is paired into a second:** the first
   pairing ends at that moment and its users see no printer paired, except while a delivery job
   of the first group has not ended, when the code is refused as a wrong one would be. The
   guides were silent; this is a new undecided item of printer delivery's guide, built on its
-  recommendation ([A daemon paired into a second group](../delivery/README.md#a-daemon-paired-into-a-second-group)).
+  recommendation ([A connector paired into a second group](../delivery/README.md#a-connector-paired-into-a-second-group)).
   To overrule: refuse the typing until the first group unpairs.
 
 Both the attack and the honest case are tests in printer delivery's suite, and the attack is a
 test of the joined suite against the real processes.
 
-**The residual risks the record lists:** a daemon id known before its daemon is paired can be
-taken first, keeping the real daemon from pairing until the taker's group unpairs (an accepted
-risk in the guide; the remedy, the daemon making a new id when its offers are refused, is not
-built); two pairings of one daemon into one group within the same second share a token and a
+**The residual risks the record lists:** a connector id known before its connector is paired can be
+taken first, keeping the real connector from pairing until the taker's group unpairs (an accepted
+risk in the guide; the remedy, the connector making a new id when its offers are refused, is not
+built); two pairings of one connector into one group within the same second share a token and a
 proof (accepted); a token from before the fix comes back to life at a later pairing until its
-daemon has synced once; and six addresses offering without pause use up everyone's offers for
+connector has synced once; and six addresses offering without pause use up everyone's offers for
 the minute.
 
 #### The two fields added to the contracts, and what the mockup shows that cannot be known
@@ -710,10 +710,10 @@ Details; the contracts carried neither. The orchestrator treated both as require
 contracts missed, not as open choices, and batch printer-join-2 added them to both contracts
 ([printer-join-2, decisions 1 to 7](orchestration/printer/records/printer-join-2-wizard-browser.md#decisions-made)):
 
-- **The share sent** is the share of the sliced file uploaded to the printer, from the daemon's
+- **The share sent** is the share of the sliced file uploaded to the printer, from the connector's
   own count of bytes, shown on the icon, the printer details, the busy card and the print card
   while the file uploads, and nothing otherwise. The fetch does not count, since nothing has
-  reached the printer while the daemon fetches. To overrule: another name or form in both
+  reached the printer while the connector fetches. To overrule: another name or form in both
   contracts, or count the fetch.
 - **A failed print's details** are a sentence on the final report of a print the printer itself
   failed: the printer's error code as Bambu's wiki writes it, and that its screen shows the
@@ -735,7 +735,7 @@ The decisions a user or another component meets:
 
 | What was decided | Why | To overrule | Record |
 |---|---|---|---|
-| Two printer states beyond the wizard's guide's: the daemon answers but cannot reach the printer (the icon's Offline), and a state printer delivery does not understand (a grey dot and "?"), each with a sentence in the printer details and an amber message on the Send step, added to the reviewed guide | Printer delivery refuses a send in both cases, so the page needs a state to show before Send is pressed | Fold both into Offline or into "not heard from" | printer-0, decision 11 |
+| Two printer states beyond the wizard's guide's: the connector answers but cannot reach the printer (the icon's Offline), and a state printer delivery does not understand (a grey dot and "?"), each with a sentence in the printer details and an amber message on the Send step, added to the reviewed guide | Printer delivery refuses a send in both cases, so the page needs a state to show before Send is pressed | Fold both into Offline or into "not heard from" | printer-0, decision 11 |
 | "Failed" comes from the printer's own report; a print no longer followed never makes it | The wizard's guide recommends reporting a print no longer followed apart | The group's last failed delivery job also makes it | printer-0, decision 12 |
 | A last print ends "stopped following" or "given up" beside done, failed and cancelled, so the wizard says how it ended is not known | The recommendation of the wizard's open item | Both fold into failed | printer-0, decision 13 |
 | A send carries only the slice job; the front server writes the plate's one-line description at submission | The recommendation of the open item in both guides | The page writes it | printer-0, decision 14; [the wording](orchestration/printer/records/printer-fixes-front-together.md#decisions-made), decision 2: "12 instances: Gusset Plate and L Bracket" |
@@ -754,7 +754,7 @@ batch printer-join-1, Sat 11-28:
 
 | # | The mismatch | Which side departed | What became of it |
 |---|---|---|---|
-| 1 | A stop closed every connection before the relay's stop, so the held syncs' answers never reached a daemon | The front server | Fixed: the stop answers them first and waits up to 5 s for them to be sent |
+| 1 | A stop closed every connection before the relay's stop, so the held syncs' answers never reached a connector | The front server | Fixed: the stop answers them first and waits up to 5 s for them to be sent |
 | 2 | The real relay may hand a report before its call to follow returns; the stand-in relay never did | The stand-in relay (the contract allows it) | The stand-in relay can now, and two tests hold the front server to it; the front server was right, untested |
 | 3 | "The printer is busy" or "another print on its way" while a print is starting | The contract's words | Fixed in the words, the relay's reading (above); the wizard's fakes followed in the next seam |
 | 4 | The fast suite's watch for secrets knew the stand-in relay's codes and tokens, never the real relay's | The fast suite's guard | Fixed: it learns the real relay's codes, tokens and download addresses |
@@ -785,32 +785,32 @@ concerns one side only.
 
 | What was decided | Why | To overrule | Record |
 |---|---|---|---|
-| **The daemon has no default address.** Its pair command must be given PenguinSlicer's address and says so in plain words; pair on a daemon paired before reuses the address in its settings | The default was PenguinCAM's production server, where no PenguinSlicer runs; nothing is sent where a person did not name it | Set a default (PenguinSlicer's hosted address, once it exists) | [printer-fixes-delivery, decision 8](orchestration/printer/records/printer-fixes-delivery.md#decisions-made) |
-| **The daemon's new name: `penguinslicer-daemon`**, in what it sends the relay, its command and its archive; on its screen "PenguinSlicer's printer program", and the relay is "PenguinSlicer" in every sentence an administrator reads | One name, PenguinSlicer; the relay still reads the old name from daemons installed before | The strings in the daemon | [printer-fixes-delivery, decision 9](orchestration/printer/records/printer-fixes-delivery.md#decisions-made); [printer-closing-leftovers, decision 3](orchestration/printer/records/printer-closing-leftovers.md#decisions-made) |
+| **The connector has no default address.** Its pair command must be given PenguinSlicer's address and says so in plain words; pair on a connector paired before reuses the address in its settings | The default was PenguinCAM's production server, where no PenguinSlicer runs; nothing is sent where a person did not name it | Set a default (PenguinSlicer's hosted address, once it exists) | [printer-fixes-delivery, decision 8](orchestration/printer/records/printer-fixes-delivery.md#decisions-made) |
+| **The connector's new name: `penguinslicer-connector`**, in what it sends the relay, its command and its archive; on its screen "PenguinSlicer's printer program", and the relay is "PenguinSlicer" in every sentence an administrator reads | One name, PenguinSlicer; the relay still reads the old name from connectors installed before | The strings in the connector | [printer-fixes-delivery, decision 9](orchestration/printer/records/printer-fixes-delivery.md#decisions-made); [printer-closing-leftovers, decision 3](orchestration/printer/records/printer-closing-leftovers.md#decisions-made) |
 | **Printer delivery's older relay is removed**, with its error codes and its tests; one relay, the contract's, and a stand-in caller for printer delivery's own runs on one machine | Two relays with two behaviours; the older one's codes appear in no contract | Keep a code the front server would want | [printer-delivery-second-look, decisions 5, 14](orchestration/printer/records/printer-delivery-second-look.md#decisions-made) |
 | **A print the printer stops showing has gone quiet at once**, its figures those of the last report that showed it | A printer back idle mid-print showed a fresh "Printing 0%" for about a minute | A field of its own in the progress report | [printer-closing-leftovers, decision 1](orchestration/printer/records/printer-closing-leftovers.md#decisions-made) |
 | **A last print belongs to the pairing it was sent under**: after a new pairing, or with none, a page finds no earlier last print | A page opened after a new pairing showed the earlier pairing's "Last print finished" | Name the pairing in the last print and let the page decide | [printer-closing-leftovers, decision 2](orchestration/printer/records/printer-closing-leftovers.md#decisions-made) |
 | A pairing code lasts fifteen minutes, counted by both halves; the code waits in a file of its own; the pair command's option for a new lasting code is removed | Codes are used once | Restore nothing; change the figure | [delivery-3, decisions 1 to 3, 10](orchestration/printer/records/delivery-3-pairing-sending.md#decisions-made) |
 | The printer's name and model come only from the printer's announcement on the network | The status documents carry neither | Read them elsewhere, if the H2S gives them | [delivery-3, decision 6](orchestration/printer/records/delivery-3-pairing-sending.md#decisions-made) |
-| A sync is held only when the daemon asks; after a deploy the daemon waits a random time up to 10 s; a print has gone quiet after more than 40 s without news | Installed daemons that never ask must keep working; the random wait spreads the daemons over the new front server | The figures | [delivery-4, decisions 1, 9, 10](orchestration/printer/records/delivery-4-rhythms-file-wizard-needs.md#decisions-made) |
-| After a replacement of the relay's key, the printer's record moves to the new key only once the daemon uses its new token; a fetch the relay does not answer waits up to ten minutes; a daemon below a stated version is refused (set to refuse none); the daemon built here is version 1.1.0 | So the list of daemons still to be given a token is exact, and a deploy during a fetch interrupts nobody | Each figure or rule | [delivery-5, decisions 2, 12, 13, 26](orchestration/printer/records/delivery-5-keys-limits-stop-log.md#decisions-made) |
+| A sync is held only when the connector asks; after a deploy the connector waits a random time up to 10 s; a print has gone quiet after more than 40 s without news | Installed connectors that never ask must keep working; the random wait spreads the connectors over the new front server | The figures | [delivery-4, decisions 1, 9, 10](orchestration/printer/records/delivery-4-rhythms-file-wizard-needs.md#decisions-made) |
+| After a replacement of the relay's key, the printer's record moves to the new key only once the connector uses its new token; a fetch the relay does not answer waits up to ten minutes; a connector below a stated version is refused (set to refuse none); the connector built here is version 1.1.0 | So the list of connectors still to be given a token is exact, and a deploy during a fetch interrupts nobody | Each figure or rule | [delivery-5, decisions 2, 12, 13, 26](orchestration/printer/records/delivery-5-keys-limits-stop-log.md#decisions-made) |
 | A print taken up after a restart, said sent and not yet shown, has the printer's five minutes before it is taken as vanished | A restart in that moment ended prints the printer then showed | Restore it as "start not shown" | [printer-delivery-second-look, decision 12](orchestration/printer/records/printer-delivery-second-look.md#decisions-made) |
-| The marker of a daemon's run is never removed at a clean stop | Removing it makes a clean previous run look like a first run | Remove it and lose "first" | [printer-delivery-second-look, decision 2](orchestration/printer/records/printer-delivery-second-look.md#decisions-made) |
+| The marker of a connector's run is never removed at a clean stop | Removing it makes a clean previous run look like a first run | Remove it and lose "first" | [printer-delivery-second-look, decision 2](orchestration/printer/records/printer-delivery-second-look.md#decisions-made) |
 | "Sending cancelled. Nothing reached Shop H2S and nothing will print." is kept for a cancel during the upload | True of the end: the cut upload's part is removed from the printer before the delivery job ends | The wizard's sentence | [printer-fixes-delivery, decision 13](orchestration/printer/records/printer-fixes-delivery.md#decisions-made) |
-| **The daemon's new settings for tests**: `run --pairing-offer-seconds` (default 30; the joined suite gives 6), the simulated printer's `--upload-bytes-per-second` and `--keep-files` | A pairing across real processes waits up to thirty seconds; an upload over loopback is over before anything sees it; a test compares the bytes received | Remove them and wait the thirty | [printer-join-2, decisions 9, 10](orchestration/printer/records/printer-join-2-wizard-browser.md#decisions-made); [printer-join-1, decision 8](orchestration/printer/records/printer-join-1-real-relay.md#decisions-made) |
+| **The connector's new settings for tests**: `run --pairing-offer-seconds` (default 30; the joined suite gives 6), the simulated printer's `--upload-bytes-per-second` and `--keep-files` | A pairing across real processes waits up to thirty seconds; an upload over loopback is over before anything sees it; a test compares the bytes received | Remove them and wait the thirty | [printer-join-2, decisions 9, 10](orchestration/printer/records/printer-join-2-wizard-browser.md#decisions-made); [printer-join-1, decision 8](orchestration/printer/records/printer-join-1-real-relay.md#decisions-made) |
 
 ### The front server
 
 | What was decided | Why | To overrule | Record |
 |---|---|---|---|
-| **The development identity on an address other than loopback** starts, and warns on its screen and in its log that anyone who reaches it is signed in, can pair and start a print, and that daemons' requests then cross the network unencrypted; the rule "loopback only, unless nobody else reaches the address" is in the guide | The owner's own copy runs on 0.0.0.0 in a container only the Mac reaches; a warning costs it nothing | Refuse it unless a setting says the risk is accepted ([Part 4](#the-development-identity-on-an-open-address-warn-or-refuse)) | [printer-fixes-front-together, decision 1](orchestration/printer/records/printer-fixes-front-together.md#decisions-made) |
-| The command that prints the daemons still on the relay's previous key is built, `python -m penguin_front previous-key-daemons`, though printer delivery's guide left whether it is wanted to the owner | Its half in the relay was built; without it the previous key waits a week at each replacement | Remove the subcommand ([Part 4](#the-command-that-lists-daemons-on-the-previous-key)) | [printer-fixes-front-together, decision 4](orchestration/printer/records/printer-fixes-front-together.md#decisions-made) |
+| **The development identity on an address other than loopback** starts, and warns on its screen and in its log that anyone who reaches it is signed in, can pair and start a print, and that connectors' requests then cross the network unencrypted; the rule "loopback only, unless nobody else reaches the address" is in the guide | The owner's own copy runs on 0.0.0.0 in a container only the Mac reaches; a warning costs it nothing | Refuse it unless a setting says the risk is accepted ([Part 4](#the-development-identity-on-an-open-address-warn-or-refuse)) | [printer-fixes-front-together, decision 1](orchestration/printer/records/printer-fixes-front-together.md#decisions-made) |
+| The command that prints the connectors still on the relay's previous key is built, `python -m penguin_front previous-key-connectors`, though printer delivery's guide left whether it is wanted to the owner | Its half in the relay was built; without it the previous key waits a week at each replacement | Remove the subcommand ([Part 4](#the-command-that-lists-connectors-on-the-previous-key)) | [printer-fixes-front-together, decision 4](orchestration/printer/records/printer-fixes-front-together.md#decisions-made) |
 | The relay's key is required with the development identity off; a previous key alone stops the start; on one machine with the development identity a key is made at start, so a restart there means pairing again | No front server outside development runs without the key | Another rule for one machine | [front-p1, decisions 6, 8](orchestration/printer/records/front-p1-relay-standin-store-routing.md#decisions-made) |
-| The web server's bound on a request's body, about 7.5 MB, holds for the daemons' requests too, where the contract had said the front server adds no limit of its own | Nobody can make it store gigabytes on disk | Lift it for paths under the daemon's | [front-p1, decision 24](orchestration/printer/records/front-p1-relay-standin-store-routing.md#decisions-made) |
+| The web server's bound on a request's body, about 7.5 MB, holds for the connectors' requests too, where the contract had said the front server adds no limit of its own | Nobody can make it store gigabytes on disk | Lift it for paths under the connector's | [front-p1, decision 24](orchestration/printer/records/front-p1-relay-standin-store-routing.md#decisions-made) |
 | A send's checks never ask the slice service; when the state bucket cannot say whether a print uses a sliced file, the file is kept | A send must not fail for the slice service; a moment not known is better not named | Ask, or reckon the file not kept | [front-p2, decisions 11, 12](orchestration/printer/records/front-p2-printer-requests-streams.md#decisions-made) |
 | One sentence for an expired sliced file, naming both rules ("after its slice ends, or after its last print ends"); the refusal of a fifth progress stream says "more slices and prints at once" | One sentence for one code; a print's stream counts toward the four | Two sentences | [front-p2, decisions 18, 19](orchestration/printer/records/front-p2-printer-requests-streams.md#decisions-made) |
 | The front server withholds fields only a secret could fill, and the relay's keys, from the relay's lines, as a second guard; a relay that fails to start stops the front server's start | Keeping secrets out is the relay's duty; serving pages without the printer would hide the fault | Write the relay's lines as given; start without it | [front-p3, decisions 4, 9](orchestration/printer/records/front-p3-log-telemetry-whole.md#decisions-made) |
-| One deadline for the whole stop; the stop waits up to 5 s for the daemons' answers; the test of users at once runs on 107 threads, not 100 | Mismatch 1 of the seam; fifty idle daemons' held syncs beside forty streams | The figures | [printer-join-1, decisions 2, 12, 16](orchestration/printer/records/printer-join-1-real-relay.md#decisions-made) |
+| One deadline for the whole stop; the stop waits up to 5 s for the connectors' answers; the test of users at once runs on 107 threads, not 100 | Mismatch 1 of the seam; fifty idle connectors' held syncs beside forty streams | The figures | [printer-join-1, decisions 2, 12, 16](orchestration/printer/records/printer-join-1-real-relay.md#decisions-made) |
 
 ### The wizard
 
@@ -822,7 +822,7 @@ concerns one side only.
 | **No time left or finish while a plate is on its way**; the guide's rows changed | Nothing knows them ([Part 4](#time-left-and-expected-finish-while-a-plate-is-on-its-way)) | Show the slice's estimate, marked | [printer-join-2, decision 4](orchestration/printer/records/printer-join-2-wizard-browser.md#decisions-made) |
 | A print the relay calls printing before the printer has shown it stands under Starting on the card; the icon may read Printing then | The card never shows Heating as done before the printer heated | Have the relay stay in starting ([Part 4](#the-icon-says-printing-while-the-card-says-starting)) | [printer-join-2, decisions 17, 22](orchestration/printer/records/printer-join-2-wizard-browser.md#decisions-made) |
 | After a restart of the front server the card keeps its last figures (percent, layer, time left, finish as of then), not the printer's words | The architecture's restart table; the relay has none of the printer's word until the next sync | Keep the printer's last word in the delivery job's record, a contract change | [printer-fixes-wizard, decisions 1, 2](orchestration/printer/records/printer-fixes-wizard.md#decisions-made) |
-| After a whole upload, while the daemon waits to start, the bar stays full at 100% with "The file is on the printer." | The card went back to an empty bar | Another sentence | [printer-fixes-wizard, decision 3](orchestration/printer/records/printer-fixes-wizard.md#decisions-made) |
+| After a whole upload, while the connector waits to start, the bar stays full at 100% with "The file is on the printer." | The card went back to an empty bar | Another sentence | [printer-fixes-wizard, decision 3](orchestration/printer/records/printer-fixes-wizard.md#decisions-made) |
 | The user's own other plate, sent from another tab, is shown as the busy card "printing your other plate"; a print the page cannot yet place is never called that | The guide had no row; the other mistake tells a user the plate just sent is another | The three sentences | [printer-fixes-wizard, decisions 5, 8, 11](orchestration/printer/records/printer-fixes-wizard.md#decisions-made) |
 | The last-print note goes with the pairing | It survived an unpairing | Drop it at the next send only | [printer-fixes-wizard, decision 7](orchestration/printer/records/printer-fixes-wizard.md#decisions-made) |
 | Against a front server with no printer the icon is hidden and not asked again; any other refusal is the grey dot and "…"; "…" from the page's load until the first answer | Such a page is as phase 2 showed it; the icon never shows a state it was not told | Show "…" and keep asking | [wizard-p1, decisions 2, 3, 4](orchestration/printer/records/wizard-p1-fake-following-icon.md#decisions-made) |
@@ -876,7 +876,7 @@ decides, what is built stays as it is.
 
 ### Time left and expected finish while a plate is on its way
 
-**What it is.** While a sliced file is fetched by the daemon, uploaded to the printer and
+**What it is.** While a sliced file is fetched by the connector, uploaded to the printer and
 started, the mockup's print card shows "0 of 134" layers, "47 min" left and an expected finish.
 **On `main`:** the card shows the share sent while the file uploads, the stage in printer
 delivery's words and when it was sent; time left, finish and layer come once the printer reports
@@ -905,7 +905,7 @@ reports for which faults.
 
 ### The icon says Printing while the card says Starting
 
-**What it is.** Printer delivery calls a print printing as soon as the daemon says the start
+**What it is.** Printer delivery calls a print printing as soon as the connector says the start
 command went, before the printer's first report shows it. **On `main`:** the print card waits for
 the printer's own word and stands under Starting; the printer-status icon and the printer details
 read Printing. On one machine that lasts until the printer's next status document, a few
@@ -940,7 +940,7 @@ session at the H2S has confirmed its steps, then (b). **Not known:** the confirm
 ### A printer found by its typed address is "Bambu Lab printer"
 
 **What it is.** The printer's name ("Shop H2S" in the mockup) reaches the relay only from the
-printer's announcement on the network, which the daemon hears while pairing. **On `main`:** a
+printer's announcement on the network, which the connector hears while pairing. **On `main`:** a
 printer whose address was typed is named "Bambu Lab printer" everywhere a user reads its name; an
 address is typed when no announcement was heard, usual on a school's network, and always with the
 simulated printer. **Options.** (a) As built. (b) The pair command asks for a name when it heard
@@ -978,10 +978,10 @@ whole choice is in [the front server's guide](../front/README.md#the-development
 
 ### The session at the H2S: where the front server runs, and what comes back
 
-The walk recommends Setup A, the whole of PenguinSlicer on the daemon's computer (a Mac with Apple
-silicon or Linux), the front server listening only on that computer. Setup B, the daemon on a
+The walk recommends Setup A, the whole of PenguinSlicer on the connector's computer (a Mac with Apple
+silicon or Linux), the front server listening only on that computer. Setup B, the connector on a
 Windows computer reaching a Mac's front server through an SSH tunnel, is the only way in the walk
-to try the daemon on Windows with prints started by the daemon; it was not tried. Setup C, the
+to try the connector on Windows with prints started by the connector; it was not tried. Setup C, the
 front server listening on the printer's network, lets anyone on that network pair, send and
 unpair while it runs, and is the owner's alone to choose. Everything brought back goes into the
 public repository after a search for the access code and the serial number. The whole choice is
@@ -990,11 +990,11 @@ and [What to bring back](guides/session-at-the-h2s.md#what-to-bring-back-and-whe
 the record calls decisions 2, 3 and 9 the ones most likely to need the owner's word before the
 day ([printer-h2s-session-walk](orchestration/printer/records/printer-h2s-session-walk.md#for-the-owner-to-look-at)).
 
-### The command that lists daemons on the previous key
+### The command that lists connectors on the previous key
 
 After a planned replacement of the relay's secret key, the previous key is kept for a week so
-that daemons syncing within it are given new tokens. The front server's command
-`python -m penguin_front previous-key-daemons` prints the daemons still to be given one, so the
+that connectors syncing within it are given new tokens. The front server's command
+`python -m penguin_front previous-key-connectors` prints the connectors still to be given one, so the
 previous key can go as soon as the list is empty. Printer delivery's guide left whether the
 command is wanted, and in which phase, to the owner; the front server's batch built it. To remove
 it costs one subcommand. The whole choice is in
@@ -1003,10 +1003,10 @@ it costs one subcommand. The whole choice is in
 ### The allowance for unproven telemetry
 
 The relay keeps reports without a token, 10,000 a day for the whole relay, about 27.5 MB of log
-at the most; past it, every unpaired daemon's reports are dropped until midnight UTC, and a
+at the most; past it, every unpaired connector's reports are dropped until midnight UTC, and a
 stranger with ten or more addresses can bring that about. Raising the figure lets strangers add
 more to the log; dropping the cap leaves it unbounded. The figures and their cost are in
-[Daemon telemetry, Limits](../delivery/README.md#daemon-telemetry).
+[Connector telemetry, Limits](../delivery/README.md#connector-telemetry).
 
 ### Open items of the living guides
 
@@ -1018,16 +1018,16 @@ leaves the item to the wizard.
 
 | Item | What is built | Where |
 |---|---|---|
-| Clearing the recorded time of silence | Cleared at the daemon's next sync, retried at each sync after | [Printer delivery](../delivery/README.md#clearing-the-recorded-time-of-silence) |
+| Clearing the recorded time of silence | Cleared at the connector's next sync, retried at each sync after | [Printer delivery](../delivery/README.md#clearing-the-recorded-time-of-silence) |
 | Unpairing while a delivery job has not ended | Refused, naming the printer | [Printer delivery](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended) |
-| Pairing again: three cases | A second code refused; pair on a paired daemon changes nothing unless asked to start afresh; a token not collected in fifteen minutes removes the pairing | [Printer delivery](../delivery/README.md#pairing-again-three-cases) |
-| A daemon paired into a second group | The first pairing ends, unless its print has not ended | [Printer delivery](../delivery/README.md#a-daemon-paired-into-a-second-group) |
+| Pairing again: three cases | A second code refused; pair on a paired connector changes nothing unless asked to start afresh; a token not collected in fifteen minutes removes the pairing | [Printer delivery](../delivery/README.md#pairing-again-three-cases) |
+| A connector paired into a second group | The first pairing ends, unless its print has not ended | [Printer delivery](../delivery/README.md#a-connector-paired-into-a-second-group) |
 | Printed files left on the printer | None removed, and a failed upload does not yet say the storage may be full; not the recommendation (remove each file when its print ends), which waits for the session at the H2S | [Printer delivery](../delivery/README.md#printed-files-left-on-the-printer) |
-| Daemon versions | Each daemon's version recorded and shown; a refusal of old daemons built, set to refuse none | [Printer delivery](../delivery/README.md#daemon-versions) |
+| Connector versions | Each connector's version recorded and shown; a refusal of old connectors built, set to refuse none | [Printer delivery](../delivery/README.md#connector-versions) |
 | Which printers are supported | The H2S only; pair warns on another model and pairs | [Printer delivery](../delivery/README.md#which-printers-are-supported) |
-| The rate limits | 120 status requests, 10 sends, cancels, stop-followings and unpairings, 10 wrong codes a minute for a user; 120 syncs and 60 other requests for a daemon | [Printer delivery](../delivery/README.md#the-rate-limits) |
+| The rate limits | 120 status requests, 10 sends, cancels, stop-followings and unpairings, 10 wrong codes a minute for a user; 120 syncs and 60 other requests for a connector | [Printer delivery](../delivery/README.md#the-rate-limits) |
 | A send repeated while its delivery job is live | Answered with the delivery job already under way | [Printer delivery](../delivery/README.md#a-send-repeated-while-its-delivery-job-is-live) |
-| How the daemon's fetch is authorised | The unguessable address, counted for each network address | [Printer delivery](../delivery/README.md#how-the-daemons-fetch-of-the-sliced-file-is-authorised) |
+| How the connector's fetch is authorised | The unguessable address, counted for each network address | [Printer delivery](../delivery/README.md#how-the-connectors-fetch-of-the-sliced-file-is-authorised) |
 | A delivery job's deadlines across a restart | The 3 and 15 minutes run on; the day starts again | [Printer delivery](../delivery/README.md#a-delivery-jobs-deadlines-across-a-restart) |
 | After a print is no longer followed | It ends "stopped following" or "given up", and the wizard says how it ended is not known | [The wizard](../wizard/README.md#after-a-print-is-no-longer-followed) |
 | Who writes the one-line description of a plate | The front server, at submission | [The wizard](../wizard/README.md#who-writes-the-one-line-description-of-a-plate), [the front server](../front/README.md#the-one-line-description-of-a-plate) |
@@ -1036,7 +1036,7 @@ leaves the item to the wizard.
 
 Seven items of printer delivery's guide wait for a measurement, at the H2S or hosted: the two
 timed limits on a start, the printer's required mode, progress streams through Cloudflare and
-Railway, every timing that concerns the printer, whether Cloudflare challenges a daemon,
+Railway, every timing that concerns the printer, whether Cloudflare challenges a connector,
 Windows, and capacity
 ([Waiting for a measurement](../delivery/README.md#waiting-for-a-measurement)).
 
@@ -1048,7 +1048,7 @@ one agent on its own branch, test first where its record does not say otherwise,
 by an agent that did not write it, in up to four review rounds; the builder fixed each round's
 findings, and the fixes of a last round merged without a further reading.
 
-The first batch, printer-0, wrote the two printer contracts and the design of daemon telemetry
+The first batch, printer-0, wrote the two printer contracts and the design of connector telemetry
 (merged Sat 11-28 11:49 PT). Then three lanes built at once against the contracts, each with
 what stood in for the others: printer delivery (six batches, delivery-1 to delivery-6, merged
 by Sat 11-28 20:17 PT), the front server's half against the stand-in relay (front-p1 to
@@ -1056,7 +1056,7 @@ front-p3, by Sat 11-28 14:18 PT) and the wizard's half against its fake front se
 (wizard-p1 to wizard-p3, by Sat 11-28 15:56 PT). The batches whose last fixes had merged
 unreviewed were looked at again by two second-look batches (merged Sat 11-28 17:24 and
 Sat 11-28 21:54 PT). The halves were joined in two steps, each with a review of its seam: the
-real relay inside the front server, with the daemon and the simulated printer
+real relay inside the front server, with the connector and the simulated printer
 (printer-join-1, merged Sat 11-28 23:26 PT); then the wizard in Chromium over them
 (printer-join-2, merged Sun 11-29 02:16 PT). Four final reviewers, each reading from its own
 angle (running it, the documents, the code, and completeness against the plan), read the whole
@@ -1092,19 +1092,19 @@ merged after its lane's last batch.
 | 2 | Printer delivery's guide said the front server did not run the relay and the wizard's printer half was unbuilt | Fixed, in seven places |
 | 3 | Printer delivery's details said the same, and its "To be built" held only built items | Fixed: a new "To be built" holds only what is not built |
 | 4 | Printer delivery's guide left three built behaviours undecided, one stated falsely | Fixed: each says what is built |
-| 5 | The pair command, as the pairing page gave it, pointed the daemon at PenguinCAM's address | Fixed: the daemon has no default address ([printer-fixes-delivery](orchestration/printer/records/printer-fixes-delivery.md#each-finding-of-the-file)), and the page gives the address |
+| 5 | The pair command, as the pairing page gave it, pointed the connector at PenguinCAM's address | Fixed: the connector has no default address ([printer-fixes-delivery](orchestration/printer/records/printer-fixes-delivery.md#each-finding-of-the-file)), and the page gives the address |
 | 6 | A front server with the development identity let anyone who reached it pair and send to a printer, and the documents gave 0.0.0.0 with no rule | Fixed: the rule, and a warning at start ([printer-fixes-front-together](orchestration/printer/records/printer-fixes-front-together.md#the-findings-one-by-one)); printer delivery's accepted risks name it ([printer-closing-leftovers](orchestration/printer/records/printer-closing-leftovers.md#the-items-one-by-one)) |
 | 7 | The wizard's guide opened by saying none of the printer work had met the real front server | Fixed |
 | 8 | The pairing page said the whole chain had never been tried together | Fixed |
 | 9 | The plan's phase 5 said the wizard's needs were not provided and a design spec would settle the pairing messages | Fixed |
 | 10 | The root README, the plan's short answer and the architecture's lead were not updated | Fixed, completed after that batch's second review |
 | 11 | The contracts' gaps called a closed mismatch open and telemetry unbuilt | Fixed |
-| 12 | Two groups could name the same daemon, and each then reached the other's printer and sliced files | Fixed at its cause ([above](#one-group-per-daemon-the-security-fault-the-final-review-found)) |
+| 12 | Two groups could name the same connector, and each then reached the other's printer and sliced files | Fixed at its cause ([above](#one-group-per-connector-the-security-fault-the-final-review-found)) |
 | 13 | Living documents still said built work was not built, and contradicted each other | Fixed, completed after that batch's second review |
 | 14 | After a restart of the front server the print card lost its figures, where the architecture and the guide say it keeps them | Fixed in the wizard ([printer-fixes-wizard](orchestration/printer/records/printer-fixes-wizard.md#the-findings-each-with-what-became-of-it)); a joined assertion added by printer-closing-leftovers |
-| 15 | The joined telemetry test asserted three daemon events and no error crossed the real processes | Fixed: every event of the owner's first set and of the five added that the processes can produce is asserted in the log folder, with failures made on purpose |
+| 15 | The joined telemetry test asserted three connector events and no error crossed the real processes | Fixed: every event of the owner's first set and of the five added that the processes can produce is asserted in the log folder, with failures made on purpose |
 | 16 | The written walk for the session at the H2S did not exist | Built: [the walk](guides/session-at-the-h2s.md), tried against the simulated printer ([printer-h2s-session-walk](orchestration/printer/records/printer-h2s-session-walk.md)) |
-| 17 | The daemon's default address was PenguinCAM's production server, and the pairing page told a user to run pair with no address | Fixed with 5 |
+| 17 | The connector's default address was PenguinCAM's production server, and the pairing page told a user to run pair with no address | Fixed with 5 |
 
 ### The suites on the final code
 
@@ -1135,7 +1135,7 @@ on the final `main` (244b576) `make -C delivery test` runs 1,933 tests with 348 
 and the rows of 1,934 above count the removed test. The joined suite's 71 do not count the ten
 tests of its `TESTS` guard this guide's batch adds ([section 1.8](#18-the-joined-suite-and-how-to-run-it)).
 Coverage under the fast suites, after the removal: the front server 100%; the relay's package
-99.33% and the daemon's 98.28% (98.31% before it). Three earlier runs of the browser suite alone failed one test each, on a first
+99.33% and the connector's 98.28% (98.31% before it). Three earlier runs of the browser suite alone failed one test each, on a first
 form of a change to the suite's opening that the review then had removed; the rows above are
 the suite with its opening as on `main`. Every other make target `CLAUDE.md` names was run once,
 and all ended well but the three picture targets of [Part 2](#the-wizard) and three that refuse

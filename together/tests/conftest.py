@@ -78,29 +78,29 @@ def simulated_printer(tmp_path, request):
 
 
 @pytest.fixture
-def daemon(tmp_path, front_server, simulated_printer):
-    """A daemon beside the simulated printer, its home a fresh folder, relaying to the front
+def connector(tmp_path, front_server, simulated_printer):
+    """A connector beside the simulated printer, its home a fresh folder, relaying to the front
     server; not yet paired or started."""
-    from joined.printer import Daemon
+    from joined.printer import Connector
 
-    daemon = Daemon(tmp_path / "daemon-home", front_server.url, simulated_printer)
+    connector = Connector(tmp_path / "connector-home", front_server.url, simulated_printer)
     try:
-        yield daemon
+        yield connector
     finally:
-        daemon.close()
+        connector.close()
 
 
 @pytest.fixture
-def wizard_daemon(tmp_path, wizard_front, simulated_printer):
-    """A daemon beside the simulated printer relaying to the front server that serves the
+def wizard_connector(tmp_path, wizard_front, simulated_printer):
+    """A connector beside the simulated printer relaying to the front server that serves the
     wizard's build; not yet paired or started."""
-    from joined.printer import Daemon
+    from joined.printer import Connector
 
-    daemon = Daemon(tmp_path / "daemon-home", wizard_front.url, simulated_printer)
+    connector = Connector(tmp_path / "connector-home", wizard_front.url, simulated_printer)
     try:
-        yield daemon
+        yield connector
     finally:
-        daemon.close()
+        connector.close()
 
 
 @pytest.fixture(scope="session")

@@ -27,7 +27,7 @@ feedback built ([its guide](../phase-2-feedback-review-guide.md)):** the wizard,
   a second release. Whether phase 2 is done is the owner's to say. **Built for phase 5
   against the simulated printer, and unproven at the H2S:** the front server running the
   relay, the wizard's printer-status icon, pairing, Send and print card, joined on one
-  machine with the real daemon; the phase is not done until the session at the H2S.
+  machine with the real connector; the phase is not done until the session at the H2S.
   **Not started:** the
   Onshape integration. The wizard's mockup, version 8, which
   the owner accepted as the last version on Thu 2026-11-26, is kept as the reference for
@@ -39,7 +39,7 @@ feedback built ([its guide](../phase-2-feedback-review-guide.md)):** the wizard,
   wizard and the front server outside Onshape, on one machine, with the slice service,
   ending in a downloaded sliced file; (3) the same hosted on Railway, with Onshape
   sign-in; (4) the wizard inside Onshape, with the Onshape integration; (5) the real
-  printer, with daemon telemetry.
+  printer, with connector telemetry.
 - **Phase 2 is built from the four guides, their details files and the contracts,**
   which are written in full. It opens with the two trials the wizard's guide names. Each
   later phase that builds something starts with a design spec agreed with the owner, for
@@ -101,18 +101,18 @@ code.
 | **memory ceiling** | The most memory the slice service lets Orca use for one slice job. |
 | **memory watchdog** | The part of the slice service that measures Orca's memory while it runs and stops Orca past the memory ceiling. |
 | **sliced file** | The file Orca writes, which the printer runs. |
-| **printer delivery** | The component that sends a sliced file to a printer and reports how the print goes. It has two halves, the relay and the daemon. |
-| **relay** | The half of printer delivery that runs inside its caller's process, handing delivery jobs to the daemon and holding the printer's last status. |
-| **daemon** | The half of printer delivery that runs on the daemon's computer, calling out to the relay and talking to the printer on the local network. |
-| **the daemon's computer** | The computer next to the printer, on the printer's network, that runs the daemon. |
+| **printer delivery** | The component that sends a sliced file to a printer and reports how the print goes. It has two halves, the relay and the connector. |
+| **relay** | The half of printer delivery that runs inside its caller's process, handing delivery jobs to the connector and holding the printer's last status. |
+| **connector** | The half of printer delivery that runs on the connector's computer, calling out to the relay and talking to the printer on the local network. |
+| **the connector's computer** | The computer next to the printer, on the printer's network, that runs the connector. |
 | **caller** | The application that runs the relay and asks it to deliver sliced files: in PenguinSlicer, the front server. |
-| **pairing code** | The code the daemon shows, which a user types into PenguinSlicer once to link the user's group to that daemon, and so to its printer. |
+| **pairing code** | The code the connector shows, which a user types into PenguinSlicer once to link the user's group to that connector, and so to its printer. |
 | **delivery job** | One sliced file on its way to one printer, from the moment it is sent until the print ends. |
-| **start command** | The message the daemon sends the printer to begin printing an uploaded file. |
+| **start command** | The message the connector sends the printer to begin printing an uploaded file. |
 | **status document** | One message of the printer's own report of its state. |
-| **simulated printer** | A program that answers the daemon as an H2S would, over real network connections, from scripted status documents. |
-| **recording** | A file of status documents saved from the real printer by the daemon. |
-| **daemon telemetry** | Messages the daemon sends about its own state to the relay, to be kept in the log. |
+| **simulated printer** | A program that answers the connector as an H2S would, over real network connections, from scripted status documents. |
+| **recording** | A file of status documents saved from the real printer by the connector. |
+| **connector telemetry** | Messages the connector sends about its own state to the relay, to be kept in the log. |
 | **wizard** | The component that is the step-by-step user interface, the code in the browser: the Parts, Settings, Layout, Preview and Send steps. |
 | **front server** | The component, and the one process, that the internet reaches: everything behind the wizard's address, standing between the browser and the slice service, the stores, Onshape and the relay. |
 | **group** | The users who share one configuration and one printer: one Onshape company or classroom, or a user who belongs to none. |
@@ -122,7 +122,7 @@ code.
 | **Onshape integration** | The component that makes PenguinSlicer work inside Onshape: the Onshape app and its panel, the exchange with Onshape's page about the document, the element and what is selected, and the export of the selected parts with the document's units, handed to the wizard as a part set. |
 | **error report** | The one shape in which every component reports a failure. |
 | **progress report** | The one shape in which every component reports how far a long job has got. |
-| **upstream** | Open-source code written by others that a component rests on: Orca for the slice service, a library for Bambu Lab printers for the daemon. |
+| **upstream** | Open-source code written by others that a component rests on: Orca for the slice service, a library for Bambu Lab printers for the connector. |
 | **upstream check** | A component's suite of tests that pins every behaviour of its upstream code the component relies on. |
 | **fast suite** | A component's everyday tests, those that need no real Orca and no real printer. |
 | **phase** | One of the five steps of work in [The phases](#the-phases). |
@@ -149,7 +149,7 @@ contracts.
   its HTTP interface, runs Orca under the memory watchdog and returns the sliced file and
   its summary ([its guide](../../slice/README.md)).
 - **Printer delivery**, in `delivery/`, takes a sliced file from the caller and gets it
-  printed: the relay inside the caller's process, the daemon on the daemon's computer, and
+  printed: the relay inside the caller's process, the connector on the connector's computer, and
   the simulated printer for tests ([its guide](../../delivery/README.md)).
 - **The wizard**, in `wizard/`, is the user interface: the code in the browser. Its five
   steps are built for phase 2, opened directly in a browser with parts from files and the
@@ -172,7 +172,7 @@ contracts.
   export of the selected parts and the document's units, delivered to the wizard as a part
   set. Signing in is not part of it; that is the front server's.
 - **The joined suite**, in `together/`, is not a component: it runs the real front server
-  and the real slice service together on one machine, and for the printer the real daemon
+  and the real slice service together on one machine, and for the printer the real connector
   and the simulated printer beside them, through their start commands and interfaces
   alone. Both halves are built: the first drives the front server's requests as the wizard
   makes them; the second drives the real wizard in a browser over the servers; three walks
@@ -247,8 +247,8 @@ used by people who are not FRC teams. The one exception is "the PenguinSlicer te
 people who run the service, named in the sentences of a failure of the service
 ([The service's words](../../contracts/error-report.md#the-services-words)). Where a difference in permissions must be named, the
 word is "administrator". Every component's sentences meet this, printer delivery's and
-the text its daemon prints included, and a test of printer delivery reads its sentences
-and every line its daemon prints for the three words.
+the text its connector prints included, and a test of printer delivery reads its sentences
+and every line its connector prints for the three words.
 
 **Progress.** Every job that can take more than a few seconds sends progress reports from
 start to finish: the stage, how far through when that can be known (never invented), the
@@ -277,7 +277,7 @@ network or closes a laptop lid finds it done; the slice service is built so
 
 **Deploys.** The project is deployed continuously, so a deploy at any moment interrupts no
 user: connections drop briefly and come back by themselves, work that was cut off starts
-again without the user asking, a print goes on, and a page or a daemon made for the
+again without the user asking, a print goes on, and a page or a connector made for the
 previous version keeps working. How each component meets this is in
 [the architecture](../architecture.md#restarts-and-deploys).
 
@@ -333,8 +333,8 @@ As of Wed 2026-12-02:
   measured on real parts of the Popcorn Penguins' robot. Its state is in
   [its guide](../../slice/README.md).
 - **Printer delivery** is built for phase 5 but for the session at the H2S (its item 17),
-  daemon telemetry and its words included, and tested against the simulated printer and
-  fakes only; from Sat 2026-11-28 the front server runs its relay, joined to the real daemon
+  connector telemetry and its words included, and tested against the simulated printer and
+  fakes only; from Sat 2026-11-28 the front server runs its relay, joined to the real connector
   and the simulated printer on one machine, and the wizard in Chromium over them. Phase 5 is
   built and joined against the simulated printer and unproven at the H2S. Its state is in
   [its guide](../../delivery/README.md).
@@ -370,14 +370,14 @@ As of Wed 2026-12-02:
   running work; reloading for a new version; and its reports about itself. Of phase 5 every
   item but one is built (the printer-status icon and its details, pairing, Send, the print
   card with the share sent and a failed print's Details, Stop following, the last-print note,
-  coming back to the Send step) and joined with the real front server, relay and daemon
+  coming back to the Send step) and joined with the real front server, relay and connector
   against the simulated printer, unproven at the H2S; not built is the paired printer's name
   on the Layout step's line of figures, which still names the printer profile. Its state is in [its guide](../../wizard/README.md).
 - **The front server** is built for phase 2 but for the tests of a previous release (its
   guide says so). Of phase 5, its half of the printer work is built against a stand-in for
   the relay only, all but the last step: the relay's records, keys, start and stop, the
-  daemon's requests let in, the page's printer requests, the send's checks, the sliced
-  file's second rule, a print's progress stream, and the relay's lines and the daemons'
+  connector's requests let in, the page's printer requests, the send's checks, the sliced
+  file's second rule, a print's progress stream, and the relay's lines and the connectors'
   telemetry in the log; and then printer delivery's real relay joined, which the front
   server's command runs, with the stop answering held syncs before it closes
   ([the seam of the two](../orchestration/printer/seam-front-relay.md)). What needs the H2S
@@ -386,7 +386,7 @@ As of Wed 2026-12-02:
   the wizard in Chromium over them, through the phase's "Done when", every row of the
   table of what a restart of the slice container does, and a walk of each with the real
   Orca ([its README](../../together/README.md)); and the front server running the real relay
-  beside the real daemon and the simulated printer, over HTTP from pairing to a finished
+  beside the real connector and the simulated printer, over HTTP from pairing to a finished
   print, the refusals, cancels, unpairing, restarts and a replaced relay key, and with the real
   wizard in Chromium from pairing in the printer details to a finished print and the common
   cases around it, once with the real Orca
@@ -589,7 +589,7 @@ because it has the three things the design needs of its object store
   - The rules of
     [Old and new versions together](../architecture.md#old-and-new-versions-together)
     that phase 2 does not build: the test that a record written by the previous front
-    server is read by the new one. (Its rule for an installed daemon applies from phase 5.)
+    server is read by the new one. (Its rule for an installed connector applies from phase 5.)
   - The command that reads the log bucket, the check that runs after each deploy, and the
     hosting itself, which is new.
   - Tests on the hosted service showing that a deploy which updates both the front server
@@ -655,8 +655,8 @@ phase's design spec.
 ### Phase 5: the real printer
 
 Printer delivery, built and tested against the simulated printer only, sends to the real
-H2S. Daemon telemetry is part of this phase, designed in
-[printer delivery's guide](../../delivery/README.md#daemon-telemetry). On the owner's
+H2S. Connector telemetry is part of this phase, designed in
+[printer delivery's guide](../../delivery/README.md#connector-telemetry). On the owner's
 direction of Sat 2026-11-28 the phase is built against the simulated printer without a
 separate design spec, from the contracts for the printer
 ([the page's printer requests](../../contracts/wizard-front-server.md#the-printer-from-phase-5),
@@ -665,23 +665,23 @@ batches "printer-N".
 
 As of Sun 2026-11-29 the three components' halves of this phase are built and joined on one
 machine against the simulated printer: the front server running printer delivery's relay, the
-real daemon, and the real wizard in Chromium from pairing in the printer details to a finished
+real connector, and the real wizard in Chromium from pairing in the printer details to a finished
 print, with the real Orca once
 ([the seam of the wizard and the front server for the printer](../orchestration/printer/seam-wizard-front-printer.md),
 [the seam of the front server and the relay](../orchestration/printer/seam-front-relay.md)).
 Two fields the contracts had missed were added then, both shown in the mockup and the wizard's
 guide: the share of a plate sent while it is on its way, and a failed print's details for the
-user. The phase is not done: its "Done when" needs the H2S, a relay a daemon reaches from another
+user. The phase is not done: its "Done when" needs the H2S, a relay a connector reaches from another
 machine, and the session at the H2S. What was built, what falls short and what is the owner's to
 decide is in [the guide for the owner's review of the printer work](../printer-review-guide.md),
 read after [the phase 2 guide](../phase-2-review-guide.md).
 
 - **Done when** a user sends a sliced file from the wizard's Send step and it prints on the
-  H2S through the relay and the daemon, the printer-status icon follows it to the end,
+  H2S through the relay and the connector, the printer-status icon follows it to the end,
   every line of the hardware checklist in printer delivery's details is answered, and
-  daemon telemetry does what its own design says.
-- **Components:** printer delivery (the relay in the front server and the daemon on the
-  daemon's computer, built; the simulated printer's invented sequences replaced by
+  connector telemetry does what its own design says.
+- **Components:** printer delivery (the relay in the front server and the connector on the
+  connector's computer, built; the simulated printer's invented sequences replaced by
   recordings, not yet), the wizard (sending to the printer, the print card, the
   printer-status icon and pairing in the printer details, built beside phase 2's
   Download; the paired printer's name on the Layout step, not built), and the front server (the relay's caller, and the store for the relay's
@@ -690,48 +690,48 @@ read after [the phase 2 guide](../phase-2-review-guide.md).
   fake clock and fakes that put network events in an exact order, and the phase's work is
   built on those fakes; a check fails any test that sleeps or reads the wall clock
   ([No test waits on the wall clock](../../delivery/README.md#no-test-waits-on-the-wall-clock)).
-- **The session at the H2S.** One session at the H2S, with the daemon saving every status
+- **The session at the H2S.** One session at the H2S, with the connector saving every status
   document, gives the simulated printer real sequences and measures what the timed rule
   after a start command depends on. Its checklist is in printer delivery's details,
   [Before trusting it at the H2S](../../delivery/README-details.md#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm).
-  A print started by the daemon needs a relay the daemon's computer can reach. The front
-  server runs one, and has run it only with the daemon on the same computer; a daemon on
+  A print started by the connector needs a relay the connector's computer can reach. The front
+  server runs one, and has run it only with the connector on the same computer; a connector on
   another computer reaching it, whether the front server is hosted (phase 3) or started
-  by hand on the printer's network, has not been tried. The print started by the daemon is
+  by hand on the printer's network, has not been tried. The print started by the connector is
   prepared as a written walk,
   [The session at the H2S: a walk](../guides/session-at-the-h2s.md), for the owner to follow
-  at the printer with the daemon's computer, with the front server on that computer in
+  at the printer with the connector's computer, with the front server on that computer in
   place of the hosted one; it was tried against the simulated printer on Sun 2026-11-29 and
   has never been taken at the H2S.
 - **Settled by the architecture:** pairing with a code used once and how often a
-  daemon talks to the relay ([Printers](../architecture.md#printers)), what a restart of
+  connector talks to the relay ([Printers](../architecture.md#printers)), what a restart of
   the front server does to a print
   ([What a restart does](../architecture.md#what-a-restart-does)), and how the relay's
   secret key is replaced ([Security](../architecture.md#security)). What that asks of the
-  relay and the daemon is in [printer delivery's guide](../../delivery/README.md). The
+  relay and the connector is in [printer delivery's guide](../../delivery/README.md). The
   messages of the pairing exchange in detail are printer delivery's own, in
   [its details](../../delivery/README-details.md#pairing), and the page's side of pairing
   is in [the page's printer requests](../../contracts/wizard-front-server.md#the-printer-from-phase-5).
-- **Daemon telemetry.** A protocol by which the daemon sends messages about its own state
+- **Connector telemetry.** A protocol by which the connector sends messages about its own state
   to the relay from the moment it starts, where they are kept. It matters because the
-  daemon runs on a wide variety of hardware and its problems are hard to foresee: a
-  misconfigured network, what the daemon's computer can and cannot do, the user interface,
-  the daemon's computer going to sleep or being overloaded, and the daemon timing out
+  connector runs on a wide variety of hardware and its problems are hard to foresee: a
+  misconfigured network, what the connector's computer can and cannot do, the user interface,
+  the connector's computer going to sleep or being overloaded, and the connector timing out
   because its computer runs slowly. It lets an administrator's broken setup be diagnosed
-  from the server, helps development now, and is designed to be ported when the daemon
+  from the server, helps development now, and is designed to be ported when the connector
   moves to Rust or Go. It is new behaviour on both halves, designed in
-  [printer delivery's guide](../../delivery/README.md#daemon-telemetry): short reports of
-  named facts, sent in a request of their own beside the sync, proven by the daemon's token,
-  limited in size and in number for each daemon, and written into the log as the daemon's.
+  [printer delivery's guide](../../delivery/README.md#connector-telemetry): short reports of
+  named facts, sent in a request of their own beside the sync, proven by the connector's token,
+  limited in size and in number for each connector, and written into the log as the connector's.
   It is built on both halves, tested against fakes of the printer library and of the
-  front server, and in the joined suite the real daemon, on one machine with the
+  front server, and in the joined suite the real connector, on one machine with the
   simulated printer, sends its reports through the real front server into the log folder;
-  no daemon beside a real printer, and none on another computer, has sent a report yet.
+  no connector beside a real printer, and none on another computer, has sent a report yet.
 - **What the wizard needs from printer delivery:** who sent a delivery job, a one-line
   description of the plate, when it ended and, for a failure, its layer; "stop following"
   accepted from the sender only; the printer's name as the printer itself reports it,
-  sent by the daemon when it is paired; the sliced file each delivery job used; a page's way to find its user's live delivery job and last
-  print; and the time of a daemon's last sync before it went offline, written once to the
+  sent by the connector when it is paired; the sliced file each delivery job used; a page's way to find its user's live delivery job and last
+  print; and the time of a connector's last sync before it went offline, written once to the
   paired-printer record and cleared at its next sync (the recommendation of an item still
   open to the owner:
   [printer delivery's item](../../delivery/README.md#clearing-the-recorded-time-of-silence)).
@@ -741,24 +741,24 @@ read after [the phase 2 guide](../phase-2-review-guide.md).
   status document is invented; the upload's TLS version, the format of the printer's file
   listing and the first status documents after a start command can each break delivery
   outright, and the timed rule after a start command rests on timings nobody has measured.
-  The daemon has never run on Windows, where the daemon's computer is likely to be. What
+  The connector has never run on Windows, where the connector's computer is likely to be. What
   telemetry must report is what is hard to foresee on hardware nobody controls. Resources:
-  the owner, the printer and the daemon's computer together, and a relay the daemon can
+  the owner, the printer and the connector's computer together, and a relay the connector can
   reach from another computer, which has not been tried.
 
 The security questions of this phase are answered in
 [the architecture](../architecture.md#security): who may send to a printer, the pairing
 code, the relay's secret key and its replacement, and showing who sent a print. What the
-daemon keeps on its computer is in
-[printer delivery's details](../../delivery/README-details.md#a-daemon-that-was-off).
-The three of daemon telemetry are answered in
-[its design](../../delivery/README.md#daemon-telemetry): the daemon's token proves a report
-comes from a paired daemon, and a report without one is kept marked as unproven and counted
+connector keeps on its computer is in
+[printer delivery's details](../../delivery/README-details.md#a-connector-that-was-off).
+The three of connector telemetry are answered in
+[its design](../../delivery/README.md#connector-telemetry): the connector's token proves a report
+comes from a paired connector, and a report without one is kept marked as unproven and counted
 for its address; a report never holds the printer's access code, the token, a pairing code,
-a file's contents or a path on the daemon's computer; and its limits are a request every ten
+a file's contents or a path on the connector's computer; and its limits are a request every ten
 seconds of at most fifty reports and 32 kilobytes, with sixty reports a minute and 5,000 a
-day kept for each paired daemon. (The printer's certificate is not a question: by design
-the daemon accepts any, as printer delivery's guide says.)
+day kept for each paired connector. (The printer's certificate is not a question: by design
+the connector accepts any, as printer delivery's guide says.)
 
 ## Known future work
 
@@ -770,13 +770,13 @@ Not part of the phases, and in no order.
 | **Profiles for the real printer** | The profile catalog and the default configuration use Orca's stock Bambu Lab profiles for now; profiles made for the Popcorn Penguins' own H2S replace them. That work must settle the High Flow speeds: the printer has High Flow nozzles, and five of the sixteen stock process profiles give some walls and infill a faster speed for the High Flow nozzle that the pinned Orca 2.4.2 does not use, slicing at the standard nozzle's speed instead (outer wall 120 mm/s, not 500, at 0.30 mm), so the real profiles must print at the High Flow speeds. Orca's own release notes for 2.5.0 and 2.5.1, read on Wed 2026-12-02, say that 2.5 brings from Bambu Studio a choice of Standard or High Flow for each nozzle, with speeds and motion limits set for each flow type, and that 2.5.1 keeps Standard and High Flow values apart in the process and printer settings; this is not verified, since nobody has sliced with Orca 2.5 here and the notes do not list which speeds are kept for each nozzle. The speeds are checked by slicing when Orca 2.5 is taken and again when the real profiles are made ([the owner's feedback on the phase 2 review, item 28](../phase-2-review-feedback.md#28-the-high-flow-speeds-orca-does-not-use-to-be-raised-when-the-real-profiles-are-made)). |
 | **Arrange packing shadows** | Arrange packs each instance's footprint, so it never nests one part in another's hollow, while the placement check measures shadows and lets a user nest parts by hand ([The spacing rule: shadows](../../contracts/plate-configuration.md#the-spacing-rule-shadows) defines the two). Packing shadows would let Arrange nest parts too; it is a much larger piece of work than packing footprints. |
 | **A better estimate of slicing time** | The slice service's estimate of a slice's seconds is right only to within about a factor of two on the plates it was fitted to and five times over on the 100 spacers, so the wizard shows no time left; the estimate is still logged. Fitted again to the slices logged on the hosted service, a time left could come back if it proves accurate ([A slice job's reports](../../contracts/progress-report.md#a-slice-jobs-reports)). |
-| **Moving the daemon to Rust or Go**, as one lightweight executable | Checked against the simulated printer, the tests built here and the telemetry protocol. |
+| **Moving the connector to Rust or Go**, as one lightweight executable | Checked against the simulated printer, the tests built here and the telemetry protocol. |
 | **Returning to PenguinCAM** | A possible direction, not decided, which the design keeps open ([The repository](#the-repository)). |
 | **Edit screens for the configuration** | A feature of their own, in no phase yet, with a design spec of their own. Until they exist the configurations are a fixed set: the built-in default and documents the owner puts into the state bucket by hand, following the annotated example in [its contract](../../contracts/configuration.md). |
 | **Permissions inside a group** | Every user of a group may edit its configuration, pair its printer and send a print from anywhere. Limits are added if a group needs them. |
-| **More than one printer for a group** | The design links one group to one daemon. |
+| **More than one printer for a group** | The design links one group to one connector. |
 | **Making the Onshape app public** | It lifts the yearly allowance of calls to Onshape. |
-| **An asynchronous server for the held wait** | The front server spends one thread on each idle daemon, which limits how many daemons it serves; one route moves to a small asynchronous server when the number of daemons calls for it ([the front server's guide](../../front/README.md#how-many-users-at-once-and-what-happens-when-the-threads-run-out)). |
+| **An asynchronous server for the held wait** | The front server spends one thread on each idle connector, which limits how many connectors it serves; one route moves to a small asynchronous server when the number of connectors calls for it ([the front server's guide](../../front/README.md#how-many-users-at-once-and-what-happens-when-the-threads-run-out)). |
 | **More than one slice container** | The design has one. |
-| **A daemon that installs itself to start at boot** | Starting the daemon is the job of whoever runs its computer. A later version may make it a single file that installs itself. |
+| **A connector that installs itself to start at boot** | Starting the connector is the job of whoever runs its computer. A later version may make it a single file that installs itself. |
 | **Printer adapters for other brands, the preview image on the printer's screen, file names that say which part and when** | Each is new design, described in the [first hardware test notes](https://github.com/chondl/PenguinCAM-notes/blob/main/handoffs/2026-10-09-printer-relay-first-hardware-test.md). |

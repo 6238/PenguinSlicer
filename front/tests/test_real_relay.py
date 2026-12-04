@@ -3,7 +3,7 @@ the stand-in (README-details.md, "Phase 5: the printer", item 10; contracts/rela
 "Tests on each side").
 
 Everything here runs on the fake clock and the folder form of the state bucket, in the
-front server's process, with the daemon played over HTTP by the test (`Daemon`): through the
+front server's process, with the connector played over HTTP by the test (`Connector`): through the
 application's test client, or over waitress on a port the system chooses for the tests that
 need real request threads (a held sync, a stop). The stand-in relay's tests
 (`test_relay_fake.py` and the rest) hold each of the front server's answers to every example
@@ -37,12 +37,12 @@ from penguin_front.settings import Settings
 from sliced_helpers import EXAMPLES, ENDED_AT, FILE, GROUP, JOB, SUMMARY, USER, Failing, done
 
 AGENT = {"User-Agent": "penguincam-printer/1.1.0"}
-#: The idle status a daemon syncs with, as the daemon's printer link reads one.
+#: The idle status a connector syncs with, as the connector's printer link reads one.
 IDLE = {"state": "idle", "file": "", "percent": None, "remaining_min": None, "layer": 0,
         "layers": 0, "error": None,
         "printer": {"model": "H2S", "name": "Shop H2S", "serial": "01P00A"}}
 CODE = "B6MQ-DN77"
-DAEMON = "d3f8a61c09b27e450"
+CONNECTOR = "d3f8a61c09b27e450"
 INSTANCE = "shop-pc-4182-1732816300"
 DESCRIPTION = "3 instances of Bracket"
 
@@ -53,13 +53,13 @@ def running(file, percent, *, state="running"):
                 stage="printing", stage_label="Printing")
 
 
-class Daemon:
-    """A daemon, played by the test over HTTP through `http` (a test client of the front
+class Connector:
+    """A connector, played by the test over HTTP through `http` (a test client of the front
     server's application, or an `httpx.Client` on the running server)."""
 
-    def __init__(self, http, daemon=DAEMON, code=CODE):
+    def __init__(self, http, connector=CONNECTOR, code=CODE):
         self.http = http
-        self.daemon = daemon
+        self.connector = connector
         self.code = code
         self.token = None
 
@@ -67,8 +67,8 @@ class Daemon:
         return answer.get_json() if hasattr(answer, "get_json") else answer.json()
 
     def offer(self):
-        answer = self.http.post("/printer/daemon/pair", json={
-            "code": self.code, "daemon": self.daemon, "printer_name": "Shop H2S",
+        answer = self.http.post("/printer/connector/pair", json={
+            "code": self.code, "connector": self.connector, "printer_name": "Shop H2S",
             "printer_model": "H2S"}, headers=AGENT)
         if answer.status_code == 200:
             self.token = self._json(answer)["token"]
@@ -83,14 +83,14 @@ class Daemon:
             body["job_progress"] = progress
         if hold:
             body["hold"] = True
-        return self.http.post("/printer/daemon/sync", json=body, headers=self.headers())
+        return self.http.post("/printer/connector/sync", json=body, headers=self.headers())
 
     def start(self, job):
-        return self.http.post(f"/printer/daemon/jobs/{job}/start", json={"instance": INSTANCE},
+        return self.http.post(f"/printer/connector/jobs/{job}/start", json={"instance": INSTANCE},
                               headers=self.headers())
 
     def ack(self, job, ok=True):
-        return self.http.post(f"/printer/daemon/jobs/{job}/ack", json={"ok": ok},
+        return self.http.post(f"/printer/connector/jobs/{job}/ack", json={"ok": ok},
                               headers=self.headers())
 
 
@@ -161,8 +161,8 @@ def client(app):
 
 
 @pytest.fixture
-def daemon(app):
-    return Daemon(app.test_client())
+def connector(app):
+    return Connector(app.test_client())
 
 
 def page(client, method, path, **kwargs):
@@ -178,22 +178,22 @@ def test_the_relay_made_is_the_real_one_with_what_the_front_server_supplies(app,
     assert relay.clock is ctx["clock"]
 
 
-def paired(client, daemon):
-    """The development identity's group paired with the daemon, its token collected and its
+def paired(client, connector):
+    """The development identity's group paired with the connector, its token collected and its
     first sync made."""
-    assert daemon.offer().status_code == 404      # now on offer, no record yet
+    assert connector.offer().status_code == 404      # now on offer, no record yet
     answer = page(client, "POST", "/api/printer/pairing", json={"code": CODE.lower()})
     assert answer.status_code == 201, answer.get_json()
-    assert answer.get_json()["printer"]["pairing"] == "awaiting_daemon"
-    assert daemon.offer().status_code == 200
-    assert daemon.sync().status_code == 200
+    assert answer.get_json()["printer"]["pairing"] == "awaiting_connector"
+    assert connector.offer().status_code == 200
+    assert connector.sync().status_code == 200
 
 
 def test_a_walk_from_pairing_to_a_finished_print_through_the_front_server(
-        client, daemon, bucket, relay, log, clock):
+        client, connector, bucket, relay, log, clock):
     answer = page(client, "GET", "/api/printer")
     assert (answer.status_code, answer.get_json()["printer"]["state"]) == (200, "no_printer")
-    paired(client, daemon)
+    paired(client, connector)
     assert page(client, "GET", "/api/printer").get_json()["printer"]["state"] == "free"
     stored(bucket)
     sent = page(client, "POST", "/api/printer/deliveries", json={"slice": JOB})
@@ -202,17 +202,17 @@ def test_a_walk_from_pairing_to_a_finished_print_through_the_front_server(
     assert delivery["slice"] == JOB
     record = json.loads(bucket.get(f"printer/deliveries/{GROUP}/{delivery['id']}.json")[0])
     assert (record["description"], record["size_bytes"]) == (DESCRIPTION, len(FILE))
-    job = daemon.sync().get_json()["job"]
+    job = connector.sync().get_json()["job"]
     assert job["id"] == delivery["id"] and job["sha256"] == hashlib.sha256(FILE).hexdigest()
-    fetched = daemon.http.get(job["download_path"])
+    fetched = connector.http.get(job["download_path"])
     assert fetched.status_code == 200 and fetched.data == FILE
-    assert daemon.start(job["id"]).get_json()["start"] is True
-    assert daemon.ack(job["id"]).status_code == 200
+    assert connector.start(job["id"]).get_json()["start"] is True
+    assert connector.ack(job["id"]).status_code == 200
     file = f"Bracket-{job['id']}.gcode.3mf"
-    assert daemon.sync(running(file, 40)).status_code == 200
+    assert connector.sync(running(file, 40)).status_code == 200
     progress = page(client, "GET", f"/api/printer/deliveries/{job['id']}").get_json()["progress"]
     assert (progress["state"], progress["stage"]) == ("running", "printing")
-    assert daemon.sync(running(file, 100, state="finished")).status_code == 200
+    assert connector.sync(running(file, 100, state="finished")).status_code == 200
     progress = page(client, "GET", f"/api/printer/deliveries/{job['id']}").get_json()["progress"]
     assert progress["state"] == "done"
     assert progress["sliced_file_kept"]["slice"] == JOB
@@ -223,17 +223,17 @@ def test_a_walk_from_pairing_to_a_finished_print_through_the_front_server(
     assert [line["event"] for line in log.events("sliced_file_served")] == ["sliced_file_served"]
 
 
-def test_a_cancel_of_a_job_the_real_relays_daemon_holds_is_202_then_cancelled(
-        client, daemon, bucket, relay):
-    # contracts/wizard-front-server.md, "cancel a send": the daemon holds the delivery job, so
+def test_a_cancel_of_a_job_the_real_relays_connector_holds_is_202_then_cancelled(
+        client, connector, bucket, relay):
+    # contracts/wizard-front-server.md, "cancel a send": the connector holds the delivery job, so
     # the cancel is marked (202, the report saying `cancel_requested`), and the job ends
-    # `cancelled` once the daemon has stopped. The stand-in's tests hold the same mapping;
+    # `cancelled` once the connector has stopped. The stand-in's tests hold the same mapping;
     # this holds it with the real relay's 'cancelling'.
-    paired(client, daemon)
+    paired(client, connector)
     stored(bucket)
     delivery = page(client, "POST", "/api/printer/deliveries",
                     json={"slice": JOB}).get_json()["delivery"]
-    job = daemon.sync().get_json()["job"]
+    job = connector.sync().get_json()["job"]
     assert job["id"] == delivery["id"]
     answer = page(client, "POST", f"/api/printer/deliveries/{job['id']}/cancel")
     assert answer.status_code == 202, answer.get_json()
@@ -242,9 +242,9 @@ def test_a_cancel_of_a_job_the_real_relays_daemon_holds_is_202_then_cancelled(
     assert set(body) == set(example)
     assert body["progress"]["cancel_requested"] is True
     assert body["progress"]["state"] == "running" and body["progress"]["job"] == job["id"]
-    started = daemon.start(job["id"]).get_json()
+    started = connector.start(job["id"]).get_json()
     assert (started["start"], started["outcome"]) == (False, "cancelled")
-    assert daemon.ack(job["id"], ok=False).status_code == 200
+    assert connector.ack(job["id"], ok=False).status_code == 200
     progress = page(client, "GET", f"/api/printer/deliveries/{job['id']}").get_json()["progress"]
     assert progress["state"] == "cancelled", progress
     assert "cancel_requested" not in progress
@@ -253,11 +253,11 @@ def test_a_cancel_of_a_job_the_real_relays_daemon_holds_is_202_then_cancelled(
     assert again.status_code == 200 and again.get_json()["progress"]["state"] == "cancelled"
 
 
-def test_after_a_restart_a_running_prints_status_is_not_known_until_the_daemons_next_sync(
+def test_after_a_restart_a_running_prints_status_is_not_known_until_the_connectors_next_sync(
         tmp_path, clock, log, standin, bucket):
     # docs/architecture.md, "What a restart does", the row "A print was running": the
     # printer's status is the relay's memory, so a front server started again reads the
-    # printer `not_heard_from`, `current` naming the print, until the daemon's next sync
+    # printer `not_heard_from`, `current` naming the print, until the connector's next sync
     # brings it back.
     from front_helpers import RELAY_KEY
 
@@ -272,16 +272,16 @@ def test_after_a_restart_a_running_prints_status_is_not_known_until_the_daemons_
         return made, signed
 
     first, client = started()
-    daemon = Daemon(first.test_client())
-    paired(client, daemon)
+    connector = Connector(first.test_client())
+    paired(client, connector)
     stored(bucket)
     delivery = page(client, "POST", "/api/printer/deliveries", json={"slice": JOB}).get_json()
-    job = daemon.sync().get_json()["job"]
-    assert daemon.http.get(job["download_path"]).status_code == 200
-    assert daemon.start(job["id"]).get_json()["start"] is True
-    assert daemon.ack(job["id"]).status_code == 200
+    job = connector.sync().get_json()["job"]
+    assert connector.http.get(job["download_path"]).status_code == 200
+    assert connector.start(job["id"]).get_json()["start"] is True
+    assert connector.ack(job["id"]).status_code == 200
     file = f"Bracket-{job['id']}.gcode.3mf"
-    assert daemon.sync(running(file, 40)).status_code == 200
+    assert connector.sync(running(file, 40)).status_code == 200
     assert page(client, "GET", "/api/printer").get_json()["printer"]["state"] == "printing"
     first.extensions["penguin_front"]["relay"].stop()
     shut(first)
@@ -290,8 +290,8 @@ def test_after_a_restart_a_running_prints_status_is_not_known_until_the_daemons_
         printer = page(after, "GET", "/api/printer").get_json()["printer"]
         assert printer["state"] == "not_heard_from", printer
         assert printer["current"]["delivery"] == delivery["delivery"]["id"]
-        daemon.http = again.test_client()
-        assert daemon.sync(running(file, 60)).status_code == 200
+        connector.http = again.test_client()
+        assert connector.sync(running(file, 60)).status_code == 200
         printer = page(after, "GET", "/api/printer").get_json()["printer"]
         assert printer["state"] == "printing", printer
     finally:
@@ -325,14 +325,14 @@ def test_a_state_bucket_that_fails_under_the_real_relay_is_the_front_servers_503
 
 
 def test_the_watch_knows_every_code_token_and_download_address_of_the_real_relay(
-        client, daemon, bucket, _no_secret_written):
-    paired(client, daemon)
+        client, connector, bucket, _no_secret_written):
+    paired(client, connector)
     stored(bucket)
     assert page(client, "POST", "/api/printer/deliveries", json={"slice": JOB}).status_code == 202
-    job = daemon.sync().get_json()["job"]
+    job = connector.sync().get_json()["job"]
     watched = _no_secret_written.secrets
     download = job["download_path"].rsplit("/", 1)[1]
-    assert {daemon.token, CODE.replace("-", ""), download} <= watched
+    assert {connector.token, CODE.replace("-", ""), download} <= watched
 
 
 # The running server: a held sync at a stop.
@@ -371,14 +371,14 @@ def run_with_real_relay(tmp_path, clock, use, **extra):
     return [json.loads(line) for line in stdout.getvalue().splitlines()], result
 
 
-def collected_token(relay, daemon, group, user, code=CODE):
-    """A daemon of `group` paired and holding its token, through the relay's own calls."""
-    offer = {"code": code, "daemon": daemon, "printer_name": "Shop H2S",
+def collected_token(relay, connector, group, user, code=CODE):
+    """A connector of `group` paired and holding its token, through the relay's own calls."""
+    offer = {"code": code, "connector": connector, "printer_name": "Shop H2S",
              "printer_model": "H2S"}
     relay.offer(offer, AGENT["User-Agent"])
     asker = real.Asker(user_key=user, user_name=f"User {user}", group=group)
     assert relay.pair(asker, offer["code"]).status == 201
-    token, _daemon, _group, _why = relay.offer(offer, AGENT["User-Agent"])
+    token, _connector, _group, _why = relay.offer(offer, AGENT["User-Agent"])
     assert token
     secret_watch.current.secret(token)
     return token
@@ -389,8 +389,8 @@ def held(relay):
     began = threading.Event()
     real_begin = relay.hold_begin
 
-    def hold_begin(daemon):
-        event = real_begin(daemon)
+    def hold_begin(connector):
+        event = real_begin(connector)
         began.set()
         return event
 
@@ -403,12 +403,12 @@ def test_a_held_sync_is_answered_at_a_stop_before_the_front_server_ends(tmp_path
 
     def use(port, app, _server):
         relay = app.extensions["penguin_front"]["relay"]
-        token = collected_token(relay, DAEMON, "dev-group", USER)
+        token = collected_token(relay, CONNECTOR, "dev-group", USER)
         began = held(relay)
 
         def sync():
             with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S) as http:
-                answer = http.post("/printer/daemon/sync", json=dict(IDLE, hold=True),
+                answer = http.post("/printer/connector/sync", json=dict(IDLE, hold=True),
                                    headers=dict(AGENT, Authorization=f"Bearer {token}"))
                 answers.append((answer.status_code, answer.json()))
 
@@ -423,12 +423,12 @@ def test_a_held_sync_is_answered_at_a_stop_before_the_front_server_ends(tmp_path
     assert answers == [(200, {"job": None, "holds": True, "stopping": True})]
     events = [line["event"] for line in lines]
     assert events.index("relay_stopped") < events.index("stop")
-    assert "stop_daemon_answers_cut" not in events
+    assert "stop_connector_answers_cut" not in events
 
 
 class _Jumping(FakeClock):
     """The fake clock, moving ten seconds at each reading once `jump` is set: the stop's
-    bound on the daemons' answers then passes at its first look."""
+    bound on the connectors' answers then passes at its first look."""
 
     jump = False
     readings = 0
@@ -445,16 +445,16 @@ class _Jumping(FakeClock):
         return super().now()
 
 
-def test_a_daemons_request_still_in_flight_at_the_stops_bound_is_cut_with_a_line(tmp_path):
+def test_a_connectors_request_still_in_flight_at_the_stops_bound_is_cut_with_a_line(tmp_path):
     clock = _Jumping()
     entered, release, threads = threading.Event(), threading.Event(), []
     clock.on_second = release.set
 
     def use(port, app, _server):
         relay = app.extensions["penguin_front"]["relay"]
-        real_app, real_stop = relay.daemon_app, relay.stop
+        real_app, real_stop = relay.connector_app, relay.stop
 
-        def daemon_app(environ, start_response):
+        def connector_app(environ, start_response):
             entered.set()
             release.wait(BACKSTOP_S)
             return real_app(environ, start_response)
@@ -463,11 +463,11 @@ def test_a_daemons_request_still_in_flight_at_the_stops_bound_is_cut_with_a_line
             real_stop()
             clock.jump = True
 
-        relay.daemon_app, relay.stop = daemon_app, stop
+        relay.connector_app, relay.stop = connector_app, stop
 
         def fetch():
             try:
-                httpx.get(f"http://127.0.0.1:{port}/printer/daemon/ping", timeout=BACKSTOP_S)
+                httpx.get(f"http://127.0.0.1:{port}/printer/connector/ping", timeout=BACKSTOP_S)
             except httpx.HTTPError:
                 pass            # cut by the stop, as the test means
         threads.append(threading.Thread(target=fetch, daemon=True))
@@ -480,23 +480,23 @@ def test_a_daemons_request_still_in_flight_at_the_stops_bound_is_cut_with_a_line
         release.set()
         threads[0].join(BACKSTOP_S)
     assert result == [0]
-    [cut] = [line for line in lines if line["event"] == "stop_daemon_answers_cut"]
+    [cut] = [line for line in lines if line["event"] == "stop_connector_answers_cut"]
     assert (cut["bound_s"], cut["in_flight"]) == (5, 1)
     events = [line["event"] for line in lines]
-    assert events.index("relay_stopped") < events.index("stop_daemon_answers_cut") \
+    assert events.index("relay_stopped") < events.index("stop_connector_answers_cut") \
         < events.index("stop")
 
 
 #: A sliced file larger than the web server's buffer for one connection's answer
 #: (waitress's `outbuf_high_watermark`, 16,777,216 bytes) and the sockets' own buffers, so
 #: that its fetch is still being sent when the stop begins. It finishes with the stop's wait
-#: for the daemons' answers removed too: waitress's request threads send their own answers,
+#: for the connectors' answers removed too: waitress's request threads send their own answers,
 #: and its shutdown waits for them (the batch's record, "Decisions made"); this holds the
 #: outcome, whichever part of the stop gives it.
 LARGE_BYTES = 40 * 1024 * 1024
 
 
-def test_a_daemons_fetch_of_a_large_sliced_file_in_flight_at_the_stop_finishes(tmp_path, clock):
+def test_a_connectors_fetch_of_a_large_sliced_file_in_flight_at_the_stop_finishes(tmp_path, clock):
     import os
 
     from test_users_at_once import cookie
@@ -507,27 +507,27 @@ def test_a_daemons_fetch_of_a_large_sliced_file_in_flight_at_the_stop_finishes(t
 
     def use(port, app, _server):
         relay = app.extensions["penguin_front"]["relay"]
-        token = collected_token(relay, DAEMON, "dev-group", USER)
+        token = collected_token(relay, CONNECTOR, "dev-group", USER)
         real_stop = relay.stop
 
         def stop():
             real_stop()
-            go.set()                     # the daemon reads the rest once the stop has begun
+            go.set()                     # the connector reads the rest once the stop has begun
 
         relay.stop = stop
-        daemon = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S,
+        connector = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S,
                               headers=dict(AGENT, Authorization=f"Bearer {token}"))
-        assert daemon.post("/printer/daemon/sync", json=IDLE).status_code == 200
+        assert connector.post("/printer/connector/sync", json=IDLE).status_code == 200
         with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S,
                           cookies={COOKIE_NAME: cookie(clock, USER)}) as page_client:
             sent = page_client.post("/api/printer/deliveries", json={"slice": JOB},
                                     headers=DEV_GROUP)
             assert sent.status_code == 202, sent.json()
-        job = daemon.post("/printer/daemon/sync", json=IDLE).json()["job"]
+        job = connector.post("/printer/connector/sync", json=IDLE).json()["job"]
 
         def fetch():
             try:
-                with daemon.stream("GET", job["download_path"]) as answer:
+                with connector.stream("GET", job["download_path"]) as answer:
                     chunks = answer.iter_bytes()
                     got = [next(chunks)]
                     begun.set()
@@ -538,7 +538,7 @@ def test_a_daemons_fetch_of_a_large_sliced_file_in_flight_at_the_stop_finishes(t
                 fetched.append(exc)
             finally:
                 begun.set()
-                daemon.close()
+                connector.close()
 
         threads.append(threading.Thread(target=fetch, daemon=True))
         threads[0].start()
@@ -549,12 +549,12 @@ def test_a_daemons_fetch_of_a_large_sliced_file_in_flight_at_the_stop_finishes(t
     assert result == [0]
     assert len(fetched) == 1 and not isinstance(fetched[0], Exception), fetched
     assert len(fetched[0]) == LARGE_BYTES and fetched[0] == data
-    assert "stop_daemon_answers_cut" not in [line["event"] for line in lines]
+    assert "stop_connector_answers_cut" not in [line["event"] for line in lines]
 
 
 class _Channel:
-    def __init__(self, daemon=False, buffered=0, requests=()):
-        self.daemon, self.total_outbufs_len, self.requests = daemon, buffered, list(requests)
+    def __init__(self, connector=False, buffered=0, requests=()):
+        self.connector, self.total_outbufs_len, self.requests = connector, buffered, list(requests)
 
 
 class _Counted:
@@ -567,28 +567,28 @@ class _Counted:
 
 @pytest.mark.parametrize("channels, apart, waiting", [
     ([], 0, False),
-    ([], 1, True),                                         # a daemon's request being served
-    ([_Channel(daemon=True, buffered=10)], 0, True),       # its answer not yet all sent
-    ([_Channel(daemon=True, requests=["queued"])], 0, True),   # queued, not yet started
-    ([_Channel(daemon=False, buffered=10)], 0, False),     # a page's stalled answer
-    ([_Channel(daemon=False, requests=["queued"])], 0, False),
-    ([_Channel(daemon=True), _Channel(buffered=99)], 0, False),
+    ([], 1, True),                                         # a connector's request being served
+    ([_Channel(connector=True, buffered=10)], 0, True),       # its answer not yet all sent
+    ([_Channel(connector=True, requests=["queued"])], 0, True),   # queued, not yet started
+    ([_Channel(connector=False, buffered=10)], 0, False),     # a page's stalled answer
+    ([_Channel(connector=False, requests=["queued"])], 0, False),
+    ([_Channel(connector=True), _Channel(buffered=99)], 0, False),
 ])
-def test_the_stop_waits_for_the_daemons_connections_only(channels, apart, waiting):
-    from penguin_front.server import daemon_answers_waiting
+def test_the_stop_waits_for_the_connectors_connections_only(channels, apart, waiting):
+    from penguin_front.server import connector_answers_waiting
 
-    assert daemon_answers_waiting(channels, _Counted(apart)) is waiting
+    assert connector_answers_waiting(channels, _Counted(apart)) is waiting
 
 
-def test_a_connection_that_carried_a_daemons_request_is_marked_a_daemons(tmp_path, clock):
+def test_a_connection_that_carried_a_connectors_request_is_marked_a_connectors(tmp_path, clock):
     marks = []
 
     def use(port, _app, server):
-        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S) as daemon, \
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S) as connector, \
                 httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S) as page:
-            daemon.get("/printer/daemon/ping", headers=AGENT)
+            connector.get("/printer/connector/ping", headers=AGENT)
             page.get("/api/me")
-            marks.extend(sorted(getattr(channel, "daemon", None)
+            marks.extend(sorted(getattr(channel, "connector", None)
                                 for channel in list(server._map.values())
                                 if hasattr(channel, "total_outbufs_len")))
 
@@ -617,20 +617,20 @@ def _answers(sock, count):
         data += chunk
 
 
-def test_a_connection_whose_daemons_request_follows_a_pages_in_one_read_is_marked(
+def test_a_connection_whose_connectors_request_follows_a_pages_in_one_read_is_marked(
         tmp_path, clock):
     # Two requests pipelined in one write reach `received` together, the page's first: the
-    # connection carried a daemon's request, so it is a daemon's.
+    # connection carried a connector's request, so it is a connector's.
     marks = []
 
     def use(port, _app, server):
         with socket.create_connection(("127.0.0.1", port), timeout=BACKSTOP_S) as sock:
             sock.sendall(b"GET /api/me HTTP/1.1\r\nHost: h\r\n\r\n"
-                         b"GET /printer/daemon/ping HTTP/1.1\r\nHost: h\r\n"
+                         b"GET /printer/connector/ping HTTP/1.1\r\nHost: h\r\n"
                          b"User-Agent: penguincam-printer/1.1.0\r\n\r\n")
             answered = _answers(sock, 2)
             assert answered.count(b"HTTP/1.1 ") == 2, answered
-            marks.extend(getattr(channel, "daemon", None)
+            marks.extend(getattr(channel, "connector", None)
                          for channel in list(server._map.values())
                          if hasattr(channel, "total_outbufs_len"))
 
@@ -641,8 +641,8 @@ def test_a_connection_whose_daemons_request_follows_a_pages_in_one_read_is_marke
 
 def test_the_stops_waits_share_one_deadline_of_its_own_bound(tmp_path, clock, monkeypatch):
     """`PENGUIN_FRONT_STOP_S` bounds the whole stop, not each wait: the time the relay's stop
-    took is taken from the daemons' answers' wait, and what that wait used is taken from the
-    storing's. The relay's stop takes 1 s of the 4 here, the daemons' answers then use the
+    took is taken from the connectors' answers' wait, and what that wait used is taken from the
+    storing's. The relay's stop takes 1 s of the 4 here, the connectors' answers then use the
     3 s left in full, and the storing gets none."""
     import penguin_front.server as server_module
 
@@ -652,7 +652,7 @@ def test_the_stops_waits_share_one_deadline_of_its_own_bound(tmp_path, clock, mo
         bounds.append(("answers", bound))
         the_clock.advance(bound)
 
-    monkeypatch.setattr(server_module, "_send_daemon_answers", answers)
+    monkeypatch.setattr(server_module, "_send_connector_answers", answers)
 
     def use(_port, app, _server):
         ctx = app.extensions["penguin_front"]
@@ -678,7 +678,7 @@ def test_the_stops_waits_share_one_deadline_of_its_own_bound(tmp_path, clock, mo
 # Fifty held syncs beside forty progress streams.
 
 #: The target of the front server's guide ("Capacity" in printer delivery's guide): fifty
-#: idle daemons' held syncs, beside the forty pages following a slice job of
+#: idle connectors' held syncs, beside the forty pages following a slice job of
 #: test_users_at_once.py (ten users of four streams, so ten followings), with short
 #: requests still answered by the threads left over.
 HELD, SPARE = 50, 7
@@ -700,8 +700,8 @@ def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_ans
         began, count = threading.Condition(), [0]
         real_begin = relay.hold_begin
 
-        def hold_begin(daemon):
-            event = real_begin(daemon)
+        def hold_begin(connector):
+            event = real_begin(connector)
             with began:
                 count[0] += 1
                 began.notify_all()
@@ -715,7 +715,7 @@ def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_ans
             def sync(token=token):
                 with httpx.Client(base_url=f"http://127.0.0.1:{port}",
                                   timeout=BACKSTOP_S) as http:
-                    answer = http.post("/printer/daemon/sync", json=dict(IDLE, hold=True),
+                    answer = http.post("/printer/connector/sync", json=dict(IDLE, hold=True),
                                        headers=dict(AGENT, Authorization=f"Bearer {token}"))
                     held_answers.append((answer.status_code, answer.json()))
             held_threads.append(threading.Thread(target=sync, daemon=True))
@@ -748,4 +748,4 @@ def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_ans
     assert short_answers == [200] * SHORT
     # At the stop, every held sync was answered at once, and the answers were sent.
     assert held_answers == [(200, {"job": None, "holds": True, "stopping": True})] * HELD
-    assert "stop_daemon_answers_cut" not in [line["event"] for line in lines]
+    assert "stop_connector_answers_cut" not in [line["event"] for line in lines]

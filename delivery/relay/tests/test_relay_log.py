@@ -107,7 +107,7 @@ def test_a_refusal_about_a_delivery_job_names_it(bench):
         'delivery.cancel_too_late', job, 'Alex Chen')
 
 
-def test_an_exception_on_a_daemon_route_is_logged_with_its_stack_trace(bench, monkeypatch):
+def test_an_exception_on_a_connector_route_is_logged_with_its_stack_trace(bench, monkeypatch):
     bench.paired()
 
     def broken(*args, **kwargs):
@@ -116,7 +116,7 @@ def test_an_exception_on_a_daemon_route_is_logged_with_its_stack_trace(bench, mo
     monkeypatch.setattr(bench.relay.engine, 'store_status', broken)
     answer = bench.sync()
     assert answer.status_code == 500
-    [line] = bench.log.events('daemon_request_failed')
+    [line] = bench.log.events('connector_request_failed')
     assert 'KeyError' in line['error']
     assert 'Traceback' in line['trace'] and 'broken' in line['trace']
     assert len(line['trace']) <= 4000
@@ -162,15 +162,15 @@ def test_an_exception_in_the_relays_round_is_logged_with_its_stack_trace():
     assert 'RuntimeError' in line['error'] and 'Traceback' in line['trace']
 
 
-def test_the_lines_of_a_daemons_requests_name_the_daemon_and_the_group(bench):
+def test_the_lines_of_a_connectors_requests_name_the_connector_and_the_group(bench):
     whole(bench)
-    lines = bench.log.events('daemon_request')
+    lines = bench.log.events('connector_request')
     authorised = [f for f in lines if f['route'] in ('sync', 'ack', 'start', 'ping')
                   and f['status'] == 200]
     assert authorised
     for fields in authorised:
-        assert fields['daemon'] == 'd3f8a61c09b27e450' and fields['group'] == GROUP
-        assert fields['daemon_version'] == '1.1.0'
+        assert fields['connector'] == 'd3f8a61c09b27e450' and fields['group'] == GROUP
+        assert fields['connector_version'] == '1.1.0'
 
 
 def test_the_line_of_each_previous_key_use_and_of_each_key_move_is_the_relays():
@@ -201,4 +201,4 @@ def test_a_print_going_on_writes_no_line_per_sync_beyond_its_request_line(bench)
     for percent in range(40, 50):
         bench.sync(running(file, percent))
     added = [event for _c, event, _f in bench.log[before:]]
-    assert added == ['daemon_request'] * 10
+    assert added == ['connector_request'] * 10

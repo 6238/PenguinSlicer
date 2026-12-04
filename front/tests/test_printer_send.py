@@ -141,7 +141,7 @@ SEND_ANSWERS = sorted(file for call, file in relay_fake.example_answers() if cal
 
 def test_every_answer_of_the_contracts_send_table_has_its_example():
     assert {"printer-send-accepted.json", "printer-send-not-paired.json",
-            "printer-send-daemon-never-reported.json", "printer-send-daemon-silent.json",
+            "printer-send-connector-never-reported.json", "printer-send-connector-silent.json",
             "printer-send-no-printer-status.json", "printer-send-printer-unreachable.json",
             "printer-send-state-unrecognised.json", "printer-send-refused-busy.json",
             "printer-send-refused-paused.json", "printer-send-job-in-flight.json",

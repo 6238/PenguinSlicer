@@ -4,7 +4,7 @@ The front server is built for phase 2, but for the tests that run a previous rel
 against it, which wait for a second release: it serves the real wizard on one machine,
 beside the slice service, and the joined suite drives the two together in a browser. Its
 half of phase 5 is built too: it runs printer delivery's relay in its own process, joined
-on one machine with the real daemon, a simulated printer and the wizard in a browser, and
+on one machine with the real connector, a simulated printer and the wizard in a browser, and
 never yet at a real printer. Every other sentence of this guide describes the design, and the section
 [What is built in which phase](#what-is-built-in-which-phase) says which phase of
 [the plan](../docs/plans/penguin-slicer-plan.md) builds each piece of it and what is built.
@@ -56,8 +56,8 @@ the split costs is work for the front server: it must pass every part and plate
 configuration through, fetch every sliced file, and fetch the slice service's log lines,
 since the slice container can write nowhere.
 
-**Apart from printer delivery.** Printer delivery has two halves. The **daemon** is a
-program on **the daemon's computer**, the computer beside the printer. The **relay** is
+**Apart from printer delivery.** Printer delivery has two halves. The **connector** is a
+program on **the connector's computer**, the computer beside the printer. The **relay** is
 the half on a server, and is written to run inside some application that signs users in
 and holds sliced files. From phase 5 the front server is that application. The relay
 stays a separate component with its own tests; the front server supplies what the relay
@@ -65,7 +65,7 @@ asks for and nothing more (see [Running the relay](#running-the-relay-from-phase
 
 ### Why it is the one thing the internet reaches
 
-The wizard's pages, the address a daemon is given and the address Onshape sends a user
+The wizard's pages, the address a connector is given and the address Onshape sends a user
 back to after signing in are all at one address. Three things follow from there being
 only one.
 
@@ -94,7 +94,7 @@ the log bucket, which the next section explains.
 ```mermaid
 flowchart TB
     wz["wizard, in the browser"] --> cf["Cloudflare proxy"]
-    dm["daemon, beside a printer"] --> cf
+    dm["connector, beside a printer"] --> cf
     cf --> fr["front server"]
     fr <--> os["Onshape"]
     fr -->|"private network"| sl["slice container"]
@@ -130,8 +130,8 @@ What it never holds:
   keeps none back, even while the slice service is stopping.
 - **Anything that is lost by restarting it,** with three small exceptions: the log
   lines of the last minute before a crash; from phase 5 the printers' latest status,
-  which each daemon sends again within seconds; and from phase 5 the pairing codes
-  daemons are offering, which each daemon offers again within half a minute.
+  which each connector sends again within seconds; and from phase 5 the pairing codes
+  connectors are offering, which each connector offers again within half a minute.
 
 ### What it exchanges, and under which contract
 
@@ -448,12 +448,12 @@ its owner's computer reaches is such a case, and so the front server does not re
 started with the development identity on any other address, it starts, and says at once,
 in its log and to the person who started it, that anyone who can reach that address is
 signed in without a password and can pair a printer and start a print, and that the
-daemons' requests are then accepted without encryption, so a daemon's token and the sliced
+connectors' requests are then accepted without encryption, so a connector's token and the sliced
 files it fetches cross the network as plain text. A front server on
-a network that other people share, a school's or a workshop's, with the daemon on another
+a network that other people share, a school's or a workshop's, with the connector on another
 computer reaching it, is the case the warning is for: there it must not run with the
 development identity, and the session at the printer before anything is hosted runs the
-front server and the daemon on the same computer, or on a network nobody else is on. This
+front server and the connector on the same computer, or on a network nobody else is on. This
 rule is the builder's reading of the security section of the architecture, which allows
 nobody outside a group to reach its printer; the owner may rule instead that the front
 server refuses the development identity on any address but loopback unless a setting says
@@ -683,7 +683,7 @@ file at the limit.
 
 From then on the state bucket's copy is the one everything uses. The page fetches it
 through the front server to draw the Preview step and to offer the download, and from
-phase 5 the relay hands it to the daemon. The browser never stores a sliced file and
+phase 5 the relay hands it to the connector. The browser never stores a sliced file and
 the front server accepts none from a browser, so a printer only ever runs a file the
 slice service made.
 
@@ -878,38 +878,38 @@ costs little, and lets the edit screens be added without changing the front serv
 
 ## Running the relay, from phase 5
 
-The daemon opens no port; it only calls out. The relay hands the daemon its work and
+The connector opens no port; it only calls out. The relay hands the connector its work and
 holds the printer's latest status. From phase 5 the relay runs inside the front
-server's process, and the daemon reaches it at the same public address as everything
-else. How pairing, sending and the daemon's requests work is printer delivery's own
+server's process, and the connector reaches it at the same public address as everything
+else. How pairing, sending and the connector's requests work is printer delivery's own
 subject, in [its guide](../delivery/README.md). This section is what the front server
 does so that the relay can run.
 
 **It tells the relay who is asking.** The relay never looks at a cookie. For each
 request from a page, the front server gives it the signed-in user and the current
-group, already checked against the cookie. When a user types the code a daemon is
-showing, the relay links that daemon to the user's current group by writing the group's
+group, already checked against the cookie. When a user types the code a connector is
+showing, the relay links that connector to the user's current group by writing the group's
 **paired-printer record**. A send is accepted when the current group has such a record,
-and goes to the daemon it names. So the chain that protects a printer runs through the
+and goes to the connector it names. So the chain that protects a printer runs through the
 front server: Onshape says who the user is, the cookie carries their groups, the
-current group must be one of them, and only that group's record names the daemon.
+current group must be one of them, and only that group's record names the connector.
 
 Two rules of the relay's rest on being told who is asking. A request to stop following a
 print is accepted from the sender of that print only; the relay makes that check
 ([printer delivery's guide](../delivery/README.md#stop-following)). And the printer's
-name that pages show is the one the printer itself reports, which the daemon sends when
-it is paired ([printer delivery's guide](../delivery/README.md#how-a-group-and-a-daemon-are-paired));
+name that pages show is the one the printer itself reports, which the connector sends when
+it is paired ([printer delivery's guide](../delivery/README.md#how-a-group-and-a-connector-are-paired));
 nobody types it, and the front server passes it on unchanged.
 
 **It gives the relay a place to keep its records.** The relay's records are the
 paired-printer record of each group and one record for each delivery job, kept until a
 day after the delivery job ends. They go in the state bucket (a folder on one machine)
-and not in memory, because a daemon that is told the relay no longer knows its delivery
+and not in memory, because a connector that is told the relay no longer knows its delivery
 job treats the job as finished and drops it. The record of a delivery job also holds
-whether the daemon has been allowed to start the print, which is what keeps a print
+whether the connector has been allowed to start the print, which is what keeps a print
 from starting twice across a restart.
 
-**It supplies the sliced file.** The relay keeps no copy. When the daemon fetches the
+**It supplies the sliced file.** The relay keeps no copy. When the connector fetches the
 file, the front server reads it from the state bucket, where it is kept under the rule
 above.
 
@@ -928,23 +928,23 @@ recommendation of an item still open for the owner
 ([The one-line description of a plate](#the-one-line-description-of-a-plate)), and what
 is built.
 
-**It spends a thread on each idle daemon.** A daemon's regular request to the relay is
-the **sync**. While a printer is idle the relay holds its answer to the daemon's sync
-for up to 55 seconds (the **held wait**), so that a send reaches the daemon at once
-although nothing can call the daemon. Each held sync occupies one of the front server's
+**It spends a thread on each idle connector.** A connector's regular request to the relay is
+the **sync**. While a printer is idle the relay holds its answer to the connector's sync
+for up to 55 seconds (the **held wait**), so that a send reaches the connector at once
+although nothing can call the connector. Each held sync occupies one of the front server's
 threads; see [The limits that matter](#the-limits-that-matter).
 
-**It lets the daemon's requests in without a sign-in.** A daemon has no cookie; its
-requests carry a token the relay issued and checks, and a daemon not yet paired offers
+**It lets the connector's requests in without a sign-in.** A connector has no cookie; its
+requests carry a token the relay issued and checks, and a connector not yet paired offers
 its pairing code with neither.
 
 The front server also holds the relay's secret key, tells the relay to answer its held
-syncs when stopping, and writes the relay's log lines and what the daemons report about
+syncs when stopping, and writes the relay's log lines and what the connectors report about
 themselves with its own. The relay's own mechanisms are in
 [printer delivery's guide](../delivery/README.md): the held wait, every limit on how fast
-one user or one daemon may ask it anything, which the relay counts itself, and the note it
-makes in the paired-printer record when a daemon goes offline (no sync from it for two
-minutes), which is the time of that daemon's last sync, written once.
+one user or one connector may ask it anything, which the relay counts itself, and the note it
+makes in the paired-printer record when a connector goes offline (no sync from it for two
+minutes), which is the time of that connector's last sync, written once.
 
 ## Restarts and deploys
 
@@ -958,7 +958,7 @@ again, as the last row of the table below says.
 
 Nothing a user did is in the front server's memory. Each thing is somewhere a restart
 does not touch. The one thing a user is about to do that does depend on the front
-server's memory is typing a pairing code: the codes daemons are offering are held in
+server's memory is typing a pairing code: the codes connectors are offering are held in
 the relay's memory.
 
 | What the user did | Where it is | After a restart of the front server |
@@ -968,8 +968,8 @@ the relay's memory.
 | Submitted a slice job that is still running | The slice container | It keeps running; the front server finds it again when it starts |
 | Finished a slice | The state bucket | Untouched |
 | Edited the configuration | The state bucket | Untouched |
-| Paired a printer; sent a print (phase 5) | The state bucket | Untouched; the print goes on, and the printer's status is not known until the daemon's next sync, within about ten seconds. The wizard shows a grey dot and "…" on the printer-status icon meanwhile |
-| Typed a pairing code in the half minute after a restart (phase 5) | The relay's memory, which the restart emptied | Told that no daemon is showing that code; typing it again a moment later works, because each unpaired daemon offers its code again within half a minute |
+| Paired a printer; sent a print (phase 5) | The state bucket | Untouched; the print goes on, and the printer's status is not known until the connector's next sync, within about ten seconds. The wizard shows a grey dot and "…" on the printer-status icon meanwhile |
+| Typed a pairing code in the half minute after a restart (phase 5) | The relay's memory, which the restart emptied | Told that no connector is showing that code; typing it again a moment later works, because each unpaired connector offers its code again within half a minute |
 
 **When it starts,** the front server asks the slice service for all its slice jobs, and
 asks again until the slice service answers. It follows the unfinished ones again, and
@@ -978,7 +978,7 @@ ended while the front server was down is stored a moment after it comes back.
 
 **When it is asked to stop,** as at every deploy, it takes no new requests, lets
 uploads and downloads in progress finish, closes its progress streams and, from phase
-5, answers the held syncs, so that pages and daemons reconnect to its replacement; and
+5, answers the held syncs, so that pages and connectors reconnect to its replacement; and
 it writes the log lines it has gathered to the log bucket. A sliced file it is storing at
 that moment is let finish first, for up to ten seconds (measured on one machine, a slice
 of a 50 MB file by the stand-in for Orca, its storing and its download back together took
@@ -1051,7 +1051,7 @@ front server.
 
 **What the old front server wrote, the new one reads.** Every record in the state
 bucket carries the number of its format, a cookie set by the old front server is read by
-the new one, and from phase 5 an installed daemon keeps working. These rules are in
+the new one, and from phase 5 an installed connector keeps working. These rules are in
 [the architecture](../docs/architecture.md#old-and-new-versions-together).
 
 ## Secrets
@@ -1059,7 +1059,7 @@ the new one, and from phase 5 an installed daemon keeps working. These rules are
 PenguinSlicer has six secrets. The front server holds four, as settings given to it
 through Railway: the Onshape app's identifier and secret, which prove to Onshape that a
 sign-in comes from PenguinSlicer; the cookie key; from phase 5 the relay's secret key,
-which signs the tokens that prove a daemon is paired; and the credential that reads and
+which signs the tokens that prove a connector is paired; and the credential that reads and
 writes both buckets. None is in the repository, a bucket, a log line or a page.
 
 Every one can be replaced, and a planned replacement interrupts nobody who uses
@@ -1077,11 +1077,11 @@ points are the front server's own.
   the front server having it is not confirmed (see
   [Replacing the Onshape app's secret](#replacing-the-onshape-apps-secret)).
 - **The relay's secret key.** The front server holds two here too, and the relay hands
-  each daemon a token under the new key at its next sync. The front server has a command
-  of its own, run with the same settings, that lists the printers whose daemons have not
-  yet used a new token, by group, daemon and printer name, or says that none is left and
-  the previous key can be removed. So the previous key goes as soon as every daemon has
-  its new token, not only at the end of the week; a daemon still listed when the key goes
+  each connector a token under the new key at its next sync. The front server has a command
+  of its own, run with the same settings, that lists the printers whose connectors have not
+  yet used a new token, by group, connector and printer name, or says that none is left and
+  the previous key can be removed. So the previous key goes as soon as every connector has
+  its new token, not only at the end of the week; a connector still listed when the key goes
   (a computer switched off all week) must be paired again. The steps are in
   [printer delivery's details](../delivery/README-details.md#replacing-the-relays-secret-key).
 
@@ -1115,10 +1115,10 @@ size, and who is using it.
 Every line about a slice or a send carries the user key and the current group. No line
 holds a secret, a token, a pairing code, the cookie or a part's shape. Lines do hold
 users' names and parts' names, which is why the log bucket is private. From phase 5 the
-relay's lines and the daemons' reports are written the same way. Keeping secrets out of
+relay's lines and the connectors' reports are written the same way. Keeping secrets out of
 those lines is the relay's duty. The front server adds a narrow guard behind it: it
 withholds a field that only a secret could fill and the relay's own secret key, but a
-secret in any other form, such as a daemon's token in a field of another name or inside a
+secret in any other form, such as a connector's token in a field of another name or inside a
 sentence, is written as given, so a fault of the relay can still put one in the log.
 
 ### What the wizard's guide asks of the front server
@@ -1158,7 +1158,7 @@ about once a minute to the log bucket, where it is kept ninety days so that a pr
 reported weeks later can still be looked into.
 
 **One file each minute holds the lines of all components:** the front server's own, the
-slice service's, and from phase 5 the relay's and what the daemons report about
+slice service's, and from phase 5 the relay's and what the connectors report about
 themselves, together with the page's reports. The front server is the only thing that
 can write to the log bucket, so it gathers for the others. It fetches the slice
 service's lines over the private network every five seconds, and it adds the group to each of them, since
@@ -1223,7 +1223,7 @@ not been ruled on; they are explained under
 [How many users at once](#how-many-users-at-once-and-what-happens-when-the-threads-run-out).
 A figure that is a length of time is checked by a test with a clock the test moves, so no
 test waits; the last column is filled only where the check is something else. The
-limits of the relay (how long it holds an idle daemon's request, how many pairing
+limits of the relay (how long it holds an idle connector's request, how many pairing
 codes may be offered a minute) are in
 [printer delivery's guide](../delivery/README.md#how-well-it-must-do-it), and how long
 the page keeps retrying is in
@@ -1232,7 +1232,7 @@ the page keeps retrying is in
 | Limit | Figure | What it protects | Where it comes from | Checked otherwise than by a moved clock |
 |---|---|---|---|---|
 | Threads serving requests | 100 | The front server's memory, and a known ceiling on what it does at once | The design's choice | The once-a-minute log line |
-| Idle daemons served | About fifty | Room left for users' requests | This guide's proposal, within the 100 threads | A test that holds that many open; the same log line |
+| Idle connectors served | About fifty | Room left for users' requests | This guide's proposal, within the 100 threads | A test that holds that many open; the same log line |
 | Pages following a slice job or a print at once | Forty | A user's request finding a free thread | This guide's proposal, within the 100 threads | The same test and log line |
 | Progress streams one user may hold | Four | One user not taking every thread | This guide's proposal | A test with a fifth stream |
 | One part | At most 7.5 MB, which holds a binary STL of the most triangles a part may have, 157,284 | The slice service's checks and memory | The plate configuration's contract | A test at the limit and one byte over it; one real upload |
@@ -1275,7 +1275,7 @@ explains.
 
 **No target for time is set for the front server:** not for how long it may take to
 answer, nor for the time between a slice ending and the page being told it is finished,
-nor for a fetch of a sliced file by a browser or a daemon. A target is set from what
+nor for a fetch of a sliced file by a browser or a connector. A target is set from what
 the first slices on the hosted service show.
 
 **The sweep's interval** bounds only how long past its two hours a sliced file nobody
@@ -1287,7 +1287,7 @@ idle connections can still keep others out for a while. A limit on what one clie
 open belongs in front of the service, at the host, and is phase 3's to set.
 
 **The limits** on how fast one user may upload or submit count each signed-in user. The limits
-on how fast one user or one daemon may send the relay requests, from phase 5, are
+on how fast one user or one connector may send the relay requests, from phase 5, are
 printer delivery's
 ([its guide](../delivery/README.md#the-rate-limits)).
 
@@ -1296,7 +1296,7 @@ printer delivery's
 Threads are the front server's scarce resource. It serves requests with 100, and each
 of these holds one for as long as it lasts:
 
-- an idle daemon's held sync, from phase 5;
+- an idle connector's held sync, from phase 5;
 - a page's open progress stream, on a slice job or, from phase 5, on a print, which
   lasts hours;
 - the front server's own following of an unfinished slice job. These are counted among
@@ -1305,8 +1305,8 @@ of these holds one for as long as it lasts:
   five;
 - an upload or a download in progress, and every short request for the moment it takes.
 
-**The target, which is this guide's proposal,** is about fifty idle daemons and forty
-pages following a slice job or a print at once. The sum is 50 threads for idle daemons,
+**The target, which is this guide's proposal,** is about fifty idle connectors and forty
+pages following a slice job or a print at once. The sum is 50 threads for idle connectors,
 40 for pages following, 5 for the front server's own following of slice jobs and 5 left
 for uploads, downloads and short requests: 100. The use intended at first, a few groups
 with a printer each, is far below it.
@@ -1318,7 +1318,7 @@ those forty streams and ten followings on 57 threads (40 for the pages, 10 for t
 followings, 7 spare) and still answers twenty short requests while they are open. Five
 followings remain the most the slice service as configured gives the front server to follow
 at once, so the sum of 100 stands. With the relay joined, the test of the whole target adds
-fifty idle daemons' held syncs to those forty streams and ten followings, on 107 threads
+fifty idle connectors' held syncs to those forty streams and ten followings, on 107 threads
 (the same seven spare), still answers twenty short requests, and at the stop answers every
 held sync at once; it is measured on one machine, and the front server's memory with fifty
 held syncs on the hosted service is still to be measured.
@@ -1338,11 +1338,11 @@ The three proposed figures are listed, with what depends on them, under
 
 **When no thread is free, a request waits its turn.** The page's retrying covers the
 wait: nothing for 20 seconds, then the message that the server is being slow, then
-after 300 seconds that it could not be reached; a daemon retries. So a front server out
+after 300 seconds that it could not be reached; a connector retries. So a front server out
 of threads looks to every user, and to anyone signing in, like a server that is slow,
 and the once-a-minute log line shows the threads in use so that it is seen coming.
 
-When the number of daemons or of prints followed calls for more, the held syncs and the
+When the number of connectors or of prints followed calls for more, the held syncs and the
 progress streams can move to a small server of a different kind that holds thousands of
 idle connections cheaply. That is known future work, not part of any phase.
 
@@ -1350,8 +1350,8 @@ idle connections cheaply. That is known future work, not part of any phase.
 
 **Who can reach it.** Anyone on the internet can send it a request; it is the only part
 of PenguinSlicer of which that is true. It answers three kinds of caller: a browser
-with a cookie it can read, a daemon with a token the relay signed, and, for the one
-request of offering a pairing code, an unpaired daemon, which is rate-limited. Everyone
+with a cookie it can read, a connector with a token the relay signed, and, for the one
+request of offering a pairing code, an unpaired connector, which is rate-limited. Everyone
 else gets the sign-in or a refusal.
 
 The sign-in is open to anyone with an Onshape account
@@ -1380,7 +1380,7 @@ and meets the same sign-in there as anyone else.
 
 **What a flaw in the front server would expose.** Everything. It holds all four
 secrets, so someone who took control of it could forge a sign-in as any user, forge a
-daemon's token, read and write every sliced file and configuration, plant a record that
+connector's token, read and write every sliced file and configuration, plant a record that
 starts a print, and call Onshape with the tokens of whichever users' requests pass
 through it. From phase 3 those tokens open, at Onshape, a user's name, their companies
 and classrooms, and their documents to read; they never open anything to write. This is
@@ -1518,7 +1518,7 @@ Rules a manager can hold the builder to:
 - The target for users at once is held open in a test: forty progress streams, the
   streams of ten users each on a slice job of their own, so ten followings beside them,
   against the stand-ins, with short requests still answered. From phase 5 the same test
-  adds the fifty idle daemons.
+  adds the fifty idle connectors.
 - No log line written during the whole run contains the cookie, a token or a key; a
   test searches every line for the values the run used.
 - No part's bytes are ever in the state bucket or the log bucket: every test ends by
@@ -1695,18 +1695,18 @@ delivery's relay was built at the same time, and then the relay joined (below):
   of the relay can read or overwrite the configurations or the sliced files' records;
 - the relay's secret key: read at start, never shown, and without it the front server does
   not start, except on one machine with the development identity, where a key is made at
-  start and kept in memory, so a restart there means pairing each daemon again; the relay
+  start and kept in memory, so a restart there means pairing each connector again; the relay
   made at start with what it needs, started before the first request is served, and stopped
   first when the front server is asked to stop, a failure of its stop never keeping the
   front server's own stop from finishing; a relay that fails to start stops the front
   server's start, with the failure in the log, since a front server serving pages but no
   printer would hide the fault, and hosted, a deploy that cannot start leaves the previous
   front server serving;
-- letting the daemons' requests in: every request under the relay's own paths goes to the
+- letting the connectors' requests in: every request under the relay's own paths goes to the
   relay as it arrived, with no sign-in and none of the rules for a page's requests; the one
   limit of the front server's own it meets is the bound on every request's body (about
   7.5 MB, over a hundred times the most the relay itself takes, 64 kB), so that nobody can
-  make the web server store gigabytes on disk: a larger body, which no daemon sends, is
+  make the web server store gigabytes on disk: a larger body, which no connector sends, is
   refused unread and never reaches the relay. Its answer goes back as the relay gave it, with only the version and the mark not to keep it
   added; the client's address the relay sees is the connection's own, never what a client
   claims;
@@ -1730,26 +1730,26 @@ delivery's relay was built at the same time, and then the relay joined (below):
   uses is never expired and its details name no moment, and once the print ends the two
   hours count from that end if it is later than the slice's. When the relay cannot say, the
   file is kept and served, since refusing it could cut off a print. The relay reads a sliced
-  file for the daemon through the front server, in pieces, refused only when the file is
+  file for the connector through the front server, in pieces, refused only when the file is
   already gone and never by the two hours, since the relay only reads it for a print not yet
   ended; the message of an expired file names both halves of the rule;
 - a print's progress stream, built like a slice's (the version, the latest report at once,
   each new report once, the quiet line every fifteen seconds, closed after the last report
   or when the relay stops), counted with the slice streams toward the four a user may hold;
-- the relay's log lines and what the daemons report about themselves: each written at once,
+- the relay's log lines and what the connectors report about themselves: each written at once,
   on standard output and in the minute's file, with every other component's lines, exactly
   in the form the written seam gives and with the front server's own time beside the
-  daemon's; the relay can write only as itself or as a daemon, never as the front server,
+  connector's; the relay can write only as itself or as a connector, never as the front server,
   the slice service or the page; and whatever the relay hands over, a field that only a
   secret could fill (a token, a pairing code, an access code, a download address, a key) is
   written as withheld, and so is the relay's own secret key wherever it appears in the line,
   in its event, a field's name or any value, whether handed over as its bytes or written
   in hexadecimal or base64, with the line saying where; two fields that withholding would
   give one name are both kept, the changed one under a numbered name. That guard is
-  narrow on purpose: a secret in any other form, such as a daemon's token in a field of
+  narrow on purpose: a secret in any other form, such as a connector's token in a field of
   another name or inside a sentence, is written as given, so keeping secrets out of its
   lines stays the relay's own duty. The everyday tests' search for secrets
-  now also looks for every pairing code a page typed and every daemon's token that reached
+  now also looks for every pairing code a page typed and every connector's token that reached
   the relay;
 - the tests of each row of the restart tables that concerns a print, for the front server's
   half: the relay's records and the sliced files survive the restart in the state bucket, a
@@ -1762,41 +1762,44 @@ met the H2S. Joined:
 
 - the front server's place for the relay's records passes printer delivery's own tests of
   such a place, every one;
-- a walk, in the everyday tests, from a daemon offering its code to a finished print,
-  through the front server, the daemon's fetch of the sliced file being its exact bytes;
-- a stop answers the daemons' syncs the relay is holding and sends those answers before it
-  closes any connection, for at most five seconds, so that each daemon learns at once that
-  the front server is stopping and comes back to the next one; fifty idle daemons' held
+- a walk, in the everyday tests, from a connector offering its code to a finished print,
+  through the front server, the connector's fetch of the sliced file being its exact bytes;
+- a stop answers the connectors' syncs the relay is holding and sends those answers before it
+  closes any connection, for at most five seconds, so that each connector learns at once that
+  the front server is stopping and comes back to the next one; fifty idle connectors' held
   syncs beside forty progress streams, with short requests still answered and every held
   sync answered at the stop, on 107 threads, because the test's forty pages are ten users
   each following a slice job, so ten followings rather than the three the sum of 100
   counts ([How many users at once](#how-many-users-at-once-and-what-happens-when-the-threads-run-out));
 - and, outside the everyday tests, the four processes together on one machine: the real
   front server running the relay, the real slice service with its stand-in for Orca, the
-  real daemon and the simulated printer, each started by its own command. A user pairs from
-  the code the daemon shows; a plate is sliced, sent and followed to a finished print, the
+  real connector and the simulated printer, each started by its own command. A user pairs from
+  the code the connector shows; a plate is sliced, sent and followed to a finished print, the
   printer receiving the sliced file's own bytes; a send is refused for each reason these
   four can produce; a cancel while sending and one too late; a print gone quiet, stopped
-  following by its sender and by nobody else; unpairing, after which the daemon is refused;
-  a daemon switched off and on with no pairing again; the daemon's reports about itself
-  in the log folder, one daemon's story readable from the log alone, with no secret in any
+  following by its sender and by nobody else; unpairing, after which the connector is refused;
+  a connector switched off and on with no pairing again; the connector's reports about itself
+  in the log folder, one connector's story readable from the log alone, with no secret in any
   line: connecting to the printer, losing it, failing to reach it and finding it again;
   every stage of sending a print; losing the front server across a restart; a failed
-  fetch of the sliced file, a failed upload and an exception raised in the daemon on
-  purpose; running late, the daemon held still for ten seconds by the test as a computer
+  fetch of the sliced file, a failed upload and an exception raised in the connector on
+  purpose; running late, the connector held still for ten seconds by the test as a computer
   too busy to run it would hold it; and being unpaired, which is every kind of report the
-  daemon makes but two: the computer having slept, which needs its clock to jump, and
+  connector makes but two: the computer having slept, which needs its clock to jump, and
   reports thrown away, which needs the front server out of reach for an hour and a half or
-  a request the daemon never makes; a daemon as
-  it was when the relay was first built, standing for an installed daemon of the previous
-  version, pairing, coming back after a restart of the front server and printing; the front
-  server restarted while a print waits for its daemon, while it prints and
+  a request the connector never makes; the front
+  server restarted while a print waits for its connector, while it prints and
   after it ended, the print going on and the page's stream coming back; the slice service
   restarted while a print runs; a pairing code typed just before a restart and one typed
-  just after; and the relay's secret key replaced, the daemon's old token still accepted
-  and replaced by a new one.
+  just after; and the relay's secret key replaced, the connector's old token still accepted
+  and replaced by a new one. The joined test of a connector of the previous version against
+  the real front server was retired with the connector's rename, since the names on the
+  wire changed with no old form kept and no version had been released; old and new
+  together are tested again when abilities are built
+  ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+  "Old and new together").
 
-**Built of phase 5 since:** the command that lists the daemons still to be given a new
+**Built of phase 5 since:** the command that lists the connectors still to be given a new
 token after the relay's secret key is replaced ([Secrets](#secrets)), and the warning a
 front server with the development identity gives when it listens on more than the machine
 itself ([The development identity](#the-development-identity)).
@@ -1859,11 +1862,11 @@ before anything is built.
 **Phase 5: the real printer.** The front server's half is built, as the two lists above
 say, and joined against the simulated printer only. What remains of the phase for the
 front server is what only the session at the H2S and the hosted front server can show: a
-daemon on another computer reaching the relay, the held wait and a print's progress
+connector on another computer reaching the relay, the held wait and a print's progress
 stream through Cloudflare and Railway, the client's address as Cloudflare reports it, and
 the memory of fifty held syncs
 ([The front server's memory](#the-front-servers-memory)). The command that prints the
-daemons still to be given a new token after the relay's secret key is replaced is built
+connectors still to be given a new token after the relay's secret key is replaced is built
 ([Secrets](#secrets)).
 
 In no phase: the configuration's edit screens, permissions inside a group, more than
@@ -1936,15 +1939,15 @@ figure is the architecture's
 Why it matters: the owner pays it, and anyone with an Onshape account may slice. What
 depends on it: nothing in the design unless the real figure is several times larger.
 
-#### A daemon through Cloudflare
+#### A connector through Cloudflare
 
 To be learned: whether Cloudflare's protection against automated clients ever
-challenges a daemon's requests. Why it matters: a daemon cannot answer a challenge
-meant for a browser, so a challenged daemon receives no sends. What depends on it:
-whether the daemon's requests need an exception at Cloudflare. It concerns the front
-server because the daemon's address is the front server's. The item is printer
+challenges a connector's requests. Why it matters: a connector cannot answer a challenge
+meant for a browser, so a challenged connector receives no sends. What depends on it:
+whether the connector's requests need an exception at Cloudflare. It concerns the front
+server because the connector's address is the front server's. The item is printer
 delivery's
-([Whether Cloudflare challenges a daemon](../delivery/README.md#whether-cloudflare-challenges-a-daemon)).
+([Whether Cloudflare challenges a connector](../delivery/README.md#whether-cloudflare-challenges-a-connector)).
 
 ### About Onshape and Chrome
 
@@ -2049,7 +2052,7 @@ the server instead would give up "no sessions" for that part.
 #### The figures for users at once
 
 Three figures are this guide's proposal and have not been ruled on: about fifty idle
-daemons served, forty pages following a slice job or a print at once, and at most four
+connectors served, forty pages following a slice job or a print at once, and at most four
 progress streams for one user. They are sized to the 100 threads: 50 + 40 + 3 for the
 front server's own following of slice jobs + 7 for uploads, downloads and short
 requests = 100

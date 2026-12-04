@@ -1,5 +1,5 @@
 """Review 4, defect 5: the pieces of "Try it on one machine" that the suites can check
-without sockets: the relay on its own, the printer ports in the daemon's configuration,
+without sockets: the relay on its own, the printer ports in the connector's configuration,
 and `pair --printer-ports`."""
 
 import io
@@ -7,15 +7,15 @@ import os
 
 import pytest
 
-from penguin_delivery_daemon import __main__ as cli
-from penguin_delivery_daemon import config as cfg
+from penguin_delivery_connector import __main__ as cli
+from penguin_delivery_connector import config as cfg
 
 from service_fakes import AGENT, Clock
 from together import relay_server
 
 
 def test_the_relay_on_its_own_pairs_over_plain_http_and_names_the_sample(tmp_path):
-    """The contract's Relay behind the stand-in caller, in development mode: a daemon's
+    """The contract's Relay behind the stand-in caller, in development mode: a connector's
     offer over plain HTTP, the code typed through the page's request, the token collected;
     the relay's lines on the terminal, and no pairing code among them."""
     out = io.StringIO()
@@ -23,20 +23,20 @@ def test_the_relay_on_its_own_pairs_over_plain_http_and_names_the_sample(tmp_pat
     sample.write_bytes(b'3mf')
     caller = relay_server.build(str(tmp_path / 'state'), str(sample), out=out, clock=Clock())
     caller.relay._started_at = caller.clock.now()
-    client = caller.relay.daemon_app.test_client()
-    offer = {'code': '7K3MQ9XW', 'daemon': 'd0123456789abcdef', 'printer_name': 'Sim'}
-    assert client.post('/printer/daemon/pair', json=offer, headers=AGENT).status_code == 404
+    client = caller.relay.connector_app.test_client()
+    offer = {'code': '7K3MQ9XW', 'connector': 'd0123456789abcdef', 'printer_name': 'Sim'}
+    assert client.post('/printer/connector/pair', json=offer, headers=AGENT).status_code == 404
     page = __import__('werkzeug.test', fromlist=['Client']).Client(caller.app)
     assert page.post('/api/printer/pairing', json={'code': '7K3M-Q9XW'}).status_code == 201
-    answer = client.post('/printer/daemon/pair', json=offer, headers=AGENT)
+    answer = client.post('/printer/connector/pair', json=offer, headers=AGENT)
     assert answer.status_code == 200 and answer.get_json()['token']
     idle = {'state': 'idle', 'file': '', 'printer': {'model': 'H2S', 'name': 'Sim'}}
     headers = dict(AGENT, Authorization=f"Bearer {answer.get_json()['token']}")
-    assert client.post('/printer/daemon/sync', json=idle, headers=headers).status_code == 200
+    assert client.post('/printer/connector/sync', json=idle, headers=headers).status_code == 200
     sent = page.post('/api/printer/deliveries', json={'slice': 'sample'})
     assert sent.status_code == 202
     lines = out.getvalue()
-    assert 'relay daemon_request route=pair status=404' in lines
+    assert 'relay connector_request route=pair status=404' in lines
     assert 'relay token_collected' in lines
     assert '7K3MQ9XW' not in lines and '7K3M-Q9XW' not in lines
 
@@ -91,11 +91,11 @@ def test_pair_refuses_bad_printer_ports_before_asking_anything(tmp_path):
 
 def test_printer_ports_are_kept_in_the_configuration_only_when_set(tmp_path):
     path = os.path.join(tmp_path, 'config.toml')
-    cfg.save_config(cfg.DaemonConfig(printer_ip='127.0.0.1', path=path))
+    cfg.save_config(cfg.ConnectorConfig(printer_ip='127.0.0.1', path=path))
     with open(path, encoding='utf-8') as fh:
         assert 'port' not in fh.read()
     assert cfg.load_config(path).printer_ports() is None
-    cfg.save_config(cfg.DaemonConfig(printer_ip='127.0.0.1', printer_mqtt_port=18883,
+    cfg.save_config(cfg.ConnectorConfig(printer_ip='127.0.0.1', printer_mqtt_port=18883,
                                      printer_ftps_port=18990, path=path))
     assert cfg.load_config(path).printer_ports() == {'mqtt': 18883, 'ftps': 18990}
 

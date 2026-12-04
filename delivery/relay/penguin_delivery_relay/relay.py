@@ -1,7 +1,7 @@
 """The relay's working memory: the engine of the contract's `Relay` (service.py).
 
-One record per printer, keyed by the daemon id (the `key` the Relay gives the engine),
-holding the daemon's last snapshot and the printer's one job slot, and every delivery job's
+One record per printer, keyed by the connector id (the `key` the Relay gives the engine),
+holding the connector's last snapshot and the printer's one job slot, and every delivery job's
 progress (deliveries.py), all behind one lock and against an injected clock. Nothing here
 is written anywhere: the Relay writes what must outlast a restart to its records and
 rebuilds the engine from them (`restore`).
@@ -21,7 +21,7 @@ from . import deliveries as dl
 from . import errors
 
 # Crockford base32 without I, L, O and U, so no two symbols look alike when a user reads
-# the code off the daemon's console and types it in.
+# the code off the connector's console and types it in.
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CODE_LENGTH = 8
 
@@ -37,10 +37,10 @@ JOB_HANDED_OUT_TIMEOUT_SECONDS = 15 * 60
 # again still goes when its day is up.
 SWEEP_EVERY_SECONDS = 60
 
-#: What the relay keeps of a daemon's snapshot: these fields only, each string cut to
+#: What the relay keeps of a connector's snapshot: these fields only, each string cut to
 #: MAX_SNAPSHOT_TEXT characters and each number kept only when it is a plain finite one.
 #: The snapshot is stored, served in every status answer and logged, so nothing in it may
-#: grow with what a daemon sends.
+#: grow with what a connector sends.
 SNAPSHOT_TEXT = ('state', 'file', 'job_name', 'error', 'stage', 'stage_label', 'waiting_for',
                  'waiting_label', 'at_the_printer', 'unrecognised')
 SNAPSHOT_NUMBERS = ('percent', 'remaining_min', 'layer', 'layers', 'stage_code',
@@ -48,7 +48,7 @@ SNAPSHOT_NUMBERS = ('percent', 'remaining_min', 'layer', 'layers', 'stage_code',
 SNAPSHOT_PRINTER = ('model', 'name', 'serial')
 MAX_SNAPSHOT_TEXT = 200
 MAX_SNAPSHOT_NUMBER = 10 ** 9
-#: The daemon process's name at the start gate, as stored.
+#: The connector process's name at the start gate, as stored.
 MAX_INSTANCE_CHARS = 64
 #: The printer states in which a new send may go ahead: no print, or the last print ended,
 #: well or badly. Every other state refuses it (see PrinterRelay._refusal).
@@ -64,7 +64,7 @@ def _bounded_number(value):
 
 
 def snapshot_text(value):
-    """A text of a daemon's snapshot as the relay keeps it: control, format and direction
+    """A text of a connector's snapshot as the relay keeps it: control, format and direction
     characters (a line break, a right-to-left override, a zero-width space) removed, as
     from the printer's name at the offer, then cut to MAX_SNAPSHOT_TEXT. These texts reach
     every user of the group, inside sentences, so nothing in them may move or hide the
@@ -75,7 +75,7 @@ def snapshot_text(value):
 
 
 def bounded_snapshot(snapshot):
-    """The part of a daemon's snapshot the relay keeps (see SNAPSHOT_TEXT), or None."""
+    """The part of a connector's snapshot the relay keeps (see SNAPSHOT_TEXT), or None."""
     if not isinstance(snapshot, dict):
         return None
     kept = {}
@@ -121,7 +121,7 @@ def normalize_code(value):
     return cleaned
 
 
-# The job id the daemon bakes into the uploaded file name, e.g. the '-j8f3a2c1' in
+# The job id the connector bakes into the uploaded file name, e.g. the '-j8f3a2c1' in
 # 'sample_part-j8f3a2c1.gcode.3mf'. Anchored on the extension so only a real suffix matches.
 # new_job_id() draws eight hex digits; a seven-digit id such as 'j8f3a2c1' is
 # accepted too, so a name written by hand from the documentation still reads back cleanly.
@@ -133,7 +133,7 @@ _JOB_SUFFIX_RE = re.compile(r'-j[0-9a-fA-F]{7,8}(?=(\.gcode\.3mf)?$)')
 def strip_job_suffix(name):
     """The printer's reported file name with the job id taken back out.
 
-    The daemon uploads 'sample_part-j8f3a2c1.gcode.3mf' so the printer's own display names
+    The connector uploads 'sample_part-j8f3a2c1.gcode.3mf' so the printer's own display names
     the job; a user reading the page should see 'sample_part.gcode.3mf'. Any other
     name -- one printed from an SD card, say -- is left exactly as the printer reported it."""
     if not isinstance(name, str):
@@ -143,19 +143,19 @@ def strip_job_suffix(name):
 
 def new_job_id():
     """A short opaque job id, e.g. 'j8f3a2c1'. It is also baked into the file name the
-    daemon uploads, so the printer's reported name identifies the job."""
+    connector uploads, so the printer's reported name identifies the job."""
     return 'j' + secrets.token_hex(4)
 
 
 class _Record:
-    """One printer, keyed by its daemon id. Plain attributes; every access happens under
+    """One printer, keyed by its connector id. Plain attributes; every access happens under
     PrinterRelay's single lock."""
 
-    __slots__ = ('daemon_seen_at', 'status', 'status_received_at', 'job', 'touched_at',
+    __slots__ = ('connector_seen_at', 'status', 'status_received_at', 'job', 'touched_at',
                  'latest_delivery', 'last_grant')
 
     def __init__(self, now):
-        self.daemon_seen_at = None
+        self.connector_seen_at = None
         self.status = None
         self.status_received_at = None
         self.job = None                 # {'id','download_path','filename','created_at',
@@ -175,7 +175,7 @@ class PrinterRelay:
 
     def __init__(self, clock=time.time, key=normalize_code):
         """`key` turns what a caller names a printer by into the key of its record, or
-        None: the contract's `Relay` (service.py) gives the daemon id's check."""
+        None: the contract's `Relay` (service.py) gives the connector id's check."""
         self._clock = clock
         self._key = key
         self._lock = threading.RLock()
@@ -194,7 +194,7 @@ class PrinterRelay:
     def _is_fresh(self, record, now):
         """Is this record's snapshot inside the two-minute window? Caller holds the lock.
 
-        The single definition of "online": ping and _refusal both read it, so the daemon's
+        The single definition of "online": ping and _refusal both read it, so the connector's
         status command and a send refusal can never disagree about the same instant. The
         comparison is on the raw float -- truncating the age to whole seconds first would
         call a 120.5 second old snapshot fresh in one place and stale in another."""
@@ -224,7 +224,7 @@ class PrinterRelay:
                 # here the start gate answers 'unknown', so the file can never be started,
                 # and the evidence for the ending is the gate itself. A job past the gate
                 # is never ended by a timer: the print may be running while the link is
-                # down, so it stays in progress (marked stale) until the daemon or the
+                # down, so it stays in progress (marked stale) until the connector or the
                 # printer's own report says how it went.
                 self._finish(code, record, job, ok=False,
                              reason='printer did not confirm the job',
@@ -253,7 +253,7 @@ class PrinterRelay:
                 delivery.started(now)
             elif delivery.stage in dl.FOLLOWING and not delivery.final:
                 # The printer's own report already named this job's file as its print:
-                # that outranks a failure the daemon reported about the start, so the
+                # that outranks a failure the connector reported about the start, so the
                 # delivery job goes on following the print.
                 pass
             elif error_code == 'delivery.cancelled':
@@ -309,10 +309,10 @@ class PrinterRelay:
             self._records[code] = record
         return record
 
-    # -- the daemon heard ----------------------------------------------------------------
+    # -- the connector heard ----------------------------------------------------------------
 
-    def note_daemon(self, code):
-        """A request carrying a valid token for this daemon arrived. Creates its record
+    def note_connector(self, code):
+        """A request carrying a valid token for this connector arrived. Creates its record
         when there is none (after a restart, say).
 
         Returns the key, or None if it was not one -- a malformed key makes no record and
@@ -322,7 +322,7 @@ class PrinterRelay:
             return None
         with self._lock:
             record = self._get(code, create=True)
-            record.daemon_seen_at = self._clock()
+            record.connector_seen_at = self._clock()
             self._touch(record)
         return code
 
@@ -333,8 +333,8 @@ class PrinterRelay:
 
         The text is what a caller shows, so it reads as a sentence to a user."""
         now = self._clock()
-        if record.daemon_seen_at is None:
-            return ("The daemon's computer has not reported since the service "
+        if record.connector_seen_at is None:
+            return ("The connector's computer has not reported since the service "
                     'started; check the setup guide.')
         if record.status_received_at is None:
             return 'No printer reporting yet; try again in a moment.'
@@ -353,13 +353,13 @@ class PrinterRelay:
             paused_name = strip_job_suffix(status.get('file')) or 'a file'
             return f'Paused, {paused_name}'
         if state == 'unreachable':
-            return "Printer unreachable from the daemon's computer"
+            return "Printer unreachable from the connector's computer"
         if state not in FREE_STATES:
-            # The daemon's own word that it cannot read the printer (`unrecognised`), or a
+            # The connector's own word that it cannot read the printer (`unrecognised`), or a
             # state this relay does not know: nobody can tell whether a print is going on.
             raw = status.get('unrecognised') or f'state {state!r}'
             return f'Printer state not recognised: {raw}'
-        # Idle, or its last print ended (well or badly): the printer is free. The daemon
+        # Idle, or its last print ended (well or badly): the printer is free. The connector
         # still starts the file only on a fresh report that shows no print going on.
         if record.job is not None:
             return 'A job is already on its way to the printer'
@@ -371,10 +371,10 @@ class PrinterRelay:
 
         The whole check-and-store is one lock acquisition, so two callers pressing Send at
         the same instant cannot both win. Returns (ok, reason, job). `size` and `sha256`
-        travel to the daemon, which checks the download against them.
+        travel to the connector, which checks the download against them.
 
         A job claimed with `published=False` holds the printer's slot but is handed to no
-        daemon until `publish_job`; `forget_job` takes it back as if it had never been
+        connector until `publish_job`; `forget_job` takes it back as if it had never been
         claimed. The contract's `Relay` claims so, writes the delivery job's record, and
         only then publishes it (service.py)."""
         code = self._key(code)
@@ -403,9 +403,9 @@ class PrinterRelay:
     def store_status(self, code, snapshot, progress=None):
         """Store a sync's snapshot and hand out the job, if any.
 
-        `progress` is the daemon's word on the job it holds: {id, stage, bytes_sent,
-        bytes_total}. Returns the job the daemon should act on -- a pending job promoted to
-        handed_out, or the handed_out job again for a daemon that restarted mid-job -- else
+        `progress` is the connector's word on the job it holds: {id, stage, bytes_sent,
+        bytes_total}. Returns the job the connector should act on -- a pending job promoted to
+        handed_out, or the handed_out job again for a connector that restarted mid-job -- else
         None."""
         code = self._key(code)
         if code is None:
@@ -422,7 +422,7 @@ class PrinterRelay:
 
     def hand_out(self, code):
         """The job a sync answers with, as `store_status` would hand it out, without
-        storing a snapshot: what a held sync answers with when its wait ends (the daemon
+        storing a snapshot: what a held sync answers with when its wait ends (the connector
         may have posted a newer snapshot meanwhile, which must not be overwritten)."""
         code = self._key(code)
         if code is None:
@@ -435,7 +435,7 @@ class PrinterRelay:
 
     def _offer_job(self, record, now):
         """Hand out the record's published job (a pending one becomes handed_out), with
-        what a restarted daemon needs; None when there is none. Caller holds the lock."""
+        what a restarted connector needs; None when there is none. Caller holds the lock."""
         job = record.job
         if job is None or not job.get('published', True):
             return None
@@ -447,7 +447,7 @@ class PrinterRelay:
                 delivery.handed_out(now)
                 self._note(delivery)
         offered = dict(job)
-        # What a restarted daemon needs to rebuild its hold on the printer: the gate's
+        # What a restarted connector needs to rebuild its hold on the printer: the gate's
         # age for this job, and the printer's last start granted to an earlier one.
         if job.get('start_granted_at') is not None:
             offered['start_granted_age_s'] = int(now - job['start_granted_at'])
@@ -456,7 +456,7 @@ class PrinterRelay:
             offered['previous_start'] = {'id': last['id'], 'filename': last['filename'],
                                          'age_s': int(now - last['at'])}
             # The relay followed that print to the printer's own report of its end: a
-            # restarted daemon need not hold the printer for it.
+            # restarted connector need not hold the printer for it.
             earlier = self._deliveries.get(last['id'])
             if earlier is not None and earlier.state == dl.DONE:
                 offered['previous_start']['ended'] = True
@@ -470,13 +470,13 @@ class PrinterRelay:
             delivery.heard(now)
             delivery.printer_word(status)
             if (isinstance(progress, dict) and progress.get('id') == delivery.job_id):
-                delivery.daemon_progress(progress, now)
+                delivery.connector_progress(progress, now)
             if delivery.stage in dl.STARTING and delivery.printer_shows_it_going(status):
-                # The printer shows this job's file going before the daemon's
+                # The printer shows this job's file going before the connector's
                 # acknowledgement arrived (it may be on its way through a link that is
                 # down): the printer's own report is the evidence that it started. An end
                 # naming the file is not: it may be the previous print's, left over, and
-                # only the daemon can tell (see "How a start is decided").
+                # only the connector can tell (see "How a start is decided").
                 delivery.started(now)
             delivery.print_report(status, now)
             delivery.refresh(now)
@@ -485,10 +485,10 @@ class PrinterRelay:
     def finish_job(self, code, job_id, *, ok, reason, error_code=None, detail=None,
                    fields=None):
         """Record an acknowledgement. Returns (found, group_number); found False means the
-        daemon acked a job this relay no longer holds, which the daemon treats as final.
+        connector acked a job this relay no longer holds, which the connector treats as final.
 
-        `error_code` is the daemon's code for the failure, `detail` its evidence, `fields`
-        the figures that fill its sentence (errors.daemon_fields keeps the known ones)."""
+        `error_code` is the connector's code for the failure, `detail` its evidence, `fields`
+        the figures that fill its sentence (errors.connector_fields keeps the known ones)."""
         code = self._key(code)
         if code is None:
             return False, None
@@ -513,14 +513,14 @@ class PrinterRelay:
     # -- the start gate and cancellation -------------------------------------------------
 
     def grant_start(self, code, job_id, instance):
-        """May the daemon start this job's file on the printer now? One of:
+        """May the connector start this job's file on the printer now? One of:
 
-        - 'start': yes. Granted once, to one daemon process (`instance`); the same process
+        - 'start': yes. Granted once, to one connector process (`instance`); the same process
           asking again (a repeated request) is answered 'start' again;
         - 'cancelled': the caller cancelled it, never start it;
-        - 'refused': another daemon process holds the grant: never start it a second time;
+        - 'refused': another connector process holds the grant: never start it a second time;
         - 'unknown': the relay holds no such job (finished, expired, or the relay restarted);
-        - 'no_instance': the request named no daemon process, so no grant could keep the
+        - 'no_instance': the request named no connector process, so no grant could keep the
           start to one process: refused, and nothing is granted.
 
         From the grant on, a cancel is refused: the file may be printing."""
@@ -543,7 +543,7 @@ class PrinterRelay:
                 delivery = self._deliveries.get(job_id)
                 if delivery is not None:
                     delivery.gate_passed = True
-                    delivery.daemon_progress({'stage': 'starting'}, self._clock())
+                    delivery.connector_progress({'stage': 'starting'}, self._clock())
                     self._note(delivery)
                 self._touch(record)
                 return 'start'
@@ -554,7 +554,7 @@ class PrinterRelay:
         stale. One of 'stopped' (it ends `failed`, `delivery.outcome_unknown`, and its job
         slot is freed), 'fresh' (the printer is still reporting it: refused, the print can
         only be stopped at the printer), 'not_shown' (past the gate, fresh word, and the
-        printer has not shown the print yet: refused, the daemon is still watching),
+        printer has not shown the print yet: refused, the connector is still watching),
         'not_started' (before the gate: cancel it instead), 'final', 'unknown'.
 
         A later send is still guarded by the printer's own report: a printer that is busy,
@@ -582,9 +582,9 @@ class PrinterRelay:
 
     def cancel(self, code, job_id):
         """The caller cancels a delivery job. Returns one of 'cancelled' (it was still
-        waiting for the daemon: done at once), 'cancelling' (the daemon holds it: it stops
+        waiting for the connector: done at once), 'cancelling' (the connector holds it: it stops
         on its next sync, and the job ends as cancelled once it has), 'being_sent' (the start
-        was granted and the daemon has not yet said the command went: it may be going now),
+        was granted and the connector has not yet said the command went: it may be going now),
         'too_late' (the start command was sent, or the printer showed the print), 'final'
         (already over), 'unknown'."""
         code = self._key(code)
@@ -680,9 +680,9 @@ class PrinterRelay:
             return {'records': len(self._records), 'deliveries': len(self._deliveries)}
 
     def ping(self, code):
-        """Read-only health answer for the daemon's status command.
+        """Read-only health answer for the connector's status command.
 
-        Stores nothing: it is no word of the daemon's run, so the record's `daemon_seen_at`
+        Stores nothing: it is no word of the connector's run, so the record's `connector_seen_at`
         is left as it was."""
         code = self._key(code)
         with self._lock:
@@ -690,13 +690,13 @@ class PrinterRelay:
             if record is None:
                 return {'ok': True, 'waiting': True, 'online': False}
             return {'ok': True,
-                    'waiting': record.daemon_seen_at is None,
+                    'waiting': record.connector_seen_at is None,
                     'online': self._is_fresh(record, self._clock())}
 
     # -- for the contract's Relay (service.py) --------------------------------------------
 
     def publish_job(self, code, job_id):
-        """Let the daemon be handed a job claimed with `published=False`."""
+        """Let the connector be handed a job claimed with `published=False`."""
         code = self._key(code)
         with self._lock:
             record = self._get(code)
@@ -738,7 +738,7 @@ class PrinterRelay:
 
     def facts(self, job_id):
         """What the contract's Relay records of one delivery job, as plain data, or None:
-        its state and stage, whether the daemon collected it, whether the start gate was
+        its state and stage, whether the connector collected it, whether the start gate was
         passed and the start command said sent, whether a cancel is marked, its report and,
         once final, when it ended."""
         with self._lock:
@@ -764,7 +764,7 @@ class PrinterRelay:
             }
 
     def printer_status(self, code):
-        """(the daemon's last snapshot or None, when it arrived or None), applying the lazy
+        """(the connector's last snapshot or None, when it arrived or None), applying the lazy
         deadlines first."""
         code = self._key(code)
         with self._lock:
@@ -790,7 +790,7 @@ class PrinterRelay:
 
         Its slot is held again while the start command has not been said sent, with the
         deadlines counted from `sent_at` and `collected_at`; its report goes on from the
-        record's `sequence` plus one, with the print's figures left out until the daemon's
+        record's `sequence` plus one, with the print's figures left out until the connector's
         next sync. Nothing is noted for the log or the streams."""
         code = self._key(code)
         with self._lock:

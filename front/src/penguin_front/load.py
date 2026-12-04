@@ -43,8 +43,8 @@ class InFlight:
     at start counts every thread not yet started.
 
     `apart(environ)`, when given, picks the requests also counted apart (`count_apart`): the
-    daemons' requests, whose answers a stop lets be sent once the relay has stopped
-    (server.py, `_send_daemon_answers`)."""
+    connectors' requests, whose answers a stop lets be sent once the relay has stopped
+    (server.py, `_send_connector_answers`)."""
 
     def __init__(self, app, apart=None):
         self._app = app

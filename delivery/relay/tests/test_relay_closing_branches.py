@@ -1,6 +1,6 @@
 """Branches of the relay's package that no other test reached once printer delivery's final
 fixes had merged (batch printer-closing-leftovers: branch coverage of the package had fallen
-from 99.2% at 0df33aa). Each test is a case a caller, a daemon or another front server process
+from 99.2% at 0df33aa). Each test is a case a caller, a connector or another front server process
 can bring about, and asserts what the relay then does.
 
 The engine (relay.py's PrinterRelay) is driven alone on a clock the test moves; the contract's
@@ -18,7 +18,7 @@ from penguin_delivery_relay.contract import ConditionFailed, StoreUnavailable
 from penguin_delivery_relay.limits import Limit, RateLimiter
 from penguin_delivery_relay.relay import PrinterRelay
 
-from service_fakes import ALEX, DAEMON, GROUP, Bench, MemoryStore, sliced_file
+from service_fakes import ALEX, CONNECTOR, GROUP, Bench, MemoryStore, sliced_file
 
 PRINTER = 'shop'
 FILE = 'Gusset_Plate-20261128-1205-j1.gcode.3mf'
@@ -44,7 +44,7 @@ def clock():
 @pytest.fixture
 def engine(clock):
     engine = PrinterRelay(clock=clock, key=lambda code: code if isinstance(code, str) else None)
-    engine.note_daemon(PRINTER)
+    engine.note_connector(PRINTER)
     engine.store_status(PRINTER, IDLE)
     return engine
 
@@ -59,7 +59,7 @@ def claimed(engine, job_id='j1'):
 def started(engine, job_id='j1'):
     claimed(engine, job_id)
     assert engine.store_status(PRINTER, IDLE)['id'] == job_id          # handed out
-    assert engine.grant_start(PRINTER, job_id, 'daemon-1') == 'start'
+    assert engine.grant_start(PRINTER, job_id, 'connector-1') == 'start'
     found, _group = engine.finish_job(PRINTER, job_id, ok=True, reason=None)
     assert found
     return job_id
@@ -107,11 +107,11 @@ def test_a_cancel_of_a_delivery_job_that_has_ended_is_final(engine):
     assert engine.cancel(PRINTER, job) == 'final'
 
 
-def test_a_cancel_between_the_gate_and_the_daemons_word_is_being_sent(engine):
-    """The start is granted and the daemon has not said the command went: it may be going."""
+def test_a_cancel_between_the_gate_and_the_connectors_word_is_being_sent(engine):
+    """The start is granted and the connector has not said the command went: it may be going."""
     job = claimed(engine)
     engine.store_status(PRINTER, IDLE)
-    assert engine.grant_start(PRINTER, job, 'daemon-1') == 'start'
+    assert engine.grant_start(PRINTER, job, 'connector-1') == 'start'
     assert engine.cancel(PRINTER, job) == 'being_sent'
     assert engine.delivery_report(PRINTER, job)['stage'] == 'starting'
     assert 'cancel_requested' not in engine.delivery_report(PRINTER, job)
@@ -150,7 +150,7 @@ def test_publishing_another_job_than_the_one_held_publishes_nothing(engine):
 def restore(engine, job_id, *, allowed_at, sequence=4):
     engine.restore(PRINTER, job_id=job_id, filename=FILE, size=9, sha256='0' * 64,
                    download_path='/d/x', sent_at=allowed_at - 60, collected_at=allowed_at - 30,
-                   cancel_asked=False, start_allowed_to='daemon-1', start_allowed_at=allowed_at,
+                   cancel_asked=False, start_allowed_to='connector-1', start_allowed_at=allowed_at,
                    start_sent=True, sequence=sequence)
 
 
@@ -204,14 +204,14 @@ def delivery_name(job, group=GROUP):
     return f'printer/deliveries/{group}/{job}.json'
 
 
-def test_a_daemon_that_syncs_an_empty_status_is_not_heard_from_yet(bench):
-    """A sync whose body carries no status at all: the daemon is heard, its printer not."""
+def test_a_connector_that_syncs_an_empty_status_is_not_heard_from_yet(bench):
+    """A sync whose body carries no status at all: the connector is heard, its printer not."""
     assert bench.sync({}).status_code == 200
     printer = bench.relay.printer(ALEX).body['printer']
     assert printer['state'] == 'not_heard_from'
 
 
-def test_a_job_the_daemon_never_collected_ends_at_the_next_status_without_a_round(bench):
+def test_a_job_the_connector_never_collected_ends_at_the_next_status_without_a_round(bench):
     """The engine applies the three minutes lazily; the page's next status settles it into
     the record, between two of the relay's rounds."""
     job = bench.send()
@@ -285,10 +285,10 @@ Clock_CEILING = 10.0
 
 
 def test_a_hold_ended_twice_is_ended_once(bench):
-    event = bench.relay.hold_begin((GROUP, DAEMON))
-    bench.relay.hold_end((GROUP, DAEMON), event)
-    bench.relay.hold_end((GROUP, DAEMON), event)
-    assert (GROUP, DAEMON) not in bench.relay._holds
+    event = bench.relay.hold_begin((GROUP, CONNECTOR))
+    bench.relay.hold_end((GROUP, CONNECTOR), event)
+    bench.relay.hold_end((GROUP, CONNECTOR), event)
+    assert (GROUP, CONNECTOR) not in bench.relay._holds
 
 
 def test_the_first_round_skips_records_that_name_no_group(bench):
@@ -296,7 +296,7 @@ def test_the_first_round_skips_records_that_name_no_group(bench):
     written by hand) name no group to read; the round reads the rest and is done."""
     job = bench.printing()
     bench.store.records[paired_name('planted')] = json.dumps(
-        {'format': 1, 'daemon': 'd0000000000000bb'}).encode()
+        {'format': 1, 'connector': 'd0000000000000bb'}).encode()
     bench.store.records['printer/deliveries/planted/j0000000000000001.json'] = json.dumps(
         {'format': 1, 'id': 'j0000000000000001'}).encode()
     after = bench.restarted()
@@ -376,14 +376,14 @@ def test_a_send_whose_record_name_is_taken_frees_the_printer_and_is_a_store_fail
 
 
 def test_a_token_whose_payload_names_no_group_is_asked_to_pair_again(bench):
-    bad = bench.relay._serializer(bench.keys.current).dumps({'daemon': DAEMON, 'group': ''})
+    bad = bench.relay._serializer(bench.keys.current).dumps({'connector': CONNECTOR, 'group': ''})
     answer = bench.sync(token=bad)
     assert (answer.status_code, answer.get_json()) == (401, {'error': 'repair'})
 
 
-def test_a_start_another_process_already_wrote_for_this_daemon_is_answered_yes(bench):
-    """Two front server processes: the other one wrote this daemon's start to the record
-    first. This one's write meets it, finds the same daemon process, and answers yes."""
+def test_a_start_another_process_already_wrote_for_this_connector_is_answered_yes(bench):
+    """Two front server processes: the other one wrote this connector's start to the record
+    first. This one's write meets it, finds the same connector process, and answers yes."""
     job = bench.collected()
     bench.uploading(job)
     written_by_another_process(bench, delivery_name(job), start_allowed_to=bench.instance,
@@ -422,12 +422,12 @@ def test_a_fetch_naming_no_delivery_id_finds_nothing(bench, monkeypatch):
 
 
 def test_a_silence_not_written_when_another_process_unpaired_the_group(bench):
-    """The round writes the time a silent daemon went quiet; the group was unpaired by
+    """The round writes the time a silent connector went quiet; the group was unpaired by
     another process meanwhile, so nothing is written and no offline line either."""
     del bench.store.records[paired_name()]
     bench.clock.advance(bench.relay.settings.online_s + 1)
     bench.relay.tick()
-    assert bench.log.events('daemon_offline') == []
+    assert bench.log.events('connector_offline') == []
     assert paired_name() not in bench.store.records
 
 
@@ -440,7 +440,7 @@ def silent(bench):
 def test_a_silence_cleared_when_another_process_unpaired_the_group_writes_nothing(bench):
     silent(bench)
     del bench.store.records[paired_name()]
-    bench.relay.clear_silence(DAEMON, GROUP)
+    bench.relay.clear_silence(CONNECTOR, GROUP)
     assert paired_name() not in bench.store.records
 
 
@@ -448,7 +448,7 @@ def test_a_silence_another_process_already_cleared_is_not_written_again(bench):
     silent(bench)
     written_by_another_process(bench, paired_name(), silent_since=None)
     writes = len(bench.store.writes)
-    bench.relay.clear_silence(DAEMON, GROUP)
+    bench.relay.clear_silence(CONNECTOR, GROUP)
     assert len(bench.store.writes) == writes
     assert bench.paired_record()['silent_since'] is None
 
@@ -456,7 +456,7 @@ def test_a_silence_another_process_already_cleared_is_not_written_again(bench):
 def test_a_silence_cleared_while_the_store_fails_is_written_in_the_log(bench):
     silent(bench)
     bench.store.fail_writes = True
-    bench.relay.clear_silence(DAEMON, GROUP)
+    bench.relay.clear_silence(CONNECTOR, GROUP)
     [line] = bench.log.events('record_write_failed')
     assert line['what'] == 'silent_since'
 
@@ -474,7 +474,7 @@ def test_a_held_sync_that_meets_the_relays_stop_is_answered_at_once(bench, monke
     answer = bench.sync(dict(IDLE_SNAPSHOT, hold=True))
     assert answer.status_code == 200
     assert answer.get_json()['job'] is None and answer.get_json()['stopping'] is True
-    [line] = [fields for fields in bench.log.events('daemon_request')
+    [line] = [fields for fields in bench.log.events('connector_request')
               if fields.get('route') == 'sync'][-1:]
     assert line.get('held_s') is None                    # never held
 
@@ -484,7 +484,7 @@ IDLE_SNAPSHOT = {'state': 'idle', 'file': '', 'percent': None, 'remaining_min': 
 
 
 def test_a_report_given_its_fraction_alone_is_reported_in_its_stage(bench):
-    """A daemon that names how far its fetch is with a fraction, and no bytes."""
+    """A connector that names how far its fetch is with a fraction, and no bytes."""
     job = bench.collected()
     bench.sync(progress={'id': job, 'stage': 'downloading', 'fraction': 0.5})
     report = bench.relay.delivery(ALEX, job).body['progress']
@@ -543,19 +543,19 @@ def test_the_stores_check_catches_a_store_that_finds_a_missing_record():
 
 
 def telemetry_body(fields):
-    return {'daemon': DAEMON, 'boot': 'b71c0e2a', 'version': '1.1.0',
+    return {'connector': CONNECTOR, 'boot': 'b71c0e2a', 'version': '1.1.0',
             'platform': {'os': 'Linux', 'os_version': '6', 'machine': 'x', 'runtime': 'c'},
-            'reports': [{'n': 1, 'at': '2026-11-28T18:02:09.880Z', 'event': 'daemon_stopping',
+            'reports': [{'n': 1, 'at': '2026-11-28T18:02:09.880Z', 'event': 'connector_stopping',
                          'level': 'info', 'fields': fields}]}
 
 
 def telemetry_lines(bench):
     return [fields for component, event, fields in bench.log
-            if component == 'daemon' and event == 'daemon_stopping']
+            if component == 'connector' and event == 'connector_stopping']
 
 
 def test_a_telemetry_word_that_is_not_text_is_left_out_of_its_line(bench):
-    answer = bench.client.post('/printer/daemon/telemetry', json=telemetry_body(
+    answer = bench.client.post('/printer/connector/telemetry', json=telemetry_body(
         {'why': 7, 'ran_s': 12}), headers=bench.headers())
     assert answer.status_code == 200
     [line] = telemetry_lines(bench)
@@ -563,11 +563,11 @@ def test_a_telemetry_word_that_is_not_text_is_left_out_of_its_line(bench):
 
 
 def test_a_telemetry_report_with_fields_of_null_is_a_line_of_its_head(bench):
-    answer = bench.client.post('/printer/daemon/telemetry', json=telemetry_body(None),
+    answer = bench.client.post('/printer/connector/telemetry', json=telemetry_body(None),
                                headers=bench.headers())
     assert answer.status_code == 200
     [line] = telemetry_lines(bench)
-    assert 'why' not in line and 'ran_s' not in line and line['daemon'] == DAEMON
+    assert 'why' not in line and 'ran_s' not in line and line['connector'] == CONNECTOR
 
 
 def test_a_cancel_another_process_already_marked_is_not_marked_again(bench):
@@ -579,7 +579,7 @@ def test_a_cancel_another_process_already_marked_is_not_marked_again(bench):
 
 
 def ended_unwritten(bench):
-    """A delivery job the daemon never collected, ended by its three minutes while the
+    """A delivery job the connector never collected, ended by its three minutes while the
     store refuses every write: the engine knows it ended, its record does not."""
     job = bench.send()
     bench.store.fail_writes = True
@@ -626,7 +626,7 @@ def test_after_a_day_of_a_store_refusing_writes_the_report_is_what_the_record_kn
     assert bench.relay.engine.facts(job) is None
     report = bench.relay.delivery(ALEX, job).body['progress']
     assert (report['job'], report['state'], report['stage']) == (job, 'queued',
-                                                                 'waiting_for_daemon')
+                                                                 'waiting_for_connector')
     # Neither a cancel nor stop-following can act on a delivery job the engine no longer
     # holds: each is the request's 404, as for a delivery job never known.
     bench.store.fail_writes = False
@@ -653,11 +653,11 @@ def test_a_paired_record_that_keeps_changing_under_the_relay_is_written_in_the_l
     bench.relay.tick()
     [line] = bench.log.events('record_write_failed')
     assert line['what'] == 'silent_since' and 'kept changing' in line['error']
-    assert bench.log.events('daemon_offline') == []
+    assert bench.log.events('connector_offline') == []
 
 
 def test_an_offer_after_another_process_paired_the_group_again_is_not_collected():
-    """The code was typed here; before the daemon's offer collects its token, another
+    """The code was typed here; before the connector's offer collects its token, another
     front server process paired the group again with another code. The offer is refused,
     and the other pairing stands."""
     bench = Bench()

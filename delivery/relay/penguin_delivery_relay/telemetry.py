@@ -1,33 +1,33 @@
-"""Daemon telemetry, the relay's half (README-details.md, "Daemon telemetry").
+"""Connector telemetry, the relay's half (README-details.md, "Connector telemetry").
 
-`POST /printer/daemon/telemetry` (daemon_app.py) hands each request to `Intake.take`, which
-answers it and turns each report it keeps into one line of component `daemon` through the
+`POST /printer/connector/telemetry` (connector_app.py) hands each request to `Intake.take`, which
+answers it and turns each report it keeps into one line of component `connector` through the
 caller's `log`. Everything here is printer delivery's own, in no contract: the front server
 only routes the request and writes the lines.
 
 What the relay does with a request:
 
-1. A body over MAX_BODY_BYTES, or one not of the request's shape, is `400`; the daemon drops
+1. A body over MAX_BODY_BYTES, or one not of the request's shape, is `400`; the connector drops
    that request's reports.
 2. The token, when there is one, must verify with either secret key, name the body's
-   `daemon` and be named by its group's paired-printer record: else `401 repair` (a token
-   that does not verify or names another daemon) or `403 unpaired`, and nothing is written.
+   `connector` and be named by its group's paired-printer record: else `401 repair` (a token
+   that does not verify or names another connector) or `403 unpaired`, and nothing is written.
    A request with no token is taken as unproven: `verified` false, `group` null, and only
    the events marked "before pairing" are kept.
-3. Requests are counted for the daemon (verified) or the address (unverified); past the
+3. Requests are counted for the connector (verified) or the address (unverified); past the
    minute's count, `429` with `Retry-After`.
 4. Each report, in rising `n`: one this key took already is skipped (a repeat); past the
    minute's count of reports kept the request stops, and `accepted_through` says the last
-   one taken, so that the daemon sends the rest later; past the day's count it is taken and
+   one taken, so that the connector sends the rest later; past the day's count it is taken and
    dropped, and one `telemetry_day_full` line says how many when the day is out.
 5. A report taken is checked against EVENTS: an event not listed, or a field not in its
    row, is dropped and counted in one `telemetry_unknown` line at most once a minute for
-   each daemon; every text is cut to its length, and anything that looks like a pairing code
+   each connector; every text is cut to its length, and anything that looks like a pairing code
    in its display form is removed; and the report's own fields are fitted to
-   MAX_REPORT_BYTES as the log writes them (`fit_fields`), whatever the daemon claims to
+   MAX_REPORT_BYTES as the log writes them (`fit_fields`), whatever the connector claims to
    have fitted, so that no line is longer than README-details.md says.
 
-The memory of what each key took is bounded: one key for each verified daemon (its latest
+The memory of what each key took is bounded: one key for each verified connector (its latest
 `boot`), and at most `RelaySettings.telemetry_unverified_keys` unverified keys, the one used
 longest ago forgotten first, each forgotten `telemetry_unverified_key_s` after its last
 request.
@@ -47,7 +47,7 @@ from .limits import Limit
 MAX_BODY_BYTES = 32_768
 #: The most reports in one request.
 MAX_REPORTS = 50
-#: The most characters of the daemon's version, and of each platform field.
+#: The most characters of the connector's version, and of each platform field.
 MAX_VERSION_CHARS = 32
 MAX_PLATFORM_CHARS = 64
 #: The lengths of a report's texts: a plain text, a `detail` and a `trace`.
@@ -66,11 +66,11 @@ MAX_STAMP_CHARS = 32
 MAX_EVENT_CHARS = 64
 #: The largest number a report's field keeps (larger is not plain).
 MAX_NUMBER = 10 ** 12
-#: A `telemetry_unknown` line is written at most this often for each daemon.
+#: A `telemetry_unknown` line is written at most this often for each connector.
 UNKNOWN_LINE_EVERY_S = 60.0
 
 BOOT_RE = re.compile(r'[0-9a-f]{8}')
-DAEMON_RE = re.compile(r'd[0-9a-f]{16}')
+CONNECTOR_RE = re.compile(r'd[0-9a-f]{16}')
 DELIVERY_RE = re.compile(r'j[0-9a-f]{8}')
 #: A pairing code in its display form: eight of the code's symbols in two groups of four,
 #: with a dash or a space between them, upper or lower case.
@@ -97,16 +97,16 @@ def _row(level, before_pairing, **fields):
     return {'level': level, 'before_pairing': before_pairing, 'fields': fields}
 
 
-#: The first set of events: each one's level, whether a daemon with no token may send it,
+#: The first set of events: each one's level, whether a connector with no token may send it,
 #: and its fields in the order its line carries them.
 EVENTS = {
-    'daemon_started': _row('info', True, paired=BOOL,
+    'connector_started': _row('info', True, paired=BOOL,
                            previous_run=frozenset({'clean', 'cut_off', 'first'}),
                            relay_host=TEXT, printer_model=TEXT),
-    'daemon_stopping': _row('info', True,
+    'connector_stopping': _row('info', True,
                             why=frozenset({'keyboard', 'signal', 'unpaired', 'error'}),
                             ran_s=NUMBER),
-    'daemon_unpaired': _row('warning', True),
+    'connector_unpaired': _row('warning', True),
     'pairing_offered': _row('info', True, code_valid_s=NUMBER),
     'printer_connecting': _row('info', True, attempt=INT, printer_address=TEXT,
                                found_by=frozenset({'typed', 'discovered'})),
@@ -120,7 +120,7 @@ EVENTS = {
     'relay_unreachable': _row('warning', True, for_s=NUMBER, failures=INT,
                               last_reason=RELAY_REASONS, detail=DETAIL),
     'computer_slept': _row('info', True, slept_s=NUMBER),
-    'daemon_late': _row('warning', True, asked_s=NUMBER, took_s=NUMBER, doing=DOINGS),
+    'connector_late': _row('warning', True, asked_s=NUMBER, took_s=NUMBER, doing=DOINGS),
     'reports_dropped': _row('warning', True, count=INT,
                             why=frozenset({'memory_full', 'refused', 'too_large'}),
                             since=TEXT),
@@ -171,7 +171,7 @@ def clean_text(value, limit, newest_end=False):
     return TOKEN_RE.sub(REMOVED_TOKEN, redact(text))[:limit]
 
 
-#: Anything of the form of a daemon's token, bare (two runs of URL-safe base64 joined by a
+#: Anything of the form of a connector's token, bare (two runs of URL-safe base64 joined by a
 #: dot, the signed payload and its signature): a report's text never carries one.
 TOKEN_RE = re.compile(r'[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}')
 REMOVED_TOKEN = '<token>'
@@ -197,7 +197,7 @@ def _shorten(fields, name, limit, *, from_start):
 
 
 def fit_fields(fields, kinds):
-    """A report's own fields fitted to MAX_REPORT_BYTES as the log writes them, as the daemon
+    """A report's own fields fitted to MAX_REPORT_BYTES as the log writes them, as the connector
     fits its report: the outermost frames of `trace` first (its newest frame kept), then
     `detail`, then `message`, then each other text, the longest first and `kind` last of
     those of equal length, and last the newest frame of `trace` itself. Words, numbers and
@@ -266,13 +266,13 @@ class BadRequest(ValueError):
 
 
 def parse(body):
-    """The request's body checked for its shape: (daemon, boot, version, platform, reports),
+    """The request's body checked for its shape: (connector, boot, version, platform, reports),
     each report a dict with `n`, `at`, `event`, `fields`. Raises BadRequest."""
     if not isinstance(body, dict):
         raise BadRequest('the body is not a JSON object')
-    daemon = body.get('daemon')
-    if not isinstance(daemon, str) or not DAEMON_RE.fullmatch(daemon):
-        raise BadRequest('daemon is not a daemon id')
+    connector = body.get('connector')
+    if not isinstance(connector, str) or not CONNECTOR_RE.fullmatch(connector):
+        raise BadRequest('connector is not a connector id')
     boot = body.get('boot')
     if not isinstance(boot, str) or not BOOT_RE.fullmatch(boot):
         raise BadRequest('boot is not eight hexadecimal digits')
@@ -297,22 +297,22 @@ def parse(body):
             fields = {}
         if not isinstance(fields, dict):
             raise BadRequest(f'report {n}\'s fields are not an object')
-    head = {'daemon_version': ascii_text(body.get('version'), MAX_VERSION_CHARS),
+    head = {'connector_version': ascii_text(body.get('version'), MAX_VERSION_CHARS),
             'os': ascii_text(platform.get('os'), MAX_PLATFORM_CHARS),
             'os_version': ascii_text(platform.get('os_version'), MAX_PLATFORM_CHARS),
             'machine': ascii_text(platform.get('machine'), MAX_PLATFORM_CHARS),
             'runtime': ascii_text(platform.get('runtime'), MAX_PLATFORM_CHARS)}
-    return daemon, boot, head, reports
+    return connector, boot, head, reports
 
 
 class _Key:
     """What the relay took from one key: the `boot`, the highest `n` taken, and the counts
     of unknown events and fields not yet written in a line."""
 
-    __slots__ = ('boot', 'taken', 'used_at', 'unknown', 'unknown_line_at', 'daemon')
+    __slots__ = ('boot', 'taken', 'used_at', 'unknown', 'unknown_line_at', 'connector')
 
-    def __init__(self, daemon, boot, now):
-        self.daemon = daemon
+    def __init__(self, connector, boot, now):
+        self.connector = connector
         self.boot = boot
         self.taken = 0
         self.used_at = now
@@ -329,10 +329,10 @@ class Intake:
         self._clock = relay.clock
         self._limiter = relay.limiter
         self._lock = threading.Lock()
-        self._verified = {}                 # daemon id -> _Key
-        self._unverified = OrderedDict()    # (address, daemon, boot) -> _Key, oldest first
+        self._verified = {}                 # connector id -> _Key
+        self._unverified = OrderedDict()    # (address, connector, boot) -> _Key, oldest first
         self._day = None
-        self._day_counts = {}               # ('daemon', id) | ('address', a) | ('relay',) -> n
+        self._day_counts = {}               # ('connector', id) | ('address', a) | ('relay',) -> n
         self._day_dropped = {}              # the same keys -> reports dropped past the day's
 
     # -- the day ----------------------------------------------------------------------------
@@ -349,7 +349,7 @@ class Intake:
             self._day, self._day_counts, self._day_dropped = today, {}, {}
         for key, count in sorted(dropped.items(), key=lambda item: repr(item[0])):
             self._relay.log_fields('telemetry_day_full', {
-                'daemon': key[1] if key[0] == 'daemon' else None, 'scope': key[0],
+                'connector': key[1] if key[0] == 'connector' else None, 'scope': key[0],
                 'count': count, 'day': ended})
 
     def _day_full(self, keys, caps):
@@ -365,24 +365,24 @@ class Intake:
 
     # -- keys -------------------------------------------------------------------------------
 
-    def _key(self, verified, daemon, boot, address, now, group=None):
+    def _key(self, verified, connector, boot, address, now, group=None):
         settings = self._settings
         with self._lock:
             if verified:
-                # Kept for the group and the daemon, as everything of a printer is.
-                key = self._verified.get((group, daemon))
+                # Kept for the group and the connector, as everything of a printer is.
+                key = self._verified.get((group, connector))
                 if key is None or key.boot != boot:
                     # One process at a time: a new boot's key replaces the old one.
-                    key = self._verified[(group, daemon)] = _Key(daemon, boot, now)
+                    key = self._verified[(group, connector)] = _Key(connector, boot, now)
                 key.used_at = now
                 return key
             for name in [name for name, old in self._unverified.items()
                          if now - old.used_at >= settings.telemetry_unverified_key_s]:
                 del self._unverified[name]
-            name = (address, daemon, boot)
+            name = (address, connector, boot)
             key = self._unverified.pop(name, None)
             if key is None:
-                key = _Key(daemon, boot, now)
+                key = _Key(connector, boot, now)
             key.used_at = now
             self._unverified[name] = key
             while len(self._unverified) > settings.telemetry_unverified_keys:
@@ -408,7 +408,7 @@ class Intake:
         counts, key.unknown = key.unknown, {}
         for event, count in sorted(counts.items()):
             self._relay.log_fields('telemetry_unknown',
-                                   {'daemon': key.daemon, 'event': event, 'count': count})
+                                   {'connector': key.connector, 'event': event, 'count': count})
 
     def flush(self, now=None):
         """The relay's round: the day's lines, and every `telemetry_unknown` line due."""
@@ -421,12 +421,12 @@ class Intake:
 
     # -- a request --------------------------------------------------------------------------
 
-    def limited(self, verified, daemon, address, group=None):
+    def limited(self, verified, connector, address, group=None):
         """Counts one request; the Retry-After in whole seconds when it is past the minute's
         count, else None."""
         settings = self._settings
         if verified:
-            retry = self._limiter.hit('telemetry', f'daemon:{group}/{daemon}',
+            retry = self._limiter.hit('telemetry', f'connector:{group}/{connector}',
                                       Limit(settings.telemetry_requests_per_minute, 60.0))
         else:
             retry = self._limiter.hit('telemetry', f'address:{address}',
@@ -434,14 +434,14 @@ class Intake:
                                             60.0))
         return None if retry is None else max(1, math.ceil(retry))
 
-    def take(self, *, daemon, boot, head, reports, group, address):
+    def take(self, *, connector, boot, head, reports, group, address):
         """The reports of one request whose token (or its absence) was settled: written
         within the limits. Returns `accepted_through`."""
         settings = self._settings
         now = self._clock.now()
         self.roll(now)
         verified = group is not None
-        key = self._key(verified, daemon, boot, address, now, group)
+        key = self._key(verified, connector, boot, address, now, group)
         through = key.taken
         lines = []
         for report in reports:
@@ -450,7 +450,7 @@ class Intake:
                 through = max(through, n)
                 continue                    # taken already: a repeat
             if verified:
-                full = self._limiter.hit('telemetry_reports', f'daemon:{group}/{daemon}',
+                full = self._limiter.hit('telemetry_reports', f'connector:{group}/{connector}',
                                          Limit(settings.telemetry_reports_per_minute, 60.0))
             else:
                 full = self._limiter.hit(
@@ -467,7 +467,7 @@ class Intake:
             key.taken = through = n
             with self._lock:
                 if verified:
-                    dropped = self._day_full([('daemon', daemon)],
+                    dropped = self._day_full([('connector', connector)],
                                              [settings.telemetry_reports_per_day])
                 else:
                     dropped = self._day_full(
@@ -480,7 +480,7 @@ class Intake:
             if line is not None:
                 lines.append(line)
         for event, fields in lines:
-            self._relay.log_daemon(event, fields)
+            self._relay.log_connector(event, fields)
         self._unknown_lines(key, now)
         return through
 
@@ -491,11 +491,11 @@ class Intake:
             self._count_unknown(key, event)
             return None
         if not verified and not row['before_pairing']:
-            return None                     # a daemon with no token cannot send it
+            return None                     # a connector with no token cannot send it
         sent = report.get('fields') or {}
-        fields = {'daemon': key.daemon, 'group': group, 'verified': verified,
+        fields = {'connector': key.connector, 'group': group, 'verified': verified,
                   **head, 'boot': key.boot, 'n': report['n'],
-                  'daemon_time': ascii_text(report.get('at'), MAX_STAMP_CHARS),
+                  'connector_time': ascii_text(report.get('at'), MAX_STAMP_CHARS),
                   'level': row['level']}
         unknown = [name for name in sent if name not in row['fields']]
         for _name in unknown:

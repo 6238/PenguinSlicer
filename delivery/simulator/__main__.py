@@ -1,10 +1,10 @@
-"""`python -m simulator`: the simulated printer on its own, for a daemon run by hand.
+"""`python -m simulator`: the simulated printer on its own, for a connector run by hand.
 
     python -m simulator --scenario whole_print --mqtt-port 18883 --ftps-port 18990
 
 It listens on 127.0.0.1 only, prints the serial and access code a hand-run `pair` asks for,
 and plays the scenario's print one status document every `--step-seconds` once a start
-command has arrived, so a hand-run daemon sees a whole print go by. Every login, file,
+command has arrived, so a hand-run connector sees a whole print go by. Every login, file,
 command and status document is printed. Ctrl-C stops it. See "Try it on one machine" in
 delivery/README-details.md; the suites drive the same class step by step instead (simulator/printer.py).
 """
@@ -51,7 +51,7 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
     say(f"simulated printer, scenario {scenario}, on 127.0.0.1: MQTT {printer.mqtt_port}, "
         f"FTPS {printer.ftps_port}")
     say(f"serial {printer.serial}, access code {printer.access_code} (a test value)")
-    say("pair the daemon with: python -m penguin_delivery_daemon pair --backend "
+    say("pair the connector with: python -m penguin_delivery_connector pair --backend "
         f"<PenguinSlicer's address> --dev --printer-ports {printer.mqtt_port},{printer.ftps_port}"
         " (IP 127.0.0.1)")
     if ready is not None:

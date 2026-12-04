@@ -11,11 +11,11 @@ user of one group (`USER`), signed in on every request; one sliced file, the sli
 `sample` (`SLICE`), read from a file on disk; the store a folder (`FolderStore`); the log a
 function the caller is given. Its application answers the page's printer requests under
 `/api/printer` as the front server answers a signed-in user's, by the relay's calls, and
-hands every path under `/printer/` to `relay.daemon_app` unchanged, as the front server
+hands every path under `/printer/` to `relay.connector_app` unchanged, as the front server
 does. A progress stream is server-sent events, as the page's contract says.
 
 Development only: everyone who reaches it is `USER`. It serves the relay in development
-mode (the daemon's requests over plain HTTP), and must never be given a network address.
+mode (the connector's requests over plain HTTP), and must never be given a network address.
 """
 
 import hashlib
@@ -177,7 +177,7 @@ class StandInCaller:
     def app(self, environ, start_response):
         """Every path under /printer/ to the relay, unchanged; the rest is the page's."""
         if environ.get('PATH_INFO', '').startswith('/printer/'):
-            return self.relay.daemon_app(environ, start_response)
+            return self.relay.connector_app(environ, start_response)
         return self.page(environ, start_response)
 
     # -- the page's printer requests ----------------------------------------------------
