@@ -18,6 +18,7 @@ names each record a decision or a figure comes from.
 | [contract-gaps.md](contract-gaps.md) | Every place where the two printer contracts could not tell two cases apart or said nothing, as the front server's and the wizard's lanes met them, with what each side built |
 | [seam-front-relay.md](seam-front-relay.md) | The first joining of the front server and printer delivery's relay: where the two read the contract differently, and what was done |
 | [seam-wizard-front-printer.md](seam-wizard-front-printer.md) | The first joining of the wizard's printer half with the real front server and relay: the same, for that seam |
+| [first-setup-at-the-h2s.md](first-setup-at-the-h2s.md) | What the owner's first setup of the daemon beside the real H2S found, from Thu 2026-12-03, and what is to be built from it: the connection check, removing printed files, pairing in seconds, short commands |
 | [changes-to-reviewed-guides.md](changes-to-reviewed-guides.md) | What the printer work changed in the wizard's and the front server's guides, which the owner had already reviewed, each with the record that decided it |
 | `look/` | The pictures the wizard's printer batches took beside the mockup's |
 
