@@ -605,3 +605,14 @@ off needs it; T3.5 adds the sync answer and the front server's setting. The fixt
 row `printer_messages_dropped` stands right after `reports_dropped` (level `warning`, sent
 before pairing too, since a connector not yet paired holds and may drop): T3.7's table must
 put it there.
+
+**T3.5 (PR-3): the sync answer reads this request's abilities, and the as-built sync
+examples gain `printer_messages`.** The relay writes `printer_messages` into the sync answer
+in `connector_app.py` (where the answer is built, not `service.py` as the plan says) when the
+sync's own `X-PenguinSlicer-Abilities` header lists it, rather than asking
+`Relay.connector_can`, which reads the same list a moment earlier and could, in one process
+that heard a connector id under two groups, answer from the other. The examples
+`sync-answer-idle.json` and `sync-answer-job.json` now carry `"printer_messages": true`, since
+the contract test's connector lists every ability the relay does; the other way, stripping
+the key in the test, would leave the example behind the answer. `PENGUIN_PRINTER_MESSAGES`
+empty is read as unset (on), as the front server's other settings read an empty value.

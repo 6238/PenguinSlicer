@@ -67,6 +67,22 @@ def test_the_development_identity_is_off_when_unset_or_zero():
         assert Settings.from_environ(env).dev_identity is False
 
 
+def test_unset_is_on():
+    assert Settings.from_environ(DEV).printer_messages is True
+    assert Settings.from_environ(dict(DEV, PENGUIN_PRINTER_MESSAGES="")).printer_messages is True
+    assert Settings.from_environ(dict(DEV, PENGUIN_PRINTER_MESSAGES="on")).printer_messages \
+        is True
+    assert Settings.from_environ(dict(DEV, PENGUIN_PRINTER_MESSAGES="off")).printer_messages \
+        is False
+
+
+@pytest.mark.parametrize("value", ["1", "0", "true", "false", "ON", "Off", " on", "yes"])
+def test_a_value_that_is_neither_on_nor_off_stops_the_start(value):
+    with pytest.raises(SettingError) as refused:
+        Settings.from_environ(dict(DEV, PENGUIN_PRINTER_MESSAGES=value))
+    assert str(refused.value).startswith("PENGUIN_PRINTER_MESSAGES: ")
+
+
 def test_groups_reread_never_is_none():
     assert Settings.from_environ(dict(DEV, PENGUIN_GROUPS_REREAD="never")).groups_reread_s is None
 

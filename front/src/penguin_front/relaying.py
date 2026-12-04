@@ -286,7 +286,8 @@ def make_relay(relay_package, *, settings, bucket, clock, log):
         clock=clock,
         log=relay_log(log, keys=(keys.current, keys.previous)),
         secret_keys=keys,
-        settings=relay_package.RelaySettings(dev=settings.dev_identity),
+        settings=relay_package.RelaySettings(dev=settings.dev_identity,
+                                             printer_messages=settings.printer_messages),
     )
     return relay, made
 

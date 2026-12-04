@@ -298,7 +298,8 @@ def test_a_send_goes_to_the_connector_the_record_names_and_no_other(bench):
     bench.paired()
     job = bench.send()
     assert bench.sync(token=other_token).get_json() == {'job': None, 'holds': True,
-                                                        'stopping': False}
+                                                        'stopping': False,
+                                                        'printer_messages': True}
     assert bench.sync().get_json()['job']['id'] == job
 
 
@@ -1445,7 +1446,8 @@ def test_a_listener_is_told_none_once_when_the_delivery_jobs_record_has_gone(ben
     assert heard == [None] and subscription.closed
     assert bench.log.events('record_gone')
     # The connector's repeat is handed nothing, and the printer takes a new send.
-    assert bench.sync().get_json() == {'job': None, 'holds': True, 'stopping': False}
+    assert bench.sync().get_json() == {'job': None, 'holds': True, 'stopping': False,
+                                       'printer_messages': True}
     bench.relay.tick()
     assert heard == [None]
     with pytest.raises(UnknownDelivery):
@@ -1463,7 +1465,8 @@ def test_an_ack_whose_write_finds_the_record_gone_is_not_answered_written(bench)
     assert answer.status_code == 503 and answer.get_json() == {'error': 'store unavailable'}
     # Its repeat names a delivery job the relay no longer knows.
     assert bench.ack(job).status_code == 404
-    assert bench.sync().get_json() == {'job': None, 'holds': True, 'stopping': False}
+    assert bench.sync().get_json() == {'job': None, 'holds': True, 'stopping': False,
+                                       'printer_messages': True}
 
 
 def test_a_stop_following_whose_write_finds_the_record_gone_is_no_final_report(bench):
@@ -1478,7 +1481,8 @@ def test_a_stop_following_whose_write_finds_the_record_gone_is_no_final_report(b
     # The page's repeat names a delivery job the relay no longer knows.
     with pytest.raises(UnknownDelivery):
         bench.relay.stop_following(ALEX, job)
-    assert bench.sync().get_json() == {'job': None, 'holds': True, 'stopping': False}
+    assert bench.sync().get_json() == {'job': None, 'holds': True, 'stopping': False,
+                                       'printer_messages': True}
     assert bench.send() != job
 
 

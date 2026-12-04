@@ -251,6 +251,10 @@ def make_connector_app(relay):
         # `token`: a new token, signed with the current secret key, for a connector whose token
         # was signed with the previous one; the connector saves it and uses it from then on.
         answer = {'job': wire_job(job), 'holds': True, 'stopping': relay.stopping}
+        # `printer_messages`: whether the connector is to send the printer's messages, said only
+        # to a connector whose request lists the ability (left out means false).
+        if 'printer_messages' in theirs():
+            answer['printer_messages'] = settings.printer_messages
         if g.get('new_token'):
             answer['token'] = g.new_token
         return jsonify(answer)

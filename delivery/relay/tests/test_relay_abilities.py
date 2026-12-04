@@ -226,3 +226,26 @@ def test_after_a_restart_of_the_relay_a_connector_is_not_called_outdated_before_
     assert after.relay.connector_can(CONNECTOR, 'printer_messages') is False
     heard_from(after, ALL)
     assert connector_object(after) == {'version': '1.1.0', 'outdated': False}
+
+
+# -- the sync answer says whether to send printer messages ------------------------------------
+
+def test_the_sync_answer_says_printer_messages_true_to_a_connector_that_lists_the_ability():
+    bench = Bench().paired()
+    assert heard_from(bench, 'printer_messages').get_json()['printer_messages'] is True
+
+
+def test_it_says_nothing_of_them_to_a_connector_that_does_not():
+    bench = Bench().paired()
+    assert 'printer_messages' not in heard_from(bench, None).get_json()
+    assert 'printer_messages' not in heard_from(bench, 'teleport').get_json()
+    # Each request's list replaces the last: a connector heard with the ability before is
+    # answered by this request's list alone.
+    heard_from(bench, 'printer_messages')
+    assert 'printer_messages' not in heard_from(bench, '').get_json()
+
+
+def test_with_the_setting_off_it_says_false():
+    bench = Bench(settings=RelaySettings(dev=True, printer_messages=False)).paired()
+    assert heard_from(bench, 'printer_messages').get_json()['printer_messages'] is False
+    assert 'printer_messages' not in heard_from(bench, None).get_json()
