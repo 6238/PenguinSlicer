@@ -108,7 +108,20 @@ EVENTS = {
                                   'stage_code')),
     'job_ended': ('info', False, ('delivery', 'ok', 'code', 'stage')),
     'error': ('error', True, ('doing', 'kind', 'message', 'where', 'trace', 'delivery')),
+    'note': ('info', True, ('kind',)),
 }
+
+#: The event of a line of the log file with no event of its own (telling.py): its `kind`, a
+#: word, and the line's own fields, cleaned as every field is.
+NOTE = 'note'
+ERROR = 'error'
+#: The events that carry fields of their own beside their row's.
+OPEN_EVENTS = frozenset({NOTE})
+#: A note's kind, and the name of each of its own fields: a word.
+WORD_RE = re.compile(r'[a-z][a-z0-9_]{0,63}')
+FIELD_RE = re.compile(r'[a-z][a-z0-9_]{0,31}')
+#: The most fields of a note's own.
+MAX_NOTE_FIELDS = 8
 
 #: The most characters of `connector_started`'s `fetch_error`, the last lines of `uv`'s error.
 MAX_FETCH_ERROR_CHARS = 400
@@ -174,6 +187,17 @@ def frames_of(error):
             frames.append(f'{module}:{code.co_name}:{tb.tb_lineno}')
         tb = tb.tb_next
     return frames
+
+
+def error_fields(doing, error, *, delivery=None):
+    """The `error` report's fields for an exception caught: its kind, its message, the
+    innermost frame inside the connector and the frames inside the connector and the printer
+    library."""
+    frames = frames_of(error)
+    own = [f for f in frames if f.startswith('penguin_delivery_connector')]
+    return {'doing': doing, 'kind': error.__class__.__name__, 'message': _one_line(error),
+            'where': (own or frames or ['unknown'])[-1], 'trace': ' > '.join(frames) or None,
+            'delivery': delivery}
 
 
 def _module_of(filename):
@@ -398,6 +422,17 @@ class Telemetry:
         if row is None:
             return
         level, _before_pairing, names = row
+        if event in OPEN_EVENTS:
+            kind = fields.get('kind')
+            fields = dict(fields, kind=kind if isinstance(kind, str)
+                          and WORD_RE.fullmatch(kind) else 'other')
+            # Its own fields: a text, a number or a yes or no each, the first
+            # MAX_NOTE_FIELDS of them, as the relay keeps them.
+            own = [name for name, value in fields.items()
+                   if name not in names and name != '_n' and isinstance(name, str)
+                   and FIELD_RE.fullmatch(name)
+                   and isinstance(value, (str, int, float, bool))]
+            names = tuple(names) + tuple(own[:MAX_NOTE_FIELDS])
         kept = {}
         for name in names:
             value = fields.get(name)
@@ -446,11 +481,7 @@ class Telemetry:
     def note_error(self, doing, error, *, delivery=None):
         """An exception the connector caught: its kind, its message, the innermost frame inside
         the connector and the frames inside the connector and the printer library."""
-        frames = frames_of(error)
-        own = [f for f in frames if f.startswith('penguin_delivery_connector')]
-        self.note('error', doing=doing, kind=error.__class__.__name__,
-                  message=_one_line(error), where=(own or frames or ['unknown'])[-1],
-                  trace=' > '.join(frames) or None, delivery=delivery)
+        self.note(ERROR, **error_fields(doing, error, delivery=delivery))
 
     def pending(self):
         with self._lock:

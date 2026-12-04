@@ -119,6 +119,16 @@ def no_secret_in_a_line(monkeypatch):
         pytest.fail(f'{len(said)} line(s) the connector wrote to its screen say "student", '
                     f'"mentor", "team" or a word of before the rename; the first: '
                     f'{said[0]!r:.300}', pytrace=False)
+    faults = guard.screen_faults()
+    if faults:
+        line, fault = faults[0]
+        pytest.fail(f'{len(faults)} line(s) the connector wrote to its screen are not as its '
+                    f'screen allows; the first {fault}: {line!r:.300}', pytrace=False)
+    unreported = guard.unreported()
+    if unreported:
+        kind, line = unreported[0]
+        pytest.fail(f'{len(unreported)} note(s) of the connector\'s log file kept no telemetry '
+                    f'report; the first, {kind}: {line!r:.300}', pytrace=False)
 
 
 @pytest.fixture(autouse=True)

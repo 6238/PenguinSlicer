@@ -28,7 +28,7 @@ from penguin_delivery_connector.commands import Commands
 MODULES = tuple(f'penguin_delivery_connector.{name}' for name in (
     'abilities', 'commands', 'config', 'connection_check', 'entry', 'log_file', 'pairing', 'paths', 'printer',
     'printer_messages', 'relay_client', 'run_loop', 'start_record', 'system_check',
-    'telemetry', '__main__')) + ('penguin_delivery_connector', 'bambulabs_api')
+    'telemetry', 'telling', '__main__')) + ('penguin_delivery_connector', 'bambulabs_api')
 
 
 def run(*, address, script, home, fetched, fetch_error, argv):
