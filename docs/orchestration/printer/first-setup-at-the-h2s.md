@@ -19,6 +19,9 @@ access code and no serial number is written here.
 | The print card says the printer's own fault, as specifically as the printer's screen, without a table written for each printer | Thu 2026-12-03 | Item 13 below |
 | Before a send, the plate's filament and nozzle are checked against the printer's | Thu 2026-12-03 | Item 9 below; a feature of its own, with a design spec |
 | A time left and a finish are shown only once the printer has given them | Thu 2026-12-03 | Item 8 below |
+| A plate's nozzle flow is the printer profile's own value (high flow for the stock H2S profiles), and a nozzle of another flow blocks a send; profiles made for a printer come before any printer with another nozzle | Thu 2026-12-03 | [The design, The nozzle](../../specs/2026-12-03-printer-after-first-prints-design.md#the-nozzle) |
+| An unpaired daemon offers its pairing code every six seconds; nothing is held, and it can be made faster later | Thu 2026-12-03 | [The design, Pairing](../../specs/2026-12-03-printer-after-first-prints-design.md#pairing) |
+| A way for users to bring the printer connector up to date waits until there are more users | Thu 2026-12-03 | The design, "Not in this design" |
 | No sentence of the daemon names a school's network | Thu 2026-12-03 | The same section |
 | The daemon finds out why a printer does not answer and says so | Thu 2026-12-03 | The same section, and [Daemon telemetry](../../../delivery/README.md#daemon-telemetry) |
 

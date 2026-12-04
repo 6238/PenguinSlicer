@@ -11,9 +11,8 @@ the printer, with its figures, is in
 document does not repeat it.
 
 **How to read it.** The first part, up to and including
-[Choices that are the owner's](#choices-that-are-the-owners), is for the owner: what a user
-sees, what was decided, and two choices still open. The rest is for the builder and the
-reviewer. Every section describes the design as it is to be; what that changes in the code
+[Recording the real printer](#recording-the-real-printer), is for the owner: what a user
+sees and what was decided. The rest is for the builder and the reviewer. Every section describes the design as it is to be; what that changes in the code
 and the documents as built is in one section, [What this changes](#what-this-changes).
 
 ## What it is for
@@ -136,10 +135,12 @@ telemetry sends what it kept when the server answers again, as it does now.
 
 ### Pairing
 
-How fast pairing completes is [a choice that is the owner's](#how-pairing-is-made-fast).
-Under either option, once a right code is accepted the page asks for the printer's status
-every second until the daemon has been heard from, for at most thirty seconds, and the
-daemon syncs at once when it has its token.
+An unpaired daemon offers its pairing code every six seconds, the fastest the relay's limit
+of ten offers a minute for one address allows. Once a right code is accepted the page asks
+for the printer's status every second until the daemon has been heard from, for at most
+thirty seconds, and the daemon syncs at once when it has its token. So a user waits at
+most about seven seconds between typing a right code and seeing the printer's state, and
+three or four as a rule.
 
 ## Sending
 
@@ -152,7 +153,9 @@ printer's status holds them.
 
 What a plate needs travels with the sliced file's summary: the slice service, which knows
 the profiles, writes the material of the plate's filament (the filament profile's type) and
-the nozzle diameter the plate was sliced for. The front server keeps them with the sliced
+the nozzle the plate was sliced for: its diameter, and its flow as the printer profile's
+own value gives it (high flow, for the stock profile of the H2S with a 0.6 mm nozzle). The
+front server keeps them with the sliced
 file's details and gives them to the relay with each send. Printer delivery still never
 opens a sliced file.
 
@@ -183,12 +186,17 @@ warning says, and gives them in the printer's status; the wizard shows them.
 
 ### The nozzle
 
-When the printer reports a nozzle whose diameter differs from the one the plate was sliced
-for, Send is off, with the relay's sentence naming both ("This plate was sliced for a
-0.6 mm nozzle; the printer reports a 0.4 mm nozzle."). The relay refuses such a send, and
-the page shows the relay's verdict and sentence; the rule is in one place. A nozzle the
-printer has not reported is not checked. Whether the nozzle's flow is checked too is
-[a choice that is the owner's](#whether-the-nozzles-flow-is-checked).
+When the printer reports a nozzle whose diameter or flow differs from the one the plate was
+sliced for, Send is off, with the relay's sentence naming both ("This plate was sliced for
+a 0.6 mm high-flow nozzle; the printer reports a 0.6 mm standard nozzle."). The relay
+refuses such a send, and the page shows the relay's verdict and sentence; the rule is in
+one place. Whatever of the nozzle the printer has not reported is not checked.
+
+The flow a plate was sliced for is the printer profile's own value, which for the stock
+profiles is high flow, the nozzle the owner's H2S has. The owner decided this on Thu
+2026-12-03, on the footing that profiles made for a printer exist before PenguinSlicer
+serves a printer with another nozzle. Until then a printer with a standard nozzle is
+refused every send.
 
 ## While a print is going
 
@@ -350,68 +358,6 @@ access code. The record command replaces the printer's serial number and the acc
 which it knows, as it writes, and blanks every field known to carry another serial number.
 The owner still reads a recording before it goes into the public repository.
 
-## Choices that are the owner's
-
-### Whether the nozzle's flow is checked
-
-**What it is.** The H2S takes standard and high-flow nozzles, and a plate sliced for one
-prints wrongly on the other. On Thu 2026-12-03 the owner chose that a nozzle whose diameter
-or flow differs from the plate's blocks Send.
-
-**What the code does today.** Nothing is checked. The stock profile "Bambu Lab H2S 0.6
-nozzle" names both flows: its default is "Standard" and its own value is "High Flow". The
-pinned Orca 2.4.2 slices that profile at the standard nozzle's speeds (outer wall 120 mm/s,
-not 500), which [the plan](../plans/penguin-slicer-plan.md#known-future-work) lists under
-"Profiles for the real printer". The owner's H2S has high-flow nozzles.
-
-**The options.**
-
-- **Check the diameter only, until the real profiles exist (recommended).** A user of the
-  owner's printer sends as now. A plate sliced for standard flow goes to a high-flow
-  nozzle unremarked, which is what happens today and prints well, only slower.
-- **Check the flow against the profile's own value** ("High Flow"). The owner's printer
-  passes. A group with a standard nozzle is blocked from every send with the stock
-  profiles, rightly by the letter and with no way through but another profile.
-- **Check the flow against the profile's default** ("Standard"). The owner's printer is
-  blocked from every send.
-
-**Recommendation.** The diameter only. The flow joins the check when the real profiles
-settle which flow a plate is sliced for.
-
-**Not known.** Whether the H2S reports its nozzle's flow at all; the recording shows it.
-
-### How pairing is made fast
-
-**What it is.** The wait between typing a right pairing code and seeing the printer's
-state. The owner asked that it be nearly instantaneous.
-
-**What the code does today.** Two waits. The daemon offers its code every thirty seconds
-and collects its token only at the offer after the code is typed (up to thirty seconds;
-six on Thu 2026-12-03 with the option that offers every six). The page then waits for its
-ten-second ask of the printer's status (seven seconds that evening). The second wait goes
-under either option, as [Pairing](#pairing) says.
-
-**The options.**
-
-- **Offer every six seconds (recommended first).** Six is the fastest the relay's limit of
-  ten offers a minute for one address allows. A user waits at most about seven seconds,
-  three or four as a rule. Nothing new is built: one figure changes.
-- **Hold the offer open until the code is typed.** A user waits about two seconds. It
-  costs a new kind of held request: only a daemon that asks is held (an installed daemon
-  gives up after twenty seconds); a held offer is answered when the code is typed, when
-  the relay stops for a deploy, or after fifty-five seconds; and since an offer carries no
-  token, held offers are bounded, at most two for one network address and ten for the
-  whole relay, past which a daemon falls back to its timer and a line is logged. Ten
-  threads are outside the fifty held syncs and forty progress streams the front server's
-  hundred threads were sized for, and until phase 3 gives the relay the real address of a
-  daemon behind Cloudflare, every hosted daemon shares one address and so two held offers.
-
-**Recommendation.** Six seconds now. Hold the offer later if seven seconds proves too
-long in use, when phase 3 has the real address.
-
-**Not known.** Whether a held request survives Cloudflare and Railway for fifty-five
-seconds; the same is unknown of the held sync and is phase 3's to measure.
-
 ## Security
 
 - **Who may act.** Every user of a group may send, cancel a send, stop a print, pair and
@@ -446,8 +392,8 @@ seconds; the same is unknown of the held sync and is phase 3's to measure.
 | A fault's key | What a fault table is looked up by | Eight hexadecimal digits for an error of a print, sixteen for a health report, in capitals, as Orca's tables key them; shown to a user in groups of four | The relay's tables |
 | A model's table | Which fault table serves a printer | The first three characters of its serial number | The relay's tables |
 | The ending "stopped" | A way for a delivery job to end, beside done, failed, cancelled, no longer followed and given up | Carries who stopped it: a user, or "at the printer". Its final state in the progress report is "cancelled", which that contract allows only once the work has stopped | The delivery job's record |
-| What a plate needs | Written by the slice service, passed by the front server with each send | The filament's material and the nozzle's diameter | The sliced file's summary and details |
-| An ability | Something a daemon or a relay can do, named: passing on the nozzle and filament sources, passing on fault codes, taking a print stop, removing named files, a held offer | A short fixed name; each side lists its own in every exchange | Nowhere kept: said each time |
+| What a plate needs | Written by the slice service, passed by the front server with each send | The filament's material, and the nozzle's diameter and flow | The sliced file's summary and details |
+| An ability | Something a daemon or a relay can do, named: passing on the nozzle and filament sources, passing on fault codes, taking a print stop, removing named files | A short fixed name; each side lists its own in every exchange | Nowhere kept: said each time |
 
 ## Old and new together
 
@@ -483,6 +429,7 @@ and until it has, the build treats each as believed.
 | A print starts from a chosen slot of the AMS when the start command names it, and from the external spool when it names none, even with an AMS filament loaded | The printer library's start command and Orca's source | Sends go on as now, and the Send step says which source will be used |
 | The printer lets a file be removed just after its print, and loses nothing it needs by it | Nothing | The file goes at the next free moment, or stays |
 | What tells this print's figures from the previous print's | Nothing | The rule under "Only this print's figures" stays |
+| The printer reports whether its nozzle is a standard or a high-flow one | Orca's source | The flow is not checked, and the diameter still is |
 
 **Seen from the H2S on Thu 2026-12-03:** the upload over TLS 1.2; a start command taken in
 LAN-only mode with Developer Mode on, from the finished state; a print shown within two
@@ -495,12 +442,17 @@ an AMS and that the evening's filament came from the external spool; neither is 
 permission did; a printer whose address changes after pairing, beyond the connection
 check's sentence; and finding a printer again by its serial number.
 
+**Not in this design,** by the owner's word of Thu 2026-12-03: a way for users to bring
+the printer connector up to date beyond stopping and starting it, which waits until there
+are more users; and pairing faster than an offer every six seconds, which can be added if
+that proves slow.
+
 ## Failures a user can see, and their tests
 
 Each is an error report with a stable code, named in the contracts' change, and a test
 that produces it on purpose:
 
-- a send refused for the nozzle's diameter;
+- a send refused for the nozzle's diameter or flow;
 - a send that names an empty or vanished filament source, or one that cannot be named;
 - a print stop refused (nothing is printing; the print has ended);
 - a print stop that lapsed, and "the printer did not stop";
@@ -535,8 +487,8 @@ and `uv`, with the standing lenses. What they found and where it went:
 | "Exactly one button, no moment between" failed between the allowed start and the shown print | The change is at the allowed start, and a print stop pressed early is held |
 | Only the sender had a way to cancel or stop | Every user of the group gets the card and what the request needs |
 | The nozzle's rule and sentence were in two components | The relay decides and words it; the wizard shows it |
-| The nozzle's flow is ambiguous in the stock profile | [An owner's choice](#whether-the-nozzles-flow-is-checked) |
-| Held offers: threads outside the measured budget, no answer at a deploy, the proxy's address, installed daemons timing out; and a simpler way exists | [An owner's choice](#how-pairing-is-made-fast) |
+| The nozzle's flow is ambiguous in the stock profile, which names "Standard" as a default and "High Flow" as its own value | The owner decided: the profile's own value |
+| Held offers: threads outside the measured budget, no answer at a deploy, the proxy's address, installed daemons timing out; and a simpler way exists | The owner decided: an offer every six seconds, and nothing held |
 | "Within two seconds" had no mechanism on the page | The page asks every second after a pairing; the daemon syncs at once |
 | The ending "stopped" had no final state, and the icon would read Failed | Final state "cancelled"; the icon reads Free |
 | The fault tables came from the slice service's command; the code was listed as seen in a status document | Printer delivery's own command and version; the code moved to "believed" |
@@ -572,6 +524,7 @@ part it concerns.
 | The daemon's start command | The AMS always off | The chosen filament source |
 | The daemon's screen while it runs | Every step, try and wait as a line with no date or time; a line for each failed try, holding the route; "nothing sent to print" while its own print goes; no log file | A few dated lines for the person, the rest in a log file and in telemetry |
 | The pair and status commands | One answer to every failure; a sentence about school networks; no telemetry from pair | The connection check |
+| The daemon's offer of its pairing code | Every thirty seconds, with an option for tests | Every six seconds |
 | The page after a pairing | Asks once, then every ten seconds | Every second until the daemon is heard |
 | How the daemon is installed and named | `python -m pip install` and `python -m penguin_delivery_daemon`; "the PenguinSlicer program", "PenguinSlicer's printer program", "daemon", "the computer beside the printer" | `connector.py`, the only way the page "How to pair a printer" gives; "the printer connector" |
 | A stage's label "is never renamed once released" ([the contract](../../contracts/wizard-front-server.md#the-printer-from-phase-5)) | Labels and seven contract examples say "beside" | Renamed now: no version has been released, and the rule holds from the first release |
