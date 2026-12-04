@@ -17,7 +17,7 @@ import pytest
 
 import relay_fake
 from printer_helpers import app, bucket, client, log, open_  # noqa: F401
-from test_rules import contract_requests
+from test_rules import as_built, contract_requests
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 PAGE = CONTRACTS / "wizard-front-server.md"
@@ -26,24 +26,6 @@ EXAMPLES = CONTRACTS / "examples" / "wizard-front"
 CODE = r"[a-z]+\.[a-z_]+"
 #: The fields every error report carries (contracts/error-report.md).
 REPORT_FIELDS = {"code": str, "message": str, "remedy": str, "retryable": bool, "detail": str}
-
-
-def as_built(text):
-    """The contract's text without its sections headed "To be built", each running to the next
-    heading of its level or above: what they describe is not yet the code's
-    (contracts/README.md, "Shapes not yet built"). A `#` inside a fenced block is no heading."""
-    kept, skipping, fenced = [], None, False
-    for line in text.splitlines(keepends=True):
-        if line.startswith("```"):
-            fenced = not fenced
-        heading = None if fenced else re.match(r"^(#+) ", line)
-        if heading and skipping is not None and len(heading.group(1)) <= skipping:
-            skipping = None
-        if heading and skipping is None and line[heading.end():].startswith("To be built"):
-            skipping = len(heading.group(1))
-        if skipping is None:
-            kept.append(line)
-    return "".join(kept)
 
 
 def printer_sections():
@@ -173,8 +155,7 @@ def test_the_contract_is_read():
     # The requests of the as-built headings are the phase 5 rows of the contract's table of
     # requests as built: no count is written here, so a request moved out of "To be built" is
     # read, and a row still under "To be built" is not.
-    glance = {request for request, phase in contract_requests(as_built(PAGE.read_text())).items()
-              if phase == "5"}
+    glance = {request for request, phase in contract_requests().items() if phase == "5"}
     assert glance and set(answers) == glance
     assert (409, "delivery.printer_paused") in answers[("POST", "/api/printer/deliveries")]
     assert (429, "delivery.rate_limited") in answers[("DELETE", "/api/printer/pairing")]
@@ -325,19 +306,6 @@ def test_the_headings_under_to_be_built_are_not_read():
     assert "### The codes of the printer requests" in text
     assert "## The front server's error reports" in text
     assert re.findall(r"^#{3,4} `([A-Z]+) (/api/[^`]+)`", text, re.M) == [("GET", "/api/printer")]
-
-
-def test_a_to_be_built_table_among_the_requests_at_a_glance_is_not_read():
-    planted = ("## The requests at a glance\n\n"
-               "| Method | Path | What | Phase |\n|---|---|---|---|\n"
-               "| `GET` | `/api/printer` | the printer's status | 5 |\n\n"
-               "### To be built: printer delivery after the first prints\n\n"
-               "| Method | Path | What | Phase |\n|---|---|---|---|\n"
-               "| `POST` | `/api/printer/print-stop` | stop a print | 5 |\n"
-               "| `GET` | `/connector.py` | the connector | 5 |\n\n"
-               "## Rules for every request\n")
-    assert len(contract_requests(planted)) == 3
-    assert contract_requests(as_built(planted)) == {("GET", "/api/printer"): "5"}
 
 
 def test_a_to_be_built_section_at_the_end_is_not_read():

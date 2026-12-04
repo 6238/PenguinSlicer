@@ -276,6 +276,10 @@ the codes' rows are read, since T2.9 puts its section inside the printer's. The 
 relay's `example_answers` passes over a README row whose link leaves the as-built folder or
 that names no request a call answers today, without opening its file. The other way, reading
 the count from the headings alone, would be the same reading twice and would prove nothing.
-`front/tests/test_printer_requests.py` still holds `len(phase_5) == 9` against the table of
-requests; it is not on T2.11's list and its count changes only when PR-11 adds the request
-to that table, so PR-11 changes it there.
+`contract_requests` in `front/tests/test_rules.py`, which every front test that reads the
+table "The requests at a glance" calls, reads that table as built too (the cut, `as_built`,
+lives beside it), so rows that PR-2 adds under "To be built", such as T2.9's connector
+requests and T2.10's print stop, leave the counts of `test_rules.py` (27) and
+`test_printer_requests.py` (`len(phase_5) == 9`) unchanged; the PR that builds a request
+moves its row into the table and updates the count. The other way, cutting only in the one
+test that asked for it, left the other two to fail on the first row PR-2 adds.

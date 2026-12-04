@@ -32,10 +32,29 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
 PAGE_FILES = {("GET", "/"), ("GET", "/assets/<file>")}
 
 
+def as_built(text):
+    """The contract's text without its sections headed "To be built", each running to the next
+    heading of its level or above: what they describe is not yet the code's
+    (contracts/README.md, "Shapes not yet built"). A `#` inside a fenced block is no heading."""
+    kept, skipping, fenced = [], None, False
+    for line in text.splitlines(keepends=True):
+        if line.startswith("```"):
+            fenced = not fenced
+        heading = None if fenced else re.match(r"^(#+) ", line)
+        if heading and skipping is not None and len(heading.group(1)) <= skipping:
+            skipping = None
+        if heading and skipping is None and line[heading.end():].startswith("To be built"):
+            skipping = len(heading.group(1))
+        if skipping is None:
+            kept.append(line)
+    return "".join(kept)
+
+
 def contract_requests(contract=None):
     """The table "The requests at a glance" of `contract` (the contract's own text when none
-    is given), as {(method, path): phase}."""
-    contract = CONTRACT.read_text() if contract is None else contract
+    is given) as built, as {(method, path): phase}: a row under a heading "To be built" is
+    not read."""
+    contract = as_built(CONTRACT.read_text() if contract is None else contract)
     text = contract.split("## The requests at a glance", 1)[1].split("\n## ", 1)[0]
     rows = re.findall(r"^\| `([A-Z]+)` \| `([^`]+)` \| [^|]+ \| ([^|]+) \|$", text, re.M)
     return {(method, path): phase.strip() for method, path, phase in rows}
@@ -105,6 +124,20 @@ def test_the_contracts_table_is_read_whole():
     table = contract_requests()
     assert len(table) == 27 and table[("GET", "/api/me")] == "2"
     assert table[("GET", "/signin")] == "2 (development identity), 3"
+
+
+def test_a_to_be_built_table_among_the_requests_at_a_glance_is_not_read():
+    # A row not yet built sits under a heading "To be built" (contracts/README.md), and
+    # every count of the contract's requests is of the rows built.
+    planted = ("## The requests at a glance\n\n"
+               "| Method | Path | What | Phase |\n|---|---|---|---|\n"
+               "| `GET` | `/api/printer` | the printer's status | 5 |\n\n"
+               "### To be built: printer delivery after the first prints\n\n"
+               "| Method | Path | What | Phase |\n|---|---|---|---|\n"
+               "| `POST` | `/api/printer/print-stop` | stop a print | 5 |\n"
+               "| `GET` | `/connector.py` | the connector | 5 |\n\n"
+               "## Rules for every request\n")
+    assert contract_requests(planted) == {("GET", "/api/printer"): "5"}
 
 
 def test_the_requests_offered_are_every_phase_2_request_of_the_contract(tmp_path, clock, log):
