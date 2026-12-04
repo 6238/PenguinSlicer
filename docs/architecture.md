@@ -670,7 +670,9 @@ Tests of the same kind run
 the previous version's page and connector against the new front server. The joined test of
 a connector of the previous version against the real front server was retired with the
 connector's rename, since the names on the wire changed with no old form kept and no version
-had been released; old and new together are tested again when abilities are built
+had been released; old and new together are tested again with abilities, in printer
+delivery's suite and through the front server, and a joined test against the real front
+server is not built
 ([the design of Thu 2026-12-03](specs/2026-12-03-printer-after-first-prints-design.md),
 "Old and new together"). After each deploy, a
 short scripted check runs against the hosted service; when it fails it tells the owner,

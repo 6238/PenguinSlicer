@@ -95,7 +95,8 @@ importing their code.
 - **No connector of the previous version.** The joined test of a connector of the previous
   version against the real front server was retired with the connector's rename, since the
   names on the wire changed with no old form kept and no version had been released. Old and
-  new together are tested again when abilities are built
+  new together are tested again with abilities, in printer delivery's suite and through the
+  front server; a joined test against the real front server is not built
   ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
   "Old and new together").
 - **The printer in the browser** (`joined/wizard_printer.py`): the icon's word and the print
