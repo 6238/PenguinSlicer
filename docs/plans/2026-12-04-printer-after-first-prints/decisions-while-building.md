@@ -378,7 +378,9 @@ page offer Cancel sending, so its message is reworded to fit both requests ("Thi
 not been started on the printer yet, so it can still be cancelled."), as
 `delivery.already_finished`'s is to name the print stop. The other way, folding the case into
 `delivery.print_stop_unavailable`, would give one code two remedies (start the connector
-again; cancel sending).
+again; cancel sending). [relay-caller.md](../../../contracts/relay-caller.md)'s
+`stop_print` row was changed to match, listing the same four `409`s in the page contract's
+order.
 
 **T2.10 (PR-2): figures not yet this print's are left out of the progress report, `null` in
 `current`.** The plan says "each null"; the progress report's contract leaves out a field it

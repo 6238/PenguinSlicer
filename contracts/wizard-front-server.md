@@ -1844,7 +1844,9 @@ printer at a time: a second press, by the same user or another, while one is `as
 or `sent` for the same print is answered `202` with that one, and changes nothing. It gives
 the print stop to the connector at each sync; the connector tells the printer only when it
 has watched that same print without a break since before the print stop was asked, so a
-print stop never reaches a print that began later.
+print stop never reaches a print that began later; a print stop pressed before the printer
+shows the print names the delivery job, and the connector acts on the first watch of that
+job's print that its own process started, so it too never reaches a print that began later.
 
 **Answers,** checked in this order after the front server's `400`:
 
@@ -1855,7 +1857,7 @@ print stop never reaches a print that began later.
 | `404` | `print` is neither a watch's id nor a delivery job of the current group | `front.delivery_unknown` | [`printer-delivery-unknown.json`](examples/to-be-built/wizard-front/printer-delivery-unknown.json) |
 | `409` | `print` names a delivery job of the group that has ended | `delivery.already_finished`, `retryable` false | [`printer-print-stop-already-finished.json`](examples/to-be-built/wizard-front/printer-print-stop-already-finished.json) |
 | `409` | Nothing is printing: `current` is `null`, or `print` is a watch's id other than the watch the relay holds for the printer | `delivery.nothing_printing`, `retryable` false | [`printer-print-stop-nothing-printing.json`](examples/to-be-built/wizard-front/printer-print-stop-nothing-printing.json) |
-| `409` | `print` names a delivery job of the group whose start the relay has not yet allowed | `delivery.not_started`, `retryable` false, `action` `cancel` | [printer-stop-following-not-started.json](examples/wizard-front/printer-stop-following-not-started.json) |
+| `409` | `print` names a delivery job of the group whose start the relay has not yet allowed | `delivery.not_started`, `retryable` false, `action` `cancel` | [printer-stop-following-not-started.json](examples/wizard-front/printer-stop-following-not-started.json) (its message reworded as below) |
 | `409` | The connector did not list the ability to stop a print in its last request | `delivery.print_stop_unavailable`, `retryable` false | [`printer-print-stop-unavailable.json`](examples/to-be-built/wizard-front/printer-print-stop-unavailable.json) |
 | `503` | The relay's store could not be written | `front.state_bucket_unreachable`, `retryable` true | [printer-state-bucket-unreachable.json](examples/wizard-front/printer-state-bucket-unreachable.json) |
 
@@ -1863,7 +1865,11 @@ A print stop asked while the connector is silent, restarted or cannot reach the 
 accepted, and lapses after its minute. Two messages are reworded so that each fits every
 request that answers it: `delivery.already_finished`'s reads "This print has already ended,
 so there is nothing to cancel, stop or stop following.", and `delivery.not_started`'s "This
-print has not been started on the printer yet, so it can still be cancelled."
+print has not been started on the printer yet, so it can still be cancelled." PR-11 writes
+the new sentences into the as-built examples
+[printer-already-finished.json](examples/wizard-front/printer-already-finished.json) and
+[printer-stop-following-not-started.json](examples/wizard-front/printer-stop-following-not-started.json),
+which the not_started row cites.
 
 **Mark:** yes. **Repeat:** a press repeated while the print stop is live answers `202` with
 the same one. **Limit:** counted with sends that are not repeats, cancels, stop-followings and
