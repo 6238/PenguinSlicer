@@ -294,7 +294,7 @@ class Bench:
         self.keys = keys or SecretKeys(current=KEY)
         self.relay = Relay(store=self.store, sliced_files=self.files, clock=self.clock,
                            log=self.log, secret_keys=self.keys,
-                           settings=settings or RelaySettings(dev=True))
+                           settings=settings or RelaySettings())
         self.client = self.relay.connector_app.test_client()
         self.token = None
         self.instance = 'shop-pc-4182-1732816300'

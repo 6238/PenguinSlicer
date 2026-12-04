@@ -287,7 +287,7 @@ def test_an_unpairing_during_a_held_sync_answers_it_and_the_next_sync_is_refused
 
 
 def test_the_held_wait_is_a_setting(bench):
-    short = Bench(settings=RelaySettings(dev=True, held_wait_s=5))
+    short = Bench(settings=RelaySettings(held_wait_s=5))
     short.paired()
     held = Held(short)
     short.clock.wait_for_sleepers(1)

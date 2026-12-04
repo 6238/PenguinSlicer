@@ -92,10 +92,10 @@ class SliceUse:
 
 @dataclass(frozen=True)
 class RelaySettings:
-    """Every figure of the relay's, with its default. The front server sets `dev` and no
-    other field (`dev`: the connector's requests are accepted over plain HTTP)."""
+    """Every figure of the relay's, with its default. The front server sets
+    `printer_messages` and no other field. The connector's requests are taken over plain
+    HTTP as well as HTTPS, always."""
 
-    dev: bool = False
     #: The held wait: the longest the relay holds an idle connector's sync that asks to be held
     #: (connector_app.py, README-details.md "How often a connector talks to the relay").
     held_wait_s: float = 55.0

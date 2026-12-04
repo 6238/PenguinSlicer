@@ -174,7 +174,8 @@ def test_the_relay_made_is_the_real_one_with_what_the_front_server_supplies(app,
     ctx = app.extensions["penguin_front"]
     assert isinstance(relay, real.Relay)
     assert isinstance(relay.store, RelayStore) and isinstance(relay.sliced_files, SlicedFiles)
-    assert relay.settings == real.RelaySettings(dev=True)
+    assert relay.settings == real.RelaySettings()
+    assert "dev" not in real.RelaySettings.__dataclass_fields__
     assert relay.settings.printer_messages is True
     assert relay.clock is ctx["clock"]
 

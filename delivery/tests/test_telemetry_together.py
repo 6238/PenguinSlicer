@@ -235,7 +235,7 @@ def test_reports_and_printer_messages_made_interleaved_both_arrive_whole_and_a_4
     none twice, though the relay answers `429` in the middle (its requests a minute set low
     for the test) and some messages were heard before the pairing."""
     story = Story(tmp_path, printer_messages=PrinterMessages(access_code='40917253'),
-                  settings=RelaySettings(dev=True, telemetry_requests_per_minute=2))
+                  settings=RelaySettings(telemetry_requests_per_minute=2))
     story.link.connect()
     story.mqtt.attempt_connects()
     story.mqtt._client.suppress_exceptions = True   # as the link sets it on the real client

@@ -188,7 +188,7 @@ def test_the_line_of_each_previous_key_use_and_of_each_key_move_is_the_relays():
 
 @pytest.fixture
 def bench():
-    return Bench(settings=RelaySettings(dev=True))
+    return Bench(settings=RelaySettings())
 
 
 def test_a_print_going_on_writes_no_line_per_sync_beyond_its_request_line(bench):

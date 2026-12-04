@@ -292,6 +292,38 @@ def test_no_token_writes_unverified_with_no_group_and_drops_events_after_pairing
                for _, f in written)
 
 
+def test_a_connection_checked_report_without_a_token_is_kept(bench):
+    """`pair` and `status` send the connection check's reports with no token, even from a
+    paired connector, so the relay keeps them unproven, every field as sent."""
+    sent = {'step': 'login', 'outcome': 'failed', 'reason': 'refused', 'took_ms': 318,
+            'system': 'windows', 'command': 'pair'}
+    answer = post(bench, body([report(1, 'connection_checked', dict(sent))]))
+    assert answer.get_json() == {'accepted_through': 1}
+    [(event, fields)] = lines(bench)
+    assert event == 'connection_checked'
+    assert fields['verified'] is False and fields['group'] is None
+    assert fields['level'] == 'warning'
+    assert {name: fields[name] for name in sent} == sent
+    assert list(fields) == HEAD + list(sent)
+
+
+@pytest.mark.parametrize('name, value', [('step', 'bogus'), ('outcome', 'maybe'),
+                                         ('command', 'run')])
+def test_a_connection_checked_word_out_of_its_set_is_dropped(bench, name, value):
+    sent = {'step': 'tls', 'outcome': 'ok', 'took_ms': 12, 'system': 'macos',
+            'command': 'status', name: value}
+    post(bench, body([report(1, 'connection_checked', sent)]))
+    [(_event, fields)] = lines(bench)
+    assert name not in fields
+
+
+def test_a_connection_checked_system_out_of_its_set_is_other(bench):
+    post(bench, body([report(1, 'connection_checked',
+                             {'step': 'ports', 'outcome': 'ok', 'system': 'beos'})]))
+    [(_event, fields)] = lines(bench)
+    assert fields['system'] == 'other'
+
+
 def test_a_bad_token_is_401_and_an_unpaired_connectors_token_403_and_nothing_is_written(bench):
     assert post(bench, body([report(1)]), token='forged').status_code == 401
     unpaired = bench.relay.issue_token(CONNECTOR, OTHER_GROUP, None)
@@ -312,14 +344,6 @@ def test_a_store_that_fails_to_prove_a_token_is_503_and_the_connector_keeps_its_
     restarted.store.failing = False
     assert post(restarted, body([report(1)]), token=bench.token).get_json() == \
         {'accepted_through': 1}
-
-
-def test_plain_http_is_refused_outside_development(bench):
-    secure = Bench(settings=RelaySettings(dev=False))
-    answer = secure.client.post('/printer/connector/telemetry', json=body([report(1)]),
-                                headers=AGENT, base_url='http://relay.test')
-    assert answer.status_code == 403 and answer.get_json() == {'error': 'HTTPS required'}
-    assert lines(secure) == []
 
 
 def test_an_outdated_connector_is_not_refused_its_telemetry():
@@ -457,7 +481,7 @@ def test_61_reports_in_a_minute_answer_accepted_through_the_sixtieth(bench):
 
 
 def test_the_5001st_report_of_a_day_is_dropped_and_the_days_line_written(bench):
-    settings = RelaySettings(dev=True, telemetry_reports_per_minute=10_000,
+    settings = RelaySettings(telemetry_reports_per_minute=10_000,
                              telemetry_requests_per_minute=10_000)
     bench = Bench(settings=settings).paired()
     n = 0
@@ -509,7 +533,7 @@ def test_the_whole_relay_keeps_at_most_300_unverified_reports_a_minute(bench):
 def test_a_report_the_full_relay_refuses_is_not_counted_against_its_address():
     """The address's minute is given back when the whole relay's refuses the report: an
     address that waited for the relay is not then refused for reports it never had kept."""
-    settings = RelaySettings(dev=True, telemetry_unverified_reports_per_minute=3,
+    settings = RelaySettings(telemetry_unverified_reports_per_minute=3,
                              telemetry_relay_unverified_reports_per_minute=2)
     bench = Bench(settings=settings).paired()
     assert post(bench, body([report(1)], boot='aaaaaaaa'),
@@ -526,7 +550,7 @@ def test_a_report_the_full_relay_refuses_is_not_counted_against_its_address():
 
 
 def test_the_10001st_unverified_report_of_a_day_is_dropped_with_its_one_line():
-    settings = RelaySettings(dev=True, telemetry_unverified_reports_per_minute=10_000,
+    settings = RelaySettings(telemetry_unverified_reports_per_minute=10_000,
                              telemetry_relay_unverified_reports_per_minute=100_000,
                              telemetry_unverified_requests_per_minute=10_000)
     bench = Bench(settings=settings).paired()
@@ -546,7 +570,7 @@ def test_the_10001st_unverified_report_of_a_day_is_dropped_with_its_one_line():
 
 
 def test_one_address_past_1000_unverified_reports_a_day_is_dropped():
-    settings = RelaySettings(dev=True, telemetry_unverified_reports_per_minute=10_000,
+    settings = RelaySettings(telemetry_unverified_reports_per_minute=10_000,
                              telemetry_unverified_requests_per_minute=10_000,
                              telemetry_relay_unverified_reports_per_minute=100_000)
     bench = Bench(settings=settings).paired()
@@ -583,7 +607,7 @@ def test_an_unverified_request_claiming_a_verified_connector_changes_nothing_it_
 
 
 def test_2001_unverified_boots_keep_2000_keys_and_an_hour_forgets_one():
-    settings = RelaySettings(dev=True, telemetry_unverified_requests_per_minute=10_000,
+    settings = RelaySettings(telemetry_unverified_requests_per_minute=10_000,
                              telemetry_unverified_reports_per_minute=10_000,
                              telemetry_relay_unverified_reports_per_minute=100_000,
                              telemetry_unverified_reports_per_day=100_000,
@@ -751,7 +775,7 @@ def test_a_request_with_only_printer_messages_is_taken(bench):
 
 def test_the_days_ceiling_drops_printer_messages_past_it_and_writes_one_line():
     size = entry_size(pm(1))
-    settings = RelaySettings(dev=True, telemetry_printer_message_day_bytes=2 * size)
+    settings = RelaySettings(telemetry_printer_message_day_bytes=2 * size)
     bench = Bench(settings=settings).paired()
     answer = post(bench, with_messages([], [pm(1), pm(2), pm(3), pm(4)]), token=bench.token)
     assert answer.get_json()['printer_messages_through'] == 4
@@ -772,7 +796,7 @@ def test_the_days_ceiling_drops_printer_messages_past_it_and_writes_one_line():
 
 
 def test_other_reports_are_kept_after_printer_messages_reach_the_days_ceiling():
-    settings = RelaySettings(dev=True, telemetry_printer_message_day_bytes=1)
+    settings = RelaySettings(telemetry_printer_message_day_bytes=1)
     bench = Bench(settings=settings).paired()
     answer = post(bench, with_messages([report(1, 'error')], [pm(1)]), token=bench.token)
     assert answer.get_json() == {'accepted_through': 1, 'printer_messages_through': 1}
@@ -874,7 +898,7 @@ def test_a_message_that_is_not_an_object_is_a_400(bench, entry, error):
 
 
 def test_with_the_setting_off_a_printer_message_sent_anyway_is_dropped():
-    bench = Bench(settings=RelaySettings(dev=True, printer_messages=False)).paired()
+    bench = Bench(settings=RelaySettings(printer_messages=False)).paired()
     answer = post(bench, with_messages([], [pm(1), pm(2), pm(3)]), token=bench.token)
     assert answer.get_json()['printer_messages_through'] == 3
     assert printer_lines(bench) == []

@@ -1129,8 +1129,10 @@ only through the caller's sign-in: every request of a user must carry the
 front server's sign-in cookie and a current group that the cookie lists. The front
 server answers a request that is not signed in itself, and the page then makes the
 sign-in without the user asking ([the front server's guide](../front/README.md)). A
-connector's requests must carry the connector's token, and outside development are refused
-unless they arrived over HTTPS. One request carries neither: an unpaired connector's offer
+connector's requests must carry the connector's token. They are taken over a plain
+connection as over a secure one: a connector given an address that begins `http://` sends
+its token and fetches sliced files unencrypted, which the owner accepts for whoever sets
+one up; the hosted service's address is a secure one. One request carries neither: an unpaired connector's offer
 of its pairing code.
 
 **What the relay trusts, and what its caller must do.** The relay trusts its caller for

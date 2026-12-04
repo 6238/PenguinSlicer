@@ -765,3 +765,30 @@ needs a change to waitress's parser by path, the bound was so before this batch,
 connector meets it; the front server's details now say plainly that the web server takes in
 up to 7,864,320 bytes of any request before the relay's limits apply, and the stale comment
 in `server.large_body_refusal` is corrected.
+
+**T4.2 (PR-4): the relay's HTTPS refusal goes whole, with the front server's half of
+`RelaySettings.dev`, and the keys test follows the design.** The plan lists the relay's and
+the front server's files; the field cannot leave the relay while the front server passes it,
+so the relay track removed `dev=` from `front/src/penguin_front/relaying.py`, its stand-in
+(`front/tests/relay_fake.py`) and the front tests, each a small hunk. The development
+identity's warning loses its plain-HTTP clause rather than being reworded, since plain HTTP
+no longer depends on it. A fifth test asserted the refusal and the plan's list missed it:
+`test_relay_keys.py::test_the_hosted_relay_hands_the_new_token_only_over_https`. It is a
+security test, but what it held (no token over plain HTTP) is exactly what the approved
+design gives up ("A plain connection"), so it became
+`test_the_relay_hands_the_new_token_over_the_connection_the_connector_chose`, over HTTPS and
+plain HTTP, still asserting that a token under the previous key is answered with a new one.
+The other way, keeping the refusal for a token renewal alone, would break "any address" at
+the first key replacement. The connector's `ConnectorConfig.dev` and `--dev` are T4.1's and
+were left alone; `link_faults.py`, `together/caller.py` and `test_telemetry_together.py` lost
+only `dev=True` on `RelaySettings`.
+
+**T5.3 (PR-5): `connection_checked` is a warning in both tables, its words checked by the
+relay.** One level per event, as for every other; the contract's example carries `warning`,
+so a step that passed is written at that level too. The relay checks `step`, `outcome`,
+`system` and `command` against the contract's words (a word out of `system`'s set is written
+`other`, the only set that has it; a word out of the others drops the field) and takes
+`reason` as a plain text, since the contract fixes it only as "a word" and T5.4 has not named
+its reasons. The other way, a fixed set of reasons now, would drop the field for every reason
+T5.4 adds. The event sits after `printer_messages_dropped`, among the events a connector with
+no token may send.

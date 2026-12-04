@@ -92,9 +92,7 @@ class SlicedFileGone(Exception):
 
 @dataclass(frozen=True)
 class RelaySettings:
-    """The relay's figures. The front server sets `dev` and `printer_messages` and no other
-    field."""
-    dev: bool = False
+    """The relay's figures. The front server sets `printer_messages` and no other field."""
     held_wait_s: float = 55.0
     printer_messages: bool = True
 

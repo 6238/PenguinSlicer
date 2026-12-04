@@ -404,8 +404,11 @@ Everything in this section is not code yet.
   with their examples under
   [contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md). Not built:
   - PR-4, `connector.py` and the connector's code served by the front server, any address,
-    an offer every six seconds and the page asking every second;
-  - PR-5, the connection check;
+    an offer every six seconds and the page asking every second; of it the relay taking
+    plain HTTP always (`RelaySettings.dev` removed) is built, its text in the body;
+  - PR-5, the connection check; of it the relay keeping the `connection_checked` reports,
+    and both halves' tables naming the event, are built
+    ([Connector telemetry](#connector-telemetry)), the connector sending them is not;
   - PR-6, the connector's screen while it runs;
   - PR-7, from the log to a test;
   - PR-8, the fault tables taken from Orca, and their lookup;
@@ -558,8 +561,7 @@ comment line every 15 s (`HEARTBEAT_S`), and hands every path under `/printer/` 
 
    It connects to the simulated printer and prints a pairing code such as `B6MQ-DN77`.
    `--printer-ports` is for the simulated printer only; a real printer uses its own.
-3. **The relay**, behind the stand-in caller (development mode, plain HTTP; never for a
-   real shop). Its records go to a scratch folder removed at the stop (`--state DIR` keeps
+3. **The relay**, behind the stand-in caller (plain HTTP; never for a real shop). Its records go to a scratch folder removed at the stop (`--state DIR` keeps
    them in a folder of your choosing):
 
    ```
@@ -1433,8 +1435,9 @@ it has not ended within 10 s (`STOP_CEILING_S`); a subscription made after the s
 `None` at once. `stop()` also answers every held sync at once, and no sync is held after it
 ([How often a connector talks to the relay](#how-often-a-connector-talks-to-the-relay)).
 
-**`RelaySettings`**, every figure a field with its default: `dev` (False), `held_wait_s`
-(55), `status_per_minute` (120), `progress_per_minute` (120),
+**`RelaySettings`**, every figure a field with its default (the relay takes the
+connector's requests over plain HTTP as over HTTPS, always, and no field changes that):
+`held_wait_s` (55), `status_per_minute` (120), `progress_per_minute` (120),
 `changes_per_minute` (10), `wrong_codes_per_minute` (10), `syncs_per_minute` (120),
 `connector_requests_per_minute` (60), `offers_per_minute` (60),
 `offers_per_address_per_minute` (10), `downloads_per_address_per_minute` (30),
@@ -1740,8 +1743,8 @@ pairing code, a token or a download address.
 gone at the fetch fails the job; the sliced file of a cancelled and of a done delivery job
 not fetched; a name with a double quote, a CR LF or a letter beyond ASCII fetched with a
 header that parses back to it; a sync whose stage is not a string; an old token of a
-connector paired again `unpaired` until it collects its new one; a fetch after a restart; `repair`, `unpaired` and plain
-HTTP refused outside `dev`; a token under the previous key accepted, and
+connector paired again `unpaired` until it collects its new one; a fetch after a restart; `repair` and `unpaired`; a valid
+token over plain HTTP served on every route with a token; a token under the previous key accepted, and
 `previous_key_connectors` naming its connector; a body too large; offers past ten from one
 address while another address passes; the line that ends a delivery job with its figures;
 `start()` running the round on the clock and `stop()` ending it.
@@ -2084,8 +2087,8 @@ the relay's refusal, the guide's recommendation
 **The connector after an unpairing.** A token that verifies but whose group's
 paired-printer record does not name the connector with its token collected is answered
 `403 {"error": "unpaired"}` on the sync, the ack, the start gate and the ping; the
-connector's client raises `Unpaired` for that body only (another `403`, such as
-`{"error": "HTTPS required"}`, is a plain failure, tried again after the wait). On
+connector's client raises `Unpaired` for that body only (another `403` is a plain
+failure, tried again after the wait). On
 `Unpaired`, whichever of the sync, an acknowledgement or the start gate it answered
 (`RunLoop._on_unpaired`), the run loop blanks the token in memory and in the settings
 file, forgets any code and drops every queued acknowledgement, and writes one line on its
@@ -2668,8 +2671,8 @@ replacement refuses every token; `previous_key_connectors` lists exactly the con
 renewed; a renewed token verifies across a restart of the front server; a store that fails
 the move answers the sync and the next sync moves it; an unpairing meanwhile is refused and
 writes nothing; a connector paired after the replacement collects a token under the current
-key; no line holds either key or either token; the hosted relay hands the new token only
-over HTTPS; a record that names another connector by the time the move is written is not
+key; no line holds either key or either token; the relay hands the new token back over the
+connection the sync came by, HTTPS or plain HTTP; a record that names another connector by the time the move is written is not
 moved. In the connector: the new token is saved and used from then on, saved once; one
 that cannot be saved is not used and is taken at the next sync; a settings file that no
 longer parses leaves the old token in use; a token the user replaced by pairing again
@@ -2863,7 +2866,7 @@ of `group`, `user_key`, `delivery`, `connector` and `slice` it concerns, under t
   code, the user key and name, the group and the job.
 - One `connector_request` line for each connector request, with `route`, `status`,
   `connector_version`, and `connector` and `group` once the token is read; each refusal adds its
-  `code` (`rate_limited`, `https_required`, `outdated`, `token_invalid`, `unpaired`,
+  `code` (`rate_limited`, `outdated`, `token_invalid`, `unpaired`,
   `not_paired`, `file_unknown`, `sliced_file_gone`).
 - `delivery_stage` for each change of a delivery job's state or stage, and the line that
   ends it, `delivery_ended`, with `to_printer_s` (from the send to the start command),
@@ -2976,8 +2979,8 @@ many bytes as characters in the line; a missing one is written `unknown`.
 | `429` | `{"error": "rate limited"}`, with `Retry-After` | Waits that long (at least ten seconds, at most 300) and sends again; keeps its reports |
 | anything else, or no answer | | Keeps its reports and tries again with the sync's backoff (5 to 60 s, doubling, shortened by up to a quarter at random, never sooner than ten seconds) |
 
-A telemetry request is refused for no version of the connector. It is refused over plain
-HTTP outside `dev`, as every connector route is. Each answer writes one relay line
+A telemetry request is refused for no version of the connector, and is taken over plain
+HTTP as over HTTPS, as every connector route is. Each answer writes one relay line
 `connector_request` with `route` `telemetry`, its `status`, the connector and its group when
 proven, and on a `200` `verified`, `reports`, `accepted_through`, `printer_messages` (how
 many entries the request's list held; `null` for a request with no list) and
@@ -3066,6 +3069,7 @@ otherwise; a field of the wrong kind is dropped.
 | `connector_late` | warning | A wait of the loop took more than 5 s longer than asked; at most one in ten minutes | `asked_s`, `took_s`, `doing` | yes |
 | `reports_dropped` | warning | Reports were dropped (the memory full, a refused request, a report too large) | `count`, `why` (`memory_full`, `refused`, `too_large`), `since` | yes |
 | `printer_messages_dropped` | warning | Printer messages were dropped by the connector, one report for each reason ([Printer messages](#printer-messages)) | `count`, `bytes` (as the printer sent them), `reason` (`memory`, `too_large`) | yes |
+| `connection_checked` | warning | One step of the connection check, sent by `pair` and `status` without the token even when the connector is paired, so that a `status` beside a running `run` does not replace the relay's telemetry key for that connector. The relay keeps it (PR-5, T5.3); the connector does not send it yet (T5.5, under [To be built](#to-be-built)) | `step` (`ports`, `system`, `tls`, `login`, `first_message`, `file_port`), `outcome` (`ok`, `failed`, `not_reached`), `reason` (a word), `took_ms`, `system` (`macos`, `windows`, `linux`, `other`), `command` (`pair`, `status`) | yes |
 | `job_received` | info | A sync's answer hands it a delivery job | `delivery`, `size_bytes` | no |
 | `fetch_done` | info | The sliced file fetched and checked | `delivery`, `took_ms`, `bytes`, `attempts` | no |
 | `fetch_failed` | warning | One attempt at the fetch fails, answered or not | `delivery`, `attempt`, `reason`, `detail` | no |
@@ -3204,8 +3208,7 @@ pairing code in the display form in a `message` is written with it removed; a ve
 token writes `verified` false with `group` `null` and drops the events not marked "before
 pairing"; a bad token is `401`, a token naming another connector `401`, an unpaired connector's
 token `403`, and nothing is written; a store that fails while a token is proven is `503`
-and the connector's reports are taken at its next request; plain HTTP outside `dev` is `403`;
-a body of exactly 32,768 bytes is taken and one of
+and the connector's reports are taken at its next request; a body of exactly 32,768 bytes is taken and one of
 32,769 without a token is `400`, as is one of 51 reports and one that is not JSON, and each other body not
 of the shape is `400` naming what is wrong (with or without a token), JSON nested 15,000
 deep and an `n` past 10¹² among them; a number past 10¹² is dropped; a missing version or
