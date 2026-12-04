@@ -15,20 +15,14 @@ from dataclasses import dataclass, fields
 
 import tomli_w
 
+from penguin_delivery_connector import commands as commands_module
 from penguin_delivery_connector import paths
 
 DEFAULT_CONFIG_PATH = paths.ConnectorHome(paths.default_home()).config
-#: The command a person runs to pair, named in every message that asks for it. The same
-#: on Windows, macOS and Linux, for a connector started by hand.
-PAIR_COMMAND = "python -m penguin_delivery_connector pair"
-#: The command of a first pairing, named where no settings exist yet: the address is
-#: required then, and a later `pair` takes the one in the settings it finds.
-FIRST_PAIR_COMMAND = f"{PAIR_COMMAND} --backend <PenguinSlicer's address>"
-#: The connector has no address of PenguinSlicer of its own: `pair` is told it (`--backend`),
-#: and this sentence says so when it is not.
-NO_ADDRESS = ("pairing needs PenguinSlicer's address: the address your group opens "
-              "PenguinSlicer at, given as --backend, for example "
-              f"`{PAIR_COMMAND} --backend https://penguinslicer.popcornpenguins.com`")
+#: The connector has no address of PenguinSlicer of its own: `connector.py` gives the one it
+#: was downloaded from, and this sentence says so when there is none.
+NO_ADDRESS = ("there is no address of PenguinSlicer: download connector.py again from the "
+              "address your group opens PenguinSlicer at, and start it from there")
 
 # Fields written to the file, in this order. `path` is where the file lives, not part of
 # it, and `pairing_code` is never written (see ConnectorConfig).
@@ -106,7 +100,7 @@ def _normalize_url(url):
 #: PenguinSlicer is served at the root of its address. The same form the front server holds
 #: the address it writes into `connector.py` to.
 _ADDRESS = re.compile(
-    r'https?://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::(?P<port>[0-9]{1,5}))?')
+    r'(?i:https?)://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::(?P<port>[0-9]{1,5}))?')
 
 
 def check_backend_url(url):
@@ -120,6 +114,15 @@ def check_backend_url(url):
     if form is None or (form['port'] is not None and not 0 < int(form['port']) < 65536):
         raise ValueError(f"{url!r} is not an address of PenguinSlicer: it must be http:// or "
                          "https:// with a host, an optional port and no path")
+
+
+def same_address(one, other):
+    """Do these two name the same PenguinSlicer? Compared as written, but for a trailing
+    slash, the scheme's and the host's case."""
+    def plain(url):
+        scheme, _, rest = _normalize_url(url).partition('://')
+        return scheme.lower(), rest.lower()
+    return plain(one) == plain(other)
 
 
 def load_config(path=DEFAULT_CONFIG_PATH):
@@ -185,7 +188,8 @@ def save_token(token, path=DEFAULT_CONFIG_PATH):
 
 
 def wait_for_config(path=DEFAULT_CONFIG_PATH, *, sleep=time.sleep, clock=time.monotonic,
-                    log=print, interval=5.0, log_every=60.0):
+                    log=print, interval=5.0, log_every=60.0,
+                    commands=commands_module.DEFAULT):
     """Block until the config file can be read, then return it.
 
     `run` may be started before `pair` has been run. Waiting beats exiting: whoever started
@@ -200,11 +204,11 @@ def wait_for_config(path=DEFAULT_CONFIG_PATH, *, sleep=time.sleep, clock=time.mo
         try:
             return load_config(path)
         except FileNotFoundError:
-            reason = f"run `{FIRST_PAIR_COMMAND}` first"
+            reason = f"run {commands.say('pair')} first"
         except UnicodeDecodeError:
             # Saved by an editor in another encoding (Notepad's "Unicode" is UTF-16).
             reason = ("cannot read it: it is not saved as UTF-8 text; save it as UTF-8, "
-                      f"or run `{PAIR_COMMAND}` again")
+                      f"or run {commands.say('pair')} again")
         except (OSError, tomllib.TOMLDecodeError) as exc:
             reason = f"cannot read it: {exc}"
         now = clock()

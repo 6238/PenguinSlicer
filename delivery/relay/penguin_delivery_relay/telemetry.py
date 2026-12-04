@@ -114,7 +114,8 @@ def _row(level, before_pairing, **fields):
 EVENTS = {
     'connector_started': _row('info', True, paired=BOOL,
                            previous_run=frozenset({'clean', 'cut_off', 'first'}),
-                           relay_host=TEXT, printer_model=TEXT),
+                           relay_host=TEXT, printer_model=TEXT, fetched=BOOL,
+                           fetch_error=DETAIL, code_of=TEXT),
     'connector_stopping': _row('info', True,
                             why=frozenset({'keyboard', 'signal', 'unpaired', 'error'}),
                             ran_s=NUMBER),

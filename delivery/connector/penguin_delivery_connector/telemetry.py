@@ -77,7 +77,8 @@ SECRET, HOME, FOLDER = '<secret>', '<home>', '<folder>'
 
 #: The first set of events: (level, may a connector with no token send it, its fields).
 EVENTS = {
-    'connector_started': ('info', True, ('paired', 'previous_run', 'relay_host', 'printer_model')),
+    'connector_started': ('info', True, ('paired', 'previous_run', 'relay_host', 'printer_model',
+                                         'fetched', 'fetch_error', 'code_of')),
     'connector_stopping': ('info', True, ('why', 'ran_s')),
     'connector_unpaired': ('warning', True, ()),
     'pairing_offered': ('info', True, ('code_valid_s',)),
@@ -107,7 +108,11 @@ EVENTS = {
     'error': ('error', True, ('doing', 'kind', 'message', 'where', 'trace', 'delivery')),
 }
 
-_LENGTHS = {'detail': MAX_DETAIL_CHARS, 'trace': MAX_TRACE_CHARS}
+#: The most characters of `connector_started`'s `fetch_error`, the last lines of `uv`'s error.
+MAX_FETCH_ERROR_CHARS = 400
+
+_LENGTHS = {'detail': MAX_DETAIL_CHARS, 'trace': MAX_TRACE_CHARS,
+            'fetch_error': MAX_FETCH_ERROR_CHARS}
 
 #: The packages whose frames a trace names: the connector's and the printer library's.
 TRACED_PACKAGES = ('penguin_delivery_connector', 'bambulabs_api')

@@ -48,6 +48,7 @@ import traceback
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
+from penguin_delivery_connector import commands as commands_module
 from penguin_delivery_connector import config as config_module
 from penguin_delivery_connector import pairing
 from penguin_delivery_connector import printer as printer_module
@@ -309,8 +310,10 @@ class RunLoop:
                  save_token=config_module.save_token, rand=random.random, instance=None,
                  start_record_path=None, stopping=None, pairing_code_path=None,
                  new_code=pairing.generate_pairing_code, held_executor=None, telemetry=None,
-                 exchange_interval=EXCHANGE_INTERVAL):
+                 exchange_interval=EXCHANGE_INTERVAL, commands=commands_module.DEFAULT):
         self.config = config
+        #: The commands as this computer takes them, for the lines that name one.
+        self.commands = commands
         #: How often the pairing code is offered for a token: EXCHANGE_INTERVAL, unless
         #: `run --pairing-offer-seconds` gives another (a setting for the joined suite).
         self.exchange_interval = float(exchange_interval)
@@ -579,7 +582,7 @@ class RunLoop:
             if self._due(self.last_not_paired_log_at, IDLE_LOG_EVERY):
                 self.last_not_paired_log_at = self.clock()
                 self.log(f"the printer connector is not paired and sends nothing to PenguinSlicer: run "
-                         f"`{config_module.PAIR_COMMAND}` on this computer, then type the "
+                         f"{self.commands.say('pair')} on this computer, then type the "
                          "code it shows into PenguinSlicer")
             return
         now = self.clock()
@@ -636,7 +639,7 @@ class RunLoop:
         self._note('connector_unpaired')
         self.log("the printer connector has been unpaired in PenguinSlicer and sends nothing more "
                  "to it. To pair it again, run "
-                 f"`{config_module.PAIR_COMMAND}` on this computer and type the code it "
+                 f"{self.commands.say('pair')} on this computer and type the code it "
                  "shows into PenguinSlicer, in the printer details")
 
     def _exchange(self, code):

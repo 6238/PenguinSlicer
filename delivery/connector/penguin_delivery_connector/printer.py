@@ -5,9 +5,9 @@ the relay and the caller use, plus the printer's stage -- a pure function of a d
 so a captured fixture pins it. `PrinterLink` is the thin shim over the library: connect,
 read, upload, verify, delete, start.
 
-The library is imported lazily, inside connect(), so this module imports (and its tests
-run) on a machine that does not have it -- which is what keeps `make test` honest when
-bambulabs_api is absent.
+The library is imported at the top, as every module of the package imports what it uses:
+`connector.py`'s entry imports every module before it runs a command (entry.py), so that a
+later reinstall of the package beside a running `run` changes no code `run` goes on to use.
 
 **The library's own log.** bambulabs_api logs through the `bambulabs_api` logger, and some
 of its lines look like failures when nothing failed (the H2S's `426 Failure reading
@@ -17,6 +17,7 @@ upload's evidence; warnings and errors at other times are passed to the connecto
 plain line beginning "printer library said:", and everything below a warning is dropped.
 """
 
+import json
 import logging
 import os
 import re
@@ -24,6 +25,10 @@ import socket
 import sys
 import threading
 import time
+
+import bambulabs_api
+
+from penguin_delivery_connector.telemetry import connect_reason
 
 #: The MQTT reason codes of a refused login: 4 and 5 (MQTT 3.1.1, "bad user name or
 #: password", "not authorized") and 134 and 135 (MQTT 5): the access code refused.
@@ -702,7 +707,6 @@ class PrinterLink:
         """The library's callback for an attempt whose connection failed: called inside the
         library's handler of the error, so the error is the one being handled."""
         error = sys.exc_info()[1]
-        from penguin_delivery_connector.telemetry import connect_reason
         self._tell('failed', reason=connect_reason(error) if error else 'other',
                    detail=_one_line(error) if error else 'the connection failed',
                    next_try_s=self._next_try_s())
@@ -719,9 +723,6 @@ class PrinterLink:
             printer = self._factory(self.ip, self.access_code, self.serial)
             self._listen(printer)
             return printer
-        # Imported here, not at module scope: printer.py must import on a machine without
-        # the library so the rest of the connector's tests still run.
-        import bambulabs_api
         printer = bambulabs_api.Printer(self.ip, self.access_code, self.serial)
         self._listen(printer)
         # The library parses each status document inside paho's network thread, and paho
@@ -1005,7 +1006,6 @@ def _carries_main_state(message):
     """Does this MQTT message's status document name the printer's main state? Never
     raises: a message that is not JSON names nothing."""
     try:
-        import json
         document = json.loads(getattr(message, 'payload', b'') or b'')
         report = document.get('print') if isinstance(document, dict) else None
         return isinstance(report, dict) and report.get('gcode_state') not in (None, '')
@@ -1035,9 +1035,7 @@ def discover(timeout=5.0, *, sock_factory=None, clock=None):
     PROVISIONAL: the exact SSDP header names are not yet confirmed on the H2S. The parser below
     accepts any `Key: value` header line and reads the ones Bambu is documented to send, so
     an unexpected name shows up as a missing field rather than a crash."""
-    import time as _time
-
-    clock = clock or _time.monotonic
+    clock = clock or time.monotonic
     if sock_factory is not None:
         sock = sock_factory()
     else:

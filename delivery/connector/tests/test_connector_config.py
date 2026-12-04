@@ -159,7 +159,7 @@ class TestBackendUrlPolicy(ConfigTempFile):
     def test_no_address_names_what_is_needed(self):
         with self.assertRaises(ValueError) as caught:
             cfg.check_backend_url('')
-        self.assertIn("PenguinSlicer's address", str(caught.exception))
+        self.assertIn('there is no address of PenguinSlicer', str(caught.exception))
 
     def test_a_trailing_slash_is_stripped_on_save(self):
         self.write(backend_url='https://example.test/')
@@ -279,7 +279,7 @@ class TestWaitForConfig(ConfigTempFile):
         self.assertEqual(got.connector_id, 'd3f8a61c09b27e450')
         self.assertEqual(len(logged), 1)
         self.assertIn('it is not saved as UTF-8 text; save it as UTF-8, or run '
-                      '`python -m penguin_delivery_connector pair` again', logged[0])
+                      '`uv run connector.py pair` again', logged[0])
         self.assertNotIn('sudo', logged[0])
 
     def test_a_missing_file_names_the_command_that_works_on_every_system(self):
@@ -292,8 +292,7 @@ class TestWaitForConfig(ConfigTempFile):
 
         cfg.wait_for_config(self.path, sleep=sleep, clock=lambda: 0.0,
                             log=lambda *a: logged.append(' '.join(str(x) for x in a)))
-        self.assertIn("run `python -m penguin_delivery_connector pair --backend <PenguinSlicer's "
-                      "address>` first", logged[0])
+        self.assertIn("run `uv run connector.py pair` first", logged[0])
         self.assertNotIn('sudo', logged[0])
 
 

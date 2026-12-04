@@ -282,8 +282,7 @@ class TestPair(PairTestCase):
         """The connector runs by hand on any platform: pair writes the file and says how to
         run the connector, and that is all."""
         self.run_pair(['10.0.0.42', '01P00A', '12345678'])
-        self.assertIn(f'python -m penguin_delivery_connector run --home {self.dir}',
-                      self.out.getvalue())
+        self.assertIn('  `uv run connector.py run`', self.out.getvalue())
 
     def test_pair_names_the_printer_connector_on_its_screen(self):
         """The design of Thu 2026-12-03, "The words a user reads": the connector's own screen
@@ -660,7 +659,7 @@ class TestRun(RunTestCase):
 
         self.assertEqual(self.run_run(sleep=fix_it_after_two_waits), 0)
         text = self.out.getvalue()
-        self.assertIn('run `python -m penguin_delivery_connector pair` first', text)
+        self.assertIn('run `uv run connector.py pair` first', text)
         self.assertNotIn('sudo', text)
         self.assertEqual(len(self.clock.slept), 2)
         self.assertEqual(self.clock.slept, [5.0, 5.0])
@@ -864,9 +863,8 @@ class TestStatus(unittest.TestCase):
         missing = os.path.join(self.dir, 'gone.toml')
         rc = self.run_status(self.healthy_relay(), path=missing)
         self.assertEqual(rc, 1)
-        # The first pair needs PenguinSlicer's address, so the sentence names it.
-        self.assertIn("Run `python -m penguin_delivery_connector pair --backend <PenguinSlicer's "
-                      "address>` first.", self.out.getvalue())
+        # connector.py gives the address, so the sentence names only the command.
+        self.assertIn("Run `uv run connector.py pair` first.", self.out.getvalue())
 
 
 class PingingRelay(FakeRelay):
@@ -917,9 +915,8 @@ class TestParser(unittest.TestCase):
             self.assertEqual(args.config, '/tmp/c.toml')
 
     def test_the_help_names_the_printer_connector_and_never_a_bare_connector(self):
-        """The command's name, `penguin_delivery_connector`, is a command, not a word. The
-        default home is fixed here, so a home folder whose path says "connector" cannot fail
-        the test."""
+        """The file's name, `connector.py`, is a file, not a word. The default home is fixed
+        here, so a home folder whose path says "connector" cannot fail the test."""
         with mock.patch.object(main_mod.paths, 'default_home', lambda: '/home/a/.penguin'):
             parser = main_mod.build_parser()
         [commands] = [action for action in parser._actions
@@ -930,7 +927,8 @@ class TestParser(unittest.TestCase):
         self.assertIn('The printer connector', text)
         self.assertIn('run the printer connector until stopped', text)
         self.assertIn('pair the printer connector again: keep its id, forget its token', text)
-        self.assertEqual(re.findall(r'(?<!printer )\bconnectors?\b', text, re.IGNORECASE), [])
+        self.assertEqual(re.findall(r'(?<!printer )\bconnectors?\b(?!\.py)', text,
+                                    re.IGNORECASE), [])
 
     def test_no_command_prints_the_help_and_fails(self):
         out = io.StringIO()

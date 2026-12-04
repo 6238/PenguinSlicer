@@ -41,8 +41,8 @@ class TestTheAddressIsRequired(PairTestCase):
         rc = self.run_pair(['10.0.0.42', '01P00A', '12345678'], argv=[], backend=None)
         self.assertEqual(rc, 2)
         text = self.out.getvalue()
-        self.assertIn("needs PenguinSlicer's address", text)
-        self.assertIn('--backend', text)
+        self.assertIn("there is no address of PenguinSlicer: download connector.py again", text)
+        self.assertNotIn('--backend', text)
         self.assertFalse(os.path.exists(self.path))
         self.assertEqual(FakePrinterLink.instances, [])          # asks the printer nothing
 
@@ -269,8 +269,7 @@ class TestStatusInPlainWords(unittest.TestCase):
 
     def test_a_connector_with_no_token_and_no_code_says_how_to_pair(self):
         text = self.status('', PingingRelay())
-        self.assertIn('PenguinSlicer: not paired: run `python -m penguin_delivery_connector pair`',
-                      text)
+        self.assertIn('PenguinSlicer: not paired: run `uv run connector.py pair`', text)
 
     def test_a_token_penguinslicer_refuses_is_said_in_plain_words(self):
         from penguin_delivery_connector.relay_client import TokenRejected, Unpaired

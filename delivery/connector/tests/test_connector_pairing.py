@@ -304,7 +304,7 @@ class TestOffering(LoopCase):
             self.clock.advance(30)
         self.assertEqual(self.relay.exchanges, [])
         self.assertEqual(self.relay.syncs, [])
-        self.assertEqual(len(self.lines('python -m penguin_delivery_connector pair')), 7)
+        self.assertEqual(len(self.lines('`uv run connector.py pair`')), 7)
 
     def test_a_code_written_by_pair_while_it_runs_is_taken_up(self):
         self.relay.exchange_result = None
@@ -410,7 +410,7 @@ class TestUnpaired(LoopCase):
         loop.tick()
         lines = self.lines('unpaired')
         self.assertEqual(len(lines), 1)
-        self.assertIn('python -m penguin_delivery_connector pair', lines[0])
+        self.assertIn('`uv run connector.py pair`', lines[0])
         self.assertIn('PenguinSlicer', lines[0])
         self.assertEqual(cfg.load_config(self.path).token, '')
         self.assertIsNone(self.relay.token)

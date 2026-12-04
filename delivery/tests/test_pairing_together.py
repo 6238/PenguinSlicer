@@ -176,7 +176,7 @@ def test_after_an_unpairing_the_connector_is_refused_says_so_and_sends_nothing(s
     shop.tick(5)                                  # the next sync is refused
     assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 403
     unpaired = shop.lines('has been unpaired')
-    assert len(unpaired) == 1 and 'python -m penguin_delivery_connector pair' in unpaired[0]
+    assert len(unpaired) == 1 and '`uv run connector.py pair`' in unpaired[0]
     assert cfg.load_config(shop.config_path).token == ''
     made = len(shop.session.calls)
     for _ in range(120):                          # an hour

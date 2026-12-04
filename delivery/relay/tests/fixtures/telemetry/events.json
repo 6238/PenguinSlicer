@@ -2,7 +2,7 @@
   "about": "Connector telemetry's first set of events (delivery/README-details.md, \"Connector telemetry\"): one example report of each event with exactly its fields, its level and whether a connector with no token may send it. The relay's tests send each and read its line; the connector's tests check that the connector's own table names the same events, levels and fields. A connector in another language is checked against this file.",
   "reports": [
     {"event": "connector_started", "level": "info", "before_pairing": true,
-     "fields": {"paired": true, "previous_run": "cut_off", "relay_host": "print.penguinslicer.example", "printer_model": "H2S"}},
+     "fields": {"paired": true, "previous_run": "cut_off", "relay_host": "print.penguinslicer.example", "printer_model": "H2S", "fetched": false, "fetch_error": "error: Request failed after 2 retries", "code_of": "3f9c2a7e01bd"}},
     {"event": "connector_stopping", "level": "info", "before_pairing": true,
      "fields": {"why": "keyboard", "ran_s": 5400}},
     {"event": "connector_unpaired", "level": "warning", "before_pairing": true,
