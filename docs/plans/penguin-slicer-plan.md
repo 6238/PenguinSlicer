@@ -337,7 +337,18 @@ As of Wed 2026-12-02:
   fakes only; from Sat 2026-11-28 the front server runs its relay, joined to the real connector
   and the simulated printer on one machine, and the wizard in Chromium over them. Phase 5 is
   built and joined against the simulated printer and unproven at the H2S. Its state is in
-  [its guide](../../delivery/README.md).
+  [its guide](../../delivery/README.md). The owner's first setup at the H2S
+  ([its record](../orchestration/printer/first-setup-at-the-h2s.md)) led to
+  [the design of printer delivery after the first prints](../specs/2026-12-03-printer-after-first-prints-design.md),
+  approved Fri 2026-12-04, and to
+  [its implementation plan](2026-12-04-printer-after-first-prints-plan.md), fifteen pull
+  requests. The first renamed the program that runs where the printer can be reached to
+  the printer connector. The second fixes the contracts: every name and shape that passes
+  between the components, written under "To be built" in each contract with its examples
+  under `contracts/examples/to-be-built/`, the words a user reads and a stage's label,
+  and a standing check that the connector's old name stays out of the tree. The
+  thirteen after it build the rest, each listed by name in the "To be built" section of
+  [printer delivery's details](../../delivery/README-details.md#to-be-built).
 - **The mockup** is at version 8, which the owner accepted as the last version on Thu
   2026-11-26, every step reviewed. It is kept as the reference for the look, with its
   [DECISIONS.md](../mockups/print-wizard/DECISIONS.md); the wizard's guide says where

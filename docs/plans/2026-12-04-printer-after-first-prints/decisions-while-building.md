@@ -432,3 +432,29 @@ review gave the examples of PR-10, PR-13 and PR-14 that T2.9 wrote the PR-10 fie
 `printer_fault` and a delivery job's id in `last_print`) and a Keys row each, rather than
 narrowing the rule that every final report carries `printer_fault`: one rule with no
 exception is the simpler thing for the builders of PR-10 and PR-14.
+
+**T2.12 (PR-2): the standing check passes over the mockup's folder,** `docs/mockups/print-wizard/`,
+as it does the dated records. The check found the old name once outside the words tests, in
+the mockup's `DECISIONS.md` (an old error code), and `CLAUDE.md` says the mockup is never
+edited. The other way, renaming the code there, would edit the reference the wizard is held
+to. The one other finding, a docstring in `slice/src/penguin_slice/jobs.py` that called the
+sweeper's thread by the old name, now says "a background thread (Python's thread flag set)".
+
+**T2.12 (PR-2): the passed-over files are the scripts and words tests that spell the old name,**
+each named in the script: `check_no_old_name.py` itself, `check_user_words.py`,
+`check_to_be_built.py`, `delivery/tests/test_words.py`, `delivery/tests/test_secret_guard.py`,
+`delivery/relay/tests/test_relay_service.py`, `front/tests/test_words.py`,
+`wizard/tests/user-words.test.js` and `delivery/relay/tests/records_before_the_rename.py`. A
+whole file is passed over rather than a marked line: the list stays short, and the files are
+the ones whose purpose is to look for the word. The other way, a marker comment on each
+allowed line, would be finer but spreads the rule over nine files. Python's thread flag is
+taken out of a line (`daemon=True` or `False`, and `.daemon`) before the line is searched, so
+a line holding both the flag and the word elsewhere is still refused; the self-test holds that.
+
+**T2.12 (PR-2): every fast suite runs the standing check, the wizard's included.** The slice
+service's, printer delivery's and the front server's suites run it beside
+`check_user_words.py`. The wizard's suite runs no contract script in pytest, so a new file,
+`wizard/tests/python/test_no_old_name.py`, runs the check and its self-test in its tools'
+tests, as the task's "so every fast suite runs it" asks. The other way, only where
+`check_user_words.py` runs, would leave the wizard's suite blind to it. A binary file (a NUL in
+its first 8,000 bytes, git's own rule) has its path checked and its bytes not.

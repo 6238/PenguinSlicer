@@ -1797,7 +1797,20 @@ met the H2S. Joined:
   wire changed with no old form kept and no version had been released; old and new
   together are tested again when abilities are built
   ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
-  "Old and new together").
+  "Old and new together"). From then on, a connector that lists no abilities stands for an
+  older connector, across the two halves.
+
+**Not built of phase 5: printer delivery after the first prints at the H2S**
+([the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+[its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)). Its
+shapes are written in the contracts, marked as not yet built, and none of its code is. The
+front server's part: the printer's own messages kept in the log folder, which keeps ninety
+days and stays within a size; the printer connector's code served to anyone who asks, so that
+setting it up is a download and two short commands; the printer's status carrying the stages
+the printer was seen in, this print's figures, the printer's fault in its own words and a
+print of the group sent by another user; stopping a print from the page; what the plate needs
+checked against the printer's nozzle; and the filament source a user chose carried with the
+send. The words of the printer's example files already say "the printer connector".
 
 **Built of phase 5 since:** the command that lists the connectors still to be given a new
 token after the relay's secret key is replaced ([Secrets](#secrets)), and the warning a

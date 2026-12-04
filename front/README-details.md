@@ -3827,6 +3827,33 @@ against the simulated printer; nothing has met the H2S. The build records are
     development identity's warning on an address other than loopback
     ([The development identity](#the-development-identity)).
 
+**After the first prints at the H2S**
+([the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+[its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)). Built:
+the words of the printer requests' example files, which say "the printer connector" and never
+the connector's names of before its rename, read by `tests/test_words.py` (PR-2). The shapes of
+the items below are fixed under "To be built" in
+[the page's contract](../contracts/wizard-front-server.md) and
+[the relay and its caller](../contracts/relay-caller.md#to-be-built-printer-delivery-after-the-first-prints),
+with their examples under
+[contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md); the front tests
+read only the contract's as-built rows until each is built. Not built, each in the pull request
+named:
+
+12. **The connector's abilities through the front server, and a printer message in the log**:
+    the relay's telemetry lines that carry a printer message written to the log folder, and the
+    log folder kept to ninety days and a size (PR-3, T3.3, T3.10, T3.11). Not built.
+13. **`GET /connector.py` and `GET /connector/<wheel>`**, the connector's code served with no
+    sign-in (PR-4, T4.5). Not built.
+14. **The printer object's new fields and the stand-in that follows them**: the stages seen,
+    this print's figures, the printer's fault, and a delivery job of the group (PR-9, T9.5;
+    PR-10, T10.3). Not built.
+15. **`POST /api/printer/print-stop`**, the page's print stop (PR-11, T11.5). Not built.
+16. **What the plate needs, passed from the sliced file's summary** to the send's checks
+    (PR-13, T13.4). Not built.
+17. **The send's `print_from`**, carried to the relay and refused when malformed (PR-14, T14.3).
+    Not built.
+
 ### In no phase
 
 The configuration's edit screens; permissions inside a group; more than one printer for a

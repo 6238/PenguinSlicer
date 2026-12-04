@@ -302,6 +302,30 @@ def test_the_contracts_examples_hold_none_of_the_old_words():
     assert CHECK_USER_WORDS.check(pathlib.Path(REPOSITORY)) == []
 
 
+def _check_no_old_name():
+    """contracts/scripts/check_no_old_name.py, the standing check that the printer
+    connector's name of before its rename is in no tracked file, run wherever
+    check_user_words.py is."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        'check_no_old_name',
+        os.path.join(REPOSITORY, 'contracts', 'scripts', 'check_no_old_name.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+NO_OLD_NAME = _check_no_old_name()
+
+
+def test_no_tracked_file_holds_the_connectors_name_of_before_the_rename():
+    assert NO_OLD_NAME.check(pathlib.Path(REPOSITORY)) == []
+
+
+def test_the_check_of_the_old_name_fails_on_each_name_it_plants():
+    assert NO_OLD_NAME.self_test() == []
+
+
 def test_the_contracts_check_refuses_a_planted_old_word_in_a_front_example(tmp_path):
     """A front server's example, which no test of printer delivery's codes reads, saying the
     computer is beside the printer is refused by the contracts' own check."""

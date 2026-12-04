@@ -38,6 +38,17 @@ for the builders of both sides: no contract leaves a name for one builder to set
   same name in both: `printer`, `filament` and `process` for Orca's profile names,
   `overrides` for settings that replace values of the process profile, `units` (`"mm"` or
   `"in"`) for a part's units label, `sha256` for the hash of a part's bytes.
+- **The printer connector has one name.** The program that runs on a computer that reaches
+  the printer is the printer connector, in code, file names, documents and the sentences a
+  user reads ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+  "The words a user reads"). `python3 contracts/scripts/check_no_old_name.py` (standard
+  library only), run by every fast suite, lists the tracked files and fails, naming the
+  file and the line, when its name of before the rename is in a file's text or name, in any
+  letter case. It passes over the dated records under `docs/` (specs, plans, build
+  records, handoffs, research and the mockup), the words tests that spell the old name in
+  their own patterns, the relay's test records written before the rename, and Python's own
+  thread flag. `--self-test` plants the old name in a field, a test's name and a file's
+  name and fails unless the check fails on each.
 - **A change in one commit.** Example files for each contract are in `examples/`. A change
   to a contract changes its definition, its examples and the tests of every component that
   uses it, in one commit.
@@ -64,8 +75,7 @@ code of a "To be built" table whose row names an example has that example; and n
 there has the same bytes as the as-built one of the same path. An example that a table
 headed "Example" and "Keys" under a "To be built" heading names has exactly the keys its
 row lists, at its top and at each key path the row lists keys under; every example under
-`to-be-built/connector-relay/` has such a row. Until every row's file is
-written, it runs with `--allow-missing`, which passes a row whose file is not there yet.
+`to-be-built/connector-relay/` has such a row.
 `--self-test` plants one bad file of each kind and fails unless the check fails on each.
 
 ## Sizes a user reads

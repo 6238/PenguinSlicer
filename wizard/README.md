@@ -3016,7 +3016,7 @@ no frame rate to report, and sends no summary. The layout code failing on a part
 the page asking the layout code for something wrong, which is reported as the page's own failure.
 
 Of phase 5, every item but one is built and joined with the real front server, relay and connector
-against the simulated printer, and unproven at the H2S; the one not built is the last below. The wizard's fast tests and browser tests run it
+against the simulated printer, and unproven at the H2S; the one not built is the paired printer's name on the Layout step, below, and the work of the design after the first prints at the H2S, listed after it, is not built either. The wizard's fast tests and browser tests run it
 against a stand-in that answers every printer request as the contract and its examples say; the
 joined suite runs it over the real chain (the last item below). Built:
 
@@ -3128,6 +3128,18 @@ joined suite runs it over the real chain (the last item below). Built:
   figures ([What is on the step](#what-is-on-the-step)) is to name the paired printer by the
   name the printer reports. As built it names the printer profile of the configuration
   ("Bambu Lab H2S 0.6 nozzle: plate 340 × 320 mm, …") whether a printer is paired or not.
+- **Built: the printer connector's one name.** Every sentence the wizard shows, and the page
+  on how to pair a printer, say "the printer connector" and "the computer the printer
+  connector runs on", never the connector's names of before its rename.
+- **Not built: printer delivery after the first prints at the H2S**
+  ([the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+  [its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)),
+  whose shapes are written in the contract and none of whose code is: the page asking every
+  second after a pairing until it is done; the print card's ticks for the stages the printer
+  was seen in, a figure shown only once it is this print's, and a print waiting for a person
+  in the printer's own words; the card for a user of the group who did not send the print,
+  and one line for how a print ended; Stop print on the card; Send turned off for a plate
+  sliced for another nozzle; and "Print from", the filament source chosen on the Send step.
 
 What waits for the real printer. Everything else above is built and joined against the simulated
 printer, and unproven at the H2S. What a real printer reports while it heats, waits and fails, and

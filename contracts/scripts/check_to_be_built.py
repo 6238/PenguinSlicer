@@ -7,7 +7,7 @@ contracts/examples/to-be-built/, where no component's test reads it as built. Th
 checks, with nothing but the standard library, and prints each fault naming the file:
 
 1. every file under to-be-built/ is named in that folder's README.md, and every file the
-   README names is there (with --allow-missing, a row whose file does not exist yet passes);
+   README names is there;
 2. every .json file parses, and every .txt stream example parses line by line as a stream
    of server-sent events (`event:`, `data:`, `id:` or `retry:` lines, blank lines between
    events, each `data:` a JSON value);
@@ -26,7 +26,7 @@ checks, with nothing but the standard library, and prints each fault naming the 
    of a list's items taken together); and every .json under to-be-built/connector-relay/ has
    such a row.
 
-    python3 contracts/scripts/check_to_be_built.py [--allow-missing] [<root>]
+    python3 contracts/scripts/check_to_be_built.py [<root>]
     python3 contracts/scripts/check_to_be_built.py --self-test
 
 It exits 1 when there is any fault, 0 and "ok" otherwise. --self-test plants one bad file of
@@ -207,7 +207,7 @@ def _key_set_faults(where, value, paths):
     return faults
 
 
-def check(root, allow_missing=False):
+def check(root):
     """The faults of the tree at `root`, each a line naming its file; empty when none."""
     faults = []
     contracts = root / "contracts"
@@ -230,14 +230,14 @@ def check(root, allow_missing=False):
         if name not in named:
             faults.append(f"contracts/examples/to-be-built/{name}: not named in the folder's README.md")
     for name in named:
-        if name not in present and not allow_missing:
+        if name not in present:
             faults.append(f"contracts/examples/to-be-built/README.md: names {name}, which is not there")
 
     keys_of = {}
     for contract in sorted(contracts.glob("*.md")):
         for example, paths in _tables_of_keys(contract.read_text(encoding="utf-8")):
             keys_of[example] = paths
-            if example not in present and not allow_missing:
+            if example not in present:
                 faults.append(f"contracts/{contract.name}: its table of keys names {example}, "
                               f"which is not under contracts/examples/to-be-built/")
 
@@ -405,80 +405,80 @@ def _write(path, text):
 
 
 def _bad_cases():
-    """Each (name, what it plants in a good tree, a word the fault must hold, allow_missing)."""
+    """Each (name, what it plants in a good tree, a word the fault must hold)."""
     tbb = lambda root: root / "contracts" / "examples" / "to-be-built"
     good = lambda root: tbb(root) / "wizard-front" / "good.json"
     sync = lambda root: tbb(root) / "connector-relay" / "good-sync.json"
     cases = [
         ("a file the README does not name",
-         lambda r: _write(tbb(r) / "wizard-front" / "stray.json", "{}"), "stray.json", True),
+         lambda r: _write(tbb(r) / "wizard-front" / "stray.json", "{}"), "stray.json"),
         ("a file the README names and the folder lacks",
          lambda r: _write(tbb(r) / "README.md", _README + "| `gone.json` | Gone | PR-0 |\n"),
-         "gone.json", False),
+         "gone.json"),
         ("a .json that does not parse",
-         lambda r: good(r).write_text('{"error": '), "good.json", True),
+         lambda r: good(r).write_text('{"error": '), "good.json"),
         ("a stream line that is no field",
          lambda r: (tbb(r) / "wizard-front" / "good-events.txt").write_text(
-             _GOOD_EVENTS + "progress happened\n"), "good-events.txt", True),
+             _GOOD_EVENTS + "progress happened\n"), "good-events.txt"),
         ("a stream's data that does not parse",
          lambda r: (tbb(r) / "wizard-front" / "good-events.txt").write_text(
-             _GOOD_EVENTS + "event: progress\ndata: {\"job\"\n\n"), "good-events.txt", True),
+             _GOOD_EVENTS + "event: progress\ndata: {\"job\"\n\n"), "good-events.txt"),
         ("an error report without its detail",
-         lambda r: good(r).write_text(json.dumps({"error": _report(detail=None)})), "detail", True),
+         lambda r: good(r).write_text(json.dumps({"error": _report(detail=None)})), "detail"),
         ("an error report without its remedy",
-         lambda r: good(r).write_text(json.dumps({"error": _report(remedy=None)})), "remedy", True),
+         lambda r: good(r).write_text(json.dumps({"error": _report(remedy=None)})), "remedy"),
         ("an error report in a stream without its retryable",
          lambda r: (tbb(r) / "wizard-front" / "good-events.txt").write_text(
              _GOOD_EVENTS + "event: progress\ndata: "
              + json.dumps({"job": "j1", "error": _report(retryable=None)}) + "\n\n"),
-         "retryable", True),
+         "retryable"),
         ("a word a user never reads",
          lambda r: good(r).write_text(json.dumps({"error": _report(
-             message="The printer's disk is full.")})), "disk", True),
+             message="The printer's disk is full.")})), "disk"),
         ("a To be built row naming an example that is not there",
          lambda r: (r / "contracts" / "a-contract.md").write_text(_CONTRACT.replace(
              "## Built", "| `delivery.other_thing` | `absent.json` |\n\n## Built")),
-         "absent.json", True),
+         "absent.json"),
         ("a row under a deeper heading inside To be built naming an example that is not there",
          lambda r: (r / "contracts" / "a-contract.md").write_text(_CONTRACT.replace(
              "## Built", "### Deeper\n\n| `delivery.deeper_thing` | `absent-deeper.json` |\n\n"
              "## Built")),
-         "absent-deeper.json", True),
+         "absent-deeper.json"),
         ("a To be built row naming a to-be-built/ path whose file is only as built",
          lambda r: (_write(r / "contracts" / "examples" / "wizard-front" / "only-built.json",
                            '{"as": "built"}\n'),
                     (r / "contracts" / "a-contract.md").write_text(_CONTRACT.replace(
                         "## Built", "| `delivery.other_thing` | "
                         "`to-be-built/wizard-front/only-built.json` |\n\n## Built"))),
-         "only-built.json", True),
+         "only-built.json"),
         ("an error report inside a list without its detail",
          lambda r: good(r).write_text(json.dumps({"errors": [_report(detail=None)]})),
-         "detail", True),
+         "detail"),
         ("a to-be-built example with the bytes of the as-built one",
          lambda r: (r / "contracts" / "examples" / "wizard-front" / "good.json").write_bytes(
-             good(r).read_bytes()), "good.json", True),
+             good(r).read_bytes()), "good.json"),
         ("a connector-relay example that lacks a key of its table",
-         lambda r: sync(r).write_text(json.dumps(_sync(state=None))), "lacks 'state'", True),
+         lambda r: sync(r).write_text(json.dumps(_sync(state=None))), "lacks 'state'"),
         ("a connector-relay example with a key its table does not list",
-         lambda r: sync(r).write_text(json.dumps(_sync(stage="printing"))), "has 'stage'", True),
+         lambda r: sync(r).write_text(json.dumps(_sync(stage="printing"))), "has 'stage'"),
         ("a connector-relay example whose object lacks a key of its table",
          lambda r: sync(r).write_text(json.dumps(_sync(printer={"model": "H2S"}))),
-         "lacks 'serial'", True),
+         "lacks 'serial'"),
         ("a connector-relay example whose list's items lack a key of its table",
          lambda r: sync(r).write_text(json.dumps(_sync(
-             printer_messages=[{"seq": 1, "message": {}}]))), "lacks 'raw_base64'", True),
+             printer_messages=[{"seq": 1, "message": {}}]))), "lacks 'raw_base64'"),
         ("a connector-relay example in no table of keys",
          lambda r: (_write(tbb(r) / "connector-relay" / "stray-sync.json", "{}"),
                     _write(tbb(r) / "README.md", _README
                            + "| `connector-relay/stray-sync.json` | Stray | PR-0 |\n")),
-         "in no table of keys", True),
+         "in no table of keys"),
         ("a connector-relay example with null where its table lists an object's keys",
          lambda r: sync(r).write_text(json.dumps(dict(_GOOD_SYNC, printer=None))),
-         "holds no object at printer", True),
+         "holds no object at printer"),
         ("a table of keys naming an example that is not there",
          lambda r: (r / "contracts" / "a-contract.md").write_text(_CONTRACT.replace(
              "\n\n## Built", "\n| `connector-relay/absent-sync.json` | `state` |\n\n## Built")),
-         "absent-sync.json", False),
+         "absent-sync.json"),
     ]
     # One sentence for each of NOT_THE_CONNECTORS_WORDS, with the words its fault must name.
     old = [("Start the daemon.", "daemon"),
@@ -491,7 +491,7 @@ def _bad_cases():
         for field in ("message", "remedy"):
             cases.append((f"the old words {sentence!r} in the {field}",
                           lambda r, s=sentence, f=field: good(r).write_text(
-                              json.dumps({"error": _report(**{f: s})})), words, True))
+                              json.dumps({"error": _report(**{f: s})})), words))
     return cases
 
 
@@ -504,21 +504,12 @@ def self_test():
         faults = check(root)
         if faults:
             wrong.append(f"the good tree has faults: {faults}")
-    with tempfile.TemporaryDirectory() as folder:
-        root = Path(folder) / "missing"
-        _plant_good(root)
-        _write(root / "contracts" / "examples" / "to-be-built" / "README.md",
-               _README + "| `connector-relay/later.json` | Later | PR-0 |\n")
-        if check(root, allow_missing=True):
-            wrong.append("with --allow-missing, a row whose file is not yet there fails")
-        if not check(root):
-            wrong.append("without --allow-missing, a row whose file is not there passes")
-    for index, (name, plant, word, allow_missing) in enumerate(_bad_cases()):
+    for index, (name, plant, word) in enumerate(_bad_cases()):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / f"case{index}"
             _plant_good(root)
             plant(root)
-            faults = check(root, allow_missing=allow_missing)
+            faults = check(root)
             if not any(word in fault for fault in faults):
                 wrong.append(f"{name}: no fault naming {word!r} (faults: {faults})")
     return wrong
@@ -534,10 +525,8 @@ def main(argv):
             return 1
         print("ok")
         return 0
-    allow_missing = "--allow-missing" in args
-    rest = [a for a in args if a != "--allow-missing"]
-    root = Path(rest[0]).resolve() if rest else HERE.parent.parent
-    faults = check(root, allow_missing=allow_missing)
+    root = Path(args[0]).resolve() if args else HERE.parent.parent
+    faults = check(root)
     for fault in faults:
         print(fault)
     if faults:

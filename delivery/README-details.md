@@ -381,6 +381,44 @@ Everything in this section is not code yet.
   token are counted (on one machine the connection's own); and the front server's memory
   with fifty held syncs ([Capacity](README.md#capacity)). Each is a measurement or the
   front server's work; nothing of printer delivery's code is known to need changing for it.
+- **Printer delivery after the first prints at the H2S**:
+  [the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md) and
+  [its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md).
+  PR-1 (the rename to the printer connector) and PR-2 (the contracts, the words a user
+  reads and a stage's label) are built. Every name and shape the pull requests after them
+  pass between components is fixed under "To be built" in
+  [the connector and the relay](../contracts/connector-relay.md#to-be-built-printer-delivery-after-the-first-prints),
+  [the relay and its caller](../contracts/relay-caller.md#to-be-built-printer-delivery-after-the-first-prints),
+  [the wizard and the front server](../contracts/wizard-front-server.md),
+  [the sliced file](../contracts/sliced-file.md#to-be-built-printer-delivery-after-the-first-prints),
+  [the error report](../contracts/error-report.md#to-be-built-printer-delivery-after-the-first-prints) and
+  [the progress report](../contracts/progress-report.md#to-be-built-printer-delivery-after-the-first-prints),
+  with their examples under
+  [contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md). Not built:
+  - PR-3, printer messages in telemetry: the raised limits and the day's ceiling, the relay
+    saying at each sync whether to send them, the connector's abilities, the log folder's
+    ninety days and size, the connector's log file, and no `record` command;
+  - PR-4, `connector.py` and the connector's code served by the front server, any address,
+    an offer every six seconds and the page asking every second;
+  - PR-5, the connection check;
+  - PR-6, the connector's screen while it runs;
+  - PR-7, from the log to a test;
+  - PR-8, the fault tables taken from Orca, and their lookup;
+  - PR-9, the connector passing on the printer's report, and the relay reading stages,
+    faults and figures from it;
+  - PR-10, the card for every user of the group, and how a print ended;
+  - PR-11, the print stop;
+  - PR-12, printed files removed from the printer;
+  - PR-13, what the plate needs, the nozzle and the filament sources in the printer's
+    status, and a send refused for the nozzle;
+  - PR-14, choosing the filament source, and starting from it;
+  - PR-15, closing: the owner's checklist, the design's table read row by row, and the
+    documents.
+
+  The joined test of a connector of the previous version, with its `PreviousConnector`,
+  was retired with the rename, since the names on the wire changed with no old form kept.
+  From PR-3 on, a connector that lists no abilities stands for an older connector, across
+  the two halves.
 
 ## Layout
 
@@ -3232,6 +3270,15 @@ own, its figures and optional parts aside (a rate limit's, which the contract's 
 builds for each request, is compared whole in `test_relay_service.py`); and every line a
 connector's run loop writes to its screen in any test of the suite is searched for them at the
 test's end.
+
+Beyond the sentences, the connector's old name is in no tracked file of the repository, in
+its text or its name, in any letter case: `contracts/scripts/check_no_old_name.py`, which
+`tests/test_words.py` runs
+(`test_no_tracked_file_holds_the_connectors_name_of_before_the_rename`, and its
+`--self-test` in `test_the_check_of_the_old_name_fails_on_each_name_it_plants`), as every
+other fast suite does. It passes over the dated records under `docs/`, the words tests that
+spell the old name in their patterns, `relay/tests/records_before_the_rename.py` and
+Python's thread flag ([contracts/README.md](../contracts/README.md#rules)).
 
 ## The interface the relay offers its caller
 

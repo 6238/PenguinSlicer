@@ -4860,6 +4860,32 @@ its tests and, where it draws something, its pictures beside the mockup's at eac
     printer's status to the Layout step. Its test: a page whose printer's status names a paired
     printer shows that name on the figures line, and the profile's name once it is unpaired.
 
+**After the first prints at the H2S**
+([the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+[its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)). Built:
+the words, every sentence the wizard and the page "How to pair a printer" show saying "the
+printer connector" and "the computer the printer connector runs on", never the connector's
+names of before its rename (PR-2, `tests/user-words.test.js`). Their shapes are fixed under
+"To be built" in [the contract](../contracts/wizard-front-server.md), with their examples under
+[contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md). Not built, each
+in the pull request named:
+
+11. **The page asks every second after a pairing** until the printer's status says the pairing
+    is done (PR-4, T4.8). Not built.
+12. **The print card's ticks, "not known yet" and the wait**: the stages the printer was seen
+    in, a figure shown only once it is this print's, and a print waiting for a person in the
+    printer's own words (PR-9, T9.6). Not built.
+13. **The card for a user who did not send the print**, and **one line for how the print
+    ended**, the printer's fault in its own words and who stopped it (PR-10, T10.4, T10.5). Not
+    built.
+14. **Stop print** on the print card, with its confirmation and its refusals (PR-11, T11.6). Not
+    built.
+15. **The nozzle turns Send off**: a plate sliced for another nozzle than the printer's, said on
+    the Send step (PR-13, T13.5). Not built.
+16. **"Print from"** on the Send step: the filament sources the printer reports, the one
+    preselected, its warning, and a send refused for a source gone, empty or unnamable (PR-14,
+    T14.4). Not built.
+
 **The final review's fixes** (batch printer-fixes-wizard, after items 1 to 9): the print card
 keeps its last figures through a restart of the front server ([After Send](#after-send), "As
 built"); the wait after the upload keeps the bar full; the Send step of a plate while the user's

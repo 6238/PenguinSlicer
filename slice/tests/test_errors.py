@@ -66,12 +66,34 @@ TO_BE_BUILT = _to_be_built_check()
 
 
 def test_the_examples_of_shapes_not_yet_built_hold_to_their_rules():
-    # allow_missing while rows of the folder's README still wait for their files.
-    assert TO_BE_BUILT.check(CONTRACTS.parent, allow_missing=True) == []
+    assert TO_BE_BUILT.check(CONTRACTS.parent) == []
 
 
 def test_the_check_of_shapes_not_yet_built_fails_on_each_bad_file_it_plants():
     assert TO_BE_BUILT.self_test() == []
+
+
+def _no_old_name_check():
+    """contracts/scripts/check_no_old_name.py, the standing check that the printer
+    connector's name of before its rename is in no tracked file, run wherever
+    check_user_words.py is."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "check_no_old_name", CONTRACTS / "scripts" / "check_no_old_name.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+NO_OLD_NAME = _no_old_name_check()
+
+
+def test_no_tracked_file_holds_the_connectors_name_of_before_the_rename():
+    assert NO_OLD_NAME.check(CONTRACTS.parent) == []
+
+
+def test_the_check_of_the_old_name_fails_on_each_name_it_plants():
+    assert NO_OLD_NAME.self_test() == []
 
 
 def plate_configuration(**changes):

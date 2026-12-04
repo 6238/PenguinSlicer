@@ -1706,7 +1706,9 @@ written in the log as the connector's ([Connector telemetry](#connector-telemetr
 sentence, name and line of printer delivery said without the old words for users, the
 connector named "the printer connector" and its computer "the computer the printer
 connector runs on" in what a user reads, which never says that computer is beside the
-printer.
+printer; and a standing check, run by every component's fast suite, that the connector's
+name of before its rename is in no file of the repository but the dated records and the
+tests that look for it.
 
 **Joined, on one machine against the simulated printer.** The front server's command runs
 the relay; the joined suite starts the real front server, the real slice service, the
@@ -1722,6 +1724,17 @@ last-print note are built and walked over that chain ([the wizard's guide](../wi
 **Not built.**
 
 - The session at the H2S, and recordings in place of invented scenarios.
+- The work of [the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+  whose contracts are written and whose code is not: the printer's own messages kept in
+  the log; the connector set up with a download and two short commands, from a file the
+  front server serves; the connection check; the connector's screen while it runs; a
+  printer message from the log turned into a test; the printer's own words for its faults,
+  read from tables taken from Orca; the relay reading stages, faults and this print's
+  figures from the printer's report; the print card for every user of the group, and how a
+  print ended; stopping a print from the page; printed files removed from the printer;
+  what the plate needs against the printer's nozzle; and choosing the filament source.
+  [Its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)
+  builds them in that order, and the details' "To be built" names each pull request.
 
 **Never done.** Run against the real printer by this code. Run on Windows. Reached by a
 connector on another computer, and so held through Cloudflare and Railway: nothing is hosted
