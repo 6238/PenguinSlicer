@@ -52,8 +52,8 @@ is a contract like any other, and a change to it follows the rules of
 | `403` | `{"error": "HTTPS required"}` | Plain HTTP outside development mode | A failure: backs off and tries again |
 | `403` | `{"error": "outdated", "version": <the connector's>, "oldest": <the oldest taken>}` | The connector's version is below the relay's `oldest_connector_version` (unset as built: none is refused); a version that cannot be read is not refused | Says so on its screen, backs off and tries again |
 | `401` | `{"error": "repair"}` | The token verifies under neither of the relay's secret keys | Forgets the token and shows a new pairing code |
+| `503` | `{"error": "store unavailable"}` | The relay's store failed (while the token's pairing is read, or later while the route writes what the request brought); nothing the request brought is lost, since its repeat is answered the same way it would have been | Tries again after its wait |
 | `403` | `{"error": "unpaired"}` | The token verifies, but the group's paired-printer record does not name this connector with its token collected | Forgets the token, says so and sends nothing more until it is paired again |
-| `503` | `{"error": "store unavailable"}` | The relay's store failed; nothing the request brought is lost, since its repeat is answered the same way it would have been | Tries again after its wait |
 
 Any route may also answer `404 {"error": "not found"}` for a path the relay does not serve,
 `405 {"error": "method not allowed"}`, and `500` with
@@ -119,7 +119,8 @@ keys beside it that only some syncs carry ([example](examples/connector-relay/sy
 
 `job_progress.stage` is one of `waiting_for_printer`, `waiting_for_earlier_print`,
 `downloading`, `uploading`, `starting` and `start_not_shown`; `downloading` and `uploading`
-carry `bytes_sent` and `bytes_total`, `starting` carries `start_sent: true` once the start
+carry `bytes_sent` and `bytes_total` once bytes have moved (`downloading` is first sent
+without them), `starting` carries `start_sent: true` once the start
 command went, and `start_not_shown` carries `start_sent` and `waited_s`. A stage the relay
 does not know, or one that is not a string, is ignored.
 
@@ -136,7 +137,7 @@ dropped.
 | `job` | The delivery job to act on, or `null` |
 | `holds` | `true`: this relay holds an idle sync that asks to be held. A connector holds no sync with a relay that does not say so |
 | `stopping` | `true` while the relay stops for a deploy: the connector then waits a short random time before its next sync |
-| `token` | Only for a connector whose token was signed with the relay's previous secret key: a new token, which the connector saves and uses from then on |
+| `token` | Only for a connector whose token was signed with the relay's previous secret key, or whose token names no pairing (one issued before tokens did): a new token, signed with the current key, which the connector saves and uses from then on |
 
 **The job:**
 
@@ -150,7 +151,7 @@ dropped.
 | `cancel` | `true` once a user has asked to cancel |
 | `start_granted` | `true` once the start gate has said yes for this job |
 | `start_granted_age_s` | Whole seconds since that yes; only when it was given |
-| `previous_start` | Only when the printer's last start was given to another delivery job: `{"id", "filename", "age_s"}`, and `"ended": true` when the relay followed that print to its end |
+| `previous_start` | Only when the printer's last start was given to another delivery job: `{"id", "filename", "age_s"}`, and `"ended": true` when the relay saw that print finish (its delivery job `done`); left out otherwise, a failed or cancelled earlier job included |
 
 The same job is handed out at every sync until it ends, so a connector restarted in the
 middle of a job takes it up again. A held sync is answered when a job is sent to this
