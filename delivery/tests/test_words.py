@@ -17,13 +17,15 @@ The sentences of the codes the page's example files carry are the example files'
 import ast
 import json
 import os
+import pathlib
 import re
+import shutil
 
 import pytest
 
 from penguin_delivery_connector import printer as pr
 from penguin_delivery_relay import deliveries, errors
-from secret_guard import NOT_THE_CONNECTORS_WORDS
+from secret_guard import NOT_THE_CONNECTORS_WORDS, _check_user_words
 
 DELIVERY = os.path.normpath(os.path.join(os.path.dirname(__file__), '..'))
 EXAMPLES = os.path.normpath(os.path.join(DELIVERY, '..', 'contracts', 'examples'))
@@ -280,3 +282,29 @@ def test_each_codes_sentences_that_an_example_file_carries_equal_the_files(name,
     assert template(code.remedy).match(report['remedy']), (name, report['remedy'])
     assert template(code.message).match(report['message']), (name, report['message'])
     assert not OLD_WORDS.search(report['message'] + report['remedy'])
+
+
+#: contracts/scripts/check_user_words.py, which holds every example's message and remedy, of
+#: any component's code, to the contract's words and refuses the words of before the
+#: connector's rename in each of them.
+CHECK_USER_WORDS = _check_user_words()
+REPOSITORY = os.path.normpath(os.path.join(DELIVERY, '..'))
+
+
+def test_the_contracts_examples_hold_none_of_the_old_words():
+    assert CHECK_USER_WORDS.check(pathlib.Path(REPOSITORY)) == []
+
+
+def test_the_contracts_check_refuses_a_planted_old_word_in_a_front_example(tmp_path):
+    """A front server's example, which no test of printer delivery's codes reads, saying the
+    computer is beside the printer is refused by the contracts' own check."""
+    shutil.copytree(os.path.join(REPOSITORY, 'contracts'), tmp_path / 'contracts')
+    shutil.copytree(os.path.join(REPOSITORY, 'wizard', 'src'), tmp_path / 'wizard' / 'src')
+    planted = tmp_path / 'contracts' / 'examples' / 'wizard-front' / 'printer-delivery-unknown.json'
+    report = json.loads(planted.read_text(encoding='utf-8'))
+    assert report['code'] == 'front.delivery_unknown'
+    report['remedy'] = 'Ask the computer beside the printer.'
+    planted.write_text(json.dumps(report), encoding='utf-8')
+    faults = CHECK_USER_WORDS.check(tmp_path)
+    assert len(faults) == 1, faults
+    assert "the old words 'computer beside'" in faults[0]

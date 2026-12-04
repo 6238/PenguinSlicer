@@ -318,7 +318,7 @@ slices and prints together. **Built meanwhile:**
 [Progress streams through Cloudflare and Railway](README.md#progress-streams-through-cloudflare-and-railway):
 streams, and asking `GET /api/printer/deliveries/<delivery>` every two seconds counted apart
 from the status requests, should the hosts hold events back. The connector opens no port and only calls out to the relay, so nothing on the internet can call
-the computer beside the printer ([the architecture](../docs/architecture.md)). An
+the computer the printer connector runs on ([the architecture](../docs/architecture.md)). An
 installed connector, which may be much older than the relay, keeps working: a change to the
 relay may add to what it sends a connector, and may not remove or change what an installed
 connector relies on ([the architecture](../docs/architecture.md)).
@@ -1702,7 +1702,7 @@ connector's side with it.
 
 Implements [How a group and a connector are paired](README.md#how-a-group-and-a-connector-are-paired) and
 [`POST /api/printer/pairing`](../contracts/wizard-front-server.md#post-apiprinterpairing--pair).
-Pairing links a group to the connector beside its printer, and the pairing code is used
+Pairing links a group to the printer connector that reaches its printer, and the pairing code is used
 once. Pairing needs the code on the connector's screen.
 
 1. **The connector makes the code and its connector id, and reads the printer's name.** The

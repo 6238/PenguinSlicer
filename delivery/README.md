@@ -32,14 +32,14 @@ state).
 
 A user who has sliced a plate presses Send on the wizard's Send step. From that moment
 printer delivery owns the sliced file's way to the printer: it hands the file to the
-computer beside the printer, uploads it, starts the print, follows the print to its end,
+printer connector, on the computer it runs on, which uploads it, starts the print, follows the print to its end,
 and reports each stage so that the Send step and the printer-status icon can show it. It
 also answers, at any time, what the printer is doing, whoever started the print.
 
 It is a component of its own because it is the only one that knows printers. It owns:
 
 - the link between a group (the users who share one configuration and one printer) and
-  the connector beside its printer;
+  the printer connector that reaches its printer;
 - the **delivery job**: one sliced file on its way to one printer, from the moment it is
   sent until the print ends;
 - the decision to start a print, and the guarantee that a print is never started twice;
@@ -189,7 +189,7 @@ and not designed; the plan names a connector that is a single file as possible l
 
 ## Pairing
 
-Pairing links a group to the connector beside its printer. A group has one printer.
+Pairing links a group to the printer connector that reaches its printer. A group has one printer.
 
 ### How a group and a connector are paired
 
@@ -1801,7 +1801,7 @@ it, and each matters because it can take a working printer away from its group w
 anyone meaning to.
 
 1. **A group that has a paired-printer record types a second code.** A connector is
-   offering the code, perhaps a new computer beside the same printer, perhaps a second
+   offering the code, perhaps the printer connector on a new computer for the same printer, perhaps a second
    printer. Replacing the record silently unpairs the first connector, which then says on
    its screen that it has been unpaired; if a print was being followed, the case above
    arises. Refusing tells the user that the group already has a printer and to unpair it
@@ -1827,9 +1827,7 @@ anyone meaning to.
    or remove a record whose token was not collected within the code's fifteen minutes,
    so that the group reads "No printer" again and the pairing form returns to the
    printer details. Recommendation: remove it after the fifteen minutes, and have the
-   wizard say until then that the connector has not finished pairing, in the wizard's own
-   words for the connector ("the PenguinSlicer program on the computer beside the
-   printer").
+   wizard say until then that the printer connector has not finished pairing.
 
 What is built is the recommendation of each case: the relay refuses a second code with
 that sentence; pair says the connector is already paired and changes nothing unless asked to

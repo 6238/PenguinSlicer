@@ -80,7 +80,11 @@ go to the `detail`, and so to the log, for whoever runs PenguinSlicer:
   so that a check over the words needs no judgement of the sense (a sentence about what
   the page asked too often says "questions", "sends" or "changes");
 - a code, of PenguinSlicer's or of Orca's, an exit status or a signal;
-- the name of a component, a route, a setting of the service, or a function.
+- the name of a component, a route, a setting of the service, or a function;
+- the words of before the printer connector's rename: its old name, "the PenguinSlicer
+  program", "PenguinSlicer's printer program", or that the computer it runs on is beside
+  the printer. A sentence says "the printer connector" and "the computer the printer
+  connector runs on".
 
 A sentence may still say "the slicer" for what slices a plate and "the server" for
 PenguinSlicer's end of the connection, as in a busy slicer or a server being slow, where
@@ -265,9 +269,14 @@ itself, by these codes, so each is never renamed once released
   [contracts/scripts/check_user_words.py](scripts/check_user_words.py), standard library
   only, fails when a code the wizard's source names has no kind under
   [Every code and its kind](#every-code-and-its-kind), when an example of a failure of the
-  service does not carry exactly the service's words, or when any other example's `message`
+  service does not carry exactly the service's words, when any other example's `message`
   or `remedy` holds one of the unambiguous words of
-  [What a user never reads](#what-a-user-never-reads).
+  [What a user never reads](#what-a-user-never-reads), or when any example's `message` or
+  `remedy`, of either kind, holds a word of before the connector's rename (the script's
+  `NOT_THE_CONNECTORS_WORDS`: the connector's old name, "the PenguinSlicer program",
+  "PenguinSlicer's printer program", or that the computer is beside the printer).
+  Printer delivery's fast suite runs the script's check over the repository's examples,
+  and over a copy with one such word planted.
 
 ## Examples
 

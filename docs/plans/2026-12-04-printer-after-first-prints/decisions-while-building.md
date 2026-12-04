@@ -92,3 +92,22 @@ computer beside the printer" by "the computer the printer connector runs on" wor
 tests quote the old pairing sentence and the old stage label through its fakes, which T2.3
 changes (`printer-cases.json`, `pairing.test.js`); the plan orders T2.3 straight after T2.2
 for this. The other way was to change the wizard's fakes here, which is T2.3's.
+
+**T2.2 (PR-2): the error report's contract states the rule against the old words.** The
+spec's list of the words a sentence never says (error-report.md "Printer delivery's", the
+kinds of codes) named only printer delivery's codes; `check_user_words.py` applies the list
+to every example's message and remedy, of either kind and any component. So "What a user
+never reads" gains a bullet naming the old words, and "The contract checks itself" says the
+script refuses them; printer delivery's `tests/test_words.py` runs the script's `check()`
+over the repository and over a copy with a front server's example planted with "computer
+beside", so a fast suite holds it. The other way was to narrow the script to printer
+delivery's codes, which would let the wizard's and the front server's sentences keep the
+old words.
+
+**T2.2 (PR-2): printer delivery's guides lose "beside the printer" here.** `README.md`'s
+opening, its pairing case of a second code, its untaken-token case (which quoted the
+wizard's old words), and the lines "the connector beside its printer", with
+`README-details.md`'s no-port line and its pairing line, now say the printer connector and
+the computer it runs on, since the connector may run on any computer that reaches the
+printer. No later task owned them. The other way was to leave them for T2.12, whose
+bullets name only "The words" and "To be built".
