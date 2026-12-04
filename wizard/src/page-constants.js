@@ -48,6 +48,11 @@ export const RECONNECTED_LINE_S = 5;
 // after it leaves the icon and the details (decision 44); the last print's line goes
 // LAST_PRINT_NOTE_H after the print finished (decision 60).
 export const PRINTER_POLL_S = 10;
+// After a pairing in this tab, the status is asked every PAIRED_POLL_S until its state is no longer
+// not_heard_from, for PAIRED_POLL_FOR_S at most (the contract's "Asking every second after a
+// pairing"): 30 more requests in that minute, within the user's 120.
+export const PAIRED_POLL_S = 1;
+export const PAIRED_POLL_FOR_S = 30;
 export const DETAILS_OPEN_MS = 150;
 export const DETAILS_CLOSE_MS = 300;
 export const LAST_PRINT_NOTE_H = 12;

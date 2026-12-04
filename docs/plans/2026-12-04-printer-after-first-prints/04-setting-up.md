@@ -315,7 +315,7 @@ Holding offers in the relay was decided against by the owner.
 - `an unpairing and a refused code never start it`
 - `a 429 while asking quickly is waited out with nothing shown`
 
-- [ ] Tests seen to fail; built; `make -C wizard test`, `make -C wizard test-browser` pass;
+- [x] Tests seen to fail; built; `make -C wizard test`, `make -C wizard test-browser` pass;
       committed
 
 ### T4.9 With the real `uv`: fetched, changed, and with the server not answering (after T4.6)

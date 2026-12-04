@@ -1022,3 +1022,12 @@ test that it loads and plays builds the simulated printer without starting it an
 each message through its own `_fill` and `publish_message`, as T7.1's form says, since
 T7.1's player is built in another tree. The other ways: an invented variable for the
 serial; `after_s` counted from the list's start; failing on a message that is not JSON.
+
+**T4.8 (PR-4): the page's asking every second ends only on a printer it can read.** The
+thirty seconds count from the pairing's success in the tab (`quickly()` in
+`wizard/src/printer.js`), and the asking every second ends at the first answer whose
+`state` is other than `not_heard_from`, at a change of group, or at the thirty seconds; an
+answer that holds no printer the page can show (a refusal, or a body it cannot read) shows
+the grey dot as before and does not end it, since the connector has not been seen to report.
+The other way was to end it at any answer that is not `not_heard_from`, which would let one
+failed ask send the tab back to every ten seconds while the connector is about to report.
