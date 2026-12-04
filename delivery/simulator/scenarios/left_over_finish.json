@@ -1,5 +1,6 @@
 {
   "base": "whole_print",
+  "source": "invented",
   "description": "Review 4, defect 2: the printer still shows the previous print's FINISH when the start command arrives, and puts the new file's name on it before its state moves on; a test steps it on to PREPARE and RUNNING. INVENTED: whether the H2S changes subtask_name before gcode_state is on the hardware checklist.",
   "idle": {"gcode_state": "FINISH", "stg_cur": 255, "mc_percent": 100, "mc_remaining_time": 0,
            "layer_num": 40, "total_layer_num": 40, "gcode_file": "/data/Metadata/plate_1.gcode",

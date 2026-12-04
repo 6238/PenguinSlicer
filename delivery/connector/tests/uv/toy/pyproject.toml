@@ -1,0 +1,8 @@
+[project]
+name = "penguin-delivery-connector"
+version = "1.1.0"
+description = "A toy standing for the printer connector in the test with the real uv"
+requires-python = ">=3.11"
+dependencies = [
+    "toydep==1.0",
+]

@@ -105,8 +105,18 @@ DOINGS = frozenset({'starting', 'pairing', 'syncing', 'connecting_printer', 'fet
                     'telemetry', 'other'})
 
 
-def _row(level, before_pairing, **fields):
-    return {'level': level, 'before_pairing': before_pairing, 'fields': fields}
+#: A word: a note's kind.
+WORD = 'word'
+WORD_RE = re.compile(r'[a-z][a-z0-9_]{0,63}')
+#: The name of a note's own field, and the most of them a line keeps.
+OWN_FIELD_RE = re.compile(r'[a-z][a-z0-9_]{0,31}')
+MAX_OWN_FIELDS = 8
+
+
+def _row(level, before_pairing, open_fields=False, **fields):
+    """`open_fields`: the event carries fields of its own beside its row's (a note)."""
+    return {'level': level, 'before_pairing': before_pairing, 'fields': fields,
+            'open': open_fields}
 
 
 #: The first set of events: each one's level, whether a connector with no token may send it,
@@ -114,7 +124,8 @@ def _row(level, before_pairing, **fields):
 EVENTS = {
     'connector_started': _row('info', True, paired=BOOL,
                            previous_run=frozenset({'clean', 'cut_off', 'first'}),
-                           relay_host=TEXT, printer_model=TEXT),
+                           relay_host=TEXT, printer_model=TEXT, fetched=BOOL,
+                           fetch_error=DETAIL, code_of=TEXT),
     'connector_stopping': _row('info', True,
                             why=frozenset({'keyboard', 'signal', 'unpaired', 'error'}),
                             ran_s=NUMBER),
@@ -138,6 +149,13 @@ EVENTS = {
                             since=TEXT),
     'printer_messages_dropped': _row('warning', True, count=INT, bytes=NUMBER,
                                      reason=frozenset({'memory', 'too_large'})),
+    'connection_checked': _row('warning', True,
+                               step=frozenset({'ports', 'system', 'tls', 'login',
+                                               'first_message', 'file_port'}),
+                               outcome=frozenset({'ok', 'failed', 'not_reached'}),
+                               reason=TEXT, took_ms=NUMBER,
+                               system=frozenset({'macos', 'windows', 'linux', 'other'}),
+                               command=frozenset({'pair', 'status'})),
     'job_received': _row('info', False, delivery=DELIVERY, size_bytes=NUMBER),
     'fetch_done': _row('info', False, delivery=DELIVERY, took_ms=NUMBER, bytes=NUMBER,
                        attempts=INT),
@@ -158,7 +176,26 @@ EVENTS = {
     'job_ended': _row('info', False, delivery=DELIVERY, ok=BOOL, code=TEXT, stage=TEXT),
     'error': _row('error', True, doing=DOINGS, kind=TEXT, message=TEXT, where=TEXT,
                   trace=TRACE, delivery=DELIVERY),
+    # A line of the connector's log file with no event of its own: its kind, and the line's
+    # own fields, each a text, a number or a yes or no (`own_field_kind`).
+    'note': _row('info', True, open_fields=True, kind=WORD),
 }
+
+
+def own_field_kind(name, value):
+    """The kind a note's own field is kept as, or None when it is not kept: a delivery job's
+    id for `delivery`, else a text, a number or a yes or no."""
+    if not isinstance(name, str) or not OWN_FIELD_RE.fullmatch(name):
+        return None
+    if name == 'delivery':
+        return DELIVERY
+    if isinstance(value, bool):
+        return BOOL
+    if isinstance(value, (int, float)):
+        return NUMBER
+    if isinstance(value, str):
+        return TEXT
+    return None
 
 _LENGTHS = {TEXT: MAX_TEXT_CHARS, DETAIL: MAX_DETAIL_CHARS, TRACE: MAX_TRACE_CHARS}
 
@@ -263,6 +300,8 @@ def field_value(kind, value):
     if kind == DELIVERY:
         ok = isinstance(value, str) and DELIVERY_RE.fullmatch(value) is not None
         return ok, value
+    if kind == WORD:
+        return isinstance(value, str) and WORD_RE.fullmatch(value) is not None, value
     # a fixed set of words
     if not isinstance(value, str):
         return False, None
@@ -614,15 +653,25 @@ class Intake:
                   **head, 'boot': key.boot, 'n': report['n'],
                   'connector_time': ascii_text(report.get('at'), MAX_STAMP_CHARS),
                   'level': row['level']}
-        unknown = [name for name in sent if name not in row['fields']]
+        kinds = dict(row['fields'])
+        if row['open']:
+            # A note's own fields, in the order sent: the first MAX_OWN_FIELDS of a kind
+            # the line keeps; the rest are unknown.
+            for name in sent:
+                if name in kinds:
+                    continue
+                kind = own_field_kind(name, sent[name])
+                if kind is not None and len(kinds) - len(row['fields']) < MAX_OWN_FIELDS:
+                    kinds[name] = kind
+        unknown = [name for name in sent if name not in kinds]
         for _name in unknown:
             self._count_unknown(key, event)
         own = {}
-        for name, kind in row['fields'].items():
+        for name, kind in kinds.items():
             if name not in sent:
                 continue
             kept, value = field_value(kind, sent[name])
             if kept:
                 own[name] = value
-        fields.update(fit_fields(own, row['fields']))
+        fields.update(fit_fields(own, kinds))
         return event, fields

@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createApi } from '../src/api.js';
+import { PAIRED_POLL_FOR_S, PAIRED_POLL_S, PRINTER_POLL_S } from '../src/page-constants.js';
 import { createPairing, unpairModel } from '../src/pairing.js';
 import { createPrinterStatus } from '../src/printer.js';
 import * as T from '../src/printer-sentences.js';
@@ -410,4 +411,143 @@ test('a change of the current group keeps a rate limit\'s wait and its sentence:
   await clock.advance(41_000);
   assert.equal(pairing.model().off, false);
   assert.equal(pairing.model().error, null);
+});
+
+// ---- asking every second after a pairing (contracts/wizard-front-server.md, "Asking every second
+// after a pairing"; T4.8)
+
+const SECOND = PAIRED_POLL_S * 1000;
+const REGULAR = PRINTER_POLL_S * 1000;
+const OTHER_GROUP = '6202bb11c0ffee0098765432';
+
+// The status is asked every PRINTER_POLL_S from the moment `from` (an answer just shown): none
+// within it, one at its end.
+async function asksAtTheRegularPace(clock, server) {
+  const n = asks(server);
+  await clock.advance(SECOND);
+  assert.equal(asks(server), n, 'not asked a second later');
+  await clock.advance(REGULAR - SECOND - 1);
+  assert.equal(asks(server), n);
+  await clock.advance(1);
+  assert.equal(asks(server), n + 1, 'asked after PRINTER_POLL_S');
+}
+
+test('after a right code the page asks every second until the state is no longer not_heard_from, then every ten', async () => {
+  assert.equal(PAIRED_POLL_S, 1);
+  assert.equal(PAIRED_POLL_FOR_S, 30);
+  const { clock, server, store, pairing } = await setUp();
+  assert.deepEqual(await pairing.pair('b6mq dn77'), { ok: true });
+  await clock.advance(0);
+  const n = asks(server);
+  for (let i = 1; i <= 3; i += 1) {
+    await clock.advance(SECOND);
+    assert.equal(asks(server), n + i, `second ${i}`);
+    assert.equal(store.get().printerStatus.printer.state, 'not_heard_from');
+  }
+  server.setPrinter(file('printer-free.json'));
+  await clock.advance(SECOND);
+  assert.equal(store.get().printerStatus.printer.state, 'free');
+  await asksAtTheRegularPace(clock, server);
+});
+
+test('it stops after thirty seconds with the grey dot still showing', async () => {
+  const { clock, server, store, pairing } = await setUp();
+  await pairing.pair('b6mq dn77');
+  await clock.advance(0);
+  const n = asks(server);
+  await clock.advance(PAIRED_POLL_FOR_S * 1000);
+  assert.equal(asks(server), n + PAIRED_POLL_FOR_S, 'one a second for thirty seconds');
+  assert.equal(store.get().printerStatus.printer.state, 'not_heard_from', 'the grey dot and "…"');
+  await asksAtTheRegularPace(clock, server);
+  await asksAtTheRegularPace(clock, server);
+});
+
+test('a change of group ends it', async () => {
+  const { clock, server, store, pairing } = await setUp();
+  await pairing.pair('b6mq dn77');
+  await clock.advance(SECOND);
+  const n = asks(server);
+  store.set({ group: OTHER_GROUP });
+  await clock.advance(0);
+  assert.equal(asks(server), n + 1, 'the new group asked at once');
+  await asksAtTheRegularPace(clock, server);
+  // back to the group that paired: its printer is still not heard from, and asked every ten
+  store.set({ group: GROUP });
+  await clock.advance(0);
+  assert.equal(store.get().printerStatus.printer.state, 'not_heard_from');
+  await asksAtTheRegularPace(clock, server);
+});
+
+test('the lost-answer recovery starts it too', async () => {
+  const cases = [
+    ['the wrong-code answer to the resend', (server) => server.script('POST', PAIRING, steps.drop(), steps.report(file('printer-pairing-code-unknown.json'), { status: 404 }))],
+    ['a 201 whose printer the page cannot read', (server) => server.script('POST', PAIRING, steps.answer(201, { printer: { state: 'asleep' } }))],
+  ];
+  for (const [name, plan] of cases) {
+    const { clock, server, store, notices, pairing } = await setUp();
+    plan(server);
+    server.setPrinter(file('printer-paired.json'));
+    const outcome = pairing.pair('b6mq dn77');
+    await clock.advance(5000);
+    assert.deepEqual(await outcome, { ok: true }, name);
+    assert.equal(notices.length, 1, name);
+    const n = asks(server);
+    await clock.advance(SECOND);
+    assert.equal(asks(server), n + 1, `${name}: asked a second later`);
+    await clock.advance(SECOND);
+    assert.equal(asks(server), n + 2, name);
+    server.setPrinter(file('printer-free.json'));
+    await clock.advance(SECOND);
+    assert.equal(store.get().printerStatus.printer.state, 'free', name);
+    await asksAtTheRegularPace(clock, server);
+  }
+});
+
+test('an unpairing and a refused code never start it', async () => {
+  // an unpairing, after which the status still reads not_heard_from (another tab paired again)
+  {
+    const { clock, server, pairing } = await setUp({ printer: file('printer-paired.json') });
+    assert.deepEqual(await pairing.unpair(), { ok: true });
+    server.setPrinter(file('printer-paired.json'));
+    await clock.advance(0);
+    await asksAtTheRegularPace(clock, server);
+  }
+  // a wrong code and a rate limit, while the status reads not_heard_from
+  for (const refuse of [null, (server) => server.refuse('pair', 'delivery.rate_limited', { retryAfter: 41 })]) {
+    const { clock, server, pairing } = await setUp({ printer: file('printer-paired.json') });
+    if (refuse) refuse(server);
+    assert.deepEqual(await pairing.pair('ZZZZ-ZZZZ'), { ok: false });
+    assert.notEqual(pairing.model().error, null);
+    await clock.advance(0);
+    await asksAtTheRegularPace(clock, server);
+  }
+  // the group already has a printer
+  {
+    const { clock, server, pairing } = await setUp({ printer: file('printer-paired.json') });
+    server.refuse('pair', 'delivery.already_paired');
+    assert.deepEqual(await pairing.pair('b6mq dn77'), { ok: false });
+    await clock.advance(0);
+    await asksAtTheRegularPace(clock, server);
+  }
+});
+
+test('a 429 while asking quickly is waited out with nothing shown', async () => {
+  const { clock, server, store, notices, pairing } = await setUp();
+  await pairing.pair('b6mq dn77');
+  await clock.advance(SECOND);
+  const n = asks(server);
+  const shown = store.get().printerStatus;
+  server.refuse('status', 'delivery.rate_limited', { retryAfter: 5 });
+  await clock.advance(SECOND);
+  assert.equal(asks(server), n + 1, 'asked, and refused');
+  await clock.advance(5000 - 1);
+  assert.equal(asks(server), n + 1, 'its Retry-After waited out');
+  assert.equal(store.get().printerStatus, shown, 'nothing shown');
+  assert.equal(pairing.model().error, null);
+  assert.equal(notices.length, 1, 'only the pairing\'s notification');
+  await clock.advance(1);
+  assert.equal(asks(server), n + 2, 'asked again after it');
+  assert.equal(store.get().printerStatus.printer.state, 'not_heard_from');
+  await clock.advance(SECOND);
+  assert.equal(asks(server), n + 3, 'and every second still');
 });

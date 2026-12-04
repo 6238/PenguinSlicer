@@ -82,7 +82,8 @@ def test_the_contract_is_read():
     assert calls["pair"][0] == ["asker", "code"]
     assert calls["send"][2] == {202, 409, 429}
     assert calls["cancel"][2] == {200, 202, 409, 429}
-    assert "Relay" in contract_imports() and len(contract_imports()) == 13
+    assert "Relay" in contract_imports() and len(contract_imports()) == 16
+    assert {"pack_connector", "ConnectorFiles", "ConnectorUnusable"} <= contract_imports()
     assert contract_own_calls() == ["slice_use", "previous_key_connectors", "started_at"]
 
 
@@ -105,9 +106,9 @@ def test_every_call_of_the_contract_is_offered_with_its_arguments():
 def test_the_relay_is_made_with_the_contracts_six_arguments():
     assert list(inspect.signature(Relay).parameters) == [
         "store", "sliced_files", "clock", "log", "secret_keys", "settings"]
-    assert [f for f in RelaySettings.__dataclass_fields__] [0] == "dev"
+    assert "dev" not in RelaySettings.__dataclass_fields__
     with pytest.raises(Exception):
-        RelaySettings().dev = True  # frozen
+        RelaySettings().printer_messages = False  # frozen
 
 
 @pytest.mark.parametrize("keys", [SecretKeys(current=bytes(31), previous=None),

@@ -273,6 +273,27 @@ def test_the_status_is_asked_every_10_seconds_and_the_icon_and_open_details_foll
     assert all(h.get("x-penguinslicer-group") for h in headers)
 
 
+def test_after_a_pairing_the_status_is_asked_every_second_until_the_connector_is_heard(page, printer_server):
+    w = open_with(page, printer_server, example("printer-no-printer.json"))
+    w.page.click("#pstat")
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+    w.page.fill("#pp-code", "b6mq dn77")
+    w.page.press("#pp-code", "Enter")
+    w.until("return document.querySelector('#notices .n-what') !== null;")
+    assert icon(w)["text"] == "…"
+    printer_server.set_printer(example("printer-free.json"))
+    w.page.clock.run_for(1_000)
+    w.until("return document.querySelector('#pstat .ptext').textContent === 'Free';")
+    # heard from: back to every 10 seconds
+    asked = sum(1 for p in printer_server.requests if p.split("?")[0] == "/api/printer")
+    printer_server.set_printer(example("printer-printing-yours.json"))
+    w.page.clock.run_for(9_000)
+    assert icon(w)["text"] == "Free"
+    w.page.clock.run_for(1_000)
+    w.until("return document.querySelector('#pstat .ptext').textContent === 'Printing 38%';")
+    assert sum(1 for p in printer_server.requests if p.split("?")[0] == "/api/printer") == asked + 1
+
+
 def test_in_advanced_settings_the_icon_moves_into_its_name_line_and_back(page, printer_server):
     w = open_with(page, printer_server, example("printer-free.json"))
     w.set({"step": "settings", "advanced": True})

@@ -42,6 +42,7 @@ This file refers to the data contracts by file and does not restate them:
 - [The sliced file](#the-sliced-file)
 - [The page's reports about itself](#the-pages-reports-about-itself)
 - [The printer, from phase 5](#the-printer-from-phase-5)
+- [The printer connector's file and its code](#the-printer-connectors-file-and-its-code)
 - [The front server's error reports](#the-front-servers-error-reports)
 - [Left open by the guides](#left-open-by-the-guides)
 
@@ -80,6 +81,13 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `POST` | `/api/printer/deliveries/<delivery>/cancel` | Cancel a send before the printer starts | 5 |
 | `POST` | `/api/printer/deliveries/<delivery>/stop-following` | Give up a print nobody can hear, by its sender | 5 |
 | `GET` | `/api/printer/mine` | The signed-in user's live delivery job and last print | 5 |
+| `GET` | `/connector.py` | The printer connector's one file, naming this front server's address; no sign-in | 5 |
+| `GET` | `/connector/<wheel>` | The printer connector's code, one wheel, which `connector.py` fetches; no sign-in | 5 |
+
+The last two begin `/connector`; the relay's routes for a connector's own requests begin
+`/printer/connector/` ([the connector and the relay](connector-relay.md)), one segment apart,
+and are not the page's
+([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)).
 
 There is no request to cancel a slice job, and no request to read a user's groups again: the
 front server reads them again itself
@@ -91,24 +99,16 @@ delivery's and are not part of this contract
 
 ### To be built: printer delivery after the first prints
 
-Three requests fixed by
+One request fixed by
 [the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md)
-and not yet built: two of the front server's own
-([The connector's file and its code](#the-connectors-file-and-its-code)), built in PR-4, and
-the print stop ([`POST /api/printer/print-stop`](#post-apiprinterprint-stop--stop-a-print)),
-built in PR-11, of
-[the plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md#the-pull-requests).
-The pull request that builds each moves its row into the table above.
+and not yet built: the print stop
+([`POST /api/printer/print-stop`](#post-apiprinterprint-stop--stop-a-print)), built in PR-11
+of [the plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md#the-pull-requests).
+The pull request that builds it moves its row into the table above.
 
 | Method | Path | For | Phase |
 |---|---|---|---|
-| `GET` | `/connector.py` | The printer connector's one file, naming this front server's address; no sign-in | 5 |
-| `GET` | `/connector/<wheel>` | The printer connector's code, one wheel, which `connector.py` fetches; no sign-in | 5 |
 | `POST` | `/api/printer/print-stop` | Stop the print the printer is running, by any user of the group | 5 |
-
-The first two begin `/connector`; the relay's routes for a connector's own requests begin
-`/printer/connector/` ([the connector and the relay](connector-relay.md)), one segment apart,
-and are not the page's.
 
 ## Rules for every request
 
@@ -1026,7 +1026,9 @@ names it.
 
   A progress stream counts toward the user's four progress streams, on slice jobs and
   delivery jobs together ([Progress streams](#progress-streams)), and not toward these. A page
-  that asks for the printer's status every 10 seconds in each of four tabs uses 24 of its 120.
+  that asks for the printer's status every 10 seconds in each of four tabs uses 24 of its 120
+  in a minute, and the tab that has just paired adds at most 30 in that minute, 54 of 120 in
+  all.
 - **Times and lengths of time.** A time is RFC 3339 in UTC to the second, as everywhere. A
   length of time the front server or the relay reckons (`silent_for_s`, `stale_age_s`,
   `waited_s`, `expires_in_s`) is whole seconds. A delivery job's progress report carries
@@ -1134,6 +1136,13 @@ either.
 Send step ([The printer-status icon](../wizard/README.md#the-printer-status-icon)). The page
 asks when it opens, every 10 seconds after while it is open, at once after each pairing,
 unpairing and send, after a refusal of a send, and when a delivery job it follows ends.
+
+After a `201` to `POST /api/printer/pairing`, and after the lost-answer recovery that finds a
+printer paired, the tab that paired asks every second until `state` is no longer
+`not_heard_from`, for at most thirty seconds, and then goes back to every 10 seconds, so that
+the icon turns within a second of the connector's first report. No other tab does so, and an
+unpairing or a refused code never starts it. A `429` while asking so is waited out and shows
+nothing.
 
 **Answers.** `200` `{"printer": <the printer object>}`. Examples, one for each kind of
 answer a page must draw:
@@ -1716,41 +1725,6 @@ again by itself, and `GET /api/printer` asked at once.
 
 The page shows each as it shows any other `delivery.*` failure in a report.
 
-#### Asking every second after a pairing
-
-Built in PR-4. After a `201` to `POST /api/printer/pairing`, and after the lost-answer
-recovery that finds a printer paired, the tab that paired asks `GET /api/printer` every
-second until `state` is no longer `not_heard_from`, for at most thirty seconds, and then goes
-back to every 10 seconds. No other tab does so, and an unpairing or a refused code never
-starts it. A `429` while asking so is waited out and shows nothing. The limit's sentence
-under [Rules for every printer request](#rules-for-every-printer-request) then reads: a page
-that asks every 10 seconds in each of four tabs uses 24 of its 120 in a minute, and the tab
-that has just paired adds at most 30 in that minute, 54 of 120 in all.
-
-#### The connector's file and its code
-
-Built in PR-4. Both requests are offered only when the front server runs a relay; without
-one each is `404` `front.no_such_request`, as any path not offered. Neither needs a sign-in, a
-group or the wizard's mark, and neither is limited (each answer is a file held in memory).
-Both carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, and `HEAD` is
-answered as `GET` without the body.
-
-- **`GET /connector.py`** answers `200` with the printer connector's one file,
-  `Content-Type: text/x-python; charset=utf-8` and `Content-Disposition: attachment;
-  filename="connector.py"`. The file names the front server's own address, the setting
-  `PENGUIN_BASE_URL`, never anything of the request. It is answered only when that setting
-  was set and the request came to that address (its `Host` is the setting's host and port, a
-  scheme's own port counting as given; the header is compared and never written). Otherwise
-  the answer is `409` with `Content-Type: text/plain; charset=utf-8` and one sentence that
-  names the setting: "This PenguinSlicer has not been told its own address, so it cannot hand
-  out the printer connector. Set PENGUIN_BASE_URL to the address this page was opened at and
-  start it again." It is a plain sentence and not an error report because a person reads it
-  in a browser's download or in the file `uv` was asked to run.
-- **`GET /connector/<wheel>`** answers `200` with the printer connector's code, one wheel
-  packed at the front server's start, `Content-Type: application/octet-stream`. `<wheel>`
-  is the one name `penguin_delivery_connector-1.1.0-py3-none-any.whl`, which every
-  `connector.py` names; any other name under `/connector/` is `404` `front.no_such_request`.
-
 #### A delivery job is its group's
 
 Built in PR-10. Every user of the group may follow, cancel and stop following any delivery
@@ -2028,6 +2002,30 @@ fields to them as it builds.
 | `wizard-front/printer-delivery-ended-while-waiting.json` | `progress`, `progress.job`, `progress.state`, `progress.stage`, `progress.stage_label`, `progress.elapsed_s`, `progress.sequence`, `progress.file`, `progress.printer_stages_seen`, `progress.printer_fault`, `progress.percent`, `progress.layer`, `progress.total_layers`, `progress.remaining_min`, `progress.error`, `progress.sliced_file_kept`, `progress.printer_fault.code`, `progress.printer_fault.message`, `progress.printer_fault.kind` |
 | `wizard-front/printer-delivery-upload-failed.json` | `progress`, `progress.job`, `progress.state`, `progress.stage`, `progress.stage_label`, `progress.elapsed_s`, `progress.sequence`, `progress.file`, `progress.printer_fault`, `progress.error`, `progress.sliced_file_kept` |
 | `wizard-front/printer-delivery-filament-source-empty-at-start.json` | `progress`, `progress.job`, `progress.state`, `progress.stage`, `progress.stage_label`, `progress.elapsed_s`, `progress.sequence`, `progress.file`, `progress.printer_fault`, `progress.error`, `progress.sliced_file_kept` |
+
+## The printer connector's file and its code
+
+Both requests are offered only when the front server runs a relay; without one each is `404`
+`front.no_such_request`, as any path not offered. Neither needs a sign-in, a group or the
+wizard's mark, and neither is limited (each answer is a file held in memory). Both carry
+`Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, and `HEAD` is answered as
+`GET` without the body.
+
+- **`GET /connector.py`** answers `200` with the printer connector's one file,
+  `Content-Type: text/x-python; charset=utf-8` and `Content-Disposition: attachment;
+  filename="connector.py"`. The file names the front server's own address, the setting
+  `PENGUIN_BASE_URL`, never anything of the request. It is answered only when that setting
+  was set and the request came to that address (its `Host` is the setting's host and port, a
+  scheme's own port counting as given; the header is compared and never written). Otherwise
+  the answer is `409` with `Content-Type: text/plain; charset=utf-8` and one sentence that
+  names the setting: "This PenguinSlicer has not been told its own address, so it cannot hand
+  out the printer connector. Set PENGUIN_BASE_URL to the address this page was opened at and
+  start it again." It is a plain sentence and not an error report because a person reads it
+  in a browser's download or in the file `uv` was asked to run.
+- **`GET /connector/<wheel>`** answers `200` with the printer connector's code, one wheel
+  packed at the front server's start, `Content-Type: application/octet-stream`. `<wheel>`
+  is the one name `penguin_delivery_connector-1.1.0-py3-none-any.whl`, which every
+  `connector.py` names; any other name under `/connector/` is `404` `front.no_such_request`.
 
 ## The front server's error reports
 

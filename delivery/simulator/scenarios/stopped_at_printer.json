@@ -1,5 +1,6 @@
 {
   "base": "whole_print",
+  "source": "invented",
   "description": "Someone pauses the print at the printer, resumes it, then stops it (print_error 0x0300400C, INVENTED as the H2S's code for a cancelled task).",
   "print": [
     {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 10, "mc_remaining_time": 15,

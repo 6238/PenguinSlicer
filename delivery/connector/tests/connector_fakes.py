@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 
+from penguin_delivery_connector import connection_check
 from penguin_delivery_connector import printer as pr
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures')
@@ -280,6 +281,45 @@ class FakeEvent:
 
     def wait(self, timeout=None):
         return self._clock._wait(timeout, self)
+
+
+class FakeCheck:
+    """Stands in for connection_check.check (`__main__.run_check`): six steps, all `ok`
+    unless `fails` names the step that fails first, with `reason` and `detail`; a failing
+    `system` comes after the ports' failure, with `finding`. A check made with `reach_only`
+    passes unless the ports or the system fail. Each call is kept in `calls`."""
+
+    def __init__(self, fails=None, *, reason='other', detail='why', finding=None):
+        self.cc = connection_check
+        self.fails, self.reason, self.detail, self.finding = fails, reason, detail, finding
+        self.calls = []
+
+    def __call__(self, address, serial, access_code, ports=None, *, clock=None,
+                 reach_only=False, **_pieces):
+        self.calls.append({'address': address, 'serial': serial, 'access_code': access_code,
+                           'ports': ports, 'reach_only': reach_only})
+        cc = self.cc
+        fails = self.fails
+        if reach_only and fails not in ('ports', 'system'):
+            fails = None
+        steps, failed = [], False
+        for name in cc.STEPS:
+            if name == 'system' and fails == 'ports':
+                # The system is asked after the ports failed, and finds nothing.
+                steps.append(cc.Step('system', cc.OK, None, 0))
+            elif failed:
+                steps.append(cc.Step(name, cc.NOT_REACHED, None, 0))
+            elif name == 'ports' and fails == 'system':
+                steps.append(cc.Step('ports', cc.FAILED, 'no_route', 12, detail='no route'))
+            elif name == fails:
+                steps.append(cc.Step(name, cc.FAILED, self.reason, 12, detail=self.detail,
+                                     finding=self.finding if name == 'system' else None))
+                failed = True
+            elif reach_only and name not in ('ports', 'system'):
+                steps.append(cc.Step(name, cc.NOT_REACHED, None, 0))
+            else:
+                steps.append(cc.Step(name, cc.OK, None, 7))
+        return steps
 
 
 class FakeRelay:

@@ -30,7 +30,7 @@ DATA = b'3mf-bytes'
 #: Development mode, and every limit out of the way: these tests make many requests in
 #: the same second of the fake clock. The limits have tests of their own
 #: (test_relay_limits.py, test_relay_service.py).
-SETTINGS = RelaySettings(dev=True, status_per_minute=10 ** 6, progress_per_minute=10 ** 6,
+SETTINGS = RelaySettings(status_per_minute=10 ** 6, progress_per_minute=10 ** 6,
                          changes_per_minute=10 ** 6, syncs_per_minute=10 ** 6,
                          connector_requests_per_minute=10 ** 6)
 

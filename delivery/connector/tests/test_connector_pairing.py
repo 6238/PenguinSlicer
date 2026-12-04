@@ -276,7 +276,8 @@ class TestOffering(LoopCase):
         on_disk = open(self.path, encoding='utf-8').read()
         self.assertNotIn('B6MQDN77', on_disk)
         self.assertEqual(cfg.load_config(self.path).token, 'signed')
-        self.assertEqual(self.lines('paired with PenguinSlicer'), ['paired with PenguinSlicer'])
+        self.assertEqual(self.lines('paired with PenguinSlicer'),
+                         ['The printer connector is paired with PenguinSlicer.'])
 
     def test_a_code_still_unpaired_after_fifteen_minutes_is_replaced_and_shown(self):
         pairing.save_code(self.code_path, 'B6MQDN77')
@@ -304,7 +305,7 @@ class TestOffering(LoopCase):
             self.clock.advance(30)
         self.assertEqual(self.relay.exchanges, [])
         self.assertEqual(self.relay.syncs, [])
-        self.assertEqual(len(self.lines('python -m penguin_delivery_connector pair')), 7)
+        self.assertEqual(len(self.lines('`uv run connector.py pair`')), 7)
 
     def test_a_code_written_by_pair_while_it_runs_is_taken_up(self):
         self.relay.exchange_result = None
@@ -408,9 +409,9 @@ class TestUnpaired(LoopCase):
         loop = self.paired()
         self.relay.sync_error = Unpaired('unpaired')
         loop.tick()
-        lines = self.lines('unpaired')
+        lines = self.lines('has been unpaired')
         self.assertEqual(len(lines), 1)
-        self.assertIn('python -m penguin_delivery_connector pair', lines[0])
+        self.assertIn('`uv run connector.py pair`', lines[0])
         self.assertIn('PenguinSlicer', lines[0])
         self.assertEqual(cfg.load_config(self.path).token, '')
         self.assertIsNone(self.relay.token)
@@ -492,7 +493,7 @@ class TestUnpaired(LoopCase):
         for _ in range(19):                           # nine and a half minutes
             self.clock.advance(30)
             loop.tick()
-        self.assertEqual(len(self.lines('the printer connector has been unpaired in '
+        self.assertEqual(len(self.lines('The printer connector has been unpaired in '
                                         'PenguinSlicer')), 1)
         self.assertEqual(self.lines('is not paired'), [])
         self.clock.advance(30)

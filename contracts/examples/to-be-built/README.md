@@ -20,8 +20,6 @@ here has its row, and every row its file.
 | `connector-relay/sync-answer-print-stop.json` | A sync's answer giving the connector a print stop (`print_stop`) | PR-11 |
 | `connector-relay/sync-answer-remove.json` | A sync's answer naming printed files to remove (`remove`) | PR-12 |
 | `connector-relay/job-print-from.json` | A job given to the connector with its filament source (`print_from`) | PR-14 |
-| `connector-relay/telemetry-connection-checked.json` | A telemetry report of the connection check (`connection_checked`) | PR-5 |
-| `connector-relay/connector-entry.json` | The keyword arguments of the call that `connector.py` makes into the connector's code | PR-4 |
 | `connector-relay/ack-printer-file.json` | The acknowledgement that the upload is done, naming the file on the printer (`printer_file`) | PR-12 |
 | `connector-relay/filament-source-places.json` | The places a start can name, and the number each becomes, read by a test on each side | PR-14 |
 | `sliced-file.json` | The sliced file's summary with what the plate needs (`material`, `nozzle_diameter_mm`, `nozzle_flow`) | PR-13 |

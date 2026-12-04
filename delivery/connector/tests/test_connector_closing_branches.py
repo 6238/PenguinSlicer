@@ -140,7 +140,7 @@ def test_the_size_of_a_file_already_gone_is_unknown(tmp_path):
 
 
 def test_the_printer_librarys_word_of_an_unknown_kind_is_ignored_on_its_thread(connector):
-    watch = tm.PrinterWatch(connector.telemetry, connector.clock, address='192.168.1.40',
+    watch = tm.PrinterWatch(connector.telling, connector.clock, address='192.168.1.40',
                             found_by='typed')
     watch('something_the_library_says_later', detail='x')      # raises nothing
     watch('attempting')

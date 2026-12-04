@@ -1,4 +1,4 @@
-.PHONY: install wizard-build check-tests test test-guard test-orca
+.PHONY: install connector-dependencies wizard-build check-tests test test-guard test-orca
 
 UV ?= uv
 # The real-Orca lock every agent and person on this machine shares: one real Orca at a time
@@ -8,7 +8,7 @@ ORCA_LOCK ?= /var/tmp/penguin-locks/real-orca.lock
 # which a timeout would kill while leaving pytest running: a wall-clock limit for the whole run
 # and a limit on its address space. The servers the tests start are processes of their own,
 # outside this limit; each test stops its own, and pytest's own end stops any left.
-# The run is ten tests that wait on no real interval (README.md, "No real waits"); each is
+# The run is eleven tests that wait on no real interval (README.md, "No real waits"); each is
 # bounded in tests/conftest.py (TEST_BOUND_S), and the run prints its ten slowest.
 RUN_LIMIT_S ?= 600
 RUN_MEMORY ?= 4G
@@ -38,6 +38,19 @@ install:
 	$(MAKE) -C $(CURDIR)/../front install
 	$(MAKE) -C $(CURDIR)/../delivery install
 	$(MAKE) -C $(CURDIR)/../wizard sync install-browser
+	$(MAKE) -C $(CURDIR) connector-dependencies
+
+# The wheels of the printer connector's pinned dependencies and of theirs, for the one joined
+# test that runs a downloaded `connector.py` with this machine's `uv`
+# (tests/test_connector_file.py): written into .connector-wheels/ for the suite's own
+# interpreter, from the pins in delivery/connector/pyproject.toml. This step reaches the
+# package index, as every install does; the test then gives `uv` this folder in place of the
+# index and reaches nothing but loopback. Run it again when a pin changes.
+CONNECTOR_WHEELS = $(CURDIR)/.connector-wheels
+connector-dependencies:
+	mkdir -p $(CONNECTOR_WHEELS)
+	$(PYTHON) -c "import sys, tomllib; print('\n'.join(tomllib.load(open(sys.argv[1], 'rb'))['project']['dependencies']))" $(CURDIR)/../delivery/connector/pyproject.toml > $(CONNECTOR_WHEELS)/pins.txt
+	$(UV) run --quiet --no-project --with pip --python $(PYTHON) python -m pip wheel --quiet --disable-pip-version-check -w $(CONNECTOR_WHEELS) -r $(CONNECTOR_WHEELS)/pins.txt
 
 # The wizard's page files, wizard/dist/, which the browser tests' front server serves.
 wizard-build:

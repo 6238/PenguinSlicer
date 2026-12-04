@@ -765,3 +765,410 @@ needs a change to waitress's parser by path, the bound was so before this batch,
 connector meets it; the front server's details now say plainly that the web server takes in
 up to 7,864,320 bytes of any request before the relay's limits apply, and the stale comment
 in `server.large_body_refusal` is corrected.
+
+**T4.1 (PR-4): a redirect is a `RelayError` of its own, backed off from like any other
+failure; the address's scheme is read in any case.** `RelayRedirected` is a plain failure:
+the loop waits and asks again, since a redirect may be a proxy's passing state as readily as
+a wrong address, and its line says to check PenguinSlicer's address. The other way, a final
+refusal that stops the connector, would end a connector for good on one misconfigured
+answer. `HTTPS://` is the same scheme as `https://` (URL schemes have no case), so the strict
+form takes either; the other way refuses an address a person may paste.
+
+**T4.3 (PR-4): any name of other characters than letters, digits, dots, hyphens and
+underscores is quoted, not only one with a space or a parenthesis.** Quoting is harmless where
+it is not needed and covers `&`, `;` or a letter outside ASCII, which a shell would otherwise
+read; the five characters no quoting carries, and anything not printable, still give
+`connector.py` and "(rename this file to connector.py first)". The other way, quoting only
+the two the plan names, leaves `connector&1.py` broken in `cmd.exe`. The entry passes the
+address, the home, the commands and the fetch to `__main__.main` as keyword arguments, and
+the tests pass the clock, the sleep and the screen the same way (`**given`), since the
+fast suite may read no real clock. `pair --fresh` offers its former token only when the
+settings' address is the one it is given, so that a token is never pointed at another
+server, which the plan's rule 41 asks of `run` but `--fresh` would have broken.
+`connector_started`'s three new fields are added on the relay's side of telemetry's table
+too (`relay/penguin_delivery_relay/telemetry.py`, and the shared fixture `events.json`), since
+a field the relay's table lacks is counted unknown and dropped, and the fields are there to
+reach the log; the other way leaves them to a later pull request with nothing kept meanwhile.
+Under `python -m` none of the three is sent (no fetch happened; no wheel was packed). Moving
+`printer.py`'s `import bambulabs_api` to the top, as the plan asks, replaced the test that held
+it inside a function (it now holds it at the top); every machine that runs the connector has
+the library, since it is a pin.
+
+**T4.4 (PR-4): `code_of` hashes each name and its bytes with their lengths, and the wheel's
+`dist-info` comes last.** Lengths keep two different sets of files from hashing alike by a
+name running into the bytes. The `dist-info` after the package, `RECORD` last, is the order
+the wheel format recommends, and plain sorting would put it first (`-` sorts before `/`).
+A `pyproject.toml` naming another version than 1.1.0 is `ConnectorUnusable` rather than a
+wheel whose file name would lie; the other way hands out a wheel `uv` refuses.
+
+**T4.7 (PR-4): `RunLoop` keeps its `exchange_interval` argument for the loop's own tests;
+only `run`'s option went.** The joined test of a code typed across a restart holds the
+connector up (`hold_up`, `let_go`) instead of relying on thirty seconds between offers. The
+story of one connector in telemetry (`tests/test_telemetry_together.py`) lets telemetry's
+second request go before the code is typed, since at six seconds the token now comes before
+it and the story's point, two refused connections reported before pairing, would otherwise
+no longer be what it shows; the other way, asserting them verified, changes what the test is
+about.
+
+**T4.6 (PR-4): the address placeholder stands inside double quotes, twice, and is replaced
+by the address as it is.** `connector.py` needs the address in its metadata block (a TOML
+string, the wheel's URL) and in Python (`ADDRESS = "…"`, handed to the entry). Both places
+are inside double quotes, so the front server writes the address's own characters there;
+T4.5's "written with `json.dumps`" holds because an address of the strict form has no quote
+and no backslash, so `json.dumps(address)` is the address in quotes, and the front server
+must write it without the quotes (a test in `test_connector_file.py` holds the placeholder
+inside quotes). The other way, one placeholder read by Python from its own metadata block,
+puts a TOML parser into the frozen file for no gain.
+
+**T4.6 (PR-4): Ctrl-C during the fetch stops the file; it does not run the old copy.** The
+plan's step 3 lists Ctrl-C with the failures that write the fallback line and go on, then
+says Ctrl-C ends with status 130 and no traceback. A person who presses Ctrl-C while the
+code is fetched means to stop, so the file returns 130, writes nothing (the fallback line
+would say a copy is running when none is) and imports nothing; Ctrl-C while the code is
+loaded is the same. The other way, writing the line and running the old copy, starts a
+connector the person tried to stop. Also beyond the plan: when the fetch failed and no copy
+is on the computer (the import fails), a second dated line says so, naming the address and
+the package index, then `uv`'s lines, status 1, never a traceback.
+
+**T4.9 (PR-4): the folder standing for the package index is made in the test's own folder,
+not kept under `tests/uv/index/`.** The test fills and removes it, so a folder in the
+checkout would be written by the suite; the toy's second dependency, `toyextra`, is in it
+too, for the wheel that adds a dependency. The toy's wheel is packed by the relay's own
+`pack_connector` with the real template, so the test also proves a hand-written wheel installs
+with the real `uv`. First run, Fri 2026-12-04 with `uv` 0.8.14 on an aarch64 Linux machine:
+8 passed in 8.2 s; without `--reinstall-package` the changed code and the added dependency are
+not picked up (seen by mutation). The other way, a shared folder under the checkout, breaks
+two suites run at once.
+
+**T5.2 (PR-5): macOS's setting is named, and the rule on kinds of network is applied around
+it.** The macOS sentence must name the setting a person opens, "Privacy & Security, Local
+Network", which the words rule (no word before "network" but "its", "the", "a") would refuse;
+the connector's tests take out that one proper name before applying the rule. The step's
+own sentence for the ports says "on a network other than the printer's" where the design's
+table says "on another network", which the same rule refuses. `/usr/bin/nc` is the one Unix
+path allowed in the connector's source, run only in the `darwin` row. The other way, a
+sentence that avoids the setting's name, leaves the person searching System Settings.
+
+**T5.4 (PR-5): a step carries its detail and the system's finding, the check reads no clock
+when it talks to the printer, and FTPS is written with the standard library.** `Step` has
+two fields beyond the plan's four: `detail`, the failure in one line for the screen (never
+sent; the access code is taken out), and `finding`, the system's `Finding` when `system`
+failed. When the ports fail and the system finds nothing, `system` is `ok` (it was asked);
+`the_failure` names `system` when it failed, else the first failed step. The real MQTT
+pieces wait in turns of paho's loop (`POLL_S`), never on a clock, so that the suites'
+guard on the wall clock holds when a suite runs the real check against the simulated
+printer. The implicit FTPS of the file port is a small `ftplib` class in
+`connection_check.py`, because only `printer.py` may import the printer library; paho,
+pinned beside the library, is imported directly. The other way, the library's own
+`ImplicitFTP_TLS`, breaks the rule that a change in the library is absorbed in `printer.py`.
+
+**T5.5 (PR-5): the first two steps run when an address is typed; `status` checks instead of
+connecting.** The design says `pair` says what is in the way "before asking for an address";
+the system's evidence needs an address and a port, so `pair` asks for the address and runs
+the first two steps on it before any other question, as the plan says, and stops there with
+that step's sentence when they fail. A first two steps that pass send no report: the whole
+check reports, when it runs. `status` no longer connects through the printer link at all:
+the whole check is the printer's test there, so its line names no printer state. When every
+step passes and the printer link still heard nothing in `pair`, the screen says so in a
+sentence of its own. The reports go through a wrapper of the relay client that has no token,
+so no report of `pair` or `status` is ever proven. The connector's `connection_checked` row
+needs the shared fixture to list it (the table test), and so the relay's table too; this
+track wrote the row as the contract gives it (level `warning`, as its example; after
+`printer_messages_dropped`), the same row T5.3 builds, to agree at the join. The other way,
+leaving the connector's table without the row until the join, drops every report the check
+makes.
+
+**T6.1 (PR-6): a note's own fields are at most eight, each a text, a number or a yes or no,
+and both tables say so.** The contract gives the event `note` as "`kind` (a word) and that
+line's cleaned fields". Both tables now hold a row `note` with `kind` alone and a mark that
+the event carries fields of its own: the connector keeps the first eight whose name is a
+word and whose value is a text, a number or a yes or no, cleaned as every field is; the
+relay keeps the same, with `delivery` held to a delivery job's id, and counts the rest
+unknown. A kind that is not a word travels as `other` (the relay drops it). The line's text
+never travels. The other way, a free object of fields, lets a note carry anything into the
+log folder and past the report's 2,048 bytes.
+
+**T6.1, T6.2 (PR-6): `Telling.note` takes its kind and text positionally, the watches take
+the Telling, and the run loop's `log` is the test's log file.** The `error` event has a field
+named `kind`, so `note(kind, text, /, **fields)`. `RelayWatch` and `PrinterWatch` take the
+Telling in place of telemetry (it holds the telemetry), since each says one line when its
+condition begins and one when it ends; `telemetry.py` does not import `telling.py`.
+`RunLoop` takes `telling=`; without one (only a test) it makes one with no screen whose log
+file hands each line's text to `log`, so that a test reading `log` still sees every line,
+the screen's and the notes'. Every `telemetry.note` the run loop made before is now a note
+with a line of the log file (the event and its short fields). The other way, a second path
+for the old `log`, would leave lines the guard and the server never see.
+
+**T6.2 (PR-6): which lines stay on the screen, and how the server's silence is measured.**
+On the screen: started (the address and the printer's name, else its model, else its
+address), the pairing code, paired, unpaired (once; the ten-minute reminder that the
+connector is not paired is a note), the token refused after a key replacement (the person
+must act), PenguinSlicer and the printer not answering (one line at the first failure, one at
+the answer, with how long it lasted, measured on the wall clock the screen dates its lines
+with), a print arrived, a delivery job that ended unacknowledged as started ("The print could
+not be sent to the printer:" and the step, by its code; `FAILED_STEP_WORDS` has a word for
+every code the connector sends, `delivery.filament_source_empty_at_start` among them though
+PR-14 builds it), a print of its own started and how it ended, errors of `run`'s settings,
+and stopping. Telemetry's own requests count toward the silence, as they counted toward
+`relay_unreachable`, so a server that answers telemetry ends the silence. Each try now makes
+a note, so tests that held the server unreachable for the syncs alone also hold it so for
+telemetry. The other way, a silence of the syncs alone, would say the server is away while
+it answers.
+
+**T6.4 (PR-6): "a file's name" on the screen is a print's file.** The guard's scan of the
+screen's lines refuses a route (`/printer/`, `/connector/`, `/download/`, the served
+`/connector.py`), a delivery job's id, and a name ending `.gcode`, `.3mf` or `.part`. The
+settings' paths that `run`'s own errors name stay: they tell the person where to look, and
+they are no delivery's. The other way, refusing every path, would leave those errors unable
+to say which settings they mean.
+
+**T6.3 (PR-6): a print is "ours" by its name, and an idle printer after going is lost
+sight.** `PrintSighting` counts a print as this connector's when its name carries a delivery
+job's id as the connector writes it, so a restarted connector says how a print it sent
+before the restart ended. A watch ends as "finished" on `finished` and as "ended at the
+printer" on `error` under the same name; `idle`, another name, a picture not whole or not
+fresh, or a reconnection (which makes such pictures) breaks it as "lost sight". Every watch,
+ours or not, is a note. It is fed the picture the main loop's sync takes at each tick of a
+paired connector, before the sync decides whether to post. The other way, a set of names this process sent, says
+nothing after a restart.
+
+**T5.1 (PR-5): how the simulated printer fails each step.** A port that does not listen is
+held bound and never listened on, so a connection is refused at once and no other program
+takes the port meanwhile; the other way, closing it, lets another program answer there.
+`tls: fail` offers only ciphers no client offers, so the handshake ends in the printer's own
+`handshake_failure` alert on both ports; the other way, answering with bytes that are not
+TLS, can turn into a reset (the client's hello left unread at the close), which reads as a
+dropped connection rather than a failed handshake. A subscription under another serial is
+answered (SUBACK) and then hears nothing, and a command under another serial, `pushall`
+included, is not answered; what the H2S does with such a subscription is not known, and
+silence is what the check's step "the first printer message" is for. Unknown values of
+`listen`, `tls` and `file_login` are a `ValueError` at construction, as `reports` is.
+
+**T7.1 (PR-7): `after_s` is the seconds since the message before it, and `{subtask}` before a
+start names the last file received.** The plan gives `after_s` no origin. I took it relative
+to the message before in the same list (the first of `messages_before_start` from the
+simulated printer's start, the first of `messages_after_start` from the start command), since
+that is what playing at the printer's pace needs; the other way, seconds from the list's
+start, is as easy for the command that cuts the log (T7.2), which must write the same. The
+first of `messages_after_start` is sent at once on the start, as a `print` list's first is,
+and is the printer's answer; `--as-recorded` waits only for the ones after. Before a start,
+`{subtask}` and `{file}` name the last file the printer received, or are empty, since no file
+has been started; the other way, refusing them there, would refuse a log that shows the
+upload's name before the start. `source` is required in each scenario's own file rather than
+through its `base`, so that a fault made up on top of a sequence from the log says it is
+invented; `print` and `messages_after_start` together are refused. The default serial became
+`0930SIM00000001`, and the front server's details' hand-run walk says so.
+
+**T4.2 (PR-4): the relay's HTTPS refusal goes whole, with the front server's half of
+`RelaySettings.dev`, and the keys test follows the design.** The plan lists the relay's and
+the front server's files; the field cannot leave the relay while the front server passes it,
+so the relay track removed `dev=` from `front/src/penguin_front/relaying.py`, its stand-in
+(`front/tests/relay_fake.py`) and the front tests, each a small hunk. The development
+identity's warning loses its plain-HTTP clause rather than being reworded, since plain HTTP
+no longer depends on it. A fifth test asserted the refusal and the plan's list missed it:
+`test_relay_keys.py::test_the_hosted_relay_hands_the_new_token_only_over_https`. It is a
+security test, but what it held (no token over plain HTTP) is exactly what the approved
+design gives up ("A plain connection"), so it became
+`test_the_relay_hands_the_new_token_over_the_connection_the_connector_chose`, over HTTPS and
+plain HTTP, still asserting that a token under the previous key is answered with a new one.
+The other way, keeping the refusal for a token renewal alone, would break "any address" at
+the first key replacement. The connector's `ConnectorConfig.dev` and `--dev` are T4.1's and
+were left alone; `link_faults.py`, `together/caller.py` and `test_telemetry_together.py` lost
+only `dev=True` on `RelaySettings`.
+
+**T5.3 (PR-5): `connection_checked` is a warning in both tables, its words checked by the
+relay.** One level per event, as for every other; the contract's example carries `warning`,
+so a step that passed is written at that level too. The relay checks `step`, `outcome`,
+`system` and `command` against the contract's words (a word out of `system`'s set is written
+`other`, the only set that has it; a word out of the others drops the field) and takes
+`reason` as a plain text, since the contract fixes it only as "a word" and T5.4 has not named
+its reasons. The other way, a fixed set of reasons now, would drop the field for every reason
+T5.4 adds. The event sits after `printer_messages_dropped`, among the events a connector with
+no token may send.
+
+**T4.5: the address goes in as the inside of a JSON string; the front server holds its own
+placeholder; the real package borrows the stand-in's packing until the join.** The template's
+placeholder stands inside string literals (the PEP 723 block's TOML string and, per T4.6, a
+Python string), so the front server writes `json.dumps(address)[1:-1]`; the strict form
+admits no character that needs escaping, so this is the address itself. The front server
+names `__PENGUINSLICER_ADDRESS__` itself and refuses a packing whose template lacks it,
+since the contract fixes `pack_connector`, `ConnectorFiles` and `ConnectorUnusable` but not
+the placeholder as an export. Every application of the fast suite gets a stand-in connector
+folder, and while `penguin_delivery_relay` has no `pack_connector` (T4.4 is built in another
+tree) a fixture in `front/tests/conftest.py` lends it the stand-in's for the test; after the
+join it does nothing and the real packing packs the stand-in folder. The two rows and the
+section of the contract move into its body, the page's printer-request tests now count only
+`/api/printer` paths, `PENGUIN_BASE_URL` with an unclosed bracket is now a `SettingError`
+instead of an uncaught `ValueError`, and a refusal of `/connector.py` writes
+`connector_py_refused` (its reason, never the `Host`). The other ways: `json.dumps` with its
+quotes, which breaks a template whose placeholder is already quoted; reading the placeholder
+from the relay package, a name the contract does not fix; or routing the two paths outside
+the web framework, as the relay's are, which would keep them out of the contract's table.
+
+**T7.2 (PR-7): where the cut takes what the log does not hold.** The printer's serial
+number is in no log line, so `scenario-from-log` takes it from `SERIAL=` or else from
+`printer_serial` in the connector's settings file, and stops naming both when neither is
+given. `after_s` is the seconds since the message before it in the same list (the first
+after the start: since `start_sent`), which is what a player that waits before each
+message needs. The uploaded file is the first `subtask_name` after the start; every other
+print's name, and every name in a stretch with no start, is `{other}`. Two `start_sent`
+reports in the stretch stop it. A message that is not JSON cannot be a scenario's message,
+so it is left out and said so (its bytes are still searched for the access code). The H2S
+is believed to give its address as a number under `ip`, low byte first, so that key is
+replaced by 192.0.2.1 written the same way; dotted text with a leading zero, such as a
+firmware version, is not an address. Each of these is a table at the top of the script.
+The written scenario carries `"idle": {}`, since today's simulator requires the key. The
+test that it loads and plays builds the simulated printer without starting it and plays
+each message through its own `_fill` and `publish_message`, as T7.1's form says, since
+T7.1's player is built in another tree. The other ways: an invented variable for the
+serial; `after_s` counted from the list's start; failing on a message that is not JSON.
+
+**T4.8 (PR-4): the page's asking every second ends only on a printer it can read.** The
+thirty seconds count from the pairing's success in the tab (`quickly()` in
+`wizard/src/printer.js`), and the asking every second ends at the first answer whose
+`state` is other than `not_heard_from`, at a change of group, or at the thirty seconds; an
+answer that holds no printer the page can show (a refusal, or a body it cannot read) shows
+the grey dot as before and does not end it, since the connector has not been seen to report.
+The other way was to end it at any answer that is not `not_heard_from`, which would let one
+failed ask send the tab back to every ten seconds while the connector is about to report.
+
+**The join of PR-4 to PR-7: the bridge goes, the example follows the code.** The front
+track's fixture that lent the stand-in's packing to the real relay package is removed, and a
+front test packs the checkout's real `delivery/connector/` with the real relay and serves it
+(`test_the_real_relay_packs_the_checkouts_connector_and_both_files_agree`); the stand-in
+folder of `make_connector` already met the real packing. The two tracks wrote the shared
+fixture's `connection_checked` row with different `reason`s; the connector's (`access_code`,
+what a refused login sends) is kept, and the contract's example, moved to the as-built
+examples, is changed from `refused` to match, since an as-built example is taken from what
+the code sends; a new contract test holds it to both halves. The other way was the
+example's word, which no refused login produces.
+
+**T4.10, T5.6, T6.5: the joined suite waits on the connector's log file by inotify, and
+`test-connector-file` stands outside `test`.** A line of the log file is an event another
+process writes; `joined/file_changes.py` wakes the waiter at each change of the file (or of
+its folder being made) through Linux's inotify, read with `select` behind the backstop, so no
+test polls or sleeps. The joined suite is Linux-only already (`/proc`, `prlimit`); the other
+way, a short poll of the file, is a wait on a duration. The three tests that run
+`connector.py` with the real `uv` are marked `connector_file` and run by `make -C together
+test-connector-file` only, since they need the package index (or `uv`'s cache); `make -C
+together test` deselects the marker, and the one test that needs neither, the refusal by a
+front server not told its address, stays in `test`. A fetched connector is stopped by
+`SIGINT` to its process group, so `uv` and the connector both hear it, as at a terminal. The
+changed-code test changes the `--help` description in a scratch copy of the connector's
+folder, the cheapest screen line that every start shows; the other way, a line of `run`,
+needs a pairing for each start. First run Fri 2026-12-04, `uv` 0.8.14, the index reached
+and the cache warm: 3 passed in 17 s. T5.6's simulated check runs the real six steps through
+`status` against the simulated printer, each failed on purpose, with the wait for the first
+message given as one second (the simulated printer answers at once or never); a printer that
+takes the login and sends nothing is the whole print's scenario with `pushall` `ignore`.
+
+**The join: small fixes found by the hand run, and what the documents keep.** By hand, with
+`uv` 0.8.14 on an aarch64 Linux machine and a front server on a port the system picked,
+`connector.py` downloaded with `curl`, ran its `--help` and its `pair` to the simulated
+printer's pairing code. Its screen said "Connected to the printer  (0930SIM00000001)." with
+two spaces when the printer named nothing; that is fixed with a test. The simulated printer's
+hint still named `python -m … --backend`; it now names `uv run connector.py pair
+--printer-ports …`. The backquoted run command at the end of `pair` is the connector track's
+tested choice and is kept. The guide page uses "directory" where it means a folder, since the
+wizard's words test (which reads the page) refuses "folder"; the other way, loosening that
+test for the page, weakens a words test. The spec's "What this changes" rows of PR-4 to PR-7
+are carried out in the living documents and the spec is not edited, as PR-3 did.
+`docs/guides/session-at-the-h2s.md` (superseded) and `docs/printer-review-guide.md` (a dated
+review guide) still show `pair --backend … --dev` and `pip install`; they are records and
+are left as they are. Left for a later batch: the relay track's rewrite of
+`test_the_hosted_relay_hands_the_new_token_only_over_https` into
+`test_the_relay_hands_the_new_token_over_the_connection_the_connector_chose` (the design
+gives up the refusal over plain HTTP; the owner is asked to confirm it in the pull request);
+the one failure of `make -C delivery test-upstream` in four runs seen by the connector track
+(`test_paired_sent_through_every_stage_to_a_finished_print`, cause not found); and the one
+failure of `front/tests/test_server.py::test_a_body_larger_than_any_request_may_hold_is_refused_before_it_is_read`
+seen by the front track, not reproduced in 120 runs.
+
+**The independent review of PR-4 to PR-7: the connection check's holes, the login's blame,
+and the waiting lines.** All three findings were real and are fixed with tests first. A
+typed address the system's name lookup refuses (`192.168.1..5`, a `UnicodeError`) is the
+`ports` failure with the reason `name`, and the system is not asked, since nothing on the
+computer is in the way of a mistyped name; the other way, asking the system with a
+`ValueError` it has no row for, would only ever find nothing. A `ValueError` from the first
+message (a serial with `#` or `+`) is `first_message` failed, reason `other`, whose sentence
+already says to check the serial. The login blames the access code only when the printer
+answered with a code of `printer.ACCESS_REFUSED`, made public so that the connection check
+and the printer link read one correctable table; any other failed answer is a
+`ConnectionError` (`login_failure`), and a login that failed for any reason but the access
+code has a sentence of its own under the login's same code
+(`delivery.check_access_code`), so the six codes of the contract are unchanged; the other
+way, a seventh code, changes the contract for a sentence. `run` waiting for its settings or
+for a pairing says so once on the screen (again only when the reason changes) and sends its
+reminders, with how long it has waited, to the log file as the note `waiting_for_settings`;
+before the settings are read there is no telemetry, so the note reaches the log file only.
+The existing test of the ten-minute rhythm now reads that rhythm in the log file; the other
+way, `Telling.lasting`, needs an end line that a wait which ends by starting the connector
+does not have.
+
+**The batch joined with the tests' new design (pull requests 106 and 107): the offer's
+interval is a setting the help does not show.** The design says an unpaired connector
+offers its pairing code every six seconds with no option; the rule that no test waits on
+real time needs that interval to be a setting. Decided by the owner: it is a setting,
+`run --pairing-offer-seconds`, whose default is the six seconds (`EXCHANGE_INTERVAL`) and
+which the help a person reads does not show, so every person's connector offers every six
+seconds and the suites give a figure near zero. The same now holds for the connector's
+other six intervals (`--tick-seconds`, `--sync-taking-seconds`, `--sync-printing-seconds`,
+`--start-poll-seconds`, `--restart-jitter-seconds`, `--retry-seconds`): each keeps its
+production default, and none is in the help, held by
+`test_the_help_a_person_reads_shows_no_option_for_any_rhythm`; the other way, showing them
+with the words "shorter only for tests", puts seven options a person must never use into
+the one text a person reads. The page's asking every second after a pairing takes the
+page's own interval when the front server's setting gives a shorter one
+(`Math.min(PAIRED_POLL_S, pollS)` in the wizard's `printer.js`), so a joined run that asks
+every 50 ms is not slowed to a second by a pairing; no new setting was needed. The relay's
+settings keep no `dev` field (plain HTTP is always taken), with the fields the front server
+may give (`held_wait_s`, `stale_after_s`, the counts a minute) as on `main`.
+
+**The batch's joined tests under the rule "each behaviour once, at the lowest level".** Of
+the tests the batch added to the joined suite, one is kept and the others are held by fast
+tests that already existed. Kept:
+`test_connector_py_downloaded_from_the_front_server_runs_with_the_real_uv_and_pairs`,
+because only the real parts show that the wheel packed from the checkout holds everything
+the connector needs and that the real `uv` takes the real front server's file and wheel
+route; it stops at a paired connector, the print after it being the same code as the
+connector's story test. Dropped, with the fast test that holds each: a `pair` failing at
+the login read from the log folder (`test_a_wrong_access_code_fails_the_login` against the
+simulated printer, the six reports in `test_connector_cli.py`, and the relay's
+`test_a_connection_checked_report_without_a_token_is_kept`); the screen's one line for the
+server's silence and one for its end
+(`test_a_silence_of_the_server_is_one_line_at_its_start_and_one_at_its_end_however_many_tries`);
+every screen line dated with no route, id or file name
+(`test_every_screen_line_begins_with_a_date_and_a_time`,
+`test_no_screen_line_holds_a_route_a_delivery_jobs_id_or_a_files_name`); `connector.py`
+refused by a front server not told its address
+(`test_connector_py_is_not_served_when_the_address_was_not_set`); the changed code picked
+up after a restart and the copy run with the server stopped (the `uv` tests
+`test_started_again_with_the_code_changed_it_prints_the_new_mark` and
+`test_started_with_the_server_stopped_it_says_the_fallback_line_and_prints_the_last_mark`,
+with the front server's `test_after_a_start_with_the_folder_changed_the_wheel_has_changed`).
+The batch's edits to joined tests that `main` had already moved down went with them, and
+with them the wait on the log file through inotify and the holding up of the connector with
+`SIGSTOP`, which no test uses any more.
+
+**The joined test of `connector.py` reaches nothing but loopback.** `uv` needs the
+connector's five pinned dependencies. The other ways were the public package index (a test
+that reaches outside the container, which the rule forbids) and `uv`'s own cache with the
+network forbidden (it passes or fails by what the machine happens to have cached, and
+`UV_OFFLINE` would also forbid the front server on loopback). Chosen: `make -C together
+install` writes the wheels of the pins and of their dependencies into
+`together/.connector-wheels/` (the target `connector-dependencies`, with `pip wheel` run by
+the suite's own interpreter), and the test gives `uv` that folder in place of the index, as
+printer delivery's own `uv` tests give it a folder for their toy package. The cost: the
+folder must be written again when a pin changes, which `install` does.
+
+**The tests of `connector.py` with the real `uv` stay a target of their own, and wait on
+nothing.** `make -C delivery test-uv` is eight tests in about four seconds, over loopback
+only, beside the fast suite as `test-sim` is, since each starts real processes. Their test
+server's shutdown no longer waits half a second (its poll interval is a hundredth), and
+their limit is the suite's 30 s for one test in place of 300. One of them takes about a
+second: with the server stopped, the installed `uv` itself waits before its one more try,
+which no setting of ours shortens; it is the one test that shows the real `uv` falling back
+to the copy, so it is kept. Two tests of the connection check against the simulated
+printer waited one to two seconds for a first message that the test had arranged never to
+come; they now give that wait no time and wait on the simulated printer's own record of
+the subscription and the request instead.

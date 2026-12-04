@@ -227,7 +227,7 @@ page folder does. No limit is put on these requests (an 80 kB answer from memory
 - `test_no_other_path_under_connector_is_served` (`/connector/../settings.py`,
   `/connector/other.whl`)
 
-- [ ] Tests seen to fail; built; `make -C front test`, `make -C front coverage` pass;
+- [x] Tests seen to fail; built; `make -C front test`, `make -C front coverage` pass;
       committed
 
 ### T4.6 `connector.py` (after T4.3's interface)
@@ -315,7 +315,7 @@ Holding offers in the relay was decided against by the owner.
 - `an unpairing and a refused code never start it`
 - `a 429 while asking quickly is waited out with nothing shown`
 
-- [ ] Tests seen to fail; built; `make -C wizard test`, `make -C wizard test-browser` pass;
+- [x] Tests seen to fail; built; `make -C wizard test`, `make -C wizard test-browser` pass;
       committed
 
 ### T4.9 With the real `uv`: fetched, changed, and with the server not answering (after T4.6)
@@ -445,7 +445,7 @@ scenario keys `listen`: `both`, `status_only`, `files_only`; `tls`: `fail` besid
 `test_one_port_only_listens`; `test_a_failed_handshake_is_a_tls_failure_to_the_client`;
 `test_the_file_port_refuses_a_login_the_status_port_takes`.
 
-- [ ] Tests seen to fail; built; `make -C delivery test-sim` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test-sim` passes; committed
 
 ### T5.2 One question for every system: is something on this computer in the way? (parallel)
 
@@ -733,7 +733,7 @@ before a start, the second one per `step()` after a start. `{serial}`, `{subtask
 **Tests first:** `test_a_scenario_of_whole_messages_plays_them_in_order_as_written`;
 `test_a_value_with_a_brace_survives`; `test_every_scenario_says_whether_it_is_invented_or_from_the_log`.
 
-- [ ] Tests seen to fail; built; `make -C delivery test-sim` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test-sim` passes; committed
 
 ### T7.2 The command that cuts a stretch of the log into a scenario (parallel)
 
@@ -760,7 +760,7 @@ read first, every key path whose value it replaced and every text value it left 
 at `start_sent`; a stretch with no start is all `messages_before_start`; the access code
 anywhere fails it; an address is replaced; the output loads and plays in the simulator.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T7.3 Documents
 

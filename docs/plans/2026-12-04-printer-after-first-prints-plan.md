@@ -776,7 +776,7 @@ anything of the real H2S.
 | `make -C wizard look-print-card`, `look-pairing-send`, `look-printer` | The changed screens' pictures | Yes (`look-print-card` is broken today; T9.6 repairs it) |
 | `make -C slice test`, `make -C slice test-upstream` | The slice service's fast suite; with the real Orca | Yes |
 | `make -C together test` | The joined suite: real front server, relay, connector, simulated printer, Chromium | Yes |
-| `make -C together test-connector-file` | The real connector fetched from the real front server by the real `uv` | **Added by T4.10** |
+| `make -C together test TESTS=tests/test_connector_file.py` | The real connector fetched from the real front server by the real `uv`, part of the joined suite | **Added by T4.10** |
 | `python3 contracts/scripts/check_user_words.py`, `check_to_be_built.py`, `check_no_old_name.py` | The examples' words; the shapes to be built; "daemon" in no tracked file | The second **added by T2.1**, the third **by T2.12** |
 
 ### Each guarantee of the spec, and its test
@@ -786,7 +786,7 @@ anything of the real H2S.
 | "Daemon" is used nowhere | The three words tests (T2.2, T2.3, T2.4), which also read the page "How to pair a printer"; the standing check of T2.12, in every fast suite |
 | The server sends data, never behaviour | Each new input checked against its shape: `test_a_print_stop_of_another_shape_is_dropped` (T11.3); a name not of the connector's form refused (T12.2); a source of another shape refused (T14.2); the switch read as a boolean (T3.7) |
 | The connector's own code reaches a user only through PenguinSlicer's address | T4.5 (served only at the address that was set); `test_the_file_holds_none_of_the_old_words_and_states_no_pins_version` (T4.6) |
-| Each start runs the connector the server then has, and the copy it has when the fetch fails | T4.6; `make -C delivery test-uv` (T4.9, with a dependency the index would serve); `test-connector-file` (T4.10) |
+| Each start runs the connector the server then has, and the copy it has when the fetch fails | T4.6; `make -C delivery test-uv` (T4.9, with a dependency the index would serve); the joined suite's `tests/test_connector_file.py` (T4.10) |
 | An `http://` address is taken as readily as `https://`; no request follows a redirect | T4.1, T4.2 |
 | A printer message is kept once, in order, whatever a request met | T3.4, T3.7 (a failed request, a limited one, a lost answer, twenty a second) |
 | The printer's whole report after a connection reaches the log | T3.7, T3.14 |

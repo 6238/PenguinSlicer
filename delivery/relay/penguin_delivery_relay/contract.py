@@ -94,12 +94,11 @@ class SliceUse:
 
 @dataclass(frozen=True)
 class RelaySettings:
-    """Every figure of the relay's, with its default. The front server sets `dev` (the
-    connector's requests are accepted over plain HTTP) and `printer_messages`, and
-    `held_wait_s` and `stale_after_s` only when its settings give them
-    (contracts/relay-caller.md)."""
+    """Every figure of the relay's, with its default. The front server sets
+    `printer_messages`, and `held_wait_s`, `stale_after_s` and the counts a minute only when
+    its settings give them (contracts/relay-caller.md). The connector's requests are taken
+    over plain HTTP as well as HTTPS, always."""
 
-    dev: bool = False
     #: The held wait: the longest the relay holds an idle connector's sync that asks to be held
     #: (connector_app.py, README-details.md "How often a connector talks to the relay").
     held_wait_s: float = 55.0
@@ -117,7 +116,7 @@ class RelaySettings:
     #: A connector is online while its last sync is at most this old.
     online_s: float = 120.0
     #: An offer of a pairing code counts as made now while it was last repeated within
-    #: this many seconds (the connector repeats it every 30 s).
+    #: this many seconds (the connector repeats it every 6 s).
     offer_fresh_s: float = 90.0
     #: A pairing code is on offer for at most this long after its first offer, however
     #: often it is repeated (the connector makes a new code when it runs out).

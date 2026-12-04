@@ -21,7 +21,7 @@ B_BYTES = b'group B sliced bytes, longer'
 
 def both_sent():
     """Each group sends its own sliced file and its connector collects it."""
-    bench, first, second = two_connectors(RelaySettings(dev=True))
+    bench, first, second = two_connectors(RelaySettings())
     assert bench.sync(token=second).status_code == 200      # both connectors heard
     jobs = {}
     for asker, data, token in ((ALEX, A_BYTES, first), (RIO, B_BYTES, second)):

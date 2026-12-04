@@ -49,6 +49,16 @@ SCREEN_OLD_WORDS = re.compile(r'student|mentor|team|\b(?:'
 MIN_SECRET_CHARS = 8
 #: The component the guard files the connector's screen lines under.
 CONNECTOR_SCREEN = 'connector screen'
+#: The component the guard files the lines of the connector's log file under.
+CONNECTOR_LOG_FILE = 'connector log file'
+#: A screen line begins with the date and the time: `2026-12-04 20:51:07 `.
+SCREEN_DATED = re.compile(r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ')
+#: What no screen line holds: a route (the relay's and the front server's own paths), a
+#: delivery job's id, and the name of a print's file (a sliced file, as sent, downloaded or
+#: on the printer). The settings' folder, which a person may need to find, is not a print's.
+SCREEN_ROUTE = re.compile(r'/printer/|/connector/|/download/|(?<![.\w])/connector\.py')
+SCREEN_DELIVERY = re.compile(r'(?<![0-9A-Za-z])j[0-9a-f]{7,8}(?![0-9A-Za-z])')
+SCREEN_FILE = re.compile(r'\.(?:gcode|3mf|part)(?![0-9A-Za-z])', re.IGNORECASE)
 #: The component the guard files the connector's telemetry reports under.
 CONNECTOR_REPORT = 'connector report'
 #: The component the guard files the printer messages a connector offers to send under.
@@ -58,6 +68,8 @@ CONNECTOR_PRINTER_MESSAGE = 'connector printer message'
 class SecretGuard:
     def __init__(self):
         self._lock = threading.Lock()
+        self._here = threading.local()
+        self.unreported_notes = []
         self.lines = []
         self.secrets = set()
         self.codes = set()          # pairing codes: secret everywhere but the connector's screen
@@ -119,6 +131,47 @@ class SecretGuard:
         with self._lock:
             self.lines.append((CONNECTOR_SCREEN, None, text))
 
+    def note_log_file(self, text):
+        """A line the connector writes to its log file, which holds every screen line (the
+        pairing code among them) and every note: every other secret is looked for."""
+        with self._lock:
+            self.lines.append((CONNECTOR_LOG_FILE, None, text))
+
+    def kept_here(self):
+        """How many reports connector telemetry has kept on this thread."""
+        return getattr(self._here, 'kept', 0)
+
+    def note_kept(self):
+        self._here.kept = self.kept_here() + 1
+
+    def note_unreported(self, kind, text):
+        """A note made while connector telemetry was there that kept no report."""
+        with self._lock:
+            self.unreported_notes.append((kind, text))
+
+    def unreported(self):
+        with self._lock:
+            return list(self.unreported_notes)
+
+    def screen_faults(self):
+        """Every line the connector wrote to its screen that does not begin with a date and
+        a time, or that holds a route, a delivery job's id or a file's name (README-details.md,
+        "The connector's screen while it runs")."""
+        with self._lock:
+            shown = [text for component, _event, text in self.lines
+                     if component == CONNECTOR_SCREEN]
+        faults = []
+        for text in shown:
+            if not SCREEN_DATED.match(text):
+                faults.append((text, 'does not begin with a date and a time'))
+            elif SCREEN_ROUTE.search(text):
+                faults.append((text, 'holds a route'))
+            elif SCREEN_DELIVERY.search(text):
+                faults.append((text, "holds a delivery job's id"))
+            elif SCREEN_FILE.search(text):
+                faults.append((text, "holds a file's name"))
+        return faults
+
     # -- the check ------------------------------------------------------------------------
 
     def found(self):
@@ -130,7 +183,8 @@ class SecretGuard:
             in_reports = sorted(self.secrets | self.codes | self.private)
         hits = []
         for component, event, fields in lines:
-            secrets = (everywhere if component in (CONNECTOR_SCREEN, CONNECTOR_PRINTER_MESSAGE)
+            secrets = (everywhere if component in (CONNECTOR_SCREEN, CONNECTOR_LOG_FILE,
+                                                   CONNECTOR_PRINTER_MESSAGE)
                        else in_reports if component == CONNECTOR_REPORT else with_codes)
             try:
                 text = json.dumps([component, event, fields], default=repr)
@@ -153,6 +207,7 @@ class SecretGuard:
     def reset(self):
         with self._lock:
             self.lines.clear()
+            self.unreported_notes.clear()
             self.secrets.clear()
             self.codes.clear()
             self.private.clear()
@@ -227,29 +282,42 @@ def install(monkeypatch):
 
     monkeypatch.setattr(connector_config.ConnectorConfig, '__setattr__', connector_config_setattr)
 
-    # Every line a connector's run loop writes to its screen, through the `log` it is given or
-    # one a test assigns later. A property, as the conftest's `sleep` is, so that the run
-    # loop's __init__ and its defaults stay as written.
-    from penguin_delivery_connector import run_loop
+    # Every line the connector writes, through the one object that says everything
+    # (telling.py): each line on its screen, each line of its log file, and each note, which
+    # must keep a telemetry report whenever connector telemetry is there.
+    from penguin_delivery_connector import telemetry as connector_telemetry
+    from penguin_delivery_connector import telling as connector_telling
 
-    def get_log(loop):
-        return loop.__dict__['_guarded_log']
+    show = connector_telling.Telling._show
+    write = connector_telling.Telling._write
+    note = connector_telling.Telling.note
 
-    def set_log(loop, shown):
-        def guarded(*parts):
-            GUARD.note_screen(' '.join(str(part) for part in parts))
-            return shown(*parts)
-        loop.__dict__['_guarded_log'] = guarded
+    def guarded_show(self, line):
+        GUARD.note_screen(line)
+        return show(self, line)
 
-    monkeypatch.setattr(run_loop.RunLoop, 'log', property(get_log, set_log), raising=False)
+    def guarded_write(self, text):
+        GUARD.note_log_file(text)
+        return write(self, text)
+
+    def guarded_note(self, kind, text, /, **fields):
+        watched = isinstance(self.telemetry, connector_telemetry.Telemetry)
+        before = GUARD.kept_here()
+        result = note(self, kind, text, **fields)
+        if watched and GUARD.kept_here() == before:
+            GUARD.note_unreported(kind, text)
+        return result
+
+    monkeypatch.setattr(connector_telling.Telling, '_show', guarded_show)
+    monkeypatch.setattr(connector_telling.Telling, '_write', guarded_write)
+    monkeypatch.setattr(connector_telling.Telling, 'note', guarded_note)
 
     # Every report a connector's telemetry keeps to send, with the connector's folders.
-    from penguin_delivery_connector import telemetry as connector_telemetry
-
     keep = connector_telemetry.Telemetry._keep
 
     def keep_report(self, report):
         GUARD.note_report(json.loads(json.dumps(report)), self.homes + self.folders)
+        GUARD.note_kept()
         return keep(self, report)
 
     monkeypatch.setattr(connector_telemetry.Telemetry, '_keep', keep_report)

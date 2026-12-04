@@ -61,6 +61,11 @@ class Settings:
     #: Whether the relay tells a connector to send the printer's messages and takes those it
     #: sends (PENGUIN_PRINTER_MESSAGES, `on` or `off`, unset meaning on).
     printer_messages: bool = True
+    #: Whether PENGUIN_BASE_URL was set: only then is the printer connector's file handed
+    #: out, since the default address names the machine that runs the file.
+    base_url_was_set: bool = False
+    #: The printer connector's folder, packed at start when a relay runs.
+    connector_dir: Path = CHECKOUT / "delivery" / "connector"
     #: Seconds between two gatherings of the slice service's lines (PENGUIN_LOG_GATHER_S,
     #: gathering.LOG_GATHER_S unset).
     log_gather_s: float = 5.0
@@ -121,6 +126,9 @@ class Settings:
             relay_key=relay_key,
             relay_key_previous=relay_key_previous,
             printer_messages=_on_or_off(env, "PENGUIN_PRINTER_MESSAGES"),
+            base_url_was_set=bool(env.get("PENGUIN_BASE_URL")),
+            connector_dir=_folder(env, "PENGUIN_CONNECTOR_DIR",
+                                  CHECKOUT / "delivery" / "connector"),
             log_gather_s=_seconds(env, "PENGUIN_LOG_GATHER_S", 5.0),
             relay_held_wait_s=_seconds(env, "PENGUIN_RELAY_HELD_WAIT_S", None),
             relay_stale_after_s=_seconds(env, "PENGUIN_RELAY_STALE_AFTER_S", None),
@@ -181,11 +189,11 @@ def _address(env, name, default):
     """An http or https address with no path and no user: a scheme, a host and perhaps a
     port from 1 to 65535."""
     value = env.get(name) or default
-    parts = urlsplit(value)
     try:
+        parts = urlsplit(value)
         port = parts.port  # None when no port is given
-    except ValueError:  # a port that is not a number, or past 65535
-        port = 0
+    except ValueError:  # a port that is not a number or past 65535, or a bracket not closed
+        raise SettingError(name, f"{value!r} is not an address such as {default}") from None
     if parts.scheme not in ("http", "https") or not parts.hostname \
             or parts.path not in ("", "/") or parts.query or parts.fragment \
             or "@" in parts.netloc or port == 0:

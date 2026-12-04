@@ -171,7 +171,12 @@ codes a user can act on; an upload's failure of the service gets the service's w
 Every `delivery.*` code is one the user can act on, since each is about the printer, the
 computer the printer connector runs on or the user's print, except `delivery.request_too_large`, a failure of
 the service. Their sentences are in
-[printer delivery's details](../delivery/README-details.md#error-reports).
+[printer delivery's details](../delivery/README-details.md#error-reports). Six of them are
+never sent to a page: the codes of the connection check, `delivery.check_unreachable`,
+`delivery.check_system_in_the_way`, `delivery.check_secure_connection`,
+`delivery.check_access_code`, `delivery.check_no_message` and `delivery.check_file_port`,
+one for each of its steps, shown with their sentences on the printer connector's own
+screen ([the connector and the relay](connector-relay.md#post-printerconnectortelemetry)).
 
 ### The wizard's own
 
@@ -292,10 +297,7 @@ that builds it, which moves its text into the body above.
   `delivery.filament_source_unnamable` and `delivery.filament_source_empty_at_start` (PR-14);
   `delivery.print_ended_while_waiting` (PR-10); `delivery.nothing_printing`,
   `delivery.print_stop_unavailable`, `delivery.print_stop_lapsed` and
-  `delivery.printer_did_not_stop` (PR-11); and the six codes of the connection check, shown
-  on the connector's own screen
-  ([the connector and the relay](connector-relay.md#to-be-built-printer-delivery-after-the-first-prints),
-  PR-5). `delivery.print_stopped` goes (PR-10). The sentences of the codes a page meets, and
+  `delivery.printer_did_not_stop` (PR-11). `delivery.print_stopped` goes (PR-10). The sentences of the codes a page meets, and
   when each is met, are in
   [the page's contract](wizard-front-server.md#to-be-built-printer-delivery-after-the-first-prints-1).
 - **The printer's own words for a fault** (PR-9, PR-10). A failed print, and a print waiting

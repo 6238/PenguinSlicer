@@ -4,8 +4,9 @@ the printer", item 1).
 
 The front server is handed a *relay package*: an object offering the names the contract's
 import lists (`Relay`, `RelaySettings`, `SecretKeys`, `Asker`, `SlicedFile`, `Answer`,
-`Subscription`, `SliceUse` and the five exceptions). This module is that package for the fast
-suite, until printer delivery's `penguin_delivery_relay` replaces it (item 10).
+`Subscription`, `SliceUse` and the five exceptions), and from PR-4 `pack_connector` with
+`ConnectorFiles` and `ConnectorUnusable`. This module is that package for the fast suite,
+until printer delivery's `penguin_delivery_relay` replaces it (item 10).
 
 What a test controls:
 
@@ -88,13 +89,67 @@ class SlicedFileGone(Exception):
     """The sliced file is no longer kept."""
 
 
+class ConnectorUnusable(Exception):
+    """The connector's folder cannot be packed; the message names what is wrong."""
+
+
+# The connector's files (contracts/relay-caller.md, "To be built", "The connector's files"):
+# a stand-in packing, so that the front server's serving of them is tested before, and apart
+# from, printer delivery's own (the plan's T4.4).
+
+#: The one name of the wheel (contracts/connector-relay.md, "The connector's code, as served").
+WHEEL_NAME = "penguin_delivery_connector-1.1.0-py3-none-any.whl"
+#: Where the template of `connector.py` takes the front server's address.
+ADDRESS_PLACEHOLDER = "__PENGUINSLICER_ADDRESS__"
+#: The fixed time of every member of the stand-in's wheel, so that two packings agree.
+_WHEEL_TIME = (2026, 1, 1, 0, 0, 0)
+
+
+@dataclass(frozen=True)
+class ConnectorFiles:
+    script_template: str
+    wheel_name: str
+    wheel: bytes = field(repr=False)
+    code_of: str
+
+
+def pack_connector(folder):
+    """The stand-in for `penguin_delivery_relay.pack_connector`: the template `connector.py`
+    as it stands in `folder`, and a wheel zipping every `.py` of its package in sorted order
+    at a fixed time, so that two packings of one folder are the same bytes and a changed byte
+    changes them. `ConnectorUnusable` without the package, without a readable template, or
+    with a template that lacks the placeholder."""
+    import hashlib
+    import io
+    import zipfile
+
+    folder = Path(folder)
+    package = folder / "penguin_delivery_connector"
+    if not package.is_dir():
+        raise ConnectorUnusable(f"{folder} holds no package penguin_delivery_connector")
+    try:
+        template = (folder / "connector.py").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ConnectorUnusable(f"{folder / 'connector.py'} cannot be read: {exc}") from None
+    if ADDRESS_PLACEHOLDER not in template:
+        raise ConnectorUnusable(f"{folder / 'connector.py'} holds no {ADDRESS_PLACEHOLDER}")
+    digest, packed = hashlib.sha256(), io.BytesIO()
+    with zipfile.ZipFile(packed, "w") as wheel:
+        for path in sorted(package.rglob("*.py")):
+            name = path.relative_to(folder).as_posix()
+            data = path.read_bytes()
+            digest.update(name.encode() + b"\0" + data)
+            wheel.writestr(zipfile.ZipInfo(name, _WHEEL_TIME), data)
+    return ConnectorFiles(script_template=template, wheel_name=WHEEL_NAME,
+                          wheel=packed.getvalue(), code_of=digest.hexdigest()[:12])
+
+
 # The objects the contract names.
 
 @dataclass(frozen=True)
 class RelaySettings:
-    """The relay's figures. The front server sets `dev` and `printer_messages`, and
-    `held_wait_s`, `stale_after_s` and the counts a minute only when its settings give them."""
-    dev: bool = False
+    """The relay's figures. The front server sets `printer_messages`, and `held_wait_s`,
+    `stale_after_s` and the counts a minute only when its settings give them."""
     held_wait_s: float = 55.0
     printer_messages: bool = True
     stale_after_s: float = 40.0

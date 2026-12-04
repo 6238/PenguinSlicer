@@ -18,6 +18,7 @@ is a contract like any other, and a change to it follows the rules of
 
 - [Every request](#every-request)
 - [The routes](#the-routes)
+- [The connector's code, as served](#the-connectors-code-as-served)
 - [Old and new together](#old-and-new-together)
 - [Tests on each side](#tests-on-each-side)
 - [To be built: printer delivery after the first prints](#to-be-built-printer-delivery-after-the-first-prints)
@@ -25,9 +26,10 @@ is a contract like any other, and a change to it follows the rules of
 ## Every request
 
 - **Where.** The connector joins the front server's address it was given (its settings'
-  `backend_url`) with the paths below. Every request goes over HTTPS: outside the relay's
-  development mode (`RelaySettings.dev`), a request that reached it over plain HTTP is
-  answered `403 {"error": "HTTPS required"}`, the fetch of a sliced file apart.
+  `backend_url`) with the paths below. The relay takes every request over plain HTTP as
+  over HTTPS, always, and no answer depends on which: a connector given an address that
+  begins `http://` sends its token and fetches sliced files unencrypted, which the owner
+  accepts for whoever sets one up; the hosted service's address begins `https://`.
 - **Who.** Every request carries `User-Agent: penguinslicer-connector/<version>`, the
   connector's version (`1.1.0` as built). The relay reads the version from it, and also from
   `penguincam-printer/<version>`, the name of the first attempt; any other value is the
@@ -66,7 +68,6 @@ is a contract like any other, and a change to it follows the rules of
 | Status | Body | Why | The connector |
 |---|---|---|---|
 | `429` | `{"error": "Too Many Requests: <n> per 1 minute"}`, with `Retry-After` in whole seconds | The connector's limit for the minute: 120 syncs, and 60 of the start gate, the acknowledgement and the ping together, counted for its connector id and group (for the request's address when the token does not verify) | Waits `Retry-After` (60 s when it is missing or not a number, at most 300) |
-| `403` | `{"error": "HTTPS required"}` | Plain HTTP outside development mode | A failure: backs off and tries again |
 | `401` | `{"error": "repair"}` | The token verifies under neither of the relay's secret keys | Forgets the token and shows a new pairing code |
 | `503` | `{"error": "store unavailable"}` | The relay's store failed (while the token's pairing is read, or later while the route writes what the request brought); nothing the request brought is lost, since its repeat is answered the same way it would have been | Tries again after its wait |
 | `403` | `{"error": "unpaired"}` | The token verifies, but the group's paired-printer record does not name this connector with its token collected | Forgets the token, says so and sends nothing more until it is paired again |
@@ -103,13 +104,13 @@ characters, trimmed and cut to 64 characters.
 | `200` | `{"token": <the token>}` | A paired-printer record names this connector and holds the code's hash: a user has typed the code |
 | `404` | `{"error": "not paired"}` | Any other case, the same body whatever was wrong: nobody has typed the code yet, the code was used already, or the connector id is another connector's |
 
-The offer may also be refused, in this order, as a route with a token is: `429` (below),
-`403 {"error": "HTTPS required"}` and `503 {"error": "store unavailable"}`, each as in the table of answers above. It is never
+The offer may also be refused, in this order, as a route with a token is: `429` (below)
+and `503 {"error": "store unavailable"}`, each as in the table of answers above. It is never
 answered `401` or `403 {"error": "unpaired"}`.
 
 Offers are limited to 10 a minute from one address and 60 a minute for the whole relay
 (`429` as above). An offer stays on offer for 90 s after its last repeat and fifteen minutes
-after its first; the connector repeats it every thirty seconds until it has a token.
+after its first; the connector repeats it every six seconds until it has a token.
 
 ### `POST /printer/connector/sync`
 
@@ -259,13 +260,32 @@ characters, `detail` 1,000 and `trace` 2,000; a number is kept only when plain, 
 most 10¹²; one report is at most 2,048 bytes as JSON, which the connector fits before it sends
 and the relay fits again.
 
+**The connection check's reports.** The connector's `pair` and `status` run the connection
+check and send one telemetry report for each of its steps, the event `connection_checked`,
+always with no token (so a `status` beside a paired `run` never proves itself as that
+connector), which the relay keeps as an event allowed before pairing
+([example](examples/connector-relay/telemetry-connection-checked.json)): `step` (`ports`,
+`system`, `tls`, `login`, `first_message`, `file_port`), `outcome` (`ok`, `failed`,
+`not_reached`), `reason` (a word), `took_ms`, `system` (`macos`, `windows`, `linux`,
+`other`) and `command` (`pair`, `status`), at level `warning`. A step that fails has one of
+six codes, each shown with its sentence on the connector's own screen and never sent to a
+page: `delivery.check_unreachable`, `delivery.check_system_in_the_way`,
+`delivery.check_secure_connection`, `delivery.check_access_code`, `delivery.check_no_message`
+and `delivery.check_file_port`, one for each step in that order
+([the error report](error-report.md#printer-deliverys)).
+
+**A line of the log file with no event of its own.** Each line the connector writes in its
+own log file that no event above names is sent as the event `note`: `kind` (a word, the
+line's own name) and that line's fields, cleaned as every field is, at most eight of them,
+each a text, a number or a yes or no. The line's text never travels. A `delivery` field must
+be a delivery job's id; anything else is counted unknown.
+
 | Status | Body | When |
 |---|---|---|
 | `200` | `{"accepted_through": <n>}`, with `"printer_messages_through": <seq>` when the request held the list `printer_messages` ([example](examples/connector-relay/telemetry-answer-printer-messages.json)) | Every report of this `boot` up to that `n` is taken (kept, or dropped by the relay's rules); the connector forgets them and sends the rest later. `printer_messages_through` is the highest `seq` of this connector and `boot` that the relay has taken (written, or dropped at the day's ceiling, because the setting is off or because the connector is not the paired one); the connector forgets a printer message only at or below it |
 | `400` | `{"error": <what is wrong>}`, or `{"error": "request too large"}` for a body over the request's size below | A body not of this shape; the connector drops that request's reports and counts them, and forgets no printer message |
 | `401` | `{"error": "repair"}` | A token that does not verify or names another connector |
 | `403` | `{"error": "unpaired"}` | A token whose connector no paired-printer record names |
-| `403` | `{"error": "HTTPS required"}` | Plain HTTP outside development mode |
 | `429` | `{"error": "rate limited"}`, with `Retry-After` | A limit below |
 | `503` | `{"error": "store unavailable"}` | The store failed while the token was proven |
 
@@ -311,6 +331,32 @@ unstarted, with `delivery.download_failed`. A fetch is answered
 `503 {"error": "store unavailable"}` when the store fails. Fetches are limited to 30 a minute from one
 address.
 
+## The connector's code, as served
+
+The front server hands out the connector's file and its code, with no sign-in:
+`GET /connector.py` and `GET /connector/penguin_delivery_connector-1.1.0-py3-none-any.whl`
+([the page's contract](wizard-front-server.md#the-printer-connectors-file-and-its-code)).
+The file's first lines name `uv` 0.8.14 as the lowest version it runs with, and its one
+dependency, that wheel at the front server's address. At each start the file fetches the
+wheel again, then calls
+
+`penguin_delivery_connector.entry.run(address=, script=, home=, fetched=, fetch_error=, argv=)`
+
+([example](examples/connector-relay/connector-entry.json)). This call is frozen in every
+file ever downloaded, so every later connector accepts exactly these keyword arguments:
+`address` is the server the file came from, `script` the file's path as started, `home` the
+settings folder, `fetched` whether this start's fetch of the code succeeded, and
+`fetch_error` the last lines of `uv`'s error when it failed, else `None`; `argv` is the
+command and its options. The package's version is 1.1.0 for good, since every file names
+the wheel by that version. The wheel holds a constant `CODE_OF`, twelve hexadecimal digits
+of the hash of its files, which the `connector_started` telemetry report carries as
+`code_of`, with `fetched` and `fetch_error`, so a line of the log says whether a connector
+runs the code this deploy serves.
+
+Since the connector's code comes from the front server it talks to, a connector meets an
+older relay only when the front server is rolled back; the rules below still hold, for the
+connector whose fetch failed and runs the copy it has.
+
 ## Old and new together
 
 A connector of one version meets a relay of another, in both directions, for as long as an
@@ -336,7 +382,8 @@ Printer delivery's fast suite holds both halves to this file
 client, paired with the relay and printing one delivery job through it in the same process,
 send offers, syncs, a start gate's ask and an acknowledgement of the examples' shapes, and the
 relay answers with the examples' shapes; the connector's telemetry sends a request of the
-example's shape and the relay takes the example as it stands; and the routes headed in this
+example's shape and the relay takes the example as it stands, as it does the connection
+check's report from a connector with no token; and the routes headed in this
 file are the routes the relay serves, and no other. The printer messages' examples are read
 by each half's own tests (`delivery/relay/tests/test_relay_telemetry.py`,
 `delivery/connector/tests/test_connector_printer_messages.py`), and the two halves are run
@@ -359,16 +406,12 @@ examples, which are under
 | Name | Shape | Built in |
 |---|---|---|
 | The other abilities | The names `fault_codes`, `filament_sources`, `print_stop` and `remove_files` of [abilities](#every-request), each added to both sides' lists by the pull request that builds what it names | `fault_codes` PR-9, `print_stop` PR-11, `remove_files` PR-12, `filament_sources` PR-14 |
-| The connection check's report | Telemetry event `connection_checked`, kept before pairing ([example](examples/to-be-built/connector-relay/telemetry-connection-checked.json)): `step` (`ports`, `system`, `tls`, `login`, `first_message`, `file_port`), `outcome` (`ok`, `failed`, `not_reached`), `reason` (a word), `took_ms`, `system` (`macos`, `windows`, `linux`, `other`), `command` (`pair`, `status`) | PR-5 |
-| The connection check's codes | `delivery.check_unreachable`, `delivery.check_system_in_the_way`, `delivery.check_secure_connection`, `delivery.check_access_code`, `delivery.check_no_message`, `delivery.check_file_port`: one for each step, each with the sentence of the design's table, shown on the connector's screen | PR-5 |
 | The printer's report | Sync body `printer_report`: the printer's `print` object as the connector has merged it from the printer's messages (objects merged key by key at every depth, lists replaced whole), at most 49,152 bytes serialised; when larger, only the keys of the keep list below, with `printer_report_cut: true`; `printer_report_cut` is `false` when the report is whole ([example](examples/to-be-built/connector-relay/sync-body-report.json)). Sent by a connector that lists `fault_codes`. `state` is then from the printer's main state alone, every state of it: no fault moves it. Such a connector leaves out `waiting_for`, `waiting_label`, `at_the_printer`, `stage`, `stage_label` and `error`, which the relay reads from the printer's report; a relay that does not list `fault_codes` reads each as `null`. This is the one exception to the rule of [abilities](#every-request): a connector changes what it sends here without the relay having listed `fault_codes`, since the connector's code comes from the front server it talks to and so meets an older relay only when the front server is rolled back | PR-9 |
 | The print the connector is watching | Sync body `watching`: `{"id": "w" and 16 hexadecimal digits, "job": <the delivery job's id when the print's name carries it> or null}`, or null when no print is going or waiting or what the connector knows is not whole and fresh. A new id for each unbroken watch | PR-11 |
 | A print stop, to the connector | Sync answer `print_stop`: `{"id": "s" and 16 hexadecimal digits, "watch": <a watch id> or null, "job": <a delivery job's id> or null}` ([example](examples/to-be-built/connector-relay/sync-answer-print-stop.json)); given at each sync until the print ends, the print stop lapses or the printer is found not to have stopped. Given only to a connector that lists `print_stop`. The connector lists the id of a print stop it sent in the sync body's `print_stops_sent` at every sync in which the relay still gives that print stop; the relay takes a repeated id as the same fact | PR-11 |
 | The name a file has on the printer | The acknowledgement that the upload is done gains `printer_file` ([example](examples/to-be-built/connector-relay/ack-printer-file.json)): the name the connector wrote on the printer (`<safe name>-j<8 hex>.gcode.3mf`, no folder). The relay keeps it in the delivery job's record and holds no copy of the rule that makes it | PR-12 |
 | Files to remove | Sync answer `remove` ([example](examples/to-be-built/connector-relay/sync-answer-remove.json)): at most 20 names, each a `printer_file` the relay was given; given only to a connector that lists `remove_files`. The connector still checks that each is of the form it writes. Sync body `removed`: the names removed or found not on the printer | PR-12 |
 | The filament source of a job | The job's `print_from` ([example](examples/to-be-built/connector-relay/job-print-from.json)): `{"kind": "external"}` or `{"kind": "ams", "unit": <int>, "slot": <int>}`; left out means the external spool. Given only to a connector that lists `filament_sources`. The places a start can name are in `filament-source-places.json`; any other is refused before the upload, by the relay at the send and by the connector, which acknowledges it with `delivery.filament_source_unnamable`. The acknowledgement codes `delivery.filament_source_unnamable` and `delivery.filament_source_empty_at_start` | PR-14 |
-| The connector's code, as served | `GET /connector.py` and `GET /connector/penguin_delivery_connector-1.1.0-py3-none-any.whl` on the front server, no sign-in. The file calls `penguin_delivery_connector.entry.run(address=, script=, home=, fetched=, fetch_error=, argv=)` ([example](examples/to-be-built/connector-relay/connector-entry.json)): this call is frozen in every file ever downloaded, so every later connector accepts exactly these keyword arguments. `address` is the server the file came from, `script` the file's path as started, `home` the settings folder, `fetched` whether this start's fetch of the code succeeded, and `fetch_error` the last lines of `uv`'s error when this start's fetch failed, else `None`; `argv` is the command and its options. The file's first lines name `uv` 0.8.14 as the lowest version it runs with. The package's version is 1.1.0 for good; the wheel holds a constant `code_of`, twelve hexadecimal digits of the hash of its files, which the `connector_started` telemetry report carries with `fetched` and `fetch_error` | PR-4 |
-| A line of the log file with no event of its own | Telemetry event `note`: `kind` (a word) and that line's cleaned fields | PR-6 |
 
 **The places a start can name**
 ([filament-source-places.json](examples/to-be-built/connector-relay/filament-source-places.json)),
@@ -397,7 +440,5 @@ exactly the keys its row lists, at its top and at each key path whose keys the r
 | `connector-relay/sync-answer-print-stop.json` | `job`, `holds`, `stopping`, `printer_messages`, `print_stop`, `print_stop.id`, `print_stop.watch`, `print_stop.job` |
 | `connector-relay/sync-answer-remove.json` | `job`, `holds`, `stopping`, `printer_messages`, `remove` |
 | `connector-relay/job-print-from.json` | `id`, `download_path`, `filename`, `created_at`, `size`, `sha256`, `cancel`, `start_granted`, `print_from`, `print_from.kind`, `print_from.unit`, `print_from.slot` |
-| `connector-relay/telemetry-connection-checked.json` | `n`, `at`, `event`, `level`, `fields`, `fields.step`, `fields.outcome`, `fields.reason`, `fields.took_ms`, `fields.system`, `fields.command` |
-| `connector-relay/connector-entry.json` | `address`, `script`, `home`, `fetched`, `fetch_error`, `argv` |
 | `connector-relay/ack-printer-file.json` | `ok`, `error`, `code`, `detail`, `printer_file` |
 | `connector-relay/filament-source-places.json` | `places`, `places[].print_from`, `places[].use_ams`, `places[].ams_mapping`, `places[].print_from.kind`, `places[].print_from.unit`, `places[].print_from.slot` |

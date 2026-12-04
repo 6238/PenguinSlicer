@@ -222,7 +222,7 @@ def test_no_sync_is_held_once_the_relay_has_stopped():
 @pytest.mark.parametrize('call', ['cancel', 'stop_following'])
 def test_a_cancel_or_a_stop_following_past_the_users_changes_is_limited(call):
     from penguin_delivery_relay import RelaySettings
-    bench = Bench(settings=RelaySettings(dev=True, changes_per_minute=1))
+    bench = Bench(settings=RelaySettings(changes_per_minute=1))
     bench.paired()
     job = bench.send()                               # the one change of the minute
     answer = getattr(bench.relay, call)(ALEX, job)

@@ -3,13 +3,14 @@ name = "penguin-delivery-connector"
 version = "1.1.0"
 description = "Printer delivery's connector: runs in the shop, fetches jobs from the relay and starts them on a Bambu Lab printer"
 requires-python = ">=3.11"
-# THE one place the connector's upstream versions are stated. `pip install` reads this list on
-# the connector's computer, the workspace installs it for development, and uv.lock
-# records what it resolves to. A test checks that no other file of the connector names a version.
+# THE one place the connector's upstream versions are stated. The packing of the wheel the
+# front server hands out writes this list into the wheel's metadata, which `uv` reads on the
+# connector's computer; the workspace installs it for development, and uv.lock records what
+# it resolves to. A test checks that no other file of the connector names a version.
 #
 # paho-mqtt and pillow are the printer library's own dependencies, pinned here to the
-# versions the upstream check ran on: the connector's computer installs with pip, not from
-# uv.lock, and printer.py reaches into the library's paho client. The upgrade command
+# versions the upstream check ran on: the connector's computer installs from the wheel's
+# metadata, not from uv.lock, and printer.py reaches into the library's paho client. The upgrade command
 # (scripts/upgrade_printer_library.py) moves all three together.
 dependencies = [
     "bambulabs_api==2.6.6",
@@ -18,9 +19,6 @@ dependencies = [
     "requests==2.31.0",
     "tomli-w==1.2.0",
 ]
-
-[project.scripts]
-penguinslicer-connector = "penguin_delivery_connector.__main__:main"
 
 [build-system]
 requires = ["uv_build>=0.8.14,<0.9"]

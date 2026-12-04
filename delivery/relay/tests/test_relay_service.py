@@ -1819,15 +1819,10 @@ def test_a_fetch_after_a_restart_finds_its_job_from_the_records(bench):
     assert after.fetch(path).data == b'sliced file bytes'
 
 
-def test_a_token_that_does_not_verify_is_repair_and_plain_http_is_refused(bench):
+def test_a_token_that_does_not_verify_is_repair(bench):
     bench.paired()
     assert bench.sync(token='nonsense').status_code == 401
     assert bench.sync(token='nonsense').get_json() == {'error': 'repair'}
-    hosted = Bench(settings=RelaySettings(dev=False))
-    assert hosted.offer().status_code == 403
-    answer = hosted.client.post('/printer/connector/pair', json={'code': CODE},
-                                base_url='https://relay.test')
-    assert answer.status_code == 404
 
 
 def test_a_token_under_the_previous_key_is_still_accepted(bench):
@@ -1858,51 +1853,54 @@ def test_offers_past_ten_from_one_address_are_refused_while_others_pass(bench):
     assert other.status_code == 404
 
 
-HTTPS = 'https://relay.test'
+PLAIN = 'http://relay.test'
 
 
-def hosted_and_paired():
-    """A relay outside `dev`, its connector paired over HTTPS and synced once."""
-    hosted = Bench(settings=RelaySettings(dev=False))
+def paired_over_plain_http():
+    """A relay with its default settings, its connector paired over plain HTTP and synced
+    once."""
+    relay = Bench(settings=RelaySettings())
     body = {'code': CODE, 'connector': CONNECTOR, 'printer_name': 'Shop H2S'}
-    post = hosted.client.post
-    assert post('/printer/connector/pair', json=body, base_url=HTTPS).status_code == 404
-    assert hosted.relay.pair(ALEX, CODE).status == 201
-    answer = post('/printer/connector/pair', json=body, base_url=HTTPS)
+    post = relay.client.post
+    assert post('/printer/connector/pair', json=body, base_url=PLAIN).status_code == 404
+    assert relay.relay.pair(ALEX, CODE).status == 201
+    answer = post('/printer/connector/pair', json=body, base_url=PLAIN)
     assert answer.status_code == 200
-    hosted.token = answer.get_json()['token']
-    assert post('/printer/connector/sync', json=IDLE, headers=hosted.headers(),
-                base_url=HTTPS).status_code == 200
-    return hosted
+    relay.token = answer.get_json()['token']
+    assert post('/printer/connector/sync', json=IDLE, headers=relay.headers(),
+                base_url=PLAIN).status_code == 200
+    return relay
 
 
 @pytest.mark.parametrize('method, path', [
     ('POST', '/printer/connector/sync'),
     ('POST', '/printer/connector/jobs/{job}/ack'),
     ('POST', '/printer/connector/jobs/{job}/start'),
+    ('POST', '/printer/connector/telemetry'),
     ('GET', '/printer/connector/ping'),
 ])
-def test_a_valid_token_over_plain_http_is_refused_outside_dev_on_every_token_route(
-        method, path):
-    hosted = hosted_and_paired()
-    hosted.files.add(sliced_file())
-    job = hosted.relay.send(ALEX, sliced_file()).body['delivery']['id']
+def test_a_valid_token_over_plain_http_is_served_on_every_token_route(method, path):
+    """The relay takes the connector's requests over plain HTTP as over HTTPS, always: no
+    setting turns it off, and no route answers `HTTPS required`."""
+    relay = paired_over_plain_http()
+    relay.files.add(sliced_file())
+    job = relay.relay.send(ALEX, sliced_file()).body['delivery']['id']
     route = path.format(job=job)
-    kwargs = {'headers': hosted.headers()}
-    if method == 'POST':
-        kwargs['json'] = {'instance': hosted.instance, 'ok': True}
-    answer = hosted.client.open(route, method=method, **kwargs)
-    assert answer.status_code == 403
-    assert answer.get_json() == {'error': 'HTTPS required'}
-    refused = [line for line in hosted.log.events('connector_request')
-               if line.get('code') == 'https_required']
-    assert len(refused) == 1 and refused[0]['status'] == 403
-    assert refused[0]['connector'] == CONNECTOR
-    # The same request over HTTPS passes the gate.
-    assert hosted.client.open(route, method=method, base_url=HTTPS,
-                              **kwargs).status_code == 200
-    # Nothing the refused request carried was taken: the job was not collected by it.
-    assert hosted.relay.delivery(ALEX, job).status == 200
+    kwargs = {'headers': relay.headers()}
+    if path.endswith('/telemetry'):
+        kwargs['json'] = {'connector': CONNECTOR, 'boot': 'b71c0e2a', 'version': '1.1.0',
+                          'platform': {}, 'reports': [
+                              {'n': 1, 'at': '2026-11-28T18:02:09.880Z',
+                               'event': 'computer_slept', 'level': 'info',
+                               'fields': {'slept_s': 40}}]}
+    elif method == 'POST':
+        kwargs['json'] = {'instance': relay.instance, 'ok': True}
+    answer = relay.client.open(route, method=method, base_url=PLAIN, **kwargs)
+    assert answer.status_code == 200, answer.get_json()
+    assert answer.get_json() != {'error': 'HTTPS required'}
+    assert not [line for line in relay.log.events('connector_request')
+                if line.get('code') == 'https_required']
+    assert not hasattr(RelaySettings(), 'dev')
 
 
 def test_a_start_with_no_instance_is_the_start_without_instance_report(bench):
@@ -1967,7 +1965,7 @@ def test_a_ping_ack_or_start_is_no_sync_for_a_connector_that_never_synced(bench)
 
 @pytest.mark.parametrize('route', ['sync', 'ack', 'start', 'ping'])
 def test_each_token_route_past_its_limit_is_429_with_a_line(route):
-    bench = Bench(settings=RelaySettings(dev=True, syncs_per_minute=1,
+    bench = Bench(settings=RelaySettings(syncs_per_minute=1,
                                          connector_requests_per_minute=1))
     bench.paired()
     ask = {'sync': lambda: bench.sync(),
@@ -1985,7 +1983,7 @@ def test_each_token_route_past_its_limit_is_429_with_a_line(route):
 
 
 def test_downloads_past_the_addresss_limit_are_429_with_a_line():
-    bench = Bench(settings=RelaySettings(dev=True, downloads_per_address_per_minute=1))
+    bench = Bench(settings=RelaySettings(downloads_per_address_per_minute=1))
     bench.paired()
     bench.collected()
     path = bench.sync().get_json()['job']['download_path']

@@ -11,7 +11,12 @@
 // is not asked again; the page reloads itself for the front server's next version. Any other
 // refusal (a sign-in that could not be made among them), and an answer that holds no printer the
 // page can show, shows the state as not known yet, the grey dot and "…", and the asking goes on.
-import { PRINTER_POLL_S } from './page-constants.js';
+//
+// After a pairing in this tab (quickly()), the asking is every PAIRED_POLL_S instead (or the
+// page's own interval, when the front server's setting gives a shorter one), until an
+// answer's state is other than not_heard_from, a change of group, or PAIRED_POLL_FOR_S have
+// passed; an answer that holds no printer the page can show does not end it.
+import { PAIRED_POLL_FOR_S, PAIRED_POLL_S, PRINTER_POLL_S } from './page-constants.js';
 import { isPrinter } from './printer-model.js';
 
 const PATH = '/api/printer';
@@ -48,9 +53,19 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S 
     return { offered: true, printer, answeredAt, ...(unpairedAt !== null ? { unpairedAt } : {}) };
   };
 
+  // the moment the asking every PAIRED_POLL_S ends, while it goes on
+  let quickUntil = null;
+  const quick = () => {
+    if (quickUntil !== null && clock.now() >= quickUntil) quickUntil = null;
+    return quickUntil !== null;
+  };
+
   function schedule() {
     if (timer !== null) clock.cancel(timer);
-    timer = clock.after(pollS * 1000, () => { timer = null; ask(); });
+    // never slower after a pairing than at any other time: a front server whose setting gives
+    // an interval under PAIRED_POLL_S (a joined run) is asked at that interval throughout
+    const s = quick() ? Math.min(PAIRED_POLL_S, pollS) : pollS;
+    timer = clock.after(s * 1000, () => { timer = null; ask(); });
   }
 
   async function ask() {
@@ -80,6 +95,7 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S 
         return;
       }
       const printer = answer.ok && answer.body && isPrinter(answer.body.printer) ? answer.body.printer : null;
+      if (printer && printer.state !== 'not_heard_from') quickUntil = null;
       store.set({ printerStatus: shown(printer, answeredAt) });
       tell(waitingThis.splice(0));
     } else unanswered();
@@ -89,6 +105,7 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S 
   store.subscribe((state) => {
     if (state.group === group) return;
     group = state.group;
+    quickUntil = null;
     if (!started || !offered) return;
     // the printer shown was another group's: forgotten, and asked for the new group at once
     store.set({ printerStatus: { offered: true, printer: null, answeredAt: clock.now() } });
@@ -110,6 +127,15 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S 
     refresh() {
       if (!started || !offered) return Promise.resolve(store.get().printerStatus);
       return new Promise((resolve) => { waitingNext.push(resolve); ask(); });
+    },
+    // quickly(): this tab has just paired: the status is asked every PAIRED_POLL_S until its state
+    // is no longer not_heard_from, for PAIRED_POLL_FOR_S at most; a regular ask waiting is brought
+    // forward. Nothing before the page has opened or against a front server without the printer's
+    // requests.
+    quickly() {
+      if (!started || !offered) return;
+      quickUntil = clock.now() + PAIRED_POLL_FOR_S * 1000;
+      if (timer !== null) schedule();
     },
     // show(printer): the printer of a pairing's or an unpairing's answer, shown at once as the
     // latest news; a body the page cannot show changes nothing.

@@ -132,7 +132,7 @@ What it never holds:
 - **Anything that is lost by restarting it,** with three small exceptions: the log
   lines of the last minute before a crash; from phase 5 the printers' latest status,
   which each connector sends again within seconds; and from phase 5 the pairing codes
-  connectors are offering, which each connector offers again within half a minute.
+  connectors are offering, which each connector offers again within six seconds.
 
 ### What it exchanges, and under which contract
 
@@ -939,6 +939,28 @@ threads; see [The limits that matter](#the-limits-that-matter).
 requests carry a token the relay issued and checks, and a connector not yet paired offers
 its pairing code with neither.
 
+**It hands out the printer connector.** The printer connector is one file that a person
+downloads from PenguinSlicer's own address, with no sign-in, and runs with a small program
+called uv. The front server writes its own address into that file, and at every start the
+file fetches the printer connector's code from the front server, so a deploy reaches every
+connector at its next start and nobody installs anything again. The code comes from the
+front server's own copy of the repository, packed once at its start; a front server whose
+copy cannot be packed does not start. The front server must be told its own address, the
+one people open it at, before it hands the file out: until then it answers the download with
+one plain sentence saying so, and says the same in its log at start, rather than write an
+address taken from the request into code that runs on a stranger's computer. When hosted,
+the front server's image holds the printer connector's code beside its own, so a deploy
+serves the code of the same version; phase 3 builds that image.
+
+**A connector on another computer.** On one machine the connector and the front server
+share the machine. For a connector on another computer of the printer's network, the front
+server listens on an address that computer reaches and is told that address as its own; a
+plain address over a private network, such as a tailnet, is enough. With the development
+identity on, anyone who reaches that address can pair a printer and start a print, and the
+front server says so in its log at start. The connector follows no redirect, so the address
+it is given is the one it uses, and no command it runs uses a program that one system alone
+has.
+
 The front server also holds the relay's secret key, tells the relay to answer its held
 syncs when stopping, and writes the relay's log lines and what the connectors report about
 themselves with its own. It holds one more setting for the relay, with two values: whether
@@ -974,7 +996,7 @@ the relay's memory.
 | Finished a slice | The state bucket | Untouched |
 | Edited the configuration | The state bucket | Untouched |
 | Paired a printer; sent a print (phase 5) | The state bucket | Untouched; the print goes on, and the printer's status is not known until the connector's next sync, within about ten seconds. The wizard shows a grey dot and "…" on the printer-status icon meanwhile |
-| Typed a pairing code in the half minute after a restart (phase 5) | The relay's memory, which the restart emptied | Told that no connector is showing that code; typing it again a moment later works, because each unpaired connector offers its code again within half a minute |
+| Typed a pairing code in the seconds after a restart (phase 5) | The relay's memory, which the restart emptied | Told that no connector is showing that code; typing it again a moment later works, because each unpaired connector offers its code again within six seconds |
 
 **When it starts,** the front server asks the slice service for all its slice jobs, and
 asks again until the slice service answers. It follows the unfinished ones again, and
@@ -1388,7 +1410,18 @@ idle connections cheaply. That is known future work, not part of any phase.
 of PenguinSlicer of which that is true. It answers three kinds of caller: a browser
 with a cookie it can read, a connector with a token the relay signed, and, for the one
 request of offering a pairing code, an unpaired connector, which is rate-limited. Everyone
-else gets the sign-in or a refusal.
+else gets the sign-in or a refusal, but for the printer connector's file and its code,
+which anyone may download.
+
+**It serves code that runs on users' computers.** From phase 5 the front server hands out
+the printer connector's file and the code that file fetches at every start, which then runs
+on the computer beside a group's printer. That code comes only from the front server's own
+copy of the repository, packed at its start; nothing a request carries changes it, and the
+address written into the file is the front server's own setting, never one taken from the
+request. Over a plain address, one that begins `http://`, the printer connector's code is
+fetched unencrypted, so whoever can see the connection can change the code the printer
+connector runs at its next start. A plain address is for a network trusted end to end, such
+as a tailnet.
 
 The sign-in is open to anyone with an Onshape account
 ([Who may sign in](#who-may-sign-in)). What bounds such a person is what bounds every
@@ -1826,9 +1859,12 @@ met the H2S. Joined:
 [its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)).
 Built of the front server's part, and joined against the simulated printer: the printer's
 own messages kept in the log folder and not printed, the setting that turns them off, and
-the log folder kept to ninety days and within a size ([The log](#the-log)). Not built, its
-shapes written in the contracts and marked as not yet built: the printer connector's code served to anyone who asks, so that
-setting it up is a download and two short commands; the printer's status carrying the stages
+the log folder kept to ninety days and within a size ([The log](#the-log)); and the printer
+connector's file and its code handed out to anyone who asks, so that setting it up is a
+download and two short commands, the file run with uv against the real front server in a
+joined test of its own, which needs the public Python package index and so is not one of
+the everyday joined tests ([Running the relay](#running-the-relay-from-phase-5)). Not built,
+its shapes written in the contracts and marked as not yet built: the printer's status carrying the stages
 the printer was seen in, this print's figures, the printer's fault in its own words and a
 print of the group sent by another user; stopping a print from the page; what the plate needs
 checked against the printer's nozzle; and the filament source a user chose carried with the

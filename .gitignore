@@ -11,3 +11,6 @@ dist/
 # Orca Slicer is installed by slice/scripts/install-orca.sh, never committed
 tools/
 slice/tools/
+
+# The wheels of the printer connector's dependencies, written by `make -C together install`
+together/.connector-wheels/

@@ -391,7 +391,7 @@ def test_the_together_run_in_process():
     clock = in_turns()
     assert together_main.run(in_process=True, out=out, clock=clock) == 0, out.getvalue()
     assert 'PASS' in out.getvalue() and 'ended done' in out.getvalue()
-    assert clock() > 30                          # the second offer, 30 s on, took fake time
+    assert clock() > 6                           # the second offer, 6 s on, took fake time
     assert clock.waiting() == 0                  # ... and every thread has left it
 
 

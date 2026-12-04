@@ -10,6 +10,9 @@ the printer library's networking (`make test-upstream` runs it too)."""
 import json
 import os
 import shutil
+import socket
+import ssl
+import struct
 import tempfile
 import threading
 import unittest
@@ -23,6 +26,7 @@ from penguin_delivery_relay.relay import PrinterRelay
 
 from connector_fakes import JOB, SUFFIXED, FakeClock, FakeRelay, ThreadClock
 from network_fakes import Arrivals
+from simulator import printer as sp
 from simulator.printer import SimulatedPrinter, load_scenario, scenario_names
 
 pytestmark = pytest.mark.simulator
@@ -715,8 +719,8 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
     text = out.getvalue()
     assert f'MQTT {sim.mqtt_port}, FTPS {sim.ftps_port}' in text
     assert '--printer-ports' in text and 'access code 12345678' in text
-    # The pair command it names is one the connector takes the first time: with the address.
-    assert "pair --backend <PenguinSlicer's address> --dev --printer-ports" in text
+    # The pair command it names is the downloaded file's, which carries the address itself.
+    assert "uv run connector.py pair --printer-ports" in text and '--backend' not in text
     assert f'received {SUFFIXED}' in text and '"gcode_state": "FINISH"' in text
     assert text.rstrip().endswith('stopped')
     # --keep-files: the file the printer received, whole, for the joined suite to compare.
@@ -942,5 +946,319 @@ class TestAccessAndAddress(SimTestCase):
 def test_every_scenario_loads_and_says_what_is_invented():
     for name in scenario_names():
         scenario = load_scenario(name)
-        assert 'idle' in scenario and 'print' in scenario, name
+        assert 'idle' in scenario, name
+        assert ('print' in scenario) != ('messages_after_start' in scenario), name
         assert scenario['description'], name
+        SimulatedPrinter(scenario)               # its keys are ones the printer takes
+
+
+def test_every_scenario_says_whether_it_is_invented_or_from_the_log():
+    """In its own file, not through its `base`: a fault made up on top of a sequence from
+    the log is invented."""
+    from simulator.printer import SCENARIOS
+    for name in scenario_names():
+        with open(os.path.join(SCENARIOS, f'{name}.json'), encoding='utf-8') as fh:
+            own = json.load(fh)
+        assert own.get('source') in ('invented', 'from the log'), name
+
+
+# --- The connection check's failures, each on purpose (T5.1) ------------------------------
+
+def _client_tls():
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE           # the printer's certificate is its own
+    return context
+
+
+class _MqttClient:
+    """Just enough of an MQTT client to see, packet by packet, what the simulated printer
+    sends one connection: every read is of a packet the test knows is coming."""
+
+    def __init__(self, sim, access_code=None):
+        raw = socket.create_connection(('127.0.0.1', sim.mqtt_port), timeout=10)  # a ceiling
+        self.conn = _client_tls().wrap_socket(raw)
+        body = (sp._encode_string('MQTT') + bytes([4, 0xC2]) + struct.pack('!H', 60)
+                + sp._encode_string('test') + sp._encode_string('bblp')
+                + sp._encode_string(access_code or sim.access_code))
+        self.conn.sendall(sp._packet(1, 0, body))
+        kind, _flags, answer = sp._read_packet(self.conn)
+        assert kind == 2
+        self.return_code = answer[1]
+
+    def subscribe(self, topic):
+        self.conn.sendall(sp._packet(8, 2, b'\x00\x01' + sp._encode_string(topic) + b'\x00'))
+        kind, _flags, _body = sp._read_packet(self.conn)
+        assert kind == 9                          # SUBACK
+
+    def publish(self, topic, document):
+        self.conn.sendall(sp._packet(3, 0, sp._encode_string(topic)
+                                     + json.dumps(document).encode()))
+
+    def next_packet(self):
+        kind, _flags, body = sp._read_packet(self.conn)
+        return kind, body
+
+    def ping(self):
+        self.conn.sendall(sp._packet(12, 0, b''))
+
+    def close(self):
+        self.conn.close()
+
+
+def _ftps_login(sim, access_code):
+    """Log in on the file port as the printer library does; the reply to PASS."""
+    raw = socket.create_connection(('127.0.0.1', sim.ftps_port), timeout=10)  # a ceiling
+    conn = _client_tls().wrap_socket(raw)
+    reader = conn.makefile('rb')
+    try:
+        assert reader.readline().startswith(b'220')
+        conn.sendall(b'USER bblp\r\n')
+        assert reader.readline().startswith(b'331')
+        conn.sendall(f'PASS {access_code}\r\n'.encode())
+        return reader.readline().decode().strip()
+    finally:
+        reader.close()
+        conn.close()
+
+
+def test_the_default_serial_begins_as_an_h2s_does():
+    """The fault tables are chosen by the first three characters of the serial (`093`)."""
+    assert SimulatedPrinter({'idle': {}, 'print': []}).serial == '0930SIM00000001'
+
+
+def test_a_connector_subscribed_under_another_serial_hears_nothing():
+    with SimulatedPrinter('whole_print') as sim:
+        right, wrong = _MqttClient(sim), _MqttClient(sim)
+        try:
+            right.subscribe(f'device/{sim.serial}/report')
+            wrong.subscribe('device/0930SIM99999999/report')
+            assert sim.wait_for(lambda: len(sim.subscriptions) == 2)
+            # Asked for the whole status under another serial, the printer says nothing.
+            wrong.publish('device/0930SIM99999999/request',
+                          {'pushing': {'command': 'pushall', 'sequence_id': '0'}})
+            sim.publish_message({'print': {'gcode_state': 'IDLE', 'mc_percent': 0}})
+            kind, body = right.next_packet()
+            assert kind == 3
+            topic, offset = sp._string(body, 0)
+            assert topic == f'device/{sim.serial}/report'
+            assert json.loads(body[offset:]) == {'print': {'gcode_state': 'IDLE',
+                                                           'mc_percent': 0}}
+            # The printer answers a connection's packets in order and sends a message to
+            # every subscriber before `publish_message` returns: the answer to the ping is
+            # the first thing the other serial's connection hears, so it heard nothing.
+            wrong.ping()
+            assert wrong.next_packet() == (13, b'')
+            assert sim.pushalls == 0
+        finally:
+            right.close()
+            wrong.close()
+
+
+@pytest.mark.parametrize('scenario, listening, closed', [
+    ('listen_status_only', 'mqtt', 'ftps'),
+    ('listen_files_only', 'ftps', 'mqtt'),
+])
+def test_one_port_only_listens(scenario, listening, closed):
+    with SimulatedPrinter(scenario) as sim:
+        assert set(sim.ports) == {'mqtt', 'ftps'} and sim.ports[closed]  # a port, refused
+        with pytest.raises(ConnectionRefusedError):
+            socket.create_connection(('127.0.0.1', sim.ports[closed]), timeout=10).close()
+        if listening == 'mqtt':
+            client = _MqttClient(sim)
+            assert client.return_code == 0
+            client.close()
+        else:
+            assert _ftps_login(sim, sim.access_code).startswith('230')
+
+
+def test_both_ports_listen_by_default():
+    with SimulatedPrinter('whole_print') as sim:
+        assert _MqttClient(sim).return_code == 0
+        assert _ftps_login(sim, sim.access_code).startswith('230')
+
+
+@pytest.mark.parametrize('port', ['mqtt', 'ftps'])
+def test_a_failed_handshake_is_a_tls_failure_to_the_client(port):
+    """The port answers, and the secure connection fails with a reason: neither refused nor
+    a silence."""
+    with SimulatedPrinter('tls_fail') as sim:
+        raw = socket.create_connection(('127.0.0.1', sim.ports[port]), timeout=10)
+        try:
+            with pytest.raises(ssl.SSLError, match='(?i)handshake'):
+                _client_tls().wrap_socket(raw)
+        finally:
+            raw.close()
+        assert sim.logins == []
+
+
+def test_the_file_port_refuses_a_login_the_status_port_takes():
+    with SimulatedPrinter('file_login_refused') as sim:
+        client = _MqttClient(sim)
+        assert client.return_code == 0
+        client.close()
+        assert _ftps_login(sim, sim.access_code).startswith('530')
+        assert sim.wait_for(lambda: len(sim.logins) == 2)
+        assert sorted(sim.logins) == [('ftps', False), ('mqtt', True)]
+
+
+@pytest.mark.parametrize('key, value', [('listen', 'neither'), ('tls', '1.1'),
+                                        ('file_login', 'sometimes')])
+def test_a_scenario_with_an_unknown_way_to_fail_is_refused(key, value):
+    with pytest.raises(ValueError, match=f"'{key}'.*'{value}'"):
+        SimulatedPrinter({'idle': {}, 'print': [], key: value})
+
+
+# --- Scenarios made of whole messages (T7.1) ----------------------------------------------
+
+WHOLE_MESSAGES = {
+    'description': 'A test scenario of whole messages.',
+    'source': 'from the log',
+    'idle': {'gcode_state': 'IDLE', 'mc_percent': 0, 'subtask_name': ''},
+    'other_subtask': 'someone_elses_part',
+    'messages_before_start': [
+        {'after_s': 0, 'message': {'print': {'command': 'push_status', 'gcode_state': 'FINISH',
+                                             'subtask_name': '{other}', 'sn': '{serial}'}}},
+        {'after_s': 1.5, 'message': {'info': {'command': 'get_version',
+                                              'module': [{'sn': '{serial}'}]}}},
+    ],
+    'messages_after_start': [
+        {'after_s': 0.4, 'message': {'print': {'command': 'push_status', 'gcode_state': 'PREPARE',
+                                               'subtask_name': '{subtask}',
+                                               'gcode_file': '{file}'}}},
+        {'after_s': 2, 'message': {'print': {'command': 'push_status', 'gcode_state': 'RUNNING',
+                                             'mc_percent': 1}},
+         },
+        {'after_s': 7, 'message': {'print': {'command': 'push_status', 'gcode_state': 'FINISH',
+                                             'mc_percent': 100}}},
+    ],
+}
+
+
+class TestScenarioOfWholeMessages(SimTestCase):
+    scenario = WHOLE_MESSAGES
+
+    def test_a_scenario_of_whole_messages_plays_them_in_order_as_written(self):
+        serial, stem = self.sim.serial, SUFFIXED[:-len('.gcode.3mf')]
+        before = len(self.heard)
+        played = []
+        while self.sim.step():                   # before a start: the first list, then none
+            played.append(self.sim.published[-1])
+        self.assertEqual(played, [
+            {'print': {'command': 'push_status', 'gcode_state': 'FINISH',
+                       'subtask_name': 'someone_elses_part', 'sn': serial}},
+            {'info': {'command': 'get_version', 'module': [{'sn': serial}]}},
+        ])
+        self.wait_to_hear(before + 2, 'the messages before the start')
+        path = os.path.join(self.tmp, SUFFIXED)
+        with open(path, 'wb') as fh:
+            fh.write(CONTENT)
+        self.link.upload(path, SUFFIXED)
+        self.assertTrue(self.link.start(SUFFIXED))
+        # The printer answers a start at once, with the second list's first message.
+        self.wait_to_hear(before + 3, 'the answer to the start')
+        while self.sim.step():
+            played.append(self.sim.published[-1])
+        self.wait_to_hear(before + 5, 'the messages after the start')
+        heard = [json.loads(payload) for payload, _at in self.heard[before:before + 5]]
+        self.assertEqual(heard, [played[0], played[1],
+                                 {'print': {'command': 'push_status', 'gcode_state': 'PREPARE',
+                                            'subtask_name': stem, 'gcode_file': SUFFIXED}},
+                                 *played[2:]])
+        self.assertEqual([m['print']['gcode_state'] for m in heard[3:]], ['RUNNING', 'FINISH'])
+        self.assertFalse(self.sim.step())
+        # A print part is merged into the whole status a request for it is answered with.
+        self.assertEqual((self.sim.status['gcode_state'], self.sim.status['mc_percent']),
+                         ('FINISH', 100))
+
+    def test_each_message_says_how_long_after_the_one_before_it_came(self):
+        self.assertEqual(self.sim.next_after_s(), 0)
+        self.sim.step()
+        self.assertEqual(self.sim.next_after_s(), 1.5)
+        self.sim.step()
+        self.assertIsNone(self.sim.next_after_s())   # nothing left before a start
+
+
+def test_a_value_with_a_brace_survives():
+    sim = SimulatedPrinter({
+        'source': 'from the log', 'idle': {},
+        'messages_before_start': [{'after_s': 0, 'message': {
+            'print': {'note': 'a {{literal}} brace', 'twice': '{{serial}} is {serial}',
+                      'json': '{{"a": [1, 2]}}', '{key}': 'keys are as written'}}}],
+        'messages_after_start': []})
+    assert sim.step()
+    assert sim.published[-1] == {'print': {'note': 'a {literal} brace',
+                                           'twice': f'{{serial}} is {sim.serial}',
+                                           'json': '{"a": [1, 2]}',
+                                           '{key}': 'keys are as written'}}
+
+
+def test_before_a_start_the_names_are_those_of_the_last_file_received():
+    sim = SimulatedPrinter({
+        'source': 'from the log', 'idle': {},
+        'messages_before_start': [
+            {'after_s': 0, 'message': {'print': {'subtask_name': '{subtask}', 'f': '{file}'}}},
+            {'after_s': 0, 'message': {'print': {'subtask_name': '{subtask}', 'f': '{file}'}}}],
+        'messages_after_start': []})
+    assert sim.step()
+    assert sim.published[-1] == {'print': {'subtask_name': '', 'f': ''}}
+    sim.received('part.gcode.3mf')
+    assert sim.step()
+    assert sim.published[-1] == {'print': {'subtask_name': 'part', 'f': 'part.gcode.3mf'}}
+
+
+@pytest.mark.parametrize('scenario, says', [
+    ({'idle': {}, 'print': [], 'messages_after_start': []}, "'print' or"),
+    ({'idle': {}, 'source': 'remembered', 'print': []}, "'source'.*'remembered'"),
+    ({'idle': {}, 'messages_after_start': [{'message': {}}]}, "'after_s'"),
+    ({'idle': {}, 'messages_after_start': [{'after_s': -1, 'message': {}}]}, "'after_s'"),
+    ({'idle': {}, 'messages_after_start': [{'after_s': True, 'message': {}}]}, "'after_s'"),
+    ({'idle': {}, 'messages_before_start': [{'after_s': 0, 'message': 'text'}],
+      'print': []}, "'message'"),
+])
+def test_a_scenario_of_messages_in_another_form_is_refused(scenario, says):
+    with pytest.raises(ValueError, match=says):
+        SimulatedPrinter(scenario)
+
+
+def test_as_recorded_the_simulator_waits_each_messages_after_s():
+    """`python -m simulator --as-recorded`: each message after its `after_s`, measured on
+    the run's clock; the rounds move on a fake clock (connector_fakes.ThreadClock)."""
+    import io
+    from simulator import __main__ as sim_main
+
+    out = io.StringIO()
+    clock = ThreadClock()
+    stop = clock.event()
+    ready = threading.Event()
+    holder = {}
+
+    def on_ready(printer):
+        holder['printer'] = printer
+        ready.set()
+
+    thread = threading.Thread(target=sim_main.run, args=(WHOLE_MESSAGES,),
+                              kwargs={'mqtt_port': 0, 'ftps_port': 0, 'step_seconds': 100.0,
+                                      'out': out, 'stop': stop, 'ready': on_ready,
+                                      'clock': clock, 'as_recorded': True},
+                              daemon=True)
+    thread.start()
+    try:
+        assert ready.wait(10)                                   # a ceiling
+        sim = holder['printer']
+
+        def round_after(seconds):
+            clock.wait_for_waiters(1)
+            clock.advance(seconds)
+            clock.wait_for_waiters(1)
+            return len(sim.published)
+
+        assert round_after(sim_main.ROUND_SECONDS) == 1         # after_s 0: at once
+        assert round_after(1.0) == 1                            # 1.5 s not yet passed
+        assert round_after(0.6) == 2                            # now it has
+        assert round_after(50.0) == 2                           # nothing until a start
+    finally:
+        stop.set()
+        thread.join(10)                                         # a ceiling
+    assert not thread.is_alive()
+    assert '"get_version"' in out.getvalue()

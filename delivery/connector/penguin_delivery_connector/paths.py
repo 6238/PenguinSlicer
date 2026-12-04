@@ -2,7 +2,9 @@
 
 The connector is a plain Python program that runs wherever Python does (Windows, macOS,
 Linux). Its configuration, its state and its downloads live in ONE directory, the connector's
-home, which the person running it chooses with `--home DIR`. Without the option:
+home. Started from `connector.py`, the home is the folder `printer-connector` beside that
+file, which the file gives the entry (entry.py). Started by `python -m`, as the suites do, it
+is `--home DIR`; without the option, and only then:
 
 | Platform | Default home |
 |---|---|

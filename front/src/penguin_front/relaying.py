@@ -9,9 +9,10 @@ phase 5 list). Without a package no relay is made, and no path under `/printer/`
 
 `make_relay` makes the one relay of an application with what the front server supplies: the
 store over the state bucket (`RelayStore`), the sliced files, the front server's clock, a
-`log` function, the relay's secret keys and `RelaySettings(dev=..., printer_messages=...)`,
-`dev` being the development identity, with `held_wait_s` and `stale_after_s` only when the
-settings give them (`relay_intervals`). With the development identity on and no key
+`log` function, the relay's secret keys and `RelaySettings(printer_messages=...)`, from the
+setting `PENGUIN_PRINTER_MESSAGES`, with `held_wait_s` and `stale_after_s`
+(`relay_intervals`) and the counts a minute (`relay_rate_limits`) only when the settings
+give them, and no other field set. With the development identity on and no key
 given, the current key is made here, 32 random bytes kept in memory only: a restart then
 makes every connector's token fail, which on one machine is accepted. The running server starts
 the relay before it serves and stops it first when asked to stop (`server.py`).
@@ -310,8 +311,7 @@ def make_relay(relay_package, *, settings, bucket, clock, log):
         clock=clock,
         log=relay_log(log, keys=(keys.current, keys.previous)),
         secret_keys=keys,
-        settings=relay_package.RelaySettings(dev=settings.dev_identity,
-                                             printer_messages=settings.printer_messages,
+        settings=relay_package.RelaySettings(printer_messages=settings.printer_messages,
                                              **relay_intervals(settings),
                                              **relay_rate_limits(relay_package, settings)),
     )

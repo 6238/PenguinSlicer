@@ -19,7 +19,7 @@ from waitress.channel import HTTPChannel
 from waitress.task import ErrorTask
 from waitress.utilities import RequestEntityTooLarge
 
-from . import configuration, connector_routes, parts, slices
+from . import configuration, connector_files, connector_routes, parts, slices
 from .app import EXTENSION, VERSION_HEADER, create_app
 from .errors import error_report
 from .parts import MAX_PART_BYTES
@@ -218,8 +218,7 @@ def dev_identity_reachable(host):
     return (f"the development identity is on and the front server listens on {host}, not "
             "only on this machine's loopback address (127.0.0.1): anyone who can reach "
             "that address is signed in without a password, and can pair a printer and "
-            "start a print on it; and the relay accepts connectors over plain HTTP, so their "
-            "tokens and the sliced files they fetch cross the network unencrypted")
+            "start a print on it")
 
 
 class RelayStartFailed(Exception):
@@ -247,6 +246,9 @@ def _begin(args, settings, app, log, ctx, server, on_listening, stderr):
             log.write("relay_key_made", detail="no relay secret key given: one was made and "
                       "is kept in memory only, so after a restart every connector's token fails "
                       "and each connector must be paired again")
+        if not settings.base_url_was_set:
+            # The printer connector's file is refused until the setting is set.
+            log.write("connector_address_not_set", detail=connector_files.NOT_TOLD)
         # Before the web server serves its first request, as the relay's contract asks. A
         # start that fails stops the front server's start (`RelayStartFailed`): a front
         # server that served pages but no printer would hide the fault, and a deploy that

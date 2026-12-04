@@ -164,7 +164,7 @@ class StandInCaller:
         self.store = FolderStore(store_root)
         self.relay = Relay(store=self.store, sliced_files=self.sliced, clock=clock, log=log,
                            secret_keys=keys or SecretKeys(current=secrets.token_bytes(32)),
-                           settings=settings or RelaySettings(dev=True))
+                           settings=settings or RelaySettings())
         self.page = self._page_app()
 
     def start(self):

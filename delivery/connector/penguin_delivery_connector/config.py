@@ -8,32 +8,26 @@ writing needs tomli_w.
 """
 
 import os
+import re
 import time
 import tomllib
 from dataclasses import dataclass, fields
-from urllib.parse import urlparse
 
 import tomli_w
 
+from penguin_delivery_connector import commands as commands_module
 from penguin_delivery_connector import paths
 
 DEFAULT_CONFIG_PATH = paths.ConnectorHome(paths.default_home()).config
-#: The command a person runs to pair, named in every message that asks for it. The same
-#: on Windows, macOS and Linux, for a connector started by hand.
-PAIR_COMMAND = "python -m penguin_delivery_connector pair"
-#: The command of a first pairing, named where no settings exist yet: the address is
-#: required then, and a later `pair` takes the one in the settings it finds.
-FIRST_PAIR_COMMAND = f"{PAIR_COMMAND} --backend <PenguinSlicer's address>"
-#: The connector has no address of PenguinSlicer of its own: `pair` is told it (`--backend`),
-#: and this sentence says so when it is not.
-NO_ADDRESS = ("pairing needs PenguinSlicer's address: the address your group opens "
-              "PenguinSlicer at, given as --backend, for example "
-              f"`{PAIR_COMMAND} --backend https://penguinslicer.popcornpenguins.com`")
+#: The connector has no address of PenguinSlicer of its own: `connector.py` gives the one it
+#: was downloaded from, and this sentence says so when there is none.
+NO_ADDRESS = ("there is no address of PenguinSlicer: download connector.py again from the "
+              "address your group opens PenguinSlicer at, and start it from there")
 
 # Fields written to the file, in this order. `path` is where the file lives, not part of
 # it, and `pairing_code` is never written (see ConnectorConfig).
 _FILE_FIELDS = ('backend_url', 'connector_id', 'printer_ip', 'printer_serial', 'access_code',
-                'printer_name', 'printer_model', 'token', 'dev')
+                'printer_name', 'printer_model', 'token')
 
 
 @dataclass
@@ -60,7 +54,6 @@ class ConnectorConfig:
     pairing_code: str = ""
     token: str = ""
     former_token: str = ""
-    dev: bool = False
     path: str = DEFAULT_CONFIG_PATH
     connector_id: str = ""
     printer_name: str = ""
@@ -102,22 +95,34 @@ def _normalize_url(url):
     return (url or "").strip().rstrip('/')
 
 
-def check_backend_url(url, *, dev):
-    """Raise ValueError unless this is a URL the connector may talk to.
+#: An address of PenguinSlicer: `http` or `https`, a host of letters, digits, dots and
+#: hyphens or a bracketed IPv6 literal, an optional port, and nothing else. No path:
+#: PenguinSlicer is served at the root of its address. The same form the front server holds
+#: the address it writes into `connector.py` to.
+_ADDRESS = re.compile(
+    r'(?i:https?)://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::(?P<port>[0-9]{1,5}))?')
 
-    A plain-HTTP backend is refused unless `pair` was given --dev, which writes dev = true.
-    The flag exists because a development server is reached from the connector's computer
-    by the development machine's LAN address, not by localhost, so a hostname rule
-    would not do."""
-    if not _normalize_url(url):
+
+def check_backend_url(url):
+    """Raise ValueError unless this is an address the connector may talk to. `http://` is
+    taken as readily as `https://`, with no option and no warning: a person who sets up a
+    plain connection is taken to know it is not private."""
+    address = _normalize_url(url)
+    if not address:
         raise ValueError(NO_ADDRESS)
-    parsed = urlparse(_normalize_url(url))
-    if parsed.scheme not in ('http', 'https') or not parsed.netloc:
-        raise ValueError(f"{url!r} is not a backend URL; it must start with https://")
-    if parsed.scheme == 'http' and not dev:
-        raise ValueError(
-            f"Refusing a plain-HTTP backend URL ({url}). Re-run pair with --dev if this is "
-            "a development server you trust on your own network.")
+    form = _ADDRESS.fullmatch(address)
+    if form is None or (form['port'] is not None and not 0 < int(form['port']) < 65536):
+        raise ValueError(f"{url!r} is not an address of PenguinSlicer: it must be http:// or "
+                         "https:// with a host, an optional port and no path")
+
+
+def same_address(one, other):
+    """Do these two name the same PenguinSlicer? Compared as written, but for a trailing
+    slash, the scheme's and the host's case."""
+    def plain(url):
+        scheme, _, rest = _normalize_url(url).partition('://')
+        return scheme.lower(), rest.lower()
+    return plain(one) == plain(other)
 
 
 def load_config(path=DEFAULT_CONFIG_PATH):
@@ -136,9 +141,6 @@ def load_config(path=DEFAULT_CONFIG_PATH):
         if name in values and not isinstance(values[name], str):
             del values[name]
     values['backend_url'] = _normalize_url(values.get('backend_url'))
-    # Fail closed: only a real TOML boolean turns dev on. A hand-edited dev = "false" is a
-    # string, and a truthy one, so anything that is not a boolean has to mean "not dev".
-    values['dev'] = values.get('dev') is True
     for name in _PORT_FIELDS:
         values[name] = _port(values.get(name))
     return ConnectorConfig(path=path, **values)
@@ -186,32 +188,38 @@ def save_token(token, path=DEFAULT_CONFIG_PATH):
 
 
 def wait_for_config(path=DEFAULT_CONFIG_PATH, *, sleep=time.sleep, clock=time.monotonic,
-                    log=print, interval=5.0, log_every=60.0):
+                    log=print, interval=5.0, log_every=60.0,
+                    commands=commands_module.DEFAULT, repeat=None):
     """Block until the config file can be read, then return it.
 
     `run` may be started before `pair` has been run. Waiting beats exiting: whoever started
     it sees why it waits. The same goes for a file that is there but unreadable (a wrong
     owner) or unparseable (a half-finished hand edit, or a `pair` that died mid-write): wait
-    and say why, because the fix is a person at the connector's computer either way. Logs once at
-    the start and then once a minute, on the monotonic clock, so a connector's computer with
-    no network time source behaves like any other."""
+    and say why, because the fix is a person at the connector's computer either way. Says
+    why through `log` at the start and whenever the reason changes, and then once a minute
+    through `repeat` (`log` when None) with how long it has waited, on the monotonic clock,
+    so a connector's computer with no network time source behaves like any other."""
+    repeat = repeat or log
     started = clock()
     last_log = None
+    last_reason = None
     while True:
         try:
             return load_config(path)
         except FileNotFoundError:
-            reason = f"run `{FIRST_PAIR_COMMAND}` first"
+            reason = f"run {commands.say('pair')} first"
         except UnicodeDecodeError:
             # Saved by an editor in another encoding (Notepad's "Unicode" is UTF-16).
             reason = ("cannot read it: it is not saved as UTF-8 text; save it as UTF-8, "
-                      f"or run `{PAIR_COMMAND}` again")
+                      f"or run {commands.say('pair')} again")
         except (OSError, tomllib.TOMLDecodeError) as exc:
             reason = f"cannot read it: {exc}"
         now = clock()
-        if last_log is None or now - last_log >= log_every:
-            waited = int(now - started)
-            log(f"waiting for {path} -- {reason} (waited {waited}s)")
+        if reason != last_reason:
+            log(f"waiting for {path} -- {reason}")
+            last_log, last_reason = now, reason
+        elif now - last_log >= log_every:
+            repeat(f"waiting for {path} -- {reason} (waited {int(now - started)}s)")
             last_log = now
         sleep(interval)
 

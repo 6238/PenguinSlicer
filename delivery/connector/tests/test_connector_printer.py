@@ -1087,22 +1087,17 @@ class TestEveryPrinterMessageIsHeard(unittest.TestCase):
         self.assertEqual(heard, [])
 
 
-class TestTheLibraryStaysUnimported(unittest.TestCase):
-    def test_bambulabs_api_is_imported_only_inside_a_function(self):
-        """The lazy import is what lets the connector's other modules and tests run without
-        the library. Read the source: a module-level import is the fault to catch, and
-        whether the library happens to be installed must not hide it."""
+class TestTheLibraryIsImportedAtTheTop(unittest.TestCase):
+    def test_bambulabs_api_is_imported_at_the_top(self):
+        """`connector.py`'s entry imports every module before it runs a command, so that a
+        reinstall beside a running `run` changes no code it goes on to use: the library is
+        imported where the module starts, never inside a function (the scan of the whole
+        package is test_connector_entry.py's)."""
         with open(pr.__file__, encoding='utf-8') as fh:
-            source = fh.read()
-        tree = ast.parse(source)
-        for node in tree.body:
-            if isinstance(node, (ast.Import, ast.ImportFrom)):
-                names = [alias.name for alias in node.names]
-                module = getattr(node, 'module', None) or ''
-                self.assertNotIn('bambulabs_api', names + [module])
-        link_class = next(n for n in tree.body
-                          if isinstance(n, ast.ClassDef) and n.name == 'PrinterLink')
-        self.assertIn('import bambulabs_api', ast.get_source_segment(source, link_class))
+            tree = ast.parse(fh.read())
+        top = [alias.name for node in tree.body if isinstance(node, ast.Import)
+               for alias in node.names]
+        self.assertIn('bambulabs_api', top)
 
 
 class TestTheConnectorNamesNoMaterial(unittest.TestCase):

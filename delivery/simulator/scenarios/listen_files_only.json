@@ -1,0 +1,6 @@
+{
+  "base": "whole_print",
+  "source": "invented",
+  "description": "Only the file port (FTPS) listens; the status port refuses every connection. The connection check's first step fails at the status port.",
+  "listen": "files_only"
+}

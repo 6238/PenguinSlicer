@@ -1,5 +1,6 @@
 {
   "base": "whole_print",
+  "source": "invented",
   "description": "Review 4, defect 4: the printer accepts the start command and goes on reporting idle, without the file's name, until a test steps it on to PREPARE. INVENTED: how long the H2S takes to show a print it accepted is on the hardware checklist.",
   "print": [
     {"gcode_state": "IDLE", "stg_cur": 255, "subtask_name": ""},

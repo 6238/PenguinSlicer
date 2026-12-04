@@ -25,8 +25,8 @@ import traceback
 from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
-from . import (asking, configuration, connector_routes, identity, pages, parts, printer, reports,
-               settings_table, slices, streams)
+from . import (asking, configuration, connector_files, connector_routes, identity, pages,
+               parts, printer, reports, settings_table, slices, streams)
 from .streams import Streams
 from .sweep import Sweeper
 from .answers import json_body, page_file, target_path as _path  # noqa: F401 - used by tests
@@ -57,7 +57,9 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     the client for the slice service, or else one for the settings' address;
     `relay_package` printer delivery's relay package (from phase 5), of which one relay is
     made here (`relaying.make_relay`), or else none, and then no path under `/printer/` is
-    served.
+    served, nor the printer connector's file and code (`connector_files`), whose folder is
+    packed here with a relay; a folder that cannot be packed, or an address that cannot be
+    written into the file, raises a `SettingError`, which stops the start.
 
     The wizard's page files are read here, once; a folder that cannot be served raises
     `pages.PagesUnusable`, which stops the start. With no cookie key given (allowed only with
@@ -84,6 +86,10 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         "submissions_per_minute": slices.SUBMISSIONS_PER_MINUTE,
     }
     ctx = app.extensions[EXTENSION]
+    # The printer connector's file and code, packed once, here, before the relay is made: a
+    # folder that cannot be packed stops the start (a `SettingError`).
+    ctx["connector_files"] = None if relay_package is None else \
+        connector_files.pack(relay_package, settings)
     # The relay, made here and started by the running server before it serves.
     ctx["relay"], ctx["relay_key_made"] = (None, False) if relay_package is None else \
         make_relay(relay_package, settings=settings, bucket=ctx["state_bucket"], clock=clock,
@@ -112,6 +118,8 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     for part in (pages, identity, configuration, settings_table, parts, slices, asking,
                  streams, reports, printer):
         part.register(app)
+    if relay_package is not None:
+        connector_files.register(app)
     # The connector's requests, every path under /printer/, go to the relay before any rule of
     # a page's request is applied.
     app.wsgi_app = connector_routes.routing(app.wsgi_app, ctx)

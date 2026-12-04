@@ -103,7 +103,7 @@ def test_every_answer_of_every_connector_route_lists_the_relays_abilities():
 
 
 def test_a_refusal_for_the_rate_is_also_answered_with_the_relays_abilities():
-    bench = Bench(settings=RelaySettings(dev=True, connector_requests_per_minute=1)).paired()
+    bench = Bench(settings=RelaySettings(connector_requests_per_minute=1)).paired()
     assert bench.client.get('/printer/connector/ping', headers=bench.headers()).status_code == 200
     refused = bench.client.get('/printer/connector/ping', headers=bench.headers())
     assert refused.status_code == 429
@@ -246,6 +246,6 @@ def test_it_says_nothing_of_them_to_a_connector_that_does_not():
 
 
 def test_with_the_setting_off_it_says_false():
-    bench = Bench(settings=RelaySettings(dev=True, printer_messages=False)).paired()
+    bench = Bench(settings=RelaySettings(printer_messages=False)).paired()
     assert heard_from(bench, 'printer_messages').get_json()['printer_messages'] is False
     assert 'printer_messages' not in heard_from(bench, None).get_json()

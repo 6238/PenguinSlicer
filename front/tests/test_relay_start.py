@@ -127,34 +127,33 @@ def test_the_relay_is_made_once_with_what_the_front_server_supplies(tmp_path, cl
     assert relay.calls == [] and not relay.started
 
 
-@pytest.mark.parametrize("dev, expected", [("1", True), (None, False)])
-def test_the_relays_settings_are_its_defaults_but_dev_the_development_identity(
-        tmp_path, clock, dev, expected):
+@pytest.mark.parametrize("dev", ["1", None])
+def test_the_relays_settings_are_its_defaults_whatever_the_development_identity(
+        tmp_path, clock, dev):
     _app, relay = made(tmp_path, clock, PENGUIN_DEV_IDENTITY=dev,
                        PENGUIN_RELAY_SECRET_KEY=RELAY_KEY)
-    assert relay.made_with["settings"] == relay_fake.RelaySettings(dev=expected)
+    assert relay.made_with["settings"] == relay_fake.RelaySettings()
     assert relay.made_with["settings"].printer_messages is True
 
 
 def test_the_setting_off_reaches_the_relay(tmp_path, clock):
     _app, relay = made(tmp_path, clock, PENGUIN_RELAY_SECRET_KEY=RELAY_KEY,
                        PENGUIN_PRINTER_MESSAGES="off")
-    assert relay.made_with["settings"] == relay_fake.RelaySettings(dev=True,
-                                                                   printer_messages=False)
+    assert relay.made_with["settings"] == relay_fake.RelaySettings(printer_messages=False)
 
 
 def test_the_relays_intervals_given_reach_the_relay(tmp_path, clock):
     _app, relay = made(tmp_path, clock, PENGUIN_RELAY_SECRET_KEY=RELAY_KEY,
                        PENGUIN_RELAY_HELD_WAIT_S="1.5", PENGUIN_RELAY_STALE_AFTER_S="4")
     assert relay.made_with["settings"] == relay_fake.RelaySettings(
-        dev=True, held_wait_s=1.5, stale_after_s=4.0)
+        held_wait_s=1.5, stale_after_s=4.0)
 
 
 def test_the_relays_rate_limits_given_reach_the_relay(tmp_path, clock):
     _app, relay = made(tmp_path, clock, PENGUIN_RELAY_SECRET_KEY=RELAY_KEY,
                        PENGUIN_RELAY_RATE_LIMITS="syncs_per_minute=6000,status_per_minute=7000")
     assert relay.made_with["settings"] == relay_fake.RelaySettings(
-        dev=True, syncs_per_minute=6000, status_per_minute=7000)
+        syncs_per_minute=6000, status_per_minute=7000)
 
 
 def test_a_rate_limit_the_relay_does_not_have_stops_the_start_naming_the_setting(tmp_path, clock):

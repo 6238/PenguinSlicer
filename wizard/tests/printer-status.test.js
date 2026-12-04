@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createApi } from '../src/api.js';
-import { PRINTER_POLL_S, DETAILS_OPEN_MS, DETAILS_CLOSE_MS, LAST_PRINT_NOTE_H } from '../src/page-constants.js';
+import { PAIRED_POLL_FOR_S, PAIRED_POLL_S, PRINTER_POLL_S, DETAILS_OPEN_MS, DETAILS_CLOSE_MS, LAST_PRINT_NOTE_H } from '../src/page-constants.js';
 import { createPrinterStatus, pollSecondsOf } from '../src/printer.js';
 import { PRINTER_STATES, detailsOf, iconOf, isPrinter, timeOfDay } from '../src/printer-model.js';
 import { createStore } from '../src/state.js';
@@ -262,6 +262,41 @@ test('a refusal, or an answer that holds no printer the page can show, shows the
   assert.equal(store.get().printerStatus.printer.state, 'no_printer');
 });
 
+test('quickly() asks every PAIRED_POLL_S while the state is not_heard_from, for PAIRED_POLL_FOR_S at most, and does nothing before the page opens', async () => {
+  const { clock, server, status } = setUp();
+  server.setPrinter(file('printer-paired.json'));
+  status.quickly();
+  await clock.advance(PAIRED_POLL_FOR_S * 1000);
+  assert.equal(asks(server), 0, 'nothing before start');
+  status.start();
+  await clock.advance(3000);
+  assert.equal(asks(server), 1);
+  // a regular ask is waiting: quickly() brings it to a second from now
+  status.quickly();
+  await clock.advance(PAIRED_POLL_S * 1000);
+  assert.equal(asks(server), 2);
+  await clock.advance((PAIRED_POLL_FOR_S - 1) * 1000);
+  assert.equal(asks(server), 1 + PAIRED_POLL_FOR_S);
+  await clock.advance(PRINTER_POLL_S * 1000 - 1);
+  assert.equal(asks(server), 1 + PAIRED_POLL_FOR_S, 'back to every PRINTER_POLL_S');
+  await clock.advance(1);
+  assert.equal(asks(server), 2 + PAIRED_POLL_FOR_S);
+});
+
+test('after quickly() a page whose own interval is under PAIRED_POLL_S keeps asking at its own interval, never slower', async () => {
+  const { clock, server, store, api } = setUp();
+  server.setPrinter(file('printer-paired.json'));
+  const status = createPrinterStatus({ api, clock, store, pollS: 0.25 });
+  status.start();
+  await clock.advance(0);
+  assert.equal(asks(server), 1);
+  status.quickly();
+  await clock.advance(250);
+  assert.equal(asks(server), 2);
+  await clock.advance(PAIRED_POLL_S * 1000);
+  assert.equal(asks(server), 2 + PAIRED_POLL_S * 4);
+});
+
 test('a 429 to the status keeps what the page showed, and is asked again after its Retry-After', async () => {
   const { clock, server, store, status } = setUp();
   server.setPrinter(file('printer-free.json'));
@@ -346,15 +381,15 @@ test('no printer paired: the note and the link to how to pair a printer', () => 
 });
 
 // The page "How to pair a printer" (docs/guides/how-to-pair-a-printer.md), read on GitHub since
-// nothing serves it, with its section on a printer connector that is out of date.
+// nothing serves it, with its section on bringing the printer connector up to date.
 const PAGE_ON_GITHUB = 'https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md';
 
 test('the two links lead to the page on how to pair a printer, which exists with the section the second names', () => {
   const page = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'guides', 'how-to-pair-a-printer.md'), 'utf8');
   assert.match(page, /^# How to pair a printer$/m);
-  assert.match(page, /^## When the printer connector is out of date$/m);
+  assert.match(page, /^## Bringing the printer connector up to date$/m);
   const old = details({ ...printerOf('printer-free.json'), connector: { version: '1.0.3', outdated: true } });
-  assert.equal(old.rows.at(-1).link.href, `${PAGE_ON_GITHUB}#when-the-printer-connector-is-out-of-date`);
+  assert.equal(old.rows.at(-1).link.href, `${PAGE_ON_GITHUB}#bringing-the-printer-connector-up-to-date`);
 });
 
 test('free after another user\'s print that finished: nothing printing, and the last print with its sender', () => {

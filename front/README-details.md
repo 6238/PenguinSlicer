@@ -46,7 +46,10 @@ relay's secret key is replaced ([Running the relay](#running-the-relay-from-phas
 and item 12, of printer delivery after the first prints: the connector's abilities passed
 through, a printer message kept in the log and not printed, the setting that turns printer
 messages off, and
-[the log folder's ninety days and size](#the-log-folders-ninety-days-and-size).
+[the log folder's ninety days and size](#the-log-folders-ninety-days-and-size); and item 13,
+[the printer connector's file and its code](#the-printer-connectors-file-and-its-code),
+handed out with no sign-in, packed from the checkout at start, and run joined with this
+machine's `uv`.
 What needs the real printer is the hardware session's: phase 5 is built against the simulated
 printer only.
 What this file says of those is true of the code in `front/` and `together/`;
@@ -163,7 +166,7 @@ slice service at once and keeps none back, even while the slice service is stopp
 anything that is lost by restarting it, with three exceptions: the log lines gathered in
 the last minute before a crash; from phase 5 the printers' latest status, which each connector
 sends again within seconds; and from phase 5 the pairing codes connectors are offering, which
-each connector offers again within half a minute.
+each connector offers again within six seconds.
 
 **One process.** *Proposed:* the front server runs as one process with a fixed pool of 100
 threads ([Threads](#threads)), because it follows each unfinished slice job once, and from
@@ -432,9 +435,11 @@ again by hand.
 
 Every request needs one except `/`, `/signin`, `/signin/callback`, `/api/signout` and
 `/signed-out`, which each say what they do without one, and, from phase 5, the connector's own
-requests to the relay, which carry the relay's token instead, and the offer of a pairing
+requests to the relay, which carry the relay's token instead, the offer of a pairing
 code by a connector not yet paired, which carries neither
-([printer delivery's details](../delivery/README-details.md#pairing)).
+([printer delivery's details](../delivery/README-details.md#pairing)), and the printer
+connector's file and its code, `/connector.py` and `/connector/<wheel>`, which anyone may
+download ([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)).
 
 ### Tests
 
@@ -808,9 +813,9 @@ every other address and every other name are not), the start writes the line
 `dev_identity_reachable` (`host`, `detail`) just after the `start` line, before anything is
 served, and says the same `detail` on standard error after `penguin_front serve: warning: `.
 The `detail` (`server.dev_identity_reachable`) names the host and says that anyone who can
-reach it is signed in without a password and can pair a printer and start a print on it,
-and that the relay then accepts connectors over plain HTTP (`RelaySettings(dev=True)`), so
-their tokens and the sliced files they fetch cross the network unencrypted.
+reach it is signed in without a password and can pair a printer and start a print on it.
+It says nothing of plain HTTP: the relay takes connectors over plain HTTP always, whatever
+the development identity.
 Without the development identity no line is written, whatever the host.
 
 ### Tests
@@ -2650,7 +2655,7 @@ and then printer delivery's real one):
   `sliced_files=SlicedFiles(state bucket, clock, package, log)` (below), `clock` the front
   server's, `log` the function below,
   `secret_keys=SecretKeys(current, previous)` from the two settings, and
-  `settings=RelaySettings(dev=<the development identity>, printer_messages=…)`, with
+  `settings=RelaySettings(printer_messages=<the setting>)`, with
   `held_wait_s` and `stale_after_s` only when `PENGUIN_RELAY_HELD_WAIT_S` and
   `PENGUIN_RELAY_STALE_AFTER_S` give them (`relaying.relay_intervals`), the counts a minute
   that `PENGUIN_RELAY_RATE_LIMITS` names (`relaying.relay_rate_limits`, a name the relay's
@@ -2888,6 +2893,52 @@ fix it):
 - [a connector through Cloudflare](README.md#a-connector-through-cloudflare): no exception at
   Cloudflare.
 
+### The printer connector's file and its code
+
+Built (PR-4 of [printer delivery after the first prints](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)),
+with printer delivery's real packing
+([the relay and its caller](../contracts/relay-caller.md#making-the-relay)). With a relay, the
+front server serves `GET /connector.py` and `GET /connector/<wheel>`
+([the contract](../contracts/wizard-front-server.md#the-printer-connectors-file-and-its-code)),
+without a sign-in and without a limit (`penguin_front.connector_files`). At start,
+`create_app` packs the folder `PENGUIN_CONNECTOR_DIR` (default `delivery/connector/` of the
+checkout) once with the relay package's `pack_connector`, so a change of the folder while
+the front server runs changes nothing it serves; a restart serves the new code. A folder that
+cannot be packed (`ConnectorUnusable`, or a template without `__PENGUINSLICER_ADDRESS__`) is
+`ConnectorFolderUnusable`, a `SettingError` of `PENGUIN_CONNECTOR_DIR`, which stops the start
+with `start_refused` as an unusable page folder does.
+
+The address written into the file is `PENGUIN_BASE_URL`, never anything of the request,
+checked again against the strict form (`http` or `https`, a host of letters, digits, dots and
+hyphens or a bracketed IPv6 literal, an optional port, nothing else; otherwise a
+`SettingError` of `PENGUIN_BASE_URL` at start) and written as the inside of a JSON string,
+since the template's placeholder stands inside string literals. `/connector.py` is answered
+only when `PENGUIN_BASE_URL` was set (`Settings.base_url_was_set`) and the request's `Host`
+names its host and port, a scheme's own port counting as given; otherwise `409` with the
+plain sentence `connector_files.NOT_TOLD` and the line `connector_py_refused` (`reason`
+`address_not_set` or `another_address`; the header is never written). A start with a relay
+and the setting unset writes `connector_address_not_set` with the same sentence. Both
+answers carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+
+Tests: `tests/test_connector_files.py`. The fast suite gives every application a stand-in
+connector folder (`front_helpers.make_connector`), which the stand-in relay's packing and the
+real one both pack; one test packs the checkout's real `delivery/connector/` with the real
+relay and holds the served file and wheel to it
+(`test_the_real_relay_packs_the_checkouts_connector_and_both_files_agree`). Joined, the real
+front server hands out the file that this machine's `uv` runs, in the joined suite's
+`tests/test_connector_file.py`
+([the joined suite](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
+
+**Over a plain address.** Over an address that begins `http://`, the printer connector's code
+is fetched unencrypted, so whoever can see the connection can change the code the printer
+connector runs at its next start. A plain address is for a network trusted end to end, such
+as a tailnet. The connector follows no redirect, so a plain address that a proxy would turn
+into a secure one is refused rather than followed; the address in `PENGUIN_BASE_URL` is the
+one the connector will use.
+
+**Hosted.** The front server's image holds `delivery/connector/` beside the front server's
+code, so a deploy serves the connector's code of the same commit; phase 3 builds the image.
+
 ### Tests
 
 First against a stand-in relay that meets [the relay and its caller](../contracts/relay-caller.md)
@@ -3090,6 +3141,7 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_FRONT_STOP_S` | unset: no bound of its own | below Railway's, once known |
 | `PENGUIN_RELAY_SECRET_KEY` (phase 5) | unset with the development identity on: a key made at start and kept in memory | required, 64 hexadecimal digits |
 | `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` (phase 5) | unset | set during a replacement only, 64 hexadecimal digits |
+| `PENGUIN_CONNECTOR_DIR` (phase 5) | `delivery/connector/` of the checkout, an absolute path when set | the image's `delivery/connector/` |
 | `PENGUIN_LOG_GATHER_S` | unset: 5 s | unset |
 | `PENGUIN_RELAY_HELD_WAIT_S`, `PENGUIN_RELAY_STALE_AFTER_S` (phase 5) | unset: the relay's 55 s and 40 s | unset |
 | `PENGUIN_PRINTER_POLL_S` (phase 5) | unset: the page's 10 s | unset |
@@ -3155,7 +3207,7 @@ and the folders it gave them, never by importing their code. As built:
   in, `X-PenguinSlicer-Group`, `X-PenguinSlicer-Page`, `X-PenguinSlicer-Wizard` on each
   changing request, and the progress stream read as server-sent events on a thread of its
   own.
-- **The tests** (`together/tests/`) are a smoke run of ten, each for what only real
+- **The tests** (`together/tests/`) are a smoke run of eleven, each for what only real
   processes show, listed in [its README](../together/README.md#what-the-run-holds); every
   other behaviour is held by a fast suite. Over HTTP: the walk from upload to download on
   real parts; a slice service killed mid-slice, one stopped as a deploy stops it, and a slice
@@ -3204,30 +3256,40 @@ printer delivery's real relay (`penguin_delivery_relay`, a path dependency of th
 server's project), so the three components above serve the printer's requests as they
 are. Beside them, printer delivery's two processes, each from the repository's root after
 `make -C delivery install` once: the simulated printer, an H2S played on 127.0.0.1, and the
-connector, paired with the code it shows. Give the front server a relay key, so that a restart
-keeps the connector's token (without one, a restart makes every connector pair again):
+printer connector, downloaded from the front server as a person downloads it
+([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)) and
+paired with the code it shows. Give the front server its own address (`PENGUIN_BASE_URL`;
+without it the front server does not hand out `connector.py`) and a relay key, so that a
+restart keeps the connector's token (without one, a restart makes every connector pair
+again):
 
 ```
 make -C delivery install                   # once: printer delivery's environment
 
 uv run --project slice python -m penguin_slice serve --work /var/tmp/penguin-slice
 make -C wizard build
-PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) uv run --project front python -m penguin_front serve
+PENGUIN_DEV_IDENTITY=1 PENGUIN_BASE_URL=http://127.0.0.1:8600 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) uv run --project front python -m penguin_front serve
 uv run --directory delivery python -m simulator --scenario whole_print
-uv run --directory delivery python -m penguin_delivery_connector pair --home /var/tmp/penguin-connector --backend http://127.0.0.1:8600 --dev --printer-ports 18883,18990
-uv run --directory delivery python -m penguin_delivery_connector run --home /var/tmp/penguin-connector
+mkdir -p /var/tmp/penguin-connector && cd /var/tmp/penguin-connector
+curl -fLo connector.py http://127.0.0.1:8600/connector.py && chmod +x connector.py
+./connector.py pair --printer-ports 18883,18990
+./connector.py run
 ```
 
 `pair` asks for the printer's address, serial and access code: answer `127.0.0.1`,
-`SIM00H2S0001` and `12345678`, which the simulated printer prints when it starts. It shows a
-pairing code such as `9JCT-55VC`; `run` offers it to the relay every thirty seconds. Type the
+`0930SIM00000001` and `12345678`, which the simulated printer prints when it starts. It shows a
+pairing code such as `9JCT-55VC`; `run` offers it to the relay every six seconds. Type the
 code in the wizard's printer details (or `POST /api/printer/pairing` with the development
-identity's cookie, as below); the connector's next offer collects its token, within thirty
-seconds, and says `paired with PenguinSlicer`; `GET /api/printer` then reads `free`. A plate
+identity's cookie, as below); the connector's next offer collects its token, within six
+seconds, and its screen says `The printer connector is paired with PenguinSlicer.`;
+`GET /api/printer` then reads `free`. Its settings are in `printer-connector/` beside the
+file, its log file in `printer-connector/logs/connector.log`. Each start of the file fetches
+the connector's code from the front server, so a change under `delivery/connector/` reaches
+it at the front server's next start and the connector's next. A plate
 sliced in the wizard is sent from its Send step, and the simulated printer prints each file it
 receives (`--keep-files DIR` also writes each into `DIR`), one status document every three
 seconds (`--step-seconds`). Ctrl-C stops each program; the connector started again from the same
-`--home` needs no pairing again. Without a browser, the development identity's requests are
+file needs no pairing again. Without a browser, the development identity's requests are
 made with `curl`:
 
 ```
@@ -3239,8 +3301,9 @@ curl -s -b /tmp/jar -H 'X-PenguinSlicer-Group: dev-group' -H 'X-PenguinSlicer-Wi
 **With a host, a port and folders of one's own** (run as written, with the real Orca, by batch
 printer-join-2-wizard-browser on Sun 2026-11-29): the front server takes `--host` and `--port`,
 and its own address in `PENGUIN_BASE_URL`; the slice service `--port`, which the front server is
-told in `PENGUIN_SLICE_URL`; the connector's `pair` the front server's address in `--backend`; the
-simulated printer its two ports, which `pair` is told in `--printer-ports`. A second copy on a
+told in `PENGUIN_SLICE_URL`; the connector the front server's address in the `connector.py`
+downloaded from it; the simulated printer its two ports, which `pair` is told in
+`--printer-ports`. A second copy on a
 machine where one already runs needs folders of its own, since the defaults
 (`/var/tmp/penguin-slice`, `/var/tmp/penguin-front/state` and `/log`) are the first copy's. From
 the repository's root, with `HOST`, `PORT` and the others set first (for example `HOST=0.0.0.0
@@ -3252,12 +3315,15 @@ uv run --project slice python -m penguin_slice serve --work $HERE/slice --port $
 make -C wizard build
 PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) PENGUIN_SLICE_URL=http://127.0.0.1:$SLICE_PORT PENGUIN_BASE_URL=$BASE PENGUIN_STATE_DIR=$HERE/state PENGUIN_LOG_DIR=$HERE/log uv run --project front python -m penguin_front serve --host $HOST --port $PORT
 uv run --directory delivery python -m simulator --scenario whole_print --mqtt-port $MQTT --ftps-port $FTPS
-uv run --directory delivery python -m penguin_delivery_connector pair --home $HERE/connector --backend http://127.0.0.1:$PORT --dev --printer-ports $MQTT,$FTPS
-uv run --directory delivery python -m penguin_delivery_connector run --home $HERE/connector
+mkdir -p $HERE/connector && cd $HERE/connector
+curl -fLo connector.py $BASE/connector.py && chmod +x connector.py
+./connector.py pair --printer-ports $MQTT,$FTPS
+./connector.py run
 ```
 
-The connector reaches the front server on the machine itself, so its `--backend` is
-`http://127.0.0.1:$PORT` whatever `HOST` is; a browser opens `$BASE`. `HOST=0.0.0.0` is for a
+The front server hands out `connector.py` only to a request whose address is `$BASE`'s host
+and port, and writes `$BASE` into it; the connector then talks to `$BASE`, which must reach
+the front server from where the connector runs. A browser opens `$BASE`. `HOST=0.0.0.0` is for a
 machine, such as a container whose ports only its owner's computer reaches, where nobody else
 can reach the port: with the development identity on, anyone who reaches it can pair the
 printer and start a print, and the front server says so in its `dev_identity_reachable` line
@@ -3290,8 +3356,25 @@ keys tests), and the header's passage through the front server is held by
 `tests/test_connector_routes.py`. What the
 joining found is in [the seam of the front server and the relay](../docs/orchestration/printer/seam-front-relay.md).
 The connector offers its pairing code every 50 ms in the suite (`run --pairing-offer-seconds`,
-`joined.printer.OFFER_S`; 30 s by default), and its other rhythms are shortened likewise
-([the suite's README](../together/README.md#no-real-waits)).
+`joined.printer.OFFER_S`; 6 s by default), and its other rhythms are shortened likewise
+([the suite's README](../together/README.md#no-real-waits)). The connector's screen holds only
+what a person needs, so a joined test waits on the screen (`Connector.wait_for`) only for a
+line the screen has, such as the pairing's.
+
+**The printer connector's file, joined** (`together/tests/test_connector_file.py`,
+`joined/printer.py`'s `FetchedConnector`): one test. A front server told its own address
+(`FrontServer(with_its_address=True)`: started on a port the system picks, then again on it
+with `PENGUIN_BASE_URL`) hands out `connector.py` with no sign-in; the file is run with this
+machine's `uv`, which fetches the connector's code from that front server and takes the
+connector's pinned dependencies from the folder of wheels `make -C together install` wrote
+(`UV_NO_INDEX`, `UV_FIND_LINKS`), never from the package index; `pair` reaches the simulated
+printer, and `run` pairs and reports `connector_started` with `fetched` true. It shows what no
+fast test can: that the wheel packed from the checkout holds everything the connector needs
+to run, and that the real `uv` takes the real front server's file and wheel route. The
+refusals, the packing and the headers are held by `tests/test_connector_files.py`, and the
+file's own behaviour with `uv` (changed code, the copy on the computer) by printer delivery's
+`make -C delivery test-uv`
+([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)).
 
 **The printer in the browser** (`together/tests/test_browser_printer.py`,
 `joined/wizard_printer.py`): the real wizard in Chromium over the same five processes, the
@@ -3899,8 +3982,8 @@ the items below are fixed under "To be built" in
 [the relay and its caller](../contracts/relay-caller.md#to-be-built-printer-delivery-after-the-first-prints),
 with their examples under
 [contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md); the front tests
-read only the contract's as-built rows until each is built. Item 12 is built (PR-3); the
-items after it are not built, each in the pull request named:
+read only the contract's as-built rows until each is built. Items 12 (PR-3) and 13 (PR-4)
+are built; the items after them are not built, each in the pull request named:
 
 12. **Built: the connector's abilities through the front server, and a printer message in
     the log**: the relay's telemetry lines that carry a printer message written to the log
@@ -3919,8 +4002,10 @@ items after it are not built, each in the pull request named:
     ninety days and 5 GB by the sweep
     ([The log folder's ninety days and size](#the-log-folders-ninety-days-and-size)).
     Joined across the real processes in `together/tests/test_printer.py` (T3.14).
-13. **`GET /connector.py` and `GET /connector/<wheel>`**, the connector's code served with no
-    sign-in (PR-4, T4.5). Not built.
+13. **Built: `GET /connector.py` and `GET /connector/<wheel>`**, the connector's code served
+    with no sign-in, packed by printer delivery's real `pack_connector` at start
+    (PR-4, T4.5; [The printer connector's file and its code](#the-printer-connectors-file-and-its-code)),
+    joined in `together/tests/test_connector_file.py` (T4.10).
 14. **The printer object's new fields and the stand-in that follows them**: the stages seen,
     this print's figures, the printer's fault, and a delivery job of the group (PR-9, T9.5;
     PR-10, T10.3). Not built.

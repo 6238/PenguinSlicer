@@ -12,7 +12,7 @@ show is that the real connector's telemetry reaches the real front server's log 
 the real relay, and that no secret of any of them is written there.
 
 Every wait is on an event (a line a process writes, a report on a progress stream) behind
-the backstop. The connector offers its pairing code every second (`joined.printer.OFFER_S`) and
+the backstop. The connector offers its pairing code every 50 ms (`joined.printer.OFFER_S`) and
 sends its telemetry at its stop, so the test waits on no interval of its own."""
 
 import json
@@ -111,8 +111,12 @@ def test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret(
     assert started["previous_run"] == "first"
     connected = next(line for line in told_lines if line["event"] == "printer_connected")
     assert connected["attempt"] >= 1
-    # Every stage of sending the delivery job, each with its delivery job's id, in order.
-    job = [line for line in told_lines if line.get("delivery") == delivery["id"]]
+    # Every stage of sending the delivery job, each with its delivery job's id, in order; and
+    # beside them the connector's notes of its smaller steps, each a `note` with its `kind`.
+    of_job = [line for line in told_lines if line.get("delivery") == delivery["id"]]
+    notes = [line for line in of_job if line["event"] == "note"]
+    assert notes and all(line["kind"] for line in notes), notes
+    job = [line for line in of_job if line["event"] != "note"]
     assert [line["event"] for line in job] == list(STORY), [line["event"] for line in job]
     assert sorted(job, key=lambda line: line["n"]) == job
     by_event = {line["event"]: line for line in job}

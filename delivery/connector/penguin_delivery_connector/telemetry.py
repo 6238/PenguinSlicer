@@ -77,7 +77,8 @@ SECRET, HOME, FOLDER = '<secret>', '<home>', '<folder>'
 
 #: The first set of events: (level, may a connector with no token send it, its fields).
 EVENTS = {
-    'connector_started': ('info', True, ('paired', 'previous_run', 'relay_host', 'printer_model')),
+    'connector_started': ('info', True, ('paired', 'previous_run', 'relay_host', 'printer_model',
+                                         'fetched', 'fetch_error', 'code_of')),
     'connector_stopping': ('info', True, ('why', 'ran_s')),
     'connector_unpaired': ('warning', True, ()),
     'pairing_offered': ('info', True, ('code_valid_s',)),
@@ -93,6 +94,8 @@ EVENTS = {
     'connector_late': ('warning', True, ('asked_s', 'took_s', 'doing')),
     'reports_dropped': ('warning', True, ('count', 'why', 'since')),
     'printer_messages_dropped': ('warning', True, ('count', 'bytes', 'reason')),
+    'connection_checked': ('warning', True,
+                           ('step', 'outcome', 'reason', 'took_ms', 'system', 'command')),
     'job_received': ('info', False, ('delivery', 'size_bytes')),
     'fetch_done': ('info', False, ('delivery', 'took_ms', 'bytes', 'attempts')),
     'fetch_failed': ('warning', False, ('delivery', 'attempt', 'reason', 'detail')),
@@ -105,9 +108,26 @@ EVENTS = {
                                   'stage_code')),
     'job_ended': ('info', False, ('delivery', 'ok', 'code', 'stage')),
     'error': ('error', True, ('doing', 'kind', 'message', 'where', 'trace', 'delivery')),
+    'note': ('info', True, ('kind',)),
 }
 
-_LENGTHS = {'detail': MAX_DETAIL_CHARS, 'trace': MAX_TRACE_CHARS}
+#: The event of a line of the log file with no event of its own (telling.py): its `kind`, a
+#: word, and the line's own fields, cleaned as every field is.
+NOTE = 'note'
+ERROR = 'error'
+#: The events that carry fields of their own beside their row's.
+OPEN_EVENTS = frozenset({NOTE})
+#: A note's kind, and the name of each of its own fields: a word.
+WORD_RE = re.compile(r'[a-z][a-z0-9_]{0,63}')
+FIELD_RE = re.compile(r'[a-z][a-z0-9_]{0,31}')
+#: The most fields of a note's own.
+MAX_NOTE_FIELDS = 8
+
+#: The most characters of `connector_started`'s `fetch_error`, the last lines of `uv`'s error.
+MAX_FETCH_ERROR_CHARS = 400
+
+_LENGTHS = {'detail': MAX_DETAIL_CHARS, 'trace': MAX_TRACE_CHARS,
+            'fetch_error': MAX_FETCH_ERROR_CHARS}
 
 #: The packages whose frames a trace names: the connector's and the printer library's.
 TRACED_PACKAGES = ('penguin_delivery_connector', 'bambulabs_api')
@@ -167,6 +187,17 @@ def frames_of(error):
             frames.append(f'{module}:{code.co_name}:{tb.tb_lineno}')
         tb = tb.tb_next
     return frames
+
+
+def error_fields(doing, error, *, delivery=None):
+    """The `error` report's fields for an exception caught: its kind, its message, the
+    innermost frame inside the connector and the frames inside the connector and the printer
+    library."""
+    frames = frames_of(error)
+    own = [f for f in frames if f.startswith('penguin_delivery_connector')]
+    return {'doing': doing, 'kind': error.__class__.__name__, 'message': _one_line(error),
+            'where': (own or frames or ['unknown'])[-1], 'trace': ' > '.join(frames) or None,
+            'delivery': delivery}
 
 
 def _module_of(filename):
@@ -391,6 +422,17 @@ class Telemetry:
         if row is None:
             return
         level, _before_pairing, names = row
+        if event in OPEN_EVENTS:
+            kind = fields.get('kind')
+            fields = dict(fields, kind=kind if isinstance(kind, str)
+                          and WORD_RE.fullmatch(kind) else 'other')
+            # Its own fields: a text, a number or a yes or no each, the first
+            # MAX_NOTE_FIELDS of them, as the relay keeps them.
+            own = [name for name, value in fields.items()
+                   if name not in names and name != '_n' and isinstance(name, str)
+                   and FIELD_RE.fullmatch(name)
+                   and isinstance(value, (str, int, float, bool))]
+            names = tuple(names) + tuple(own[:MAX_NOTE_FIELDS])
         kept = {}
         for name in names:
             value = fields.get(name)
@@ -439,11 +481,7 @@ class Telemetry:
     def note_error(self, doing, error, *, delivery=None):
         """An exception the connector caught: its kind, its message, the innermost frame inside
         the connector and the frames inside the connector and the printer library."""
-        frames = frames_of(error)
-        own = [f for f in frames if f.startswith('penguin_delivery_connector')]
-        self.note('error', doing=doing, kind=error.__class__.__name__,
-                  message=_one_line(error), where=(own or frames or ['unknown'])[-1],
-                  trace=' > '.join(frames) or None, delivery=delivery)
+        self.note(ERROR, **error_fields(doing, error, delivery=delivery))
 
     def pending(self):
         with self._lock:
@@ -623,13 +661,28 @@ class Telemetry:
         self._backoff = min(self._backoff * 2, BACKOFF_CAP)
 
 
-class RelayWatch:
-    """The relay out of reach: noted once it answers again, with for how long, how many
-    requests failed and the last reason."""
+#: The screen's lines for the server not answering, and for the printer not answering: one
+#: when it begins (telling.SINCE becomes the time of day), one when it ends.
+RELAY_SILENT = 'PenguinSlicer has not answered since {since}.'
+RELAY_BACK = 'PenguinSlicer is answering again, {after}.'
+PRINTER_SILENT = 'The printer has not answered since {since}.'
+PRINTER_BACK = 'The printer is answering again, {after}.'
 
-    def __init__(self, telemetry, clock):
-        self.telemetry = telemetry
+
+def _ended(telling, words):
+    return lambda seconds: words.replace('{after}', telling.after(seconds))
+
+
+class RelayWatch:
+    """The relay out of reach: one line on the screen when the first request fails, one when
+    it answers again (`telling.lasting`), and the report, noted once it answers again, with
+    for how long, how many requests failed and the last reason. `telling` is the Telling
+    (telling.py) of the connector's screen, log file and telemetry."""
+
+    def __init__(self, telling, clock):
+        self.telling = telling
         self.clock = clock
+        self.silence = telling.lasting('server', RELAY_SILENT, _ended(telling, RELAY_BACK))
         self._since = None
         self._failures = 0
         self._last = None
@@ -639,37 +692,41 @@ class RelayWatch:
             self._since = self.clock()
         self._failures += 1
         self._last = error
+        self.silence.begin()
 
     def answered(self):
         if self._since is None:
             return
         error = self._last
-        self.telemetry.note('relay_unreachable', for_s=round(self.clock() - self._since, 1),
-                            failures=self._failures, last_reason=relay_reason(error),
-                            detail=_one_line(error))
+        for_s = round(self.clock() - self._since, 1)
+        self.telling.note('relay_unreachable',
+                          f'PenguinSlicer answered again after {for_s} s and '
+                          f'{self._failures} failed request(s); the last: {_one_line(error)}',
+                          for_s=for_s, failures=self._failures,
+                          last_reason=relay_reason(error), detail=_one_line(error))
         self._since, self._failures, self._last = None, 0, None
+        self.silence.end()
 
 
 class PrinterWatch:
-    """What the printer library says about its connection, as reports: each attempt, its
-    success or failure with the reason and the wait before the next, a connection lost, and
-    the first connection after a loss. Called on the library's own thread."""
+    """What the printer library says about its connection: each attempt, its success or
+    failure with the reason and the wait before the next, a connection lost, and the first
+    connection after a loss, each a line of the log file and its report; and one line on the
+    screen when the printer stops answering (or does not answer at the start) and one when
+    it answers again (`telling.lasting`). Called on the library's own thread."""
 
-    def __init__(self, telemetry, clock, *, address, found_by, say=None):
-        """`say`: a line on the connector's own screen, once when the printer stops answering
-        (or does not answer at the start) and once when it answers again, so that whoever
-        looks at that computer sees what the log sees."""
-        self.telemetry = telemetry
+    def __init__(self, telling, clock, *, address, found_by):
+        self.telling = telling
         self.clock = clock
         self.address = address
         self.found_by = found_by
-        self._say = say or (lambda line: None)
+        self.silence = telling.lasting('printer', PRINTER_SILENT,
+                                       _ended(telling, PRINTER_BACK))
         self._lock = threading.Lock()
         self.attempt = 0
         self._attempt_at = None
         self._connected_at = None
         self._lost_at = None
-        self._said_away = False
 
     def __call__(self, kind, **facts):
         try:
@@ -681,34 +738,38 @@ class PrinterWatch:
     def _attempting(self):
         self.attempt += 1
         self._attempt_at = self.clock()
-        self.telemetry.note('printer_connecting', attempt=self.attempt,
-                            printer_address=self.address, found_by=self.found_by)
+        self.telling.note('printer_connecting',
+                          f'connecting to the printer at {self.address} (attempt '
+                          f'{self.attempt})',
+                          attempt=self.attempt, printer_address=self.address,
+                          found_by=self.found_by)
 
     def _took_ms(self):
         return None if self._attempt_at is None else int((self.clock() - self._attempt_at) * 1000)
 
     def _failed(self, reason, detail=None, next_try_s=None):
-        self.telemetry.note('printer_connect_failed', attempt=self.attempt, reason=reason,
-                            took_ms=self._took_ms(), next_try_s=next_try_s, detail=detail)
-        if not self._said_away:
-            self._said_away = True
-            self._say(f"the printer at {self.address} does not answer ({reason}); "
-                      "trying again")
+        self.telling.note('printer_connect_failed',
+                          f'the printer at {self.address} did not answer ({reason}'
+                          + (f': {detail}' if detail else '') + ')'
+                          + (f'; trying again in {next_try_s} s' if next_try_s is not None
+                             else ''),
+                          attempt=self.attempt, reason=reason, took_ms=self._took_ms(),
+                          next_try_s=next_try_s, detail=detail)
+        self.silence.begin()
 
     def _connected(self, tls_version=None):
         now = self.clock()
-        self.telemetry.note('printer_connected', attempt=self.attempt, took_ms=self._took_ms(),
-                            tls_version=tls_version)
+        self.telling.note('printer_connected', f'connected to the printer at {self.address}',
+                          attempt=self.attempt, took_ms=self._took_ms(),
+                          tls_version=tls_version)
         if self._lost_at is not None:
-            self.telemetry.note('printer_reconnected',
-                                out_of_reach_s=round(now - self._lost_at, 1),
-                                attempts=self.attempt)
-            self._say(f"the printer at {self.address} is answering again, after "
-                      f"{int(now - self._lost_at)} s")
+            self.telling.note('printer_reconnected',
+                              f'the printer at {self.address} answered again after '
+                              f'{int(now - self._lost_at)} s',
+                              out_of_reach_s=round(now - self._lost_at, 1),
+                              attempts=self.attempt)
             self._lost_at = None
-        elif self._said_away:
-            self._say(f"the printer at {self.address} is answering")
-        self._said_away = False
+        self.silence.end()
         self._connected_at = now
         self.attempt = 0
 
@@ -716,14 +777,14 @@ class PrinterWatch:
         if self._connected_at is None:
             return                          # the end of a refused attempt, said already
         now = self.clock()
-        self.telemetry.note('printer_connection_lost',
-                            connected_s=round(now - self._connected_at, 1), reason=reason,
-                            last_document_age_s=last_document_age_s, detail=detail)
+        self.telling.note('printer_connection_lost',
+                          f'the printer at {self.address} stopped answering ({reason}'
+                          + (f': {detail}' if detail else '') + ')',
+                          connected_s=round(now - self._connected_at, 1), reason=reason,
+                          last_document_age_s=last_document_age_s, detail=detail)
         self._connected_at = None
         self._lost_at = now
-        self._said_away = True
-        self._say(f"the printer at {self.address} stopped answering ({reason}); trying to "
-                  "reach it again")
+        self.silence.begin()
 
 
 class LoopWatch:

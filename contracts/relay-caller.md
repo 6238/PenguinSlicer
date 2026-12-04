@@ -63,6 +63,7 @@ pairing code) are the plan's and the architecture's
 from penguin_delivery_relay import (
     Relay, RelaySettings, SecretKeys, Asker, SlicedFile, Answer, Subscription, SliceUse,
     UnknownDelivery, StoreUnavailable, NotFound, ConditionFailed, SlicedFileGone,
+    pack_connector, ConnectorFiles, ConnectorUnusable,
 )
 
 relay = Relay(
@@ -82,9 +83,8 @@ relay.stop()                      # when the front server is asked to stop
   process. It raises `ValueError` for a secret key shorter than 32 bytes.
 - `RelaySettings` is a frozen dataclass of the relay's figures (the limits on the rate of
   requests, the held wait's 55 seconds, the version of the connector printer delivery names as
-  current, and the rest). The front server passes `RelaySettings()` with its defaults, except
-  `dev`, which is `True` on one machine with the development identity on (the connector's
-  requests are then accepted over plain HTTP) and `False` otherwise, and
+  current, and the rest). The relay takes the connector's requests over plain HTTP as well
+  as HTTPS, always. The front server passes `RelaySettings()` with its defaults, except
   `printer_messages` (`True` by default): whether the relay tells a connector to send
   printer messages and takes those it sends, which the front server sets from its setting
   `PENGUIN_PRINTER_MESSAGES` (`on` or `off`, unset meaning `on`). Two intervals are set only
@@ -104,6 +104,16 @@ relay.stop()                      # when the front server is asked to stop
   bytes) and never writes them anywhere. With the development identity on and no key given,
   the front server makes a current key at start, as it does its cookie key; a restart then
   makes every connector's token fail, which on one machine is accepted.
+- `pack_connector(folder: Path) -> ConnectorFiles` packs the connector's code from its folder
+  (`delivery/connector/`) for the front server to hand out
+  ([the connector's code, as served](connector-relay.md#the-connectors-code-as-served)):
+  `ConnectorFiles(script_template: str, wheel_name: str, wheel: bytes, code_of: str)`, the
+  text of `connector.py` before the front server writes its address in, the wheel's file
+  name, the wheel's bytes and the twelve hexadecimal digits the wheel's `CODE_OF` holds. Two
+  packings of one folder give the same bytes. It raises `ConnectorUnusable`, whose message
+  names what is wrong, when the folder cannot be packed; the front server then does not
+  start, as with a page folder it cannot use. The front server packs once, at its start,
+  and only when it runs the relay.
 
 ## What the front server supplies
 
@@ -339,7 +349,7 @@ The connector reaches the relay at the front server's public address, under path
   the client's address as the front server reckons it (hosted, the address Cloudflare
   reports; on one machine, the socket's) and `wsgi.url_scheme` to `https` when the request
   reached the public address over HTTPS, else `http`. The relay trusts both and applies no
-  proxy rule of its own.
+  proxy rule of its own; no answer of the relay depends on the scheme.
 - **Its threads.** A connector's idle sync is held for up to 55 seconds on the request's thread
   (the held wait), so each idle connector holds one of the front server's request threads
   ([Threads](#threads)).
@@ -505,8 +515,6 @@ and no component's test reads these examples, which are under
 
 | Name | Shape | Built in |
 |---|---|---|
-| `RelaySettings` | `dev` is removed: the relay takes the connector's requests over plain HTTP as well as HTTPS, always; `printer_messages` is then the only field the front server sets | PR-4 |
-| The connector's files | `pack_connector(folder: Path) -> ConnectorFiles`, which packs the connector's code from its folder (`delivery/connector/`): `ConnectorFiles(script_template: str, wheel_name: str, wheel: bytes, code_of: str)`, the text of `connector.py` before the front server writes its address in, the wheel's file name, the wheel's bytes and the twelve hexadecimal digits the wheel's `code_of` holds. Two packings of one folder give the same bytes. Raises `ConnectorUnusable`, whose message names what is wrong, when the folder cannot be packed; the front server then does not start, as with a page folder it cannot use | PR-4 |
 | `UnknownDelivery` | Raised by `delivery`, `cancel`, `stop_following`, `subscribe` and `stop_print` only for a delivery job of another group than `asker.group` or one not known. A delivery job of another user of the same group is answered as the asker's own: every user of a group may follow, cancel and stop any of its delivery jobs. `mine` stays the asker's own | PR-10 |
 | `stop_print(asker, print_id: str) -> Answer` | For `POST /api/printer/print-stop`. `print_id` is the printer object's `current.print`: a delivery job's id, or the id of the watch of a print not sent from PenguinSlicer. `202` `{"printer": …}`; `409`, in this order, `delivery.already_finished`, `delivery.nothing_printing`, `delivery.not_started` (with `action` `cancel`: `print_id` names a delivery job of the group whose start the relay has not yet allowed), `delivery.print_stop_unavailable`; `429` `delivery.rate_limited`, counted in the user's limit of sends that are not repeats, cancels, stop-followings and unpairings. A `print_id` that is a watch id (`w` and sixteen hexadecimal digits) other than the watch the relay holds for the asker's printer is answered `409` `delivery.nothing_printing`, never `UnknownDelivery`. The print stop is written to the paired-printer record before the call answers; a store that fails raises `StoreUnavailable` and changes nothing | PR-11 |
 | The paired-printer record's `print_stop` | `{"id", "print", "watch", "job", "asked_by": {"user_key", "name"}, "asked_at", "given_at", "sent_at", "state"}`, or left out when the group has no print stop ([example](examples/to-be-built/relay-caller/paired-printer-print-stop.json)); the fields are below. One print stop for a printer at a time. `format` stays 1 | PR-11 |
@@ -515,8 +523,7 @@ and no component's test reads these examples, which are under
 | `printer(asker, plate: PlateNeeds \| None = None)` | With a plate, the printer object carries `for_plate`, the relay's verdict on sending that plate to the printer ([the page's contract](wizard-front-server.md#the-printer-from-phase-5)); without one, `for_plate` is `null` | PR-13 |
 | `send(asker, sliced_file, print_from: dict \| None = None)` | `print_from` is the filament source's place, `{"kind": "external"}` or `{"kind": "ams", "unit": <int>, "slot": <int>}`, as the page sent it; `None` is the external spool | PR-14 |
 
-The names the front server imports gain `PlateNeeds`, `pack_connector`, `ConnectorFiles` and
-`ConnectorUnusable`.
+The names the front server imports gain `PlateNeeds`.
 
 **The paired-printer record's `print_stop`.**
 

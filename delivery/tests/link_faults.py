@@ -48,7 +48,7 @@ BASE = 'https://relay.test'
 #: The relay's settings in the shop: development mode, and the page's own limits out of the
 #: way, since the shop's page asks after the delivery job every second it changes. The
 #: connector's limits are the contract's.
-SHOP_SETTINGS = RelaySettings(dev=True, status_per_minute=10 ** 6,
+SHOP_SETTINGS = RelaySettings(status_per_minute=10 ** 6,
                               progress_per_minute=10 ** 6, changes_per_minute=10 ** 6)
 #: The name of the shop's sliced file; the connector uploads it as `sample_part-<id>...`.
 SLICED_NAME = 'sample_part.gcode.3mf'

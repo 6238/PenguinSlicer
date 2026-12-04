@@ -2,7 +2,7 @@
 
 The suite that runs the real front server and the real slice service together on one
 machine, beside printer delivery's connector and simulated printer, and drives the real wizard
-over them in a browser. It is a smoke run of ten tests: each shows what no fast suite can, that
+over them in a browser. It is a smoke run of eleven tests: each shows what no fast suite can, that
 the real parts agree with each other, start, and survive a stop or a restart. Every other
 behaviour is tested once, in the fast suite of the component that owns it. What the suite is
 for is in the front server's details file,
@@ -15,12 +15,13 @@ make -C together test        # the joined suite, with the slice service's stand-
 make -C together test-guard  # the Makefile's guard on TESTS, with no server
 make -C together test-orca   # the three walks with the real Orca, under the real-Orca lock
 make -C together test TESTS=tests/test_browser_printer.py   # part of the suite, with the same limits and Chromium
+make -C together connector-dependencies   # the wheels of the connector's pinned dependencies again, after a pin changed (install runs it)
 ```
 
-The whole run took 18 to 21 s on an aarch64 Linux machine of 8 processors (Fri 2026-12-04,
-three runs in a row), the wizard's build included; pytest's own figure was 18 to 20 s, and its
-slowest tests the browser's two printer walks, about 4 s and 3 s, then the connector's story,
-about 2.5 s. With the intervals of the run before (a second's printer step, a fifth of a
+The eleven tests took 21 to 23 s by pytest's own figure on an aarch64 Linux machine of 8
+processors (Fri 2026-12-04, three runs in a row), its slowest tests the browser's two printer
+walks, about 4 s and 3.5 s, then the connector's story, about 2.5 s, and the test of
+`connector.py` with `uv`, about 2.2 s with its front server's two starts. With the intervals of the run before (a second's printer step, a fifth of a
 second's holds and polls) it took 43.5 s, the slowest tests 13.7, 12.0 and 6.9 s; the suite of
 96 tests before that took about 1,060 s.
 
@@ -38,6 +39,7 @@ second's holds and polls) it took 43.5 s, the slowest tests 13.7, 12.0 and 6.9 s
 | `test_printer.py`, the connector's story | the real connector's telemetry reaches the real front server's log folder through the real relay, with the printer's messages, and no secret of any of them is written there |
 | `test_browser_printer.py`, the walk | from no printer to pairing, Send, the share sent, every stage of the print card and the icon, to the last-print note, with the printer receiving the bytes of the sliced file the front server stored |
 | `test_browser_printer.py`, a restart during a print | the relay answers the held syncs at the stop, is restored at the start, and the page's stream comes back with the card's figures kept |
+| `test_connector_file.py`, `connector.py` downloaded and run | the wheel the real front server packs from the checkout holds everything the connector needs to run, and the real `uv` takes the real front server's file and wheel route: `pair` reaches the simulated printer and `run` pairs, from the fetched code (the fast tests run the connector from its source folder, and `uv` over a toy package) |
 
 A test is added here only for something no faster test can show; name what it shows before
 adding it. A behaviour already held by a fast test is not repeated here.
@@ -53,7 +55,7 @@ through is a setting, and the run sets it near zero; production keeps its defaul
 | The relay's hold of an idle connector's sync | 55 s | 0.05 s | front server, `PENGUIN_RELAY_HELD_WAIT_S` |
 | The page's asks of the printer's status | 10 s | 0.05 s | front server, `PENGUIN_PRINTER_POLL_S`, written into the page it serves |
 | The page's first wait before it tries a failed request again or opens a closed progress stream again, as across a restart of the front server | 1 s, doubling | 0.05 s, doubling | front server, `PENGUIN_RETRY_FIRST_WAIT_S`, written into the page it serves |
-| The connector's offer of its pairing code | 30 s | 0.05 s | connector, `run --pairing-offer-seconds` |
+| The connector's offer of its pairing code | 6 s | 0.05 s | connector, `run --pairing-offer-seconds` |
 | The connector's look at the printer and at the relay's answers (its loop's tick) | 1 s | 0.02 s | connector, `run --tick-seconds` |
 | The connector's sync while it takes a delivery job | 1 s | 0.05 s | connector, `run --sync-taking-seconds` |
 | The connector's look at the printer after the start command | 2 s | 0.02 s | connector, `run --start-poll-seconds` |
@@ -66,7 +68,9 @@ through is a setting, and the run sets it near zero; production keeps its defaul
 The front server's are in `joined/servers.py` (`FRONT_INTERVALS`), the connector's in
 `joined/printer.py` (`OFFER_S`, `CONNECTOR_INTERVALS`), the simulated printer's there too
 (`STEP_S`) and in `tests/test_browser_printer.py` (`PACE`). Each setting is held to its default
-and to the figure given by a fast test in its component. The simulated printer's step is several
+and to the figure given by a fast test in its component. The connector's are settings for the
+suites only: its help shows none of them, and every person's connector runs at the defaults
+([the decision](../docs/plans/2026-12-04-printer-after-first-prints/decisions-while-building.md)). The simulated printer's step is several
 of the connector's looks long, so that every stage of a print reaches the relay and the print
 card.
 
@@ -132,7 +136,29 @@ wizard's built page, never by importing their code.
   its standard input as an administrator answers it, its `run` stopped by Ctrl-C (`SIGINT`).
   A test marked `upload_rate` has the simulated printer read an upload at that many bytes a
   second (`--upload-bytes-per-second`), with the sliced file padded to 8 MB, larger than the
-  kernel's buffers on loopback hold, so that the share sent is seen rising.
+  kernel's buffers on loopback hold, so that the share sent is seen rising. The connector's
+  screen holds only what a person needs, with everything else in its log file; a joined test
+  waits on the screen (`Connector.wait_for`) for a line the screen has, such as the pairing's,
+  and reads no log file.
+- **The printer connector's file** (`tests/test_connector_file.py`, `joined/printer.py`'s
+  `FetchedConnector`). A front server hands out `connector.py` only when told its own address
+  and asked at it, so the test's front server is started on a port the system picks, stopped,
+  and started again on that port with `PENGUIN_BASE_URL`
+  (`FrontServer(with_its_address=True)`). The file is downloaded with no cookie and run with
+  this machine's `uv` (0.8.14 or later), which fetches the connector's code from the front
+  server. `uv` reaches nothing but loopback: `make -C together install` writes the wheels of
+  the connector's five pinned dependencies and of theirs into `together/.connector-wheels/`
+  (the target `connector-dependencies`, the one step that reaches the package index), and
+  the test gives `uv` that folder in place of the index (`UV_NO_INDEX`, `UV_FIND_LINKS`), a
+  cache of the test's own and the suite's interpreter. Run `make -C together
+  connector-dependencies` again when a pin of the connector's changes.
+- **No connector of the previous version.** The joined test of a connector of the previous
+  version against the real front server was retired with the connector's rename, since the
+  names on the wire changed with no old form kept and no version had been released. Old and
+  new together are tested again with abilities, in printer delivery's suite and through the
+  front server; a joined test against the real front server is not built
+  ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+  "Old and new together").
 - **The printer in the browser** (`joined/wizard_printer.py`): the icon's word and the print
   card's model are kept by the page itself as they change (`watch`, `seen`), so that a test can
   say they followed a delivery job through every stage without having looked at each moment;

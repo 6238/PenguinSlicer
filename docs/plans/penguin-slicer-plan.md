@@ -362,8 +362,19 @@ As of Fri 2026-12-04:
   printer with a connector running
   ([its implementation plan](2026-12-04-printer-after-first-prints-plan.md#only-the-owner-at-the-h2s)).
   It is joined against the simulated printer; no real printer's messages have been kept
-  yet. The twelve after it build the rest, each listed by name in the "To be built"
-  section of [printer delivery's details](../../delivery/README-details.md#to-be-built).
+  yet. The fourth to the seventh are built, as one pull request: the printer connector is
+  one file, `connector.py`, downloaded from the front server with no sign-in and run with
+  `uv`, which fetches the connector's code from that front server at each start and runs
+  its copy when it cannot; any address is taken, plain or secure, and no redirect is
+  followed; a pairing is collected within six seconds and the page that paired asks every
+  second; the connection check finds the first thing between the connector and the printer
+  and says that one thing, its steps reported to the server; the connector's screen holds a
+  few dated lines for the person and everything else goes to its log file and the server's
+  log; and a stretch of the printer's messages in the log folder is cut into a scenario of
+  the simulated printer, which plays whole messages. All of it is joined against the
+  simulated printer, the file run with the real `uv` on one machine; none of it has met
+  Windows or the H2S. The eight after it build the rest, each listed by name in the "To be
+  built" section of [printer delivery's details](../../delivery/README-details.md#to-be-built).
 - **The mockup** is at version 8, which the owner accepted as the last version on Thu
   2026-11-26, every step reviewed. It is kept as the reference for the look, with its
   [DECISIONS.md](../mockups/print-wizard/DECISIONS.md); the wizard's guide says where
@@ -408,14 +419,16 @@ As of Fri 2026-12-04:
   server's command runs, with the stop answering held syncs before it closes
   ([the seam of the two](../orchestration/printer/seam-front-relay.md)). What needs the H2S
   is not built. Its state is in [its guide](../../front/README.md).
-- **The joined suite** is, from Fri 2026-12-04, a smoke run of ten tests that wait on no
+- **The joined suite** is, from Fri 2026-12-04, a smoke run of eleven tests that wait on no
   real interval ([its README](../../together/README.md)): the front server and the slice
   service together over HTTP (the walk to a download, a slice service killed mid-slice, one
   drained at a stop, a slice collected at start, the last lines gathered at a stop); the
   wizard in Chromium over them (the walk to a download, signing in again across a restart);
   and the front server running the real relay beside the real connector and the simulated
   printer (the connector's story in the log folder with no secret, the browser walk from
-  pairing to a finished print, and a restart of the front server during a print). Every
+  pairing to a finished print, a restart of the front server during a print, and
+  `connector.py` downloaded from the front server and run with the machine's `uv` as far as a
+  paired connector). Every
   other behaviour it once ran is held by a fast suite. The three walks run with the real Orca
   too, outside the run
   ([the seam of the wizard and the front server for the printer](../orchestration/printer/seam-wizard-front-printer.md)).

@@ -96,11 +96,6 @@ def make_connector_app(relay):
     def address():
         return request.remote_addr or 'unknown'
 
-    def https_refused():
-        if request.is_secure or settings.dev:
-            return None
-        return jsonify({'error': 'HTTPS required'}), 403
-
     def json_object():
         body = request.get_json(silent=True)
         return body if isinstance(body, dict) else {}
@@ -122,10 +117,6 @@ def make_connector_app(relay):
                           else f'address:{address()}', count)
         if refusal is not None:
             line(route, 429, connector=connector, group=group, code='rate_limited')
-            return connector, group, refusal
-        refusal = https_refused()
-        if refusal is not None:
-            line(route, 403, connector=connector, group=group, code='https_required')
             return connector, group, refusal
         if identity is None:
             line(route, 401, code='token_invalid')
@@ -190,10 +181,6 @@ def make_connector_app(relay):
                 relay.limiter.give_back('offer_address', own)
         if refusal is not None:
             line('pair', 429, code='rate_limited')
-            return refusal
-        refusal = https_refused()
-        if refusal is not None:
-            line('pair', 403, code='https_required')
             return refusal
         try:
             # The connector's former token, when it has one (`pair --fresh` keeps it until
@@ -377,10 +364,6 @@ def make_connector_app(relay):
             response.status_code = 429
             response.headers['Retry-After'] = str(retry)
             return response
-        refusal = https_refused()
-        if refusal is not None:
-            line('telemetry', 403, code='https_required')
-            return refusal
         if token and not named:
             line('telemetry', 401, code='token_invalid')
             return jsonify({'error': 'repair'}), 401
