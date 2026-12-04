@@ -25,6 +25,8 @@ Each sweep, the one at start included, first removes from the state bucket and t
 the temporary files of writes abandoned `ABANDONED_WRITE_S` ago or more (a front server
 stopped or killed while it stored a sliced file or wrote a log file), with the line
 `abandoned_writes_removed` (`bucket`, `count`, `bytes`, `names`), or `abandoned_writes_failed`.
+With `keep_log_within` (a log bucket that is a folder, on one machine), it then holds the log
+folder to its ninety days and size (`log_retention.trim`).
 
 A slice job the front server follows is left alone: its storing may be under way. A record
 this front server cannot read (a newer format) is left alone, as is any name the front server
@@ -36,7 +38,7 @@ listing that fails writes `sweep_failed`. Each sweep ends with the line `sweep` 
 counts.
 """
 
-from . import sliced
+from . import log_retention, sliced
 from .buckets import BucketUnavailable
 from .every import Every
 from .keeping import Keeping
@@ -56,7 +58,7 @@ _FILE = ".gcode.3mf"
 
 class Sweeper:
     def __init__(self, *, clock, bucket, follower, log, log_bucket=None,
-                 interval_s=SWEEP_INTERVAL_S, keeping=None):
+                 interval_s=SWEEP_INTERVAL_S, keeping=None, keep_log_within=False):
         self._clock = clock
         self._bucket = bucket
         self._follower = follower
@@ -67,6 +69,9 @@ class Sweeper:
         self._buckets = {"state": bucket}
         if log_bucket is not None:
             self._buckets["log"] = log_bucket
+        #: The log bucket held to its ninety days and size by each sweep: a folder's only,
+        #: since a hosted bucket's own rule removes its old files.
+        self._log_to_trim = log_bucket if keep_log_within else None
         self.every = Every(clock, interval_s, self.sweep, log, "sweep")
 
     def start(self):
@@ -79,6 +84,9 @@ class Sweeper:
         """One sweep; gives its counts, or None when the listing failed."""
         now = self._clock.now()
         self._remove_abandoned(now)
+        if self._log_to_trim is not None:
+            log_retention.trim(self._log_to_trim, now, log_retention.LOG_KEEP_DAYS,
+                               log_retention.LOG_KEEP_BYTES, self._log)
         try:
             entries = self._bucket.list(sliced.PREFIX)
         except BucketUnavailable as exc:

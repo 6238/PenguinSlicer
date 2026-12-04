@@ -96,7 +96,9 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     # test sweeps only when the test asks.
     ctx["sweeper"] = Sweeper(clock=clock, bucket=ctx["state_bucket"],
                              follower=ctx["follower"], log=log,
-                             log_bucket=getattr(log, "bucket", None), keeping=ctx["keeping"])
+                             log_bucket=getattr(log, "bucket", None), keeping=ctx["keeping"],
+                             keep_log_within=isinstance(getattr(log, "bucket", None),
+                                                        FolderBucket))
     # Started by the running server too: what the slice service holds, found again at start.
     ctx["collector"] = Collector(clock=clock, slice_client=ctx["slice"],
                                  bucket=ctx["state_bucket"], follower=ctx["follower"], log=log)

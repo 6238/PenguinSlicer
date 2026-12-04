@@ -1132,6 +1132,15 @@ a changed message would mislead whoever reads it. While the log folder cannot be
 the front server keeps at most 64 MB of lines besides the limit on their number, dropping
 the oldest and saying how many.
 
+On one machine, where a folder stands in for the log bucket, the front server keeps that
+folder from filling the disk: at start and every ten minutes it removes the log files more
+than ninety days old, as the hosted bucket does by its own rule, and then, while the rest
+hold more than 5 GB, the oldest ones first, never the newest. It removes only files whose
+names are the log's own, so a file somebody put in the folder is never touched, and it
+writes a line saying how many files it removed, why and which. A connector sending its
+whole day's allowance of printer messages, 1 GB, fills 5 GB in five days; after that the
+size, not the ninety days, decides how long the lines are kept. The 5 GB is proposed.
+
 ### What the wizard's guide asks of the front server
 
 A failure that happens only in the browser reaches no server by itself, and a target

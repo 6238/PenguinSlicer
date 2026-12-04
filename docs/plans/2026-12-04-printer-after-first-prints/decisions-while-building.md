@@ -599,3 +599,15 @@ bytes) is made by the log's minute file itself, as its first line, beside
 exact-case match (a printer's `Access_Code` would reach the file), a keyword `printed`
 (a field of that name would be taken as the flag and its line lost), or the count kept by
 `relay_log` with a timer of its own.
+
+**T3.11 (PR-3): the log folder's age is read from each file's name, the size counts only
+the log's own files, and the newest is never removed.** `trim` takes a file's moment from
+its name (the minute it was written, UTC), removing it at 90 days old or more, and accepts
+only a name of the log's exact form that names a real moment (lowercase hex; no month 13 or
+30 February). A file of another name is neither removed nor counted toward the 5 GB, so a
+large foreign file cannot make the log remove its own lines. The newest log file is kept
+even when it alone passes the size. A file whose removal failed still counts toward the
+size. The application turns the trim on when the log bucket is a `FolderBucket`. The other
+ways: the file's modification time (changed by any copy of the folder), counting every
+file toward the size (a stranger's file would empty the log), or a setting naming the
+bucket's form (one more thing to set wrong).

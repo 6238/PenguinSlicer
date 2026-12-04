@@ -1634,6 +1634,9 @@ clock):
   the sweep goes on. So a part of a sliced file cut short is gone within twenty minutes of
   the next start. The stop also lets a storing under way finish first, for a bounded time
   ([Stopping](#stopping)).
+- **The log folder's ninety days and size.** On one machine each sweep then holds the log
+  folder to ninety days and 5 GB
+  ([The log folder's ninety days and size](#the-log-folders-ninety-days-and-size)).
 - A slice job the front server follows is left alone, since its storing may be under way;
   so is a record this front server cannot read (a newer format, no format, not a JSON
   object), with its `record_unreadable` line at every sweep, and any name it does not
@@ -2054,6 +2057,24 @@ reader's job. Every line of the front server's own also goes to standard output 
 which Railway's log view shows and keeps seven days; the log bucket keeps the files ninety
 days (an R2 lifecycle rule, set in phase 3). In phase 2 the files go into the folder that
 stands for the log bucket.
+
+### The log folder's ninety days and size
+
+On one machine, where a folder stands for the log bucket, the sweep holds that folder to the
+same ninety days and to a size (`log_retention.py`, built in PR-3, T3.11): at start and at
+every sweep, after the abandoned writes, `log_retention.trim` removes the files whose name's
+minute is `LOG_KEEP_DAYS` (90) days old or more, then the oldest by name while the rest hold
+more than `LOG_KEEP_BYTES` (5,368,709,120 bytes, *proposed*), never the newest. Only names of
+the log's own form, `<YYYY>/<MM>/<DD>/<HHMMSS>-<8 lowercase hex digits>.jsonl` naming a real
+UTC moment, are removed or counted toward the size: a file the log did not write is left
+alone whatever its age or size. Each reason that removed any writes `log_files_removed`
+(`why` `age` or `size`, `count`, `bytes`, `oldest`, `newest`); a listing or a removal that
+fails writes `log_files_failed` (`name`, none for a listing, and `why`) and the sweep goes
+on. The sweep does this only with `keep_log_within`, which the application sets when the log
+bucket is a `FolderBucket`; hosted, the bucket's own rule removes old files. One connector
+sending its whole day's ceiling of printer messages (1 GB) fills 5 GB in five days, after
+which the size, not the ninety days, decides how long every component's lines are kept.
+`tests/test_log_retention.py` holds it.
 
 **What a deploy and a crash lose from the log bucket.** Every line lost from the log bucket
 stays in Railway's log view, seven days, since every component writes each line to its
@@ -3302,7 +3323,8 @@ of time is checked by a test with a fake clock.
 | A `submitted` record kept | Four hours after its submission | Its slice job being known | The builder's | `SUBMITTED_RECORD_KEPT_S` |
 | A `failed` record kept | A day and two hours after its slice ended | Asking about it answering the failure | The builder's | `FAILED_RECORD_KEPT_S` |
 | R2's backstop on sliced files | Three days from last stored | A file the front server failed to delete | The design's choice | An R2 lifecycle rule |
-| Log files in the log bucket | Ninety days | A problem reported weeks later | The design's choice | An R2 lifecycle rule |
+| Log files in the log bucket | Ninety days | A problem reported weeks later | The design's choice | An R2 lifecycle rule; on one machine the sweep, `LOG_KEEP_DAYS` |
+| The log folder on one machine | 5,368,709,120 bytes of the log's own files, the oldest removed first at each sweep, never the newest | A disk not filled by a connector's printer messages (1 GB a day at most) | *Proposed*, the builder's | `LOG_KEEP_BYTES` |
 | Gathering the slice service's lines | Every 5 seconds, and at once again for a stopping slice service's receipt | Lines lost in a crash of the slice container (at most 5 s), and the wait of a stopping one (at most 10 s) | The owner's ruling, item 19 | `LOG_GATHER_S` |
 | Writing the log bucket | About once a minute | Lines lost in a crash of the front server | The design's choice | `LOG_FLUSH_S` |
 | The page's reports about itself | A few a minute from one page (*proposed*: six), and thirty from one user (*proposed*) | The log not filling from one page or one user | The design's choice | `REPORTS_PER_PAGE_PER_MINUTE`, `REPORTS_PER_USER_PER_MINUTE` |
@@ -3868,8 +3890,9 @@ named:
     the log's byte bound, the `printer_message` line kept and not printed with
     `printer_messages_kept` each minute, and only `access_code` withheld inside a message
     ([The log](#the-log), [Running the relay](#running-the-relay-from-phase-5)), a telemetry
-    request of 1,048,576 bytes passing the running server against the stand-in. The rest
-    (T3.11) is not built.
+    request of 1,048,576 bytes passing the running server against the stand-in. Built of it
+    (T3.11): the log folder held to ninety days and 5 GB by the sweep
+    ([The log folder's ninety days and size](#the-log-folders-ninety-days-and-size)).
 13. **`GET /connector.py` and `GET /connector/<wheel>`**, the connector's code served with no
     sign-in (PR-4, T4.5). Not built.
 14. **The printer object's new fields and the stand-in that follows them**: the stages seen,
