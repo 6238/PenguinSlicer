@@ -109,7 +109,8 @@ class TestNothingUnixOnly(unittest.TestCase):
                         self.assertNotIn(root, UNIX_ONLY, f'{name} imports {root} at the top')
 
     def test_no_unix_path_is_written_into_the_source(self):
-        allowed = set()
+        # macOS's own tool, run only in system_check.py's darwin row, as that row's evidence.
+        allowed = {('system_check.py', '/usr/bin/nc')}
         for name in sorted(os.listdir(PACKAGE)):
             if not name.endswith('.py'):
                 continue

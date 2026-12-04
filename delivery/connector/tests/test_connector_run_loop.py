@@ -75,7 +75,8 @@ class TestExchange(RunLoopTestCase):
         self.assertEqual(self.saved_tokens, [('signed', self.config.path)])
         self.assertEqual(self.relay.token, 'signed')
         self.assertEqual(self.config.token, 'signed')
-        self.assertEqual(self.lines('paired with PenguinSlicer'), ['paired with PenguinSlicer'])
+        self.assertEqual(self.lines('paired with PenguinSlicer'),
+                         ['The printer connector is paired with PenguinSlicer.'])
 
     def test_once_paired_the_next_tick_syncs(self):
         loop = self.make()
@@ -84,42 +85,61 @@ class TestExchange(RunLoopTestCase):
         self.assertEqual(len(self.relay.exchanges), 1)
         self.assertEqual(len(self.relay.syncs), 1)
 
-    def test_a_404_retries_every_thirty_seconds_and_logs_once_a_minute(self):
+    def test_a_404_retries_every_six_seconds_and_logs_once_a_minute(self):
         self.relay.exchange_result = None
         loop = self.make()
-        for _ in range(5):
+        for _ in range(25):
             loop.tick()
-            self.clock.advance(30)
-        self.assertEqual(len(self.relay.exchanges), 5)
+            self.clock.advance(6)
+        self.assertEqual(len(self.relay.exchanges), 25)
         self.assertEqual(len(self.lines('waiting for the pairing code')), 3)  # 0, 60, 120 s
         self.assertEqual(self.saved_tokens, [])
 
-    def test_no_exchange_before_thirty_seconds_have_passed(self):
+    def test_an_unpaired_connector_offers_every_six_seconds(self):
+        """The design of Thu 2026-12-03, "Pairing": every six seconds, the fastest the
+        relay's ten offers a minute for one address allows; ticked each second, as `run`
+        ticks."""
+        self.assertEqual(rl.EXCHANGE_INTERVAL, 6.0)
         self.relay.exchange_result = None
         loop = self.make()
+        offered_at = []
+        for second in range(61):
+            before = len(self.relay.exchanges)
+            loop.tick()
+            if len(self.relay.exchanges) > before:
+                offered_at.append(second)
+            self.clock.advance(rl.TICK_SECONDS)
+        self.assertEqual(offered_at, [0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60])
+
+    def test_a_429_offer_waits_its_retry_after(self):
+        self.relay.exchange_error = RateLimited(9.0)
+        loop = self.make()
         loop.tick()
-        self.clock.advance(29)
+        self.assertEqual(self.lines('rate limited'), ['pairing is rate limited; waiting 9s'])
+        self.relay.exchange_result = None
+        self.clock.advance(6)
         loop.tick()
-        self.assertEqual(len(self.relay.exchanges), 1)
-        self.clock.advance(1)
+        self.assertEqual(len(self.relay.exchanges), 1)   # six seconds on, still inside nine
+        self.clock.advance(3)
         loop.tick()
         self.assertEqual(len(self.relay.exchanges), 2)
-
-    def test_the_offer_rhythm_given_to_the_loop_replaces_the_thirty_seconds(self):
-        # `run --pairing-offer-seconds`: a setting for the joined suite, 30 s by default.
-        self.relay.exchange_result = None
-        loop = self.make(exchange_interval=5.0)
+        self.clock.advance(5.9)
         loop.tick()
-        self.clock.advance(4.9)
-        loop.tick()
-        self.assertEqual(len(self.relay.exchanges), 1)
+        self.assertEqual(len(self.relay.exchanges), 2)   # then every six seconds again
         self.clock.advance(0.1)
         loop.tick()
-        self.assertEqual(len(self.relay.exchanges), 2)
+        self.assertEqual(len(self.relay.exchanges), 3)
 
-    def test_the_offer_rhythm_is_thirty_seconds_unless_given(self):
-        self.assertEqual(rl.EXCHANGE_INTERVAL, 30.0)
-        self.assertEqual(self.make().exchange_interval, 30.0)
+    def test_the_connector_syncs_within_a_second_of_collecting_its_token(self):
+        loop = self.make()
+        loop.tick()
+        self.assertEqual(self.saved_tokens, [('signed', self.config.path)])
+        self.assertEqual((len(self.relay.exchanges), len(self.relay.syncs)), (1, 0))
+        # `run` ticks once a TICK_SECONDS, a second at most: the next tick syncs.
+        self.assertLessEqual(rl.TICK_SECONDS, 1.0)
+        self.clock.advance(rl.TICK_SECONDS)
+        loop.tick()
+        self.assertEqual(len(self.relay.syncs), 1)
 
     def test_a_429_honours_retry_after(self):
         self.relay.exchange_error = RateLimited(90.0)
@@ -725,18 +745,16 @@ class KnownFaultsWithTheRealPrinterReport(RunLoopTestCase):
 
 
 class TestPreflightAndRunForever(RunLoopTestCase):
-    def test_a_plain_http_backend_url_is_refused(self):
-        self.config.backend_url = 'http://example.test'
+    def test_an_address_with_a_path_is_refused(self):
+        self.config.backend_url = 'https://example.test/slicer'
         with self.assertRaises(ValueError):
             self.make().preflight()
 
-    def test_a_dev_backend_url_is_warned_about_by_name(self):
+    def test_a_plain_http_backend_url_is_taken_with_no_warning(self):
         self.config.backend_url = 'http://10.0.0.5:6238'
-        self.config.dev = True
         self.make().preflight()
-        self.assertEqual(self.lines('WARNING'), [
-            'WARNING: development mode, talking to http://10.0.0.5:6238 over an unverified '
-            'connection'])
+        self.assertEqual(self.lines('WARNING'), [])
+        self.assertEqual(self.lines('development'), [])
 
     def test_an_https_backend_url_warns_about_nothing(self):
         self.make().preflight()

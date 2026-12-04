@@ -8,10 +8,9 @@ server over HTTP as the wizard would (`joined/page.py`) and the connector by its
 Every wait is on an event (a line a process writes, a report on a progress stream) behind
 the backstop. Three of the connector's and the relay's timers are real and cannot be faked
 across processes; their figures are in the batch's records: the connector offers its pairing
-code every 30 s by default, which the suite shortens to 6 s with the connector's own setting
-(`run --pairing-offer-seconds`, `joined.printer.OFFER_S`) but for the test of a code typed
-across a restart, which needs the thirty; it syncs every 10 s while a print runs, and it
-sends its telemetry every 10 s and at its stop."""
+code every 6 s, with no option (`joined.printer.OFFER_S`), and the test of a code typed
+across a restart holds the connector up across it; it syncs every 10 s while a print runs,
+and it sends its telemetry every 10 s and at its stop."""
 
 import inspect
 import json
@@ -879,18 +878,21 @@ def test_a_pairing_code_typed_just_before_a_restart_pairs_and_one_typed_just_aft
         page, front_server, connector):
     code = connector.pair()
     mark = front_server.running.mark()
-    connector.start(offer_s=30)               # the connector's own rhythm, which this test is about
+    connector.start()
     front_server.running.wait_for_event("connector_request", route="pair", status=404, since=mark)
-    # The connector has offered; its next offer is thirty seconds away. Restart now and type
-    # the code at once: the new relay has no offer in its memory.
+    # The connector has offered. It is held up across the restart, so that it offers nothing
+    # to the new relay before the code is typed there: typed at once, the new relay has no
+    # offer in its memory.
+    connector.hold_up()
     restarted(front_server)
     status, body, _ = page.pair(code)
     assert (status, body["code"]) == (404, "delivery.pairing_code_unknown"), body
     as_example(body, "printer-pairing-code-unknown.json")
-    # Its next offer reaches the new relay; typed then, the code pairs. Then a restart just
-    # after the typing loses nothing: the record is in the state folder, and the connector's
-    # next offer collects its token from the next front server.
+    # Let go, its next offer reaches the new relay; typed then, the code pairs. Then a restart
+    # just after the typing loses nothing: the record is in the state folder, and the
+    # connector's next offer collects its token from the next front server.
     mark = front_server.running.mark()
+    connector.let_go()
     front_server.running.wait_for_event("connector_request", route="pair", status=404, since=mark)
     status, body, _ = page.pair(code)
     assert status == 201, body

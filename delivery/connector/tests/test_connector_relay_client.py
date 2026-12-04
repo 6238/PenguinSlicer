@@ -8,6 +8,7 @@ error paths the original did not reach (a 200 without JSON, a 401 on ack and pin
 pair with no token, a connection error on a GET)."""
 import json
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -16,7 +17,7 @@ import requests
 from penguin_delivery_connector import USER_AGENT
 from penguin_delivery_connector.relay_client import (
     Cancelled, ChallengeDetected, DownloadCorrupt, RateLimited, RelayClient, RelayError,
-    RelayUnreachable, TokenRejected,
+    RelayRedirected, RelayUnreachable, TokenRejected,
 )
 
 
@@ -542,6 +543,69 @@ class TestErrorPathsTheOriginalDidNotReach(unittest.TestCase):
             client.download('/download/tok', dest)
             with open(dest, 'rb') as fh:
                 self.assertEqual(fh.read(), b'ab')
+
+
+class FollowingSession(FakeSession):
+    """A session that follows a redirect the way `requests` does unless told not to: the
+    second request, to the place the answer names, is recorded like any other."""
+
+    def _next(self, method, url, **kwargs):
+        response = super()._next(method, url, **kwargs)
+        if 300 <= response.status_code < 400 and kwargs.get('allow_redirects', True):
+            return super()._next(method, response.headers['Location'], **kwargs)
+        return response
+
+
+class TestRedirects(unittest.TestCase):
+    ELSEWHERE = 'https://elsewhere.example/steal'
+
+    def redirect(self, status=302):
+        return FakeResponse(status, payload={}, headers={
+            'Content-Type': 'application/json', 'Location': self.ELSEWHERE})
+
+    def test_a_redirect_is_not_followed_and_is_a_failure_of_its_own(self):
+        """A sync, a download and a telemetry request, each answered 302 to another host:
+        nothing is asked of that host (the token and a download's secret stay with
+        PenguinSlicer), the failure is the redirect's own, and its line names the route it
+        happened on and never the place it pointed to."""
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        target = os.path.join(folder, 'plate.gcode.3mf')
+        cases = (('/printer/connector/sync', lambda c: c.sync({'state': 'idle'})),
+                 ('/printer/download/<token>',
+                  lambda c: c.download('/printer/download/secret-xyz', target)),
+                 ('/printer/connector/telemetry', lambda c: c.telemetry({'reports': []},
+                                                                        token='t')),
+                 ('/printer/connector/pair', lambda c: c.exchange('7K3MQ9XW')),
+                 ('/printer/connector/ping', lambda c: c.ping()))
+        for status in (301, 302, 303, 307, 308):
+            for route, call in cases:
+                with self.subTest(status=status, route=route):
+                    session = FollowingSession(self.redirect(status),
+                                               FakeResponse(payload={'job': None}))
+                    client = RelayClient('https://example.test', token='t',
+                                         session=session)
+                    with self.assertRaises(RelayRedirected) as caught:
+                        call(client)
+                    self.assertEqual(len(session.calls), 1)
+                    self.assertTrue(session.calls[0][1].startswith('https://example.test/'))
+                    self.assertIs(session.calls[0][2]['allow_redirects'], False)
+                    text = str(caught.exception)
+                    self.assertIn(route, text)
+                    self.assertIn('redirect', text)
+                    self.assertNotIn('elsewhere', text)
+                    self.assertNotIn('secret-xyz', text)
+                    self.assertIsInstance(caught.exception, RelayError)
+                    self.assertFalse(os.path.exists(target))
+
+    def test_every_request_asks_for_no_redirect(self):
+        session = FakeSession(FakeResponse(payload={'job': None}),
+                              FakeResponse(payload={'ok': True}))
+        client = RelayClient('https://example.test', token='t', session=session)
+        client.sync({})
+        client.ping()
+        self.assertEqual([call[2]['allow_redirects'] for call in session.calls],
+                         [False, False])
 
 
 if __name__ == '__main__':

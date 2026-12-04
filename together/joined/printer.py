@@ -9,7 +9,7 @@ ports the system chooses, with fresh folders.
   it with the sliced file. A restart starts a new simulated printer on the same two ports,
   with the scenario the test names.
 - `Connector`: `python -m penguin_delivery_connector pair --home <folder> --backend <front server>
-  --dev --printer-ports <mqtt>,<ftps>`, answered on its standard input as an administrator
+  --printer-ports <mqtt>,<ftps>`, answered on its standard input as an administrator
   answers it (the printer's address, serial and access code), gives the pairing code it
   shows; then `run --home <folder>` is the connector itself, stopped by Ctrl-C (`SIGINT`) as a
   person stops it, and started again from the same folder.
@@ -37,10 +37,9 @@ LOOPBACK = "127.0.0.1"
 #: (`--step-seconds`; 3 by default): short, so a print of the scenario's seven documents
 #: takes a few seconds.
 STEP_S = 0.5
-#: Seconds between the connector's offers of its pairing code (`run --pairing-offer-seconds`; 30
-#: by default, printer delivery's EXCHANGE_INTERVAL): six, so that a pairing waits at most six
-#: seconds for the offer after the code is typed, and an idle connector's offers stay within the
-#: relay's ten a minute from one address. A test that needs the thirty seconds passes them.
+#: Seconds between the connector's offers of its pairing code: its own rhythm, printer
+#: delivery's EXCHANGE_INTERVAL, which no option changes. A pairing waits at most this long for
+#: the offer after the code is typed.
 OFFER_S = 6
 
 
@@ -140,7 +139,7 @@ class Connector:
         (`B6MQ-DN77`). It connects to the simulated printer and waits for its first report,
         within its own 20 s (CONNECT_WAIT_SECONDS)."""
         argv = self._command("pair", *(["--fresh"] if fresh else []), "--backend",
-                             self.front_url, "--dev", "--printer-ports",
+                             self.front_url, "--printer-ports",
                              f"{self.printer.mqtt_port},{self.printer.ftps_port}")
         answers = f"{LOOPBACK}\n{self.printer.serial}\n{self.printer.access_code}\n"
         done = subprocess.run(argv, input=answers, capture_output=True, text=True, cwd=DELIVERY,
@@ -152,12 +151,11 @@ class Connector:
         self.code = found.group(1)
         return self.code
 
-    def start(self, offer_s=OFFER_S):
-        """`run`, the connector itself, from its home, offering its pairing code every `offer_s`
+    def start(self):
+        """`run`, the connector itself, from its home, offering its pairing code every six
         seconds until it is typed."""
         self.starts += 1
-        self.running = Running(f"connector-{self.starts}",
-                               self._command("run", "--pairing-offer-seconds", offer_s),
+        self.running = Running(f"connector-{self.starts}", self._command("run"),
                                cwd=DELIVERY,
                                env=_clean_environ({}), log_path=self.home / "connector.log")
         return self

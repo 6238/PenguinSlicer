@@ -1,16 +1,24 @@
-"""`python -m penguin_delivery_connector pair | run | status`.
+"""The commands `pair`, `run` and `status`.
 
-A plain Python program, started by hand, with the same commands on Windows, macOS and
-Linux. Everything it keeps is in one directory, its home (`--home DIR`; the default is in
-paths.py):
+A person starts them from `connector.py`, which calls `entry.run` with the address the file
+came from and the settings folder beside it; the sentences they read give each command in
+the form their system takes (commands.py). The suites start them with `python -m
+penguin_delivery_connector`, whose `--backend` and `--home` stand for what `connector.py`
+gives, and which no sentence names. Everything the connector keeps is in one directory, its
+home:
 
 - `pair` finds the printer, checks it answers, writes the configuration with the connector
   id, and shows a pairing code to type into PenguinSlicer (kept in its own file until the
   connector collects its token; pairing.py); on a paired connector it changes nothing unless
   given `--fresh`;
 - `run` is the connector itself: it talks to the relay and to the printer until stopped;
-- `status` reports on the configuration, the printer and the relay, and posts nothing,
-  so it cannot disturb a running connector.
+- `status` reports on the configuration, the printer (the whole connection check,
+  connection_check.py) and the relay, and posts no snapshot, so it cannot disturb a running
+  connector.
+
+`pair` runs the connection check when the printer does not answer, and its first two steps
+as soon as an address is typed; `status` runs it always. Each step's outcome goes to the
+relay as a `connection_checked` report, always without the token.
 
 Every message the printer sends reaches the relay whole while `run` runs
 (printer_messages.py), so there is no command of its own for saving them.
@@ -24,19 +32,21 @@ import tempfile
 import time
 from urllib.parse import urlparse
 
-from penguin_delivery_connector import VERSION
+from penguin_delivery_connector import CODE_OF, VERSION
 from penguin_delivery_connector import config as cfg
-from penguin_delivery_connector import pairing, paths
+from penguin_delivery_connector import commands as commands_module
+from penguin_delivery_connector import connection_check, pairing, paths, system_check
 from penguin_delivery_connector import telemetry as telemetry_module
 from penguin_delivery_connector.pairing import (  # noqa: F401  (named here as before)
     ALPHABET, CODE_LENGTH, format_pairing_code, generate_pairing_code, is_pairing_code,
 )
 from penguin_delivery_connector.log_file import LogFile
+from penguin_delivery_connector.telling import Telling
 from penguin_delivery_connector.printer import PrinterLink, discover
 from penguin_delivery_connector.printer_messages import PrinterMessages
 from penguin_delivery_connector.relay_client import (ChallengeDetected, RelayClient, RelayError,
                                                   TokenRejected, Unpaired)
-from penguin_delivery_connector.run_loop import (EXCHANGE_INTERVAL, IDLE_LOG_EVERY, HeldThread,
+from penguin_delivery_connector.run_loop import (IDLE_LOG_EVERY, HeldThread,
                                               RunLoop)
 
 #: The one model printer delivery supports so far (README.md, "Which printers are
@@ -45,8 +55,71 @@ SUPPORTED_MODEL = 'H2S'
 
 CONNECT_WAIT_SECONDS = 20.0
 CONNECT_POLL_SECONDS = 0.5
-STATUS_WAIT_SECONDS = 10.0
 DISCOVERY_SECONDS = 5.0
+
+#: The connection check (connection_check.py), by a name of its own so that the tests put a
+#: fake in its place.
+run_check = connection_check.check
+
+
+class _WithoutToken:
+    """The relay client as the reports of `pair` and `status` see it: with no token, even
+    on a paired connector, so that a `status` beside a running `run` never replaces the
+    relay's telemetry key for that connector (the reports are kept as unproven)."""
+
+    token = None
+
+    def __init__(self, relay):
+        self._relay = relay
+
+    def telemetry(self, body, *, token=None):
+        return self._relay.telemetry(body, token=None)
+
+
+def _check_telemetry(backend, identity, home, *, clock, wall):
+    """Connector telemetry for one `pair` or `status`: the connection check's reports, sent
+    once at the end (`flush`). `identity` holds the connector id and the access code, which
+    every text is cleaned of."""
+    return telemetry_module.Telemetry(
+        _WithoutToken(RelayClient(backend)), identity, version=VERSION, clock=clock,
+        wall=wall, homes=(home, os.path.expanduser('~')))
+
+
+def _connection_check(telemetry, command, address, serial, access_code, ports, *, clock,
+                      reach_only=False):
+    """Run the connection check and note each step's outcome as a `connection_checked`
+    report. A check made with `reach_only` that passes notes nothing: the steps it did not
+    take are told by the whole check, when one is run."""
+    steps = run_check(address, serial, access_code, ports, clock=clock, reach_only=reach_only)
+    if reach_only and connection_check.the_failure(steps) is None:
+        return steps
+    system = system_check.system_name(sys.platform)
+    for step in steps:
+        telemetry.note('connection_checked', step=step.name, outcome=step.outcome,
+                       reason=step.reason, took_ms=step.took_ms, system=system,
+                       command=command)
+    return steps
+
+
+def _failure_sentence(steps, commands):
+    """The sentence of the step the check stopped at, or None when every step passed."""
+    failure = connection_check.the_failure(steps)
+    if failure is None:
+        return None
+    return connection_check.sentence(failure, failure.finding, commands)[1]
+
+
+def _commands(args):
+    """The commands as this computer takes them (commands.py): the ones `connector.py`'s
+    entry gave, else the form every system takes."""
+    return getattr(args, 'commands', None) or commands_module.DEFAULT
+
+
+def _cannot_write(home, error):
+    """The sentence for a settings folder that cannot be made or written."""
+    return (f"error: the settings folder {home} cannot be made or written to "
+            f"({error.strerror or error.__class__.__name__}). Put connector.py in a folder "
+            "you can write to, and start it from there.")
 
 
 def resolve_paths(args):
@@ -89,8 +162,9 @@ def _ask_until_answered(prompt, text):
             return answer
 
 
-def _choose_printer(prompt, say):
-    """Ask the administrator which printer to pair with. Returns (ip, serial, model, name)."""
+def _choose_printer(prompt, say, reach=lambda ip: True):
+    """Ask the administrator which printer to pair with. Returns (ip, serial, model, name),
+    or None when `reach(ip)` says a typed address cannot be reached (it has said why)."""
     try:
         found = discover(timeout=DISCOVERY_SECONDS)
     except OSError as e:
@@ -122,6 +196,8 @@ def _choose_printer(prompt, say):
         say("(Many networks do not pass on the announcement a printer makes, so typing the "
             "address is common.)")
         ip = _ask_until_answered(prompt, "printer IP address: ")
+    if not reach(ip):
+        return None
     return ip, _ask_until_answered(prompt, "printer serial: "), None, None
 
 
@@ -138,10 +214,22 @@ def _supported(model):
     return not model or SUPPORTED_MODEL in model.upper().replace(' ', '')
 
 
-def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
+def cmd_pair(args, *, ask=input, out=None, clock=time.monotonic, sleep=time.sleep,
+             wall=time.time):
     """Find the printer, confirm it answers, write the config file and the pairing code's
     file, and show the code to type into PenguinSlicer. On a paired connector, say so and
-    change nothing, unless `--fresh`."""
+    change nothing, unless `--fresh`.
+
+    A typed address is put through the connection check's first two steps before any other
+    question, and a printer that does not answer through the whole check: the screen says
+    the sentence of the step it stopped at, and each step's outcome goes to PenguinSlicer as
+    a report without a token (`wall` is the clock of the reports' times).
+
+    PenguinSlicer's address is the one `connector.py` came from (`args.address`), never
+    asked for; under `python -m`, `--backend`, else the one in the settings."""
+    out = out or sys.stdout
+    commands = _commands(args)
+
     def say(*parts):
         print(*parts, file=out)
 
@@ -159,23 +247,15 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
         # whole new file over it.
         existing = None
 
-    # PenguinSlicer's address: as given, else the one this connector was paired with before.
-    # There is no address of the program's own.
-    backend = args.backend or (existing.backend_url if existing is not None else '')
+    # PenguinSlicer's address: the one connector.py came from; under `python -m`, as given,
+    # else the one this connector was paired with before.
+    backend = (getattr(args, 'address', None) or args.backend
+               or (existing.backend_url if existing is not None else ''))
     try:
-        cfg.check_backend_url(backend, dev=bool(args.dev) or (
-            not args.backend and existing is not None and existing.dev))
+        cfg.check_backend_url(backend)
     except ValueError as e:
         say(f"error: {e}")
         return 2
-
-    # dev is the permission to talk to THIS backend over plain HTTP, so it is only recorded
-    # when the URL actually is plain HTTP. Writing it for an https backend would leave a
-    # config that silently accepts an http one after a later hand edit.
-    dev = (bool(args.dev) or (not args.backend and existing is not None and existing.dev)) \
-        and urlparse(backend.strip()).scheme == 'http'
-    if args.dev and not dev:
-        say(f"note: --dev was not needed for {backend}; not recording development mode.")
 
     fresh = bool(getattr(args, 'fresh', False))
     if existing is not None and existing.token and not fresh:
@@ -183,7 +263,7 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
             f"for {_printer_named(existing)} (serial {existing.printer_serial or 'unknown'}).")
         say("Nothing was changed.")
         say("To pair it again, unpair the printer in PenguinSlicer, in the printer details,")
-        say(f"then run `{cfg.PAIR_COMMAND} --fresh`.")
+        say(f"then run {commands.say('pair', '--fresh')}.")
         return 0
     connector_id = (existing.connector_id if existing is not None
                  and pairing.is_connector_id(existing.connector_id) else pairing.new_connector_id())
@@ -193,20 +273,51 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
     except ValueError as e:
         say(f"error: {e}")
         return 2
-    if mqtt_port:
-        # Only the simulated printer listens elsewhere; a real one is found on its network.
-        ip, serial, model, name = (_ask_until_answered(prompt, "printer IP address: "),
-                                   _ask_until_answered(prompt, "printer serial: "),
-                                   None, None)
-    else:
-        ip, serial, model, name = _choose_printer(prompt, say)
-    access_code = _ask_until_answered(prompt, "printer LAN access code: ")
     ports = cfg.ConnectorConfig(printer_mqtt_port=mqtt_port,
                              printer_ftps_port=ftps_port).printer_ports()
+    # The connector id and, once typed, the access code: what the reports carry, and what
+    # their texts are cleaned of.
+    identity = cfg.ConnectorConfig(connector_id=connector_id)
+    telemetry = _check_telemetry(backend, identity, os.path.dirname(os.path.abspath(args.config)),
+                                 clock=clock, wall=wall)
+    try:
+        return _pair_printer(args, existing, backend, fresh, connector_id, ports, identity,
+                             telemetry, prompt=prompt, say=say, commands=commands,
+                             clock=clock, sleep=sleep)
+    finally:
+        # The connection check's reports, if it ran; nothing is sent when it did not.
+        telemetry.flush()
+
+
+def _pair_printer(args, existing, backend, fresh, connector_id, ports, identity, telemetry, *,
+                  prompt, say, commands, clock, sleep):
+    def reach(ip):
+        """The connection check's first two steps on a typed address, before any other
+        question; their sentence when they fail."""
+        steps = _connection_check(telemetry, 'pair', ip, None, None, ports, clock=clock,
+                                  reach_only=True)
+        sentence = _failure_sentence(steps, commands)
+        if sentence is None:
+            return True
+        say(sentence)
+        return False
+
+    if ports:
+        # Only the simulated printer listens elsewhere; a real one is found on its network.
+        ip = _ask_until_answered(prompt, "printer IP address: ")
+        chosen = (ip, _ask_until_answered(prompt, "printer serial: "), None, None) \
+            if reach(ip) else None
+    else:
+        chosen = _choose_printer(prompt, say, reach)
+    if chosen is None:
+        return 1
+    ip, serial, model, name = chosen
+    access_code = _ask_until_answered(prompt, "printer LAN access code: ")
+    identity.access_code = access_code
 
     # Anything the link raises -- a mistyped address, a refused connection, bambulabs_api
-    # missing from the venv -- is the same answer to the administrator as silence, and it gets the
-    # same advice rather than a traceback.
+    # missing from the venv -- is the same answer to the administrator as silence: the
+    # connection check then finds what is wrong, rather than a traceback.
     link = None
     try:
         link = PrinterLink(ip, serial, access_code, model=model, name=name, ports=ports)
@@ -218,12 +329,13 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
         if link is not None:
             link.disconnect()
     if snapshot is None:
+        steps = _connection_check(telemetry, 'pair', ip, serial, access_code, ports,
+                                  clock=clock)
         say("")
         say(f"The printer at {ip} did not answer.")
-        say("Check that it is in LAN-only mode with Developer Mode ON, and that the")
-        say("access code matches the one on the printer's screen. Developer Mode is")
-        say("required: Bambu firmware rejects print starts from third-party software")
-        say("in any other mode.")
+        say(_failure_sentence(steps, commands)
+            or ("Every step of the connection check passed, but the printer sent no report "
+                f"in time. Run {commands.say('pair')} again."))
         return 1
 
     # The printer's name and model are the ones it reported (its announcement on the
@@ -239,19 +351,22 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
     code = generate_pairing_code()
     # Starting afresh keeps the former token as the connector's proof, offered with the new
     # code, that the connector id is its own while its former group's record still names it.
+    # Never offered to another address than the one it was given by: a token is never
+    # pointed at another server.
     former = ''
-    if fresh and existing is not None:
+    if fresh and existing is not None and cfg.same_address(existing.backend_url, backend):
         former = existing.token or existing.former_token
     config = cfg.ConnectorConfig(backend_url=backend, printer_ip=ip, printer_serial=serial,
                               access_code=access_code, token='', former_token=former,
-                              dev=dev, path=args.config,
-                              printer_mqtt_port=mqtt_port, printer_ftps_port=ftps_port,
+                              path=args.config,
+                              printer_mqtt_port=(ports or {}).get('mqtt', 0),
+                              printer_ftps_port=(ports or {}).get('ftps', 0),
                               connector_id=connector_id, printer_name=name, printer_model=model)
-    cfg.save_config(config, path=args.config)
     try:
+        cfg.save_config(config, path=args.config)
         pairing.save_code(args.pairing_code, code)
     except OSError as e:
-        say(f"error: could not write {args.pairing_code} ({e}); run pair again")
+        say(_cannot_write(os.path.dirname(os.path.abspath(args.config)), e))
         return 1
 
     minutes = int(pairing.PAIRING_CODE_SECONDS // 60)
@@ -267,9 +382,8 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
     say(f"from the printer-status icon), within {minutes} minutes. The printer connector")
     say("offers it to PenguinSlicer, and shows a new code if this one runs out.")
     say("")
-    home = ['--home', os.path.dirname(os.path.abspath(args.config))]
     say("Start the printer connector, if it is not running, and leave it running:")
-    say(f"  python -m penguin_delivery_connector run {' '.join(home)}")
+    say(f"  {commands.say('run')}")
     return 0
 
 
@@ -287,7 +401,8 @@ def parse_printer_ports(text):
 
 def wait_for_paired_config(path, *, code_path=None, log=print, sleep=time.sleep,
                            clock=time.monotonic, interval=5.0, log_every=60.0,
-                           not_paired_every=IDLE_LOG_EVERY):
+                           not_paired_every=IDLE_LOG_EVERY,
+                           commands=commands_module.DEFAULT):
     """Block until the config file is there AND the connector can talk to the relay: it holds
     a token, or a pairing code is waiting to be offered (in the pairing code's file, or the
     lasting code of a config written by the connector as built).
@@ -300,14 +415,15 @@ def wait_for_paired_config(path, *, code_path=None, log=print, sleep=time.sleep,
     last_log = None
     while True:
         config = cfg.wait_for_config(path, log=log, sleep=sleep, clock=clock,
-                                     interval=interval, log_every=log_every)
+                                     interval=interval, log_every=log_every,
+                                     commands=commands)
         if config.token or is_pairing_code(config.pairing_code) or (
                 code_path is not None and pairing.load_code(code_path) is not None):
             return config
         now = clock()
         if last_log is None or now - last_log >= not_paired_every:
             log(f"{path} holds no token and no pairing code is waiting -- run "
-                f"`{cfg.PAIR_COMMAND}` first (waited {int(now - started)}s)")
+                f"{commands.say('pair')} first (waited {int(now - started)}s)")
             last_log = now
         sleep(interval)
 
@@ -371,7 +487,7 @@ class _InterruptOnce:
             signal.signal(signal.SIGINT, signal.SIG_IGN if self.seen else self.previous)
 
 
-def cmd_run(args, *, out=sys.stdout, download_dir=None, clock=time.monotonic,
+def cmd_run(args, *, out=None, download_dir=None, clock=time.monotonic,
             sleep=time.sleep, wall=time.time, boot=None):
     """The connector. Waits for the config file rather than exiting. `wall` is the clock of
     connector telemetry's report times and of the computer having slept; `boot` its id for
@@ -379,7 +495,8 @@ def cmd_run(args, *, out=sys.stdout, download_dir=None, clock=time.monotonic,
     interrupts = _InterruptOnce()
     interrupts.install()
     try:
-        return _run(args, out=out, download_dir=download_dir, clock=clock, sleep=sleep,
+        return _run(args, out=out or sys.stdout, download_dir=download_dir, clock=clock,
+                    sleep=sleep,
                     wall=wall, boot=boot)
     finally:
         interrupts.uninstall()
@@ -395,74 +512,113 @@ def _make_telemetry(config, relay, args, *, clock, wall, boot, download_dir):
         folders=(os.path.abspath(download_dir), tempfile.gettempdir()))
 
 
+def _fetch_fields(fetch):
+    """`connector_started`'s `fetched` and `fetch_error` from what `connector.py` told the
+    entry; nothing when started otherwise. The error is cut and cleaned as every text of a
+    report is (telemetry.py)."""
+    if not fetch:
+        return {}
+    error = fetch.get('fetch_error')
+    return {'fetched': bool(fetch.get('fetched')),
+            'fetch_error': error if isinstance(error, str) and error else None}
+
+
 def _run(args, *, out, download_dir, clock, sleep, wall, boot):
     resolve_paths(args)
     # The record on this computer of what happened, each line with its date and time
-    # (log_file.py); the screen keeps its lines as they are.
+    # (log_file.py); the screen says only what the person needs, each line dated
+    # (telling.py). Telemetry joins once the settings are read.
     log_file = LogFile(args.log_dir, wall)
 
-    def log(*parts):
-        print(*parts, file=out, flush=True)
-        log_file.write(' '.join(str(part) for part in parts))
+    def show(line):
+        print(line, file=out, flush=True)
 
+    telling = Telling(show, log_file, None, wall)
     try:
-        return _run_logged(args, log=log, download_dir=download_dir, clock=clock,
+        return _run_logged(args, telling=telling, download_dir=download_dir, clock=clock,
                            sleep=sleep, wall=wall, boot=boot)
     finally:
         log_file.close()
 
 
-def _run_logged(args, *, log, download_dir, clock, sleep, wall, boot):
+#: The screen's line when the connector stops.
+STOPPING = 'The printer connector is stopping.'
+
+
+def _run_logged(args, *, telling, download_dir, clock, sleep, wall, boot):
+    log = telling.say
     download_dir = download_dir or args.download_dir
+    commands = _commands(args)
     try:
         config = wait_for_paired_config(args.config, code_path=args.pairing_code, log=log,
-                                        clock=clock, sleep=sleep)
+                                        clock=clock, sleep=sleep, commands=commands)
     except KeyboardInterrupt:
         # Ctrl-C while waiting, from an administrator running this by hand: not a crash.
-        log("stopping")
+        log(STOPPING)
         return 0
-    # Refuse a backend URL the connector must not talk to before anything is opened. This is
-    # the same check preflight() makes; only preflight logs the development warning, so
-    # asking here costs no duplicate line.
+    # Refuse an address the connector must not talk to before anything is opened; preflight()
+    # makes the same check again.
     if not config.backend_url:
         log(f"error: the settings in {config.path or args.config} hold no address for "
-            f"PenguinSlicer. Run `{cfg.FIRST_PAIR_COMMAND}` again, then start the printer "
+            f"PenguinSlicer. Run {commands.say('pair')} again, then start the printer "
             "connector again")
         return 2
     try:
-        cfg.check_backend_url(config.backend_url, dev=config.dev)
+        cfg.check_backend_url(config.backend_url)
     except ValueError as e:
         log(f"error: {e}")
         return 2
+    # Settings paired to another address than the one connector.py came from: a token is
+    # never pointed at another server.
+    address = getattr(args, 'address', None)
+    if address and not cfg.same_address(address, config.backend_url):
+        log(f"error: the settings in {config.path or args.config} are for PenguinSlicer at "
+            f"{config.backend_url}, but this connector.py came from {address}. To "
+            f"pair the printer connector with {address}, run "
+            f"{commands.say('pair', '--fresh')}, then start it again")
+        return 2
+    try:
+        download_dir = _ensure_download_dir(download_dir)
+    except OSError as e:
+        log(_cannot_write(os.path.dirname(os.path.abspath(args.config)), e))
+        return 1
     _settle_connector_id(config, args.pairing_code, log)
 
     # Every message the printer sends, held until the relay takes it (printer_messages.py).
     printer_messages = PrinterMessages(access_code=config.access_code or '')
+    # The printer library's warnings are notes: the log file and the server, not the screen.
     printer = PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
-                          log=log, ports=config.printer_ports(), clock=clock,
+                          log=lambda line: telling.note('printer_library', line, said=line),
+                          ports=config.printer_ports(), clock=clock,
                           on_printer_message=printer_messages.arrived, wall_clock=wall)
     relay = RelayClient(config.backend_url, token=config.token or None)
-    download_dir = _ensure_download_dir(download_dir)
     telemetry = _make_telemetry(config, relay, args, clock=clock, wall=wall, boot=boot,
                                 download_dir=download_dir)
     telemetry.printer_messages = printer_messages
+    telling.telemetry = telemetry
     printer.on_connection = telemetry_module.PrinterWatch(
-        telemetry, clock, address=config.printer_ip,
-        found_by='discovered' if config.printer_name else 'typed', say=log)
-    loop = RunLoop(config, relay, printer, log=log, clock=clock,
+        telling, clock, address=config.printer_ip,
+        found_by='discovered' if config.printer_name else 'typed')
+    loop = RunLoop(config, relay, printer, clock=clock,
                    download_dir=download_dir,
                    start_record_path=args.start_record,
                    pairing_code_path=args.pairing_code,
                    held_executor=HeldThread(), telemetry=telemetry,
-                   exchange_interval=args.pairing_offer_seconds)
+                   commands=commands, telling=telling)
     log(f"The printer connector, version {VERSION}, is running for PenguinSlicer at "
-        f"{config.backend_url}; printer at {config.printer_ip}; files in "
-        f"{os.path.dirname(args.config)}")
+        f"{config.backend_url}, for {_printer_named(config)}.")
     began = clock()
-    telemetry.note('connector_started', paired=bool(config.token),
-                   previous_run=telemetry_module.previous_run(args.running),
-                   relay_host=urlparse(config.backend_url).hostname or '',
-                   printer_model=config.printer_model or None)
+    telling.note('connector_started',
+                 f"the printer connector, version {VERSION} ({CODE_OF}), started for "
+                 f"PenguinSlicer at {config.backend_url}; printer at {config.printer_ip}; "
+                 f"files in {os.path.dirname(args.config)}",
+                 paired=bool(config.token),
+                 previous_run=telemetry_module.previous_run(args.running),
+                 relay_host=urlparse(config.backend_url).hostname or '',
+                 printer_model=config.printer_model or None,
+                 # Whether this start's fetch of the code succeeded, uv's last lines when it
+                 # did not, and which code runs; none of them under `python -m`.
+                 **_fetch_fields(getattr(args, 'fetch', None)), code_of=CODE_OF)
     telemetry_module.mark_run(args.running, telemetry_module.RUNNING)
     status = 0
     why = 'error'
@@ -475,20 +631,22 @@ def _run_logged(args, *, log, download_dir, clock, sleep, wall, boot):
         log(f"error: {e}")
         status = 2
     except KeyboardInterrupt:
-        log("stopping")
+        log(STOPPING)
         why = 'keyboard'
     except Exception as e:
         # A connect that throws -- no bambulabs_api in the venv, a socket the connector's
-        # computer cannot open -- is a message and an exit code, not a traceback in the log.
+        # computer cannot open -- is a message and an exit code, not a traceback on the
+        # screen: the traceback goes to the log file.
         log(f"error: could not start: {e}")
-        telemetry.note_error('starting', e)
+        telling.note_error('starting', e)
         status = 1
     finally:
         # Ends the job thread's waits at once; its file is never started after this.
         loop.stop()
         loop.executor.shutdown(wait=True)
         printer.disconnect()
-        telemetry.note('connector_stopping', why=why, ran_s=round(clock() - began, 1))
+        telling.note('connector_stopping', f'stopping ({why}) after {round(clock() - began, 1)} s',
+                     why=why, ran_s=round(clock() - began, 1))
         # One last request, so that the stop and what came just before it reach the relay;
         # what it cannot send is lost with the process, as the design says.
         telemetry.flush()
@@ -496,9 +654,14 @@ def _run_logged(args, *, log, download_dir, clock, sleep, wall, boot):
     return status
 
 
-def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
+def cmd_status(args, *, out=None, clock=time.monotonic, sleep=time.sleep, wall=time.time):
     """What an administrator runs when the wizard says offline. Posts no snapshot, so it cannot
-    disturb the running service."""
+    disturb the running service. Runs the whole connection check on the printer in the
+    settings, says each step's outcome, and sends them as reports without the token (`wall`
+    is the clock of the reports' times)."""
+    out = out or sys.stdout
+    commands = _commands(args)
+
     def say(*parts):
         print(*parts, file=out)
 
@@ -506,16 +669,16 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
     try:
         config = cfg.load_config(args.config)
     except FileNotFoundError:
-        say(f"No config file at {args.config}. Run `{cfg.FIRST_PAIR_COMMAND}` first.")
+        say(f"No config file at {args.config}. Run {commands.say('pair')} first.")
         return 1
     except (OSError, ValueError) as e:
         say(f"The config file at {args.config} cannot be read ({e.__class__.__name__}: "
-            f"{str(e).splitlines()[0] if str(e) else ''}). Run pair again to write a new "
-            "one.")
+            f"{str(e).splitlines()[0] if str(e) else ''}). Run {commands.say('pair')} again "
+            "to write a new one.")
         return 1
 
     say(f"The printer connector, version {VERSION}")
-    say(f"PenguinSlicer's address: {config.backend_url or '(none: run pair with --backend)'}")
+    say(f"PenguinSlicer's address: {config.backend_url or '(none)'}")
     say(f"printer IP: {config.printer_ip}")
     say(f"serial: {config.printer_serial}")
     say(f"printer: {_printer_named(config)}")
@@ -526,24 +689,29 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
     say(f"pairing code: {format_pairing_code(waiting) if waiting else '(none)'}")
     # The token itself is a secret and is never printed, here or anywhere else.
     say(f"token: {'set' if config.token else 'not set'}")
-    say(f"dev mode: {'yes' if config.dev else 'no'}")
 
-    printer = PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
-                          ports=config.printer_ports())
+    telemetry = _check_telemetry(config.backend_url, config,
+                                 os.path.dirname(os.path.abspath(args.config)),
+                                 clock=clock, wall=wall)
     try:
-        snapshot = _connect_and_identify(printer, wait=STATUS_WAIT_SECONDS, clock=clock,
-                                         sleep=sleep)
-    except Exception as e:
-        snapshot = None
-        say(f"printer: could not connect ({e})")
+        if config.printer_ip:
+            steps = _connection_check(telemetry, 'status', config.printer_ip,
+                                      config.printer_serial, config.access_code,
+                                      config.printer_ports(), clock=clock)
+            say("connection check:")
+            for step in steps:
+                say(f"  {step.outcome:<12} {connection_check.NAMES[step.name]}")
+            sentence = _failure_sentence(steps, commands)
+            say(f"printer: {sentence}" if sentence else
+                "printer: answering; all six steps of the connection check passed")
+        else:
+            say(f"printer: none in the settings; run {commands.say('pair')}")
+        return _status_of_the_relay(config, waiting, say=say, commands=commands)
     finally:
-        printer.disconnect()
-    if snapshot is not None:
-        say(f"printer: answering, state {snapshot.get('state')}")
-    else:
-        say("printer: no MQTT report -- check LAN-only mode, Developer Mode and the "
-            "access code")
+        telemetry.flush()
 
+
+def _status_of_the_relay(config, waiting, *, say, commands):
     if not config.token:
         # Nothing to ask PenguinSlicer: only a paired program has a token to ask with.
         if waiting:
@@ -551,7 +719,7 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
                 f"{format_pairing_code(waiting)} to be typed into PenguinSlicer, in the "
                 "printer details")
         else:
-            say(f"PenguinSlicer: not paired: run `{cfg.PAIR_COMMAND}` to show a pairing "
+            say(f"PenguinSlicer: not paired: run {commands.say('pair')} to show a pairing "
                 "code")
         return 0
     relay = RelayClient(config.backend_url, token=config.token)
@@ -564,7 +732,7 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
             "unpair the printer in PenguinSlicer and pair again")
     except Unpaired:
         say("PenguinSlicer: answering, but the printer has been unpaired there: "
-            f"run `{cfg.PAIR_COMMAND}` and type the new code into PenguinSlicer")
+            f"run {commands.say('pair')} and type the new code into PenguinSlicer")
     except RelayError as e:
         say(f"PenguinSlicer: not reachable ({e})")
     else:
@@ -575,27 +743,15 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
     return 0
 
 
-def _offer_seconds(text):
-    """`run --pairing-offer-seconds`: a number of seconds, at least one."""
-    try:
-        seconds = float(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f'not a number of seconds: {text!r}') from None
-    if not seconds >= 1:
-        raise argparse.ArgumentTypeError('the pairing code is offered at most once a second')
-    return seconds
-
-
 def _common(parser):
-    parser.add_argument('--home', default=None,
-                        help='the directory for the configuration, state and downloads '
-                             f'(default {paths.default_home()})')
-    parser.add_argument('--config', default=None,
-                        help='the configuration file itself, instead of --home')
+    # Options of `python -m` for the suites: connector.py gives the settings folder itself.
+    parser.add_argument('--home', default=None, help=argparse.SUPPRESS)
+    parser.add_argument('--config', default=None, help=argparse.SUPPRESS)
 
 
-def build_parser():
-    parser = argparse.ArgumentParser(prog='python -m penguin_delivery_connector',
+def build_parser(prog=None):
+    """The commands' parser; `prog` is how the person starts them (commands.py)."""
+    parser = argparse.ArgumentParser(prog=prog or commands_module.DEFAULT.form(),
                                      description='The printer connector')
     # --home and --config are declared on each subcommand, not here: a top-level copy
     # would shadow the subparser's value with its own default.
@@ -607,34 +763,34 @@ def build_parser():
                       help='pair the printer connector again: keep its id, forget its token '
                            'and show a new pairing code (unpair the printer in '
                            'PenguinSlicer first)')
-    pair.add_argument('--backend', default=None, metavar='ADDRESS',
-                      help="PenguinSlicer's address, the one your group opens it at "
-                           '(required the first time; afterwards the one paired with '
-                           'before)')
-    pair.add_argument('--dev', action='store_true',
-                      help="allow a plain-HTTP address for PenguinSlicer (development only)")
+    # An option of `python -m` for the suites: connector.py gives the address itself.
+    pair.add_argument('--backend', default=None, help=argparse.SUPPRESS)
     pair.add_argument('--printer-ports', default=None, metavar='MQTT,FTPS',
                       help="the printer's MQTT and FTPS ports, for the simulated printer "
                            "only (a real printer uses its own)")
 
     run = sub.add_parser('run', help='run the printer connector until stopped')
     _common(run)
-    run.add_argument('--pairing-offer-seconds', type=_offer_seconds,
-                     default=EXCHANGE_INTERVAL, metavar='SECONDS',
-                     help='how often to offer the pairing code until it is typed (default '
-                          f'{EXCHANGE_INTERVAL:.0f}; shorter only for tests on one machine)')
 
     status = sub.add_parser('status', help='report on the config, the printer and PenguinSlicer')
     _common(status)
     return parser
 
 
-def main(argv=None):
-    parser = build_parser()
+def main(argv=None, *, address=None, home=None, commands=None, fetch=None, **given):
+    """Run the command `argv` names. `connector.py`'s entry (entry.py) gives the address the
+    file came from, the settings folder beside it, the commands as this computer takes them
+    and what its fetch of the code did; `python -m` gives none of them. `given` is passed to
+    the command (the tests' clock, sleep and screen)."""
+    commands = commands or commands_module.DEFAULT
+    parser = build_parser(prog=commands.form())
     args = parser.parse_args(argv)
-    commands = {'pair': cmd_pair, 'run': cmd_run, 'status': cmd_status}
-    if args.command in commands:
-        return commands[args.command](args)
+    args.commands, args.address, args.fetch = commands, address, fetch
+    if home is not None:
+        args.home, args.config = home, None
+    known = {'pair': cmd_pair, 'run': cmd_run, 'status': cmd_status}
+    if args.command in known:
+        return known[args.command](args, **given)
     parser.print_help()
     return 1
 

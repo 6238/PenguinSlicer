@@ -44,21 +44,26 @@ import secrets
 import tempfile
 import threading
 import time
-import traceback
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
+from penguin_delivery_connector import commands as commands_module
 from penguin_delivery_connector import config as config_module
 from penguin_delivery_connector import pairing
+from penguin_delivery_connector import print_sighting
 from penguin_delivery_connector import printer as printer_module
 from penguin_delivery_connector import start_record
 from penguin_delivery_connector import telemetry as telemetry_module
+from penguin_delivery_connector import telling as telling_module
 from penguin_delivery_connector.relay_client import (
     Cancelled, ChallengeDetected, DownloadCorrupt, RateLimited, RelayError,
     RelayUnreachable, TokenRejected, Unpaired,
 )
 
-EXCHANGE_INTERVAL = 30.0
+#: How often an unpaired connector offers its pairing code: the fastest the relay's ten offers
+#: a minute for one address allows (the design of Thu 2026-12-03, "Pairing"). No option
+#: changes it; a 429 is waited out for its Retry-After.
+EXCHANGE_INTERVAL = 6.0
 #: The rhythm as built, kept for a relay that does not say it holds (the older relay), and
 #: for an idle connector with no runner for a held sync: a sync every this-many seconds when
 #: nothing changes, and at most once a second while a delivery job's progress moves.
@@ -301,6 +306,46 @@ def _capped(text, limit=MAX_DETAIL_CHARS):
     return text[:limit - len(note)] + note
 
 
+class _Lines:
+    """A log file that hands each line's text to `log` (a test's list, or print)."""
+
+    def __init__(self, log):
+        self.log = log
+
+    def write(self, text):
+        self.log(text)
+
+
+#: The screen's words for a delivery job that ended before it printed, by the code of its
+#: acknowledgement: the connector's own few words for the step that failed (README-details.md,
+#: "The connector's screen while it runs"). A code not here gets the line without words.
+FAILED_STEP_WORDS = {
+    'delivery.download_failed': 'the file could not be fetched',
+    'delivery.download_corrupt': 'the file could not be fetched',
+    'delivery.upload_failed': 'the printer did not take the file',
+    'delivery.printer_busy_at_start': 'the printer was busy',
+    'delivery.earlier_start_unsettled': 'the printer was busy',
+    'delivery.filament_source_empty_at_start': 'the filament source was empty',
+    'delivery.printer_unreachable_at_start': 'the printer did not answer',
+    'delivery.printer_state_unrecognised_at_start': 'the printer did not start the print',
+    'delivery.start_not_recorded': 'the printer did not start the print',
+    'delivery.start_refused': 'the printer did not start the print',
+    'delivery.start_timeout': 'the printer did not start the print',
+    'delivery.start_other_file': 'the printer did not start the print',
+    'delivery.printer_error_at_start': 'the printer did not start the print',
+    'delivery.cancelled': 'it was cancelled in PenguinSlicer',
+    'delivery.job_failed': 'something went wrong on this computer',
+}
+#: The screen's lines of a delivery job.
+ARRIVED = 'A print arrived from PenguinSlicer.'
+NOT_SENT = 'The print could not be sent to the printer'
+
+
+def not_sent_line(code):
+    words = FAILED_STEP_WORDS.get(code)
+    return f'{NOT_SENT}: {words}.' if words else f'{NOT_SENT}.'
+
+
 class RunLoop:
     """One printer, one relay, one delivery job at a time."""
 
@@ -309,18 +354,31 @@ class RunLoop:
                  save_token=config_module.save_token, rand=random.random, instance=None,
                  start_record_path=None, stopping=None, pairing_code_path=None,
                  new_code=pairing.generate_pairing_code, held_executor=None, telemetry=None,
-                 exchange_interval=EXCHANGE_INTERVAL):
+                 exchange_interval=EXCHANGE_INTERVAL, commands=commands_module.DEFAULT,
+                 telling=None):
+        """`telling`: the one object that says everything (telling.py): the screen's lines
+        and the notes of the log file and telemetry. None, which only a test may choose,
+        makes one whose log file is `log`, called with every line's text (the screen's and
+        the notes'), and with no screen."""
         self.config = config
-        #: How often the pairing code is offered for a token: EXCHANGE_INTERVAL, unless
-        #: `run --pairing-offer-seconds` gives another (a setting for the joined suite).
+        if telling is None:
+            telling = telling_module.Telling(
+                None, _Lines(log), telemetry,
+                telemetry.wall if telemetry is not None else clock)
+        self.telling = telling
+        #: What the main loop sees of a print going on the printer (print_sighting.py).
+        self.sighting = print_sighting.PrintSighting(telling, clock)
+        #: The commands as this computer takes them, for the lines that name one.
+        self.commands = commands
+        #: How often the pairing code is offered for a token: EXCHANGE_INTERVAL (a test of the
+        #: loop alone may give another).
         self.exchange_interval = float(exchange_interval)
         #: Connector telemetry (telemetry.py): the reports this loop notes and sends between
         #: its syncs. None notes nothing, which only a test may choose.
         self.telemetry = telemetry
-        self.relay_watch = None
+        self.relay_watch = telemetry_module.RelayWatch(telling, clock)
         self.loop_watch = None
         if telemetry is not None:
-            self.relay_watch = telemetry_module.RelayWatch(telemetry, clock)
             telemetry.watch = self.relay_watch
             self.loop_watch = telemetry_module.LoopWatch(telemetry, clock, telemetry.wall)
         #: Delivery jobs whose end was reported, and the moments of the job in flight that
@@ -368,7 +426,6 @@ class RunLoop:
         # clock (set, is_set, wait), whose timed wait is on that clock.
         self.stopping = stopping if stopping is not None else threading.Event()
         self.sleep = sleep if sleep is not None else self.stopping.wait
-        self.log = log
         self.rand = rand
         # Names this process to the relay's start gate, so a second connector with a copied
         # configuration, or this one after a restart, can never start the file again.
@@ -420,14 +477,16 @@ class RunLoop:
         if isinstance(note, start_record.Damaged):
             self.hold = StartHold(None, None, now, sent_here=False, now=now,
                                   start_known=False, recorded=True)
-            self.log(f"the note of the last start command ({self.start_record_path}) "
-                     f"{note.reason}; no print starts until the printer has shown, over "
-                     f"{int(START_SETTLE_SECONDS)} s of whole, fresh reports, that no print "
-                     "of it is going")
+            self._tell('start_note_damaged',
+                       f"the note of the last start command ({self.start_record_path}) "
+                       f"{note.reason}; no print starts until the printer has shown, over "
+                       f"{int(START_SETTLE_SECONDS)} s of whole, fresh reports, that no print "
+                       "of it is going", reason=note.reason)
             return
         serial = self.config.printer_serial or ''
         if note['printer'] and serial and note['printer'] != serial:
-            self.log(f"the note of the last start command names another printer "
+            self._tell('start_note_other_printer',
+                       f"the note of the last start command names another printer "
                      f"({note['printer']}); this connector is paired with {serial}, so the "
                      "note is set aside")
             start_record.clear(self.start_record_path)
@@ -435,11 +494,12 @@ class RunLoop:
         self.hold = StartHold(note['job_id'], note['remote_name'], now, sent_here=False,
                               now=now, start_known=note['phase'] == start_record.SENT,
                               recorded=True)
-        self.log(f"an earlier run of this connector "
-                 + ("sent" if note['phase'] == start_record.SENT else "was sending")
-                 + f" the printer a start command for {note['remote_name']} (job "
-                 f"{note['job_id']}); no other print starts until the printer shows what "
-                 "became of it")
+        self._tell('start_note_held',
+                   f"an earlier run of this connector "
+                   + ("sent" if note['phase'] == start_record.SENT else "was sending")
+                   + f" the printer a start command for {note['remote_name']} (job "
+                   f"{note['job_id']}); no other print starts until the printer shows what "
+                   "became of it", delivery=note['job_id'], phase=note['phase'])
 
     def _note_start(self, job_id, remote_name, phase):
         """Write the note. Raises OSError when it could not be written."""
@@ -454,7 +514,8 @@ class RunLoop:
             self.hold = None
         if hold.recorded and self.start_record_path is not None:
             if not start_record.clear(self.start_record_path):
-                self.log(f"could not remove {self.start_record_path}; the next run of this "
+                self._tell('start_note_not_removed',
+                           f"could not remove {self.start_record_path}; the next run of this "
                          "connector holds the printer for a few minutes for nothing")
 
     # -- helpers -----------------------------------------------------------------------
@@ -473,7 +534,9 @@ class RunLoop:
         failed request to the relay, counts toward the relay being out of reach."""
         self.last_error_kind = kind
         wait = self._jittered(self.backoff)
-        self.log(f"{kind}: {message}; retrying in {wait:.0f}s")
+        self._tell('relay_failed', f"{kind}: {message}; retrying in {wait:.0f}s",
+                   failure=kind, wait_s=round(wait, 1),
+                   reason=telemetry_module.relay_reason(error) if error is not None else None)
         self.backoff_until = self.clock() + wait
         self.backoff = min(self.backoff * 2, BACKOFF_CAP)
         if error is not None and self.relay_watch is not None:
@@ -481,7 +544,8 @@ class RunLoop:
 
     def _succeeded(self):
         if self.last_error_kind is not None:
-            self.log("PenguinSlicer is answering again")
+            self._tell('relay_answering', "PenguinSlicer is answering again",
+                       failure=self.last_error_kind)
         self.backoff = BACKOFF_START
         self.backoff_until = None
         self.last_error_kind = None
@@ -490,13 +554,24 @@ class RunLoop:
 
     # -- connector telemetry (telemetry.py) ---------------------------------------------------
 
-    def _note(self, event, **fields):
-        if self.telemetry is not None:
-            self.telemetry.note(event, **fields)
+    def _say(self, text):
+        """A line on the screen (and in the log file): only what the person needs."""
+        self.telling.say(text)
+
+    def _tell(self, kind, text, /, **fields):
+        """A line of the log file, and its telemetry report (telling.py)."""
+        self.telling.note(kind, text, **fields)
+
+    def _note(self, event, /, **fields):
+        """A telemetry event, with its line in the log file: the event and its fields but
+        its `detail`, which the lines around it say in their own words."""
+        said = ', '.join(f'{name} {value}' for name, value in fields.items()
+                         if value is not None and name != 'detail')
+        self.telling.note(event, f'{event}: {said}' if said else event, **fields)
 
     def _note_error(self, doing, error, delivery=None):
-        if self.telemetry is not None:
-            self.telemetry.note_error(doing, error, delivery=delivery)
+        """An exception caught: its traceback in the log file, its report to the server."""
+        self.telling.note_error(doing, error, delivery=delivery)
 
     #: What the connector is doing in each stage of a delivery job, for an error's `doing`.
     _DOING = {'downloading': 'fetching', 'uploading': 'uploading',
@@ -523,8 +598,8 @@ class RunLoop:
                 self._discard(os.path.join(self.download_dir, name))
                 removed.append(name)
         if removed:
-            self.log(f"removed {len(removed)} file(s) an earlier run left in "
-                     f"{self.download_dir}")
+            self._tell('leftovers_removed', f"removed {len(removed)} file(s) an earlier run "
+                       f"left in {self.download_dir}", count=len(removed))
         return removed
 
     # -- the parts of a tick -------------------------------------------------------------
@@ -538,7 +613,8 @@ class RunLoop:
             if in_file is not None and in_file == self.used_code:
                 # Its token was collected, and its file could not be removed then.
                 if pairing.clear_code(self.pairing_code_path):
-                    self.log(f"removed {self.pairing_code_path}: the code in it was used")
+                    self._tell('used_code_removed',
+                               f"removed {self.pairing_code_path}: the code in it was used")
                 in_file = None
             if in_file is not None and in_file != self.config.pairing_code:
                 self.config.pairing_code = in_file
@@ -552,8 +628,8 @@ class RunLoop:
 
     def _show_code(self, code, *, first=''):
         minutes = int(pairing.PAIRING_CODE_SECONDS // 60)
-        self.log(f"{first}pairing code: {pairing.format_pairing_code(code)} -- type it into "
-                 f"PenguinSlicer, in the printer details, within {minutes} minutes")
+        self._say(f"{first or 'Pairing code'}: {pairing.format_pairing_code(code)}. Type it into "
+                  f"PenguinSlicer, in the printer details, within {minutes} minutes.")
 
     def _make_new_code(self):
         """A new pairing code, written to its file (or kept in memory when the file cannot
@@ -563,8 +639,10 @@ class RunLoop:
             try:
                 pairing.save_code(self.pairing_code_path, code)
             except OSError as e:
-                self.log(f"could not write {self.pairing_code_path} ({e}); the new code is "
-                         "kept in memory only, and a restart of the connector loses it")
+                self._tell('code_not_written',
+                           f"could not write {self.pairing_code_path} ({e}); the new code is "
+                           "kept in memory only, and a restart of the connector loses it",
+                           error=e.__class__.__name__)
         self.config.pairing_code = code
         self.code_first_at = self.clock()
         self.last_exchange_at = None
@@ -573,14 +651,16 @@ class RunLoop:
 
     def _pairing(self):
         """Offer the pairing code until a user has typed it. With no code (never paired, or
-        unpaired), offer nothing and say every ten minutes how to pair."""
+        unpaired), offer nothing and note every ten minutes how to pair (the screen said it
+        when the connector was unpaired)."""
         code = self._current_code()
         if code is None:
             if self._due(self.last_not_paired_log_at, IDLE_LOG_EVERY):
                 self.last_not_paired_log_at = self.clock()
-                self.log(f"the printer connector is not paired and sends nothing to PenguinSlicer: run "
-                         f"`{config_module.PAIR_COMMAND}` on this computer, then type the "
-                         "code it shows into PenguinSlicer")
+                self._tell('not_paired',
+                           f"the printer connector is not paired and sends nothing to "
+                           f"PenguinSlicer: run {self.commands.say('pair')} on this computer, "
+                           "then type the code it shows into PenguinSlicer")
             return
         now = self.clock()
         if self.code_first_at is None:
@@ -591,8 +671,9 @@ class RunLoop:
             old = code
             code = self._make_new_code()
             minutes = int(pairing.PAIRING_CODE_SECONDS // 60)
-            self._show_code(code, first=f"the pairing code {pairing.format_pairing_code(old)} "
-                                        f"ran out after {minutes} minutes; the new ")
+            self._show_code(code, first=f"The pairing code {pairing.format_pairing_code(old)} "
+                                        f"ran out after {minutes} minutes. The new pairing "
+                                        "code")
             self._note('pairing_offered', code_valid_s=int(pairing.PAIRING_CODE_SECONDS))
         self._exchange(code)
 
@@ -634,13 +715,13 @@ class RunLoop:
         self.code_first_at = None
         self.last_not_paired_log_at = self.clock()
         self._note('connector_unpaired')
-        self.log("the printer connector has been unpaired in PenguinSlicer and sends nothing more "
-                 "to it. To pair it again, run "
-                 f"`{config_module.PAIR_COMMAND}` on this computer and type the code it "
-                 "shows into PenguinSlicer, in the printer details")
+        self._say("The printer connector has been unpaired in PenguinSlicer and sends nothing "
+                  "more to it. To pair it again, run "
+                  f"{self.commands.say('pair')} on this computer and type the code it "
+                  "shows into PenguinSlicer, in the printer details.")
 
     def _exchange(self, code):
-        """Offer the pairing code for a token, every thirty seconds (`exchange_interval`)
+        """Offer the pairing code for a token, every six seconds (`exchange_interval`)
         until a user has typed it; then never again unless the relay refuses the token."""
         if self.next_exchange_at is not None and self.clock() < self.next_exchange_at:
             return
@@ -651,7 +732,9 @@ class RunLoop:
             token = self.relay.exchange(code, **self._offered())
         except RateLimited as e:
             self.next_exchange_at = self.clock() + e.retry_after
-            self.log(f"pairing is rate limited; waiting {e.retry_after:.0f}s")
+            self._tell('pairing_rate_limited',
+                       f"pairing is rate limited; waiting {e.retry_after:.0f}s",
+                       wait_s=round(e.retry_after, 1))
             return
         except ChallengeDetected as e:
             self._fail('challenge', str(e), error=e)
@@ -661,12 +744,13 @@ class RunLoop:
             return
         self.next_exchange_at = None
         if not token:
-            # Once a minute, not every thirty seconds: this is the normal state between
+            # Once a minute, not at every offer: this is the normal state between
             # running `pair` and the pairing code reaching the caller.
             if self._due(self.last_exchange_log_at, LOG_EVERY):
                 self.last_exchange_log_at = self.clock()
-                self.log(f"waiting for the pairing code {pairing.format_pairing_code(code)} "
-                         "to be typed into PenguinSlicer")
+                self._tell('pairing_waiting',
+                           f"waiting for the pairing code {pairing.format_pairing_code(code)} "
+                           "to be typed into PenguinSlicer")
             return
         self.save_token(token, self.config.path)
         self.config.token = token
@@ -683,10 +767,11 @@ class RunLoop:
             self.pending_acks.clear()
         if self.pairing_code_path is not None \
                 and not pairing.clear_code(self.pairing_code_path):
-            self.log(f"could not remove {self.pairing_code_path}; the code in it is used "
-                     "and opens nothing")
+            self._tell('used_code_not_removed',
+                       f"could not remove {self.pairing_code_path}; the code in it is used "
+                       "and opens nothing")
         self._succeeded()
-        self.log("paired with PenguinSlicer")
+        self._say("The printer connector is paired with PenguinSlicer.")
 
     def _progress_due(self):
         with self._lock:
@@ -718,6 +803,9 @@ class RunLoop:
         """Post the snapshot and the job's progress at the rhythm the printer's state and
         the relay call for; hand any returned job on."""
         snapshot = self.printer.snapshot()
+        # Every picture the main loop takes: a print started, and how it ended.
+        self.sighting.sees(snapshot, whole=snapshot.get('whole') is not False,
+                           fresh=self._fresh(snapshot))
         state_changed = snapshot.get('state') != self.last_state
         if self.quiet_until is not None:
             # The random wait after a deploy holds back every sync but one: a change of the
@@ -748,8 +836,7 @@ class RunLoop:
                 self._post_sync(snapshot, None, hold=True)
             except Exception as e:              # nothing may kill the held sync's runner
                 self._fail('unexpected', repr(e))
-                self.log(traceback.format_exc())
-                self._note_error('syncing', e)
+                self._note_error('syncing', e)      # the traceback, in the log file only
             finally:
                 self.held_in_flight = False
 
@@ -784,13 +871,15 @@ class RunLoop:
                     return
                 code = self._make_new_code()
                 self._forget_token()
-            self.log("PenguinSlicer no longer accepts the printer connector's token (its secret "
-                     "key was replaced while the printer connector was off). Unpair the "
-                     "printer in PenguinSlicer, then type the new pairing code there:")
+            self._say("PenguinSlicer no longer accepts the printer connector's token (its "
+                      "secret key was replaced while the printer connector was off). Unpair "
+                      "the printer in PenguinSlicer, then type the new pairing code there.")
             self._show_code(code)
             return
         except RateLimited as e:
-            self.log(f"PenguinSlicer is rate limiting us; waiting {e.retry_after:.0f}s")
+            self._tell('relay_rate_limited',
+                       f"PenguinSlicer is rate limiting us; waiting {e.retry_after:.0f}s",
+                       wait_s=round(e.retry_after, 1))
             self.backoff_until = self.clock() + e.retry_after
             return
         except ChallengeDetected as e:
@@ -812,16 +901,18 @@ class RunLoop:
         if answer.get('stopping') is True:
             wait = RESTART_JITTER_SECONDS * max(0.0, min(1.0, self.rand()))
             self.quiet_until = self.clock() + wait
-            self.log(f"PenguinSlicer is stopping (a new version of it is starting); "
-                     f"syncing again in {wait:.0f}s")
+            self._tell('relay_stopping', f"PenguinSlicer is stopping (a new version of it is "
+                       f"starting); syncing again in {wait:.0f}s", wait_s=round(wait, 1))
         job = answer.get('job')
         if job:
             self._maybe_start_job(job)
-        elif self.running_job_id is None and self._due(self.last_idle_log_at,
-                                                       IDLE_LOG_EVERY):
+        elif (self.running_job_id is None and not self.sighting.watching_ours()
+              and self._due(self.last_idle_log_at, IDLE_LOG_EVERY)):
+            # The log file only, and never while a print this connector sent is going.
             self.last_idle_log_at = self.clock()
-            self.log(f"nothing sent to print: waiting for a print from PenguinSlicer (the "
-                     f"printer reports {snapshot.get('state')})")
+            self._tell('idle', f"nothing sent to print: waiting for a print from PenguinSlicer "
+                       f"(the printer reports {snapshot.get('state')})",
+                       printer_state=snapshot.get('state'))
 
     def _take_new_token(self, token, sent_token):
         """The relay's secret key was replaced and this connector's token was signed with the
@@ -840,15 +931,16 @@ class RunLoop:
             except (OSError, ValueError) as e:
                 # ValueError: a settings file that no longer parses (tomllib's
                 # TOMLDecodeError, or bytes that are not UTF-8), read back by save_token.
-                self.log(f"could not save the new token PenguinSlicer gave this connector ({e}); "
-                         "using the old one, which PenguinSlicer still accepts, and trying "
-                         "again at the next sync")
+                self._tell('token_not_saved',
+                           f"could not save the new token PenguinSlicer gave this connector "
+                           f"({e}); using the old one, which PenguinSlicer still accepts, and "
+                           "trying again at the next sync")
                 self._note_error('saving_settings', e)
                 return
             self.relay.token = token
             self.config.token = token
-        self.log("PenguinSlicer's secret key was replaced: saved the new token it gave this "
-                 "connector")
+        self._tell('token_renewed', "PenguinSlicer's secret key was replaced: saved the new "
+                   "token it gave this connector")
 
     def _send_due_ack(self):
         """Send one queued acknowledgement whose wait is over. True when one was tried."""
@@ -881,15 +973,12 @@ class RunLoop:
         self._sync()
 
     def preflight(self):
-        """Refuse a relay URL the connector must not talk to, and name a development one.
+        """Refuse an address the connector must not talk to.
 
         load_config and save_config deliberately do not enforce this -- a config file the
         connector cannot use must still be readable by `status` -- so the check belongs here,
         once, before the first request."""
-        config_module.check_backend_url(self.config.backend_url, dev=self.config.dev)
-        if self.config.dev:
-            self.log(f"WARNING: development mode, talking to {self.config.backend_url} "
-                     "over an unverified connection")
+        config_module.check_backend_url(self.config.backend_url)
 
     def stop(self):
         """Stop the loop and the job thread's waits. A job in flight ends at its next wait,
@@ -908,8 +997,7 @@ class RunLoop:
                 self.tick()
             except Exception as e:                  # nothing may kill the loop
                 self._fail('unexpected', repr(e))
-                self.log(traceback.format_exc())     # the whole of it, for the log
-                self._note_error(self._doing(), e)
+                self._note_error(self._doing(), e)  # the traceback, in the log file only
             look = self.loop_watch.before() if self.loop_watch is not None else None
             self.sleep(TICK_SECONDS)
             if look is not None:
@@ -939,12 +1027,14 @@ class RunLoop:
         if job.get('cancel'):
             if job_id == self.running_job_id:
                 if job_id not in self.cancel_requested:
-                    self.log(f"job {job_id}: cancel requested; stopping before the print "
-                             "starts")
+                    self._tell('cancel_requested', f"job {job_id}: cancel requested; "
+                               "stopping before the print starts", delivery=job_id)
                 self.cancel_requested.add(job_id)
                 return
             if self.running_job_id is None and not job.get('start_granted'):
-                self.log(f"job {job_id}: cancelled before it was started here")
+                self._tell('cancelled_before_start',
+                           f"job {job_id}: cancelled before it was started here",
+                           delivery=job_id)
                 self._ack(job_id, False, 'cancelled', code='delivery.cancelled')
                 return
         if self.running_job_id is not None:
@@ -952,12 +1042,14 @@ class RunLoop:
             # seconds, and a log full of the same line hides everything else.
             if job_id != self.running_job_id and job_id not in self._deferred_logged:
                 self._deferred_logged.add(job_id)
-                self.log(f"job {job_id} offered while {self.running_job_id} is still "
-                         "running; leaving it for the next sync")
+                self._tell('job_deferred', f"job {job_id} offered while "
+                           f"{self.running_job_id} is still running; leaving it for the next "
+                           "sync", delivery=job_id)
             return
         self._deferred_logged.discard(job_id)
         self.running_job_id = job_id
         size = job.get('size')
+        self._say(ARRIVED)
         self._note('job_received', delivery=job_id,
                    size_bytes=size if isinstance(size, int) else None)
         self.executor.submit(self.handle_job, job)
@@ -986,6 +1078,9 @@ class RunLoop:
                     self.job_progress.get('id') == job_id else None
             self._note('job_ended', delivery=job_id, ok=bool(ok), code=code or '',
                        stage=(progress or {}).get('stage') or '')
+            if not ok:
+                # Once for each delivery job that ended before it printed, with the step.
+                self._say(not_sent_line(code))
         try:
             held = self.relay.ack(job_id, ok, reason, code=code, detail=detail,
                                   fields=fields)
@@ -1001,14 +1096,17 @@ class RunLoop:
                                              'detail': detail, 'fields': fields,
                                              'wait': wait,
                                              'due': self.clock() + jittered}
-            self.log(f"could not acknowledge {job_id}: {e}; will try again in "
-                     f"{jittered:.0f}s")
+            self._tell('ack_failed', f"could not acknowledge {job_id}: {e}; will try again "
+                       f"in {jittered:.0f}s", delivery=job_id, wait_s=round(jittered, 1),
+                       reason=telemetry_module.relay_reason(e))
             return
         self._remember_acked(job_id)
-        self.log(f"job {job_id}: PenguinSlicer has been told "
-                 f"{'it started' if ok else 'it did not start: ' + str(reason)}")
+        self._tell('ack_sent', f"job {job_id}: PenguinSlicer has been told "
+                   f"{'it started' if ok else 'it did not start: ' + str(reason)}",
+                   delivery=job_id, ok=bool(ok), held=bool(held))
         if not held:
-            self.log(f"PenguinSlicer no longer holds job {job_id}; treating it as finished")
+            self._tell('job_not_held', f"PenguinSlicer no longer holds job {job_id}; "
+                       "treating it as finished", delivery=job_id)
 
     def _remember_acked(self, job_id):
         """Add an id to the bounded set of jobs this process has finished with."""
@@ -1031,14 +1129,15 @@ class RunLoop:
         try:
             self._run_job(job)
         except _Stopped:
-            self.log(f"job {job_id}: the connector is stopping; the next run takes the job up "
-                     "where PenguinSlicer and the printer say it is")
+            self._tell('job_left_for_next_run', f"job {job_id}: the connector is stopping; "
+                       "the next run takes the job up where PenguinSlicer and the printer say "
+                       "it is", delivery=job_id)
         except _JobEnded:
             pass
         except Exception as e:
-            self.log(f"job {job_id} failed unexpectedly: {e!r}")
-            self.log(traceback.format_exc())          # the whole of it, for the log
-            self._note_error(self._doing(job_id), e, delivery=job_id)
+            # The traceback goes to the log file only; the report names the error.
+            self.telling.note_error(self._doing(job_id), e, delivery=job_id,
+                                    said=f"job {job_id} failed unexpectedly: {e!r}")
             if job_id and job_id not in self.acked_job_ids:
                 self._ack(job_id, False, self._one_line(e), code='delivery.job_failed',
                           detail=self._one_line(repr(e)))
@@ -1071,7 +1170,8 @@ class RunLoop:
     def _end_cancelled(self, job_id, remote_name=None):
         if remote_name is not None:
             self._remove_from_printer(job_id, remote_name)
-        self.log(f"job {job_id}: cancelled; it was never started on the printer")
+        self._tell('cancelled', f"job {job_id}: cancelled; it was never started on the "
+                   "printer", delivery=job_id)
         self._end(job_id, False, 'cancelled', code='delivery.cancelled')
 
     def _remove_from_printer(self, job_id, remote_name):
@@ -1081,16 +1181,19 @@ class RunLoop:
         # The line is worded from the printer's answer to the delete, never from a listing.
         outcome, answer = delete(remote_name)
         if outcome == printer_module.REMOVED:
-            self.log(f"job {job_id}: removed {remote_name} from the printer")
+            self._tell('file_removed', f"job {job_id}: removed {remote_name} from the "
+                       "printer", delivery=job_id, outcome=outcome)
         elif outcome == printer_module.NOT_ON_PRINTER:
-            self.log(f"job {job_id}: {remote_name} was not on the printer")
+            self._tell('file_removed', f"job {job_id}: {remote_name} was not on the printer",
+                       delivery=job_id, outcome=outcome)
         else:
             # "it answered" only for a reply; otherwise the answer says what happened.
             said = (f"it answered: {answer}" if printer_module.is_printer_reply(answer)
                     else answer)
-            self.log(f"job {job_id}: warning: could not confirm that {remote_name} was "
-                     f"removed from the printer ({said}); it is harmless "
-                     "there, but can be deleted on its screen")
+            self._tell('file_removed', f"job {job_id}: warning: could not confirm that "
+                       f"{remote_name} was removed from the printer ({said}); it is harmless "
+                       "there, but can be deleted on its screen", delivery=job_id,
+                       outcome=outcome)
 
     def _wait(self, job_id, seconds):
         """Wait in the job thread, a second at a time, ending early on a cancel."""
@@ -1127,8 +1230,9 @@ class RunLoop:
             self._note_overtaken(job_id, remote_name, job.get('start_granted_age_s'))
         if job.get('start_granted') or (self.hold is not None
                                         and self.hold.job_id == job_id):
-            self.log(f"job {job_id}: the start was already granted, so it is never started "
-                     "again from here; waiting for the printer to report it")
+            self._tell('start_already_granted', f"job {job_id}: the start was already "
+                       "granted, so it is never started again from here; waiting for the "
+                       "printer to report it", delivery=job_id)
             self._stage(job_id, 'starting')
             self._await_start(job_id, remote_name,
                               self._rebuilt_hold(job_id, remote_name,
@@ -1186,8 +1290,9 @@ class RunLoop:
             if hold is not None and not hold.sent_here and (
                     hold.job_id == previous_id or hold.recorded):
                 self._drop_hold(hold)
-            self.log(f"job {job.get('id')}: the printer's earlier print {name} (job "
-                     f"{previous_id}) has ended, as PenguinSlicer saw")
+            self._tell('earlier_print_ended', f"job {job.get('id')}: the printer's earlier "
+                       f"print {name} (job {previous_id}) has ended, as PenguinSlicer saw",
+                       delivery=job.get('id'))
             return
         if self.hold is not None:
             if self._note_overtaken(previous_id, name, previous.get('age_s')):
@@ -1200,9 +1305,9 @@ class RunLoop:
                 self.hold.take_age(float(age), self.clock())
             return
         self.hold = self._rebuilt_hold(previous_id, name, previous.get('age_s'))
-        self.log(f"job {job.get('id')}: the printer was sent {name} (job {previous_id}) "
-                 "before this process started; no other print starts until the printer "
-                 "shows what became of it")
+        self._tell('earlier_start_held', f"job {job.get('id')}: the printer was sent {name} "
+                   f"(job {previous_id}) before this process started; no other print starts "
+                   "until the printer shows what became of it", delivery=job.get('id'))
 
     def _note_overtaken(self, job_id, remote_name, age_s):
         """The relay names `job_id` as the printer's last start granted. A hold from a note
@@ -1218,12 +1323,12 @@ class RunLoop:
         replaced = self._rebuilt_hold(job_id, remote_name, age_s)
         replaced.recorded = True
         self.hold = replaced
-        self.log("the note of the last start command "
+        self._tell('start_note_overtaken', "the note of the last start command "
                  + ('could not be read' if hold.remote_name is None
                     else f'names an earlier start ({hold.remote_name}, job {hold.job_id})')
                  + f"; PenguinSlicer's last start on this printer is {remote_name} (job "
                  f"{job_id}), so the printer is held for that one until it shows what became "
-                 "of it")
+                 "of it", delivery=job_id)
         return True
 
     def _watch_foreign_hold(self, job_id, snapshot):
@@ -1236,14 +1341,17 @@ class RunLoop:
             return True
         self._drop_hold(hold)
         if hold.remote_name is None:
-            self.log("the start command of the unreadable note is settled: "
-                     + ('the printer is printing a file' if outcome == 'going'
-                        else 'the printer showed no print going'))
+            self._tell('earlier_start_settled', "the start command of the unreadable note is "
+                       "settled: " + ('the printer is printing a file' if outcome == 'going'
+                                      else 'the printer showed no print going'),
+                       outcome=outcome)
             return False
-        self.log(f"the earlier start of {hold.remote_name} (job {hold.job_id}) is settled: "
-                 + {'going': 'the printer is printing it',
-                    'ended': 'the printer reports it ended',
-                    'no_print': 'the printer did not start it'}[outcome])
+        self._tell('earlier_start_settled', f"the earlier start of {hold.remote_name} (job "
+                   f"{hold.job_id}) is settled: "
+                   + {'going': 'the printer is printing it',
+                      'ended': 'the printer reports it ended',
+                      'no_print': 'the printer did not start it'}[outcome],
+                   outcome=outcome, delivery=hold.job_id)
         return False
 
     def _await_free_printer(self, job_id, remote_name=None):
@@ -1306,8 +1414,9 @@ class RunLoop:
                     what = (f"{self.hold.remote_name}, sent before this one"
                             if self.hold.remote_name is not None
                             else "the start command named in an unreadable note")
-                    self.log(f"job {job_id}: waiting for the printer to show what became of "
-                             f"{what} ({int(waited)}s so far)")
+                    self._tell('waiting_for_earlier_print', f"job {job_id}: waiting for the "
+                               f"printer to show what became of {what} ({int(waited)}s so far)",
+                               delivery=job_id, waited_s=int(waited))
                 self._wait(job_id, PRINTER_POLL_SECONDS)
                 continue
             self._stage(job_id, 'waiting_for_printer')
@@ -1319,12 +1428,16 @@ class RunLoop:
             if last_log is None or now - last_log >= LOG_EVERY:
                 last_log = now
                 if state == printer_module.UNREACHABLE:
-                    self.log(f"job {job_id}: waiting for the printer to answer "
-                             f"({int(waited)}s so far)")
+                    self._tell('waiting_for_printer', f"job {job_id}: waiting for the printer "
+                               f"to answer ({int(waited)}s so far)", delivery=job_id,
+                               waited_s=int(waited), printer_state=state)
                 else:
-                    self.log(f"job {job_id}: waiting for a fresh report from the printer "
-                             f"(its last is {snapshot.get('report_age_s')} s old) before "
-                             f"going on ({int(waited)}s so far)")
+                    self._tell('waiting_for_printer', f"job {job_id}: waiting for a fresh "
+                               f"report from the printer (its last is "
+                               f"{snapshot.get('report_age_s')} s old) before going on "
+                               f"({int(waited)}s so far)", delivery=job_id,
+                               waited_s=int(waited), printer_state=state,
+                               report_age_s=snapshot.get('report_age_s'))
             self._wait(job_id, PRINTER_POLL_SECONDS)
 
     def _end_unstarted_after_wait(self, job_id, remote_name, snapshot, held, waited,
@@ -1389,8 +1502,9 @@ class RunLoop:
             value = snapshot.get('unrecognised') or f'state {state!r}'
             if remote_name is not None:
                 self._remove_from_printer(job_id, remote_name)
-            self.log(f"job {job_id}: the printer reports something this version does "
-                     f"not know ({value}); the print is not started")
+            self._tell('printer_state_unrecognised', f"job {job_id}: the printer reports "
+                       f"something this version does not know ({value}); the print is not "
+                       "started", delivery=job_id, value=str(value))
             self._end(job_id, False,
                       f'the printer reported something this version does not know: '
                       f'{value}', code='delivery.printer_state_unrecognised_at_start',
@@ -1398,7 +1512,7 @@ class RunLoop:
 
     def _download(self, job_id, job, dest):
         self._stage(job_id, 'downloading')
-        self.log(f"job {job_id}: downloading the sliced file")
+        self._tell('fetching', f"job {job_id}: downloading the sliced file", delivery=job_id)
         size = job.get('size') if isinstance(job.get('size'), int) else None
 
         def progress(received, total):
@@ -1459,11 +1573,14 @@ class RunLoop:
         """The wait before the next try at the fetch; a cancel during it ends the job."""
         pause = self._jittered(wait)
         if isinstance(e, RelayUnreachable):
-            self.log(f"job {job_id}: waiting for PenguinSlicer before fetching the sliced "
-                     f"file ({self._one_line(e)}); asking again in {pause:.0f}s")
+            self._tell('fetch_retry', f"job {job_id}: waiting for PenguinSlicer before "
+                       f"fetching the sliced file ({self._one_line(e)}); asking again in "
+                       f"{pause:.0f}s", delivery=job_id, wait_s=round(pause, 1),
+                       answered=False)
         else:
-            self.log(f"job {job_id}: the download did not work ({self._one_line(e)}); "
-                     f"trying again in {pause:.0f}s")
+            self._tell('fetch_retry', f"job {job_id}: the download did not work "
+                       f"({self._one_line(e)}); trying again in {pause:.0f}s",
+                       delivery=job_id, wait_s=round(pause, 1), answered=True)
         if self._wait(job_id, pause):
             self._end_cancelled(job_id)
         return min(wait * 2, BACKOFF_CAP)
@@ -1476,7 +1593,8 @@ class RunLoop:
             return None
 
     def _upload(self, job_id, dest, remote_name):
-        self.log(f"job {job_id}: uploading to the printer as {remote_name}")
+        self._tell('uploading', f"job {job_id}: uploading to the printer as {remote_name}",
+                   delivery=job_id)
 
         def progress(sent, total):
             self._stage(job_id, 'uploading', bytes_sent=sent, bytes_total=total)
@@ -1488,7 +1606,7 @@ class RunLoop:
             try:
                 note = self.printer.upload(dest, remote_name, progress=progress,
                                            cancelled=lambda: self._interrupted(job_id))
-                self.log(f"job {job_id}: uploaded; {note}")
+                self._tell('uploaded', f"job {job_id}: uploaded; {note}", delivery=job_id)
                 tls = getattr(self.printer, 'upload_tls_version', None)
                 self._note('upload_done', delivery=job_id,
                            took_ms=int((self.clock() - began) * 1000),
@@ -1509,8 +1627,9 @@ class RunLoop:
                     self._end(job_id, False, self._one_line(e), code='delivery.upload_failed',
                               detail=f'{UPLOAD_ATTEMPTS} attempts; last: {detail}')
                 pause = self._jittered(wait)
-                self.log(f"job {job_id}: the upload did not work ({self._one_line(e)}); "
-                         f"trying again in {pause:.0f}s")
+                self._tell('upload_retry', f"job {job_id}: the upload did not work "
+                           f"({self._one_line(e)}); trying again in {pause:.0f}s",
+                           delivery=job_id, attempt=attempt, wait_s=round(pause, 1))
                 if self._wait(job_id, pause):
                     self._end_cancelled(job_id, remote_name)
                 self._await_free_printer(job_id, remote_name)
@@ -1543,8 +1662,9 @@ class RunLoop:
                 # The group unpaired this connector: the file is never started from here.
                 self._on_unpaired()
                 self._remove_from_printer(job_id, remote_name)
-                self.log(f"job {job_id}: not started: PenguinSlicer no longer accepts this "
-                         "connector for the printer")
+                self._tell('not_started_unpaired', f"job {job_id}: not started: "
+                           "PenguinSlicer no longer accepts this connector for the printer",
+                           delivery=job_id)
                 raise _JobEnded()
             except RelayError as e:
                 self._note('gate_answered', delivery=job_id, outcome='unreachable',
@@ -1554,8 +1674,9 @@ class RunLoop:
                     self._end(job_id, False, 'PenguinSlicer could not be reached to start the print',
                               code='delivery.job_failed', detail=self._one_line(e))
                 pause = self._jittered(wait)
-                self.log(f"job {job_id}: waiting for PenguinSlicer before starting the print "
-                         f"({self._one_line(e)}); asking again in {pause:.0f}s")
+                self._tell('gate_retry', f"job {job_id}: waiting for PenguinSlicer before "
+                           f"starting the print ({self._one_line(e)}); asking again in "
+                           f"{pause:.0f}s", delivery=job_id, wait_s=round(pause, 1))
                 self._wait(job_id, pause)
                 wait = min(wait * 2, BACKOFF_CAP)
                 continue
@@ -1568,12 +1689,12 @@ class RunLoop:
                 self._end_cancelled(job_id, remote_name)
             if outcome == 'unknown':
                 self._remove_from_printer(job_id, remote_name)
-                self.log(f"job {job_id}: PenguinSlicer no longer holds this job, so it is not "
-                         "started")
+                self._tell('not_started_not_held', f"job {job_id}: PenguinSlicer no longer "
+                           "holds this job, so it is not started", delivery=job_id)
                 raise _JobEnded()
             # refused: another connector process holds the start.
-            self.log(f"job {job_id}: another connector holds the start of this job; not starting "
-                     "it here")
+            self._tell('start_held_elsewhere', f"job {job_id}: another connector holds the "
+                       "start of this job; not starting it here", delivery=job_id)
             self._await_start(job_id, remote_name)
             return
 
@@ -1622,16 +1743,17 @@ class RunLoop:
                       'could not save the note of the start command, so it was not sent',
                       code='delivery.start_not_recorded',
                       detail=f'{self.start_record_path}: {self._one_line(e)}; not started')
-        self.log(f"job {job_id}: starting the print")
+        self._tell('starting', f"job {job_id}: starting the print", delivery=job_id)
         before_state = snapshot.get('state')
         try:
             accepted = self.printer.start(remote_name)
         except Exception as e:
             # The command may or may not have reached the printer: never send it twice.
             # The printer's own report decides.
-            self.log(f"job {job_id}: the start command may not have reached the printer "
-                     f"({self._one_line(e)}); waiting for the printer to report it")
-            self._note_error('starting_print', e, delivery=job_id)
+            self.telling.note_error('starting_print', e, delivery=job_id,
+                                    said=f"job {job_id}: the start command may not have "
+                                    f"reached the printer ({self._one_line(e)}); waiting for "
+                                    "the printer to report it")
             accepted = True
         if not accepted:
             # Refused: nothing holds the printer, so the note goes.
@@ -1644,8 +1766,9 @@ class RunLoop:
         except OSError as e:
             # The note that says "sending" stays: a restarted connector still holds the
             # printer, and only says less than it could about whether the command went.
-            self.log(f"job {job_id}: could not mark the note of the start command as sent "
-                     f"({self._one_line(e)}); it still holds the printer")
+            self._tell('start_note_not_marked', f"job {job_id}: could not mark the note of "
+                       f"the start command as sent ({self._one_line(e)}); it still holds the "
+                       "printer", delivery=job_id)
         hold = StartHold(job_id, remote_name, self.clock(), sent_here=True,
                          before_state=before_state,
                          recorded=self.start_record_path is not None)
@@ -1655,8 +1778,8 @@ class RunLoop:
                    after_gate_ms=None if self._gate_yes_at is None
                    else int((hold.sent_at - self._gate_yes_at) * 1000))
         self._stage(job_id, 'starting', start_sent=True)
-        self.log(f"job {job_id}: start accepted; waiting for the printer to report "
-                 f"{remote_name}")
+        self._tell('start_accepted', f"job {job_id}: start accepted; waiting for the printer "
+                   f"to report {remote_name}", delivery=job_id)
         self._await_start(job_id, remote_name, hold)
 
     def _await_start(self, job_id, remote_name, hold=None):
@@ -1700,9 +1823,10 @@ class RunLoop:
                     # waits for this answer any more. The file is left where it is (it may
                     # be printing). The hold stays: the next delivery job waits for it to
                     # settle before its own start command can go.
-                    self.log(f"job {job_id}: PenguinSlicer no longer holds this job; no longer "
-                             "waiting for the printer to report it (the printer stays held "
-                             "until it shows what became of the start)")
+                    self._tell('job_not_held', f"job {job_id}: PenguinSlicer no longer holds "
+                               "this job; no longer waiting for the printer to report it (the "
+                               "printer stays held until it shows what became of the start)",
+                               delivery=job_id)
                     raise _JobEnded()
             if not fresh:
                 if last_request is None or now - last_request >= REPORT_REQUEST_SECONDS:
@@ -1712,8 +1836,9 @@ class RunLoop:
                         request()
                 if last_log is None or now - last_log >= LOG_EVERY:
                     last_log = now
-                    self.log(f"job {job_id}: waiting for the printer to report the print; "
-                             "it is not answering just now, so the wait is not counted")
+                    self._tell('waiting_for_start', f"job {job_id}: waiting for the printer "
+                               "to report the print; it is not answering just now, so the wait "
+                               "is not counted", delivery=job_id, answering=False)
             waited = now - hold.sent_at
             if waited >= START_SLOW_SECONDS:
                 # `start_sent` only when this process knows the command went: a hold
@@ -1722,9 +1847,11 @@ class RunLoop:
                             waited_s=int(waited))
                 if last_slow_log is None or now - last_slow_log >= LOG_EVERY:
                     last_slow_log = now
-                    self.log(f"job {job_id}: the printer has {remote_name} and has not shown "
-                             f"the print yet ({int(waited)}s since the start command, "
-                             f"{int(hold.counted)}s of fresh reports without it)")
+                    self._tell('waiting_for_start', f"job {job_id}: the printer has "
+                               f"{remote_name} and has not shown the print yet ({int(waited)}s "
+                               f"since the start command, {int(hold.counted)}s of fresh reports "
+                               "without it)", delivery=job_id, answering=True,
+                               waited_s=int(waited), counted_s=int(hold.counted))
             self.sleep(START_POLL_SECONDS)
 
     def _note_first_status(self, job_id, remote_name, hold, snapshot, now, fresh):
@@ -1823,7 +1950,7 @@ class RunLoop:
                 and printer_module.reports_file(snapshot, remote_name)):
             return False
         if note:
-            self.log(note)
+            self._tell('already_going', note, delivery=job_id)
         if self.hold is not None and self.hold.job_id == job_id:
             self._drop_hold(self.hold)
         self._ack(job_id, True)

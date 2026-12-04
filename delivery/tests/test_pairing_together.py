@@ -176,7 +176,7 @@ def test_after_an_unpairing_the_connector_is_refused_says_so_and_sends_nothing(s
     shop.tick(5)                                  # the next sync is refused
     assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 403
     unpaired = shop.lines('has been unpaired')
-    assert len(unpaired) == 1 and 'python -m penguin_delivery_connector pair' in unpaired[0]
+    assert len(unpaired) == 1 and '`uv run connector.py pair`' in unpaired[0]
     assert cfg.load_config(shop.config_path).token == ''
     made = len(shop.session.calls)
     for _ in range(120):                          # an hour
@@ -255,9 +255,9 @@ def test_a_connector_off_through_a_restart_of_the_front_server_reconnects_too(sh
     delivery = answer.body['delivery']['id']
     assert len(shop.printer.started) == 1
     assert shop.printer.started[0].endswith(f'-{delivery}.gcode.3mf')
-    assert shop.lines('pairing code:') == ['pairing code: B6MQ-DN77 -- type it into '
+    assert shop.lines('Pairing code:') == ['Pairing code: B6MQ-DN77. Type it into '
                                            'PenguinSlicer, in the printer details, within '
-                                           '15 minutes']
+                                           '15 minutes.']
 
 
 def test_the_connectors_files_are_readable_by_their_owner_only(shop):

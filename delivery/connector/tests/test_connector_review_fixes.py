@@ -26,7 +26,7 @@ from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import pairing
 from penguin_delivery_connector.relay_client import RelayClient
 
-from connector_fakes import FakeClock
+from connector_fakes import FakeCheck, FakeClock
 from test_connector_cli import FakePrinterLink, PairTestCase, PingingRelay
 from test_connector_pairing import LoopCase, Response, Session
 
@@ -41,8 +41,8 @@ class TestTheAddressIsRequired(PairTestCase):
         rc = self.run_pair(['10.0.0.42', '01P00A', '12345678'], argv=[], backend=None)
         self.assertEqual(rc, 2)
         text = self.out.getvalue()
-        self.assertIn("needs PenguinSlicer's address", text)
-        self.assertIn('--backend', text)
+        self.assertIn("there is no address of PenguinSlicer: download connector.py again", text)
+        self.assertNotIn('--backend', text)
         self.assertFalse(os.path.exists(self.path))
         self.assertEqual(FakePrinterLink.instances, [])          # asks the printer nothing
 
@@ -181,24 +181,24 @@ class HeaderSession(Session):
 class TestThePrinterGoneAndBack(unittest.TestCase):
     def watch(self):
         from penguin_delivery_connector import telemetry as tm
+        from penguin_delivery_connector import telling as tl
 
-        class Notes:
-            def __init__(self):
-                self.events = []
-
-            def note(self, event, **fields):
-                self.events.append(event)
-
-        self.said = []
+        self.screen = []
         self.clock = FakeClock()
-        return tm.PrinterWatch(Notes(), self.clock, address='10.0.0.42', found_by='typed',
-                               say=self.said.append)
+        telling = tl.Telling(self.screen.append, None, None, lambda: 1796417467.0 + self.clock())
+        return tm.PrinterWatch(telling, self.clock, address='10.0.0.42', found_by='typed')
+
+    def said(self):
+        return [line[20:] for line in self.screen]
 
     def test_a_printer_that_goes_away_and_comes_back_is_said_once_each_way(self):
+        from penguin_delivery_connector import telling as tl
+
         watch = self.watch()
         watch('attempting')
         watch('connected')
-        self.assertEqual(self.said, [])                  # a first connection says nothing
+        self.assertEqual(self.said(), [])                # a first connection says nothing
+        lost_at = 1796417467.0 + self.clock()
         watch('lost', reason='timeout')
         for _ in range(7):
             watch('attempting')
@@ -206,9 +206,9 @@ class TestThePrinterGoneAndBack(unittest.TestCase):
         self.clock.advance(247)
         watch('attempting')
         watch('connected')
-        self.assertEqual(self.said, [
-            'the printer at 10.0.0.42 stopped answering (timeout); trying to reach it again',
-            'the printer at 10.0.0.42 is answering again, after 247 s'])
+        self.assertEqual(self.said(), [
+            f'The printer has not answered since {tl.time_of_day(lost_at)}.',
+            'The printer is answering again, after 4 minutes.'])
 
     def test_a_printer_not_answering_at_the_start_is_said_and_so_is_its_answer(self):
         watch = self.watch()
@@ -219,9 +219,9 @@ class TestThePrinterGoneAndBack(unittest.TestCase):
         self.clock.advance(10)
         watch('attempting')
         watch('connected')
-        self.assertEqual(self.said, [
-            'the printer at 10.0.0.42 does not answer (refused); trying again',
-            'the printer at 10.0.0.42 is answering'])
+        self.assertEqual(len(self.said()), 2)
+        self.assertTrue(self.said()[0].startswith('The printer has not answered since '))
+        self.assertEqual(self.said()[1], 'The printer is answering again, after 10 seconds.')
 
 
 class TestTheIdleLine(LoopCase):
@@ -254,8 +254,10 @@ class TestStatusInPlainWords(unittest.TestCase):
             connector_id='d3f8a61c09b27e450'), path=self.path)
         args = main_mod.build_parser().parse_args(['status', '--config', self.path])
         with mock.patch.object(main_mod, 'PrinterLink', FakePrinterLink), \
-             mock.patch.object(main_mod, 'RelayClient', lambda *a, **kw: relay):
-            main_mod.cmd_status(args, out=self.out, clock=self.clock, sleep=self.clock.sleep)
+             mock.patch.object(main_mod, 'RelayClient', lambda *a, **kw: relay), \
+             mock.patch.object(main_mod, 'run_check', FakeCheck()):
+            main_mod.cmd_status(args, out=self.out, clock=self.clock, sleep=self.clock.sleep,
+                                wall=lambda: 1_764_352_000.0)
         return self.out.getvalue()
 
     def test_a_connector_not_paired_yet_says_so_and_asks_nothing_of_penguinslicer(self):
@@ -269,8 +271,7 @@ class TestStatusInPlainWords(unittest.TestCase):
 
     def test_a_connector_with_no_token_and_no_code_says_how_to_pair(self):
         text = self.status('', PingingRelay())
-        self.assertIn('PenguinSlicer: not paired: run `python -m penguin_delivery_connector pair`',
-                      text)
+        self.assertIn('PenguinSlicer: not paired: run `uv run connector.py pair`', text)
 
     def test_a_token_penguinslicer_refuses_is_said_in_plain_words(self):
         from penguin_delivery_connector.relay_client import TokenRejected, Unpaired

@@ -39,7 +39,6 @@ class TestRoundTrip(ConfigTempFile):
         self.assertEqual(read.access_code, '12345678')
         self.assertEqual(read.connector_id, 'd3f8a61c09b27e450')
         self.assertEqual(read.token, '')
-        self.assertFalse(read.dev)
 
     def test_the_file_is_mode_600(self):
         """It holds the printer's LAN access code."""
@@ -91,32 +90,32 @@ class TestAtomicSave(ConfigTempFile):
         self.assertEqual(sorted(os.listdir(self.dir)), ['config.toml'])
 
 
-class TestDevFlag(ConfigTempFile):
-    def test_a_real_boolean_is_kept(self):
-        with open(self.path, 'w') as fh:
-            fh.write('backend_url = "https://example.test"\ndev = true\n')
-        self.assertIs(cfg.load_config(self.path).dev, True)
-
-    def test_a_non_boolean_dev_value_is_false(self):
-        """Fail closed: dev switches off the HTTPS requirement, so a truthy string must not
-        be enough to set it."""
-        for literal in ('"false"', '"true"', '1', '"yes"'):
+class TestAFormerSettingsFile(ConfigTempFile):
+    def test_a_settings_file_that_still_holds_dev_is_read_without_error(self):
+        """A connector paired before any address was accepted wrote `dev`; the key is now
+        no setting at all, and the next write drops it."""
+        for literal in ('true', 'false', '"yes"'):
             with self.subTest(literal=literal):
                 with open(self.path, 'w') as fh:
-                    fh.write(f'backend_url = "https://example.test"\ndev = {literal}\n')
-                self.assertIs(cfg.load_config(self.path).dev, False)
+                    fh.write(f'backend_url = "http://192.168.1.5:6238"\ndev = {literal}\n'
+                             'printer_ip = "10.0.0.42"\n')
+                read = cfg.load_config(self.path)
+                self.assertEqual(read.backend_url, 'http://192.168.1.5:6238')
+                self.assertFalse(hasattr(read, 'dev'))
+                cfg.save_token('t', path=self.path)
+                with open(self.path, encoding='utf-8') as fh:
+                    self.assertNotIn('dev', fh.read())
 
 
 class TestSaveToken(ConfigTempFile):
     def test_only_the_token_changes(self):
-        self.write(dev=True)
+        self.write()
         cfg.save_token('a-signed-token', path=self.path)
         read = cfg.load_config(self.path)
         self.assertEqual(read.token, 'a-signed-token')
         self.assertEqual(read.printer_ip, '10.0.0.42')
         self.assertEqual(read.access_code, '12345678')
         self.assertEqual(read.connector_id, 'd3f8a61c09b27e450')
-        self.assertTrue(read.dev)
 
     def test_the_mode_stays_600_after_a_rewrite(self):
         self.write()
@@ -126,19 +125,41 @@ class TestSaveToken(ConfigTempFile):
 
 class TestBackendUrlPolicy(ConfigTempFile):
     def test_https_is_always_accepted(self):
-        cfg.check_backend_url('https://penguinslicer.popcornpenguins.com', dev=False)
+        cfg.check_backend_url('https://penguinslicer.popcornpenguins.com')
 
-    def test_http_is_refused_without_dev(self):
+    def test_an_http_address_is_taken_as_an_https_one_with_no_option_and_no_warning(self):
+        """The design of Thu 2026-12-03, "One file, short commands": an address that begins
+        `http://` is taken as readily as one that begins `https://`. The check takes no
+        option, and answers the same nothing for both."""
+        import inspect
+        self.assertEqual(list(inspect.signature(cfg.check_backend_url).parameters), ['url'])
+        for address in ('http://192.168.1.5:6238', 'http://shop-mac.tailnet.ts.net',
+                        'http://[fd7a:115c::5]:6238', 'https://print.example:8443',
+                        'http://localhost:8600/'):
+            with self.subTest(address=address):
+                self.assertIsNone(cfg.check_backend_url(address))
+
+    def test_an_address_that_is_not_http_or_https_with_a_host_is_refused(self):
+        """An address has no path: PenguinSlicer is served at the root of its address (the
+        plan's decision 88)."""
+        for address in ('ftp://x', 'http://', 'localhost:8600', 'https://x.test/slicer',
+                        'https://x.test/a/', 'https://x.test?q=1', 'https://x.test#f',
+                        'https://x"y.test', "https://x'y.test", 'https://x.test\n/evil',
+                        'https://x\r.test', 'https://user@x.test', 'https://x.test:',
+                        'https://x.test:99999', 'https://x test', 'https://[nothex]',
+                        'penguinslicer.popcornpenguins.com', 'javascript:alert(1)'):
+            with self.subTest(address=address):
+                with self.assertRaises(ValueError) as caught:
+                    cfg.check_backend_url(address)
+                text = str(caught.exception)
+                self.assertIn('http:// or https://', text)
+                self.assertNotIn('\n', text)
+                self.assertNotIn('--dev', text)
+
+    def test_no_address_names_what_is_needed(self):
         with self.assertRaises(ValueError) as caught:
-            cfg.check_backend_url('http://192.168.1.5:6238', dev=False)
-        self.assertIn('--dev', str(caught.exception))
-
-    def test_http_is_accepted_with_dev(self):
-        cfg.check_backend_url('http://192.168.1.5:6238', dev=True)
-
-    def test_a_url_that_is_not_a_url_is_refused(self):
-        with self.assertRaises(ValueError):
-            cfg.check_backend_url('penguinslicer.popcornpenguins.com', dev=True)
+            cfg.check_backend_url('')
+        self.assertIn('there is no address of PenguinSlicer', str(caught.exception))
 
     def test_a_trailing_slash_is_stripped_on_save(self):
         self.write(backend_url='https://example.test/')
@@ -167,7 +188,7 @@ class TestBackendUrlPolicy(ConfigTempFile):
         with open(self.path, 'rb') as fh:
             self.assertEqual(set(tomllib.load(fh)),
                              {'backend_url', 'connector_id', 'printer_ip', 'printer_serial',
-                              'access_code', 'printer_name', 'printer_model', 'token', 'dev'})
+                              'access_code', 'printer_name', 'printer_model', 'token'})
 
 
 class TestWaitForConfig(ConfigTempFile):
@@ -258,7 +279,7 @@ class TestWaitForConfig(ConfigTempFile):
         self.assertEqual(got.connector_id, 'd3f8a61c09b27e450')
         self.assertEqual(len(logged), 1)
         self.assertIn('it is not saved as UTF-8 text; save it as UTF-8, or run '
-                      '`python -m penguin_delivery_connector pair` again', logged[0])
+                      '`uv run connector.py pair` again', logged[0])
         self.assertNotIn('sudo', logged[0])
 
     def test_a_missing_file_names_the_command_that_works_on_every_system(self):
@@ -271,8 +292,7 @@ class TestWaitForConfig(ConfigTempFile):
 
         cfg.wait_for_config(self.path, sleep=sleep, clock=lambda: 0.0,
                             log=lambda *a: logged.append(' '.join(str(x) for x in a)))
-        self.assertIn("run `python -m penguin_delivery_connector pair --backend <PenguinSlicer's "
-                      "address>` first", logged[0])
+        self.assertIn("run `uv run connector.py pair` first", logged[0])
         self.assertNotIn('sudo', logged[0])
 
 

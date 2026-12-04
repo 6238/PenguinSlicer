@@ -27,6 +27,12 @@ class RelayUnreachable(RelayError):
     being deployed; the connector waits and asks again."""
 
 
+class RelayRedirected(RelayError):
+    """The server answered a redirect (300 to 399). The connector follows none: a redirect
+    would carry its token, or a download's secret, to wherever the answer pointed. The line
+    names the route and never the place, which anyone on a plain connection could choose."""
+
+
 class DownloadCorrupt(RelayError):
     """The sliced file arrived, but not as the relay described it: the wrong length or the
     wrong checksum. Retrying may help; starting it would not."""
@@ -194,10 +200,15 @@ class RelayClient:
             headers['Authorization'] = f'Bearer {token}'
         try:
             fn = self._session.post if method == 'POST' else self._session.get
-            response = fn(self._url(path), headers=headers,
+            response = fn(self._url(path), headers=headers, allow_redirects=False,
                           timeout=self.timeout if timeout is None else timeout, **kwargs)
         except requests.RequestException as e:
             raise RelayUnreachable(f"{method} {shown} failed: {_reason(e)}") from e
+        if 300 <= response.status_code < 400:
+            response.close()
+            raise RelayRedirected(
+                f"{method} {shown} answered {response.status_code}, a redirect: the printer "
+                "connector follows none; check PenguinSlicer's address")
         # Every answer, whatever its status, says what the relay can do now; no header is none.
         self.relays_abilities = abilities.parse(response.headers.get(abilities.HEADER))
         return response

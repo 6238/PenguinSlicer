@@ -209,7 +209,7 @@ person or two people on the telephone.
    whose address had to be typed has neither, and PenguinSlicer then names it "Bambu
    Lab printer". The pair command shows the code and keeps it in a small file of its own
    beside the connector's settings, never in the settings themselves, until the connector has
-   its token. The connector's run command shows the code too and, every thirty seconds,
+   its token. The connector's run command shows the code too and, every six seconds,
    offers the relay the code, its connector id and the printer's name and model. The relay
    remembers, in its memory only, which connector is offering which code.
 2. **A user types the code into PenguinSlicer, once.** Any signed-in user of the group
@@ -1075,7 +1075,7 @@ printer is a considered guess until the session at the H2S.
 | Every 10 seconds while printing (built; 5 seconds without the held wait) | The age of percent and time left on screen; six requests a minute for each printing connector | The design | A fake-clock test |
 | Online within 2 minutes (built) | When the icon says Offline and Send is disabled | Two missed rounds of an idle connector | A fake-clock test |
 | Stale after more than 40 seconds (built) | How long a connector that died mid-print goes unnoticed | Four missed syncs | A fake-clock test |
-| A pairing code offered every 30 seconds (built) | How long after a code is typed the connector has its token, and how soon after a restart of the front server a code can be typed | A proposal | A fake-clock test |
+| A pairing code offered every 6 seconds (built), with no setting | How long after a code is typed the connector has its token, and how soon after a restart of the front server a code can be typed | The fastest the relay's ten offers a minute from one address allows | A fake-clock test |
 | About fifty idle connectors (the design) | How many printers one front server serves | One thread for each held wait, of 100 | On one machine, the front server's test of fifty idle connectors' held syncs beside forty progress streams, on 107 threads; the hosted front server's memory with fifty held syncs is still to be measured |
 | A comment line on a quiet progress stream every 15 seconds (built) | Keeps a page's connection open through Cloudflare and Railway | Their limits on a request without data | A test |
 | Retry waits from 5 to 60 seconds, each shortened by up to a quarter at random (built) | How hard connectors press a relay that is down, and that they do not return together | A proposal | Tests with a fixed random source |
@@ -1288,8 +1288,9 @@ pages' requests, and for the connector on a connector's requests, so that two us
 or two connectors, cannot use up each other's allowance. Wrong pairing codes are counted for
 each signed-in user. The offer of a pairing code, which has neither a user nor a connector
 behind it, is limited to sixty a minute for the whole relay, which at one offer from
-each unpaired connector every thirty seconds is room for thirty unpaired connectors offering
-at once. Offers are also counted for the address they came from, so that one stranger
+each unpaired connector every six seconds is room for six unpaired connectors offering
+at once. One unpaired connector uses the whole of its address's ten offers a minute, so a
+second one behind the same address waits for the time the relay tells it. Offers are also counted for the address they came from, so that one stranger
 cannot use up everyone's offers. As built, that address is the one the connection comes
 from; once the front server is hosted behind Cloudflare, it is to be the address
 Cloudflare reports, which is the front server's to work out in phase 3. The front server's own limits, such
@@ -1304,7 +1305,7 @@ stop-followings and unpairings, and 10 wrong pairing codes; for each connector, 
 and 60 for the whole relay. An offer is counted for its address first, and only one its
 address allows counts toward the sixty, so a stranger offering without pause from one
 address is stopped after ten and takes nothing from anyone else. Six addresses offering
-without pause, or thirty unpaired connectors offering at their own pace, do use up the sixty:
+without pause, or six unpaired connectors offering at their own pace, do use up the sixty:
 pairing then waits for the minute to pass, for everybody; that is accepted for now. A
 wrong code is counted before the answer, so that typings sent together cannot pass the
 user's ten. Of two connectors offering the same code, neither is paired. A user over a limit reads
@@ -1567,10 +1568,8 @@ to do, whole only once at each connection and as the changed values after that; 
 can have it send any message at all, one that is not a status document or not readable
 among them, so that what the connector passes on is tested with more than it understands. It
 can also take an upload slowly, at a pace it is given, so that a person or a test on one
-machine sees the share of a plate sent rise as it would over a real network; and the connector
-can be told to offer its pairing code more often than every thirty seconds, which the tests
-on one machine use so as not to wait half a minute at each pairing. Neither changes what a
-real printer or a connector in use does.
+machine sees the share of a plate sent rise as it would over a real network. That changes
+nothing a real printer does.
 
 **What it can prove.** That the real connector, with the real printer library, works over
 real connections, which fakes inside the process cannot show. Only this suite can show a

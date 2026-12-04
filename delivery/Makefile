@@ -12,7 +12,9 @@
 #   make test-together   the together run on real threads and a fake clock (in-process and
 #                        over loopback)
 #   make together        the together run, printing every state change
-#   make connector-tarball  the connector alone, as one archive, in dist/
+#   make test-uv         connector.py with the installed uv: fetched, changed, and with the
+#                        server not answering (loopback only; the only check of how this uv
+#                        keeps a script's environment)
 #   make hardware-smoke  starts a REAL print on a REAL printer; see connector/tests/hardware_smoke.py
 #   make printer-messages LOG=<folder> [CONNECTOR=<id>] [FROM=<time>] [TO=<time>]
 #                        what the printer messages in a log folder hold, per connector and hour
@@ -21,11 +23,11 @@
 #                        settings' config.toml) is in any printer message; never prints it
 
 .PHONY: install test test-parallel test-repeat slowest coverage test-properties test-sim \
-        test-upstream upgrade-printer-library test-together together connector-tarball \
+        test-upstream upgrade-printer-library test-together together test-uv \
         hardware-smoke printer-messages printer-messages-secret
 
 UV := uv run --project $(CURDIR)
-FAST := -m "not threads and not simulator and not properties"
+FAST := -m "not threads and not simulator and not properties and not uv"
 REPEATS ?= 10
 
 install:
@@ -74,19 +76,10 @@ test-together:
 together:
 	$(UV) python -m together $(ARGS)
 
-# The connector alone, as one archive: unpack it, `pip install ./penguinslicer-connector`
-# into a venv (its pyproject.toml carries the pins), then run it with
-# `python -m penguin_delivery_connector`. Staged through a directory rather than tar's
-# --transform, so it works with BSD tar as well as GNU tar.
-CONNECTOR_TARBALL ?= dist/penguinslicer-connector.tar.gz
-connector-tarball:
-	@rm -rf dist/penguinslicer-connector
-	@mkdir -p dist/penguinslicer-connector
-	@cp -R connector/penguin_delivery_connector connector/pyproject.toml dist/penguinslicer-connector/
-	@find dist/penguinslicer-connector -name __pycache__ -type d -prune -exec rm -rf {} +
-	@tar -C dist -czf $(CONNECTOR_TARBALL) penguinslicer-connector
-	@rm -rf dist/penguinslicer-connector
-	@echo "wrote $(CONNECTOR_TARBALL)"
+# One worker: each test runs the real uv several times, with its own cache and loopback
+# server on a port the system picks.
+test-uv:
+	$(UV) pytest -q -m uv -p no:randomly
 
 hardware-smoke:
 	$(UV) python connector/tests/hardware_smoke.py

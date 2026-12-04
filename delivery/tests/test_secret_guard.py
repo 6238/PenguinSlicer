@@ -6,9 +6,9 @@ so that the test itself passes."""
 import pytest
 
 from penguin_delivery_connector.config import ConnectorConfig
-from penguin_delivery_connector.run_loop import RunLoop
+from penguin_delivery_connector.telling import Telling
 
-from connector_fakes import FakePrinter, FakeRelay
+from connector_fakes import FakeRelay
 from records_before_the_rename import OLD_CONNECTOR_KEY  # the connector's old name, spelled once
 from service_fakes import ALEX, KEY, Bench, sliced_file
 
@@ -72,17 +72,47 @@ def test_a_secret_set_in_a_connectors_settings_after_their_creation_is_found(
     assert planted(no_secret_in_a_line, paired, detail=f'refused {value}')
 
 
+class LogFile:
+    def __init__(self):
+        self.lines = []
+
+    def write(self, text):
+        self.lines.append(text)
+
+
+def a_telling(shown, log_file=None):
+    return Telling(shown.append, log_file, None, lambda: 1796417467.0)
+
+
 def connector_said(guard, text, config=None):
-    """A line the connector's run loop writes to its screen, through the `log` it was given."""
+    """A line the connector writes to its screen, through the one object that says everything."""
     shown = []
     config = config or ConnectorConfig(backend_url='https://relay.test', token='signed-token-0123',
                                     access_code='40917253', pairing_code='B6MQDN77')
-    loop = RunLoop(config, FakeRelay(token=config.token), FakePrinter(), log=shown.append)
-    loop.log(text)
-    assert shown == [text]                 # the line still reaches the screen
+    a_telling(shown).say(text)
+    assert [line[20:] for line in shown] == [text]      # the line still reaches the screen
     hits = guard.found()
     guard.reset()
     return hits
+
+
+def test_a_secret_in_a_log_file_line_fails_the_test_that_wrote_it(no_secret_in_a_line):
+    ConnectorConfig(backend_url='https://relay.test', token='signed-token-0123',
+                    access_code='40917253')
+    log_file = LogFile()
+    a_telling([], log_file).note('relay_failed', 'refused signed-token-0123')
+    assert log_file.lines == ['refused signed-token-0123']
+    hits = no_secret_in_a_line.found()
+    no_secret_in_a_line.reset()
+    assert [secret for secret, _line in hits] == ['signed-token-0123']
+    assert hits[0][1][0] == 'connector log file'
+
+
+def test_the_pairing_code_in_a_log_file_line_is_not_a_finding(no_secret_in_a_line):
+    """The log file holds every screen line, the pairing code's among them."""
+    ConnectorConfig(backend_url='https://relay.test', pairing_code='B6MQDN77')
+    a_telling([], LogFile()).say('pairing code: B6MQ-DN77')
+    assert no_secret_in_a_line.found() == []
 
 
 @pytest.mark.parametrize('secret', ['signed-token-0123', '40917253', 'key'])
@@ -95,13 +125,39 @@ def test_a_token_access_code_or_key_on_the_connectors_screen_is_found(
 @pytest.mark.parametrize('text', ['ask your team', 'a Mentor', 'STUDENTS',
                                   f'Start the {OLD_CONNECTOR_KEY}.',
                                   'the computer beside the printer'])
-def test_an_old_word_on_the_connectors_screen_is_found(no_secret_in_a_line, text):
+def test_an_old_word_on_the_screen_fails_the_test_that_wrote_it(no_secret_in_a_line, text):
     shown = []
-    loop = RunLoop(ConnectorConfig(backend_url='https://relay.test'), FakeRelay(), FakePrinter(),
-                   log=shown.append)
-    loop.log(f'{text} to pair it')
-    assert no_secret_in_a_line.old_words() == [f'{text} to pair it']
+    a_telling(shown).say(f'{text} to pair it')
+    assert no_secret_in_a_line.old_words() == shown
+    assert shown[0].endswith(f' {text} to pair it')
     no_secret_in_a_line.reset()
+
+
+def test_an_old_word_only_in_the_log_file_is_not_a_screen_finding(no_secret_in_a_line):
+    a_telling([], LogFile()).note('relay_failed', 'ask your team')
+    assert no_secret_in_a_line.old_words() == []
+
+
+@pytest.mark.parametrize('text, fault', [
+    ('a print arrived', 'does not begin with a date and a time'),
+    ('2026-12-04 20:51:07 asked /printer/connector/sync', 'holds a route'),
+    ('2026-12-04 20:51:07 job j8f3a2c1 ended', "holds a delivery job's id"),
+    ('2026-12-04 20:51:07 sent part-j8f3a2c1.gcode.3mf', "holds a delivery job's id"),
+    ('2026-12-04 20:51:07 sent part.gcode.3mf', "holds a file's name"),
+    ('2026-12-04 20:51:07 sent the file part.gcode', "holds a file's name"),
+])
+def test_a_screen_line_out_of_its_rules_is_found(no_secret_in_a_line, text, fault):
+    """The scans of the screen's lines over the whole suite (secret_guard.screen_faults)."""
+    no_secret_in_a_line.note_screen(text)
+    assert no_secret_in_a_line.screen_faults() == [(text, fault)]
+    no_secret_in_a_line.reset()
+
+
+def test_a_screen_line_within_its_rules_is_no_finding(no_secret_in_a_line):
+    shown = []
+    a_telling(shown).say('The printer connector is running for PenguinSlicer at '
+                         'https://print.example:8443, with the printer Shop H2S.')
+    assert no_secret_in_a_line.screen_faults() == []
 
 
 def test_the_pairing_code_on_the_connectors_screen_is_not_a_finding(no_secret_in_a_line):

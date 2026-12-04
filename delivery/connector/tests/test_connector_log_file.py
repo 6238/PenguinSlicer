@@ -13,7 +13,7 @@ from penguin_delivery_connector import __main__ as main_mod
 from penguin_delivery_connector import log_file
 from penguin_delivery_connector.log_file import LogFile
 
-from connector_fakes import FakeClock
+from connector_fakes import FakeCheck, FakeClock
 from test_connector_cli import FakePrinterLink, PairTestCase, PingingRelay, RunTestCase
 
 #: Some wall-clock second; the expected text is made with the same conversion, so the test
@@ -212,9 +212,11 @@ class TestOnlyRunWritesIt(PairTestCase):
         args = main_mod.build_parser().parse_args(['status', '--config', self.path])
         with mock.patch.object(main_mod, 'PrinterLink', FakePrinterLink), \
              mock.patch.object(main_mod, 'RelayClient',
-                               lambda *a, **kw: PingingRelay(token='signed')):
+                               lambda *a, **kw: PingingRelay(token='signed')), \
+             mock.patch.object(main_mod, 'run_check', FakeCheck()):
             self.assertEqual(main_mod.cmd_status(args, out=io.StringIO(), clock=self.clock,
-                                                 sleep=self.clock.sleep), 0)
+                                                 sleep=self.clock.sleep,
+                                                 wall=lambda: 1_764_352_000.0), 0)
         self.assertFalse(os.path.exists(self.logs()))
         self.assertNotIn('logs', os.listdir(self.dir))
 
@@ -234,20 +236,24 @@ class TestRunWritesIt(RunTestCase):
         with open(os.path.join(self.dir, 'logs', 'connector.log'), encoding='utf-8') as fh:
             return fh.read()
 
-    def test_run_writes_each_screen_line_to_the_log_file_with_its_date_and_time(self):
+    def test_run_writes_each_screen_line_and_more_to_the_log_file_with_its_date_and_time(self):
         self.write_config()
         self.assertEqual(self.run_run(), 0)
         screen = [line for line in self.out.getvalue().splitlines() if line]
         written = self.read().splitlines()
-        self.assertEqual([line.split(' ', 2)[2] for line in written], screen)
-        self.assertTrue(any('is running for PenguinSlicer' in line for line in written))
+        # Every screen line, with the same date, and the notes between them.
+        for line in screen:
+            self.assertIn(line, written)
+        self.assertGreater(len(written), len(screen))
+        self.assertTrue(any('started for PenguinSlicer' in line for line in written))
         for line in written:
             self.assertRegex(line, r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ')
 
-    def test_the_screen_keeps_its_lines_without_a_date(self):
+    def test_the_screen_dates_its_lines_too(self):
         self.write_config()
         self.run_run()
-        self.assertTrue(self.out.getvalue().startswith('The printer connector, version'))
+        self.assertRegex(self.out.getvalue(),
+                         r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d The printer connector, version')
 
     def test_no_printer_message_is_written_to_it(self):
         self.write_config()

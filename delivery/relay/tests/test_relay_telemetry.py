@@ -131,6 +131,33 @@ def test_a_field_not_in_its_row_and_an_event_not_in_the_list_are_dropped_and_cou
     assert all(u['connector'] == CONNECTOR for u in unknown)
 
 
+def test_a_note_is_written_with_its_kind_and_its_own_fields_cleaned(bench):
+    sent = {'kind': 'upload_retry', 'delivery': 'j8f3a2c10', 'attempt': 2, 'wait_s': 7.5,
+            'went': True, 'said': 'the code 7K3M-Q9XW was refused'}
+    answer = post(bench, body([report(1, 'note', sent)]), token=bench.token)
+    assert answer.get_json() == {'accepted_through': 1}
+    [(event, line)] = lines(bench)
+    assert event == 'note'
+    assert list(line)[:len(HEAD) + 1] == HEAD + ['kind']
+    assert sorted(list(line)[len(HEAD):]) == sorted(sent)
+    assert line['kind'] == 'upload_retry' and line['delivery'] == 'j8f3a2c10'
+    assert (line['attempt'], line['wait_s'], line['went']) == (2, 7.5, True)
+    assert line['said'] == 'the code <code> was refused'
+    assert bench.log.events('telemetry_unknown') == []
+
+
+def test_a_notes_kind_that_is_not_a_word_its_object_fields_and_its_ninth_are_dropped(bench):
+    own = {f'f{n}': n for n in range(1, 10)}
+    sent = {'kind': 'Not A Word', 'thing': {'a': 1}, 'Bad-Name': 1, 'delivery': '../etc', **own}
+    post(bench, body([report(1, 'note', sent)]), token=bench.token)
+    [(_event, line)] = lines(bench)
+    assert 'kind' not in line and 'thing' not in line and 'Bad-Name' not in line
+    assert 'delivery' not in line
+    assert [name for name in line if name.startswith('f')] == [f'f{n}' for n in range(1, 8)]
+    [unknown] = bench.log.events('telemetry_unknown')
+    assert (unknown['event'], unknown['count']) == ('note', 4)
+
+
 def test_unknown_lines_are_written_at_most_once_a_minute_for_each_connector(bench):
     post(bench, body([report(1, 'nope')]), token=bench.token)
     post(bench, body([report(2, 'nope')]), token=bench.token)
