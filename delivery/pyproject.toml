@@ -45,6 +45,14 @@ addopts = ["-p", "no:cacheprovider", "--strict-markers", "--import-mode=importli
 # can fill memory.
 timeout = 30
 timeout_method = "signal"
+# A passing run prints no warning summary. The one warning every run gave, at each connection
+# to the printer or the simulated printer, is filtered by its exact category, message and
+# module: the printer library (bambulabs_api, mqtt_client.py) calls paho-mqtt's tls_set without a
+# tls_version, so paho builds its context with ssl.PROTOCOL_TLS, deprecated since Python 3.10.
+# Neither library is ours to change, and that context is the one the printer accepts.
+filterwarnings = [
+    "ignore:ssl.PROTOCOL_TLS is deprecated:DeprecationWarning:paho.mqtt.client",
+]
 markers = [
     "known_fault: pins a known fault's CURRENT wrong behaviour; to be fixed in hardening, which flips the assertion",
     "threads: runs the together run on real threads (and loopback sockets) on a fake clock that moves in turns; not in the fast suite (make test-together)",

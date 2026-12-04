@@ -1568,12 +1568,13 @@ Rules a manager can hold the builder to:
 Beside these everyday tests, one joined suite runs the real front server and the real
 slice service together on one machine, with the slice service's stand-in for Orca
 ([Keeping it true](../docs/architecture.md#keeping-it-true)). It is a short smoke run, about
-a minute as a whole, of only what real processes can show: that the real parts agree with
-each other, start, and survive a stop or a restart. Every other behaviour is tested once, in
-the everyday tests of the component that owns it. No test in it waits on real time: each
+twenty seconds as a whole, of only what real processes can show: that the real parts agree
+with each other, start, and survive a stop or a restart. Every other behaviour is tested once,
+in the everyday tests of the component that owns it. No test in it waits on real time: each
 interval it would wait through, such as how often this server gathers the slice service's
-lines or how often the page asks the printer's status, is a setting that the run sets near
-zero, and a test that takes too long fails and says so. Over HTTP, as the wizard makes the
+lines, how often the page asks the printer's status or how long the page waits before it tries
+again, is a setting that the run sets to a few hundredths of a second, with the relay's limits
+on requests a minute raised to match, and a test that takes too long fails and says so. Over HTTP, as the wizard makes the
 requests, it walks once from uploading real parts of the robot to the download; and it
 kills the slice service mid-slice, stops it as a deploy does, and stops this server while a
 slice ends, each time checking that nothing is lost. Beside it, one walk from upload to

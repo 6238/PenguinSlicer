@@ -250,15 +250,20 @@ def page_files(folder):
 #: The front server's intervals, shortened for the run so that no test waits on real time
 #: (front/README-details.md, "Secrets and settings"): the gathering of the slice service's lines
 #: (5 s by default), which a stopping slice service waits for; the relay's hold of an idle
-#: connector's sync (55 s); and the page's asks of the printer's status (10 s). The relay counts
-#: an idle connector's syncs (120 a minute) and a user's asks of the status (120 a minute) in a
-#: window of a minute that it opens at the first and does no pacing within, so a fifth of a
-#: second makes about five a second and stays inside each count for the 24 s a test with its own
-#: front server would need to reach it, longer than any test of the run lasts. The relay's 40 s
-#: before a running print is stale is left as it is: it is a threshold, not a wait, which no test
-#: of the run reaches, and shorter it would only make a running print look quiet.
-FRONT_INTERVALS = {"PENGUIN_LOG_GATHER_S": "0.05", "PENGUIN_RELAY_HELD_WAIT_S": "0.2",
-                   "PENGUIN_PRINTER_POLL_S": "0.2"}
+#: connector's sync (55 s); the page's asks of the printer's status (10 s); and the page's first
+#: wait before it tries a failed request again or opens a closed progress stream again, as it
+#: does across a restart of the front server (1 s, doubling); each 50 ms.
+#: At that rhythm a connector syncs and a page asks about twenty times a second, past the
+#: relay's counts a minute (120 syncs, 120 asks of the status, ten offers of a pairing code
+#: from one address, joined.printer), so the run raises those counts rather than wait
+#: (`PENGUIN_RELAY_RATE_LIMITS`). The relay's 40 s before a running print is stale is left as it
+#: is: it is a threshold, not a wait, so no test waits on it; and it must stay longer than the
+#: connector's silence while a front server restarts (a process's start-up, which no setting
+#: shortens), or the restart during a print would show the print gone quiet.
+FRONT_INTERVALS = {"PENGUIN_LOG_GATHER_S": "0.05", "PENGUIN_RELAY_HELD_WAIT_S": "0.05",
+                   "PENGUIN_PRINTER_POLL_S": "0.05", "PENGUIN_RETRY_FIRST_WAIT_S": "0.05",
+                   "PENGUIN_RELAY_RATE_LIMITS": "syncs_per_minute=100000,status_per_minute=100000,"
+                                                "offers_per_address_per_minute=100000"}
 
 
 class FrontServer:

@@ -10,15 +10,15 @@ know when something has settled. Every other case of the printer's page (a busy 
 sending, a refresh, a print gone quiet, a failed print, unpairing) is held by the wizard's own
 suites against the fake front server, and the relay's rules by printer delivery's.
 
-Every wait is on an event behind the suite's backstop, and no interval waited on is longer than
-a second: the page asks the printer's status every fifth of a second (the front server's
+Every wait is on an event behind the suite's backstop, and every interval waited on is tens of
+milliseconds: the page asks the printer's status every 50 ms (the front server's
 `PENGUIN_PRINTER_POLL_S`, `joined.servers.FRONT_INTERVALS`), so the icon follows a print at
 that rhythm; the print card follows the delivery job's progress stream. The simulated printer
-plays its print one status document a second (`PRINT_STEP_S`, the connector's own rhythm of
-looking at the printer), and reads an upload at a
-pace (`upload_rate`) on the plate whose sliced file is padded to a size (`pad_sliced_files`), so
-that its share sent is seen on its way. The connector offers its pairing code every second
-(`joined.printer.OFFER_S`, the least it takes)."""
+plays its print one status document every tenth of a second (`joined.printer.STEP_S`, several
+of the connector's looks at the printer, `joined.printer.CONNECTOR_INTERVALS`), and reads an
+upload at a pace (`upload_rate`) on the plate whose sliced file is padded to a size
+(`pad_sliced_files`), so that its share sent is seen on its way. The connector offers its
+pairing code every 50 ms (`joined.printer.OFFER_S`)."""
 
 import pytest
 
@@ -28,17 +28,12 @@ from joined.wizard_printer import (PAIRED, close_details, last_print_note, open_
                                    pair_in_the_details, press_send, seen, sliced_to_send,
                                    wait_card, wait_icon, watch)
 
-#: The padded sliced file and the pace of the simulated printer's upload: about a second on its
-#: way, several of the page's asks of the printer's status and of the connector's syncs of a
-#: delivery job's progress (each a fifth of a second apart), and a file larger than the kernel's
+#: The padded sliced file and the pace of the simulated printer's upload: about a quarter of a
+#: second on its way, several of the page's asks of the printer's status and of the connector's
+#: syncs of a delivery job's progress (each 50 ms apart), and a file larger than the kernel's
 #: buffers on loopback hold, so the share sent rises.
 PADDED_BYTES = 8 * 1024 * 1024
-PACE = 8 * 1024 * 1024
-#: The simulated printer's seconds between two status documents of a print, in the two walks that
-#: check every stage of the print card: no shorter than the connector's look at the printer, once
-#: a second (its loop's tick, which no setting shortens), or a stage such as Heating can fall
-#: between two looks and never reach the page.
-PRINT_STEP_S = 1.0
+PACE = 32 * 1024 * 1024
 
 
 def kinds(cards):
@@ -51,7 +46,6 @@ def kinds(cards):
     return out
 
 
-@pytest.mark.printer_step(PRINT_STEP_S)
 @pytest.mark.upload_rate(PACE)
 def test_a_user_pairs_slices_sends_and_follows_the_print_to_the_last_print_note(
         wizard, wizard_front, wizard_connector, simulated_printer, slice_service):
@@ -113,7 +107,6 @@ def test_a_user_pairs_slices_sends_and_follows_the_print_to_the_last_print_note(
     assert w.problems == []
 
 
-@pytest.mark.printer_step(PRINT_STEP_S)
 def test_the_front_server_restarted_during_a_print_the_pages_stream_comes_back_and_it_goes_on(
         wizard, wizard_front, wizard_connector, simulated_printer):
     w = wizard()

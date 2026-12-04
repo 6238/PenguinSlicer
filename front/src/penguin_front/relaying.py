@@ -28,6 +28,7 @@ from .keeping import Use
 from .log import as_text, jsonable
 from .records import UnreadableRecord, read_record
 from .relay_store import RelayStore
+from .settings import SettingError
 
 #: The form of a slice job's id (as `asking` reads one).
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -311,9 +312,21 @@ def make_relay(relay_package, *, settings, bucket, clock, log):
         secret_keys=keys,
         settings=relay_package.RelaySettings(dev=settings.dev_identity,
                                              printer_messages=settings.printer_messages,
-                                             **relay_intervals(settings)),
+                                             **relay_intervals(settings),
+                                             **relay_rate_limits(relay_package, settings)),
     )
     return relay, made
+
+
+def relay_rate_limits(relay_package, settings):
+    """The relay's counts a minute the front server's settings raise
+    (PENGUIN_RELAY_RATE_LIMITS); a name the relay's settings do not hold stops the start."""
+    known = set(getattr(relay_package.RelaySettings, "__dataclass_fields__", ()))
+    unknown = sorted(set(settings.relay_rate_limits) - known)
+    if unknown:
+        raise SettingError("PENGUIN_RELAY_RATE_LIMITS",
+                           f"the relay has no count a minute named {', '.join(unknown)}")
+    return dict(settings.relay_rate_limits)
 
 
 def relay_intervals(settings):

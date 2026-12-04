@@ -2652,8 +2652,9 @@ and then printer delivery's real one):
   `secret_keys=SecretKeys(current, previous)` from the two settings, and
   `settings=RelaySettings(dev=<the development identity>, printer_messages=…)`, with
   `held_wait_s` and `stale_after_s` only when `PENGUIN_RELAY_HELD_WAIT_S` and
-  `PENGUIN_RELAY_STALE_AFTER_S` give them (`relaying.relay_intervals`) and no other field
-  set. With the
+  `PENGUIN_RELAY_STALE_AFTER_S` give them (`relaying.relay_intervals`), the counts a minute
+  that `PENGUIN_RELAY_RATE_LIMITS` names (`relaying.relay_rate_limits`, a name the relay's
+  settings do not hold being `SettingError`), and no other field set. With the
   development identity on and no key given, the current key is 32 random bytes made at start
   and kept in memory only, and the start writes the line `relay_key_made` after its `start`
   line, as for the cookie key.
@@ -3001,18 +3002,26 @@ addresses with no path (a trailing `/` is dropped), no user or password, and a p
 given, from 1 to 65535. The three folders are absolute paths. `PENGUIN_VERSION` has the
 version's form and a real date and time. `PENGUIN_GROUPS_REREAD` is `never` (the default) or a whole number of
 seconds of at least 1. `PENGUIN_FRONT_THREADS` is a whole number from 1 to 1,000.
-`PENGUIN_FRONT_STOP_S` is unset or a whole number of at least 1. The four intervals a
+`PENGUIN_FRONT_STOP_S` is unset or a whole number of at least 1. The five intervals a
 joined run on one machine shortens, so that no test waits on real time, are each unset or a
 number of seconds above zero with at most three decimals: `PENGUIN_LOG_GATHER_S`, the
 seconds between two gatherings of the slice service's lines (5 unset, `LOG_GATHER_S`);
 `PENGUIN_RELAY_HELD_WAIT_S` and `PENGUIN_RELAY_STALE_AFTER_S`, the relay's `held_wait_s` and
 `stale_after_s`, passed to it only when given ([Running the relay](#running-the-relay-from-phase-5));
-and `PENGUIN_PRINTER_POLL_S`, which, given, the front server writes into the page it serves as
+`PENGUIN_PRINTER_POLL_S`, which, given, the front server writes into the page it serves as
 `<meta name="penguinslicer-printer-poll-s" content="…">` after the version's tag, the page then
-asking the printer's status that many seconds apart instead of its ten. The figure is written
+asking the printer's status that many seconds apart instead of its ten; and
+`PENGUIN_RETRY_FIRST_WAIT_S`, which, given, it writes after that as
+`<meta name="penguinslicer-retry-first-wait-s" content="…">`, the page then waiting that long
+instead of its one second before it tries a failed request again or opens a closed progress
+stream again, the later waits doubling from it as before. Each figure is written
 whole, in plain digits with up to three decimals and no trailing zeros (`999999.5`, `40`), the
 only form the page reads; an `index.html` with no `>` after the version's placeholder cannot
-take the tag, and with the setting given is `PagesUnusable`. `PENGUIN_COOKIE_KEY`, when
+take the tags, and with either setting given is `PagesUnusable`. `PENGUIN_RELAY_RATE_LIMITS`
+raises the relay's counts of requests a minute for such a run, whose near-zero intervals make
+more requests than production does: unset, or `name=count` pairs joined by commas, each name a
+field of the relay's settings ending in `_per_minute` named once and each count a whole number
+from 1 to 1,000,000 (`syncs_per_minute=6000,status_per_minute=6000`). `PENGUIN_COOKIE_KEY`, when
 the development identity is off, must be set and not empty; its value never appears in the
 settings' printed form. From phase 5 (built), `PENGUIN_RELAY_SECRET_KEY`, when the
 development identity is off, must be set to 64 hexadecimal digits (either case), read as its
@@ -3084,6 +3093,8 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_LOG_GATHER_S` | unset: 5 s | unset |
 | `PENGUIN_RELAY_HELD_WAIT_S`, `PENGUIN_RELAY_STALE_AFTER_S` (phase 5) | unset: the relay's 55 s and 40 s | unset |
 | `PENGUIN_PRINTER_POLL_S` (phase 5) | unset: the page's 10 s | unset |
+| `PENGUIN_RETRY_FIRST_WAIT_S` | unset: the page's 1 s | unset |
+| `PENGUIN_RELAY_RATE_LIMITS` (phase 5) | unset: the relay's own counts | unset |
 
 **The relay's key on one machine** (phase 5, built). With the development identity on and
 `PENGUIN_RELAY_SECRET_KEY` unset, the front server makes a random key of 32 bytes when it
@@ -3151,8 +3162,13 @@ and the folders it gave them, never by importing their code. As built:
   collected at start after it ended while the front server was down; and a stopping slice
   service exiting once its last lines are gathered. No test waits on real time: the
   intervals a test would wait through are settings the run sets near zero, among them this
-  server's `PENGUIN_LOG_GATHER_S`, `PENGUIN_RELAY_HELD_WAIT_S` and `PENGUIN_PRINTER_POLL_S`
-  ([its README](../together/README.md#no-real-waits)), and a test over its bound fails.
+  server's `PENGUIN_LOG_GATHER_S`, `PENGUIN_RELAY_HELD_WAIT_S`, `PENGUIN_PRINTER_POLL_S` and
+  `PENGUIN_RETRY_FIRST_WAIT_S`, with the relay's counts a minute raised to match
+  (`PENGUIN_RELAY_RATE_LIMITS`) ([its README](../together/README.md#no-real-waits)), and a test
+  over its bound fails. A stop sent the moment the start line is written is held by this
+  server's fast suite (`tests/test_server.py`,
+  `test_a_stop_sent_as_the_start_line_is_written_ends_the_serving_with_the_stop_line`), with the
+  real signal and no second process.
 - **One walk with the real Orca**, `make -C together test-orca`, outside `make -C together
   test`: the same walk for one small real plate with the pinned Orca, under the real-Orca
   lock (`flock /var/tmp/penguin-locks/real-orca.lock`), the downloaded sliced file checked
@@ -3273,7 +3289,7 @@ printer delivery's suite (`delivery/tests/test_abilities_together.py` and its de
 keys tests), and the header's passage through the front server is held by
 `tests/test_connector_routes.py`. What the
 joining found is in [the seam of the front server and the relay](../docs/orchestration/printer/seam-front-relay.md).
-The connector offers its pairing code every second in the suite (`run --pairing-offer-seconds`,
+The connector offers its pairing code every 50 ms in the suite (`run --pairing-offer-seconds`,
 `joined.printer.OFFER_S`; 30 s by default), and its other rhythms are shortened likewise
 ([the suite's README](../together/README.md#no-real-waits)).
 
@@ -3284,8 +3300,9 @@ through pairing in the printer details, a plate sliced and sent from the Send st
 card and the icon following the delivery job through every stage (the share sent on both, the
 simulated printer reading the upload at a pace, `--upload-bytes-per-second`, of a sliced file
 padded to 8 MB) to the last-print note; and the front server restarted during a print, the
-stream back and the print on to its end. The page asks the printer's status every fifth of a
-second in the suite (`PENGUIN_PRINTER_POLL_S`). Every other case of the printer's page is held by the
+stream back and the print on to its end. The page asks the printer's status every 50 ms in the
+suite (`PENGUIN_PRINTER_POLL_S`) and opens a closed stream again 50 ms after it closed
+(`PENGUIN_RETRY_FIRST_WAIT_S`). Every other case of the printer's page is held by the
 wizard's own suites against its fake front server.
 With the real Orca, `tests_orca/test_real_orca_printer.py` in `make -C together test-orca`. What
 the joining found is in [the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md).

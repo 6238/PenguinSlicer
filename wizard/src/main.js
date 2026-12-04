@@ -35,6 +35,7 @@ import { createParts } from './parts.js';
 import { createSettings } from './settings.js';
 import { createReports, watchUncaught } from './reports.js';
 import { createReloader } from './reloading.js';
+import { retryFirstWaitOf, setRetryFirstWaitS } from './retry.js';
 import { realClock, steadyClock } from './seams/clock.js';
 import { goTo, pageAddress, reloadPage } from './seams/location.js';
 import { createSignInTrip, quietMoments } from './signing-in.js';
@@ -47,6 +48,10 @@ import { createStorage } from './storage.js';
 
 const meta = document.querySelector('meta[name="penguinslicer-version"]');
 const version = meta ? meta.content : '';
+// The first wait of retrying, from the page's tag when the front server wrote one (its setting
+// PENGUIN_RETRY_FIRST_WAIT_S, for a joined run that waits on no real time).
+const retryMeta = document.querySelector('meta[name="penguinslicer-retry-first-wait-s"]');
+setRetryFirstWaitS(retryFirstWaitOf(retryMeta ? retryMeta.content : null));
 
 const store = createStore();
 // A request answered front.not_signed_in sends the page on the sign-in trip, once a tab.

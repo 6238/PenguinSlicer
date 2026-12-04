@@ -69,10 +69,19 @@ class Settings:
     #: (PENGUIN_RELAY_STALE_AFTER_S); None, the relay's own defaults.
     relay_held_wait_s: float | None = None
     relay_stale_after_s: float | None = None
+    #: The relay's counts of requests a minute that the settings raise
+    #: (PENGUIN_RELAY_RATE_LIMITS, `name=count,...`, each name a field of the relay's settings
+    #: ending in `_per_minute`); empty, the relay's own. A joined run whose intervals are near
+    #: zero makes more requests a minute than production does.
+    relay_rate_limits: dict = field(default_factory=dict)
     #: Seconds between the page's asks of the printer's status (PENGUIN_PRINTER_POLL_S); None,
     #: the page's own figure. Given, the front server writes it into the page it serves
     #: (pages.py).
     printer_poll_s: float | None = None
+    #: The page's first wait before it tries a failed request again, or opens a closed progress
+    #: stream again (PENGUIN_RETRY_FIRST_WAIT_S); None, the page's own figure. Given, the front
+    #: server writes it into the page it serves (pages.py).
+    retry_first_wait_s: float | None = None
 
     @classmethod
     def from_environ(cls, environ=None):
@@ -115,7 +124,9 @@ class Settings:
             log_gather_s=_seconds(env, "PENGUIN_LOG_GATHER_S", 5.0),
             relay_held_wait_s=_seconds(env, "PENGUIN_RELAY_HELD_WAIT_S", None),
             relay_stale_after_s=_seconds(env, "PENGUIN_RELAY_STALE_AFTER_S", None),
+            relay_rate_limits=_rate_limits(env, "PENGUIN_RELAY_RATE_LIMITS"),
             printer_poll_s=_seconds(env, "PENGUIN_PRINTER_POLL_S", None),
+            retry_first_wait_s=_seconds(env, "PENGUIN_RETRY_FIRST_WAIT_S", None),
         )
 
 
@@ -211,6 +222,22 @@ def _seconds(env, name, default):
     if not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,3})?", value) or float(value) <= 0:
         raise SettingError(name, f"{value!r} is not a number of seconds above zero, such as 0.5")
     return float(value)
+
+
+def _rate_limits(env, name):
+    """`syncs_per_minute=6000,status_per_minute=6000`: each a count a minute of the relay's,
+    named once, from 1 to 1,000,000."""
+    value = env.get(name)
+    if not value:
+        return {}
+    limits = {}
+    for part in value.split(","):
+        found = re.fullmatch(r"([a-z][a-z_]*_per_minute)=([0-9]{1,7})", part)
+        if not found or not 1 <= int(found.group(2)) <= 1_000_000 or found.group(1) in limits:
+            raise SettingError(name, f"{part!r} is not one count a minute of the relay's, such "
+                                     "as syncs_per_minute=6000, named once, from 1 to 1000000")
+        limits[found.group(1)] = int(found.group(2))
+    return limits
 
 
 def _seconds_or_never(env, name):

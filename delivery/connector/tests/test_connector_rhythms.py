@@ -322,6 +322,49 @@ def test_the_printing_rhythm_given_to_the_loop_replaces_the_ten_seconds(tmp_path
     assert len(relay.syncs) == 2
 
 
+def test_the_taking_rhythm_given_to_the_loop_replaces_the_second(tmp_path, relay, runner):
+    # `run --sync-taking-seconds`: a setting for the joined suite, 1 s by default.
+    assert rl.SYNC_TAKING_SECONDS == 1.0
+    assert make_loop(tmp_path, relay)[0].sync_taking_seconds == 1.0
+    jobs = StepExecutor()                         # the job thread waits for a free printer
+    loop, clock = make_loop(tmp_path, relay, FakePrinter(running('Other.gcode.3mf')),
+                            runner=runner, executor=jobs, sync_taking_seconds=0.25)
+    relay.sync_job = dict(JOB)
+    loop.tick()
+    assert loop.running_job_id == JOB['id']
+    before = len(relay.syncs)
+    clock.advance(0.2)
+    loop.tick()
+    assert len(relay.syncs) == before             # not before its quarter of a second
+    clock.advance(0.05)
+    loop.tick()
+    assert len(relay.syncs) == before + 1
+
+
+def test_the_tick_given_to_the_loop_is_its_sleep_between_two_looks(tmp_path, relay):
+    # `run --tick-seconds`: a setting for the joined suite, 1 s by default. The loop sleeps
+    # it between two ticks, and a job's wait is cut into pieces no longer than it.
+    assert rl.TICK_SECONDS == 1.0
+    assert make_loop(tmp_path, relay)[0].tick_seconds == 1.0
+    loop, clock = make_loop(tmp_path, relay, tick_seconds=0.05)
+    slept = []
+
+    def sleep(seconds):
+        slept.append(seconds)
+        if len(slept) == 2:
+            loop.stop()
+
+    loop.sleep = sleep
+    loop.tick = lambda: None
+    loop.run_forever()
+    assert slept == [0.05, 0.05]
+    slept.clear()
+    loop.stopping.clear()
+    loop.sleep = lambda seconds: (slept.append(seconds), clock.advance(seconds))
+    assert loop._wait(JOB['id'], 0.12) is False
+    assert slept == pytest.approx([0.05, 0.05, 0.02])
+
+
 def test_a_paused_print_is_synced_every_ten_seconds_too(tmp_path, relay, runner):
     snapshot = dict(running('a.gcode.3mf'), state=printer_module.PAUSED)
     loop, clock = make_loop(tmp_path, relay, FakePrinter(snapshot), runner=runner)

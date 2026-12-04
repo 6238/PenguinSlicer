@@ -17,9 +17,12 @@ make -C together test-orca   # the three walks with the real Orca, under the rea
 make -C together test TESTS=tests/test_browser_printer.py   # part of the suite, with the same limits and Chromium
 ```
 
-The whole run took 39 to 43 s on an aarch64 Linux machine of 8 processors (Fri 2026-12-04,
-three runs), the wizard's build included; its slowest test about 12 s. The suite of 96 tests
-it replaced took about 1,060 s.
+The whole run took 18 to 21 s on an aarch64 Linux machine of 8 processors (Fri 2026-12-04,
+three runs in a row), the wizard's build included; pytest's own figure was 18 to 20 s, and its
+slowest tests the browser's two printer walks, about 4 s and 3 s, then the connector's story,
+about 2.5 s. With the intervals of the run before (a second's printer step, a fifth of a
+second's holds and polls) it took 43.5 s, the slowest tests 13.7, 12.0 and 6.9 s; the suite of
+96 tests before that took about 1,060 s.
 
 ## What the run holds
 
@@ -28,7 +31,7 @@ it replaced took about 1,060 s.
 | `test_walk.py`, upload to download over HTTP | the front server's whole HTTP interface to the slice service agrees, once |
 | `test_restarts.py`, a slice cut off by a crash | a slice service killed mid-slice; the page submits again and slices |
 | `test_restarts.py`, a stop drains | a slice service stopped as a deploy stops it ends the waiting slice, refuses new ones and finishes the running one before it exits |
-| `test_restarts.py`, collected at start | a slice that ended while the front server was down is collected by the next one, its end time crossing the seam in a form the front server takes; then a front server stopped just after its start stops cleanly |
+| `test_restarts.py`, collected at start | a slice that ended while the front server was down is collected by the next one, its end time crossing the seam in a form the front server takes |
 | `test_log.py`, the last lines at a stop | a stopping slice service exits only once the front server has gathered its last lines, each once |
 | `test_browser_walk.py` | the wizard's build in Chromium over the real servers: parts, layout, slice, the layer preview of the stand-in's file, Download's bytes, and the page's report in the log |
 | `test_browser_sign_in.py` | an open page following a slice signs in again by the trip when the front server restarts with a new cookie key, and comes back to the same slice job |
@@ -47,34 +50,48 @@ through is a setting, and the run sets it near zero; production keeps its defaul
 | Interval | Default | In the run | Setting |
 |---|---|---|---|
 | The front server's gathering of the slice service's lines, which a stopping slice service waits for | 5 s | 0.05 s | front server, `PENGUIN_LOG_GATHER_S` |
-| The relay's hold of an idle connector's sync | 55 s | 0.2 s | front server, `PENGUIN_RELAY_HELD_WAIT_S` |
-| The page's asks of the printer's status | 10 s | 0.2 s | front server, `PENGUIN_PRINTER_POLL_S`, written into the page it serves |
-| The connector's offer of its pairing code | 30 s | 1 s | connector, `run --pairing-offer-seconds` |
-| The connector's sync while the printer prints | 10 s | 0.2 s | connector, `run --sync-printing-seconds` |
-| The connector's longest wait after a relay that says it is stopping | 10 s | 0.2 s | connector, `run --restart-jitter-seconds` |
-| The simulated printer's step between two status documents of a print | 3 s | 0.3 s, 1 s in the printer walks in the browser | simulated printer, `--step-seconds` |
-| The simulated printer's reading of an upload, padded to 8 MB | as fast as it comes | 8 MB a second, about a second | simulated printer, `--upload-bytes-per-second` |
+| The relay's hold of an idle connector's sync | 55 s | 0.05 s | front server, `PENGUIN_RELAY_HELD_WAIT_S` |
+| The page's asks of the printer's status | 10 s | 0.05 s | front server, `PENGUIN_PRINTER_POLL_S`, written into the page it serves |
+| The page's first wait before it tries a failed request again or opens a closed progress stream again, as across a restart of the front server | 1 s, doubling | 0.05 s, doubling | front server, `PENGUIN_RETRY_FIRST_WAIT_S`, written into the page it serves |
+| The connector's offer of its pairing code | 30 s | 0.05 s | connector, `run --pairing-offer-seconds` |
+| The connector's look at the printer and at the relay's answers (its loop's tick) | 1 s | 0.02 s | connector, `run --tick-seconds` |
+| The connector's sync while it takes a delivery job | 1 s | 0.05 s | connector, `run --sync-taking-seconds` |
+| The connector's look at the printer after the start command | 2 s | 0.02 s | connector, `run --start-poll-seconds` |
+| The connector's sync while the printer prints | 10 s | 0.05 s | connector, `run --sync-printing-seconds` |
+| The connector's longest wait after a relay that says it is stopping | 10 s | 0.05 s | connector, `run --restart-jitter-seconds` |
+| The connector's first wait after a request that failed, as while the front server restarts | 5 s, doubling | 0.05 s, doubling | connector, `run --retry-seconds` |
+| The simulated printer's step between two status documents of a print | 3 s | 0.1 s | simulated printer, `--step-seconds` |
+| The simulated printer's reading of an upload, padded to 8 MB | as fast as it comes | 32 MB a second, about a quarter of a second | simulated printer, `--upload-bytes-per-second` |
 
 The front server's are in `joined/servers.py` (`FRONT_INTERVALS`), the connector's in
-`joined/printer.py` (`OFFER_S`, `CONNECTOR_INTERVALS`). Each is held to its figure by a fast test
-in its component. The relay counts an idle connector's syncs and a user's asks of the printer's
-status, 120 of each a minute, in a window of a minute that it opens at the first request and
-does no pacing within: at a fifth of a second a test would need 24 s with one front server to
-reach either count, longer than any test of the run lasts. Two floors remain. The connector
-offers its code at most once a second, since the relay takes ten offers a minute from one
-address. And the connector looks at the printer once a second (its loop's tick, which no
-setting shortens), so the two printer walks in the browser, which check every stage of the print
-card, keep the simulated printer's step at a second: a stage shorter than the look can fall
-between two looks and never reach the page. The relay's 40 s before a running print is stale
-(`PENGUIN_RELAY_STALE_AFTER_S`) is a threshold, not a wait: no test reaches it, and set short it
-would only make a running print look quiet, so the run leaves it.
+`joined/printer.py` (`OFFER_S`, `CONNECTOR_INTERVALS`), the simulated printer's there too
+(`STEP_S`) and in `tests/test_browser_printer.py` (`PACE`). Each setting is held to its default
+and to the figure given by a fast test in its component. The simulated printer's step is several
+of the connector's looks long, so that every stage of a print reaches the relay and the print
+card.
 
-**A bound on each test.** A test that takes longer than `TEST_BOUND_S` (25 s, about twice the
-slowest test's 12 s, in `tests/conftest.py`), its own servers' start-ups included, fails with a
+At these rhythms a connector syncs and a page asks the printer's status about twenty times a
+second, and a connector offers its pairing code as often: past the relay's counts a minute (120
+syncs, 120 asks of the status, ten offers from one address). Those counts are a floor that would
+otherwise keep an interval long, so the run raises them instead, with the front server's
+`PENGUIN_RELAY_RATE_LIMITS`; production keeps the relay's own.
+
+One figure the run leaves at its default: the relay's 40 s before a running print is stale
+(`PENGUIN_RELAY_STALE_AFTER_S`). It is a threshold, not a wait, so no test waits on it, and it
+must stay longer than the connector's silence while the front server restarts, which is a
+process's start-up and no setting shortens; shorter, the restart during a print would show the
+print gone quiet.
+
+A stop sent to the front server the moment its start line is written, a failure the joined suite
+once found, is held by the front server's fast suite with the real signal and no second process
+(`front/tests/test_server.py`), not here.
+
+**A bound on each test.** A test that takes longer than `TEST_BOUND_S` (10 s, over twice the
+slowest test's 4 s, in `tests/conftest.py`), its own servers' start-ups included, fails with a
 message that names this rule. A test over the bound waits on something real: find the wait and
 give its component a setting, rather than raise the bound. The run prints its ten slowest
-tests; a test that has grown by ten seconds or so, one of the components' intervals, can be
-under the bound and is found there.
+tests; a test that has grown by a second or two, one of the components' intervals, can be under
+the bound and is found there.
 
 ## How it runs
 

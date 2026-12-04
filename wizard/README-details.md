@@ -205,7 +205,7 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `ROW_SLOW_S` | 4 | A part's row says "Taking longer than usual; still trying…" | [decision 17](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
 | `RETRY_QUIET_S` | 20 | Failed retries before the panel line shows | The guide |
 | `RETRY_TOTAL_S` | 300 | Retrying in all, before "could not be reached"; also the resubmitting while the slice service stops | The guide |
-| `RETRY_FIRST_WAIT_S`, `RETRY_MAX_WAIT_S` | 1, 30 | The waits between attempts, doubling from the first to the cap | The guide |
+| `RETRY_FIRST_WAIT_S`, `RETRY_MAX_WAIT_S` | 1, 30 | The waits between attempts, doubling from the first to the cap; a page whose `<meta name="penguinslicer-retry-first-wait-s">` holds seconds above zero, which the front server writes only when its `PENGUIN_RETRY_FIRST_WAIT_S` is given (a joined run that waits on no real time), doubles from that instead (`retry.js`, `retryFirstWaitOf` and `setRetryFirstWaitS`, set once by `main.js`) | The guide; [the contract](../contracts/wizard-front-server.md#the-wizards-built-files) |
 | `RETRY_SPREAD` | 0.1 | A random spread on each wait, up to a tenth either way, so that many pages do not retry in step after a restart | This file |
 | `ATTEMPT_TIMEOUT_S`, `UPLOAD_ATTEMPT_TIMEOUT_S` | 15, 60 | An attempt whose headers do not arrive in this time from sending, or whose body then brings no bytes for this time, counts as failed ("the time the builder sets" in the contract) | This file |
 | `STREAM_REOPEN_FAIL_S` | 20 | A progress stream failing to reopen this long counts as a failed request | The guide |
@@ -4403,6 +4403,7 @@ the other components are: `wizard/` is a `uv` project of its own, with its own
 | `wizard/tests/python/` | The tools' tests, on pytest: the build, Node's version check, the trials' server and made parts, the first trial's plates, slicing client and verdicts, the vendored files' hashes and the real parts' hashes. Not `tests/tools/`: the repository's `.gitignore` ignores every folder named `tools/` |
 | `wizard/tests_browser/` | The tests that drive Chromium, with the fake front server in Python (`fake_front_server.py`, its default answers the contract's examples, which `tests/python/test_fake_front_server.py` checks in the fast suite), and `look.py`, the pictures of the panel beside the mockup's (`make -C wizard look`) |
 | `wizard/scripts/check_node.py` | Node's version check |
+| `wizard/scripts/quiet-reporter.mjs` | The fast suite's reporter on Node: one line for a passing run, each failed test whole |
 | `wizard/trials/` | The two opening trials of phase 2, their pages, scripts, plates and results ([wizard/trials/README.md](trials/README.md)) |
 | `wizard/build.py` | The build ([The wizard's built files](../contracts/wizard-front-server.md#the-wizards-built-files)) |
 | `wizard/dist/` | The built files; not committed |
@@ -4411,7 +4412,11 @@ the other components are: `wizard/` is a `uv` project of its own, with its own
 or later, with no npm package, in a random order (`--test-randomize`; the runner prints the
 seed, and `--test-random-seed=<seed>` repeats an order), each test bounded at 60 seconds;
 `make -C wizard test NODE_TEST_FLAGS=--test-concurrency=2` passes more flags to the runner, such
-as a bound on the files run at once on a machine shared with other builders. They
+as a bound on the files run at once on a machine shared with other builders. A passing run
+prints one line, Node's summary with the seed, the counts and the time
+(`scripts/quiet-reporter.mjs`, Node's reporter for the run); a failing run prints each failed
+test whole (its name, its file and line, the error with its diff and stack, and what its file
+wrote) before that line; `NODE_TEST_REPORTER=spec` prints a line for every test. They
 cover the geometry (faces, auto-orient, Arrange, the
 placement check against the shared plates), the plate configuration the page makes, the
 storage, retrying, progress streams, the slicing card's states and every row of this file's

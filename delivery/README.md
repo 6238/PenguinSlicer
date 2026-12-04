@@ -1772,9 +1772,12 @@ finished print, a restart of the front server while a print runs, and the connec
 reports about itself and the printer's messages in the log folder with no secret in them.
 Every other rule (the refusals, cancels, a print gone quiet, unpairing, restarts, a
 replaced key) is tested once, in this component's everyday tests on a fake clock. No joined
-test waits on real time: the connector's offer of its code, its sync while a print runs and
-its wait after a restart of the front server are each a setting of the connector's that the
-joined run shortens to a second or less, the defaults unchanged. On the wizard's side, the
+test waits on real time: the connector's offer of its code, how often it looks at the printer,
+its syncs while it sends a print and while a print runs, its look for the print after starting
+it, its wait after a restart of the front server and its first wait after a request that failed
+are each a setting of the connector's that the joined run shortens to a few hundredths of a
+second, the defaults unchanged; the relay's limits on requests a minute are raised for that run
+to match. On the wizard's side, the
 printer-status icon, pairing in the printer details, Send, the print card and the
 last-print note are built and walked over that chain ([the wizard's guide](../wizard/README.md)).
 

@@ -93,11 +93,14 @@ class SlicedFileGone(Exception):
 @dataclass(frozen=True)
 class RelaySettings:
     """The relay's figures. The front server sets `dev` and `printer_messages`, and
-    `held_wait_s` and `stale_after_s` only when its settings give them."""
+    `held_wait_s`, `stale_after_s` and the counts a minute only when its settings give them."""
     dev: bool = False
     held_wait_s: float = 55.0
     printer_messages: bool = True
     stale_after_s: float = 40.0
+    status_per_minute: int = 120
+    syncs_per_minute: int = 120
+    offers_per_address_per_minute: int = 10
 
 
 @dataclass(frozen=True)

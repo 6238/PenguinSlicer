@@ -179,6 +179,18 @@ def test_the_relay_made_is_the_real_one_with_what_the_front_server_supplies(app,
     assert relay.clock is ctx["clock"]
 
 
+def test_the_rate_limits_a_joined_run_raises_are_the_real_relays_own_counts(tmp_path, clock):
+    # The names the joined suite gives (together/joined/servers.py) are fields of the real
+    # relay's settings, and reach it.
+    given = "syncs_per_minute=6000,status_per_minute=6000,offers_per_address_per_minute=6000"
+    app = create_app(Settings.from_environ(environ(tmp_path, PENGUIN_RELAY_RATE_LIMITS=given)),
+                     clock=clock, log=Lines(), version="20261127T221405Z-ab12cd3",
+                     relay_package=real)
+    assert app.extensions["penguin_front"]["relay"].settings == real.RelaySettings(
+        dev=True, syncs_per_minute=6000, status_per_minute=6000,
+        offers_per_address_per_minute=6000)
+
+
 def paired(client, connector):
     """The development identity's group paired with the connector, its token collected and its
     first sync made."""

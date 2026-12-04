@@ -349,6 +349,12 @@ the content security policy).*
   `<meta name="penguinslicer-printer-poll-s" content="<seconds>">` just after the version's tag,
   and the page asks the printer's status that many seconds apart instead of its own ten. Unset,
   as when hosted, no such tag is written.
+- **The first wait of retrying, shorter.** Likewise, when the setting
+  `PENGUIN_RETRY_FIRST_WAIT_S` is given, the front server writes
+  `<meta name="penguinslicer-retry-first-wait-s" content="<seconds>">` after the version's tag
+  (after the printer's tag when both are written), and the page waits that long instead of its
+  own one second before it tries a failed request again or opens a closed progress stream
+  again, the later waits doubling from it. Unset, as when hosted, no such tag is written.
 - **Where the front server finds them.** The setting `PENGUIN_WIZARD_DIST`, the folder;
   unset, `wizard/dist/` of the checkout the front server runs from. A folder without
   `index.html` or without the placeholder stops the start with a log line naming the folder.
