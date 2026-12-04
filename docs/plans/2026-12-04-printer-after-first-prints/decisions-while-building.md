@@ -765,3 +765,12 @@ needs a change to waitress's parser by path, the bound was so before this batch,
 connector meets it; the front server's details now say plainly that the web server takes in
 up to 7,864,320 bytes of any request before the relay's limits apply, and the stale comment
 in `server.large_body_refusal` is corrected.
+
+**T4.8 (PR-4): the page's asking every second ends only on a printer it can read.** The
+thirty seconds count from the pairing's success in the tab (`quickly()` in
+`wizard/src/printer.js`), and the asking every second ends at the first answer whose
+`state` is other than `not_heard_from`, at a change of group, or at the thirty seconds; an
+answer that holds no printer the page can show (a refusal, or a body it cannot read) shows
+the grey dot as before and does not end it, since the connector has not been seen to report.
+The other way was to end it at any answer that is not `not_heard_from`, which would let one
+failed ask send the tab back to every ten seconds while the connector is about to report.

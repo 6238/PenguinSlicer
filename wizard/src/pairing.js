@@ -107,6 +107,7 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
         if (isPrinter(printer)) {
           printerStatus.show(printer);
           paired(printer);
+          printerStatus.quickly();
           printerStatus.refresh();
           return { ok: true };
         }
@@ -114,7 +115,7 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
         const shown = await printerStatus.refresh();
         if (store.get().group !== asked) return { ok: false };
         const now = shown && shown.printer;
-        if (now && now.state !== 'no_printer') { paired(now); return { ok: true }; }
+        if (now && now.state !== 'no_printer') { paired(now); printerStatus.quickly(); return { ok: true }; }
         error = sentenceOf(badAnswer(PATH, answer.status, JSON.stringify(answer.body ?? null)));
         return { ok: false };
       }
@@ -126,7 +127,7 @@ export function createPairing({ api, clock, store, panel, printerStatus }) {
         // the status came back about another group: it says nothing of this pairing
         if (store.get().group !== asked) return { ok: false };
         const printer = shown && shown.printer;
-        if (printer && printer.state !== 'no_printer') { paired(printer); return { ok: true }; }
+        if (printer && printer.state !== 'no_printer') { paired(printer); printerStatus.quickly(); return { ok: true }; }
       }
       if (report.code === RATE_LIMITED) rateLimited(answer);
       else error = sentenceOf(report);

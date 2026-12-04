@@ -214,6 +214,8 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `PART_MISSING_TRIES` | 2 | The times one submission's missing parts are uploaded again; a third `slice.part_missing` is shown as a failure | This file |
 | `RECONNECTED_LINE_S` | 5 | The slicing card's line "Reconnected at …" stays this long | The mockup's |
 | `PRINTER_POLL_S` | 10 | Asking for the printer's status (phase 5), within the user's 120 status requests a minute | [The contract](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status) |
+| `PAIRED_POLL_S` | 1 | Asking for the printer's status in the tab that has just paired, until its state is no longer `not_heard_from` | [The contract](../contracts/wizard-front-server.md#asking-every-second-after-a-pairing) |
+| `PAIRED_POLL_FOR_S` | 30 | The longest the tab that paired asks every `PAIRED_POLL_S`; then every `PRINTER_POLL_S` again | [The contract](../contracts/wizard-front-server.md#asking-every-second-after-a-pairing) |
 | `RELOAD_IDLE_S` | 120 | Time since the user last interacted before a reload for a new version | The guide; the contract |
 | `PLATE_UNUSED_H` | 12 | A stored plate no tab holds, unused this long, is dropped; a new tab takes up only a plate used more recently | The guide |
 | `SLICED_FILE_KEEP_S` | 7,200 | Two hours: the page's rule for telling the two "unknown" rows of a returning page apart | The guide |
@@ -3517,7 +3519,13 @@ a followed delivery job's end), never two at a time; `refresh()` resolves with `
 once the answer asked for is shown (one asked after any ask under way), so that a pairing whose
 answer was lost decides from it, and `show(printer)` puts the printer of a pairing's or an
 unpairing's answer on the icon at once; a change of the current group
-forgets the printer shown and asks at once. It keeps `printerStatus` in the store:
+forgets the printer shown and asks at once. `quickly()`, which `pairing.js` calls after a `201`
+with the printer and after each lost-answer recovery that finds the group paired (the `201` whose
+printer the page cannot read, and the wrong-code answer to a resend), asks every `PAIRED_POLL_S`
+instead, bringing a regular ask that is waiting forward, until an answer's `state` is other than
+`not_heard_from`, the current group changes, or `PAIRED_POLL_FOR_S` have passed; an answer with no
+printer the page can show does not end it, and a `429` is waited out as any other, shown nowhere.
+An unpairing and a refused code never call it (`tests/pairing.test.js`). It keeps `printerStatus` in the store:
 `{offered, printer, answeredAt}`, with `unpairedAt` once the page has seen the current group with
 no printer paired ([The user's last print](#the-users-last-print), "Unpairing"). `404` `front.no_such_request` (a front server of phase 2) is
 `offered` false: the icon is hidden and the page does not ask again, since the front server's next
@@ -3672,7 +3680,7 @@ and opens nothing in the panel ([When Send is not offered](#when-send-is-not-off
 
 | Answer | What the user sees |
 |---|---|
-| `201` with the printer, `state` `not_heard_from` | The form goes; a notification: "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it."; the icon shows the grey dot and "…" until the connector first reports, within about half a minute |
+| `201` with the printer, `state` `not_heard_from` | The form goes; a notification: "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it."; the icon shows the grey dot and "…" until the connector first reports, within about half a minute; meanwhile this tab asks `GET /api/printer` every `PAIRED_POLL_S`, for `PAIRED_POLL_FOR_S` at most ([The printer, from phase 5](#the-printer-from-phase-5), "As built, the printer's status") |
 | `404` `delivery.pairing_code_unknown`, printer delivery's one report for every wrong code | At once, in red under the field, its sentence: "No printer connector is showing that code right now. Check the code and try again in a moment." |
 | `409` `delivery.already_paired` | In red under the field, its sentence: "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code."; the page asks `GET /api/printer`, which shows the printer paired by the other page |
 | `429` `delivery.rate_limited`, with `Retry-After` | The field and the button off for the `Retry-After` seconds, with printer delivery's sentence: "Too many wrong codes. Wait a minute, then try again." |
@@ -4872,7 +4880,8 @@ names of before its rename (PR-2, `tests/user-words.test.js`). Their shapes are 
 in the pull request named:
 
 11. **The page asks every second after a pairing** until the printer's status says the pairing
-    is done (PR-4, T4.8). Not built.
+    is done (PR-4, T4.8). Built: `quickly()` in `wizard/src/printer.js`, called by `pairing.js`
+    ("As built, the printer's status"), against the fake front servers.
 12. **The print card's ticks, "not known yet" and the wait**: the stages the printer was seen
     in, a figure shown only once it is this print's, and a print waiting for a person in the
     printer's own words (PR-9, T9.6). Not built.

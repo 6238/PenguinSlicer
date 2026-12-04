@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createApi } from '../src/api.js';
-import { PRINTER_POLL_S, DETAILS_OPEN_MS, DETAILS_CLOSE_MS, LAST_PRINT_NOTE_H } from '../src/page-constants.js';
+import { PAIRED_POLL_FOR_S, PAIRED_POLL_S, PRINTER_POLL_S, DETAILS_OPEN_MS, DETAILS_CLOSE_MS, LAST_PRINT_NOTE_H } from '../src/page-constants.js';
 import { createPrinterStatus } from '../src/printer.js';
 import { PRINTER_STATES, detailsOf, iconOf, isPrinter, timeOfDay } from '../src/printer-model.js';
 import { createStore } from '../src/state.js';
@@ -242,6 +242,27 @@ test('a refusal, or an answer that holds no printer the page can show, shows the
   }
   await clock.advance(PRINTER_POLL_S * 1000);
   assert.equal(store.get().printerStatus.printer.state, 'no_printer');
+});
+
+test('quickly() asks every PAIRED_POLL_S while the state is not_heard_from, for PAIRED_POLL_FOR_S at most, and does nothing before the page opens', async () => {
+  const { clock, server, status } = setUp();
+  server.setPrinter(file('printer-paired.json'));
+  status.quickly();
+  await clock.advance(PAIRED_POLL_FOR_S * 1000);
+  assert.equal(asks(server), 0, 'nothing before start');
+  status.start();
+  await clock.advance(3000);
+  assert.equal(asks(server), 1);
+  // a regular ask is waiting: quickly() brings it to a second from now
+  status.quickly();
+  await clock.advance(PAIRED_POLL_S * 1000);
+  assert.equal(asks(server), 2);
+  await clock.advance((PAIRED_POLL_FOR_S - 1) * 1000);
+  assert.equal(asks(server), 1 + PAIRED_POLL_FOR_S);
+  await clock.advance(PRINTER_POLL_S * 1000 - 1);
+  assert.equal(asks(server), 1 + PAIRED_POLL_FOR_S, 'back to every PRINTER_POLL_S');
+  await clock.advance(1);
+  assert.equal(asks(server), 2 + PAIRED_POLL_FOR_S);
 });
 
 test('a 429 to the status keeps what the page showed, and is asked again after its Retry-After', async () => {
