@@ -46,8 +46,11 @@ function isCurrent(c) {
     && ['percent', 'sent_percent', 'layer', 'total_layers', 'remaining_min', 'stale_age_s'].every((f) => optional(c[f], isNumber))
     // the share sent is 0 to 100 (contracts/wizard-front-server.md): never "Sending 150%"
     && optional(c.sent_percent, (v) => v >= 0 && v <= 100)
-    && optional(c.waiting_label, isString)
-    && optional(c.at_the_printer, isString);
+    && optional(c.at_the_printer, isString)
+    // the stages seen and the fault (PR-9): a list of names, and an object; what the page cannot
+    // read of the fault is left unsaid (faultLine), never a throw
+    && optional(c.printer_stages_seen, Array.isArray)
+    && optional(c.printer_fault, isObject);
 }
 
 function isLastPrint(p) {
@@ -56,14 +59,14 @@ function isLastPrint(p) {
 }
 
 // stopFollowingOf(printer): the delivery job whose Stop following the printer details offer, or
-// null. Only the sender of the print is given its id (`current.delivery`), and the link is offered
-// once the print has gone quiet (`current.stale`), past the moment the relay allowed its start: a
-// plate still on its way (`sending`) has Cancel sending instead (wizard/README-details.md, "A print
-// that has gone quiet").
+// null. Every user of the group is given its id (`current.delivery`, null only for a print not sent
+// from PenguinSlicer: PR-10), and the link is offered once the print has gone quiet
+// (`current.stale`), past the moment the relay allowed its start: a plate still on its way
+// (`sending`) has Cancel sending instead (wizard/README-details.md, "A print that has gone quiet").
 export function stopFollowingOf(printer) {
   if (!isPrinter(printer) || !printer.current) return null;
   const c = printer.current;
-  if (printer.state === 'sending' || c.stale !== true || !c.sender || c.sender.you !== true) return null;
+  if (printer.state === 'sending' || c.stale !== true) return null;
   return typeof c.delivery === 'string' && c.delivery ? c.delivery : null;
 }
 
@@ -83,6 +86,20 @@ export function hoursMinutes(minutes) {
 
 const known = (value) => value !== null && value !== undefined;
 
+// faultLine(fault): the printer's own sentence for a fault (`printer_fault` of the contract), quoted
+// and marked as the printer's with its code, or the code alone when the relay's table holds no
+// sentence for it; null for a fault the page cannot read. The relay's text, set as text.
+export function faultLine(fault) {
+  if (!isObject(fault) || typeof fault.code !== 'string' || !fault.code) return null;
+  return typeof fault.message === 'string' && fault.message ? T.PRINTER_SAYS(fault.message, fault.code) : T.PRINTER_REPORTS(fault.code);
+}
+// The amber line of a wait in the details: the printer's sentence, then what to do at the printer.
+const sentence = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
+function waitLine(c) {
+  const parts = [faultLine(c.printer_fault), typeof c.at_the_printer === 'string' && c.at_the_printer ? c.at_the_printer : null].filter(Boolean);
+  return parts.length ? parts.map(sentence).join(' ') : null;
+}
+
 // iconOf(printer): {key, text, sentence}: the mockup's class (`s-<key>`), the word on the icon
 // and the one sentence a screen reader hears. `printer` null: no answer yet, or none the page can
 // show (a sign-in that could not be made among them): the grey dot and "…".
@@ -100,7 +117,7 @@ export function iconOf(printer) {
     case 'printing':
       return { key: 'printing', text: percent === null ? T.ICON.printing : `${T.ICON.printing} ${percent}%`, sentence: T.HEARD.printing(name) };
     case 'waiting_for_person':
-      return { key: 'waiting', text: T.ICON.waiting, sentence: T.HEARD.waiting(name, current ? current.waiting_label : null) };
+      return { key: 'waiting', text: T.ICON.waiting, sentence: T.HEARD.waiting(name) };
     case 'failed': return { key: 'failed', text: T.ICON.failed, sentence: T.HEARD.failed(name) };
     case 'offline':
       return { key: 'offline', text: T.ICON.offline, sentence: T.HEARD.offline(name, Math.floor((printer.silent_for_s ?? 0) / 60), printer.silent_at_least === true) };
@@ -131,8 +148,9 @@ export function detailsOf(printer, { now, answeredAt = now, offsetMin, unpairedA
   if (current) rows.push(...printRows(printer, { time, answeredAt }));
   else if (state === 'free') {
     rows.push({ note: T.NOTHING_PRINTING });
-    if (last && last.ended === 'done' && now - Date.parse(last.ended_at) < LAST_PRINT_NOTE_H * 3_600_000) {
-      rows.push({ note: T.LAST_FINISHED(time(Date.parse(last.ended_at)), last.sender.you ? T.YOU : last.sender.name) });
+    if (last && (last.ended === 'done' || last.ended === 'stopped') && now - Date.parse(last.ended_at) < LAST_PRINT_NOTE_H * 3_600_000) {
+      const line = last.ended === 'done' ? T.LAST_FINISHED : T.LAST_STOPPED;
+      rows.push({ note: line(time(Date.parse(last.ended_at)), last.sender.you ? T.YOU : last.sender.name) });
     }
   } else if (state === 'failed') {
     if (last && last.ended === 'failed') {
@@ -184,9 +202,8 @@ function printRows(printer, { time, answeredAt }) {
   else if (percent !== null) grid.push([T.LABEL.done, `${percent}%`]);
   if (state !== 'waiting_for_person') grid.push(...left);
   if (grid.length) rows.push({ grid });
-  if (state === 'waiting_for_person' && (c.waiting_label || c.at_the_printer)) {
-    rows.push({ late: [c.waiting_label, c.at_the_printer].filter(Boolean).join('. ').replace(/\.\./g, '.') });
-  }
+  const wait = state === 'waiting_for_person' ? waitLine(c) : null;
+  if (wait) rows.push({ late: wait });
   if (c.stale) rows.push({ note: T.NO_NEWS_SINCE(time(asOf)) });
   return rows;
 }

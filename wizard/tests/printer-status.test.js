@@ -355,7 +355,8 @@ test('the icon with no answer yet, or a status not known, is the grey dot and "â
 test('the screen reader hears one sentence, naming the printer', () => {
   assert.equal(iconOf(printerOf('printer-free.json')).sentence, 'Shop H2S is free');
   assert.equal(iconOf(printerOf('printer-no-printer.json')).sentence, 'No printer is paired');
-  assert.equal(iconOf(printerOf('printer-waiting-for-person.json')).sentence, 'Shop H2S is waiting for a person: Paused: the filament ran out');
+  // the wait is never joined to a stage's name: the fault is in the details, in the printer's words
+  assert.equal(iconOf(printerOf('printer-waiting-for-person.json')).sentence, 'Shop H2S is waiting for a person');
   assert.equal(iconOf(printerOf('printer-gone-quiet.json')).sentence, 'Shop H2S has not been heard from for 2 minutes');
 });
 
@@ -458,11 +459,15 @@ test('a share sent outside 0 to 100 is an answer the page cannot show, never "Se
   assert.equal(isPrinter(printerIn('sending', { sent_percent: 100 })), true);
 });
 
-test('waiting for a person: who sent it, percent done, and what to do at the printer, in amber', () => {
-  const d = details(printerOf('printer-waiting-for-person.json'));
-  assert.deepEqual(text(d), ['Sent by: Sam Rivera | Done: 54%',
-    'Paused: the filament ran out. Load new filament, then resume the print on the printer\'s screen.']);
+test('waiting for a person: who sent it, percent done, and in amber the printer\'s own sentence with its code, then what to do at the printer; never the wait joined to a stage', () => {
+  const p = printerOf('printer-waiting-for-person.json');
+  const fault = { code: '0500-8061', message: 'No print plate detected. Please make sure it is placed correctly.', kind: 'print_error' };
+  const there = 'Fix the error showing on the printer\'s screen, then resume the print from the printer\'s screen.';
+  const d = details({ ...p, current: { ...p.current, waiting_label: undefined, printer_fault: fault, at_the_printer: there } });
+  assert.deepEqual(text(d), ['Sent by: Sam Rivera | Done: 54%', `The printer says: "${fault.message}" (0500-8061). ${there}`]);
   assert.ok(d.rows.some((r) => r.late));
+  const codeAlone = details({ ...p, current: { ...p.current, printer_fault: { ...fault, message: null }, at_the_printer: null } });
+  assert.equal(codeAlone.rows.at(-1).late, 'The printer reports 0500-8061.');
 });
 
 test('failed: who sent it, and when it stopped and at which layer', () => {

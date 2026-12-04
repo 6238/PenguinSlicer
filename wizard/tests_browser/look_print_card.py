@@ -41,14 +41,17 @@ MOCKUP_STATES = [
     ("starting", "Starting: no Cancel sending from the moment the start is allowed", "Starting the print"),
     ("heating", "Heating: the button saying Heating…", "Heating the bed"),
     ("printing", "Printing: the figures, the button saying Printing…", "Printing"),
-    ("waiting", "Waiting for a person: the card amber, what to do at the printer", "Waiting for a person"),
-    ("failed", "Failed: the card red with printer delivery's sentences, Send back under the plate-clear line", "Print stopped"),
+    ("waiting", "Waiting for a person: the card amber, the printer's own sentence with its code, then what to do at the printer", "Waiting for a person"),
+    ("failed", "Failed: no card, one line where the last-print note stands with the printer's sentence and Details opened, "
+               "Send back under the plate-clear line", "Print stopped"),
     ("finished", "Finished: no card, the last-print note at the top of the step", None),
 ]
 BUILT_ONLY = [
     ("uploading", "The file halfway to the printer: the share sent"),
     ("quiet", "A print gone quiet: the last figures greyed, the amber line, Stop following"),
     ("quiet-confirm", "Stop following's confirmation"),
+    ("anothers", "Another user's print: its card where the busy card was, sent by Sam Rivera"),
+    ("stopped", "A print stopped at the printer's screen: its one line, never \"Sending cancelled\""),
     ("too-late", "A cancel answered too late: printer delivery's sentence on the card, Cancel sending gone"),
     ("details-stop", "The printer details of the user's own print gone quiet, at an Offline printer: Stop following"),
     ("back", "A returning page: the Send step with \"Back where you were\" and the print card"),
@@ -103,6 +106,18 @@ DONE = example("printer-delivery-done.json")["progress"]
 KEPT = {"slice": "3f9a1c2b", "expires_at": "2026-11-28T22:00:00Z", "expires_in_s": 7200}
 FIGURES_OFF = dict(percent=None, layer=None, total_layers=None, remaining_min=None, expected_s=None,
                    fraction=None, printer_stage=None, printer_stage_label=None)
+# the shapes of PR-9 and PR-10 (contracts/wizard-front-server.md, "To be built")
+STAGES = ["heating_bed", "leveling_bed", "heating_nozzle", "printing"]
+FAULT = {"code": "0500-8061", "message": "No print plate detected. Please make sure it is placed correctly.", "kind": "print_error"}
+THERE = "Fix the error showing on the printer's screen, then resume the print from the printer's screen."
+
+
+def anothers():
+    """Another user's print, as every user of the group sees it (printer-printing-anothers.json, PR-10)."""
+    body = example("printer-printing-yours.json")
+    body["printer"]["current"].update(sender={"name": "Sam Rivera", "you": False}, delivery="j0e4d27b1",
+                                      printer_stages_seen=STAGES, printer_fault=None)
+    return body
 
 
 def wizard_pictures(browser, server, width):
@@ -161,21 +176,43 @@ def wizard_pictures(browser, server, width):
     w.page.wait_for_selector(".confirm-pop")
     shoot(w.page, f"{width}-quiet-confirm-wizard.png")
     w.page.keyboard.press("Escape")
-    feed(delivery, {**PRINTING, "sequence": 60, "stage": "waiting_for_person", "stage_label": "The printer is waiting for someone",
-                    "waiting_for": "paused_filament_runout", "waiting_label": "Filament ran out",
-                    "at_the_printer": "Load new filament, then resume the print on the printer's screen."},
-         "return document.querySelector('#send-live .print-card.waiting') !== null;",
-         state="waiting_for_person", waiting_label="Filament ran out",
-         at_the_printer="Load new filament, then resume the print on the printer's screen.")
+    # (PR-9's waiting report: the printer's own sentence and code, no expected finish)
+    waiting = {k: v for k, v in {**PRINTING, **FIGURES_OFF, "sequence": 60, "stage": "waiting_for_person",
+                                 "stage_label": "The printer is waiting for someone", "layer": 30, "total_layers": 134,
+                                 "remaining_min": 52, "printer_stages_seen": STAGES, "printer_fault": FAULT,
+                                 "at_the_printer": THERE}.items() if v is not None}
+    feed(delivery, waiting, "return document.querySelector('#send-live .print-card.waiting') !== null;",
+         state="waiting_for_person", printer_fault=FAULT, at_the_printer=THERE)
     shoot(w.page, f"{width}-waiting-wizard.png")
+    # (PR-10's failed report: one line where the last-print note stands, Details folded and opened here)
     feed(delivery, {**PRINTING, "sequence": 70, "state": "failed", "percent": 38, "layer": 51, "total_layers": 134,
-                    "remaining_min": None, "sliced_file_kept": KEPT,
+                    "remaining_min": None, "expected_s": None, "sliced_file_kept": KEPT, "printer_stages_seen": STAGES,
+                    "printer_fault": FAULT,
                     "error": {"code": "delivery.print_failed", "retryable": True, "detail": "printer error",
-                              "message": "The print stopped at layer 51 of 134 (38%): the printer reported a filament tangle or a clogged nozzle.",
-                              "remedy": "Clear the plate and check the filament path at the printer, then send the plate again from here. The sliced file is still here."}},
-         "return document.querySelector('#send-live .print-card.failed') !== null && !document.getElementById('btn-do').disabled;",
+                              "message": "The print failed.", "remedy": "Look at the printer and clear its screen, then send the print again."}},
+         "return document.querySelector('#send-live .print-card') === null && !document.getElementById('last-print').hidden "
+         "&& !document.getElementById('btn-do').disabled;",
          body=example("printer-failed.json"))
+    w.page.click("#last-print details summary")
+    w.page.mouse.move(1, 1)
     shoot(w.page, f"{width}-failed-wizard.png")
+    # another user's print, its card where the busy card was
+    status(body=anothers())
+    w.until("return document.querySelector('#send-live .pc-file')?.textContent.endsWith('sent by Sam Rivera');")
+    w.page.mouse.move(1, 1)
+    shoot(w.page, f"{width}-anothers-wizard.png")
+    server.set_printer(example("printer-free.json"))
+    w.run("await wizard.printerStatus.refresh();")
+    w.until("return document.querySelector('#send-live .print-card') === null && !document.getElementById('btn-do').disabled;")
+    # a send stopped at the printer's screen: its line, never "Sending cancelled"
+    delivery = send()
+    feed(delivery, {**PRINTING, "sequence": 57, "printer_stages_seen": STAGES},
+         "return document.querySelector('#send-live .pc-pct')?.textContent === '38%';", state="printing")
+    feed(delivery, {**PRINTING, "sequence": 80, "state": "cancelled", "stopped_by": {"kind": "printer"}, "printer_fault": None,
+                    "printer_stages_seen": STAGES, "expected_s": None, "sliced_file_kept": KEPT},
+         "return document.querySelector('#send-live .print-card') === null && !document.getElementById('last-print').hidden "
+         "&& !document.getElementById('btn-do').disabled;", body=example("printer-free.json"))
+    shoot(w.page, f"{width}-stopped-wizard.png")
     # a second send: its cancel answered too late
     delivery = send()
     status("sending", **off)
@@ -200,9 +237,14 @@ def wizard_pictures(browser, server, width):
     shoot(w.page, f"{width}-details-stop-wizard.png")
     w.page.click("#pstat-pop .pp-close")
     # a returning page, its plate's print running
-    server.set_printer(example("printer-printing-yours.json"))
+    # (the live delivery job's report names that job: a report naming another job is never taken as
+    # its, which is what stopped this target before its last picture)
+    yours = example("printer-printing-yours.json")
+    yours["printer"]["current"]["delivery"] = "jbac0ffee"
+    server.set_printer(yours)
     mine = example("printer-mine.json")
-    server.set_mine({"live": {**mine["live"], "id": "jbac0ffee", "slice": "3f9a1c2b"}, "last_print": None})
+    server.set_mine({"live": {**mine["live"], "id": "jbac0ffee", "slice": "3f9a1c2b",
+                              "progress": {**mine["live"]["progress"], "job": "jbac0ffee"}}, "last_print": None})
     server.set_delivery("jbac0ffee", {**PRINTING, "job": "jbac0ffee", "sequence": 57}, slice="3f9a1c2b")
     w.reload()
     w.until("return wizard.store.get().step === 'send' && document.querySelector('#send-live .pc-pct')?.textContent === '38%' "

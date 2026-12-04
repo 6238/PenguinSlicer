@@ -10,18 +10,17 @@
 // held, and the page never sends again by itself.
 import { PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { sentenceOf } from './pairing.js';
-import { PAIRING_GUIDE, hoursMinutes, timeOfDay } from './printer-model.js';
+import { PAIRING_GUIDE } from './printer-model.js';
 import * as T from './printer-sentences.js';
 import { DOWNLOAD } from './result-sentences.js';
 
 const SEND = '/api/printer/deliveries';
 const MINE = '/api/printer/mine';
 const AGAIN_FROM_PREVIEW = new Set(['front.slice_unknown', 'front.sliced_file_expired']);
-const known = (v) => v !== null && v !== undefined;
 
 const NONE = Object.freeze({
   kind: 'none', name: null, caret: false, sendOff: false, label: DOWNLOAD,
-  clearLine: null, message: null, busy: null, line: null,
+  clearLine: null, message: null, line: null,
 });
 
 // The words of the button while the user's own plate is on its way or printing (decision 37).
@@ -32,51 +31,21 @@ function mineLabel(state) {
   return T.MINE_BUTTON.printing;
 }
 
-// The busy card (decision 41): whose plate, what it is, how far and when it should finish, as of
-// the answer, or of the last news for a print gone quiet.
-function busyCard(printer, { answeredAt, time }) {
-  const { state, name, current: c } = printer;
-  let title;
-  if (!c.from_penguinslicer) title = T.BUSY_AT_PRINTER(name);
-  else if (c.sender && c.sender.you === true) {
-    // the user's own other plate, sent from another tab or browser
-    if (state === 'sending' || state === 'starting') title = T.BUSY_RECEIVING_YOURS(name);
-    else if (state === 'waiting_for_person') title = T.BUSY_WAITING_YOURS(name);
-    else title = T.BUSY_PRINTING_YOURS(name);
-  } else {
-    const who = c.sender && c.sender.name ? c.sender.name : T.SOMEONE;
-    if (state === 'sending' || state === 'starting') title = T.BUSY_RECEIVING_FROM(name, who);
-    else if (state === 'waiting_for_person') title = T.BUSY_WAITING_FOR(name, who);
-    else title = T.BUSY_PRINTING_FOR(name, who);
-  }
-  const asOf = c.stale && known(c.stale_age_s) ? answeredAt - c.stale_age_s * 1000 : answeredAt;
-  const cells = [];
-  if (state === 'sending' && known(c.sent_percent)) cells.push([`${Math.floor(c.sent_percent)}%`, T.CELL.sent]);
-  if (known(c.percent)) cells.push([`${Math.floor(c.percent)}%`, T.CELL.done]);
-  if (known(c.layer) && known(c.total_layers)) cells.push([T.LAYER_OF(c.layer, c.total_layers), T.CELL.layer]);
-  if (known(c.remaining_min)) {
-    cells.push([hoursMinutes(c.remaining_min), T.CELL.timeLeft], [time(asOf + c.remaining_min * 60_000), T.CELL.finish]);
-  }
-  const late = state === 'waiting_for_person' && (c.waiting_label || c.at_the_printer)
-    ? [c.waiting_label, c.at_the_printer].filter(Boolean).join('. ').replace(/\.\./g, '.') : null;
-  return { title, description: c.from_penguinslicer ? c.description ?? null : null, cells, late, line: T.NOTHING_QUEUES };
-}
-
-// sendView(printerStatus, {now, filament, offsetMin, elsewhere}): what the Send step shows of
-// the printer: {kind, name, caret, sendOff, label, clearLine, message, busy, line}. kind is 'none'
-// (no status the page can show, or a front server of phase 2: the step as phase 2 drew it),
-// 'unpaired', 'ready' (Send offered, under the plate-clear line), 'waiting' (not heard from yet),
-// 'offline', 'unreachable', 'not_understood', 'busy' (another user's plate, a print started at the
-// printer, or the user's own other plate), 'mine' (the user's own plate: the button follows its
-// stage) or 'held' (a state of a print with no print the page can show). `elsewhere(delivery)` says
-// whether the user's own delivery job `delivery` is known to be another plate's (printing.js's
-// `elsewhere`): its print is then the busy card in the user's own words. A followed print's rows
-// win over Offline and the rest.
-export function sendView(status, { now, filament, offsetMin, elsewhere = () => false } = {}) {
+// sendView(printerStatus, {now, filament, elsewhere}): what the Send step shows of the printer:
+// {kind, name, caret, sendOff, label, clearLine, message, line}. kind is 'none' (no status the page
+// can show, or a front server of phase 2: the step as phase 2 drew it), 'unpaired', 'ready' (Send
+// offered, under the plate-clear line), 'waiting' (not heard from yet), 'offline', 'unreachable',
+// 'not_understood', 'busy' (another user's plate, a print started at the printer, or the user's own
+// other plate: Send off with the line that nothing queues, the print itself shown on the print card
+// that printing.js draws from the status's `current`, where the busy card stood), 'mine' (the
+// user's own plate: the button follows its stage) or 'held' (a state of a print with no print the
+// page can show). `elsewhere(delivery)` says whether the user's own delivery job `delivery` is known
+// to be another plate's (printing.js's `elsewhere`): its print is then 'busy'. A followed print's
+// rows win over Offline and the rest.
+export function sendView(status, { now, filament, elsewhere = () => false } = {}) {
   if (!status || !status.offered || !status.printer) return NONE;
   const p = status.printer;
   const answeredAt = status.answeredAt ?? now;
-  const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   if (p.state === 'no_printer') {
     return {
       ...NONE, kind: 'unpaired',
@@ -86,7 +55,7 @@ export function sendView(status, { now, filament, offsetMin, elsewhere = () => f
   const view = (kind, more = {}) => ({ ...NONE, kind, name: p.name, caret: true, sendOff: true, label: T.SEND_TO(p.name), ...more });
   const c = p.current;
   if (c && c.sender && c.sender.you && !elsewhere(c.delivery)) return view('mine', { label: mineLabel(p.state) });
-  if (c) return view('busy', { busy: busyCard(p, { answeredAt, time }) });
+  if (c) return view('busy', { line: T.NOTHING_QUEUES });
   const amber = (what, todo) => ({ kind: 'warn', what, todo, link: null, download: true });
   switch (p.state) {
     case 'free':
