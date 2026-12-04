@@ -3009,7 +3009,10 @@ seconds between two gatherings of the slice service's lines (5 unset, `LOG_GATHE
 `stale_after_s`, passed to it only when given ([Running the relay](#running-the-relay-from-phase-5));
 and `PENGUIN_PRINTER_POLL_S`, which, given, the front server writes into the page it serves as
 `<meta name="penguinslicer-printer-poll-s" content="…">` after the version's tag, the page then
-asking the printer's status that many seconds apart instead of its ten. `PENGUIN_COOKIE_KEY`, when
+asking the printer's status that many seconds apart instead of its ten. The figure is written
+whole, in plain digits with up to three decimals and no trailing zeros (`999999.5`, `40`), the
+only form the page reads; an `index.html` with no `>` after the version's placeholder cannot
+take the tag, and with the setting given is `PagesUnusable`. `PENGUIN_COOKIE_KEY`, when
 the development identity is off, must be set and not empty; its value never appears in the
 settings' printed form. From phase 5 (built), `PENGUIN_RELAY_SECRET_KEY`, when the
 development identity is off, must be set to 64 hexadecimal digits (either case), read as its
@@ -3281,8 +3284,8 @@ through pairing in the printer details, a plate sliced and sent from the Send st
 card and the icon following the delivery job through every stage (the share sent on both, the
 simulated printer reading the upload at a pace, `--upload-bytes-per-second`, of a sliced file
 padded to 8 MB) to the last-print note; and the front server restarted during a print, the
-stream back and the print on to its end. The page asks the printer's status every second in
-the suite (`PENGUIN_PRINTER_POLL_S`). Every other case of the printer's page is held by the
+stream back and the print on to its end. The page asks the printer's status every fifth of a
+second in the suite (`PENGUIN_PRINTER_POLL_S`). Every other case of the printer's page is held by the
 wizard's own suites against its fake front server.
 With the real Orca, `tests_orca/test_real_orca_printer.py` in `make -C together test-orca`. What
 the joining found is in [the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md).

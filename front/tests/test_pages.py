@@ -205,6 +205,23 @@ def test_the_printer_poll_setting_given_is_written_into_the_page_after_the_versi
         version_tag, version_tag + '<meta name="penguinslicer-printer-poll-s" content="0.5">')
 
 
+@pytest.mark.parametrize("seconds, written", [
+    (999999.5, "999999.5"), (123456.789, "123456.789"), (0.001, "0.001"), (40.0, "40")])
+def test_the_printer_poll_setting_is_written_whole_in_the_form_the_page_reads(
+        tmp_path, seconds, written):
+    folder = make_dist(tmp_path / "dist")
+    page = load_pages(folder, VERSION, printer_poll_s=seconds).index.decode()
+    assert f'<meta name="penguinslicer-printer-poll-s" content="{written}">' in page
+
+
+def test_a_placeholder_with_no_end_of_its_tag_cannot_carry_the_printer_poll_setting(tmp_path):
+    folder = make_dist(tmp_path / "dist")
+    (folder / "index.html").write_text('<html><meta content="__PENGUINSLICER_VERSION__')
+    load_pages(folder, VERSION)  # without the setting nothing is put after the tag
+    with pytest.raises(PagesUnusable, match="no end to the tag"):
+        load_pages(folder, VERSION, printer_poll_s=1.0)
+
+
 def test_the_front_server_serves_the_page_with_its_printer_poll_setting(tmp_path, clock):
     client = front(tmp_path, clock, PENGUIN_PRINTER_POLL_S="1").test_client()
     sign_in(client)

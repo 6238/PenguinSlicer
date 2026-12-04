@@ -62,7 +62,13 @@ class Pages:
 #: The page's figure of seconds between its asks of the printer's status, written into the
 #: page only when the front server's setting PENGUIN_PRINTER_POLL_S gives one: the page reads
 #: it in place of its own (contracts/wizard-front-server.md, "The wizard's built files").
-POLL_META = '<meta name="penguinslicer-printer-poll-s" content="{seconds:g}">'
+POLL_META = '<meta name="penguinslicer-printer-poll-s" content="{seconds}">'
+
+
+def _figure(seconds):
+    """The seconds whole, in the page's form (digits, a point and digits): the setting allows
+    six whole digits and three decimals, which `g` would round or write with an exponent."""
+    return f"{seconds:.3f}".rstrip("0").rstrip(".")
 
 
 def load_pages(folder, version, printer_poll_s=None):
@@ -86,8 +92,11 @@ def load_pages(folder, version, printer_poll_s=None):
                 assets[path.name] = path.read_bytes()
     if printer_poll_s is not None:
         # Just after the tag that holds the placeholder.
-        end = text.index(">", text.index(PLACEHOLDER)) + 1
-        text = text[:end] + POLL_META.format(seconds=printer_poll_s) + text[end:]
+        end = text.find(">", text.index(PLACEHOLDER)) + 1
+        if end == 0:
+            raise PagesUnusable(f"{index_path} has no end to the tag that holds the version "
+                                f"placeholder, after which the printer's poll is written")
+        text = text[:end] + POLL_META.format(seconds=_figure(printer_poll_s)) + text[end:]
     return Pages(text.replace(PLACEHOLDER, version).encode("utf-8"), assets)
 
 

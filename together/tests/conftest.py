@@ -25,13 +25,13 @@ from joined.page import Page
 from joined.servers import FrontServer, SliceService
 
 #: The longest one joined test may take, its own servers' start-ups included. The slowest test
-#: of the run, the browser's walk from pairing to the last-print note, took about 15 s on an
-#: aarch64 Linux machine of 8 processors (Fri 2026-12-04, three runs); the bound leaves twice
-#: that for a slower or busier machine. A test that waits through one of the components' own
-#: long intervals (the relay's 55 s hold, its 40 s before a print is stale) is over it at once;
-#: one of their 10 s intervals, once or twice, may not be, so the ten slowest the run prints are
+#: of the run, the browser's walk from pairing to the last-print note, took about 12 s on an
+#: aarch64 Linux machine of 8 processors (Fri 2026-12-04, three runs); the bound leaves about
+#: twice that for a slower or busier machine. A test that waits through one of the components'
+#: own long intervals (the relay's 55 s hold, its 40 s before a print is stale) is over it at
+#: once; one of their 10 s intervals, once, may not be, so the ten slowest the run prints are
 #: read too.
-TEST_BOUND_S = 30
+TEST_BOUND_S = 25
 #: What a test over the bound is told.
 BOUND_RULE = ("No test waits on real time. Every interval a joined test waits on is a setting "
               "the run sets near zero (together/README.md, \"No real waits\"); find the wait "

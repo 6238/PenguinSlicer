@@ -250,13 +250,15 @@ def page_files(folder):
 #: The front server's intervals, shortened for the run so that no test waits on real time
 #: (front/README-details.md, "Secrets and settings"): the gathering of the slice service's lines
 #: (5 s by default), which a stopping slice service waits for; the relay's hold of an idle
-#: connector's sync (55 s), kept at a second, since an idle connector syncs again as soon as its
-#: held sync is answered and the relay takes 120 syncs a minute; and the page's asks of the
-#: printer's status (10 s), kept at a second, within the user's 120 asks a minute. The relay's
-#: 40 s before a running print is stale is left as it is: it is a threshold, not a wait, which no
-#: test of the run reaches, and shorter it would only make a running print look quiet.
-FRONT_INTERVALS = {"PENGUIN_LOG_GATHER_S": "0.05", "PENGUIN_RELAY_HELD_WAIT_S": "1",
-                   "PENGUIN_PRINTER_POLL_S": "1"}
+#: connector's sync (55 s); and the page's asks of the printer's status (10 s). The relay counts
+#: an idle connector's syncs (120 a minute) and a user's asks of the status (120 a minute) in a
+#: window of a minute that it opens at the first and does no pacing within, so a fifth of a
+#: second makes about five a second and stays inside each count for the 24 s a test with its own
+#: front server would need to reach it, longer than any test of the run lasts. The relay's 40 s
+#: before a running print is stale is left as it is: it is a threshold, not a wait, which no test
+#: of the run reaches, and shorter it would only make a running print look quiet.
+FRONT_INTERVALS = {"PENGUIN_LOG_GATHER_S": "0.05", "PENGUIN_RELAY_HELD_WAIT_S": "0.2",
+                   "PENGUIN_PRINTER_POLL_S": "0.2"}
 
 
 class FrontServer:

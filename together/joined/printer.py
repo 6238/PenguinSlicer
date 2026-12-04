@@ -33,8 +33,9 @@ DELIVERY_PYTHON = DELIVERY / ".venv" / "bin" / "python"
 LOOPBACK = "127.0.0.1"
 #: Seconds between the simulated printer's status documents once a print has started
 #: (`--step-seconds`; 3 by default): short, so a print of the scenario's seven documents
-#: takes a few seconds.
-STEP_S = 0.5
+#: takes about two seconds, and longer than the connector's sync while it prints
+#: (`CONNECTOR_INTERVALS`), so each document reaches the relay.
+STEP_S = 0.3
 #: Seconds between the connector's offers of its pairing code (`run --pairing-offer-seconds`; 30
 #: by default, printer delivery's EXCHANGE_INTERVAL): one, the option's least, so that a pairing
 #: waits at most a second for the offer after the code is typed. A test types the code just
@@ -42,10 +43,12 @@ STEP_S = 0.5
 #: minute from one address.
 OFFER_S = 1
 #: The connector's other rhythms, shortened for the run so that no test waits on real time: a
-#: sync each second while the printer prints (`--sync-printing-seconds`, 10 by default), within
-#: the relay's 120 syncs a minute, so that each stage of a print reaches the page; and a wait of
-#: at most half a second after a relay that says it is stopping (`--restart-jitter-seconds`, 10).
-CONNECTOR_INTERVALS = ("--sync-printing-seconds", 1, "--restart-jitter-seconds", 0.5)
+#: sync each fifth of a second while the printer prints (`--sync-printing-seconds`, 10 by
+#: default), so that each stage of a print reaches the page (the relay's 120 syncs a minute are
+#: counted in a window of a minute, which no test of the run lasts long enough to fill at that
+#: rhythm; joined.servers.FRONT_INTERVALS); and a wait of at most a fifth of a second after a
+#: relay that says it is stopping (`--restart-jitter-seconds`, 10).
+CONNECTOR_INTERVALS = ("--sync-printing-seconds", 0.2, "--restart-jitter-seconds", 0.2)
 
 
 class SimulatedPrinter:

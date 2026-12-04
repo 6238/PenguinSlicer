@@ -124,6 +124,11 @@ def test_a_slice_that_ended_while_the_front_server_was_down_is_collected_at_star
     assert done["state"] == "done"
     assert done["sliced_file"]["slice_ended_at"] == listed["ended_at"]
     assert _listed(slice_service, accepted["id"])["file_on_disk"] is False
+    # A stop just after start-up, as a deploy that follows another at once makes: the start line
+    # written, the stop asked for straight away, and the stop as clean as any (FrontServer.stop).
+    front_server.stop()
+    front_server.restart()
+    front_server.stop()
 
 
 def _listed(slice_service, job):

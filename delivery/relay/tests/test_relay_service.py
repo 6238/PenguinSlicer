@@ -977,6 +977,23 @@ def test_a_print_failed_at_the_printer_carries_its_details_for_the_user(bench, e
         final['failure_details']
 
 
+def test_after_a_restart_a_finished_prints_final_report_is_given_again(bench):
+    bench.paired()
+    job = bench.printing()
+    bench.finish(job)
+    final = bench.relay.delivery(ALEX, job).body['progress']
+    assert final['state'] == 'done' and 'sliced_file_kept' in final
+    again = bench.restarted()
+    after = again.relay.delivery(ALEX, job).body['progress']
+    assert after['state'] == 'done' and after['sequence'] == final['sequence']
+    assert after['sliced_file_kept'] == final['sliced_file_kept']
+    heard = []
+    subscription = again.relay.subscribe(ALEX, job, heard.append)
+    assert subscription.first['state'] == 'done'
+    assert subscription.first['sequence'] == final['sequence']
+    assert again.relay.mine(ALEX).body['last_print']['id'] == job
+
+
 def test_a_failed_report_is_the_examples_shape(bench):
     bench.paired()
     job = bench.printing()
