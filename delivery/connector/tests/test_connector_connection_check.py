@@ -253,6 +253,19 @@ def test_the_system_is_asked_only_when_the_ports_failed(clock):
     assert cc.the_failure(steps).name == 'tls'
 
 
+def test_reach_only_stops_after_the_system_before_anything_needs_the_serial(clock):
+    net = Network(clock)
+    steps = cc.check(HOST, None, None, None, connect=net.connect, tls=net.tls, mqtt=net.mqtt,
+                     ftps=net.ftps, system=net.system, clock=clock, reach_only=True)
+    assert outcomes(steps) == [('ports', 'ok'), ('system', 'ok')] + [
+        (name, 'not_reached') for name in cc.STEPS[2:]]
+    assert [c[0] for c in net.calls] == ['connect', 'connect']
+    net = Network(clock, fail={'mqtt_port': NO_ROUTE}, finding=IN_THE_WAY)
+    steps = cc.check(HOST, None, None, None, connect=net.connect, tls=net.tls, mqtt=net.mqtt,
+                     ftps=net.ftps, system=net.system, clock=clock, reach_only=True)
+    assert cc.the_failure(steps).name == 'system'
+
+
 # -- the words ------------------------------------------------------------------------------
 
 #: The words of each step's row in the design's table that its sentence must hold.

@@ -12,8 +12,13 @@ home:
   connector collects its token; pairing.py); on a paired connector it changes nothing unless
   given `--fresh`;
 - `run` is the connector itself: it talks to the relay and to the printer until stopped;
-- `status` reports on the configuration, the printer and the relay, and posts nothing,
-  so it cannot disturb a running connector.
+- `status` reports on the configuration, the printer (the whole connection check,
+  connection_check.py) and the relay, and posts no snapshot, so it cannot disturb a running
+  connector.
+
+`pair` runs the connection check when the printer does not answer, and its first two steps
+as soon as an address is typed; `status` runs it always. Each step's outcome goes to the
+relay as a `connection_checked` report, always without the token.
 
 Every message the printer sends reaches the relay whole while `run` runs
 (printer_messages.py), so there is no command of its own for saving them.
@@ -30,7 +35,7 @@ from urllib.parse import urlparse
 from penguin_delivery_connector import CODE_OF, VERSION
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import commands as commands_module
-from penguin_delivery_connector import pairing, paths
+from penguin_delivery_connector import connection_check, pairing, paths, system_check
 from penguin_delivery_connector import telemetry as telemetry_module
 from penguin_delivery_connector.pairing import (  # noqa: F401  (named here as before)
     ALPHABET, CODE_LENGTH, format_pairing_code, generate_pairing_code, is_pairing_code,
@@ -49,8 +54,58 @@ SUPPORTED_MODEL = 'H2S'
 
 CONNECT_WAIT_SECONDS = 20.0
 CONNECT_POLL_SECONDS = 0.5
-STATUS_WAIT_SECONDS = 10.0
 DISCOVERY_SECONDS = 5.0
+
+#: The connection check (connection_check.py), by a name of its own so that the tests put a
+#: fake in its place.
+run_check = connection_check.check
+
+
+class _WithoutToken:
+    """The relay client as the reports of `pair` and `status` see it: with no token, even
+    on a paired connector, so that a `status` beside a running `run` never replaces the
+    relay's telemetry key for that connector (the reports are kept as unproven)."""
+
+    token = None
+
+    def __init__(self, relay):
+        self._relay = relay
+
+    def telemetry(self, body, *, token=None):
+        return self._relay.telemetry(body, token=None)
+
+
+def _check_telemetry(backend, identity, home, *, clock, wall):
+    """Connector telemetry for one `pair` or `status`: the connection check's reports, sent
+    once at the end (`flush`). `identity` holds the connector id and the access code, which
+    every text is cleaned of."""
+    return telemetry_module.Telemetry(
+        _WithoutToken(RelayClient(backend)), identity, version=VERSION, clock=clock,
+        wall=wall, homes=(home, os.path.expanduser('~')))
+
+
+def _connection_check(telemetry, command, address, serial, access_code, ports, *, clock,
+                      reach_only=False):
+    """Run the connection check and note each step's outcome as a `connection_checked`
+    report. A check made with `reach_only` that passes notes nothing: the steps it did not
+    take are told by the whole check, when one is run."""
+    steps = run_check(address, serial, access_code, ports, clock=clock, reach_only=reach_only)
+    if reach_only and connection_check.the_failure(steps) is None:
+        return steps
+    system = system_check.system_name(sys.platform)
+    for step in steps:
+        telemetry.note('connection_checked', step=step.name, outcome=step.outcome,
+                       reason=step.reason, took_ms=step.took_ms, system=system,
+                       command=command)
+    return steps
+
+
+def _failure_sentence(steps, commands):
+    """The sentence of the step the check stopped at, or None when every step passed."""
+    failure = connection_check.the_failure(steps)
+    if failure is None:
+        return None
+    return connection_check.sentence(failure, failure.finding, commands)[1]
 
 
 def _commands(args):
@@ -106,8 +161,9 @@ def _ask_until_answered(prompt, text):
             return answer
 
 
-def _choose_printer(prompt, say):
-    """Ask the administrator which printer to pair with. Returns (ip, serial, model, name)."""
+def _choose_printer(prompt, say, reach=lambda ip: True):
+    """Ask the administrator which printer to pair with. Returns (ip, serial, model, name),
+    or None when `reach(ip)` says a typed address cannot be reached (it has said why)."""
     try:
         found = discover(timeout=DISCOVERY_SECONDS)
     except OSError as e:
@@ -139,6 +195,8 @@ def _choose_printer(prompt, say):
         say("(Many networks do not pass on the announcement a printer makes, so typing the "
             "address is common.)")
         ip = _ask_until_answered(prompt, "printer IP address: ")
+    if not reach(ip):
+        return None
     return ip, _ask_until_answered(prompt, "printer serial: "), None, None
 
 
@@ -155,10 +213,16 @@ def _supported(model):
     return not model or SUPPORTED_MODEL in model.upper().replace(' ', '')
 
 
-def cmd_pair(args, *, ask=input, out=None, clock=time.monotonic, sleep=time.sleep):
+def cmd_pair(args, *, ask=input, out=None, clock=time.monotonic, sleep=time.sleep,
+             wall=time.time):
     """Find the printer, confirm it answers, write the config file and the pairing code's
     file, and show the code to type into PenguinSlicer. On a paired connector, say so and
     change nothing, unless `--fresh`.
+
+    A typed address is put through the connection check's first two steps before any other
+    question, and a printer that does not answer through the whole check: the screen says
+    the sentence of the step it stopped at, and each step's outcome goes to PenguinSlicer as
+    a report without a token (`wall` is the clock of the reports' times).
 
     PenguinSlicer's address is the one `connector.py` came from (`args.address`), never
     asked for; under `python -m`, `--backend`, else the one in the settings."""
@@ -208,20 +272,51 @@ def cmd_pair(args, *, ask=input, out=None, clock=time.monotonic, sleep=time.slee
     except ValueError as e:
         say(f"error: {e}")
         return 2
-    if mqtt_port:
-        # Only the simulated printer listens elsewhere; a real one is found on its network.
-        ip, serial, model, name = (_ask_until_answered(prompt, "printer IP address: "),
-                                   _ask_until_answered(prompt, "printer serial: "),
-                                   None, None)
-    else:
-        ip, serial, model, name = _choose_printer(prompt, say)
-    access_code = _ask_until_answered(prompt, "printer LAN access code: ")
     ports = cfg.ConnectorConfig(printer_mqtt_port=mqtt_port,
                              printer_ftps_port=ftps_port).printer_ports()
+    # The connector id and, once typed, the access code: what the reports carry, and what
+    # their texts are cleaned of.
+    identity = cfg.ConnectorConfig(connector_id=connector_id)
+    telemetry = _check_telemetry(backend, identity, os.path.dirname(os.path.abspath(args.config)),
+                                 clock=clock, wall=wall)
+    try:
+        return _pair_printer(args, existing, backend, fresh, connector_id, ports, identity,
+                             telemetry, prompt=prompt, say=say, commands=commands,
+                             clock=clock, sleep=sleep)
+    finally:
+        # The connection check's reports, if it ran; nothing is sent when it did not.
+        telemetry.flush()
+
+
+def _pair_printer(args, existing, backend, fresh, connector_id, ports, identity, telemetry, *,
+                  prompt, say, commands, clock, sleep):
+    def reach(ip):
+        """The connection check's first two steps on a typed address, before any other
+        question; their sentence when they fail."""
+        steps = _connection_check(telemetry, 'pair', ip, None, None, ports, clock=clock,
+                                  reach_only=True)
+        sentence = _failure_sentence(steps, commands)
+        if sentence is None:
+            return True
+        say(sentence)
+        return False
+
+    if ports:
+        # Only the simulated printer listens elsewhere; a real one is found on its network.
+        ip = _ask_until_answered(prompt, "printer IP address: ")
+        chosen = (ip, _ask_until_answered(prompt, "printer serial: "), None, None) \
+            if reach(ip) else None
+    else:
+        chosen = _choose_printer(prompt, say, reach)
+    if chosen is None:
+        return 1
+    ip, serial, model, name = chosen
+    access_code = _ask_until_answered(prompt, "printer LAN access code: ")
+    identity.access_code = access_code
 
     # Anything the link raises -- a mistyped address, a refused connection, bambulabs_api
-    # missing from the venv -- is the same answer to the administrator as silence, and it gets the
-    # same advice rather than a traceback.
+    # missing from the venv -- is the same answer to the administrator as silence: the
+    # connection check then finds what is wrong, rather than a traceback.
     link = None
     try:
         link = PrinterLink(ip, serial, access_code, model=model, name=name, ports=ports)
@@ -233,12 +328,13 @@ def cmd_pair(args, *, ask=input, out=None, clock=time.monotonic, sleep=time.slee
         if link is not None:
             link.disconnect()
     if snapshot is None:
+        steps = _connection_check(telemetry, 'pair', ip, serial, access_code, ports,
+                                  clock=clock)
         say("")
         say(f"The printer at {ip} did not answer.")
-        say("Check that it is in LAN-only mode with Developer Mode ON, and that the")
-        say("access code matches the one on the printer's screen. Developer Mode is")
-        say("required: Bambu firmware rejects print starts from third-party software")
-        say("in any other mode.")
+        say(_failure_sentence(steps, commands)
+            or ("Every step of the connection check passed, but the printer sent no report "
+                f"in time. Run {commands.say('pair')} again."))
         return 1
 
     # The printer's name and model are the ones it reported (its announcement on the
@@ -262,7 +358,8 @@ def cmd_pair(args, *, ask=input, out=None, clock=time.monotonic, sleep=time.slee
     config = cfg.ConnectorConfig(backend_url=backend, printer_ip=ip, printer_serial=serial,
                               access_code=access_code, token='', former_token=former,
                               path=args.config,
-                              printer_mqtt_port=mqtt_port, printer_ftps_port=ftps_port,
+                              printer_mqtt_port=(ports or {}).get('mqtt', 0),
+                              printer_ftps_port=(ports or {}).get('ftps', 0),
                               connector_id=connector_id, printer_name=name, printer_model=model)
     try:
         cfg.save_config(config, path=args.config)
@@ -542,9 +639,11 @@ def _run_logged(args, *, log, download_dir, clock, sleep, wall, boot):
     return status
 
 
-def cmd_status(args, *, out=None, clock=time.monotonic, sleep=time.sleep):
+def cmd_status(args, *, out=None, clock=time.monotonic, sleep=time.sleep, wall=time.time):
     """What an administrator runs when the wizard says offline. Posts no snapshot, so it cannot
-    disturb the running service."""
+    disturb the running service. Runs the whole connection check on the printer in the
+    settings, says each step's outcome, and sends them as reports without the token (`wall`
+    is the clock of the reports' times)."""
     out = out or sys.stdout
     commands = _commands(args)
 
@@ -576,22 +675,28 @@ def cmd_status(args, *, out=None, clock=time.monotonic, sleep=time.sleep):
     # The token itself is a secret and is never printed, here or anywhere else.
     say(f"token: {'set' if config.token else 'not set'}")
 
-    printer = PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
-                          ports=config.printer_ports())
+    telemetry = _check_telemetry(config.backend_url, config,
+                                 os.path.dirname(os.path.abspath(args.config)),
+                                 clock=clock, wall=wall)
     try:
-        snapshot = _connect_and_identify(printer, wait=STATUS_WAIT_SECONDS, clock=clock,
-                                         sleep=sleep)
-    except Exception as e:
-        snapshot = None
-        say(f"printer: could not connect ({e})")
+        if config.printer_ip:
+            steps = _connection_check(telemetry, 'status', config.printer_ip,
+                                      config.printer_serial, config.access_code,
+                                      config.printer_ports(), clock=clock)
+            say("connection check:")
+            for step in steps:
+                say(f"  {step.outcome:<12} {connection_check.NAMES[step.name]}")
+            sentence = _failure_sentence(steps, commands)
+            say(f"printer: {sentence}" if sentence else
+                "printer: answering; all six steps of the connection check passed")
+        else:
+            say(f"printer: none in the settings; run {commands.say('pair')}")
+        return _status_of_the_relay(config, waiting, say=say, commands=commands)
     finally:
-        printer.disconnect()
-    if snapshot is not None:
-        say(f"printer: answering, state {snapshot.get('state')}")
-    else:
-        say("printer: no MQTT report -- check LAN-only mode, Developer Mode and the "
-            "access code")
+        telemetry.flush()
 
+
+def _status_of_the_relay(config, waiting, *, say, commands):
     if not config.token:
         # Nothing to ask PenguinSlicer: only a paired program has a token to ask with.
         if waiting:

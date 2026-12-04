@@ -29,7 +29,7 @@ from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector import telemetry as tm
 from penguin_delivery_connector.commands import Commands
 
-from connector_fakes import FakeClock, FakeRelay
+from connector_fakes import FakeCheck, FakeClock, FakeRelay
 
 PACKAGE = pathlib.Path(penguin_delivery_connector.__file__).parent
 EXAMPLE = (PACKAGE.parents[2] / 'contracts' / 'examples' / 'to-be-built' / 'connector-relay'
@@ -77,12 +77,12 @@ class EntryTestCase(unittest.TestCase):
 
     def main(self, argv, *, address=ADDRESS, commands=None, fetch=None, answers=()):
         """`__main__.main` as the entry calls it, with this test's clock, sleep and screen."""
-        given = {'out': self.out, 'clock': self.clock, 'sleep': self.clock.sleep}
+        given = {'out': self.out, 'clock': self.clock, 'sleep': self.clock.sleep,
+                 'wall': lambda: 1_789_300_000.0 + self.clock()}
         if argv[0] == 'pair':
             given['ask'] = iter(answers).__next__
         if argv[0] == 'run':
-            given.update(download_dir=os.path.join(self.home, 'downloads'),
-                         wall=lambda: 1_789_300_000.0 + self.clock())
+            given.update(download_dir=os.path.join(self.home, 'downloads'))
 
         def make_relay(*a, **kw):
             self.relays_made.append((a, kw))
@@ -99,7 +99,8 @@ class EntryTestCase(unittest.TestCase):
         with mock.patch.object(main_mod, 'PrinterLink', FakeLink), \
              mock.patch.object(main_mod, 'discover', lambda **kw: []), \
              mock.patch.object(main_mod, 'RelayClient', make_relay), \
-             mock.patch.object(main_mod, 'RunLoop', make_loop):
+             mock.patch.object(main_mod, 'RunLoop', make_loop), \
+             mock.patch.object(main_mod, 'run_check', FakeCheck()):
             return main_mod.main(argv, address=address, home=self.home,
                                  commands=commands or Commands(self.script, 'linux', True),
                                  fetch=fetch, **given)
@@ -380,8 +381,10 @@ class TestTheScreen(EntryTestCase):
         def main(argv, **kw):
             with mock.patch.object(main_mod, 'PrinterLink', FakeLink), \
                  mock.patch.object(main_mod, 'RelayClient',
-                                   lambda *a, **k: _Pinging(token='signed')):
-                return real_main(argv, clock=self.clock, sleep=self.clock.sleep, **kw)
+                                   lambda *a, **k: _Pinging(token='signed')), \
+                 mock.patch.object(main_mod, 'run_check', FakeCheck()):
+                return real_main(argv, clock=self.clock, sleep=self.clock.sleep,
+                                 wall=lambda: 1_789_300_000.0, **kw)
 
         with mock.patch.object(sys, 'stdout', console), \
              mock.patch.object(sys, 'stderr', io.TextIOWrapper(io.BytesIO(), 'cp1252')), \

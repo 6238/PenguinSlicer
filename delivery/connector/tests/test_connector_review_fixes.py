@@ -26,7 +26,7 @@ from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import pairing
 from penguin_delivery_connector.relay_client import RelayClient
 
-from connector_fakes import FakeClock
+from connector_fakes import FakeCheck, FakeClock
 from test_connector_cli import FakePrinterLink, PairTestCase, PingingRelay
 from test_connector_pairing import LoopCase, Response, Session
 
@@ -254,8 +254,10 @@ class TestStatusInPlainWords(unittest.TestCase):
             connector_id='d3f8a61c09b27e450'), path=self.path)
         args = main_mod.build_parser().parse_args(['status', '--config', self.path])
         with mock.patch.object(main_mod, 'PrinterLink', FakePrinterLink), \
-             mock.patch.object(main_mod, 'RelayClient', lambda *a, **kw: relay):
-            main_mod.cmd_status(args, out=self.out, clock=self.clock, sleep=self.clock.sleep)
+             mock.patch.object(main_mod, 'RelayClient', lambda *a, **kw: relay), \
+             mock.patch.object(main_mod, 'run_check', FakeCheck()):
+            main_mod.cmd_status(args, out=self.out, clock=self.clock, sleep=self.clock.sleep,
+                                wall=lambda: 1_764_352_000.0)
         return self.out.getvalue()
 
     def test_a_connector_not_paired_yet_says_so_and_asks_nothing_of_penguinslicer(self):

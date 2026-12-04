@@ -839,3 +839,41 @@ with the real `uv`. First run, Fri 2026-12-04 with `uv` 0.8.14 on an aarch64 Lin
 8 passed in 8.2 s; without `--reinstall-package` the changed code and the added dependency are
 not picked up (seen by mutation). The other way, a shared folder under the checkout, breaks
 two suites run at once.
+
+**T5.2 (PR-5): macOS's setting is named, and the rule on kinds of network is applied around
+it.** The macOS sentence must name the setting a person opens, "Privacy & Security, Local
+Network", which the words rule (no word before "network" but "its", "the", "a") would refuse;
+the connector's tests take out that one proper name before applying the rule. The step's
+own sentence for the ports says "on a network other than the printer's" where the design's
+table says "on another network", which the same rule refuses. `/usr/bin/nc` is the one Unix
+path allowed in the connector's source, run only in the `darwin` row. The other way, a
+sentence that avoids the setting's name, leaves the person searching System Settings.
+
+**T5.4 (PR-5): a step carries its detail and the system's finding, the check reads no clock
+when it talks to the printer, and FTPS is written with the standard library.** `Step` has
+two fields beyond the plan's four: `detail`, the failure in one line for the screen (never
+sent; the access code is taken out), and `finding`, the system's `Finding` when `system`
+failed. When the ports fail and the system finds nothing, `system` is `ok` (it was asked);
+`the_failure` names `system` when it failed, else the first failed step. The real MQTT
+pieces wait in turns of paho's loop (`POLL_S`), never on a clock, so that the suites'
+guard on the wall clock holds when a suite runs the real check against the simulated
+printer. The implicit FTPS of the file port is a small `ftplib` class in
+`connection_check.py`, because only `printer.py` may import the printer library; paho,
+pinned beside the library, is imported directly. The other way, the library's own
+`ImplicitFTP_TLS`, breaks the rule that a change in the library is absorbed in `printer.py`.
+
+**T5.5 (PR-5): the first two steps run when an address is typed; `status` checks instead of
+connecting.** The design says `pair` says what is in the way "before asking for an address";
+the system's evidence needs an address and a port, so `pair` asks for the address and runs
+the first two steps on it before any other question, as the plan says, and stops there with
+that step's sentence when they fail. A first two steps that pass send no report: the whole
+check reports, when it runs. `status` no longer connects through the printer link at all:
+the whole check is the printer's test there, so its line names no printer state. When every
+step passes and the printer link still heard nothing in `pair`, the screen says so in a
+sentence of its own. The reports go through a wrapper of the relay client that has no token,
+so no report of `pair` or `status` is ever proven. The connector's `connection_checked` row
+needs the shared fixture to list it (the table test), and so the relay's table too; this
+track wrote the row as the contract gives it (level `warning`, as its example; after
+`printer_messages_dropped`), the same row T5.3 builds, to agree at the join. The other way,
+leaving the connector's table without the row until the join, drops every report the check
+makes.

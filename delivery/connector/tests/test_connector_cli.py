@@ -8,6 +8,7 @@ dispatch in main(), run's last-resort error paths, a download directory left too
 an older install, and status for a printer link that raises."""
 import argparse
 import io
+import json
 import os
 import re
 import shutil
@@ -19,14 +20,19 @@ from unittest import mock
 
 from penguin_delivery_connector import __main__ as main_mod
 from penguin_delivery_connector import config as cfg
+from penguin_delivery_connector import connection_check as cc
+from penguin_delivery_connector.commands import DEFAULT as DEFAULT_COMMANDS
+from penguin_delivery_connector.system_check import Finding
 from penguin_delivery_connector import pairing
 from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector.relay_client import ChallengeDetected, RelayError, Unpaired
 
-from connector_fakes import FakeClock, FakeRelay
+from connector_fakes import FakeCheck, FakeClock, FakeRelay
 
 #: The address of PenguinSlicer each `pair` here is given (the connector has none of its own).
 BACKEND = 'https://example.test'
+#: The wall clock's reading at the fake clock's zero.
+WALL = 1_764_352_000.0
 
 
 class TestCodeGeneration(unittest.TestCase):
@@ -105,6 +111,10 @@ class PairTestCase(unittest.TestCase):
         self.path = os.path.join(self.dir, 'config.toml')
         self.out = io.StringIO()
         self.clock = FakeClock()
+        #: The connection check, faked (all six steps pass unless a test says otherwise),
+        #: and the relay its reports go to.
+        self.check = FakeCheck()
+        self.relay = FakeRelay()
 
     def run_pair(self, answers, argv=None, discovered=(), link=FakePrinterLink,
                  backend=BACKEND):
@@ -115,9 +125,12 @@ class PairTestCase(unittest.TestCase):
             argv += ['--backend', backend]
         args = main_mod.build_parser().parse_args(['pair'] + argv)
         with mock.patch.object(main_mod, 'PrinterLink', link), \
-             mock.patch.object(main_mod, 'discover', lambda **kw: list(discovered)):
+             mock.patch.object(main_mod, 'discover', lambda **kw: list(discovered)), \
+             mock.patch.object(main_mod, 'run_check', self.check), \
+             mock.patch.object(main_mod, 'RelayClient', lambda *a, **kw: self.relay):
             return main_mod.cmd_pair(args, ask=iter(answers).__next__, out=self.out,
-                                     clock=self.clock, sleep=self.clock.sleep)
+                                     clock=self.clock, sleep=self.clock.sleep,
+                                     wall=lambda: WALL + self.clock())
 
 
 class TestPair(PairTestCase):
@@ -257,10 +270,11 @@ class TestPair(PairTestCase):
             main_mod.build_parser().parse_args(['pair', '--dev'])
 
     def test_a_printer_that_never_answers_refuses_to_continue(self):
+        self.check = FakeCheck('first_message', reason='silent')
         rc = self.run_pair(['10.0.0.42', '01P00A', '12345678'], link=SilentPrinterLink)
         self.assertNotEqual(rc, 0)
         text = self.out.getvalue()
-        self.assertIn('LAN', text)
+        self.assertIn('LAN-only mode', text)
         self.assertIn('Developer Mode', text)
         self.assertFalse(os.path.exists(self.path))
 
@@ -302,6 +316,135 @@ class TestPair(PairTestCase):
                       f'{BACKEND}', self.out.getvalue())
 
 
+class TestPairRunsTheConnectionCheck(PairTestCase):
+    """The design of Thu 2026-12-03, "The connection check": `pair` runs it when the printer
+    does not answer, and as soon as an address is typed (the first two steps); each step's
+    outcome goes to PenguinSlicer as a report without the token."""
+
+    FINDING = Finding('macos', 'macOS is keeping the printer connector from reaching the '
+                               'printer; allow it under Local Network.')
+    TYPED = ['10.0.0.42', '01P00A', '12345678']
+
+    def failing(self, step):
+        return FakeCheck(step, reason='in_the_way' if step == 'system' else 'other',
+                         detail='the reason', finding=self.FINDING)
+
+    def said(self):
+        return ' '.join(self.out.getvalue().split())
+
+    def test_pair_says_the_first_failing_steps_sentence(self):
+        for step in cc.STEPS:
+            with self.subTest(step=step):
+                self.out, self.relay = io.StringIO(), FakeRelay()
+                self.check = self.failing(step)
+                rc = self.run_pair(self.TYPED, link=SilentPrinterLink)
+                self.assertEqual(rc, 1)
+                self.assertFalse(os.path.exists(self.path))
+                for other in cc.STEPS:
+                    failed = cc.Step(other, cc.FAILED, 'other', 1, detail='the reason')
+                    words = cc.sentence(failed, self.FINDING, DEFAULT_COMMANDS)[1]
+                    if other == step:
+                        self.assertIn(' '.join(words.split()), self.said())
+                    else:
+                        self.assertNotIn(' '.join(words.split()), self.said(), other)
+
+    def test_a_typed_address_is_checked_before_any_other_question(self):
+        self.check = self.failing('system')
+        answers = iter(self.TYPED)
+        args = main_mod.build_parser().parse_args(['pair', '--config', self.path,
+                                                   '--backend', BACKEND])
+        with mock.patch.object(main_mod, 'PrinterLink', FakePrinterLink), \
+             mock.patch.object(main_mod, 'discover', lambda **kw: []), \
+             mock.patch.object(main_mod, 'run_check', self.check), \
+             mock.patch.object(main_mod, 'RelayClient', lambda *a, **kw: self.relay):
+            rc = main_mod.cmd_pair(args, ask=answers.__next__, out=self.out, clock=self.clock,
+                                   sleep=self.clock.sleep, wall=lambda: WALL)
+        self.assertEqual(rc, 1)
+        self.assertEqual(next(answers), '01P00A')       # the serial was never asked
+        self.assertNotIn('printer serial', self.out.getvalue())
+        self.assertEqual(FakePrinterLink.instances, [])
+        self.assertEqual(self.check.calls, [{'address': '10.0.0.42', 'serial': None,
+                                             'access_code': None, 'ports': None,
+                                             'reach_only': True}])
+        # The system's sentence comes first, before anything about the printer.
+        after = self.out.getvalue().split('printer IP address: ', 1)[1]
+        self.assertEqual(after, self.FINDING.sentence + '\n')
+        self.assertNotIn('cannot reach the printer', self.out.getvalue())
+
+    def test_a_printer_chosen_from_those_heard_is_not_checked_before_it_is_tried(self):
+        found = [{'serial': '01P00A', 'model': 'H2S', 'name': 'Shop H2S', 'ip': '10.0.0.42'}]
+        self.assertEqual(self.run_pair(['1', '12345678'], discovered=found), 0)
+        self.assertEqual(self.check.calls, [])
+        self.assertEqual(self.relay.telemetry_bodies, [])
+
+    def test_a_printer_that_answers_needs_no_full_check_and_sends_no_report(self):
+        self.assertEqual(self.run_pair(self.TYPED), 0)
+        self.assertEqual([c['reach_only'] for c in self.check.calls], [True])
+        self.assertEqual(self.relay.telemetry_bodies, [])
+
+    def test_the_full_check_runs_with_what_was_typed(self):
+        self.check = self.failing('login')
+        self.run_pair(self.TYPED, link=SilentPrinterLink,
+                      argv=['--printer-ports', '18883,10990'])
+        self.assertEqual(self.check.calls[-1], {
+            'address': '10.0.0.42', 'serial': '01P00A', 'access_code': '12345678',
+            'ports': {'mqtt': 18883, 'ftps': 10990}, 'reach_only': False})
+
+    def test_a_check_that_finds_nothing_while_the_printer_stays_silent_says_so(self):
+        rc = self.run_pair(self.TYPED, link=SilentPrinterLink)
+        self.assertEqual(rc, 1)
+        self.assertIn('Every step of the connection check passed, but the printer sent no '
+                      'report in time. Run `uv run connector.py pair` again.', self.said())
+
+    def test_each_steps_outcome_is_a_report_from_pair_without_a_token(self):
+        self.check = FakeCheck('login', reason='access_code')
+        self.run_pair(self.TYPED, link=SilentPrinterLink)
+        [(body, token)] = self.relay.telemetry_bodies
+        self.assertIsNone(token)
+        self.assertTrue(pairing.is_connector_id(body['connector']))
+        reports = body['reports']
+        self.assertEqual([r['event'] for r in reports], ['connection_checked'] * 6)
+        system = main_mod.system_check.system_name(main_mod.sys.platform)
+        self.assertEqual([r['fields'] for r in reports], [
+            {'step': 'ports', 'outcome': 'ok', 'took_ms': 7, 'system': system,
+             'command': 'pair'},
+            {'step': 'system', 'outcome': 'ok', 'took_ms': 7, 'system': system,
+             'command': 'pair'},
+            {'step': 'tls', 'outcome': 'ok', 'took_ms': 7, 'system': system,
+             'command': 'pair'},
+            {'step': 'login', 'outcome': 'failed', 'reason': 'access_code', 'took_ms': 12,
+             'system': system, 'command': 'pair'},
+            {'step': 'first_message', 'outcome': 'not_reached', 'took_ms': 0,
+             'system': system, 'command': 'pair'},
+            {'step': 'file_port', 'outcome': 'not_reached', 'took_ms': 0, 'system': system,
+             'command': 'pair'}])
+        self.assertNotIn('12345678', json.dumps(body))
+
+    def test_a_failed_reach_is_reported_too(self):
+        self.check = self.failing('ports')
+        self.run_pair(self.TYPED)
+        [(body, token)] = self.relay.telemetry_bodies
+        self.assertIsNone(token)
+        self.assertEqual([(r['fields']['step'], r['fields']['outcome'])
+                          for r in body['reports']][:3],
+                         [('ports', 'failed'), ('system', 'ok'), ('tls', 'not_reached')])
+
+    def test_pair_never_says_the_old_paragraph_or_names_a_kind_of_network(self):
+        kind_of_network = re.compile(r'\b(?!(?:its|the|a)\b)\w+ network\b', re.IGNORECASE)
+        for step in (None,) + cc.STEPS:
+            with self.subTest(step=step):
+                self.out, self.relay = io.StringIO(), FakeRelay()
+                self.check = self.failing(step) if step else FakeCheck()
+                self.run_pair(self.TYPED, link=SilentPrinterLink)
+                text = self.said()
+                for old in ('did not answer. Check that it is in LAN-only mode',
+                            'Bambu firmware rejects print starts', 'school', 'shop network'):
+                    self.assertNotIn(old, text)
+                found = [m.group(0) for m in kind_of_network.finditer(
+                    text.replace('Local Network', ''))]
+                self.assertEqual(found, [])
+
+
 class TestPairPrompting(PairTestCase):
     def test_an_empty_answer_is_asked_again(self):
         self.run_pair(['', '10.0.0.42', '', '01P00A', '', '12345678'])
@@ -337,11 +480,12 @@ class TestPairPrompting(PairTestCase):
             def connect(self):
                 raise RuntimeError('No module named bambulabs_api')
 
+        self.check = FakeCheck('login', reason='access_code')
         rc = self.run_pair(['10.0.0.42', '01P00A', '12345678'], link=Exploding)
         self.assertNotEqual(rc, 0)
         text = self.out.getvalue()
         self.assertIn('No module named bambulabs_api', text)
-        self.assertIn('Developer Mode', text)
+        self.assertIn('The printer refused the access code', text)
         self.assertFalse(os.path.exists(self.path))
 
     def test_a_printer_link_that_cannot_even_be_built_is_a_message_too(self):
@@ -361,7 +505,8 @@ class TestPairPrompting(PairTestCase):
                                                    '--backend', BACKEND])
         answers = iter(['10.0.0.42', '01P00A', '12345678'])
         with mock.patch.object(main_mod, 'PrinterLink', FakePrinterLink), \
-             mock.patch.object(main_mod, 'discover', refuse):
+             mock.patch.object(main_mod, 'discover', refuse), \
+             mock.patch.object(main_mod, 'run_check', self.check):
             rc = main_mod.cmd_pair(args, ask=answers.__next__, out=self.out,
                                    clock=self.clock, sleep=self.clock.sleep)
         self.assertEqual(rc, 0)
@@ -777,14 +922,17 @@ class TestStatus(unittest.TestCase):
             pairing_code='7K3MQ9XW', token='signed'), path=self.path)
         self.out = io.StringIO()
         self.clock = FakeClock()
+        self.check = FakeCheck()
 
     def run_status(self, relay, link=FakePrinterLink, path=None):
         args = main_mod.build_parser().parse_args(
             ['status', '--config', path or self.path])
         with mock.patch.object(main_mod, 'PrinterLink', link), \
-             mock.patch.object(main_mod, 'RelayClient', lambda *a, **kw: relay):
+             mock.patch.object(main_mod, 'RelayClient', lambda *a, **kw: relay), \
+             mock.patch.object(main_mod, 'run_check', self.check):
             return main_mod.cmd_status(args, out=self.out, clock=self.clock,
-                                       sleep=self.clock.sleep)
+                                       sleep=self.clock.sleep,
+                                       wall=lambda: WALL + self.clock())
 
     @staticmethod
     def healthy_relay(error=None):
@@ -805,7 +953,7 @@ class TestStatus(unittest.TestCase):
         self.assertIn("the printer connector's id: d3f8a61c09b27e450", text)
         self.assertIn('pairing code: 7K3M-Q9XW', text)
         self.assertIn('https://example.test', text)
-        self.assertIn('printer: answering, state idle', text)
+        self.assertIn('printer: answering; all six steps of the connection check passed', text)
         self.assertIn('PenguinSlicer: answering; it hears the printer connector and shows the '
                       'printer as online', text)
         self.assertNotIn('dev mode', text)
@@ -836,21 +984,83 @@ class TestStatus(unittest.TestCase):
         self.assertIn('PenguinSlicer: not reachable (connection refused)', self.out.getvalue())
 
     def test_a_printer_that_never_answers_is_named(self):
-        self.run_status(self.healthy_relay(), link=SilentPrinterLink)
+        self.check = FakeCheck('first_message', reason='silent')
+        self.run_status(self.healthy_relay())
         text = self.out.getvalue()
+        self.assertIn('printer: The printer accepted the access code and sent nothing under '
+                      'this serial number', text)
         self.assertIn('Developer Mode', text)
-        self.assertEqual(FakePrinterLink.instances[-1].disconnects, 1)
-        self.assertEqual(self.clock.slept, [main_mod.CONNECT_POLL_SECONDS] * int(
-            main_mod.STATUS_WAIT_SECONDS / main_mod.CONNECT_POLL_SECONDS))
+        # The check is the printer's only test: no printer link is opened, and no wait.
+        self.assertEqual(FakePrinterLink.instances, [])
+        self.assertEqual(self.clock.slept, [])
 
-    def test_a_printer_link_that_raises_is_named_and_closed(self):
-        class Exploding(FakePrinterLink):
-            def connect(self):
-                raise RuntimeError('no route to printer')
+    def test_status_runs_every_step_and_says_all_six_passed(self):
+        self.assertEqual(self.run_status(self.healthy_relay()), 0)
+        lines = self.out.getvalue().splitlines()
+        start = lines.index('connection check:')
+        self.assertEqual(lines[start + 1:start + 7], [
+            f'  ok           {cc.NAMES[name]}' for name in cc.STEPS])
+        self.assertEqual(lines[start + 7],
+                         'printer: answering; all six steps of the connection check passed')
+        self.assertEqual([c['reach_only'] for c in self.check.calls], [False])
 
-        self.run_status(self.healthy_relay(), link=Exploding)
-        self.assertIn('printer: could not connect (no route to printer)', self.out.getvalue())
-        self.assertEqual(FakePrinterLink.instances[-1].disconnects, 1)
+    def test_status_says_each_failing_steps_sentence(self):
+        for step in cc.STEPS:
+            with self.subTest(step=step):
+                self.out = io.StringIO()
+                finding = Finding('macos', 'macOS is in the way.')
+                self.check = FakeCheck(step, detail='the reason', finding=finding)
+                self.assertEqual(self.run_status(self.healthy_relay()), 0)
+                failed = cc.Step(step, cc.FAILED, 'other', 1, detail='the reason')
+                words = cc.sentence(failed, finding, DEFAULT_COMMANDS)[1]
+                self.assertIn(f'printer: {words}', self.out.getvalue())
+                self.assertIn(f'  failed       {cc.NAMES[step]}', self.out.getvalue())
+
+    def test_status_beside_a_paired_run_sends_its_reports_unproven(self):
+        """The settings hold a token (a `run` beside it uses it); `status` sends its reports
+        without it, so the relay's telemetry key for this connector is not replaced."""
+        relay = self.healthy_relay()
+        self.check = FakeCheck('tls', reason='tls')
+        self.run_status(relay)
+        [(body, token)] = relay.telemetry_bodies
+        self.assertIsNone(token)
+        self.assertEqual(relay.pings, 1)            # the ping still goes with the token
+        self.assertEqual([(r['event'], r['fields']['step'], r['fields']['outcome'],
+                           r['fields']['command']) for r in body['reports']][:4], [
+            ('connection_checked', 'ports', 'ok', 'status'),
+            ('connection_checked', 'system', 'ok', 'status'),
+            ('connection_checked', 'tls', 'failed', 'status'),
+            ('connection_checked', 'login', 'not_reached', 'status')])
+        self.assertNotIn('signed', json.dumps(body))
+        self.assertNotIn('12345678', json.dumps(body))
+
+    def test_an_unpaired_status_reports_too(self):
+        config = cfg.load_config(self.path)
+        config.token = ''
+        cfg.save_config(config, path=self.path)
+        relay = self.healthy_relay()
+        self.run_status(relay)
+        [(body, token)] = relay.telemetry_bodies
+        self.assertIsNone(token)
+        self.assertEqual(len(body['reports']), 6)
+
+    def test_the_check_runs_on_the_settings_printer(self):
+        config = cfg.load_config(self.path)
+        config.printer_mqtt_port, config.printer_ftps_port = 18883, 10990
+        cfg.save_config(config, path=self.path)
+        self.run_status(self.healthy_relay())
+        self.assertEqual(self.check.calls, [{
+            'address': '10.0.0.42', 'serial': '01P00A', 'access_code': '12345678',
+            'ports': {'mqtt': 18883, 'ftps': 10990}, 'reach_only': False}])
+
+    def test_settings_with_no_printer_run_no_check(self):
+        config = cfg.load_config(self.path)
+        config.printer_ip = ''
+        cfg.save_config(config, path=self.path)
+        self.assertEqual(self.run_status(self.healthy_relay()), 0)
+        self.assertEqual(self.check.calls, [])
+        self.assertIn(f'printer: none in the settings; run `uv run connector.py pair`',
+                      self.out.getvalue())
 
     def test_it_posts_no_snapshot(self):
         relay = self.healthy_relay()

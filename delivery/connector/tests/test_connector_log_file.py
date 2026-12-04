@@ -13,7 +13,7 @@ from penguin_delivery_connector import __main__ as main_mod
 from penguin_delivery_connector import log_file
 from penguin_delivery_connector.log_file import LogFile
 
-from connector_fakes import FakeClock
+from connector_fakes import FakeCheck, FakeClock
 from test_connector_cli import FakePrinterLink, PairTestCase, PingingRelay, RunTestCase
 
 #: Some wall-clock second; the expected text is made with the same conversion, so the test
@@ -212,9 +212,11 @@ class TestOnlyRunWritesIt(PairTestCase):
         args = main_mod.build_parser().parse_args(['status', '--config', self.path])
         with mock.patch.object(main_mod, 'PrinterLink', FakePrinterLink), \
              mock.patch.object(main_mod, 'RelayClient',
-                               lambda *a, **kw: PingingRelay(token='signed')):
+                               lambda *a, **kw: PingingRelay(token='signed')), \
+             mock.patch.object(main_mod, 'run_check', FakeCheck()):
             self.assertEqual(main_mod.cmd_status(args, out=io.StringIO(), clock=self.clock,
-                                                 sleep=self.clock.sleep), 0)
+                                                 sleep=self.clock.sleep,
+                                                 wall=lambda: 1_764_352_000.0), 0)
         self.assertFalse(os.path.exists(self.logs()))
         self.assertNotIn('logs', os.listdir(self.dir))
 

@@ -101,10 +101,11 @@ def _detail(error, access_code):
 
 def check(address, serial, access_code, ports=None, *, connect=None, tls=None, mqtt=None,
           ftps=None, system=None, clock=time.monotonic,
-          first_message_wait_s=FIRST_MESSAGE_WAIT_S):
+          first_message_wait_s=FIRST_MESSAGE_WAIT_S, reach_only=False):
     """The six steps against the printer at `address` with `serial` and `access_code`;
     `ports` the simulated printer's ({'mqtt': n, 'ftps': n}), else the printer's own. A
-    list of six Steps."""
+    list of six Steps. `reach_only` stops after the first two, before anything needs the
+    serial or the access code (`pair` asks it as soon as an address is typed)."""
     connect = connect or open_port
     tls = tls or open_tls
     mqtt = mqtt or mqtt_login
@@ -144,6 +145,8 @@ def check(address, serial, access_code, ports=None, *, connect=None, tls=None, m
             return rest()
     steps.append(Step('ports', OK, None, ms(began)))
     steps.append(Step('system', OK, None, 0))
+    if reach_only:
+        return rest()
 
     # 3: the secure connection.
     began = clock()
@@ -272,12 +275,27 @@ def ask_this_system(failure, host, port):
     return system_check.in_the_way(sys.platform, failure, host, port)
 
 
+#: The longest one turn of paho's loop waits on its socket. The real pieces read no clock:
+#: a wait of `s` seconds is at most `_turns(s)` turns, each a wait on the socket that ends
+#: early only when a packet arrives.
+POLL_S = 0.2
+
+
+def _turns(seconds):
+    return int(seconds / POLL_S) + 5       # a few more for the packets that end a turn early
+
+
+def _until(client, done, seconds):
+    for _ in range(_turns(seconds)):
+        if done() or client.loop(timeout=POLL_S) != paho_mqtt.MQTT_ERR_SUCCESS:
+            break
+
+
 class MqttSession:
     """A logged-in connection to the printer's status port."""
 
-    def __init__(self, client, clock):
+    def __init__(self, client):
         self.client = client
-        self.clock = clock
 
     def first_message(self, serial, wait_s):
         """Subscribe under `serial`, ask for a whole report; True when a message came within
@@ -286,10 +304,7 @@ class MqttSession:
         self.client.on_message = lambda _client, _userdata, message: heard.append(message)
         self.client.subscribe(report_topic(serial))
         self.client.publish(request_topic(serial), json.dumps(PUSHALL))
-        deadline = self.clock() + wait_s
-        while not heard and self.clock() < deadline:
-            if self.client.loop(timeout=0.2) != paho_mqtt.MQTT_ERR_SUCCESS:
-                break
+        _until(self.client, lambda: bool(heard), wait_s)
         return bool(heard)
 
     def close(self):
@@ -300,7 +315,7 @@ class MqttSession:
             pass
 
 
-def mqtt_login(host, port, access_code, timeout_s, *, clock=time.monotonic):
+def mqtt_login(host, port, access_code, timeout_s):
     """Log in on the status port; a MqttSession. Raises LoginRefused when the printer
     refuses the access code, OSError when it does not answer."""
     client = paho_mqtt.Client(paho_mqtt.CallbackAPIVersion.VERSION2,
@@ -312,11 +327,8 @@ def mqtt_login(host, port, access_code, timeout_s, *, clock=time.monotonic):
     answers = []
     client.on_connect = lambda _c, _u, _flags, reason, _props=None: answers.append(reason)
     client.connect(host, port, keepalive=60)
-    deadline = clock() + timeout_s
-    while not answers and clock() < deadline:
-        if client.loop(timeout=0.2) != paho_mqtt.MQTT_ERR_SUCCESS:
-            break
-    session = MqttSession(client, clock)
+    _until(client, lambda: bool(answers), timeout_s)
+    session = MqttSession(client)
     if not answers:
         session.close()
         raise TimeoutError('the printer did not answer the login')
