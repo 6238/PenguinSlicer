@@ -17,9 +17,9 @@ SLICE_BACKSTOP_MS = 120_000
 
 @pytest.fixture
 def printer(tmp_path):
-    # A second, as in the browser's printer walk (tests/test_browser_printer.py, PRINT_STEP_S):
-    # the connector looks at the printer once a second.
-    printer = SimulatedPrinter(tmp_path / "printer", step_s=1.0)
+    # The run's step (joined.printer.STEP_S), as in the browser's printer walk: several of the
+    # connector's looks at the printer long, so no real time is waited on.
+    printer = SimulatedPrinter(tmp_path / "printer")
     try:
         yield printer.start()
     finally:

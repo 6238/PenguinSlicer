@@ -222,6 +222,34 @@ def test_a_placeholder_with_no_end_of_its_tag_cannot_carry_the_printer_poll_sett
         load_pages(folder, VERSION, printer_poll_s=1.0)
 
 
+def test_the_retry_setting_given_is_written_into_the_page_after_the_version(tmp_path):
+    folder = make_dist(tmp_path / "dist")
+    plain = load_pages(folder, VERSION).index.decode()
+    assert "penguinslicer-retry-first-wait-s" not in plain
+    version_tag = f'<meta name="penguinslicer-version" content="{VERSION}">'
+    given = load_pages(folder, VERSION, retry_first_wait_s=0.05).index.decode()
+    assert given == plain.replace(
+        version_tag, version_tag + '<meta name="penguinslicer-retry-first-wait-s" content="0.05">')
+    both = load_pages(folder, VERSION, printer_poll_s=0.5, retry_first_wait_s=0.05).index.decode()
+    assert both == plain.replace(
+        version_tag, version_tag + '<meta name="penguinslicer-printer-poll-s" content="0.5">'
+                                   '<meta name="penguinslicer-retry-first-wait-s" content="0.05">')
+
+
+def test_a_placeholder_with_no_end_of_its_tag_cannot_carry_the_retry_setting(tmp_path):
+    folder = make_dist(tmp_path / "dist")
+    (folder / "index.html").write_text('<html><meta content="__PENGUINSLICER_VERSION__')
+    with pytest.raises(PagesUnusable, match="no end to the tag"):
+        load_pages(folder, VERSION, retry_first_wait_s=1.0)
+
+
+def test_the_front_server_serves_the_page_with_its_retry_setting(tmp_path, clock):
+    client = front(tmp_path, clock, PENGUIN_RETRY_FIRST_WAIT_S="0.05").test_client()
+    sign_in(client)
+    page = client.get("/").get_data(as_text=True)
+    assert '<meta name="penguinslicer-retry-first-wait-s" content="0.05">' in page
+
+
 def test_the_front_server_serves_the_page_with_its_printer_poll_setting(tmp_path, clock):
     client = front(tmp_path, clock, PENGUIN_PRINTER_POLL_S="1").test_client()
     sign_in(client)

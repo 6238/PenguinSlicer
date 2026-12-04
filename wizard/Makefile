@@ -39,10 +39,15 @@ install-browser:
 # The fast suite, without a browser window: the page's tests on Node's own runner, in a
 # random order (Node prints the seed), then the tools' tests (pytest-randomly prints its seed
 # in pytest's header, "Using --randomly-seed=<seed>", so pytest runs without -q, which hides it).
+# A passing run of the page's tests prints one line, Node's summary with the seed
+# (scripts/quiet-reporter.mjs); a failure prints each failed test whole. NODE_TEST_REPORTER=spec
+# prints a line for every test.
 test: check-node test-page test-tools
 
+NODE_TEST_REPORTER ?= $(CURDIR)/scripts/quiet-reporter.mjs
+
 test-page:
-	$(NODE) --test --test-randomize --test-timeout=$(NODE_TEST_TIMEOUT_MS) $(NODE_TEST_FLAGS) '$(CURDIR)/tests/**/*.test.js'
+	$(NODE) --test --test-randomize --test-reporter=$(NODE_TEST_REPORTER) --test-timeout=$(NODE_TEST_TIMEOUT_MS) $(NODE_TEST_FLAGS) '$(CURDIR)/tests/**/*.test.js'
 
 test-tools:
 	$(PY) -m pytest $(CURDIR)/tests/python

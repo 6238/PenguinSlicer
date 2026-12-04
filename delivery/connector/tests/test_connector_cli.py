@@ -472,8 +472,36 @@ class TestRun(RunTestCase):
         self.run_run(extra=['--pairing-offer-seconds', '5'])
         self.assertEqual(self.loops[-1].exchange_interval, 5.0)
 
-    def test_an_offer_rhythm_under_one_second_is_refused(self):
-        for bad in ('0', '0.5', '-3', 'soon'):
+    def test_run_takes_an_offer_rhythm_under_a_second(self):
+        # The relay's ten offers a minute from one address are the relay's to enforce; a
+        # joined run sets that limit higher with its offers (front server,
+        # PENGUIN_RELAY_RATE_LIMITS).
+        self.write_config()
+        self.run_run(extra=['--pairing-offer-seconds', '0.02'])
+        self.assertEqual(self.loops[-1].exchange_interval, 0.02)
+
+    def test_run_looks_syncs_while_taking_and_polls_after_a_start_at_its_defaults_unless_told(self):
+        self.write_config()
+        self.run_run()
+        loop = self.loops[-1]
+        self.assertEqual((loop.tick_seconds, loop.sync_taking_seconds, loop.start_poll_seconds,
+                          loop.retry_seconds), (1.0, 1.0, 2.0, 5.0))
+        self.run_run(extra=['--tick-seconds', '0.02', '--sync-taking-seconds', '0.03',
+                            '--start-poll-seconds', '0.04', '--retry-seconds', '0.05'])
+        loop = self.loops[-1]
+        self.assertEqual((loop.tick_seconds, loop.sync_taking_seconds, loop.start_poll_seconds,
+                          loop.retry_seconds), (0.02, 0.03, 0.04, 0.05))
+
+    def test_a_tick_taking_start_poll_or_retry_rhythm_of_zero_or_not_a_number_is_refused(self):
+        for option in ('--tick-seconds', '--sync-taking-seconds', '--start-poll-seconds',
+                       '--retry-seconds'):
+            for bad in ('0', '-1', 'inf', 'nan', 'soon'):
+                with self.assertRaises(SystemExit), mock.patch('sys.stderr', io.StringIO()):
+                    main_mod.build_parser().parse_args(['run', '--config', self.path, option,
+                                                        bad])
+
+    def test_an_offer_rhythm_of_zero_or_less_is_refused(self):
+        for bad in ('0', '-3', 'inf', 'soon'):
             with self.assertRaises(SystemExit), mock.patch('sys.stderr', io.StringIO()):
                 main_mod.build_parser().parse_args(
                     ['run', '--config', self.path, '--pairing-offer-seconds', bad])

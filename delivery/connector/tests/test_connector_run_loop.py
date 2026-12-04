@@ -156,6 +156,22 @@ class TestExchange(RunLoopTestCase):
         self.assertIsNone(loop.last_error_kind)          # the success cleared it
         self.assertEqual(loop.backoff, rl.BACKOFF_START)
 
+    def test_the_first_wait_after_a_failure_given_to_the_loop_replaces_the_five_seconds(self):
+        # `run --retry-seconds`: a setting for the joined suite, 5 s by default, the first
+        # wait after a failed request, doubling to the cap from there.
+        self.assertEqual(rl.BACKOFF_START, 5.0)
+        self.assertEqual(self.make().retry_seconds, 5.0)
+        self.relay.exchange_error = RelayError('connection refused')
+        loop = self.make(retry_seconds=0.25, exchange_interval=0.25)
+        loop.tick()
+        self.assertEqual(loop.backoff_until, self.clock.now + 0.25)
+        self.assertEqual(loop.backoff, 0.5)
+        self.relay.exchange_error = None
+        self.clock.advance(0.25)
+        loop.tick()
+        self.assertEqual(self.relay.token, 'signed')
+        self.assertEqual(loop.backoff, 0.25)
+
     def test_a_401_on_sync_blanks_the_token_and_offers_a_new_code_at_once(self):
         """The old code was used once and is dead: the connector pairs again with a new one."""
         loop = self.make_paired(new_code=lambda: 'NEWC0DE1')
@@ -1052,6 +1068,16 @@ class TestHowAStartIsDecided(RunLoopTestCase):
 
         loop.sleep = sleep
         return count
+
+    def test_the_start_poll_given_to_the_loop_is_its_look_after_the_start_command(self):
+        # `run --start-poll-seconds`: a setting for the joined suite, 2 s by default.
+        self.assertEqual(rl.START_POLL_SECONDS, 2.0)
+        self.assertEqual(self.make().start_poll_seconds, 2.0)
+        loop = self.make_paired(start_poll_seconds=0.125)
+        self.at_sleep(loop, {3: lambda: self.printer.set(running(SUFFIXED))})
+        self.deliver(loop)
+        self.assertEqual(self.relay.acks, [('j8f3a2c1', True, None)])
+        self.assertEqual(self.clock.slept, [0.125] * 3)
 
     # -- ruling 1: only a whole picture that positively says no print is free ----------
 

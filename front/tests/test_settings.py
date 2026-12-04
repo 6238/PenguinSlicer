@@ -70,6 +70,33 @@ def test_the_intervals_a_joined_run_shortens_are_the_defaults_unless_given():
         (0.05, 1.0, 4.5, 0.25)
 
 
+def test_the_pages_first_wait_of_retrying_is_the_pages_own_unless_given():
+    assert Settings.from_environ(DEV).retry_first_wait_s is None
+    assert Settings.from_environ(dict(DEV, PENGUIN_RETRY_FIRST_WAIT_S="0.05")) \
+        .retry_first_wait_s == 0.05
+
+
+def test_the_relays_rate_limits_are_its_own_unless_given():
+    # A joined run whose intervals are near zero makes more requests a minute than the relay's
+    # counts allow; it raises those counts (PENGUIN_RELAY_RATE_LIMITS) rather than wait.
+    assert Settings.from_environ(DEV).relay_rate_limits == {}
+    s = Settings.from_environ(dict(DEV, PENGUIN_RELAY_RATE_LIMITS=(
+        "syncs_per_minute=6000,status_per_minute=6000,offers_per_address_per_minute=600")))
+    assert s.relay_rate_limits == {"syncs_per_minute": 6000, "status_per_minute": 6000,
+                                   "offers_per_address_per_minute": 600}
+
+
+@pytest.mark.parametrize("value", [
+    "syncs=5", "syncs_per_minute=0", "syncs_per_minute=1.5", "syncs_per_minute",
+    "syncs_per_minute=-1", "syncs_per_minute=1000001", "syncs_per_minute=1,syncs_per_minute=2",
+    "syncs_per_minute=1,", " syncs_per_minute=1", "Syncs_per_minute=1",
+])
+def test_a_rate_limit_of_the_wrong_form_stops_the_start_naming_it(value):
+    with pytest.raises(SettingError) as refused:
+        Settings.from_environ(dict(DEV, PENGUIN_RELAY_RATE_LIMITS=value))
+    assert str(refused.value).startswith("PENGUIN_RELAY_RATE_LIMITS: ")
+
+
 def test_the_development_identity_is_off_when_unset_or_zero():
     for value in (None, "", "0"):
         env = {"PENGUIN_COOKIE_KEY": KEY, "PENGUIN_RELAY_SECRET_KEY": RELAY_KEY}
@@ -140,6 +167,8 @@ def test_a_missing_cookie_key_with_the_development_identity_off_stops_the_start(
     ("PENGUIN_RELAY_STALE_AFTER_S", "soon"),
     ("PENGUIN_PRINTER_POLL_S", "0.0001"),
     ("PENGUIN_PRINTER_POLL_S", "1e3"),
+    ("PENGUIN_RETRY_FIRST_WAIT_S", "0"),
+    ("PENGUIN_RETRY_FIRST_WAIT_S", "soon"),
 ])
 def test_a_setting_of_the_wrong_form_stops_the_start_naming_it(name, value):
     with pytest.raises(SettingError) as refused:

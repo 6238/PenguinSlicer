@@ -1112,7 +1112,7 @@ clear.
 | `START_SLOW_SECONDS` | 60 s | After the command, when the stage becomes `start_not_shown` |
 | `START_SETTLE_SECONDS` | 5 min | Whole, fresh pictures without our print after the command, before "did not start" and before the printer is free for another start |
 | `LEFTOVER_END_SECONDS` | 2 min | How old a start command must be before an end naming our file, never seen going, can count at all; and how long without a whole, fresh picture makes the connector one that could not watch |
-| `START_POLL_SECONDS` | 2 s | How often the wait after the start command looks at the printer |
+| `START_POLL_SECONDS` | 2 s | How often the wait after the start command looks at the printer; `run --start-poll-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.02 s), the default unchanged |
 | `HOLD_CHECK_SECONDS` | 30 s | How often that wait asks the relay whether it still holds the job |
 
 Every figure is a guess until the real H2S is timed; the
@@ -1123,13 +1123,14 @@ asks for the measurements that set them. Every other time limit of printer deliv
 |---|---|---|---|
 | `SYNC_INTERVAL` | `run_loop.py` | 5 s | The connector's sync when nothing changes, with a relay that does not say it holds, and for an idle connector with no runner for a held sync |
 | `PROGRESS_SYNC_SECONDS` | `run_loop.py` | 1 s | With a relay that does not hold, the quickest sync while a job's progress moves |
-| `SYNC_TAKING_SECONDS` | `run_loop.py` | 1 s | With a relay that holds, the sync while the connector takes a delivery job |
-| `SYNC_PRINTING_SECONDS` | `run_loop.py` | 10 s | With a relay that holds, the sync while the printer prints or holds a paused print; `run --sync-printing-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 1 s), the default unchanged |
-| `RESTART_JITTER_SECONDS` | `run_loop.py` | 10 s | The longest random wait before the next sync after a relay answered that it is stopping; `run --restart-jitter-seconds SECONDS` (zero or more) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.5 s), the default unchanged |
+| `SYNC_TAKING_SECONDS` | `run_loop.py` | 1 s | With a relay that holds, the sync while the connector takes a delivery job; `run --sync-taking-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default unchanged |
+| `SYNC_PRINTING_SECONDS` | `run_loop.py` | 10 s | With a relay that holds, the sync while the printer prints or holds a paused print; `run --sync-printing-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default unchanged |
+| `RESTART_JITTER_SECONDS` | `run_loop.py` | 10 s | The longest random wait before the next sync after a relay answered that it is stopping; `run --restart-jitter-seconds SECONDS` (zero or more) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default unchanged |
+| `TICK_SECONDS` | `run_loop.py` | 1 s | The run loop's sleep between two looks at the printer and at the relay's answers, and the longest piece of a delivery job's wait; `run --tick-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.02 s), the default unchanged |
 | `RelayClient.HELD_SYNC_TIMEOUT` | `relay_client.py` | 75 s | How long a held sync waits for its answer |
 | `RelaySettings.held_wait_s` | `contract.py` | 55 s | How long the relay holds an idle connector's sync that asks to be held |
-| `EXCHANGE_INTERVAL` | `run_loop.py` | 30 s | How often the connector asks to trade its pairing code for a token; `run --pairing-offer-seconds SECONDS` (at least 1) replaces it for one run, a setting for tests on one machine (the joined suite gives 1 s), the default unchanged |
-| `BACKOFF_START`, `BACKOFF_CAP` | `run_loop.py` | 5 s, 60 s | The first and the longest wait after a failure |
+| `EXCHANGE_INTERVAL` | `run_loop.py` | 30 s | How often the connector asks to trade its pairing code for a token; `run --pairing-offer-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.05 s, with the relay's ten offers a minute from one address raised by the front server's `PENGUIN_RELAY_RATE_LIMITS`), the default unchanged |
+| `BACKOFF_START`, `BACKOFF_CAP` | `run_loop.py` | 5 s, 60 s | The first and the longest wait after a failure; `run --retry-seconds SECONDS` (above zero) replaces the first for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default and the cap unchanged |
 | `LOG_EVERY`, `IDLE_LOG_EVERY` | `run_loop.py` | 1 min, 10 min | How often the connector repeats a waiting line, and its idle line |
 | `STALE_AFTER_SECONDS` | `deliveries.py` | 40 s | A connector not heard for longer than this makes the report stale; the default of `RelaySettings.stale_after_s`, which the front server sets only when its `PENGUIN_RELAY_STALE_AFTER_S` is given |
 | `PRINTER_QUIET_SECONDS` | `deliveries.py` | 60 s | A printer silent this long, past the gate, makes the report stale |
