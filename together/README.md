@@ -17,8 +17,9 @@ make -C together test-orca   # the three walks with the real Orca, under the rea
 make -C together test TESTS=tests/test_browser_printer.py   # part of the suite, with the same limits and Chromium
 ```
 
-The whole run took 42 s on an aarch64 Linux machine of 8 processors (Fri 2026-12-04, three
-runs in random order), the wizard's build included; its slowest test about 15 s.
+The whole run took 42 to 44 s on an aarch64 Linux machine of 8 processors (Fri 2026-12-04,
+four runs in random order), the wizard's build included; its slowest test about 15 s. The
+suite of 96 tests it replaced took about 1,060 s.
 
 ## What the run holds
 
