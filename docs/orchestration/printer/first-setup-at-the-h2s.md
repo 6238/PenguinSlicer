@@ -22,6 +22,12 @@ access code and no serial number is written here.
 | A plate's nozzle flow is the printer profile's own value (high flow for the stock H2S profiles), and a nozzle of another flow blocks a send; profiles made for a printer come before any printer with another nozzle | Thu 2026-12-03 | [The design, The nozzle](../../specs/2026-12-03-printer-after-first-prints-design.md#the-nozzle) |
 | An unpaired daemon offers its pairing code every six seconds; nothing is held, and it can be made faster later | Thu 2026-12-03 | [The design, Pairing](../../specs/2026-12-03-printer-after-first-prints-design.md#pairing) |
 | A way for users to bring the printer connector up to date waits until there are more users | Thu 2026-12-03 | The design, "Not in this design" |
+| The daemon is renamed the connector in code, contracts and living documents, in a pull request of its own, first | Fri 2026-12-04 | [The design, The name](../../specs/2026-12-03-printer-after-first-prints-design.md#the-name-connector-everywhere) |
+| The server sends the connector data, never behaviour; the connector's code is fetched from the front server at each start, the one moment behaviour arrives | Fri 2026-12-04 | [The design, The principle](../../specs/2026-12-03-printer-after-first-prints-design.md#the-principle-the-connector-does-as-little-as-possible) |
+| The connector takes any address, plain or secure, with no option and no warning | Fri 2026-12-04 | [The design, One file, short commands](../../specs/2026-12-03-printer-after-first-prints-design.md#one-file-short-commands) |
+| No record command: every message the printer sends goes to the server in telemetry, whose limits are raised, with one high ceiling a day; log files are rotated | Fri 2026-12-04 | [The design, The printer's messages, kept](../../specs/2026-12-03-printer-after-first-prints-design.md#the-printers-messages-kept) |
+| The connection check is not written for one system: Windows is next | Fri 2026-12-04 | [The design, The connection check](../../specs/2026-12-03-printer-after-first-prints-design.md#the-connection-check) |
+| Everything is built around the owner's one printer for now | Fri 2026-12-04 | The design, "Not in this design" |
 | No sentence of the daemon names a school's network | Thu 2026-12-03 | The same section |
 | The daemon finds out why a printer does not answer and says so | Thu 2026-12-03 | The same section, and [Daemon telemetry](../../../delivery/README.md#daemon-telemetry) |
 
