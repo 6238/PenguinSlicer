@@ -61,7 +61,10 @@ the README and every row has its file; every example parses, a stream example li
 every error report among them has the error report's required fields, and its `message`
 and `remedy` hold neither a word a user never reads nor the words of before the rename; every
 code of a "To be built" table whose row names an example has that example; and no example
-there has the same bytes as the as-built one of the same path. Until every row's file is
+there has the same bytes as the as-built one of the same path. An example that a table
+headed "Example" and "Keys" under a "To be built" heading names has exactly the keys its
+row lists, at its top and at each key path the row lists keys under; every example under
+`to-be-built/connector-relay/` has such a row. Until every row's file is
 written, it runs with `--allow-missing`, which passes a row whose file is not there yet.
 `--self-test` plants one bad file of each kind and fails unless the check fails on each.
 

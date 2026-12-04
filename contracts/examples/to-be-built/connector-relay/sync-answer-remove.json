@@ -1,0 +1,7 @@
+{
+  "job": null,
+  "holds": true,
+  "stopping": false,
+  "printer_messages": true,
+  "remove": ["Gusset_Plate-20261128-1205-j5b20e7c4.gcode.3mf"]
+}

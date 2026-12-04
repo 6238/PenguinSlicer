@@ -19,7 +19,12 @@ checks, with nothing but the standard library, and prints each fault naming the 
 4. every code in a table under a contract's "To be built" heading, whose row names an
    example file, has that file among the examples;
 5. no file under to-be-built/ has the same bytes as the as-built example of the same path
-   under contracts/examples/ (a moved example was not deleted).
+   under contracts/examples/ (a moved example was not deleted);
+6. every example a table headed `| Example | Keys |` under a contract's "To be built" heading
+   names has exactly the keys that row lists, no more and no fewer: at its top, and at each
+   key path whose keys the row lists (`printer.model`; `printer_messages[].seq` for the keys
+   of a list's items taken together); and every .json under to-be-built/connector-relay/ has
+   such a row.
 
     python3 contracts/scripts/check_to_be_built.py [--allow-missing] [<root>]
     python3 contracts/scripts/check_to_be_built.py --self-test
@@ -54,6 +59,8 @@ CODE_IN_TEXT_RE = re.compile(r"`((?:slice|front|delivery|wizard)\.[a-z_]+)`")
 EXAMPLE_IN_TEXT_RE = re.compile(r"`([\w./-]+\.(?:json|txt))`")
 STREAM_LINE_RE = re.compile(r"^(event|data|id|retry): ?(.*)$")
 TO_BE_BUILT_HEADING_RE = re.compile(r"^(#+)\s+To be built\b")
+# The folder of to-be-built/ whose every example must have a row in a table of keys.
+KEYED_FOLDER = "connector-relay/"
 
 
 def _cells(line):
@@ -145,6 +152,61 @@ def _example_exists(examples, name):
     return any(path.is_file() for path in examples.rglob(name))
 
 
+def _tables_of_keys(text):
+    """(example, [key path, ...]) for each row of a table headed `| Example | Keys |` under a
+    "To be built" heading; the example is a path under to-be-built/."""
+    for body in _to_be_built_sections(text):
+        inside = False
+        for line in body:
+            if not line.startswith("|"):
+                inside = False
+                continue
+            cells = _cells(line)
+            if cells[:2] == ["Example", "Keys"]:
+                inside = True
+                continue
+            if inside and len(cells) >= 2:
+                match = re.fullmatch(r"`([^`]+)`", cells[0])
+                if match:
+                    yield match.group(1), re.findall(r"`([^`]+)`", cells[1])
+
+
+def _objects_at(value, parent):
+    """The objects found at a key path such as `printer_messages[]` or `printer` ("" is the
+    top); `[]` steps into each item of a list, and a null is passed over."""
+    values = [value]
+    for part in parent.split(".") if parent else ():
+        name, into_list = (part[:-2], True) if part.endswith("[]") else (part, False)
+        values = [v[name] for v in values if isinstance(v, dict) and name in v]
+        if into_list:
+            values = [item for v in values if isinstance(v, list) for item in v]
+    return [v for v in values if isinstance(v, dict)]
+
+
+def _key_set_faults(where, value, paths):
+    """The example's keys against its table's, at the top and at every path whose keys the
+    table lists: an object's keys, or the keys of a list's items taken together, are those
+    listed, no more and no fewer."""
+    listed = {}
+    for path in paths:
+        parent, _, name = path.rpartition(".")
+        listed.setdefault(parent, set()).add(name[:-2] if name.endswith("[]") else name)
+    faults = []
+    for parent, names in sorted(listed.items()):
+        at = f"at {parent}" if parent else "at its top"
+        objects = _objects_at(value, parent)
+        if not objects:
+            faults.append(f"{where}: holds no object {at}, where its table of keys lists "
+                          f"{', '.join(sorted(names))}")
+            continue
+        keys = set().union(*(set(o) for o in objects))
+        for name in sorted(names - keys):
+            faults.append(f"{where}: {at}, lacks {name!r}, which its table of keys lists")
+        for name in sorted(keys - names):
+            faults.append(f"{where}: {at}, has {name!r}, which its table of keys does not list")
+    return faults
+
+
 def check(root, allow_missing=False):
     """The faults of the tree at `root`, each a line naming its file; empty when none."""
     faults = []
@@ -171,6 +233,14 @@ def check(root, allow_missing=False):
         if name not in present and not allow_missing:
             faults.append(f"contracts/examples/to-be-built/README.md: names {name}, which is not there")
 
+    keys_of = {}
+    for contract in sorted(contracts.glob("*.md")):
+        for example, paths in _tables_of_keys(contract.read_text(encoding="utf-8")):
+            keys_of[example] = paths
+            if example not in present and not allow_missing:
+                faults.append(f"contracts/{contract.name}: its table of keys names {example}, "
+                              f"which is not under contracts/examples/to-be-built/")
+
     for name in present:
         path = folder / name
         where = f"contracts/examples/to-be-built/{name}"
@@ -191,6 +261,13 @@ def check(root, allow_missing=False):
                 values = _stream_data(path.read_text(encoding="utf-8"))
             except ValueError as error:
                 faults.append(f"{where}: {error}")
+        # 6. An example between the connector and the relay has its table's keys.
+        if name in keys_of:
+            for value in values if path.suffix == ".json" else ():
+                faults.extend(_key_set_faults(where, value, keys_of[name]))
+        elif name.startswith(KEYED_FOLDER) and path.suffix == ".json":
+            faults.append(f"{where}: is in no table of keys under a contract's "
+                          f"\"To be built\" heading")
         # 3. Every error report is whole, in words a user may read.
         for value in values:
             for report in _error_reports(value):
@@ -248,6 +325,7 @@ _README = """# To be built
 |---|---|---|
 | `wizard-front/good.json` | A good answer | PR-0 |
 | `wizard-front/good-events.txt` | A good stream | PR-0 |
+| `connector-relay/good-sync.json` | A good sync | PR-0 |
 """
 
 _CONTRACT = """# A contract
@@ -257,6 +335,12 @@ _CONTRACT = """# A contract
 | Code | Example |
 |---|---|
 | `delivery.good_thing` | `good.json` |
+
+### The examples' keys
+
+| Example | Keys |
+|---|---|
+| `connector-relay/good-sync.json` | `state`, `printer`, `printer.model`, `printer.serial`, `printer_messages`, `printer_messages[].seq`, `printer_messages[].message`, `printer_messages[].raw_base64` |
 
 ## Built
 
@@ -283,10 +367,22 @@ _GOOD_REPORT = {"code": "delivery.good_thing", "message": "The printer is busy."
 _GOOD_EVENTS = ('event: version\ndata: {"version": "1"}\n\n'
                 'id: 1\nevent: progress\ndata: {"job": "j1", "state": "queued"}\n\n')
 
+_GOOD_SYNC = {"state": "running", "printer": {"model": "H2S", "serial": None},
+              "printer_messages": [{"seq": 1, "message": {"print": {}}},
+                                   {"seq": 2, "raw_base64": "AA=="}]}
+
+
+def _sync(**changes):
+    sync = json.loads(json.dumps(_GOOD_SYNC))
+    sync.update(changes)
+    return {k: v for k, v in sync.items() if v is not None}
+
 
 def _plant_good(root):
     contracts = root / "contracts"
     tbb = contracts / "examples" / "to-be-built"
+    (tbb / "connector-relay").mkdir(parents=True)
+    (tbb / "connector-relay" / "good-sync.json").write_text(json.dumps(_GOOD_SYNC, indent=2))
     (tbb / "wizard-front").mkdir(parents=True)
     (contracts / "examples" / "wizard-front").mkdir(parents=True)
     (contracts / "error-report.md").write_text(_ERROR_REPORT_MD)
@@ -312,6 +408,7 @@ def _bad_cases():
     """Each (name, what it plants in a good tree, a word the fault must hold, allow_missing)."""
     tbb = lambda root: root / "contracts" / "examples" / "to-be-built"
     good = lambda root: tbb(root) / "wizard-front" / "good.json"
+    sync = lambda root: tbb(root) / "connector-relay" / "good-sync.json"
     cases = [
         ("a file the README does not name",
          lambda r: _write(tbb(r) / "wizard-front" / "stray.json", "{}"), "stray.json", True),
@@ -360,6 +457,28 @@ def _bad_cases():
         ("a to-be-built example with the bytes of the as-built one",
          lambda r: (r / "contracts" / "examples" / "wizard-front" / "good.json").write_bytes(
              good(r).read_bytes()), "good.json", True),
+        ("a connector-relay example that lacks a key of its table",
+         lambda r: sync(r).write_text(json.dumps(_sync(state=None))), "lacks 'state'", True),
+        ("a connector-relay example with a key its table does not list",
+         lambda r: sync(r).write_text(json.dumps(_sync(stage="printing"))), "has 'stage'", True),
+        ("a connector-relay example whose object lacks a key of its table",
+         lambda r: sync(r).write_text(json.dumps(_sync(printer={"model": "H2S"}))),
+         "lacks 'serial'", True),
+        ("a connector-relay example whose list's items lack a key of its table",
+         lambda r: sync(r).write_text(json.dumps(_sync(
+             printer_messages=[{"seq": 1, "message": {}}]))), "lacks 'raw_base64'", True),
+        ("a connector-relay example in no table of keys",
+         lambda r: (_write(tbb(r) / "connector-relay" / "stray-sync.json", "{}"),
+                    _write(tbb(r) / "README.md", _README
+                           + "| `connector-relay/stray-sync.json` | Stray | PR-0 |\n")),
+         "in no table of keys", True),
+        ("a connector-relay example with null where its table lists an object's keys",
+         lambda r: sync(r).write_text(json.dumps(dict(_GOOD_SYNC, printer=None))),
+         "holds no object at printer", True),
+        ("a table of keys naming an example that is not there",
+         lambda r: (r / "contracts" / "a-contract.md").write_text(_CONTRACT.replace(
+             "\n\n## Built", "\n| `connector-relay/absent-sync.json` | `state` |\n\n## Built")),
+         "absent-sync.json", False),
     ]
     # One sentence for each of NOT_THE_CONNECTORS_WORDS, with the words its fault must name.
     old = [("Start the daemon.", "daemon"),

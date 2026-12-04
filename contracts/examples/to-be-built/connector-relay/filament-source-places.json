@@ -1,0 +1,29 @@
+{
+  "places": [
+    {"print_from": {"kind": "external"}, "use_ams": false, "ams_mapping": [0]},
+    {"print_from": {"kind": "ams", "unit": 0, "slot": 0}, "use_ams": true, "ams_mapping": [0]},
+    {"print_from": {"kind": "ams", "unit": 0, "slot": 1}, "use_ams": true, "ams_mapping": [1]},
+    {"print_from": {"kind": "ams", "unit": 0, "slot": 2}, "use_ams": true, "ams_mapping": [2]},
+    {"print_from": {"kind": "ams", "unit": 0, "slot": 3}, "use_ams": true, "ams_mapping": [3]},
+    {"print_from": {"kind": "ams", "unit": 1, "slot": 0}, "use_ams": true, "ams_mapping": [4]},
+    {"print_from": {"kind": "ams", "unit": 1, "slot": 1}, "use_ams": true, "ams_mapping": [5]},
+    {"print_from": {"kind": "ams", "unit": 1, "slot": 2}, "use_ams": true, "ams_mapping": [6]},
+    {"print_from": {"kind": "ams", "unit": 1, "slot": 3}, "use_ams": true, "ams_mapping": [7]},
+    {"print_from": {"kind": "ams", "unit": 2, "slot": 0}, "use_ams": true, "ams_mapping": [8]},
+    {"print_from": {"kind": "ams", "unit": 2, "slot": 1}, "use_ams": true, "ams_mapping": [9]},
+    {"print_from": {"kind": "ams", "unit": 2, "slot": 2}, "use_ams": true, "ams_mapping": [10]},
+    {"print_from": {"kind": "ams", "unit": 2, "slot": 3}, "use_ams": true, "ams_mapping": [11]},
+    {"print_from": {"kind": "ams", "unit": 3, "slot": 0}, "use_ams": true, "ams_mapping": [12]},
+    {"print_from": {"kind": "ams", "unit": 3, "slot": 1}, "use_ams": true, "ams_mapping": [13]},
+    {"print_from": {"kind": "ams", "unit": 3, "slot": 2}, "use_ams": true, "ams_mapping": [14]},
+    {"print_from": {"kind": "ams", "unit": 3, "slot": 3}, "use_ams": true, "ams_mapping": [15]},
+    {"print_from": {"kind": "ams", "unit": 128, "slot": 0}, "use_ams": true, "ams_mapping": [128]},
+    {"print_from": {"kind": "ams", "unit": 129, "slot": 0}, "use_ams": true, "ams_mapping": [129]},
+    {"print_from": {"kind": "ams", "unit": 130, "slot": 0}, "use_ams": true, "ams_mapping": [130]},
+    {"print_from": {"kind": "ams", "unit": 131, "slot": 0}, "use_ams": true, "ams_mapping": [131]},
+    {"print_from": {"kind": "ams", "unit": 132, "slot": 0}, "use_ams": true, "ams_mapping": [132]},
+    {"print_from": {"kind": "ams", "unit": 133, "slot": 0}, "use_ams": true, "ams_mapping": [133]},
+    {"print_from": {"kind": "ams", "unit": 134, "slot": 0}, "use_ams": true, "ams_mapping": [134]},
+    {"print_from": {"kind": "ams", "unit": 135, "slot": 0}, "use_ams": true, "ams_mapping": [135]}
+  ]
+}

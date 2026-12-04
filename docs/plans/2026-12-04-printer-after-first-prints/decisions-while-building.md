@@ -194,3 +194,37 @@ that, and the table is replaced by a link to the contract.
 the connector's requests are "in no contract", and its routing bullet linked to printer
 delivery's details for the routes; both now point to `connector-relay.md`. T2.8 owns the file
 later; these two sentences would otherwise be false from this commit on.
+
+**T2.6 (PR-2): the examples' key sets live in a table of the contract.** Under
+`connector-relay.md`'s "To be built" section, a table headed `| Example | Keys |` lists, for
+each example, its keys as paths (`printer.model`; `printer_messages[].seq` for the keys of a
+list's items taken together). `check_to_be_built.py` holds each example to exactly those
+keys at its top and at each path whose keys are listed, and fails any `.json` under
+`to-be-built/connector-relay/` that has no row. An object whose keys are not listed (the
+printer's report, a printer message, a telemetry report's `fields`) is not checked inside:
+those are the printer's or another table's. The other way was a key list inside the script,
+which would be a second place for the contract's shapes.
+
+**T2.6 (PR-2): each example shows the moment of the pull request that builds it.**
+`sync-body-report.json` is PR-9's body: the as-built snapshot without the six fields
+T9.1b removes (`waiting_for`, `waiting_label`, `at_the_printer`, `stage`, `stage_label`,
+`error`), with `printer_report` and `printer_report_cut`; the contract says a relay without
+`fault_codes` reads each missing field as `null`, which the relay's `.get` reads do today.
+`printer_report_cut` is always sent with the report, `false` when whole, so its key set is
+fixed. The sync answers of PR-11 and PR-12 carry `printer_messages: true`, since every relay
+from PR-3 on lists it. `watching`, `print_stops_sent` and `removed` have no example of their
+own: the task names none, and the table fixes them. `job-print-from.json` is the job object
+alone. `telemetry-connection-checked.json` is one telemetry report, as the folder's README
+says, not a whole request. The other way was to show every field of every pull request in
+one body, which would not be what any connector sends.
+
+**T2.6 (PR-2): `filament-source-places.json` lists every place, each with `use_ams` and
+`ams_mapping`.** Twenty-five entries: the external spool (`[0]`, no AMS), units 0 to 3 with
+slots 0 to 3 (`unit * 4 + slot`), and units 128 to 135 with slot 0 (the unit's number). A
+list of data both sides compare against leaves no formula to read; the other way was a
+range and a formula written as text, which each side would have to interpret.
+
+**T2.6 (PR-2): the as-built part of `connector-relay.md` was touched in two lines.** Its
+opening sentence now says the file describes the code as built "but for its last section",
+and its contents list names that section; otherwise the opening would be false. And
+`contracts/README.md`'s paragraph on the script names the new check.
