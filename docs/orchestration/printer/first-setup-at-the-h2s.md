@@ -162,8 +162,19 @@ daemon's telemetry:
   finished state, with nothing cleared at its screen.
 - **The upload's secure connection is TLS 1.2,** which the printer library accepted.
 
-Not yet seen: the print's end, a failure, a cancel, a larger file, a start from any other
-state, and what removing the file does.
+**The print ended well** at 20:42:45 PT, after 1,286 seconds (21 min 26 s) of printing
+against the slice's own estimate of 20 minutes. The relay ended the delivery job as done
+on the daemon's report of the printer's "finished", the log's closing line carries the
+figures (2 seconds to the printer, 1,286 printing, 185,527 bytes), and no warning or
+error was written during the print. The page showed "Your print finished at 8:42 pm." and
+offered Send again with its warning to check that the plate is clear; the printer-status
+icon went to **Free**. The daemon synced every ten seconds throughout.
+
+**A second tab during the print** had its Send switched off, as designed.
+
+Not yet seen: a failure, a cancel, a pause, a file larger than 0.2 MB, a start from any
+state but finished, the daemon or the front server restarted during a print, and what
+removing the file does.
 
 ### 8. No time left and no finish shown before the printer gives them
 
