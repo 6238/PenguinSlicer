@@ -452,3 +452,36 @@ def test_a_delete_returns_the_reply_or_logs_and_swallows_the_printers_answer():
         link._printer = type('P', (), {'delete_file': staticmethod(client.delete_file)})()
         assert link.delete('p-j8f3a2c1.gcode.3mf') == (pr.UNCONFIRMED, answer)
         assert client.ftps.sent == ['DELE p-j8f3a2c1.gcode.3mf']
+
+
+# -- the connection check's pins (connection_check.py) ----------------------------------------
+
+def test_the_connection_checks_user_ports_and_topics_are_the_librarys():
+    """PROTECTS: connection_check.py logs in as the library does: user `bblp` on both
+    ports, the status port 8883 and the file port 990, the report topic
+    `device/<serial>/report` and the request topic `device/<serial>/request`."""
+    from penguin_delivery_connector import connection_check as cc
+
+    printer = make_printer()
+    assert printer.mqtt_client._username == cc.USER == 'bblp'
+    assert printer.ftp_client.user == cc.USER
+    assert (printer.mqtt_client._port, printer.ftp_client.port) == (cc.MQTT_PORT, cc.FTPS_PORT)
+    assert printer.mqtt_client.command_topic == cc.request_topic('SERIAL0001')
+    source = inspect.getsource(type(printer.mqtt_client)._on_connect)
+    assert 'f"device/{self._printer_serial}/report"' in source
+    assert cc.report_topic('SERIAL0001') == 'device/SERIAL0001/report'
+    assert cc.PUSHALL['pushing']['command'] == 'pushall'
+
+
+def test_the_pieces_the_connection_check_builds_take_its_arguments():
+    """PROTECTS: paho, pinned beside the library, takes the connection check's connect
+    timeout, and its connect answer is a reason code that says whether it is a failure."""
+    import paho.mqtt.client as paho_mqtt
+    from paho.mqtt.reasoncodes import ReasonCode
+    from paho.mqtt.packettypes import PacketTypes
+
+    client = paho_mqtt.Client(paho_mqtt.CallbackAPIVersion.VERSION2, protocol=paho_mqtt.MQTTv311)
+    client.connect_timeout = 4.0
+    assert client.connect_timeout == 4.0
+    assert ReasonCode(PacketTypes.CONNACK, identifier=135).is_failure
+    assert not ReasonCode(PacketTypes.CONNACK, identifier=0).is_failure

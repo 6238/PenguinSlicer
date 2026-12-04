@@ -143,7 +143,9 @@ class TestPackageMetadata(unittest.TestCase):
     def test_the_connector_imports_only_itself_the_standard_library_and_its_pins(self):
         """It runs on the connector's computer, where nothing else is installed: never the relay,
         never Flask."""
-        allowed = {'penguin_delivery_connector', 'requests', 'tomli_w', 'bambulabs_api'}
+        # paho is the printer library's MQTT client, pinned beside it; the connection check
+        # logs in with it on its own (connection_check.py).
+        allowed = {'penguin_delivery_connector', 'requests', 'tomli_w', 'bambulabs_api', 'paho'}
         for name in sorted(os.listdir(PACKAGE)):
             if not name.endswith('.py'):
                 continue
