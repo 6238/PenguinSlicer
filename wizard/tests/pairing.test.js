@@ -87,7 +87,7 @@ test('a wrong code is printer delivery\'s sentence in red under the field, at on
   assert.equal(outcome.ok, false);
   const m = pairing.model();
   assert.equal(m.error, sentence(file('printer-pairing-code-unknown.json')));
-  assert.equal(m.error, 'No computer beside a printer is showing that code right now. Check the code and try again in a moment.');
+  assert.equal(m.error, 'No printer connector is showing that code right now. Check the code and try again in a moment.');
   assert.equal(m.off, false, 'the field stays on for the next try');
   assert.deepEqual(notices, []);
   await clock.advance(0);

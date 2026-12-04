@@ -25,7 +25,7 @@ export const HEARD = {
   waiting: (name, label) => (label ? `${name} is waiting for a person: ${label}` : `${name} is waiting for a person`),
   failed: (name) => `The last print on ${name} failed`,
   offline: (name, minutes, atLeast) => `${name} has not been heard from for ${atLeast ? 'at least ' : ''}${minutesText(minutes)}`,
-  unreachable: (name) => `${name} does not answer the computer beside it`,
+  unreachable: (name) => `${name} does not answer the computer the printer connector runs on`,
   notUnderstood: (name) => `${name} reports something PenguinSlicer does not understand yet`,
   noPrinter: () => 'No printer is paired',
   notHeardFrom: (name) => `Waiting to hear from ${name}`,
@@ -48,15 +48,15 @@ export const STARTED_AT_PRINTER = 'Started at the printer, not from PenguinSlice
 export const FAILED_AT_PRINTER = 'The last print ended on a fault at the printer.';
 export const NO_NEWS_SINCE = (time) => `No news since ${time}.`;
 export const NOT_HEARD_FOR = (minutes, atLeast) => `Not heard from for ${atLeast ? 'at least ' : ''}${minutesText(minutes)}.`;
-export const UNREACHABLE = (name) => `${name} does not answer the computer beside it. Check that the printer is switched on and on its network.`;
+export const UNREACHABLE = (name) => `${name} does not answer the computer the printer connector runs on. Check that the printer is switched on and on its network.`;
 export const NOT_UNDERSTOOD = (name) => `${name} reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen.`;
 export const WAITING_TO_HEAR = (name) => `Waiting to hear from ${name}.`;
-export const NOT_FINISHED_PAIRING = 'The PenguinSlicer program on the computer beside the printer has not finished pairing.';
+export const NOT_FINISHED_PAIRING = 'The printer connector has not finished pairing.';
 export const STATUS_NOT_KNOWN = 'Waiting to hear from the printer.';
 export const STOPPED_FOLLOWING = (whose, time) => `Stopped following ${whose} print at ${time}. How it ended is not known.`;
 export const GAVE_UP = (whose) => `Gave up following ${whose} print after 24 hours without news. How it ended is not known.`;
 export const WHOSE = (name, you) => (you ? 'your' : `${name}'s`);
-export const OUTDATED = (name) => `The PenguinSlicer program on the computer beside ${name} is out of date.`;
+export const OUTDATED = (name) => `The printer connector for ${name} is out of date.`;
 export const HOW_TO_UPDATE = 'How to update it';
 export const CLOSE_DETAILS = 'Close the printer details';
 
@@ -102,7 +102,7 @@ export const CELL = { sent: 'sent', done: 'done', layer: 'layer', timeLeft: 'tim
 export const LAYER_OF = (layer, total) => `${layer} of ${total}`;
 export const OFFLINE_WHAT = (name, minutes, atLeast) => `${name} has not been heard from for ${atLeast ? 'at least ' : ''}${minutesText(minutes)}, so Send waits.`;
 export const OFFLINE_TODO = 'Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.';
-export const UNREACHABLE_WHAT = (name) => `${name} does not answer the computer beside it, so Send waits.`;
+export const UNREACHABLE_WHAT = (name) => `${name} does not answer the computer the printer connector runs on, so Send waits.`;
 export const UNREACHABLE_TODO = 'Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.';
 export const NOT_UNDERSTOOD_WHAT = (name) => `${name} reports something PenguinSlicer does not understand yet, so Send waits.`;
 export const NOT_UNDERSTOOD_TODO = 'Look at the printer\'s screen; your sliced plate stays ready. Or download the file.';

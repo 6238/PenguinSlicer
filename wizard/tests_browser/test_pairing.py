@@ -15,7 +15,7 @@ from tests_browser.test_panel import no_sideways_scroll
 from tests_browser.test_printer_icon import example, icon, open_with
 
 PAIRED = "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it."
-WRONG = "No computer beside a printer is showing that code right now. Check the code and try again in a moment."
+WRONG = "No printer connector is showing that code right now. Check the code and try again in a moment."
 QUESTION = "Unpair Shop H2S? Nobody in 6238 (Popcorn Penguins) can send to it until it is paired again."
 
 

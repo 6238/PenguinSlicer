@@ -649,10 +649,16 @@ walks every export of every sentence file (`sentences.js`, `slicing-sentences.js
 values, a function called with sample arguments and with each of the file's codes; it fails on
 any word of the inside (the contract check's words and the rest of the contract's list put as
 words: the service needing anything, a part of it crashing, stopping or starting, the names of
-components, routes and codes, the wire's words) and on any role word but "the PenguinSlicer
-team"; checks that every one of the thirteen codes of the contract's table "The wizard's own" is
-made, the service's in exactly `SERVICE_WORDS`; and checks that a planted word of each kind is
-caught.
+components, routes and codes, the wire's words), on any role word but "the PenguinSlicer
+team", and on the printer connector's old names: those of the contracts'
+`NOT_THE_CONNECTORS_WORDS` but "beside it", with "beside a printer" added, and "connector"
+without "printer" before it. "Beside it" is left out because an instance waits "beside it",
+beside the plate; a computer beside anything is caught by "computer beside". It checks that every one
+of the thirteen codes of the contract's table "The wizard's own" is made, the service's in
+exactly `SERVICE_WORDS`; that a planted word of each kind is caught, and that "The printer
+connector has not finished pairing.", "beside the plate" and "your CAD program" are not; and
+it reads every line of [the page "How to pair a printer"](../docs/guides/how-to-pair-a-printer.md)
+outside its code, fenced and inline, for the same words.
 
 ## Every request: headers, answers and retrying
 
@@ -3354,7 +3360,7 @@ news and the press, is shown with printer delivery's sentence in the same place.
 | Busy with the user's own other plate (`current.sender.you` true, its `delivery` never followed by this page once the opening has run) | The busy card in the user's own words: "Shop H2S is busy: printing your other plate." ("receiving your other plate." while `sending` or `starting`, "waiting for a person, printing your other plate." while `waiting_for_person`), the description, the figures and the line as for another user's plate; Send off; no print card | None: designed here (batch printer-fixes-wizard) |
 | Busy with a print nobody sent from PenguinSlicer (`from_penguinslicer` false) | The busy card: "Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.", with percent, layer, time left and expected finish, no sender or description; the same line | None: designed in the guide |
 | `offline`, no print followed | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", the minutes from `silent_for_s`, with Download. No guess at the cause | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
-| `unreachable`, no print followed | An amber message: "Shop H2S does not answer the computer beside it, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
+| `unreachable`, no print followed | An amber message: "Shop H2S does not answer the computer the printer connector runs on, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
 | `not_understood`, no print followed | An amber message: "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
 | `not_heard_from` | Send off, with one line: "Waiting to hear from Shop H2S." (a few seconds after the front server restarts, up to half a minute after pairing) | None: designed in the guide |
 | `no_printer` | An amber message: "Sliced file cannot be sent directly to printer." and the one sentence "Follow these instructions to pair a printer with PenguinSlicer.", all of it a link to the page on how to pair a printer on GitHub, in a new tab; and Download. The step has no pairing form of its own, and nothing on it names a printer (phase 2 review, item 17) | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
@@ -3556,15 +3562,14 @@ screen reader hears one sentence ("Shop H2S is free").
 | Failed | Who sent it, and when it stopped and at which layer |
 | A print gone quiet | The last figures, "No news since 11:02 am.", with Stop following for the sender of the print only; for as long as the print is followed, also after the icon turns to Offline |
 | Offline, no print followed | "Not heard from for 7 minutes."; with `silent_at_least` true, "Not heard from for at least 3 minutes." |
-| `unreachable`, no print followed | "Shop H2S does not answer the computer beside it. Check that the printer is switched on and on its network." |
+| `unreachable`, no print followed | "Shop H2S does not answer the computer the printer connector runs on. Check that the printer is switched on and on its network." |
 | `not_understood`, no print followed | "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen." |
-| Not heard from yet | "Waiting to hear from Shop H2S."; with `pairing` `awaiting_connector`, "The PenguinSlicer program on the computer beside the printer has not finished pairing." |
+| Not heard from yet | "Waiting to hear from Shop H2S."; with `pairing` `awaiting_connector`, "The printer connector has not finished pairing." |
 | No printer paired | "PenguinSlicer needs to be paired with a printer.", and the pairing form |
 
 Under any row, until the next print, the line of a print no longer followed
 ([A print that has gone quiet](#a-print-that-has-gone-quiet)); and, when `connector.outdated` is true,
-"The PenguinSlicer program on the computer beside Shop H2S is out of date." with the link "How to
-update it" to the page on how to pair a printer (built on printer delivery's recommendation,
+"The printer connector for Shop H2S is out of date." with the link "How to update it" to the page on how to pair a printer (built on printer delivery's recommendation,
 [Connector versions](../delivery/README.md#connector-versions)).
 
 At the bottom, whenever a printer is paired, **Unpair this printer**. Users of one group see each
@@ -3592,7 +3597,7 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   "Shop H2S is waiting for a person: Paused: the filament ran out", "The last print on Shop H2S
   failed", "Shop H2S has not been heard from for 2 minutes" ("for at least 3 minutes" with
   `silent_at_least` true, as the details say), "Shop H2S does not answer the computer
-  beside it", "Shop H2S reports something PenguinSlicer does not understand yet", "No printer is
+  the printer connector runs on", "Shop H2S reports something PenguinSlicer does not understand yet", "No printer is
   paired", "Waiting to hear from Shop H2S", and with no status "The printer's status is not known
   yet". The icon has no `title`, so no tooltip.
 - **The details' figures** are the mockup's labels (Sending, Sent by, Done, Time left, Expected
@@ -3616,7 +3621,7 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   print".
 - **"How to pair a printer" and "How to update it"** lead to
   [the page on how to pair a printer](../docs/guides/how-to-pair-a-printer.md) on GitHub
-  (`PAIRING_GUIDE`), the second at its section "When the program is out of date" (`UPDATE_GUIDE`),
+  (`PAIRING_GUIDE`), the second at its section "When the printer connector is out of date" (`UPDATE_GUIDE`),
   in a new tab: no document says where the page belongs, so it lives under `docs/guides/` and
   nothing serves it (`tests/printer-status.test.js` holds both links and the page's two headings).
 - **Hover and click** follow the mockup's script: a touch pointer never opens the details by
@@ -3652,7 +3657,7 @@ the header's height, into `docs/orchestration/printer/look/wizard-p1-fake-follow
 
 ### Pairing a printer
 
-Someone starts the PenguinSlicer program on the computer beside the printer, which shows a pairing
+Someone starts the connector on its computer, which shows a pairing
 code of eight letters and digits ("B6MQ-DN77"); any signed-in user of the group types it into
 PenguinSlicer, from any computer. The code is good for fifteen minutes and one use. The **pairing
 form** is in the printer details only: one field, "Pairing code", taking capitals or small letters
@@ -3665,7 +3670,7 @@ and opens nothing in the panel ([When Send is not offered](#when-send-is-not-off
 | Answer | What the user sees |
 |---|---|
 | `201` with the printer, `state` `not_heard_from` | The form goes; a notification: "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it."; the icon shows the grey dot and "…" until the connector first reports, within about half a minute |
-| `404` `delivery.pairing_code_unknown`, printer delivery's one report for every wrong code | At once, in red under the field, its sentence: "No computer beside a printer is showing that code right now. Check the code and try again in a moment." |
+| `404` `delivery.pairing_code_unknown`, printer delivery's one report for every wrong code | At once, in red under the field, its sentence: "No printer connector is showing that code right now. Check the code and try again in a moment." |
 | `409` `delivery.already_paired` | In red under the field, its sentence: "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code."; the page asks `GET /api/printer`, which shows the printer paired by the other page |
 | `429` `delivery.rate_limited`, with `Retry-After` | The field and the button off for the `Retry-After` seconds, with printer delivery's sentence: "Too many wrong codes. Wait a minute, then try again." |
 | A wrong-code answer to a pairing the page had sent before | The page asks `GET /api/printer`; if the group now has a printer paired, it shows the success |

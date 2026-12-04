@@ -95,7 +95,7 @@ test('the page the Send step links to is in the repository and tells a user from
   const page = readFileSync(new URL('../../docs/guides/how-to-pair-a-printer.md', import.meta.url), 'utf8');
   assert.ok(PAIRING_GUIDE.endsWith('/blob/main/docs/guides/how-to-pair-a-printer.md'));
   assert.ok(page.replace(/\s+/g, ' ').includes(`"${T.NO_PRINTER_WHAT}"`), 'the page names the message that leads to it');
-  for (const heading of ['## What you need', '## At the computer beside the printer', '## In PenguinSlicer', '## Unpairing, and pairing again']) {
+  for (const heading of ['## What you need', '## At the computer the printer connector runs on', '## In PenguinSlicer', '## Unpairing, and pairing again']) {
     assert.ok(page.includes(`\n${heading}\n`), heading);
   }
   assert.match(page, /printer details/);
@@ -165,7 +165,7 @@ test('out of the connector\'s reach, and a state not understood: their amber mes
   let v = view({ offered: true, printer: { ...base, state: 'unreachable' }, answeredAt: 0 });
   assert.equal(v.kind, 'unreachable');
   assert.equal(v.sendOff, true);
-  assert.equal(v.message.what, 'Shop H2S does not answer the computer beside it, so Send waits.');
+  assert.equal(v.message.what, 'Shop H2S does not answer the computer the printer connector runs on, so Send waits.');
   assert.equal(v.message.todo, 'Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.');
   assert.equal(v.message.download, true);
   v = view({ offered: true, printer: { ...base, state: 'not_understood' }, answeredAt: 0 });

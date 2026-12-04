@@ -44,11 +44,17 @@ export const NEVER_READ = [
   /\b(?:server|service|slicer|process|program)\s+(?:crashed|restarted|stopped|started|failed|was killed)\b/i,
   /\bthe (?:server|service) (?:is|was) restarting\b/i,
   // the names of components, routes, codes, the wire's words
-  /\bslice service\b/i, /\bfront server\b/i, /\brelay\b/i, /\bconnector\b/i, /\bworker\b/i, /\bAPI\b/, /\/api\//,
+  /\bslice service\b/i, /\bfront server\b/i, /\brelay\b/i, /\bworker\b/i, /\bAPI\b/, /\/api\//,
   /\bJSON\b/, /\bstatus \d{3}\b/i, /\b(?:slice|front|delivery|wizard)\.[a-z_]+\b/,
   /\bstore\b/i, /\bcache\b/i, /\bstack\b/i, /\bexception\b/i,
   // role words (the one exception is "the PenguinSlicer team" of the service's words)
   /\bstudents?\b/i, /\bmentors?\b/i, /\badministrators?\b/i, /\bteams?\b/i,
+  // the printer connector's one name (the design of Thu 2026-12-03, "The words a user reads"):
+  // never the old names, the bare "connector" or a computer said to be beside the printer. The
+  // contracts' list refuses "beside it" too; here an instance waits "beside it", beside the plate,
+  // so a computer beside anything is caught by "computer beside" instead.
+  /\bdaemons?\b/i, /(?<!printer )\bconnectors?\b/i, /the PenguinSlicer program/i, /PenguinSlicer's printer program/i,
+  /\bcomputer beside\b/i, /\bbeside (?:the printer|a printer)\b/i,
 ];
 const TEAM = 'the PenguinSlicer team';
 const CODE = /^wizard\.[a-z_]+$/;
@@ -192,4 +198,43 @@ test('the check finds what it is for: each kind of word of the inside, planted, 
     serviceWords.SERVICE_WORDS.message, serviceWords.SERVICE_WORDS.remedy, 'The slicer is restarting; your plate will start when it is back.',
     'The server is being slow. Your browser is retrying in 5 s.', 'Waiting for the slicer: 2 slices ahead of yours.',
   ]) assert.deepEqual(forbidden(allowed), [], allowed);
+});
+
+test('the check finds the printer connector\'s old names, planted, and lets its one name through', () => {
+  for (const planted of [
+    'Start the daemon.', 'The PenguinSlicer program has not finished pairing.', 'the computer beside the printer',
+    'PenguinSlicer\'s printer program', 'Restart the connector.', 'Shop H2S does not answer the computer beside it.',
+    'No computer beside a printer is showing that code right now.',
+  ]) assert.notDeepEqual(forbidden(planted), [], planted);
+  for (const allowed of [
+    'The printer connector has not finished pairing.', 'beside the plate', 'your CAD program',
+    'Shop H2S does not answer the computer the printer connector runs on.',
+    'Slab #2 no longer fits on the plate and waits beside it.', '90 instances on the plate, 10 beside it.',
+  ]) assert.deepEqual(forbidden(allowed), [], allowed);
+});
+
+// The page "How to pair a printer" without its code: its fenced blocks and its inline code are
+// commands and addresses a user types, not sentences.
+export function guideLines(text) {
+  const out = [];
+  let fenced = false;
+  text.split('\n').forEach((line, index) => {
+    if (/^\s*```/.test(line)) { fenced = !fenced; return; }
+    if (!fenced) out.push([index + 1, line.replace(/`[^`]*`/g, '')]);
+  });
+  return out;
+}
+
+test('guideLines leaves out the page\'s code, fenced and inline, and keeps the rest', () => {
+  const lines = guideLines('Type this:\n\n   ```\n   python -m daemon\n   ```\n\nThen `daemon run` in the window.');
+  assert.deepEqual(lines.map(([, line]) => line), ['Type this:', '', '', 'Then  in the window.']);
+  assert.deepEqual(lines.map(([n]) => n), [1, 2, 6, 7]);
+});
+
+test('the page How to pair a printer says none of the old words', () => {
+  const page = readFileSync(new URL('../../docs/guides/how-to-pair-a-printer.md', import.meta.url), 'utf8');
+  const lines = guideLines(page);
+  assert.ok(lines.length > 100, `only ${lines.length} lines read`);
+  const faults = lines.flatMap(([n, line]) => forbidden(line).map((word) => `line ${n}: "${word}" in ${JSON.stringify(line.trim())}`));
+  assert.deepEqual(faults, []);
 });

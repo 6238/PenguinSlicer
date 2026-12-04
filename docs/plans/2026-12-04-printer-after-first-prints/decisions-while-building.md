@@ -111,3 +111,21 @@ wizard's old words), and the lines "the connector beside its printer", with
 the computer it runs on, since the connector may run on any computer that reaches the
 printer. No later task owned them. The other way was to leave them for T2.12, whose
 bullets name only "The words" and "To be built".
+
+**T2.3 (PR-2): the wizard's words test refuses "beside the printer" and "beside a printer",
+not "beside it".** T2.3 named `/\bbeside (?:the printer|a printer|it)\b/i`, but the Layout
+step's own sentences say an instance "waits beside it" and "10 beside it", beside the plate,
+which are right. A computer said to be beside anything is caught by `/\bcomputer beside\b/i`,
+so "does not answer the computer beside it" is still refused. The other way was to reword
+the Layout step's sentences, which the spec does not ask for.
+
+**T2.3 (PR-2): the page "How to pair a printer" is read without its code, fenced and
+inline.** The words test runs the whole list of what a user never reads over the page, and
+inline code there is a command or an address (`http://`, `--force-reinstall`) that the list
+would refuse as "HTTP". The page says "the printer connector" wherever it said "the program",
+so one name holds on the page, and its section "When the program is out of date" is now
+"When the printer connector is out of date"; the wizard's link to it (`UPDATE_GUIDE` in
+`wizard/src/printer-model.js`) follows the new anchor. One phrase beyond the words changed:
+"in its own folder on that computer" became "on that computer", since "folder" is on the
+list. The other ways were to read the page for the old names only, or to keep the old
+heading and anchor; either leaves the page saying two names for one thing.

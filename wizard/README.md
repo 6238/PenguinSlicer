@@ -132,10 +132,10 @@ The plan's terms hold here. The ones this guide leans on, each in a sentence:
   plate configuration being sliced by the slice service. The **sliced file** is what Orca
   writes and the printer runs.
 - A **delivery job** is one sliced file on its way to one printer, from Send to the end of
-  its print. The **connector** is printer delivery's program on the computer beside the
-  printer (the plan calls that computer the connector's computer); the wizard never talks to
-  it, and the panel calls it "the PenguinSlicer program on the computer beside the
-  printer". The **relay** is printer delivery's other half,
+  its print. The **connector** is printer delivery's half that runs on a computer that
+  reaches the printer over the network, the connector's computer, which may be anywhere; the
+  wizard never talks to it, and the panel calls it "the printer connector" and its computer
+  "the computer the printer connector runs on". The **relay** is printer delivery's other half,
   which runs inside the front server, hands delivery jobs to the connector and holds the
   printer's last status.
 
@@ -369,6 +369,13 @@ PenguinSlicer is used by people who are not FRC teams; the one exception is "the
 PenguinSlicer team" of the service's words, below. A group's own name ("6238 (Popcorn
 Penguins)") is shown as the group wrote it. No user of a group has rights another lacks,
 so no sentence sends the user to "an administrator".
+
+**One name for the printer connector.** A sentence about printer delivery's program that
+talks to the printer calls it "the printer connector", and its computer "the computer the
+printer connector runs on", which may be anywhere that reaches the printer. No sentence
+calls it by an older name, such as "the PenguinSlicer program", or says that its computer
+is beside the printer. The page "How to pair a printer" is held to
+the same words.
 
 **Nothing of the inside of the service.** PenguinSlicer is a hosted service, and every
 sentence the wizard writes reads as one: it never speaks of disk space, working files or
@@ -1649,11 +1656,10 @@ progress report, whose nine stages are in
 [printer delivery's guide](../delivery/README.md#the-stages-what-a-user-sees-and-what-can-be-cancelled).
 The three waits (for the connector, for the printer, for an earlier print), the fetch and
 the upload stand under Sending, and starting and "start not shown yet" under Starting. Printer
-delivery calls a print printing as soon as the computer beside the printer says the start went
-through; until the printer's own first report arrives, the card still stands under Starting, so
+delivery calls a print printing as soon as the connector says the start went through; until the printer's own first report arrives, the card still stands under Starting, so
 that it never shows Heating as done before the printer has heated. After a restart of the front
 server, its first news of a print under way carries none of the printer's own word either, until
-the computer beside the printer next reports, some ten to twenty seconds later; a card that has
+the connector next reports, some ten to twenty seconds later; a card that has
 already shown Heating or Printing stays where it was and keeps its last figures (the percent, the
 layer, the time left, and the expected finish as of when those figures arrived) until a report
 brings new ones, and never goes back to Starting. It keeps only the figures: the printer's words
@@ -1661,7 +1667,7 @@ of what it was doing then, such as a pause, are not shown again as if they were 
 opened in those seconds has shown nothing yet, so its card stands under Starting, with no
 figures, until that next report.
 
-The upload ends at 100%, and the computer beside the printer may then wait a few seconds for a
+The upload ends at 100%, and the connector may then wait a few seconds for a
 fresh report from the printer before it starts the print. During that wait the bar stays full at
 100% and the line under the track reads "The file is on the printer. Waiting for the printer to
 answer", so that the card never seems to go back to the wait before the upload, which reads the
@@ -1694,7 +1700,7 @@ estimate".
 | Busy with the user's own other plate, sent from another tab or browser | The busy card in the user's own words: "Shop H2S is busy: printing your other plate." ("receiving your other plate." while it is on its way, "waiting for a person, printing your other plate." while it waits, with what to do at the printer in amber), what it is, how far, the time left and the expected finish, and the same line: "Send comes back when the printer is free; nothing queues." Send is off and this sliced plate stays ready. The print card is not shown here: it belongs to the tab that sent the plate, and the printer details show the print with "(you)". A print the page cannot yet tell apart from its own plate's (a send of its own just accepted, or the front server not yet asked which plate the user's print is, at the opening or after a change of group) is never called "your other plate": Send stays off and follows the print's stage instead, until the front server says which plate it is; when the front server refused to say, the page asks again with the printer's next status, so the busy card comes back within about ten seconds |
 | Busy with a print nobody sent from PenguinSlicer | The busy card with what the printer itself reports: "Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.", with the percent, layer, time left and expected finish, and no sender or description, since there is none. The same line about nothing queuing |
 | Offline | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", with Download. No guess at the cause |
-| Out of the connector's reach | An amber message: "Shop H2S does not answer the computer beside it, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download |
+| Out of the connector's reach | An amber message: "Shop H2S does not answer the computer the printer connector runs on, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download |
 | A state not understood | An amber message: "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download |
 | Not heard from yet | Send is off, with one line: "Waiting to hear from Shop H2S." This lasts a few seconds after the front server restarts and up to half a minute after pairing |
 | No printer paired | An amber message with a link that opens the printer details, where the pairing form is ([Pairing a printer](#pairing-a-printer)), and Download. The step has no pairing form of its own, and nothing on it names a printer |
@@ -1799,9 +1805,9 @@ They hold basic information only, under the printer's name:
 | Failed | Who sent it, and when it stopped and at which layer |
 | A print gone quiet | The last figures, and "No news since 11:02 am.", with Stop following for the sender of the print only. This row holds for as long as the print is followed, also after the icon has turned to Offline |
 | Offline, with no print followed | "Not heard from for 7 minutes." If the front server has restarted since it last heard from the printer, it can only say "Not heard from for at least 3 minutes." |
-| Out of the connector's reach | "Shop H2S does not answer the computer beside it. Check that the printer is switched on and on its network." |
+| Out of the connector's reach | "Shop H2S does not answer the computer the printer connector runs on. Check that the printer is switched on and on its network." |
 | A state not understood | "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen." |
-| Not heard from yet | "Waiting to hear from Shop H2S." Just after a code was typed: "The PenguinSlicer program on the computer beside the printer has not finished pairing." |
+| Not heard from yet | "Waiting to hear from Shop H2S." Just after a code was typed: "The printer connector has not finished pairing." |
 | No printer paired | "PenguinSlicer needs to be paired with a printer.", and the pairing form |
 
 Two lines may stand under any row. After a print that is no longer followed, until the next
@@ -1810,8 +1816,8 @@ printer delivery gave the print up after a day without news, "Gave up following 
 print after 24 hours without news. How it ended is not known." (with "your" for the user's
 own), which is the recommendation of
 [After a print is no longer followed](#after-a-print-is-no-longer-followed) and what is
-built until the owner rules. And when the program beside the printer is older than the
-current one: "The PenguinSlicer program on the computer beside Shop H2S is out of date.",
+built until the owner rules. And when the connector is older than the current one: "The
+printer connector for Shop H2S is out of date.",
 with the link "How to update it" to the
 [page on how to pair a printer](../docs/guides/how-to-pair-a-printer.md), as printer
 delivery's guide recommends ([Connector versions](../delivery/README.md#connector-versions)).
@@ -1821,8 +1827,8 @@ printing. Nobody outside the group sees either.
 
 ### Pairing a printer
 
-A group is linked to its printer by pairing, once. Someone starts the PenguinSlicer program
-on the computer beside the printer, which shows a pairing code of eight letters and digits
+A group is linked to its printer by pairing, once. Someone starts the connector on its
+computer, which shows a pairing code of eight letters and digits
 (such as "B6MQ-DN77"); then any signed-in user of the group types that code into
 PenguinSlicer, from any computer. The code is good for fifteen minutes and for one use.
 
@@ -1830,7 +1836,7 @@ The **pairing form** is in one place only, the printer details, so that a printe
 paired from any step and before anything is sliced. The form is one field, "Pairing
 code", a **Pair** button, and a link, "How to pair a printer", to
 [the page of that name](../docs/guides/how-to-pair-a-printer.md), which says what a person
-does at the printer, at the computer beside it and in PenguinSlicer, and which steps only
+does at the printer, at the computer the printer connector runs on and in PenguinSlicer, and which steps only
 the session at the real printer can confirm. Nothing serves that page; the link opens it on
 GitHub, in a new tab. The field takes the code in capitals or small letters, with
 or without its hyphen.
@@ -1850,7 +1856,7 @@ What happens when a code is typed into the form:
 | What happens | What the user sees |
 |---|---|
 | The code is one a connector is showing | The form goes. A notification says "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it." The icon shows a grey dot and "…" until the connector first reports, within about half a minute, and then the printer's state |
-| No connector is showing that code | At once, in red under the field, printer delivery's sentence, of this kind: "No computer beside a printer is showing that code right now. Check the code and try again in a moment." Every wrong code gets this one answer, whether it was mistyped, has run out or was already used, so that a guesser learns nothing from the answer. It is also the answer for a right code typed in the half minute after the front server restarts, which is why it says "in a moment" |
+| No connector is showing that code | At once, in red under the field, printer delivery's sentence, of this kind: "No printer connector is showing that code right now. Check the code and try again in a moment." Every wrong code gets this one answer, whether it was mistyped, has run out or was already used, so that a guesser learns nothing from the answer. It is also the answer for a right code typed in the half minute after the front server restarts, which is why it says "in a moment" |
 | Too many wrong codes from this user | The field and the button are off, with printer delivery's sentence, of this kind: "Too many wrong codes. Wait a minute, then try again." The wait it names follows from printer delivery's limit, built at ten wrong codes a minute for each user |
 | The group already has a printer paired | In red under the field, printer delivery's sentence, of this kind: "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code." The form is offered only when no printer is paired, so a user meets this only when another page paired one a moment before |
 
@@ -3016,8 +3022,7 @@ joined suite runs it over the real chain (the last item below). Built:
 
 - **The printer-status icon and the printer details**, as
   [The printer-status icon](#the-printer-status-icon) describes them, in every state the
-  contract names, with the lines of a print no longer followed and of an old program beside the
-  printer. The page asks for the printer's status when it opens and every ten seconds after. The
+  contract names, with the lines of a print no longer followed and of an old connector. The page asks for the printer's status when it opens and every ten seconds after. The
   details open after the pointer rests on the icon for 150 ms and close 300 ms after it leaves; a
   click pins them. In advanced settings the icon moves into its own name line, as the mockup's does.
   Pictures of the icon and the details beside the mockup's, in its eight printer states and in the
@@ -3116,7 +3121,7 @@ joined suite runs it over the real chain (the last item below). Built:
   and Send, to a finished print and the last-print note, the print card and the icon following
   every stage; and the common cases around it (a send refused because another user's plate got
   there first, Cancel sending in time and too late, a refresh, a restart of the front server and
-  the program beside the printer switched off during a print, unpairing), and once with the real
+  the connector switched off during a print, unpairing), and once with the real
   Orca. Where the two sides read the contract differently is recorded beside the build records
   ([the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md)).
 - **Not built: the paired printer's name on the Layout step.** The line of printer and plate
@@ -3384,8 +3389,8 @@ showing the sentence.
   ([Unpairing while a delivery job has not ended](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended)).
 - **Pairing again.** A group that types a code while it has a printer is refused with
   printer delivery's sentence (the group already has a printer, unpair it first), and
-  until a pairing's connector finishes it the printer details say that the PenguinSlicer
-  program on the computer beside the printer has not finished pairing; a pairing not
+  until a pairing's connector finishes it the printer details say that the printer
+  connector has not finished pairing; a pairing not
   finished within fifteen minutes is removed. Those are printer delivery's
   recommendations, and what is built
   ([Pairing again: three cases](../delivery/README.md#pairing-again-three-cases)).
