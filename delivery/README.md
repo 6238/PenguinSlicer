@@ -804,9 +804,10 @@ replacement takes over; and with a replacement that answers nothing for a minute
 half. Each time the print is started once and runs to its end, the delivery job ends as
 done with every moment in its record, and a page that was following it is told to
 reconnect and follows it again to its end. The same deploys are run again with a connector
-that reads the relay's answers as the first connectors built did, ignoring every field
-added since, with the same result; that connector also goes on working through a replacement
-of the relay's secret key for as long as the previous key is kept. In the joined suite, on
+that lists none of the relay's newer abilities, as a connector started before the relay's
+deploy does. The result is the same, and the printer details call that connector out of date
+throughout. At a replacement of the relay's secret key, that connector is given a new token
+like any other. In the joined suite, on
 one machine against the simulated printer, the real front server is stopped and started
 again while a print waits for its connector, while it prints and after it has ended, and the
 print goes on each time. The faults on the link between
