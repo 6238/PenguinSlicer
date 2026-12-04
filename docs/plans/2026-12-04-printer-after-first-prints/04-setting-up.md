@@ -227,7 +227,7 @@ page folder does. No limit is put on these requests (an 80 kB answer from memory
 - `test_no_other_path_under_connector_is_served` (`/connector/../settings.py`,
   `/connector/other.whl`)
 
-- [ ] Tests seen to fail; built; `make -C front test`, `make -C front coverage` pass;
+- [x] Tests seen to fail; built; `make -C front test`, `make -C front coverage` pass;
       committed
 
 ### T4.6 `connector.py` (after T4.3's interface)

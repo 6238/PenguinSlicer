@@ -765,3 +765,22 @@ needs a change to waitress's parser by path, the bound was so before this batch,
 connector meets it; the front server's details now say plainly that the web server takes in
 up to 7,864,320 bytes of any request before the relay's limits apply, and the stale comment
 in `server.large_body_refusal` is corrected.
+
+**T4.5: the address goes in as the inside of a JSON string; the front server holds its own
+placeholder; the real package borrows the stand-in's packing until the join.** The template's
+placeholder stands inside string literals (the PEP 723 block's TOML string and, per T4.6, a
+Python string), so the front server writes `json.dumps(address)[1:-1]`; the strict form
+admits no character that needs escaping, so this is the address itself. The front server
+names `__PENGUINSLICER_ADDRESS__` itself and refuses a packing whose template lacks it,
+since the contract fixes `pack_connector`, `ConnectorFiles` and `ConnectorUnusable` but not
+the placeholder as an export. Every application of the fast suite gets a stand-in connector
+folder, and while `penguin_delivery_relay` has no `pack_connector` (T4.4 is built in another
+tree) a fixture in `front/tests/conftest.py` lends it the stand-in's for the test; after the
+join it does nothing and the real packing packs the stand-in folder. The two rows and the
+section of the contract move into its body, the page's printer-request tests now count only
+`/api/printer` paths, `PENGUIN_BASE_URL` with an unclosed bracket is now a `SettingError`
+instead of an uncaught `ValueError`, and a refusal of `/connector.py` writes
+`connector_py_refused` (its reason, never the `Host`). The other ways: `json.dumps` with its
+quotes, which breaks a template whose placeholder is already quoted; reading the placeholder
+from the relay package, a name the contract does not fix; or routing the two paths outside
+the web framework, as the relay's are, which would keep them out of the contract's table.

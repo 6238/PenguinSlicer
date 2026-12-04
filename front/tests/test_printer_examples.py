@@ -155,7 +155,10 @@ def test_the_contract_is_read():
     # The requests of the as-built headings are the phase 5 rows of the contract's table of
     # requests as built: no count is written here, so a request moved out of "To be built" is
     # read, and a row still under "To be built" is not.
-    glance = {request for request, phase in contract_requests().items() if phase == "5"}
+    # The printer connector's file and its code, phase 5 too, are not the page's printer
+    # requests, and have their own section (tests/test_connector_files.py).
+    glance = {(method, path) for (method, path), phase in contract_requests().items()
+              if phase == "5" and path.startswith("/api/printer")}
     assert glance and set(answers) == glance
     assert (409, "delivery.printer_paused") in answers[("POST", "/api/printer/deliveries")]
     assert (429, "delivery.rate_limited") in answers[("DELETE", "/api/printer/pairing")]

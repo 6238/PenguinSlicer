@@ -109,6 +109,23 @@ def _guards(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _real_relay_packs_the_connector(monkeypatch):
+    """Printer delivery's real relay package is given the stand-in's packing of the
+    connector's folder while it has none of its own: the packing is built in printer
+    delivery's tree (the plan's T4.4) beside this one, and the front server packs the folder
+    at every start with a relay. Once both trees are joined the package has its own, and this
+    does nothing."""
+    import penguin_delivery_relay
+
+    import relay_fake
+
+    if not hasattr(penguin_delivery_relay, "pack_connector"):
+        for name in ("pack_connector", "ConnectorFiles", "ConnectorUnusable"):
+            monkeypatch.setattr(penguin_delivery_relay, name, getattr(relay_fake, name),
+                                raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _no_secret_written(monkeypatch):
     """No log line and no answer of the front server holds a secret the test used
     (tests/secret_watch.py). Set up before every other fixture, so torn down after them:

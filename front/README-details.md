@@ -2884,6 +2884,36 @@ fix it):
 - [a connector through Cloudflare](README.md#a-connector-through-cloudflare): no exception at
   Cloudflare.
 
+### The printer connector's file and its code
+
+Built (PR-4 of [printer delivery after the first prints](../docs/plans/2026-12-04-printer-after-first-prints-plan.md),
+against the stand-in relay's packing until printer delivery's joins). With a relay, the
+front server serves `GET /connector.py` and `GET /connector/<wheel>`
+([the contract](../contracts/wizard-front-server.md#the-printer-connectors-file-and-its-code)),
+without a sign-in and without a limit (`penguin_front.connector_files`). At start,
+`create_app` packs the folder `PENGUIN_CONNECTOR_DIR` (default `delivery/connector/` of the
+checkout) once with the relay package's `pack_connector`, so a change of the folder while
+the front server runs changes nothing it serves; a restart serves the new code. A folder that
+cannot be packed (`ConnectorUnusable`, or a template without `__PENGUINSLICER_ADDRESS__`) is
+`ConnectorFolderUnusable`, a `SettingError` of `PENGUIN_CONNECTOR_DIR`, which stops the start
+with `start_refused` as an unusable page folder does.
+
+The address written into the file is `PENGUIN_BASE_URL`, never anything of the request,
+checked again against the strict form (`http` or `https`, a host of letters, digits, dots and
+hyphens or a bracketed IPv6 literal, an optional port, nothing else; otherwise a
+`SettingError` of `PENGUIN_BASE_URL` at start) and written as the inside of a JSON string,
+since the template's placeholder stands inside string literals. `/connector.py` is answered
+only when `PENGUIN_BASE_URL` was set (`Settings.base_url_was_set`) and the request's `Host`
+names its host and port, a scheme's own port counting as given; otherwise `409` with the
+plain sentence `connector_files.NOT_TOLD` and the line `connector_py_refused` (`reason`
+`address_not_set` or `another_address`; the header is never written). A start with a relay
+and the setting unset writes `connector_address_not_set` with the same sentence. Both
+answers carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+
+Tests: `tests/test_connector_files.py`. The fast suite gives every application a stand-in
+connector folder (`front_helpers.make_connector`), and, while printer delivery's package has
+no `pack_connector` of its own, the stand-in's packing (`tests/conftest.py`).
+
 ### Tests
 
 First against a stand-in relay that meets [the relay and its caller](../contracts/relay-caller.md)
@@ -3067,6 +3097,7 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_FRONT_STOP_S` | unset: no bound of its own | below Railway's, once known |
 | `PENGUIN_RELAY_SECRET_KEY` (phase 5) | unset with the development identity on: a key made at start and kept in memory | required, 64 hexadecimal digits |
 | `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` (phase 5) | unset | set during a replacement only, 64 hexadecimal digits |
+| `PENGUIN_CONNECTOR_DIR` (phase 5) | `delivery/connector/` of the checkout, an absolute path when set | the image's `delivery/connector/` |
 
 **The relay's key on one machine** (phase 5, built). With the development identity on and
 `PENGUIN_RELAY_SECRET_KEY` unset, the front server makes a random key of 32 bytes when it
