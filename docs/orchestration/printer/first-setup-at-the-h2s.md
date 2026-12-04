@@ -233,6 +233,13 @@ person ran against the real printer, and it held. What fell short:
   the print waited; a print that waits for a person has no expected finish until it is
   resumed.
 
+- **The card's sentence, in the owner's words** (Thu 2026-12-03): "fix", not "deal with",
+  and it says how to stop instead of going on. In place of "Deal with what the printer's
+  screen shows, then resume the print on the printer's screen.", the card says: "Fix the
+  error showing on the printer's screen, then resume the print from the printer's screen.
+  To stop the print instead, cancel it on the printer's screen." A print is stopped only
+  at the printer once it has started, so the sentence sends the user there.
+
 The code the H2S gives for a build plate not in place, and whether it sets it in the
 field the daemon reads, is to be read from a recording; the simulated printer gets a
 scenario of it.
