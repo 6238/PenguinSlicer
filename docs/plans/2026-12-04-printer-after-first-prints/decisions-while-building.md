@@ -317,3 +317,22 @@ plan (decision 37, T4.5) fixes a `409` with a plain-text sentence that names the
 read by a person in a browser's download or in the file `uv` was told to run, where a JSON
 error report would be unreadable. The contract says so and why. The other way, an error report as every other refusal, would put JSON into a file
 named `connector.py`.
+
+**T2.9 (PR-2): a send's `print_from` is one of two exact shapes, and `null` is refused.**
+The front server passes `print_from` on and the relay stores it in the delivery job's record
+as the page sent it, so the page's contract fixes it exactly: `{"kind": "external"}`, or the
+keys `kind` (`"ams"`), `unit` and `slot` and no other, `unit` and `slot` JSON integers that
+are not booleans (Python's `isinstance(True, int)` holds, so the check must say so). Any
+other key, type or `kind`, and an explicit `null`, is `400` `front.bad_request` before the
+relay. `null` is refused rather than read as left out because no page sends it, and one rule
+("absent, or one of two shapes") leaves the wizard's and the front server's builders nothing
+to choose. The other way, `null` the same as left out, is as safe but adds a second spelling
+of the external spool with no sender.
+
+**T2.9 (PR-2): `connector.outdated` is decided by abilities alone, `"unknown"` included.**
+The as-built printer object says `outdated` is always `true` with `"unknown"`; from PR-3 the
+rule is plan T3.1's, an ability the relay lists that the connector did not, and `version`
+decides nothing. The "To be built" text says so and names the case of a connector that lists
+no ability, which is outdated whatever its version. The other way, keeping `"unknown"` as
+outdated, would mark a connector that lists every ability but sends no User-Agent outdated,
+against T3.1's test that it is not.

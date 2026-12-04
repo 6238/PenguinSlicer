@@ -1632,7 +1632,8 @@ The rules are the relay's alone; the page shows them and decides nothing.
 
 **`connector.outdated`** (PR-3) is `true` when the relay lists an ability the connector did
 not list in its last request, and `false` when it listed them all; `version` decides
-nothing. It stays `true` with `"unknown"`.
+nothing. A connector that lists no ability, as a connector of the previous version does, is
+outdated by this rule whatever its version, `"unknown"` included.
 
 Examples: [printer-free-with-sources.json](examples/to-be-built/wizard-front/printer-free-with-sources.json)
 (free, with a nozzle and the external spool and an AMS of four slots, one empty),
@@ -1661,9 +1662,11 @@ is counted as any status request (120 a minute with `GET /api/printer/mine`) and
 The request becomes `{"slice": "<slice job id>", "print_from": <a place>}`
 ([printer-send-request.json](examples/wizard-front/printer-send-request.json) keeps the
 older form, which stays valid). `print_from` left out is the external spool, which is what a
-page of the previous version sends. A `print_from` that is not an object of one of the two
-forms of a place (`{"kind": "external"}`, or `{"kind": "ams"}` with an integer `unit` and
-`slot`) is `400` `front.bad_request` and never reaches the relay (PR-14). A connector that
+page of the previous version sends. `print_from` is exactly `{"kind": "external"}`, or
+exactly the keys `kind` (`"ams"`), `unit` and `slot`, each of `unit` and `slot` a JSON
+integer that is not a boolean; any other key, type or value of `kind`, and `null`, is `400`
+`front.bad_request` and never reaches the relay (PR-14), so the relay stores only a place of
+one of those two forms. A connector that
 lacks the ability to start from a chosen source is not given `print_from`, and prints from
 the external spool.
 

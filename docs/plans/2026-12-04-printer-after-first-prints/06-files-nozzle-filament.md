@@ -378,8 +378,9 @@ send.
 ### T14.3 The front server carries the choice (after T14.1)
 
 **Files:** `front/src/penguin_front/printer.py` (`send` 176-181: `print_from` is an object
-of one of the two forms, or absent; anything else `400 front.bad_request` before the
-relay), `relay_fake.py`. Tests: `test_printer_send.py` (47), `test_printer_requests.py`.
+of exactly one of the two forms, or absent; an extra key, a boolean `unit` or `slot`, and
+`null` are among the anything else that is `400 front.bad_request` before the relay, as
+the contract says), `relay_fake.py`. Tests: `test_printer_send.py` (47), `test_printer_requests.py`.
 
 - [ ] `test_a_malformed_print_from_never_reaches_the_relay`,
       `test_an_absent_one_reaches_it_as_none`, `test_each_new_refusal_passes_unchanged` seen
