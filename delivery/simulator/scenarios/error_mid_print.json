@@ -1,7 +1,7 @@
 {
   "base": "whole_print",
   "source": "invented",
-  "description": "The print fails partway: the filament runs out (print_error 0x07008011, INVENTED as the H2S's code for it), after an error that appears and clears.",
+  "description": "The print fails partway: the filament runs out (print_error 0x07008011, which Orca's table for the H2S words 'AMS filament ran out. Please insert a new filament into the same AMS slot.'), after a health report of level 4 that appears and clears (its code is in no table: INVENTED). BELIEVED: that the H2S carries the code in print_error when it fails.",
   "print": [
     {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 10, "mc_remaining_time": 15,
      "layer_num": 5, "total_layer_num": 50, "gcode_file": "/data/Metadata/plate_1.gcode",

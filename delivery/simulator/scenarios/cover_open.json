@@ -1,12 +1,12 @@
 {
   "base": "whole_print",
   "source": "invented",
-  "description": "The front cover is opened mid-print: the printer pauses (stg_cur 17) with print_error 0x0500400E; someone closes it and resumes; the print finishes. INVENTED: the code and whether the H2S sets it while paused are unconfirmed.",
+  "description": "The front door is opened mid-print: the printer pauses (stg_cur 17) with print_error 0x03008042, which Orca's table for the H2S words 'Task paused because the door or top cover is open.'; someone closes it and resumes; the print finishes. BELIEVED: that the H2S sets that code in print_error while paused, and stg_cur 17 with it; no open door of the H2S has been seen.",
   "print": [
     {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 10, "mc_remaining_time": 15,
      "layer_num": 5, "total_layer_num": 50, "gcode_file": "/data/Metadata/plate_1.gcode",
      "subtask_name": "{subtask}", "print_error": 0, "hms": []},
-    {"gcode_state": "PAUSE", "stg_cur": 17, "print_error": 83902478},
+    {"gcode_state": "PAUSE", "stg_cur": 17, "print_error": 50364482},
     {"gcode_state": "RUNNING", "stg_cur": 0, "print_error": 0, "mc_percent": 11},
     {"gcode_state": "FINISH", "stg_cur": 255, "mc_percent": 100, "mc_remaining_time": 0,
      "layer_num": 50}

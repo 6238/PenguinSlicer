@@ -1,0 +1,21 @@
+{
+  "base": "whole_print",
+  "source": "invented",
+  "description": "A print started from the finished state of the one before it. The printer answers the start at once as running, still showing the previous print's figures: layer 59 of 59, 0 minutes left and stg_cur -1; then its layer goes back to 0 under the previous print's count of 59 before this print's own count arrives. SEEN on Thu 2026-12-03 (the hardware walk, not in a log): the start taken from the finished state, the print shown within two seconds, and the values layer 59 of 59, 0 minutes and stage -1 just after the start. BELIEVED: the field names that carry them (layer_num, total_layer_num, mc_remaining_time, stg_cur), the percent left at 100, the layer reset to 0 before the count changes, and the rest of the sequence.",
+  "idle": {"gcode_state": "FINISH", "stg_cur": 255, "mc_percent": 100, "mc_remaining_time": 0,
+           "layer_num": 59, "total_layer_num": 59, "gcode_file": "/data/Metadata/plate_1.gcode",
+           "subtask_name": "previous_part", "print_error": 0, "hms": []},
+  "print": [
+    {"gcode_state": "RUNNING", "stg_cur": -1, "subtask_name": "{subtask}", "mc_percent": 100,
+     "mc_remaining_time": 0, "layer_num": 59, "total_layer_num": 59},
+    {"gcode_state": "RUNNING", "stg_cur": 2, "mc_percent": 0, "mc_remaining_time": 18,
+     "layer_num": 0},
+    {"gcode_state": "RUNNING", "stg_cur": 14, "mc_remaining_time": 17},
+    {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 1, "mc_remaining_time": 16,
+     "layer_num": 1, "total_layer_num": 42},
+    {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 50, "mc_remaining_time": 8,
+     "layer_num": 21},
+    {"gcode_state": "FINISH", "stg_cur": 255, "mc_percent": 100, "mc_remaining_time": 0,
+     "layer_num": 42}
+  ]
+}

@@ -1313,3 +1313,38 @@ T9.1b, the six fields it no longer sends) until T9.5 moves `sync-body-report.jso
 the as-built example; and `test_abilities_together.py` compares the connector's header with
 the connector's own list, since each side adds `fault_codes` in the task that builds it and
 the two lists differ in between. The other way, moving the example here, is T9.5's.
+
+**T9.7 (PR-9): the simulated printer's suite asserts what the printer sends, not what it
+means, and was built beside T9.1 to T9.5, not after them.** The log of the running copy
+(`/var/tmp/penguin-copy-2026-12-04/log`) held no printer message, so every new scenario is
+built as believed and says so in its description. Its codes are taken from Orca 2.4.2's
+table for the H2S (`hms_en_093.json`), which showed 0x0500400E to be "Printing was
+cancelled." (a stop, not an open door): `cover_open` now carries 0x03008042, "Task paused
+because the door or top cover is open.". The suite's tests that read the connector's
+`stage`, `error` and `waiting_for`, and the relay's `printer_error`, `at_the_printer` and
+fault words, now read the connector's merged report (`raw_report()`, each field as the
+printer sent it), the connector's class from the main state, and the end the relay
+follows (`waiting_for_person` at a `PAUSE`, then `done` or `failed`): these hold both on the
+code this track was cut from and once T9.1b and T9.3 land, since the meaning of a stage or
+a code is the relay's reading, tested once in the relay's suite (T9.2, T9.3) on these
+scenarios' values. `error_clears` (an error code while `RUNNING`) no longer asserts a wait,
+which T9.2's rule makes the relay's to decide. The other way was to call the relay's
+`printer_reading.read` from this suite, which does not exist in this track's tree and would
+have tested the reading twice. `delivery/tests/test_together.py`, `test_link_faults.py` and
+`link_faults.py` (`h2s_document` gaining `hms`), named in T9.7, are outside this track's
+files and are left to the step that has the connector's and the relay's halves together
+(T9.8).
+
+**T11.7 (PR-11): the simulated printer records every `print` command and keeps its stops
+apart.** `commands` now holds every `print` command in order (a start that is ignored or
+names a file the printer lacks included, as before); `stops` holds each stop as
+`(command, qos, ended_a_print)`, so a test reads which form came and at which QoS without
+parsing commands. A stop is obeyed only while the main state is `PREPARE`, `SLICING`,
+`RUNNING` or `PAUSE`; with nothing going it is recorded and ends nothing. A scenario that
+says nothing of `stopped` ends a stopped print with the believed `FAILED` and 0x0300400C,
+so every scenario can take a stop; `stop_obeyed` writes that ending out. QoS 1 is
+acknowledged before the command is acted on, so a client's wait for its publish ends first;
+QoS 2 is not answered, since neither form uses it. `start_at_screen(name)` appends to
+`started` (a print of that file) and records no command. The other way, a separate list of
+all commands beside `commands` kept for starts, would have left two lists that differ only
+by a stop.

@@ -3957,11 +3957,20 @@ by `openssl`. Scenario files in `simulator/scenarios/` script it (see
 [the scenarios' README](simulator/scenarios/README.md)): a whole print, the 426 upload,
 a cut, a short and a refused upload, a start ignored, another file started, an error mid
 print, a pause, resume and stop at the printer, and the whole print over TLS 1.2
-(`tls12`) and over TLS 1.3 (`tls13`). Four play the printer waiting for a person and the
-print going on to its finish, each followed through the relay to `done`: a pause and
-resume (`pause_resume`), an error code and a serious HMS entry that appear and clear
-(`error_clears`), the filament running out (`filament_runout`) and the front cover opened
-(`cover_open`); `error_mid_print` is the error that ends the print. Three play the readings
+(`tls12`) and over TLS 1.3 (`tls13`). Five play the printer waiting for a person or
+reporting a fault, and the print going on to its finish, each followed through the relay to
+`done`: a pause and resume (`pause_resume`), an error code and a serious HMS entry that
+appear and clear (`error_clears`), the filament running out (`filament_runout`), the front
+door opened (`cover_open`, 0x03008042) and the plate not in place (`plate_not_in_place`,
+homing then a pause with 0x05008061); `error_mid_print` is the error that ends the print.
+`left_over_figures` starts a print from the finished state of the one before, the
+printer's answer to the start still carrying that print's layer 59 of 59, 0 minutes and
+stage -1. The simulated printer's suite holds of these only what the printer sends and the
+real library carries to the connector (each field as sent, the class from the main state,
+the end the relay follows); what a stage or a code means is the relay's reading, tested in
+the relay's suite. Every code is BELIEVED, from Orca's table for the H2S, and the scenarios'
+descriptions and [their README](simulator/scenarios/README.md) say what was seen and what
+is believed. Three play the readings
 of round 3: an idle printer reporting stage -1 (`idle_stage_minus_one`) or a stage left
 over from its last print (`idle_stage_left_over`) takes the print; and a printer whose
 status stream went quiet while someone started a print at it (`quiet_while_busy`) is asked
@@ -3999,6 +4008,18 @@ its own stop; none by default), so that an upload over loopback lasts long enoug
 sent (`current.sent_percent`) to be seen; the upload's file must be larger than the kernel's
 buffers on loopback hold for the share to rise rather than jump to 100
 (`simulator/tests/test_upload_pace.py`; the joined suite pads its sliced file to 8 MB).
+
+**A print stop.** The printer records every `print` command it receives (`commands`) and
+answers `stop` in both forms, the printer library's `{"print": {"command": "stop"}}` and
+Orca's with `param` and `sequence_id`; a command at QoS 1 is acknowledged with its packet id
+before it is acted on, so that a client's wait for its publish ends. The scenario key `stop`
+is `obey` (the default) or `ignore` (any other value is a `ValueError`): obeyed while a print
+is going or waiting (`PREPARE`, `SLICING`, `RUNNING`, `PAUSE`), what was left of the print
+is dropped for the scenario's `stopped` messages, the first at once; left out, the BELIEVED
+ending `STOPPED_BELIEVED`, `FAILED` with 0x0300400C. Each stop is kept in `stops` with its
+QoS and whether it ended a print (`stop_obeyed`, `stop_ignored`). `start_at_screen(name)`
+plays the scenario's print under `name` from its beginning with no command and no file, as
+someone starting it at the printer's screen; the same name again is a new print.
 
 **The connection check's failures, each on purpose.** The serial is `0930SIM00000001` by
 default, beginning `093` as an H2S's does. The printer keeps the topics each MQTT connection

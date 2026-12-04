@@ -9,7 +9,9 @@ It speaks as much of the printer's two protocols as the pinned printer library u
   top-level keys; a scenario's `reports` says whether a status document goes out as the
   whole status or as only the keys that changed), PUBLISH of commands to
   `device/<serial>/request` (`pushall` answers with the whole status; `project_file`
-  starts the uploaded file), PINGREQ, DISCONNECT. QoS 0 only, as the library uses it.
+  starts the uploaded file; `stop`, in either form, ends a print as the scenario's `stop`
+  says), PINGREQ, DISCONNECT. A command at QoS 1 is acknowledged (PUBACK) before it is
+  acted on; QoS 2 is not answered, since nothing sends it.
 - **Implicit FTPS** (the printer's port 990): TLS from the first byte; USER, PASS (the
   access code), PBSZ, PROT P, TYPE, PASV, STOR, LIST, DELE, QUIT, with the data
   connection in TLS too.
@@ -81,10 +83,26 @@ FAILURES = {
 
 SOURCES = ('invented', 'from the log')
 
+#: How the printer answers a stop (`{"print": {"command": "stop", ...}}`, in the printer
+#: library's plain form or Orca's with `param` and `sequence_id`), by the scenario's key
+#: `stop`; the first is the default. `obey` ends a print going or waiting with the
+#: scenario's `stopped` messages; `ignore` records the stop and plays on.
+STOP_ANSWERS = ('obey', 'ignore')
+
+#: What a stopped print reports when its scenario does not say: BELIEVED (the spec's table
+#: "What is not yet seen from the H2S"), FAILED with 0x0300400C, which Orca's table for the
+#: H2S words "The task was canceled.". Replaced by what the log shows once a stop sent from
+#: PenguinSlicer has been seen.
+STOPPED_BELIEVED = [{'after_s': 0.5, 'message': {'print': {
+    'gcode_state': 'FAILED', 'stg_cur': 255, 'print_error': 0x0300400C}}}]
+
+#: The main states of a print going or waiting: the ones a stop ends.
+_STOPPABLE = frozenset({'PREPARE', 'SLICING', 'RUNNING', 'PAUSE'})
+
 
 def _check_scenario(scenario):
     """Refuse a scenario the printer would play otherwise than its file says."""
-    for key, allowed in FAILURES.items():
+    for key, allowed in {**FAILURES, 'stop': STOP_ANSWERS}.items():
         value = scenario.get(key, allowed[0])
         if value not in allowed:
             raise ValueError(f"a scenario's {key!r} is one of "
@@ -95,7 +113,7 @@ def _check_scenario(scenario):
     if 'print' in scenario and 'messages_after_start' in scenario:
         raise ValueError("a scenario plays its print as 'print' or as "
                          "'messages_after_start', not both")
-    for key in ('messages_before_start', 'messages_after_start'):
+    for key in ('messages_before_start', 'messages_after_start', 'stopped'):
         for index, entry in enumerate(scenario.get(key, [])):
             after_s = entry.get('after_s') if isinstance(entry, dict) else None
             if (isinstance(after_s, bool) or not isinstance(after_s, (int, float))
@@ -186,8 +204,12 @@ class SimulatedPrinter:
         self.serial = serial
         self.access_code = access_code
         self.files = {}                    # name -> bytes, what the FTPS server holds
-        self.commands = []                 # every command document received
+        self.commands = []                 # every `print` command received, in order
         self.started = []                  # the files the printer started
+        # Every stop received: (its `print` command, the QoS it came at, whether it ended
+        # a print). A stop with no print going or waiting ends nothing.
+        self.stops = []
+        self.stop_answer = self.scenario.get('stop', 'obey')
         self.published = []                # every message sent, whole: a dict, or bytes
         self.logins = []                   # (protocol, accepted)
         self.subscriptions = []            # every topic subscribed to, on any connection
@@ -441,11 +463,17 @@ class SimulatedPrinter:
     def _start_print(self, command):
         name = command.get('file') or ''
         answer = self.scenario.get('start', 'accept')
-        with self._lock:
-            self.commands.append(command)
-        self._note()
         if answer == 'ignore' or name not in self.files:
             return
+        self._play_print(name)
+
+    def start_at_screen(self, name):
+        """Someone starts a print of `name` at the printer's screen: no command arrives and
+        no file is sent, and the scenario's print plays under that name from its beginning,
+        its first message at once. The same name again is a new print."""
+        self._play_print(name)
+
+    def _play_print(self, name):
         self.started.append(name)
         with self._lock:
             self._started_names = self._names(name)
@@ -455,7 +483,22 @@ class SimulatedPrinter:
             else:
                 self.steps = [('document', document, None)
                               for document in self.scenario.get('print', [])]
+        self._note()
         self.step()                    # the printer answers a start at once
+
+    def _stop_print(self, command, qos):
+        """A stop: recorded; with `stop` `obey` and a print going or waiting, the print's
+        own messages are dropped for the scenario's `stopped`, the first sent at once."""
+        with self._lock:
+            obeyed = (self.stop_answer == 'obey'
+                      and str(self.status.get('gcode_state')).upper() in _STOPPABLE)
+            self.stops.append((command, qos, obeyed))
+            if obeyed:
+                self.steps = [('message', entry['message'], entry['after_s'])
+                              for entry in self.scenario.get('stopped', STOPPED_BELIEVED)]
+        self._note()
+        if obeyed:
+            self.step()
 
     # -- MQTT ------------------------------------------------------------------------------
 
@@ -504,8 +547,15 @@ class SimulatedPrinter:
                     conn.sendall(_packet(9, 0, packet_id + bytes([0] * len(topics))))
                 elif kind == 3:                                  # PUBLISH
                     topic, offset = _string(body, 0)
-                    if (flags >> 1) & 0x03:
+                    qos = (flags >> 1) & 0x03
+                    if qos:
+                        packet_id = body[offset:offset + 2]
                         offset += 2
+                        if qos == 1:
+                            # PUBACK with its packet id, before the command is acted on,
+                            # as a broker acknowledges what it received (QoS 2 is not
+                            # answered: nothing sends it).
+                            conn.sendall(_packet(4, 0, packet_id))
                     command = body[offset:]
                 elif kind == 12:                                 # PINGREQ
                     conn.sendall(_packet(13, 0, b''))
@@ -520,12 +570,14 @@ class SimulatedPrinter:
                         self._subscribers.append(conn)
                 self._note()
             if command is not None and topic == f'device/{self.serial}/request':
-                self._command(command)                           # answers via _send
+                self._command(command, qos)                      # answers via _send
 
-    def _command(self, payload):
+    def _command(self, payload, qos=0):
         try:
             document = json.loads(payload)
         except ValueError:
+            return
+        if not isinstance(document, dict):
             return
         if 'pushing' in document:
             with self._lock:
@@ -534,9 +586,16 @@ class SimulatedPrinter:
             self._note()
             if self.answer_pushall:
                 self.publish_message({'print': status})       # whole, whatever `reports`
-        command = document.get('print') or {}
+        command = document.get('print')
+        if not isinstance(command, dict):
+            return
+        with self._lock:
+            self.commands.append(command)
+        self._note()
         if command.get('command') == 'project_file':
             self._start_print(command)
+        elif command.get('command') == 'stop':
+            self._stop_print(command, qos)
 
     # -- FTPS --------------------------------------------------------------------------------
 

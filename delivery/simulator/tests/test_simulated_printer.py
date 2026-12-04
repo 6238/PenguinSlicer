@@ -167,14 +167,15 @@ class TestWholePrint(SimTestCase):
         command = self.sim.commands[0]
         self.assertEqual((command['param'], command['use_ams']), ('Metadata/plate_1.gcode',
                                                                    False))
-        stages = [self.link.snapshot()['stage']]
+        # The printer's stage numbers reach the connector as the printer sent them; what
+        # each means is the relay's reading.
+        stages = [self.link.raw_report().get('stg_cur')]
         while self.step():
-            stages.append(self.link.snapshot()['stage'])
+            stages.append(self.link.raw_report().get('stg_cur'))
         snapshot = self.link.snapshot()
         self.assertEqual(snapshot['state'], pr.FINISHED)
         self.assertEqual(snapshot['job_name'], SUFFIXED[:-len('.gcode.3mf')])
-        self.assertIn('cleaning_nozzle', stages)
-        self.assertIn('printing', stages)
+        self.assertEqual(stages, [2, 1, 14, 0, 0, 0, 255])
 
     def test_the_relay_follows_the_print_to_done_from_the_connectors_snapshots(self):
         relay = PrinterRelay(clock=FakeClock())
@@ -437,13 +438,16 @@ class TestErrorMidPrint(SimTestCase):
 
     def test_an_error_that_clears_then_one_that_ends_the_print(self):
         self.assertTrue(self.run_job()[0][0])
+        # The class is the main state's; the codes reach the connector as the printer sent
+        # them, for the relay to read.
         seen = []
         while self.step():
-            snapshot = self.link.snapshot()
-            seen.append((snapshot['state'], snapshot['error']))
-        self.assertEqual(seen[0], (pr.RUNNING, 'HMS_0300_0100_0004_0001'))   # info: runs on
-        self.assertEqual(seen[1], (pr.RUNNING, None))                       # cleared
-        self.assertEqual(seen[-1], (pr.ERROR, 'PRINT_ERROR_07008011'))
+            report = self.link.raw_report()
+            seen.append((self.link.snapshot()['state'], report.get('print_error'),
+                         report.get('hms')))
+        self.assertEqual(seen[0], (pr.RUNNING, 0, [{'attr': 0x03000100, 'code': 0x00040001}]))
+        self.assertEqual(seen[1], (pr.RUNNING, 0, []))                      # cleared
+        self.assertEqual(seen[-1], (pr.ERROR, 0x07008011, []))
 
     def test_a_status_document_that_is_not_json_does_not_stop_the_stream(self):
         self.run_job()
@@ -822,12 +826,13 @@ class TestStoppedAtPrinter(SimTestCase):
 
     def test_a_pause_a_resume_and_a_stop_at_the_printer(self):
         self.run_job()
-        states = []
+        states, reports = [], []
         while self.step():
-            states.append(self.link.snapshot())
-        self.assertEqual([s['state'] for s in states], [pr.PAUSED, pr.RUNNING, pr.ERROR])
-        self.assertEqual(states[0]['stage'], 'paused_by_user')
-        self.assertEqual(states[-1]['error'], 'PRINT_ERROR_0300400C')
+            states.append(self.link.snapshot()['state'])
+            reports.append(self.link.raw_report())
+        self.assertEqual(states, [pr.PAUSED, pr.RUNNING, pr.ERROR])
+        self.assertEqual(reports[0]['stg_cur'], 16)
+        self.assertEqual(reports[-1]['print_error'], 0x0300400C)
 
 
 class TestLostMidPrint(SimTestCase):
@@ -846,7 +851,13 @@ class TestLostMidPrint(SimTestCase):
 
 class FollowedByTheRelay(SimTestCase):
     """Round 2, defect 1: the connector's snapshots of a print, one per status document, fed
-    to the relay. A wait for a person is never an end."""
+    to the relay. A wait for a person is never an end.
+
+    What these hold is what the simulated printer and the real library carry: the
+    scenario's fields reach the connector's report as the printer sent them, and the
+    relay follows the main state to its end. What a stage number or a fault code means
+    (its words, the printer's message, which fault counts) is the relay's reading of the
+    printer's report, tested once in the relay's own suite on these scenarios' values."""
 
     def follow(self):
         relay = PrinterRelay(clock=FakeClock())
@@ -859,57 +870,71 @@ class FollowedByTheRelay(SimTestCase):
         (ok, _reason), _code = self.run_job()
         self.assertTrue(ok)
         relay.finish_job(code, 'j8f3a2c1', ok=True, reason=None)
-        reports = []
+        reports, self.printer_reports = [], []
         while self.step():
             relay.store_status(code, self.link.snapshot())
             reports.append(relay.delivery_report(code, 'j8f3a2c1'))
+            self.printer_reports.append(self.link.raw_report())
         return reports
 
-    def assert_waits_then_finishes(self, waiting_for, error=None):
+    def assert_waits_then_finishes(self, **at_the_wait):
+        """A pause is a wait for a person, the print resumes and ends done; at the pause
+        the connector's report carries `at_the_wait` as the printer sent it."""
         reports = self.follow()
         stages = [(r['state'], r['stage']) for r in reports]
         self.assertIn(('running', 'waiting_for_person'), stages)
-        waits = [r for r in reports if r['stage'] == 'waiting_for_person']
-        self.assertEqual({r['waiting_for'] for r in waits}, set(waiting_for))
-        self.assertTrue(all(r['at_the_printer'] for r in waits))
-        if error is not None:
-            self.assertIn(error, {r.get('printer_error') for r in waits})
+        paused = [p for p in self.printer_reports if p.get('gcode_state') == 'PAUSE']
+        self.assertTrue(paused)
+        self.assertEqual({key: paused[0].get(key) for key in at_the_wait}, at_the_wait)
         after = stages[stages.index(('running', 'waiting_for_person')):]
         self.assertIn(('running', 'printing'), after)       # it resumed
         self.assertEqual(reports[-1]['state'], 'done')
-        return waits
 
 
 class TestPauseAndResume(FollowedByTheRelay):
     scenario = 'pause_resume'
 
     def test_a_pause_at_the_printer_is_a_wait_and_the_print_ends_done(self):
-        self.assert_waits_then_finishes(['paused_by_user'])
+        self.assert_waits_then_finishes(stg_cur=16)
 
 
 class TestAnErrorThatClears(FollowedByTheRelay):
     scenario = 'error_clears'
 
     def test_an_error_code_and_a_serious_entry_that_clear_end_done(self):
-        waits = self.assert_waits_then_finishes(['printer_error'], 'PRINT_ERROR_07008011')
-        self.assertIn('HMS_0700_8000_0002_0001', {w.get('printer_error') for w in waits})
+        reports = self.follow()
+        self.assertEqual(reports[-1]['state'], 'done')
+        self.assertEqual([p.get('print_error') for p in self.printer_reports][:2],
+                         [0x07008011, 0])
+        self.assertIn([{'attr': 0x07008000, 'code': 0x00020001}],
+                      [p.get('hms') for p in self.printer_reports])
 
 
 class TestFilamentRunout(FollowedByTheRelay):
     scenario = 'filament_runout'
 
-    def test_out_of_filament_is_a_wait_with_its_meaning_and_the_print_ends_done(self):
-        waits = self.assert_waits_then_finishes(['paused_filament_runout'],
-                                                'PRINT_ERROR_07008011')
-        self.assertEqual(waits[0]['printer_error_meaning'], 'the filament ran out')
+    def test_out_of_filament_is_a_wait_with_its_code_and_the_print_ends_done(self):
+        self.assert_waits_then_finishes(stg_cur=6, print_error=0x07008011)
 
 
 class TestCoverOpen(FollowedByTheRelay):
     scenario = 'cover_open'
 
-    def test_an_open_cover_is_a_wait_and_the_print_ends_done(self):
-        waits = self.assert_waits_then_finishes(['paused_cover_open'], 'PRINT_ERROR_0500400E')
-        self.assertTrue(waits[0]['at_the_printer'].startswith('Close the front cover'))
+    def test_an_open_door_is_a_wait_with_its_code_and_the_print_ends_done(self):
+        # 0x03008042, "Task paused because the door or top cover is open." in Orca's
+        # table for the H2S; 0x0500400E there is "Printing was cancelled.", a stop.
+        self.assert_waits_then_finishes(stg_cur=17, print_error=0x03008042)
+
+
+class TestPlateNotInPlace(FollowedByTheRelay):
+    scenario = 'plate_not_in_place'
+
+    def test_a_pause_while_homing_with_no_plate_is_a_wait_with_its_code_and_ends_done(self):
+        self.assert_waits_then_finishes(stg_cur=13, print_error=0x05008061)
+        # Homing, then the pause: the printer sent no stage but homing (and idle) before it.
+        sent = [m['print'] for m in self.sim.published]
+        pause = [m.get('gcode_state') for m in sent].index('PAUSE')
+        self.assertEqual({m.get('stg_cur') for m in sent[:pause]}, {255, 13})
 
 
 class TestAnErrorThatEndsThePrint(FollowedByTheRelay):
@@ -919,9 +944,39 @@ class TestAnErrorThatEndsThePrint(FollowedByTheRelay):
         reports = self.follow()
         self.assertEqual(reports[-1]['state'], 'failed')
         self.assertEqual(reports[-1]['error']['code'], 'delivery.print_failed')
-        self.assertIn('PRINT_ERROR_07008011', reports[-1]['error']['detail'])
+        self.assertEqual(self.printer_reports[-1]['print_error'], 0x07008011)
         # The informational entry before it never made the printer wait.
         self.assertNotIn('waiting_for_person', [r['stage'] for r in reports])
+
+
+class TestLeftOverFigures(FollowedByTheRelay):
+    """A print started from the finished state of the one before: the printer's first
+    answer still carries the previous print's figures. Which figures are this print's is
+    the relay's rule; here, that the scenario plays them through the real library in the
+    order seen, and the print is followed to its own end."""
+    scenario = 'left_over_figures'
+
+    def test_the_previous_prints_figures_reach_the_connector_first_and_the_print_ends_done(self):
+        idle = self.link.raw_report()
+        self.assertEqual((idle['gcode_state'], idle['layer_num'], idle['total_layer_num']),
+                         ('FINISH', 59, 59))
+        reports = self.follow()
+        figures = [(p.get('stg_cur'), p.get('layer_num'), p.get('total_layer_num'),
+                    p.get('mc_remaining_time')) for p in self.printer_reports]
+        # (The first answer, running at once with 59 of 59, 0 minutes and stage -1, is
+        # the answer to the start, read while the job starts: the test below.)
+        self.assertEqual(figures[0], (2, 0, 59, 18))                # 0 under the old count
+        self.assertEqual(figures[2], (0, 1, 42, 16))                # this print's own
+        self.assertEqual((reports[-1]['state'], reports[-1]['total_layers']), ('done', 42))
+
+    def test_the_printers_answer_to_the_start_is_running_with_the_previous_prints_figures(self):
+        self.run_job()
+        answer = self.link.raw_report()
+        self.assertEqual({key: answer[key] for key in ('gcode_state', 'stg_cur', 'layer_num',
+                                                       'total_layer_num', 'mc_remaining_time')},
+                         {'gcode_state': 'RUNNING', 'stg_cur': -1, 'layer_num': 59,
+                          'total_layer_num': 59, 'mc_remaining_time': 0})
+        self.assertEqual(self.link.snapshot()['state'], pr.RUNNING)
 
 
 class TestAccessAndAddress(SimTestCase):
@@ -1262,3 +1317,143 @@ def test_as_recorded_the_simulator_waits_each_messages_after_s():
         thread.join(10)                                         # a ceiling
     assert not thread.is_alive()
     assert '"get_version"' in out.getvalue()
+
+
+# --- The simulated printer takes a print stop (T11.7) -------------------------------------
+
+#: The two forms of the stop: the printer library's plain one, and Orca's, which the
+#: connector sends at QoS 1 if the log shows the plain one ignored.
+STOP_LIBRARY = {'print': {'command': 'stop'}}
+STOP_ORCA = {'print': {'command': 'stop', 'param': '', 'sequence_id': '20001'}}
+
+
+class TestAStopObeyed(SimTestCase):
+    scenario = 'stop_obeyed'
+
+    def going(self):
+        (ok, _reason), _code = self.run_job()
+        self.assertTrue(ok)
+        self.step()                                             # RUNNING, partway
+
+    def test_the_librarys_stop_ends_a_going_print_as_the_scenario_says(self):
+        self.going()
+        self.assertTrue(self.link._printer.stop_print())        # the library's own message
+        self.assertTrue(self.sim.wait_for(lambda: self.sim.stops))
+        self.assertEqual(self.sim.stops, [(STOP_LIBRARY['print'], 0, True)])
+        self.assertEqual(self.sim.commands[-1], STOP_LIBRARY['print'])
+        # The scenario's `stopped` messages, the first at once; the print's own are dropped.
+        self.wait_until(lambda: self.link.raw_report().get('gcode_state') == 'FAILED',
+                        'the stopped message')
+        self.assertEqual(self.link.raw_report()['print_error'], 0x0300400C)
+        self.assertEqual(self.link.snapshot()['state'], pr.ERROR)
+        self.assertFalse(self.sim.step())
+
+    def test_orcas_stop_at_qos_1_is_acknowledged_and_obeyed(self):
+        self.going()
+        client = self.link._printer.mqtt_client._client         # paho, as the connector has it
+        sent = client.publish(f'device/{self.sim.serial}/request', json.dumps(STOP_ORCA), qos=1)
+        sent.wait_for_publish(self.arrivals.ceiling)            # a ceiling: the PUBACK
+        self.assertTrue(sent.is_published())
+        self.assertTrue(self.sim.wait_for(lambda: self.sim.stops))
+        self.assertEqual(self.sim.stops, [(STOP_ORCA['print'], 1, True)])
+        self.wait_until(lambda: self.link.raw_report().get('gcode_state') == 'FAILED',
+                        'the stopped message')
+
+    def test_a_stop_with_nothing_printing_is_recorded_and_changes_nothing(self):
+        published = len(self.sim.published)
+        self.assertTrue(self.link._printer.stop_print())
+        self.assertTrue(self.sim.wait_for(lambda: self.sim.stops))
+        self.assertEqual(self.sim.stops, [(STOP_LIBRARY['print'], 0, False)])
+        self.assertEqual((self.sim.status['gcode_state'], len(self.sim.published)),
+                         ('IDLE', published))
+
+
+class TestAStopIgnored(SimTestCase):
+    scenario = 'stop_ignored'
+
+    def test_a_stop_ignored_is_recorded_and_the_print_plays_on_to_its_finish(self):
+        self.run_job()
+        self.step()
+        self.assertTrue(self.link._printer.stop_print())
+        self.assertTrue(self.sim.wait_for(lambda: self.sim.stops))
+        self.assertEqual(self.sim.stops, [(STOP_LIBRARY['print'], 0, False)])
+        while self.step():
+            pass
+        self.assertEqual(self.link.raw_report()['gcode_state'], 'FINISH')
+
+
+def _report_of(packet):
+    kind, body = packet
+    assert kind == 3
+    _topic, offset = sp._string(body, 0)
+    return json.loads(body[offset:])
+
+
+def test_a_qos_1_command_is_acknowledged_with_its_packet_id_before_it_is_acted_on():
+    with SimulatedPrinter('stop_obeyed') as sim:
+        client = _MqttClient(sim)
+        try:
+            client.subscribe(f'device/{sim.serial}/report')
+            assert sim.wait_for(lambda: sim.subscriptions)
+            sim.start_at_screen('bracket.gcode.3mf')
+            assert _report_of(client.next_packet())['print']['gcode_state'] == 'PREPARE'
+            client.conn.sendall(sp._packet(3, 0x02, sp._encode_string(
+                f'device/{sim.serial}/request') + b'\x12\x34' + json.dumps(STOP_ORCA).encode()))
+            assert client.next_packet() == (4, b'\x12\x34')          # PUBACK, its id
+            assert _report_of(client.next_packet()) == sim.scenario['stopped'][0]['message']
+        finally:
+            client.close()
+
+
+def test_a_print_started_at_the_screen_plays_the_scenarios_print_under_its_name():
+    """No command arrives and no file is sent: someone chose the file on the printer."""
+    sim = SimulatedPrinter('whole_print')
+    sim.start_at_screen('bracket.gcode.3mf')
+    assert (sim.commands, sim.started) == ([], ['bracket.gcode.3mf'])
+    first = sim.published[-1]['print']
+    assert (first['gcode_state'], first['subtask_name']) == ('PREPARE', 'bracket')
+    assert sim.step() and sim.published[-1]['print']['gcode_state'] == 'RUNNING'
+
+
+def test_the_same_file_started_again_at_the_screen_is_a_new_print_from_its_beginning():
+    sim = SimulatedPrinter('whole_print')
+    sim.start_at_screen('bracket.gcode.3mf')
+    while sim.step():
+        pass
+    assert sim.status['gcode_state'] == 'FINISH'
+    sim.start_at_screen('bracket.gcode.3mf')
+    assert sim.started == ['bracket.gcode.3mf'] * 2
+    assert sim.status['gcode_state'] == 'PREPARE'
+
+
+def test_a_waiting_print_is_stopped_too_and_without_stopped_the_believed_ending_plays():
+    """A scenario that says nothing of `stopped` ends a stopped print as believed: FAILED
+    with 0x0300400C, which Orca's table for the H2S words "The task was canceled."."""
+    scenario = load_scenario('plate_not_in_place')
+    assert 'stopped' not in scenario and 'stop' not in scenario
+    with SimulatedPrinter(scenario) as sim:
+        client = _MqttClient(sim)
+        try:
+            client.subscribe(f'device/{sim.serial}/report')
+            assert sim.wait_for(lambda: sim.subscriptions)
+            sim.start_at_screen('bracket.gcode.3mf')
+            client.next_packet()
+            assert sim.step() and sim.status['gcode_state'] == 'PAUSE'
+            client.next_packet()
+            client.publish(f'device/{sim.serial}/request', STOP_LIBRARY)
+            assert _report_of(client.next_packet()) == sp.STOPPED_BELIEVED[0]['message']
+            assert sim.stops == [(STOP_LIBRARY['print'], 0, True)]
+            assert sp.STOPPED_BELIEVED[0]['message']['print'] == {
+                'gcode_state': 'FAILED', 'stg_cur': 255, 'print_error': 0x0300400C}
+        finally:
+            client.close()
+
+
+@pytest.mark.parametrize('scenario, says', [
+    ({'idle': {}, 'print': [], 'stop': 'sometimes'}, "'stop'.*'sometimes'"),
+    ({'idle': {}, 'print': [], 'stopped': [{'message': {}}]}, "stopped.*'after_s'"),
+    ({'idle': {}, 'print': [], 'stopped': [{'after_s': 0, 'message': 'x'}]}, "'message'"),
+])
+def test_a_scenario_with_a_stop_in_another_form_is_refused(scenario, says):
+    with pytest.raises(ValueError, match=says):
+        SimulatedPrinter(scenario)

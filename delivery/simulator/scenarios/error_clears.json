@@ -1,7 +1,7 @@
 {
   "base": "whole_print",
   "source": "invented",
-  "description": "An error code appears while the print runs and clears, then a serious HMS entry appears and clears, and the print finishes. INVENTED: whether the H2S sets print_error while it keeps printing is on the hardware checklist; the codes are from Bambu's published tables.",
+  "description": "An error code appears while the print runs and clears, then a serious HMS entry appears and clears, and the print finishes. INVENTED: whether the H2S sets print_error while it keeps printing is on the hardware checklist; print_error 0x07008011 is in Orca's table for the H2S ('AMS filament ran out...'); the health report's code is in no table, so it is read as the code alone.",
   "print": [
     {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 10, "mc_remaining_time": 15,
      "layer_num": 5, "total_layer_num": 50, "gcode_file": "/data/Metadata/plate_1.gcode",
