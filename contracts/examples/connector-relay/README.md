@@ -9,11 +9,13 @@ to each (`delivery/tests/test_connector_relay_contract.py`).
 |---|---|
 | [offer.json](offer.json) | The body of an offer of a pairing code, the connector id and the printer's name and model beside it |
 | [sync-body.json](sync-body.json) | The body of a sync just after the start command went: the printer's snapshot, and the connector's word on the delivery job it holds (`job_progress`) |
-| [sync-answer-job.json](sync-answer-job.json) | The relay's answer to a sync that hands the connector a delivery job, before the start gate's yes |
-| [sync-answer-idle.json](sync-answer-idle.json) | The relay's answer to a sync with no delivery job to act on |
+| [sync-answer-job.json](sync-answer-job.json) | The relay's answer to a sync that hands the connector a delivery job, before the start gate's yes; the connector listed `printer_messages`, so the answer says whether to send them |
+| [sync-answer-idle.json](sync-answer-idle.json) | The relay's answer to a sync with no delivery job to act on, to the same connector |
 | [ack.json](ack.json) | The body of the acknowledgement that the print started |
 | [start-gate-answer.json](start-gate-answer.json) | The start gate's yes |
 | [telemetry-request.json](telemetry-request.json) | The body of a telemetry request carrying one telemetry report, a failed attempt to connect to the printer |
+| [telemetry-printer-messages.json](telemetry-printer-messages.json) | The body of a telemetry request holding both lists, `reports` and `printer_messages`: a message that is a JSON object, one that is not, and one in which the connector replaced its access code |
+| [telemetry-answer-printer-messages.json](telemetry-answer-printer-messages.json) | The telemetry answer to it, with the mark of the printer messages taken (`printer_messages_through`) |
 
 The ids, names and times are those of the printer's files in
 [wizard-front/](../wizard-front/README.md) and [relay-caller/](../relay-caller/README.md): the

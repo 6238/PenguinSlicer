@@ -27,7 +27,7 @@ TOKEN = 'eyJkYWVtb24iOiJkM2Y4YTYxYzA5YjI3ZTQ1MCJ9.signed-token'
 CONNECTOR = 'd3f8a61c09b27e450'
 WALL = datetime(2026, 11, 28, 18, 12, 41, 204000, tzinfo=timezone.utc).timestamp()
 EXAMPLES = os.path.normpath(os.path.join(
-    os.path.dirname(__file__), '..', '..', '..', 'contracts', 'examples', 'to-be-built',
+    os.path.dirname(__file__), '..', '..', '..', 'contracts', 'examples',
     'connector-relay'))
 
 
@@ -539,8 +539,8 @@ def test_the_relay_clients_telemetry_reads_the_contracts_answer():
 @pytest.mark.parametrize('given, read', [(True, True), (False, False), (None, False),
                                          ('yes', False), ('missing', False)])
 def test_the_relay_clients_sync_answer_reads_printer_messages(given, read):
-    payload = example('sync-answer-remove.json')
-    payload.pop('remove', None)
+    payload = example('sync-answer-idle.json')
+    assert payload['printer_messages'] is True      # the example says to send them
     if given == 'missing':
         payload.pop('printer_messages', None)
     else:

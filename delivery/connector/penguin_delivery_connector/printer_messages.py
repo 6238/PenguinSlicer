@@ -1,4 +1,4 @@
-"""Printer messages, the connector's store (contracts/connector-relay.md, "To be built":
+"""Printer messages, the connector's store (contracts/connector-relay.md,
 printer messages in the telemetry request).
 
 Every message the printer sends on its report topic is heard (`PrinterLink`'s

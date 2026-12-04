@@ -120,20 +120,8 @@ def connector(tmp_path):
 
 # -- the table -----------------------------------------------------------------------------
 
-#: The event PR-3 adds (contracts/connector-relay.md, "To be built": printer messages
-#: dropped), with its fields as the contract fixes them. The relay's side adds its example
-#: to the fixture file; until both sides are joined, the connector's table is the file's
-#: with this row after `reports_dropped`.
-PRINTER_MESSAGES_DROPPED = {'event': 'printer_messages_dropped', 'level': 'warning',
-                            'before_pairing': True,
-                            'fields': {'count': 3, 'bytes': 6144, 'reason': 'memory'}}
-
-
 def test_the_connectors_table_is_the_fixture_files_table():
     examples = fixture('events.json')['reports']
-    if not any(r['event'] == 'printer_messages_dropped' for r in examples):
-        at = [r['event'] for r in examples].index('reports_dropped') + 1
-        examples = examples[:at] + [PRINTER_MESSAGES_DROPPED] + examples[at:]
     assert list(tm.EVENTS) == [r['event'] for r in examples]
     for example in examples:
         level, before_pairing, fields = tm.EVENTS[example['event']]

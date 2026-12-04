@@ -622,7 +622,7 @@ def test_every_answer_writes_its_request_line_with_the_connector_and_its_version
         (200, CONNECTOR, GROUP, '1.1.0', 1), (200, CONNECTOR, None, '1.1.0', 1)]
 
 
-# -- printer messages (contracts/connector-relay.md, "To be built") ---------------------------
+# -- printer messages (contracts/connector-relay.md, the telemetry route) ---------------------
 
 STATUS = {'print': {'command': 'push_status', 'gcode_state': 'RUNNING', 'mc_percent': 3}}
 
@@ -653,7 +653,7 @@ def printer_lines(bench):
 
 def test_a_printer_message_is_written_as_the_contracts_example_line(bench):
     example = json.load(open(os.path.join(os.path.dirname(__file__), '..', '..', '..',
-                                          'contracts', 'examples', 'to-be-built',
+                                          'contracts', 'examples',
                                           'relay-caller', 'log-line-printer-message.json'),
                              encoding='utf-8'))
     sent = example['fields']

@@ -34,16 +34,12 @@ DELIVERY_ENDED_AT = 1_795_881_480.412 + 0.0005
 #: The moment of the printer message's example line (2026-11-28T18:12:50.318Z).
 PRINTER_MESSAGE_AT = 1_795_889_570.318 + 0.0005
 #: The largest telemetry request the relay takes from a connector whose token verifies
-#: (contracts/relay-caller.md, "To be built").
+#: (contracts/relay-caller.md, "The connector's requests").
 TELEMETRY_REQUEST_BYTES = 1_048_576
 
 
 def example(name):
     return json.loads((EXAMPLES / name).read_text())
-
-
-def example_to_be_built(name):
-    return json.loads((EXAMPLES.parent / "to-be-built" / "relay-caller" / name).read_text())
 
 
 @pytest.fixture
@@ -445,7 +441,7 @@ def printer_message(**message):
 
 def test_a_printer_message_line_is_the_contracts_example_field_for_field_in_its_order(
         tmp_path, stdout):
-    given = example_to_be_built("log-line-printer-message.json")
+    given = example("log-line-printer-message.json")
     log = a_log(tmp_path, FakeClock(PRINTER_MESSAGE_AT), stdout)
     relay_log(log)(given["component"], given["event"], given["fields"])
     [line] = [line for line in lines_of_flush(log, tmp_path) if line["event"] == "printer_message"]
@@ -558,7 +554,7 @@ class Serving:
 def test_a_printer_message_of_the_largest_size_passes_the_running_server_whole(tmp_path,
                                                                               stdout):
     clock = FakeClock(PRINTER_MESSAGE_AT)
-    given = example_to_be_built("log-line-printer-message.json")
+    given = example("log-line-printer-message.json")
     fields = given["fields"]
     # `bytes` starts at six digits, as each message's own count will be once padded.
     entries = [{"seq": seq, "at": fields["connector_time"], "bytes": 100_000,
