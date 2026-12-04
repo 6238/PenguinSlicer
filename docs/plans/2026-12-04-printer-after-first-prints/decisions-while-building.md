@@ -239,3 +239,18 @@ The four examples are the as-built ones with the three fields added at the end o
 summary; no `| Example | Keys |` table was written, since the check requires one only under
 `connector-relay/`, and the other way, a keys table for four copies of one summary, would
 repeat the three-row field table.
+
+**T2.8 (PR-2): the relay-caller examples have a table of keys, and each holds only what is
+built by its pull request and those before it.** The check requires a `| Example | Keys |`
+table only under `connector-relay/`, but records are what a deploy must read both ways, so
+`relay-caller.md` lists the keys of its five examples too and the script holds them (the
+other way, no table, would leave a misspelt record field unseen until a pull request moves
+the example). `delivery-record-printing.json` (PR-9) has the marks alone;
+`delivery-record-stopped.json` (PR-10) adds `stopped_by` of the kind PR-10 builds,
+`{"kind": "printer"}`, the user's kind being in the table only; `delivery-record-print-from.json`
+(PR-14) has every new field. So a pull request moving its example over needs no field a later
+one builds. The final report inside a record is not listed: its keys are the page's contract's
+(T2.10). Also: `ConnectorFiles` carries `code_of` as T4.1's interface gives it (the PR-2 task
+listed three fields); `stop_print`'s `429` "counted with the changes" is the user's limit of
+sends that are not repeats, cancels, stop-followings and unpairings, as the page's contract
+names it; and the `printer_message` line carries exactly T3's fields, with no `group`.
