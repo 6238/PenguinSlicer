@@ -1122,6 +1122,25 @@ withholds a field that only a secret could fill and the relay's own secret key, 
 secret in any other form, such as a connector's token in a field of another name or inside a
 sentence, is written as given, so a fault of the relay can still put one in the log.
 
+The printer's own messages, which the connector passes on so that the printer's behaviour
+can be read later, are kept in the log folder but not printed, since there are too many
+and they are too large; once a minute a short line on standard output says how many were
+kept and their size. Inside such a message the guard withholds only the printer's access
+code and leaves everything else as the printer sent it, even a field the printer happens
+to call a download address or a token: those names are the relay's, not the printer's, and
+a changed message would mislead whoever reads it. While the log folder cannot be written,
+the front server keeps at most 64 MB of lines besides the limit on their number, dropping
+the oldest and saying how many.
+
+On one machine, where a folder stands in for the log bucket, the front server keeps that
+folder from filling the disk: at start and every ten minutes it removes the log files more
+than ninety days old, as the hosted bucket does by its own rule, and then, while the rest
+hold more than 5 GB, the oldest ones first, never the newest. It removes only files whose
+names are the log's own, so a file somebody put in the folder is never touched, and it
+writes a line saying how many files it removed, why and which. A connector sending its
+whole day's allowance of printer messages, 1 GB, fills 5 GB in five days; after that the
+size, not the ninety days, decides how long the lines are kept. The 5 GB is proposed.
+
 ### What the wizard's guide asks of the front server
 
 A failure that happens only in the browser reaches no server by itself, and a target

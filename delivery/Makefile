@@ -14,10 +14,15 @@
 #   make together        the together run, printing every state change
 #   make connector-tarball  the connector alone, as one archive, in dist/
 #   make hardware-smoke  starts a REAL print on a REAL printer; see connector/tests/hardware_smoke.py
+#   make printer-messages LOG=<folder> [CONNECTOR=<id>] [FROM=<time>] [TO=<time>]
+#                        what the printer messages in a log folder hold, per connector and hour
+#   make printer-messages-secret LOG=<folder> [SETTINGS=<the connector's settings folder>]
+#                        exits 1 if the access code (PENGUIN_PRINTER_ACCESS_CODE, or else the
+#                        settings' config.toml) is in any printer message; never prints it
 
 .PHONY: install test test-parallel test-repeat slowest coverage test-properties test-sim \
         test-upstream upgrade-printer-library test-together together connector-tarball \
-        hardware-smoke
+        hardware-smoke printer-messages printer-messages-secret
 
 UV := uv run --project $(CURDIR)
 FAST := -m "not threads and not simulator and not properties"
@@ -85,3 +90,13 @@ connector-tarball:
 
 hardware-smoke:
 	$(UV) python connector/tests/hardware_smoke.py
+
+# The printer messages in a log folder (standard library only). LOG and SETTINGS are
+# absolute paths, or relative to delivery/. The access code is never given on the command line.
+printer-messages:
+	@test -n "$(LOG)" || { echo "usage: make printer-messages LOG=<folder> [CONNECTOR=<id>] [FROM=<time>] [TO=<time>]"; exit 2; }
+	$(UV) python scripts/printer_messages.py summary "$(LOG)" $(if $(CONNECTOR),--connector "$(CONNECTOR)") $(if $(FROM),--from "$(FROM)") $(if $(TO),--to "$(TO)")
+
+printer-messages-secret:
+	@test -n "$(LOG)" || { echo "usage: make printer-messages-secret LOG=<folder> [SETTINGS=<folder>]"; exit 2; }
+	$(UV) python scripts/printer_messages.py secret "$(LOG)" $(if $(SETTINGS),--settings "$(SETTINGS)")

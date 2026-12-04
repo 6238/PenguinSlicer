@@ -616,7 +616,7 @@ that heard a connector id under two groups, answer from the other. The examples
 the contract test's connector lists every ability the relay does; the other way, stripping
 the key in the test, would leave the example behind the answer. `PENGUIN_PRINTER_MESSAGES`
 empty is read as unset (on), as the front server's other settings read an empty value.
-=======
+
 **T3.6 (PR-3): `PrinterLink` takes a `wall_clock` beside `on_printer_message`.** The hook is
 called with the wall clock's time, and `PrinterLink` had only a monotonic `clock`; `cmd_run`
 passes it the same `wall` telemetry stamps reports with, and a test a fake. The other way,
@@ -665,3 +665,31 @@ its fake clock as `wall`. A short paragraph "The log file" is added to
 `delivery/README-details.md` beside the home's contents; the guide's text is T3.15's.
 
 **T3.12 (PR-3): the simulated printer's `whole` sends the whole merged status, and `publish` stays beside `publish_message`.** The plan says `whole` is "as today, every message is the whole status", but today a step went out as only that step's keys. I made `whole` send the whole merged status, as the plan names it, since the library merges either way and no test reads otherwise; the other way, keeping today's step keys as a third mode, would test nothing the two named modes do not. `publish(document)` stays as the scenario's path (it applies `reports`) and `publish(raw=...)` goes through `publish_message`; the answer to a `pushall` is always the whole status, whatever `reports` says. `published` keeps dicts as their JSON read back, and bytes as sent; `python -m simulator` prints a dict as `json.dumps` and bytes decoded. An unknown `reports` value raises `ValueError` at construction. The simulator's own docstring still named `record`, removed in T3.8; it now points at the printer messages in the front server's log folder.
+
+**T3.10 (PR-3): inside a printer message `access_code` is withheld in any case, the relay's
+keys are not searched for, and `printed` is a positional flag.** The guard's other names
+match in any case, so `ACCESS_CODE` is withheld too; a printer field of that name in
+another case can only be the same secret. The relay's key forms are not searched for inside
+`message`, since the contract says every other key and value is written as sent and a
+search could rename a key; the relay's key cannot reach a printer. `write_as(component,
+event, printed=True, /, **fields)` takes the flag before the fields, so a relay field named
+`printed` stays a field. `printer_messages_kept` (`count`, `bytes`, the kept lines' own
+bytes) is made by the log's minute file itself, as its first line, beside
+`log_lines_dropped`, and is not written in a minute that kept none. The other ways: an
+exact-case match (a printer's `Access_Code` would reach the file), a keyword `printed`
+(a field of that name would be taken as the flag and its line lost), or the count kept by
+`relay_log` with a timer of its own.
+
+**T3.11 (PR-3): the log folder's age is read from each file's name, the size counts only
+the log's own files, and the newest is never removed.** `trim` takes a file's moment from
+its name (the minute it was written, UTC), removing it at 90 days old or more, and accepts
+only a name of the log's exact form that names a real moment (lowercase hex; no month 13 or
+30 February). A file of another name is neither removed nor counted toward the 5 GB, so a
+large foreign file cannot make the log remove its own lines. The newest log file is kept
+even when it alone passes the size. A file whose removal failed still counts toward the
+size. The application turns the trim on when the log bucket is a `FolderBucket`. The other
+ways: the file's modification time (changed by any copy of the folder), counting every
+file toward the size (a stranger's file would empty the log), or a setting naming the
+bucket's form (one more thing to set wrong).
+
+**T3.13, the tool that reads the printer messages in a log folder.** An hour is marked idle when the printer's last known `print.gcode_state`, carried forward from earlier messages of the same connector, was `IDLE` or `FINISH` at every message in that hour; an hour whose state is not yet known is not idle. Most printer messages are changes that carry no `gcode_state`, so reading only the states an hour itself carries would mark almost no hour at all. The fields whose values are listed are a table in the script (`WATCHED`), to be corrected as the printer is seen. Times are the connector's `connector_time`, when the message was heard, not the line's `time`, when it was written. The secret search also looks in every key and value as parsed, so a code escaped in JSON is found. The other ways: only the states an hour carries (almost every hour unmarked), or the front server's `time` (hours shifted by any delay in the telemetry).

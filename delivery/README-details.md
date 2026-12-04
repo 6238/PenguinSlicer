@@ -1298,6 +1298,22 @@ harmless `426` among them), and its warnings elsewhere become one plain line. Ne
 failures are named in plain words ("PenguinSlicer closed the connection before answering (it
 may be restarting)"), and an idle connector says so every ten minutes (`IDLE_LOG_EVERY`).
 
+**Reading the printer messages in a log folder** (PR-3, T3.13): `scripts/printer_messages.py`,
+standard library only, tested in `tests/test_printer_messages_tool.py`.
+`make printer-messages LOG=<folder> [CONNECTOR=<id>] [FROM=<time>] [TO=<time>]` prints, per
+connector, the count, first and last time and bytes, every key path seen
+(`print.ams.ams[].tray[].tray_type`) with its count and an example cut to 60 characters,
+every distinct value of the fields in its table `WATCHED` (`print.gcode_state`,
+`print.stg_cur`, `print.print_error`), the messages and bytes of each UTC hour (an hour is
+idle when the last known `print.gcode_state` was `IDLE` or `FINISH` at every message in it,
+carried forward from earlier messages), the most in one second, the largest and each gap
+in `seq` within a `boot`; times are the connector's `connector_time`.
+`make printer-messages-secret LOG=<folder> [SETTINGS=<folder>]` reads the access code from
+`PENGUIN_PRINTER_ACCESS_CODE`, else from `config.toml` in `SETTINGS`, and stops (exit 2)
+naming the variable with neither; it exits 1 naming the file and line of each printer
+message holding the code in its text or in a decoded `raw_base64`, never printing the code,
+and lists the key paths holding `[access code]` in each message marked `access_code_found`.
+
 ## Error reports
 
 Every failure the caller can meet is an [error report](../contracts/error-report.md): a
