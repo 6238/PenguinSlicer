@@ -425,16 +425,21 @@ On the connector's computer (Windows, macOS or Linux, on the printer's network):
                                                # finds the printer, shows the pairing code
    python -m penguin_delivery_connector run       # the connector; leave it running
    python -m penguin_delivery_connector status    # what it sees, without disturbing it
-   python -m penguin_delivery_connector pair --fresh   # pair a paired connector again
+   python -m penguin_delivery_connector pair --fresh   # pair the printer connector again
    ```
 
-The connector names itself after PenguinSlicer on its screen, in its `User-Agent`
+The connector calls itself "the printer connector" on its screen and in its `--help`
+("The printer connector, version X" at the head of `status`, "The printer connector,
+version X, is running for PenguinSlicer at ..." when `run` starts), and is named after
+PenguinSlicer in its `User-Agent`
 (`penguinslicer-connector/<version>`; the relay still reads a connector of the first attempt's
-`penguincam-printer/<version>`) and in its archive. Its screen says once when the printer
+`penguincam-printer/<version>`) and in its archive. When `pair` hears no printer it says
+"Many networks do not pass on the announcement a printer makes, so typing the address is
+common." Its screen says once when the printer
 stops answering, or does not answer at the start, and once when it answers again
 (`telemetry.PrinterWatch(say=)`). `status` says `not paired yet` with the waiting code
 when there is no token, and otherwise what PenguinSlicer sees in plain words (whether it
-hears this program, the printer online or offline, a pairing it no longer accepts, an
+hears the printer connector, the printer online or offline, a pairing it no longer accepts, an
 unpairing).
 
 Everything the connector keeps is in one directory, its **home**: `--home DIR` on any
@@ -2544,8 +2549,8 @@ connector is known to use.
   ([the front server's details](../front/README-details.md#running-the-relay-from-phase-5)).
 - **A token under a removed key** is `401 {"error": "repair"}`, on which a connector of phase
   5, whose pairing code was used once, blanks its token, makes a new code and says on its
-  screen: "PenguinSlicer no longer accepts this connector's token (its secret key was replaced
-  while the connector was off). Unpair the printer in PenguinSlicer, then type the new
+  screen: "PenguinSlicer no longer accepts the printer connector's token (its secret key was
+  replaced while the printer connector was off). Unpair the printer in PenguinSlicer, then type the new
   pairing code there:", with the code.
 
 **The procedure.** A planned replacement, which interrupts no connector that syncs within a
@@ -2720,8 +2725,8 @@ for the version: it carries no token, its address is its whole authority, a conn
 at the sync is handed no delivery job to fetch, and one that holds a delivery job from
 before the setting was raised fetches it rather than failing a print already sent. The
 setting is `None`, refusing nothing; a value that is not a version refuses nothing either. A connector of phase 5 names the refusal on its screen as "outdated: PenguinSlicer
-accepts this connector from version Y on, and this one is X: install the new version of the
-connector on this computer", backs off and tries again, keeping its token; a connector of an
+accepts the printer connector from version Y on, and this one is X: install the new version
+of the printer connector on this computer", backs off and tries again, keeping its token; a connector of an
 earlier version reads it as a plain failure and tries again. Self-updating is left to the design of the
 single executable.
 
@@ -3231,10 +3236,12 @@ setup guide.") reach no page: a page reads the code's own sentence.
 apart but for a module's docstring that its `--help` prints (a file naming `__doc__`), says
 any of the three words or the words of before the rename in any case, and the scan finds one
 planted on purpose, in a string and in such a docstring, and leaves Python's thread flag,
-which is code and no string, alone (until the connector's own sentences are
-reworded, `CONNECTOR_STRINGS_NOT_YET_REWORDED` names the one string of its screen that still
-says "PenguinSlicer's printer program", and the test fails if that string goes or stops
-saying it, so the set only shrinks);
+which is code and no string, alone; no string of the connector's code, docstrings apart,
+says "program" or a kind of network ("School networks", "shop network"):
+the connector's screen and its `--help` say "the printer connector"
+(`test_no_string_of_the_connector_says_program_or_a_kind_of_network`), and the connector's
+own tests (`test_connector_cli.py`) hold its `pair`, `run` and `status` lines and its
+`--help` to those words, the help with no bare "connector";
 no code's sentence or remedy, stage label, printer stage's words or printer error's meaning
 says them, and no code's sentence or remedy names a kind of network
 (`test_no_code_sentence_or_remedy_names_a_kind_of_network`); each code's sentence and remedy that an example file carries matches the code's

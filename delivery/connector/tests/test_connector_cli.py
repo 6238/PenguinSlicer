@@ -6,8 +6,10 @@ with mock.Mock relay clients, so "posts no snapshot" was an assertion about a mo
 use the shared FakeRelay, and the assertions are about what was sent. New: the command
 dispatch in main(), run's last-resort error paths, a download directory left too open by
 an older install, and status for a printer link that raises."""
+import argparse
 import io
 import os
+import re
 import shutil
 import signal
 import stat
@@ -283,6 +285,23 @@ class TestPair(PairTestCase):
         self.assertIn(f'python -m penguin_delivery_connector run --home {self.dir}',
                       self.out.getvalue())
 
+    def test_pair_names_the_printer_connector_on_its_screen(self):
+        """The design of Thu 2026-12-03, "The words a user reads": the connector's own screen
+        says "the printer connector", and names no kind of network."""
+        self.run_pair(['10.0.0.42', '01P00A', '12345678'])
+        text = ' '.join(self.out.getvalue().split())
+        self.assertIn('Many networks do not pass on the announcement a printer makes, so '
+                      'typing the address is common.', text)
+        self.assertIn('The printer connector offers it to PenguinSlicer, and shows a new code '
+                      'if this one runs out.', text)
+        self.assertIn('Start the printer connector, if it is not running, and leave it '
+                      'running:', text)
+        cfg.save_token('signed', self.path)
+        self.out = io.StringIO()
+        self.run_pair([])
+        self.assertIn('The printer connector is already paired with PenguinSlicer at '
+                      f'{BACKEND}', self.out.getvalue())
+
 
 class TestPairPrompting(PairTestCase):
     def test_an_empty_answer_is_asked_again(self):
@@ -436,6 +455,12 @@ class TestRun(RunTestCase):
         self.write_config()
         self.run_run()
         self.assertIsInstance(self.loops[-1].held_executor, rl.HeldThread)
+
+    def test_run_names_the_printer_connector_when_it_starts(self):
+        self.write_config()
+        self.run_run()
+        self.assertIn(f'The printer connector, version {main_mod.VERSION}, is running for PenguinSlicer '
+                      'at https://example.test; printer at 10.0.0.42', self.out.getvalue())
 
     def test_run_offers_its_pairing_code_every_thirty_seconds_unless_told(self):
         self.write_config()
@@ -782,12 +807,14 @@ class TestStatus(unittest.TestCase):
         self.assertEqual(self.run_status(self.healthy_relay()), 0)
         text = self.out.getvalue()
         self.assertIn('10.0.0.42', text)
-        self.assertIn("this program's id: d3f8a61c09b27e450", text)
+        self.assertEqual(text.splitlines()[0],
+                         f'The printer connector, version {main_mod.VERSION}')
+        self.assertIn("the printer connector's id: d3f8a61c09b27e450", text)
         self.assertIn('pairing code: 7K3M-Q9XW', text)
         self.assertIn('https://example.test', text)
         self.assertIn('printer: answering, state idle', text)
-        self.assertIn('PenguinSlicer: answering; it hears this program and shows the printer '
-                      'as online', text)
+        self.assertIn('PenguinSlicer: answering; it hears the printer connector and shows the '
+                      'printer as online', text)
         self.assertIn('dev mode: no', text)
         self.assertNotIn('12345678', text)      # the printer's LAN access code
         self.assertNotIn('signed', text)        # the connector token
@@ -887,6 +914,22 @@ class TestParser(unittest.TestCase):
         for command in ('pair', 'run', 'status'):
             args = main_mod.build_parser().parse_args([command, '--config', '/tmp/c.toml'])
             self.assertEqual(args.config, '/tmp/c.toml')
+
+    def test_the_help_names_the_printer_connector_and_never_a_bare_connector(self):
+        """The command's name, `penguin_delivery_connector`, is a command, not a word. The
+        default home is fixed here, so a home folder whose path says "connector" cannot fail
+        the test."""
+        with mock.patch.object(main_mod.paths, 'default_home', lambda: '/home/a/.penguin'):
+            parser = main_mod.build_parser()
+        [commands] = [action for action in parser._actions
+                      if isinstance(action, argparse._SubParsersAction)]
+        helps = [parser.format_help()] + [sub.format_help()
+                                          for sub in commands.choices.values()]
+        text = ' '.join(' '.join(helps).split())
+        self.assertIn('The printer connector', text)
+        self.assertIn('run the printer connector until stopped', text)
+        self.assertIn('pair the printer connector again: keep its id, forget its token', text)
+        self.assertEqual(re.findall(r'(?<!printer )\bconnectors?\b', text, re.IGNORECASE), [])
 
     def test_no_command_prints_the_help_and_fails(self):
         out = io.StringIO()

@@ -38,8 +38,11 @@ def _check_user_words():
 
 WORDS = _check_user_words()
 KINDS = WORDS.kinds(CONTRACT.read_text())
-#: "team" is never a user's word but in the one phrase the service's words use.
-NOT_THE_USERS = re.compile(r"student|mentor|\bteam\b|Onshape", re.IGNORECASE)
+#: "team" is never a user's word but in the one phrase the service's words use. Nor are the
+#: printer connector's names of before its rename (the contracts' list
+#: NOT_THE_CONNECTORS_WORDS, held once in check_user_words.py).
+NOT_THE_USERS = re.compile(r"student|mentor|\bteam\b|Onshape|\b(?:"
+                           + "|".join(WORDS.NOT_THE_CONNECTORS_WORDS) + r")\b", re.IGNORECASE)
 
 
 def _check_to_be_built():
@@ -71,6 +74,22 @@ def assert_readable(code, message, remedy):
         assert not NOT_THE_USERS.search(text.replace("the PenguinSlicer team", "")), \
             f"{code}: the {field} names a word of the inside or of a user: {text!r}"
         assert text.endswith(".") and text[0].isupper(), f"{code}: {text!r} is no sentence"
+
+
+@pytest.mark.parametrize("text", [
+    "Start the daemon.", "The PenguinSlicer program has not finished pairing.",
+    "Ask at the computer beside the printer.", "PenguinSlicer's printer program 1.0",
+    "Check the computer beside it.", "Ask your team."])
+def test_a_sentence_with_a_word_a_user_never_reads_is_refused(text):
+    with pytest.raises(AssertionError):
+        assert_readable("front.planted", text, "Try again.")
+
+
+@pytest.mark.parametrize("text", [
+    "The printer connector has not finished pairing.",
+    "Ask at the computer the printer connector runs on.", "Put it beside the plate."])
+def test_a_sentence_in_the_printer_connectors_words_is_readable(text):
+    assert_readable("front.planted", text, "Try again.")
 
 
 def test_the_service_words_are_the_contracts_character_for_character():

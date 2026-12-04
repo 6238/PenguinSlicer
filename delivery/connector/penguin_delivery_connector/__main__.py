@@ -118,8 +118,8 @@ def _choose_printer(prompt, say):
             say(f"There is no printer {answer} on that list.")
     else:
         say("No printers heard; enter the IP address shown on the printer's screen.")
-        say("(School networks usually block the broadcast the printer uses to announce "
-            "itself, so this is the normal path.)")
+        say("(Many networks do not pass on the announcement a printer makes, so typing the "
+            "address is common.)")
         ip = _ask_until_answered(prompt, "printer IP address: ")
     return ip, _ask_until_answered(prompt, "printer serial: "), None, None
 
@@ -178,7 +178,7 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
 
     fresh = bool(getattr(args, 'fresh', False))
     if existing is not None and existing.token and not fresh:
-        say(f"This program is already paired with PenguinSlicer at {existing.backend_url} "
+        say(f"The printer connector is already paired with PenguinSlicer at {existing.backend_url} "
             f"for {_printer_named(existing)} (serial {existing.printer_serial or 'unknown'}).")
         say("Nothing was changed.")
         say("To pair it again, unpair the printer in PenguinSlicer, in the printer details,")
@@ -263,11 +263,11 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
     if fresh:
         say("Unpair the printer in PenguinSlicer first, so that the new code can be typed.")
     say("Type this code into PenguinSlicer, in the printer details (the box that opens")
-    say(f"from the printer-status icon), within {minutes} minutes. The running program offers")
-    say("it to PenguinSlicer, and shows a new code if this one runs out.")
+    say(f"from the printer-status icon), within {minutes} minutes. The printer connector")
+    say("offers it to PenguinSlicer, and shows a new code if this one runs out.")
     say("")
     home = ['--home', os.path.dirname(os.path.abspath(args.config))]
-    say("Start the connector, if it is not running, and leave it running:")
+    say("Start the printer connector, if it is not running, and leave it running:")
     say(f"  python -m penguin_delivery_connector run {' '.join(home)}")
     return 0
 
@@ -412,8 +412,8 @@ def _run(args, *, out, download_dir, clock, sleep, wall, boot):
     # asking here costs no duplicate line.
     if not config.backend_url:
         log(f"error: the settings in {config.path or args.config} hold no address for "
-            f"PenguinSlicer. Run `{cfg.FIRST_PAIR_COMMAND}` again, then start this program "
-            "again")
+            f"PenguinSlicer. Run `{cfg.FIRST_PAIR_COMMAND}` again, then start the printer "
+            "connector again")
         return 2
     try:
         cfg.check_backend_url(config.backend_url, dev=config.dev)
@@ -437,7 +437,7 @@ def _run(args, *, out, download_dir, clock, sleep, wall, boot):
                    pairing_code_path=args.pairing_code,
                    held_executor=HeldThread(), telemetry=telemetry,
                    exchange_interval=args.pairing_offer_seconds)
-    log(f"PenguinSlicer's printer program {VERSION} is running for PenguinSlicer at "
+    log(f"The printer connector, version {VERSION}, is running for PenguinSlicer at "
         f"{config.backend_url}; printer at {config.printer_ip}; files in "
         f"{os.path.dirname(args.config)}")
     began = clock()
@@ -496,13 +496,13 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
             "one.")
         return 1
 
-    say(f"PenguinSlicer's printer program {VERSION}")
+    say(f"The printer connector, version {VERSION}")
     say(f"PenguinSlicer's address: {config.backend_url or '(none: run pair with --backend)'}")
     say(f"printer IP: {config.printer_ip}")
     say(f"serial: {config.printer_serial}")
     say(f"printer: {_printer_named(config)}")
     # The id PenguinSlicer's support reads in its log; named as what it is for.
-    say(f"this program's id: {config.connector_id or '(none yet)'}")
+    say(f"the printer connector's id: {config.connector_id or '(none yet)'}")
     waiting = pairing.load_code(args.pairing_code) or (
         config.pairing_code if is_pairing_code(config.pairing_code) else None)
     say(f"pairing code: {format_pairing_code(waiting) if waiting else '(none)'}")
@@ -542,7 +542,7 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
     except ChallengeDetected as e:
         say(f"PenguinSlicer: blocked by a bot challenge on the way -- {e}")
     except TokenRejected:
-        say("PenguinSlicer: answering, but it no longer accepts this program's pairing: "
+        say("PenguinSlicer: answering, but it no longer accepts the printer connector's pairing: "
             "unpair the printer in PenguinSlicer and pair again")
     except Unpaired:
         say("PenguinSlicer: answering, but the printer has been unpaired there: "
@@ -550,8 +550,8 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
     except RelayError as e:
         say(f"PenguinSlicer: not reachable ({e})")
     else:
-        heard = ('has not yet heard this program run since it started' if flags.get('waiting')
-                 else 'hears this program')
+        heard = ('has not yet heard the printer connector run since it started'
+                 if flags.get('waiting') else 'hears the printer connector')
         online = 'online' if flags.get('online') else 'offline'
         say(f"PenguinSlicer: answering; it {heard} and shows the printer as {online}")
     return 0
@@ -626,7 +626,7 @@ def _common(parser):
 
 def build_parser():
     parser = argparse.ArgumentParser(prog='python -m penguin_delivery_connector',
-                                     description='Printer delivery connector')
+                                     description='The printer connector')
     # --home and --config are declared on each subcommand, not here: a top-level copy
     # would shadow the subparser's value with its own default.
     sub = parser.add_subparsers(dest='command', required=False)
@@ -634,7 +634,7 @@ def build_parser():
     pair = sub.add_parser('pair', help='find the printer and show a pairing code')
     _common(pair)
     pair.add_argument('--fresh', action='store_true',
-                      help='pair a paired connector again: keep its connector id, forget its token '
+                      help='pair the printer connector again: keep its id, forget its token '
                            'and show a new pairing code (unpair the printer in '
                            'PenguinSlicer first)')
     pair.add_argument('--backend', default=None, metavar='ADDRESS',
@@ -647,7 +647,7 @@ def build_parser():
                       help="the printer's MQTT and FTPS ports, for the simulated printer "
                            "only (a real printer uses its own)")
 
-    run = sub.add_parser('run', help='run the connector until stopped')
+    run = sub.add_parser('run', help='run the printer connector until stopped')
     _common(run)
     run.add_argument('--pairing-offer-seconds', type=_offer_seconds,
                      default=EXCHANGE_INTERVAL, metavar='SECONDS',

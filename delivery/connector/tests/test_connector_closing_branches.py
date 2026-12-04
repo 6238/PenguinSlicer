@@ -118,7 +118,7 @@ def test_an_offer_answered_outdated_says_to_install_the_new_version(tmp_path):
     loop, relay, logged = make_loop(tmp_path, pairing_code='K9M2T4PQ')
     relay.exchange_error = Outdated('1.0.0', '1.1.0')
     loop.tick()
-    assert any(line.startswith('outdated: PenguinSlicer accepts this connector from version '
+    assert any(line.startswith('outdated: PenguinSlicer accepts the printer connector from version '
                                '1.1.0 on') for line in logged), logged
     assert relay.token is None
 

@@ -274,7 +274,7 @@ class TestStatusInPlainWords(unittest.TestCase):
         from penguin_delivery_connector.relay_client import TokenRejected, Unpaired
         relay = PingingRelay(token='signed')
         relay.ping_error = TokenRejected('the relay rejected the token')
-        self.assertIn('it no longer accepts this program\'s pairing',
+        self.assertIn("it no longer accepts the printer connector's pairing",
                       self.status('signed', relay))
         self.out = io.StringIO()
         relay.ping_error = Unpaired('ping answered 403: this connector has been unpaired')
@@ -286,8 +286,8 @@ class TestStatusInPlainWords(unittest.TestCase):
 
     def test_a_paired_connector_says_in_plain_words_what_penguinslicer_sees(self):
         text = self.status('signed', PingingRelay(token='signed'))
-        self.assertIn('PenguinSlicer: answering; it hears this program and shows the printer '
-                      'as online', text)
+        self.assertIn('PenguinSlicer: answering; it hears the printer connector and shows the '
+                      'printer as online', text)
         self.assertNotIn('waiting=', text)
         self.assertNotIn('backend', text)
         self.assertNotIn('connector id', text)

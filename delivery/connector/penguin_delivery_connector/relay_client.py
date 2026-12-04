@@ -1,6 +1,5 @@
 """The connector's side of the relay protocol. Outbound HTTPS only; no ports are opened on the
-connector's computer and nothing on the school network has to be reachable from
-outside.
+connector's computer and nothing on its network has to be reachable from outside.
 
 Every method translates an HTTP answer into one of five outcomes the run loop knows how to
 handle: a value, TokenRejected (pair again with a new code), Unpaired (say so and wait for
@@ -59,9 +58,9 @@ class Outdated(RelayError):
     ends it."""
 
     def __init__(self, version, oldest):
-        super().__init__(f"PenguinSlicer accepts this connector from version {oldest} on, and this "
-                         f"one is {version}: install the new version of the connector on this "
-                         "computer")
+        super().__init__(f"PenguinSlicer accepts the printer connector from version {oldest} "
+                         f"on, and this one is {version}: install the new version of the "
+                         "printer connector on this computer")
         self.version = version
         self.oldest = oldest
 

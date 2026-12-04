@@ -164,6 +164,9 @@ class TestExchange(RunLoopTestCase):
         self.assertIsNone(self.relay.token)
         self.assertEqual(self.config.token, '')
         self.assertEqual(self.saved_tokens, [('', self.config.path)])
+        self.assertEqual(len(self.lines(
+            "PenguinSlicer no longer accepts the printer connector's token (its secret key "
+            "was replaced while the printer connector was off).")), 1)
         loop.tick()                        # offers at once: the clock was reset
         self.assertEqual(self.relay.exchanges, ['NEWC0DE1'])
 

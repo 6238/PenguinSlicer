@@ -129,3 +129,28 @@ so one name holds on the page, and its section "When the program is out of date"
 "in its own folder on that computer" became "on that computer", since "folder" is on the
 list. The other ways were to read the page for the old names only, or to keep the old
 heading and anchor; either leaves the page saying two names for one thing.
+
+**T2.4 (PR-2): the connector's screen names itself "The printer connector, version X",
+and the set of strings waiting for their words is gone.** `status` heads its lines "The
+printer connector, version X" and `run` starts with "The printer connector, version X, is
+running for PenguinSlicer at ...", one form for both. With T2.4's strings reworded,
+`CONNECTOR_STRINGS_NOT_YET_REWORDED` in `delivery/tests/test_words.py` was empty, so it and
+its bookkeeping were removed rather than kept as an empty set. A new test there,
+`test_no_string_of_the_connector_says_program_or_a_kind_of_network`, holds the connector's
+strings (docstrings apart) to no "program" and no "school" or "shop" network, which the
+contracts' list does not cover. The other way was to keep the empty set for a later task,
+which no task needs.
+
+**T2.4 (PR-2): only the lines the plan names lose "this connector".** The run loop's other
+log lines that say "this connector" mid-sentence (an earlier run of this connector, the new
+token it gave this connector, another connector holds the start, and the like) are left as
+they are: the spec forbids the old names, not "connector", and the plan reworded only the
+lines that address the administrator about pairing, version and the token. The `--help` is
+held to no bare "connector" by a test. The other way was to reword every log line, which
+would touch tests far from the words for no rule the spec states.
+
+**T2.4 (PR-2), for T2.12: `front/tests/test_words.py` spells the old name.** Its planted
+cases ("Start the" and the old name) are the front server's words test refusing the list on
+purpose, so T2.12's standing check must pass over this file, as over printer delivery's
+`tests/test_words.py`. The front server's `NOT_THE_USERS` takes the patterns from
+`check_user_words.py`'s `NOT_THE_CONNECTORS_WORDS`, not a copy, so the list lives once.

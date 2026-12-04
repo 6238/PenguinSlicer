@@ -33,13 +33,6 @@ EXAMPLES = os.path.normpath(os.path.join(DELIVERY, '..', 'contracts', 'examples'
 #: (contracts/error-report.md), which names who runs PenguinSlicer, never a user.
 OLD_WORDS = re.compile(r'student|mentor|(?<!the PenguinSlicer )team|\b(?:'
                        + '|'.join(NOT_THE_CONNECTORS_WORDS) + r')\b', re.IGNORECASE)
-#: The strings of the connector's own screen that still say the words of before the rename,
-#: (file, string): its sentences change in a task of their own, which empties this set. A
-#: string not in it is held to OLD_WORDS like any other, and one in it that no longer says
-#: an old word fails the test below, so the set only shrinks.
-CONNECTOR_STRINGS_NOT_YET_REWORDED = {
-    ('connector/penguin_delivery_connector/__main__.py', "PenguinSlicer's printer program "),
-}
 #: The code a user or an administrator meets: the two halves, the together run and the
 #: simulated printer, which print to a person's screen by hand.
 CODE_FOLDERS = ('relay/penguin_delivery_relay', 'connector/penguin_delivery_connector',
@@ -82,19 +75,33 @@ def code_files():
 
 
 def test_no_string_in_printer_deliverys_code_says_the_old_words():
-    found, waiting = [], set()
-    for path in code_files():
-        where = os.path.relpath(path, DELIVERY).replace(os.sep, '/')
-        for line, text in strings_in(path):
-            if not OLD_WORDS.search(text):
-                continue
-            if (where, text) in CONNECTOR_STRINGS_NOT_YET_REWORDED:
-                waiting.add((where, text))
-            else:
-                found.append(f'{where}:{line}: {text!r:.80}')
+    found = [f'{os.path.relpath(path, DELIVERY)}:{line}: {text!r:.80}'
+             for path in code_files() for line, text in strings_in(path)
+             if OLD_WORDS.search(text)]
     assert found == []
-    # Each string waiting for its new words is still there and still says an old word.
-    assert waiting == CONNECTOR_STRINGS_NOT_YET_REWORDED
+
+
+#: The connector's own screen and its help name it "the printer connector": never "this
+#: program" or "the running program", and never a kind of network ("School networks").
+NOT_THE_CONNECTORS_SCREEN = re.compile(r'\bprogram\b|\b(?:school|shop) networks?\b',
+                                       re.IGNORECASE)
+
+
+def test_no_string_of_the_connector_says_program_or_a_kind_of_network():
+    found = [f'{os.path.relpath(path, DELIVERY)}:{line}: {text!r:.80}'
+             for path in code_files() if path.startswith(CONNECTOR_FOLDER + os.sep)
+             for line, text in strings_in(path) if NOT_THE_CONNECTORS_SCREEN.search(text)]
+    assert found == []
+
+
+def test_the_connectors_screen_check_refuses_program_and_a_kind_of_network():
+    for text in ('This program is already paired', "this program's id: ",
+                 ' minutes. The running program offers',
+                 '(School networks usually block the broadcast', 'on the shop network'):
+        assert NOT_THE_CONNECTORS_SCREEN.search(text), text
+    for text in ('Many networks do not pass on the announcement a printer makes',
+                 'The printer connector offers it to PenguinSlicer', 'programme'):
+        assert not NOT_THE_CONNECTORS_SCREEN.search(text), text
 
 
 def test_the_old_words_of_the_connector_are_refused_and_its_new_words_are_not(tmp_path):

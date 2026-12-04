@@ -578,7 +578,7 @@ class RunLoop:
         if code is None:
             if self._due(self.last_not_paired_log_at, IDLE_LOG_EVERY):
                 self.last_not_paired_log_at = self.clock()
-                self.log(f"this connector is not paired and sends nothing to PenguinSlicer: run "
+                self.log(f"the printer connector is not paired and sends nothing to PenguinSlicer: run "
                          f"`{config_module.PAIR_COMMAND}` on this computer, then type the "
                          "code it shows into PenguinSlicer")
             return
@@ -634,7 +634,7 @@ class RunLoop:
         self.code_first_at = None
         self.last_not_paired_log_at = self.clock()
         self._note('connector_unpaired')
-        self.log("this connector has been unpaired in PenguinSlicer and sends nothing more "
+        self.log("the printer connector has been unpaired in PenguinSlicer and sends nothing more "
                  "to it. To pair it again, run "
                  f"`{config_module.PAIR_COMMAND}` on this computer and type the code it "
                  "shows into PenguinSlicer, in the printer details")
@@ -786,9 +786,9 @@ class RunLoop:
                     return
                 code = self._make_new_code()
                 self._forget_token()
-            self.log("PenguinSlicer no longer accepts this connector's token (its secret key was "
-                     "replaced while the connector was off). Unpair the printer in "
-                     "PenguinSlicer, then type the new pairing code there:")
+            self.log("PenguinSlicer no longer accepts the printer connector's token (its secret "
+                     "key was replaced while the printer connector was off). Unpair the "
+                     "printer in PenguinSlicer, then type the new pairing code there:")
             self._show_code(code)
             return
         except RateLimited as e:

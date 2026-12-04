@@ -492,11 +492,13 @@ class TestUnpaired(LoopCase):
         for _ in range(19):                           # nine and a half minutes
             self.clock.advance(30)
             loop.tick()
-        self.assertEqual(len(self.lines('has been unpaired')), 1)
+        self.assertEqual(len(self.lines('the printer connector has been unpaired in '
+                                        'PenguinSlicer')), 1)
         self.assertEqual(self.lines('is not paired'), [])
         self.clock.advance(30)
         loop.tick()
-        self.assertEqual(len(self.lines('is not paired')), 1)
+        self.assertEqual(len(self.lines('the printer connector is not paired and sends '
+                                        'nothing to PenguinSlicer')), 1)
 
     def test_queued_acknowledgements_of_the_old_pairing_are_never_sent_after_pairing_again(self):
         loop = self.paired()
