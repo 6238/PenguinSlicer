@@ -162,6 +162,33 @@ def test_the_telemetry_request_has_the_examples_shape(tmp_path):
     assert answer.get_json() == {'accepted_through': expected['reports'][-1]['n']}
 
 
+def test_a_large_telemetry_body_is_refused_as_the_contract_says():
+    """Telemetry's own limit gives 400 up to every route's limit; above that, the 413 of
+    every route, which runs before the route."""
+    from penguin_delivery_relay import telemetry as relay_tm
+    from penguin_delivery_relay.connector_app import MAX_REQUEST_BYTES
+    bench = Bench()
+
+    def post(size):
+        body = '{"connector": "' + 'x' * (size - len('{"connector": ""}')) + '"}'
+        assert len(body) == size
+        return bench.client.post('/printer/connector/telemetry', data=body,
+                                 content_type='application/json')
+
+    over_telemetry = post(relay_tm.MAX_BODY_BYTES + 1)
+    assert over_telemetry.status_code == 400
+    assert over_telemetry.get_json() == {'error': 'request too large'}
+    at_every_limit = post(MAX_REQUEST_BYTES)
+    assert at_every_limit.status_code == 400
+    over_every = post(MAX_REQUEST_BYTES + 1)
+    assert over_every.status_code == 413
+    answer = over_every.get_json()
+    assert answer['error'] == 'request too large'
+    assert answer['error_report']['code'] == 'delivery.request_too_large'
+    text = contract_text()
+    assert f"{relay_tm.MAX_BODY_BYTES:,}" in text and f'{MAX_REQUEST_BYTES:,}' in text
+
+
 def test_the_offer_has_the_examples_shape(exchanges):
     offers = [e for e in exchanges if e['path'] == '/printer/connector/pair']
     assert offers

@@ -35,11 +35,12 @@ is a contract like any other, and a change to it follows the rules of
   start gate, the acknowledgement and the ping, and on telemetry when it has one it may use.
   The token is opaque to the connector. The relay finds in it the connector id and the group
   the printer is paired to; no body names the group.
-- **Bodies.** JSON objects, at most 65,536 bytes (telemetry's: 32,768). A larger body is
-  refused before anything else is looked at: `413`
-  `{"error": "request too large", "error_report": <an error report, delivery.request_too_large>}`
-  (telemetry: `400 {"error": "request too large"}`). A body that is not a JSON object is
-  read as an empty one, but by telemetry, which refuses it.
+- **Bodies.** JSON objects, at most 65,536 bytes. A larger body, on any route, is refused
+  before anything else is looked at: `413`
+  `{"error": "request too large", "error_report": <an error report, delivery.request_too_large>}`.
+  Telemetry's limit is 32,768 bytes: a telemetry body from 32,769 to 65,536 bytes is
+  `400 {"error": "request too large"}`. A body that is not a JSON object is read as an
+  empty one, but by telemetry, which refuses it.
 - **Answers.** JSON objects, the sliced file apart. A key the reader does not know is
   ignored, on both sides.
 
@@ -85,6 +86,11 @@ characters, trimmed and cut to 64 characters.
 |---|---|---|
 | `200` | `{"token": <the token>}` | A paired-printer record names this connector and holds the code's hash: a user has typed the code |
 | `404` | `{"error": "not paired"}` | Any other case, the same body whatever was wrong: nobody has typed the code yet, the code was used already, or the connector id is another connector's |
+
+The offer may also be refused, in this order, as a route with a token is: `429` (below),
+`403 {"error": "HTTPS required"}`, `403 {"error": "outdated", ...}` and
+`503 {"error": "store unavailable"}`, each as in the table of answers above. It is never
+answered `401` or `403 {"error": "unpaired"}`.
 
 Offers are limited to 10 a minute from one address and 60 a minute for the whole relay
 (`429` as above). An offer stays on offer for 90 s after its last repeat and fifteen minutes
@@ -217,7 +223,7 @@ and the relay fits again.
 | Status | Body | When |
 |---|---|---|
 | `200` | `{"accepted_through": <n>}` | Every report of this `boot` up to that `n` is taken (kept, or dropped by the relay's rules); the connector forgets them and sends the rest later |
-| `400` | `{"error": <what is wrong>}`, or `{"error": "request too large"}` over 32,768 bytes | A body not of this shape; the connector drops that request's reports and counts them |
+| `400` | `{"error": <what is wrong>}`, or `{"error": "request too large"}` from 32,769 to 65,536 bytes (above that, the `413` of every route) | A body not of this shape; the connector drops that request's reports and counts them |
 | `401` | `{"error": "repair"}` | A token that does not verify or names another connector |
 | `403` | `{"error": "unpaired"}` | A token whose connector no paired-printer record names |
 | `403` | `{"error": "HTTPS required"}` | Plain HTTP outside development mode |
@@ -247,7 +253,8 @@ The answer is `200`, `application/octet-stream`, with `Content-Length` and
 `Content-Disposition: attachment` naming the sliced file, while the delivery job has not ended.
 A wrong `<download>`, a job that has ended, or a sliced file no longer kept is
 `404 {"error": "File not found or expired"}`; the last also fails the delivery job,
-unstarted, with `delivery.download_failed`. Fetches are limited to 30 a minute from one
+unstarted, with `delivery.download_failed`. A fetch is answered
+`503 {"error": "store unavailable"}` when the store fails. Fetches are limited to 30 a minute from one
 address.
 
 ## Old and new together
