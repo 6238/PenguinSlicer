@@ -657,8 +657,10 @@ beside the plate; a computer beside anything is caught by "computer beside". It 
 of the thirteen codes of the contract's table "The wizard's own" is made, the service's in
 exactly `SERVICE_WORDS`; that a planted word of each kind is caught, and that "The printer
 connector has not finished pairing.", "beside the plate" and "your CAD program" are not; and
-it reads every line of [the page "How to pair a printer"](../docs/guides/how-to-pair-a-printer.md)
-outside its code, fenced and inline, for the same words.
+it reads [the page "How to pair a printer"](../docs/guides/how-to-pair-a-printer.md)
+paragraph by paragraph, each paragraph's lines joined so that a name wrapped across a line
+break is read whole, outside its code, fenced and inline, for the same words
+(`guideParagraphs`).
 
 ## Every request: headers, answers and retrying
 

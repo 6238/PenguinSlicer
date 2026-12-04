@@ -205,6 +205,7 @@ test('the check finds the printer connector\'s old names, planted, and lets its 
     'Start the daemon.', 'The PenguinSlicer program has not finished pairing.', 'the computer beside the printer',
     'PenguinSlicer\'s printer program', 'Restart the connector.', 'Shop H2S does not answer the computer beside it.',
     'No computer beside a printer is showing that code right now.',
+    'Wait beside the printer.', 'Stand beside a printer.', 'Two daemons run.', 'Both connectors are paired.',
   ]) assert.notDeepEqual(forbidden(planted), [], planted);
   for (const allowed of [
     'The printer connector has not finished pairing.', 'beside the plate', 'your CAD program',
