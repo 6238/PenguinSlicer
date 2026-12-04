@@ -610,3 +610,12 @@ reads the file with that row after `reports_dropped`; at the join the file's row
 and the two must agree on level, flag and place. `delivery/tests/test_telemetry_together.py`'s
 interleaved test is not written here: it runs the real relay, which takes printer messages
 only from T3.4, so it belongs to the join of the two tracks.
+
+**T3.8 (PR-3): the documents that named the removed code were corrected with it.** Besides
+the files the task names, `delivery/README-details.md` named `cmd_record`, the deleted
+`test_session_walk_commands.py`, the home's `recordings/` and "Recording a real print" as
+built; those four hunks were changed in this commit so the details file stays true of the
+code. The session's own text ("What the session needs beyond `record`", "To be built") and
+the guide are left to T3.15. The scenarios' README now says a real sequence comes from the
+printer messages in the front server's log folder. The other way, leaving every document
+to T3.15, keeps the details file false of the code between the two commits.

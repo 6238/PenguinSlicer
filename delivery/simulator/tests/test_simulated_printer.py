@@ -22,7 +22,7 @@ from penguin_delivery_relay.relay import PrinterRelay
 
 from connector_fakes import JOB, SUFFIXED, FakeClock, FakeRelay, ThreadClock
 from network_fakes import Arrivals
-from simulator.printer import SimulatedPrinter, load_scenario, read_recording, scenario_names
+from simulator.printer import SimulatedPrinter, load_scenario, scenario_names
 
 pytestmark = pytest.mark.simulator
 
@@ -831,45 +831,6 @@ class TestAccessAndAddress(SimTestCase):
         closed.stop()
         link = self.connect(self.access_code, ports=ports)
         self.assertEqual(link.snapshot()['state'], pr.UNREACHABLE)
-
-
-class TestRecording(SimTestCase):
-    def test_a_recording_of_the_simulated_print_plays_back_as_a_scenario(self):
-        from penguin_delivery_connector import __main__ as main_mod
-        from penguin_delivery_connector import config as cfg
-        home = os.path.join(self.tmp, 'home')
-        cfg.save_config(cfg.ConnectorConfig(printer_ip='127.0.0.1', printer_serial=self.sim.serial,
-                                         access_code=self.access_code,
-                                         pairing_code='7K3MQ9XW'),
-                        path=os.path.join(home, 'config.toml'))
-        self.run_job()
-        out = os.path.join(self.tmp, 'rec.jsonl')
-        args = main_mod.build_parser().parse_args(['record', '--home', home, '--out', out,
-                                                   '--seconds', '20'])
-
-        def sleep(seconds):
-            self.clock.sleep(seconds)
-            self.step()
-
-        class AlreadyConnected:
-            """The test's own link, so its message callback keeps reporting arrivals."""
-            raw_report = self.link.raw_report
-
-            def connect(self):
-                pass
-
-            def disconnect(self):
-                pass
-
-        assert main_mod.cmd_record(args, clock=self.clock, sleep=sleep,
-                                   link=AlreadyConnected()) == 0
-        documents = read_recording(out)
-        self.assertEqual(documents[-1]['gcode_state'], 'FINISH')
-        self.assertGreaterEqual(len(documents), 4)
-        replay = SimulatedPrinter({**load_scenario('whole_print'), 'print': documents})
-        self.assertEqual(replay.scenario['print'][-1]['mc_percent'], 100)
-        with open(out, encoding='utf-8') as fh:
-            self.assertNotIn(self.access_code, fh.read())
 
 
 def test_every_scenario_loads_and_says_what_is_invented():

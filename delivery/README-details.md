@@ -281,8 +281,8 @@ printer-join-2-wizard-browser), against the simulated printer only.
     it is in [To be built](#to-be-built). Everything before it is built and tested against
     the simulated printer only. Its preparation is built: the written walk the owner follows
     at the printer, [The session at the H2S: a walk](../docs/guides/session-at-the-h2s.md),
-    tried against the simulated printer, with a test that every connector command it names is
-    one the connector accepts (`connector/tests/test_session_walk_commands.py`).
+    tried against the simulated printer; its test of the connector commands it names went
+    with the record command, which the printer messages replace.
 
 ### The relay inside the front server
 
@@ -496,14 +496,9 @@ command, else `%LOCALAPPDATA%\PenguinDelivery` on Windows and `~/.penguin-delive
 elsewhere (`connector/penguin_delivery_connector/paths.py` decides). It holds `config.toml`
 (the relay's address, the connector id, the printer's address, access code, name and model,
 the token), `pairing-code.json` (the pairing code being offered, until the token is
-collected; [Pairing](#pairing)), `downloads/`, `recordings/`, `running` (whether the last
+collected; [Pairing](#pairing)), `downloads/`, `running` (whether the last
 run stopped on purpose, for [connector telemetry](#connector-telemetry)) and, while a start
 command's outcome is not yet known, `start.json` (see [How a start is decided](#how-a-start-is-decided)).
-
-**Recording a real print**, for the simulated printer:
-`python -m penguin_delivery_connector record` saves every status document the printer sends,
-one JSON line each, in `recordings/`, until Ctrl-C (`--seconds N` stops it sooner; `--out
-FILE` names the file). Run it while a print goes from start to finish.
 
 The connector is started by hand. Not in this version: running it as a service or at
 start-up, and protection of the stored token and access code by the operating system.
@@ -3353,8 +3348,8 @@ buffers on loopback hold for the share to rise rather than jump to 100
 
 **Every sequence is invented**, from the one real status document recorded (its fields
 in the hardware test notes; the fixture `running_as_reported_by_h2s`) and what the notes
-say the H2S reports. Replace them with recordings from `record`: the scenarios' README
-says how.
+say the H2S reports. Replace them with the printer messages the front server's log folder
+holds: the scenarios' README says how.
 
 `make test-sim` runs the connector (the real `PrinterLink` and the real pinned library)
 against it. One test of it, `test_paired_sent_through_every_stage_to_a_finished_print`,
@@ -3543,8 +3538,8 @@ checked instead: `wall_clock.time_of_day_reads` parses every `.py` file under `d
 (outside `.venv`, `__pycache__`, `dist` and `build`), and
 `test_printer_delivery_reads_the_time_of_day_only_in_its_stamps_for_people`, in the fast
 suite, fails on any such call that is not in `TIME_OF_DAY_STAMPS`: the simulated printer's
-printed lines (`simulator/__main__.py`, `say`), the relay's by hand
-(`together/relay_server.py`, `log`) and the name of a recordings file (`cmd_record`). An
+printed lines (`simulator/__main__.py`, `say`) and the relay's by hand
+(`together/relay_server.py`, `log`). An
 entry whose call has gone fails `test_each_listed_stamp_for_people_still_exists`.
 
 `tests/test_wall_clock_guard.py` makes each kind of call on purpose and takes the record

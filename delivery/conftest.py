@@ -130,6 +130,6 @@ def bounded_sleeps(monkeypatch):
                         raising=False)
     monkeypatch.setattr(config, 'wait_for_config',
                         _bounded(config.wait_for_config, 'wait_for_config'))
-    for name in ('cmd_pair', 'cmd_run', 'cmd_status', 'cmd_record', 'wait_for_paired_config',
+    for name in ('cmd_pair', 'cmd_run', 'cmd_status', 'wait_for_paired_config',
                  '_connect_and_identify'):
         monkeypatch.setattr(connector_main, name, _bounded(getattr(connector_main, name), name))

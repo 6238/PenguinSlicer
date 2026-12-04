@@ -41,23 +41,13 @@ SCENARIOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scenarios'
 
 
 def load_scenario(name):
-    """A scenario by name. One that names a `recording` (a file `record` wrote, beside the
-    scenarios) takes its print steps from the recording, document by document."""
+    """A scenario by name."""
     with open(os.path.join(SCENARIOS, f'{name}.json'), encoding='utf-8') as fh:
         scenario = json.load(fh)
     if scenario.get('base'):
         # A failure scenario says only what differs from the scenario it is based on.
         scenario = {**load_scenario(scenario['base']), **scenario}
-    if scenario.get('recording'):
-        scenario['print'] = read_recording(os.path.join(SCENARIOS, scenario['recording']))
     return scenario
-
-
-def read_recording(path):
-    """The status documents of a recording, in order: what `record` saves, one JSON line
-    each, `{"t": seconds, "print": {...}}`."""
-    with open(path, encoding='utf-8') as fh:
-        return [json.loads(line)['print'] for line in fh if line.strip()]
 
 
 def scenario_names():
