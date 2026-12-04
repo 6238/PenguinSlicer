@@ -37,6 +37,7 @@ each into an error report), the one line of reason, and the evidence in `detail`
 cannot be delivered is queued and sent again, with backoff, until the relay answers.
 """
 
+import json
 import os
 import random
 import re
@@ -1908,10 +1909,11 @@ class RunLoop:
             if snapshot.get('state') == printer_module.FINISHED:
                 self._ack(job_id, True)
                 raise _JobEnded()
-            self._end(job_id, False, f"printer error: {snapshot.get('error') or 'unknown'}",
+            numbers = self._fault_numbers(snapshot)
+            self._end(job_id, False, f"printer error: {numbers or 'unknown'}",
                       code='delivery.printer_error_at_start',
                       detail=self._snapshot_detail(snapshot),
-                      fields={'error': snapshot.get('error')})
+                      fields={'error': numbers})
         seconds = int(START_SETTLE_SECONDS)
         if hold.other is not None:
             name = printer_module.strip_job_suffix(hold.other.get('file') or '')
@@ -1978,11 +1980,26 @@ class RunLoop:
         self._ack(job_id, True)
         return True
 
-    @staticmethod
-    def _snapshot_detail(snapshot):
+    @classmethod
+    def _snapshot_detail(cls, snapshot):
         return (f"state {snapshot.get('state')}, file {snapshot.get('file')!r}, "
-                f"error {snapshot.get('error')!r}, stage {snapshot.get('stage_code')!r}, "
-                f"{snapshot.get('percent')!r} percent")
+                f"faults {cls._fault_numbers(snapshot) or 'none'}, "
+                f"stage {snapshot.get('stage_code')!r}, {snapshot.get('percent')!r} percent")
+
+    @staticmethod
+    def _fault_numbers(snapshot):
+        """The printer's fault fields as it reported them, numbers and all, for the log and
+        the acknowledgement's detail: `print_error` when set, and `hms` when not empty; None
+        when neither is. What they mean is the relay's to read."""
+        report = snapshot.get('printer_report')
+        if not isinstance(report, dict):
+            return None
+        parts = []
+        if report.get('print_error') not in (None, 0, '0', ''):
+            parts.append(f"print_error {report.get('print_error')!r}"[:60])
+        if report.get('hms') not in (None, []):
+            parts.append(f"hms {json.dumps(report.get('hms'), default=str)}"[:140])
+        return '; '.join(parts) or None
 
     @staticmethod
     def _discard(path):

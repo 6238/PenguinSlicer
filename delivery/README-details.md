@@ -1388,93 +1388,39 @@ retried, at the acknowledgement, the start gate and the pairing exchange alike.
 
 ## What the printer's report means
 
-The connector reads four things in each status document: the printer's state
-(`gcode_state`), its stage (`stg_cur`), its error code (`print_error`) and the severity of
-each `hms` entry. `PRINTER_VALUES` in `connector/penguin_delivery_connector/printer.py` is the
-one table that says what each value means for a print; a test checks that this copy
-agrees with it. The classes, and how the snapshot's `state` reads each: **going**
-(`running`), **waiting for a person** (`paused`; the delivery job's stage
-`waiting_for_person`), **ended well** (`finished`), **ended badly** (`error`), **no print**
-(`idle`), **unrecognised as a whole** (`unrecognised`).
+**The connector reads of the printer's report only its main state** (`gcode_state`), for
+its own three rules: the start gate (whether a print is going when a job arrives and just
+before its start), the hold of a start ([How a start is decided](#how-a-start-is-decided))
+and whether the printer is free for a send. `PRINTER_VALUES` in
+`connector/penguin_delivery_connector/printer.py` is the one table, from each main state to
+its class; a test checks that the table below names each. Nothing else moves a class: not
+the stage (`stg_cur`), not an error of the print (`print_error`), not a health report
+(`hms`) of any level. An idle printer is idle whatever stands on its screen, and a paused
+print is paused whatever paused it. What a fault weighs, whether a print waits for a
+person, the stage's name and every word about the printer are meaning, and meaning is the
+relay's: it reads them from the printer's report, which the connector passes on as
+reported ([The printer's report](#the-printers-report)). The snapshot still carries the
+stage's number and the figures as numbers (`stage_code`, `percent`, `remaining_min`,
+`layer`, `layers`) for a relay that lists no ability.
 
-**The printer's main state (`gcode_state`) decides whether a print is going on; the stage
-code (`stg_cur`) only describes what a going print is doing.** They combine in this order:
-a main state this version does not know, or the library's own `UNKNOWN`, is unrecognised
-as a whole, whatever else the document says; then the printer's own end (`FINISH`,
-`FAILED`); then `IDLE`, which is no print whatever the stage code says (with an error code
-or a fatal or serious HMS entry set, it is how the last print ended badly); then, under a
-going state (`PREPARE`, `RUNNING`, `PAUSE`), a stage that waits for a person, then an error
-code or a fatal or serious HMS entry (waiting for a person), then a pause, else the print
-is going; a stage code the table does not know is then "going, unrecognised stage". A
-picture with no main state at all says nothing about whether a print is going on, whatever
-its stage code, figures or file name: it is unrecognised as a whole, never free, and the
-connector asks for a whole report and waits (see
-[How a start is decided](#how-a-start-is-decided)). An error code of 0 leaves the class to the
-other fields. In every case a value the table does not know is kept, raw, in the
-snapshot's `unrecognised`. PROVISIONAL: no pause or fault of the H2S
-has been recorded yet, so what it reports while it waits is on the
-[hardware checklist](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm).
+| Main state | `state` | Class |
+|---|---|---|
+| `IDLE` | `idle` | no print |
+| `PREPARE` | `running` | going (a print in its first seconds) |
+| `RUNNING` | `running` | going |
+| `PAUSE` | `paused` | waiting (never an end) |
+| `FINISH` | `finished` | ended well |
+| `FAILED` | `error` | ended badly |
+| `UNKNOWN` | `unrecognised` | unrecognised as a whole (the library's own placeholder) |
+| a value not listed | `unrecognised` | unrecognised as a whole (the raw value is kept in `unrecognised`) |
+| missing, `null` or empty | `unrecognised` | unrecognised as a whole, whatever else the document says (`unrecognised` says "no main state (gcode_state) reported yet"); never free, and the connector asks for a whole report and waits |
 
-| Field | Value | Means | Name | What to do at the printer |
-|---|---|---|---|---|
-| `gcode_state` | `IDLE` | no print | `idle` |  |
-| `gcode_state` | `PREPARE` | going | `preparing` |  |
-| `gcode_state` | `RUNNING` | going | `printing` |  |
-| `gcode_state` | `PAUSE` | waiting for a person | `paused` | Resume the print on the printer's screen, or stop it there. |
-| `gcode_state` | `FINISH` | ended well | `finished` |  |
-| `gcode_state` | `FAILED` | ended badly | `failed` |  |
-| `gcode_state` | `UNKNOWN` | unrecognised as a whole | `unknown` |  |
-| `stg_cur` | `0` | going | `printing` |  |
-| `stg_cur` | `1` | going | `leveling_bed` |  |
-| `stg_cur` | `2` | going | `heating_bed` |  |
-| `stg_cur` | `3` | going | `sweeping` |  |
-| `stg_cur` | `4` | going | `changing_filament` |  |
-| `stg_cur` | `5` | waiting for a person | `paused` | Check the print, then resume the print on the printer's screen. |
-| `stg_cur` | `6` | waiting for a person | `paused_filament_runout` | Load new filament, then resume the print on the printer's screen. |
-| `stg_cur` | `7` | going | `heating_nozzle` |  |
-| `stg_cur` | `8` | going | `calibrating_extrusion` |  |
-| `stg_cur` | `9` | going | `scanning_bed` |  |
-| `stg_cur` | `10` | going | `inspecting_first_layer` |  |
-| `stg_cur` | `11` | going | `identifying_plate` |  |
-| `stg_cur` | `12` | going | `calibrating_lidar` |  |
-| `stg_cur` | `13` | going | `homing` |  |
-| `stg_cur` | `14` | going | `cleaning_nozzle` |  |
-| `stg_cur` | `15` | going | `checking_temperature` |  |
-| `stg_cur` | `16` | waiting for a person | `paused_by_user` | Resume the print on the printer's screen, or stop it there. |
-| `stg_cur` | `17` | waiting for a person | `paused_cover_open` | Close the front cover, then resume the print on the printer's screen. |
-| `stg_cur` | `18` | going | `calibrating_lidar` |  |
-| `stg_cur` | `19` | going | `calibrating_flow` |  |
-| `stg_cur` | `20` | waiting for a person | `paused_nozzle_temperature` | Check the nozzle heater, then resume the print on the printer's screen. |
-| `stg_cur` | `21` | waiting for a person | `paused_bed_temperature` | Check the heated bed, then resume the print on the printer's screen. |
-| `stg_cur` | `22` | going | `unloading_filament` |  |
-| `stg_cur` | `23` | waiting for a person | `paused_skipped_step` | Check that nothing blocks the print head, then resume the print on the printer's screen. |
-| `stg_cur` | `24` | going | `loading_filament` |  |
-| `stg_cur` | `25` | going | `calibrating_motor_noise` |  |
-| `stg_cur` | `26` | waiting for a person | `paused_ams_lost` | Check the AMS connection, then resume the print on the printer's screen. |
-| `stg_cur` | `27` | waiting for a person | `paused_fan` | Check the hotend fan, then resume the print on the printer's screen. |
-| `stg_cur` | `28` | waiting for a person | `paused_chamber_temperature` | Check the chamber temperature, then resume the print on the printer's screen. |
-| `stg_cur` | `29` | going | `cooling_chamber` |  |
-| `stg_cur` | `30` | waiting for a person | `paused_by_gcode` | Do what the print file paused for, then resume the print on the printer's screen. |
-| `stg_cur` | `31` | going | `motor_noise_showoff` |  |
-| `stg_cur` | `32` | waiting for a person | `paused_nozzle_covered` | Clear the filament from around the nozzle, then resume the print on the printer's screen. |
-| `stg_cur` | `33` | waiting for a person | `paused_cutter` | Check the filament cutter, then resume the print on the printer's screen. |
-| `stg_cur` | `34` | waiting for a person | `paused_first_layer` | Look at the first layer, then resume the print on the printer's screen. |
-| `stg_cur` | `35` | waiting for a person | `paused_nozzle_clog` | Check the nozzle for a clog, then resume the print on the printer's screen. |
-| `stg_cur` | `255` | no print | `idle` |  |
-| `print_error` | `0` | going | `none` |  |
-| `print_error` | `any other` | waiting for a person | `printer_error` | Deal with what the printer's screen shows, then resume the print on the printer's screen. |
-| `hms severity` | `1` | waiting for a person | `printer_error` | Deal with what the printer's screen shows, then resume the print on the printer's screen. |
-| `hms severity` | `2` | waiting for a person | `printer_error` | Deal with what the printer's screen shows, then resume the print on the printer's screen. |
-| `hms severity` | `3` | going | `notice` |  |
-| `hms severity` | `4` | going | `notice` |  |
-| `gcode_state` | a value not listed | unrecognised as a whole (the raw value is kept in `unrecognised`) | | |
-| `gcode_state` | missing, `null` or empty | unrecognised as a whole, whatever else the document says: it says nothing about whether a print is going on (`unrecognised` says "no main state (gcode_state) reported yet") | | |
-| `stg_cur` | a value not listed | under a going state: going, unrecognised stage; under `IDLE`: no print (the raw value is kept in `unrecognised`) | | |
-| `hms` severity | a value not listed | changes nothing (the raw value is kept in `unrecognised`) | | |
+The main state is read in any case (`running` is `RUNNING`). The stage's names and labels,
+what to do at the printer and the weight of a fault are tables of the relay's.
 
 **What each class means for a send.** A printer with no print, or whose last print ended
 (well or badly), is **free**: the relay accepts a send, and the connector starts it on a
-fresh report (step 3 above). A printer that is going or waiting for a person is busy: the
+fresh report (step 3 above). A printer that is going or paused is busy: the
 relay refuses a send (`delivery.printer_busy`, `delivery.printer_paused`), and a connector
 that finds it so fails the job with `delivery.printer_busy_at_start`. An unrecognised main
 state refuses a send with `delivery.printer_state_unrecognised` (the raw value in
@@ -1566,6 +1512,11 @@ job's record, so a restart loses none; for a print not sent from PenguinSlicer t
 relay's memory, begun again at a new print (another file, or going after not going) and after a
 restart. Every `delivery_stage` line of a wait, a stop or a failure, and every `delivery_ended`
 line but a print that finished, carries `printer_codes`, the printer's codes at its last report.
+
+When a print ends badly at its start, the connector's acknowledgement names the printer's
+fault fields as it reported them (`printer error: print_error 117473297; hms [...]`, the
+same text in the field `error`), and the log's detail of a picture names them as
+`faults ...`.
 
 ## Restarts and cleanup
 

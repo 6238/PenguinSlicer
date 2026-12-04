@@ -84,7 +84,8 @@ def bodies(exchanges, route):
 #: of it moves out of "To be built" (T9.5 moves `sync-body-report.json` over `sync-body.json`,
 #: and this and the two pops below go): the printer's report passed on as reported,
 #: `printer_report` and `printer_report_cut`, and the fields the connector no longer reads.
-REPORT_REMOVES = set()
+REPORT_REMOVES = {'waiting_for', 'waiting_label', 'at_the_printer', 'stage', 'stage_label',
+                  'error'}
 
 
 def test_the_sync_body_the_connector_sends_has_the_examples_keys(exchanges):

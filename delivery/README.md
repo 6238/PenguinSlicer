@@ -713,18 +713,16 @@ failed state or simply goes idle is not yet seen; both end the print as stopped.
 ### What the printer's status documents mean
 
 The printer reports its state in status documents, small messages it sends whenever
-something changes. The connector reads four things in them: the printer's main state, a
-stage code, an error code, and the severity of each health message. One table in the
-connector says what every known value means for a print, and sorts each into one of six
-classes: going, waiting for a person, ended well, ended badly, no print, and
-unrecognised.
-
-The rule that orders them: **the main state decides whether a print is going on; the
-stage code only describes what a going print is doing.** An idle printer is idle whatever
-stage code it still shows from its last print. Under a going state, a stage that waits
-for a person, an error code or a serious health message makes the print "waiting for a
-person", with what to do at the printer ("Fix the error showing on the printer's screen,
-then resume the print from the printer's screen."); it does not end the delivery job.
+something changes. **The connector reads one thing in them: the printer's main state**,
+for its own rules (whether a print is going when a delivery job arrives, what became of
+its start command, and whether the printer is free). One table in the connector sorts
+each known main state into one of six classes: going, paused, ended well, ended badly, no
+print, and unrecognised. Nothing else moves the class: an idle printer is idle whatever
+stage code or fault it still shows, and a paused print is paused whatever paused it. What
+the stage is called, whether a print waits for a person, what a fault weighs and every
+word about the printer are meaning, and the relay holds the meaning, reading it from the
+printer's report below; that way a wrong reading of the printer is corrected on the
+server alone, with no connector to change.
 
 The connector also passes on, at each word to the relay, everything the printer has reported
 since the connector last connected to it, merged from its messages as the printer sent
@@ -736,13 +734,12 @@ cut is reported to the server.
 
 A value the table does not know is never guessed at. An unknown main state refuses every
 send and never ends a print that is being followed: the progress report keeps its last
-figures, is marked stale, and names the value for the log. An unknown stage code under a
-going state is "going, unrecognised stage". No sentence built from the printer's figures
-ever shows a figure that is missing.
+figures, is marked stale, and names the value for the log. No sentence built from the
+printer's figures ever shows a figure that is missing.
 
 **Only evidence ends a delivery job; silence never does.** A delivery job reaches its end
-on the printer's own status document saying that the print ended (finished, failed,
-stopped, or idle with an error code), on two minutes of status documents showing the
+on the printer's own status document saying that the print ended (finished, or
+failed, which is also how a stop is believed to show), on two minutes of status documents showing the
 print no longer under way without a finish, on the connector's word that it was never
 started, or because the relay never gave permission to start before its deadline. A link
 or a printer that seems down and then recovers gives a stale progress report and a

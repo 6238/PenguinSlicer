@@ -47,27 +47,25 @@ class TestStateMapping(unittest.TestCase):
             with self.subTest(stg_cur=stage):
                 snap = pr.map_status(dict(H2S['idle'], stg_cur=stage))
                 self.assertEqual(snap['state'], pr.IDLE)
+                self.assertIsNone(snap['unrecognised'])
 
     def test_running(self):
         snap = pr.map_status(H2S['running'])
         self.assertEqual(snap, {'state': pr.RUNNING, 'file': 'sample_part-j8f3a2c1',
                                 'job_name': 'sample_part-j8f3a2c1', 'stage_code': 0,
-                                'stage': 'printing', 'stage_label': 'Printing',
                                 'percent': 42, 'remaining_min': 31, 'layer': 87,
-                                'layers': 210, 'error': None, 'waiting_for': None,
-                                'waiting_label': None, 'at_the_printer': None,
-                                'unrecognised': None, 'whole': True,
+                                'layers': 210, 'unrecognised': None, 'whole': True,
                                 'printer': {'model': None, 'name': None, 'serial': None},
                                 'printer_report': H2S['running'],
                                 'printer_report_cut': False})
 
     def test_the_real_h2s_report_maps_to_running_with_its_progress(self):
-        """What the H2S really sent on 2026-10-09: the state and the progress fields."""
+        """What the H2S really sent on 2026-10-09: the state and the progress fields, as
+        numbers, for a relay that lists no ability."""
         snap = pr.map_status(H2S['running_as_reported_by_h2s'])
         self.assertEqual(snap['state'], pr.RUNNING)
         self.assertEqual((snap['percent'], snap['remaining_min'], snap['layer'],
-                          snap['layers']), (0, 17, 0, 50))
-        self.assertEqual((snap['stage_code'], snap['stage']), (14, 'cleaning_nozzle'))
+                          snap['layers'], snap['stage_code']), (0, 17, 0, 50, 14))
 
     def test_the_real_h2s_report_names_our_file_by_its_subtask_name(self):
         """Known fault 1, fixed: `gcode_file` is the G-code path inside the archive and
@@ -87,14 +85,11 @@ class TestStateMapping(unittest.TestCase):
         self.assertTrue(pr.reports_file({'file': 'p-j8f3a2c1.gcode.3mf', 'job_name': ''},
                                         'p-j8f3a2c1.gcode.3mf'))
 
-    def test_every_stage_code_has_a_name_and_an_unknown_one_is_named_honestly(self):
-        for code, (name, label) in pr.PRINTER_STAGES.items():
-            self.assertRegex(name, r'^[a-z_]+$')
-            self.assertTrue(label[0].isupper(), label)
-        self.assertEqual(pr.printer_stage(77), ('stage_77', 'Busy (stage 77)'))
-        self.assertEqual(pr.printer_stage(None), (None, None))
+    def test_a_stage_the_connector_never_heard_of_is_passed_on_and_moves_nothing(self):
         snap = pr.map_status(dict(H2S['running'], stg_cur=77))
-        self.assertEqual((snap['stage'], snap['state']), ('stage_77', pr.RUNNING))
+        self.assertEqual((snap['state'], snap['stage_code'], snap['unrecognised']),
+                         (pr.RUNNING, 77, None))
+        self.assertEqual(snap['printer_report']['stg_cur'], 77)
 
     def test_a_document_that_is_not_a_mapping_is_unreachable(self):
         for junk in ('not json', ['a'], 42):
@@ -108,53 +103,48 @@ class TestStateMapping(unittest.TestCase):
         del expected['printer_report']
         self.assertEqual(snap, expected)
 
-    def test_a_hms_field_that_is_not_a_list_is_ignored(self):
+    def test_a_hms_field_that_is_not_a_list_is_passed_on_and_moves_nothing(self):
         snap = pr.map_status(dict(H2S['running'], hms='garbage'))
-        self.assertEqual((snap['state'], snap['error']), (pr.RUNNING, None))
+        self.assertEqual((snap['state'], snap['printer_report']['hms']), (pr.RUNNING, 'garbage'))
 
     def test_paused(self):
         self.assertEqual(pr.map_status(H2S['paused'])['state'], pr.PAUSED)
 
-    def test_a_paused_stage_while_running_is_paused(self):
-        self.assertEqual(pr.map_status(dict(H2S['running'], stg_cur=17))['state'], pr.PAUSED)
+    def test_a_paused_stage_while_running_is_running(self):
+        """The stage is the relay's to read: only the main state moves the class."""
+        self.assertEqual(pr.map_status(dict(H2S['running'], stg_cur=17))['state'], pr.RUNNING)
 
     def test_finished(self):
         self.assertEqual(pr.map_status(H2S['finished'])['state'], pr.FINISHED)
 
-    def test_failed_reports_the_hms_code(self):
+    def test_failed_is_an_error_and_its_codes_are_passed_on_as_reported(self):
         snap = pr.map_status(H2S['failed_with_hms'])
         self.assertEqual(snap['state'], pr.ERROR)
-        self.assertEqual(snap['error'], 'HMS_0300_0100_0001_0004')
-
-    def test_a_print_error_while_running_is_the_printer_waiting_for_a_person(self):
-        """Round 2, defect 1: an error code set while the print runs is not an end."""
-        snap = pr.map_status(dict(H2S['running'], print_error=50336003, hms=[]))
-        self.assertEqual(snap['state'], pr.PAUSED)
-        self.assertEqual(snap['error'], 'PRINT_ERROR_03001103')
-        self.assertEqual(snap['waiting_for'], 'printer_error')
-        self.assertIn("printer's screen", snap['at_the_printer'])
+        self.assertEqual((snap['printer_report']['print_error'], snap['printer_report']['hms']),
+                         (50336003, [{'attr': 50331904, 'code': 65540}]))
 
     def test_an_unknown_gcode_state_is_unrecognised_as_a_whole_never_an_end(self):
         for stage in (255, 0, 16, -1, None):
             with self.subTest(stg_cur=stage):
                 snap = pr.map_status({'gcode_state': 'SOMETHING_NEW', 'stg_cur': stage})
                 self.assertEqual(snap['state'], pr.UNRECOGNISED_STATE)
-                self.assertIn("gcode_state 'SOMETHING_NEW'", snap['unrecognised'])
+                self.assertEqual(snap['unrecognised'], "gcode_state 'SOMETHING_NEW'")
 
     def test_unparseable_numbers_become_none_or_zero(self):
         snap = pr.map_status({'gcode_state': 'RUNNING', 'stg_cur': 'x', 'mc_percent': 'x',
                               'layer_num': None, 'hms': ['not an entry']})
-        self.assertEqual((snap['state'], snap['percent'], snap['layer'], snap['error']),
+        self.assertEqual((snap['state'], snap['percent'], snap['layer'], snap['stage_code']),
                          (pr.RUNNING, None, 0, None))
 
     def test_an_empty_report_is_unreachable(self):
         self.assertEqual(pr.map_status({})['state'], pr.UNREACHABLE)
         self.assertEqual(pr.map_status(None)['state'], pr.UNREACHABLE)
 
-    SNAPSHOT_KEYS = {'state', 'file', 'job_name', 'stage_code', 'stage', 'stage_label',
-                     'percent', 'remaining_min', 'layer', 'layers', 'error', 'printer',
-                     'waiting_for', 'waiting_label', 'at_the_printer', 'unrecognised',
-                     'whole', 'printer_report', 'printer_report_cut'}
+    #: The keys of the contract's sync body of PR-9 (to-be-built/sync-body-report.json) that
+    #: the snapshot carries; `report_age_s` is PrinterLink.snapshot's.
+    SNAPSHOT_KEYS = {'state', 'file', 'job_name', 'stage_code', 'percent', 'remaining_min',
+                     'layer', 'layers', 'printer', 'unrecognised', 'whole', 'printer_report',
+                     'printer_report_cut'}
 
     def test_the_snapshot_has_exactly_the_keys_the_relay_expects(self):
         self.assertEqual(set(pr.map_status(H2S['running'])), self.SNAPSHOT_KEYS)
@@ -163,155 +153,94 @@ class TestStateMapping(unittest.TestCase):
         self.assertEqual(set(pr.map_status({})), self.SNAPSHOT_KEYS)
 
 
-class TestHmsSeverity(unittest.TestCase):
-    """An HMS entry is information. A fatal or serious one makes the printer wait for a
-    person (`paused`, never an end); only the printer's own FAILED state ends the print."""
+class TestTheConnectorReadsTheMainStateAlone(unittest.TestCase):
+    """T9.1b: the connector reads of the printer's report only its main state
+    (`gcode_state`), for its own three rules. A fault's weight, the stage and every word about
+    the printer are the relay's meaning: a health report of any level, or an error of the
+    print, moves no class. An idle printer is idle whatever stands on its screen."""
 
-    INFO = 0x00040001        # severity 4, info
-    COMMON = 0x00030001      # severity 3, common -- e.g. the filament runout pause
-    SERIOUS = 0x00020001     # severity 2, serious
-    FATAL = 0x00010004       # severity 1, fatal
+    #: The class each main state gives, alone.
+    BY_MAIN_STATE = {'IDLE': pr.IDLE, 'PREPARE': pr.RUNNING, 'RUNNING': pr.RUNNING,
+                     'PAUSE': pr.PAUSED, 'FINISH': pr.FINISHED, 'FAILED': pr.ERROR,
+                     'UNKNOWN': pr.UNRECOGNISED_STATE}
 
-    def snap(self, base, *codes, attrs=None):
-        attrs = attrs or [50331904] * len(codes)
-        return pr.map_status(dict(H2S[base], hms=[{'attr': a, 'code': c}
-                                                  for a, c in zip(attrs, codes)]))
+    @staticmethod
+    def health(level):
+        return [{'attr': 0x05008000, 'code': (level << 16) | 0x8061}]
 
-    def test_an_info_entry_leaves_a_running_print_running_and_is_reported(self):
-        snap = self.snap('running', self.INFO)
-        self.assertEqual((snap['state'], snap['error']), (pr.RUNNING, 'HMS_0300_0100_0004_0001'))
+    def test_a_health_report_never_changes_the_connectors_class(self):
+        faults = {f'health report of level {level}': {'hms': self.health(level)}
+                  for level in (1, 2, 3, 4)}
+        faults['error of the print'] = {'print_error': 0x05008061}
+        faults['both'] = {'print_error': 0x0300400C, 'hms': self.health(1)}
+        for main_state, expected in self.BY_MAIN_STATE.items():
+            for name, fields in faults.items():
+                for stage in (255, 0, 16, 17, 6, -1):
+                    with self.subTest(gcode_state=main_state, fault=name, stg_cur=stage):
+                        snap = pr.map_status(dict(H2S['running'], gcode_state=main_state,
+                                                  stg_cur=stage, **fields))
+                        self.assertEqual(snap['state'], expected)
 
-    def test_a_pause_with_an_entry_is_still_paused(self):
-        snap = self.snap('paused', self.COMMON)
-        self.assertEqual((snap['state'], snap['error']), (pr.PAUSED, 'HMS_0300_0100_0003_0001'))
+    def test_an_idle_printer_with_a_level_4_or_a_level_1_health_report_is_idle(self):
+        for level in (4, 1):
+            with self.subTest(level=level):
+                snap = pr.map_status(dict(H2S['idle'], hms=self.health(level)))
+                self.assertEqual(snap['state'], pr.IDLE)
 
-    def test_a_fatal_entry_makes_a_running_print_wait_for_a_person(self):
-        snap = self.snap('running', self.FATAL)
-        self.assertEqual((snap['state'], snap['waiting_for']), (pr.PAUSED, 'printer_error'))
+    def test_the_main_states_are_the_ones_the_table_knows(self):
+        self.assertEqual(pr.GCODE_STATE_MAP, self.BY_MAIN_STATE)
 
-    def test_a_failed_state_is_an_error_whatever_the_entry_says(self):
-        self.assertEqual(self.snap('failed_with_hms', self.INFO)['state'], pr.ERROR)
-
-    def test_a_fatal_entry_behind_an_info_entry_still_counts(self):
-        snap = self.snap('running', self.INFO, self.FATAL)
-        self.assertEqual((snap['state'], snap['error']), (pr.PAUSED, 'HMS_0300_0100_0001_0004'))
-
-    def test_a_fatal_entry_ahead_of_an_info_entry_is_the_one_reported(self):
-        snap = self.snap('running', self.FATAL, self.INFO)
-        self.assertEqual((snap['state'], snap['error']), (pr.PAUSED, 'HMS_0300_0100_0001_0004'))
-
-    def test_a_serious_entry_makes_the_printer_wait_too(self):
-        snap = self.snap('running', self.INFO, self.SERIOUS)
-        self.assertEqual((snap['state'], snap['error']), (pr.PAUSED, 'HMS_0300_0100_0002_0001'))
-        self.assertEqual(snap['waiting_label'], 'The printer reported a serious fault')
-
-    def test_a_serious_entry_on_an_idle_printer_is_how_the_print_ended(self):
-        snap = self.snap('idle', self.SERIOUS)
-        self.assertEqual(snap['state'], pr.ERROR)
-
-    def test_an_unknown_severity_is_kept_and_the_print_goes_on(self):
-        snap = self.snap('running', 0x00090001)
-        self.assertEqual((snap['state'], snap['unrecognised']), (pr.RUNNING, 'hms severity 9'))
-
-    def test_the_first_of_two_equally_severe_entries_is_reported(self):
-        snap = self.snap('running', self.INFO, self.INFO, attrs=[50331904, 50331905])
-        self.assertEqual((snap['state'], snap['error']), (pr.RUNNING, 'HMS_0300_0100_0004_0001'))
-
-    def test_several_informational_entries_leave_the_print_running(self):
-        snap = self.snap('running', self.COMMON, self.INFO)
-        self.assertEqual((snap['state'], snap['error']), (pr.RUNNING, 'HMS_0300_0100_0003_0001'))
-
-    def test_an_entry_with_no_code_never_outranks_a_real_fault(self):
-        snap = pr.map_status(dict(H2S['running'],
-                                  hms=[{}, {'attr': 50331904, 'code': self.FATAL}]))
-        self.assertEqual((snap['state'], snap['error']), (pr.PAUSED, 'HMS_0300_0100_0001_0004'))
+    def test_the_connector_writes_no_stage_name_no_label_and_no_sentence_about_the_printer(self):
+        """A scan of printer.py's string constants, docstrings aside: none is a stage's name
+        or label, a fault's code in a form of its own, or a sentence about what to do at the
+        printer. The words a user reads about the printer are the relay's."""
+        with open(pr.__file__, encoding='utf-8') as fh:
+            tree = ast.parse(fh.read())
+        docstrings = {id(node.body[0].value) for node in ast.walk(tree)
+                      if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef))
+                      and node.body and isinstance(node.body[0], ast.Expr)
+                      and isinstance(node.body[0].value, ast.Constant)}
+        texts = [node.value for node in ast.walk(tree)
+                 if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                 and id(node) not in docstrings]
+        forbidden = re.compile(
+            r"paused_|[Rr]esume|printer's screen|Busy \(stage|^stage_$|HMS_|PRINT_ERROR_|"
+            r"Printing|Preparing|Not printing|Finished|Levelling|Heating|Cooling|"
+            r"Calibrating|Paused|notice|\b[Ff]ault|printer_error|waiting_for|at_the_printer|"
+            r"stage_label|waiting_label|^stage$")
+        found = [text for text in texts if forbidden.search(text)]
+        self.assertEqual(found, [])
 
 
-class TestWhatTheReportMeans(unittest.TestCase):
-    """Round 2, defect 1: every value the connector reads, classified in PRINTER_VALUES. Only
-    the printer's own end (FINISH, FAILED, or idle with an error code) is an end."""
+class TestWhatTheMainStateMeans(unittest.TestCase):
+    """Round 2, defect 1, as it stands after T9.1b: only the printer's own end (FINISH,
+    FAILED) is an end."""
 
     RUN = dict(H2S['running'], print_error=0, hms=[])
 
     def doc(self, **fields):
         return pr.map_status(dict(self.RUN, **fields))
 
-    def test_every_value_is_in_one_of_the_six_classes(self):
+    def test_every_main_state_is_in_one_of_the_six_classes(self):
         kinds = {pr.GOING, pr.WAITING, pr.ENDED_WELL, pr.ENDED_BADLY, pr.NO_PRINT,
                  pr.UNRECOGNISED}
-        for (field, value), (kind, name, label, remedy) in pr.PRINTER_VALUES.items():
-            with self.subTest(field=field, value=value):
+        for value, kind in pr.PRINTER_VALUES.items():
+            with self.subTest(gcode_state=value):
                 self.assertIn(kind, kinds)
-                self.assertRegex(name, r'^[a-z_]+$')
-                self.assertTrue(label[0].isupper())
-                # Waiting for a person always says what to do at the printer, as a sentence.
-                self.assertEqual(remedy is not None, kind == pr.WAITING)
-                if remedy:
-                    self.assertTrue(remedy[0].isupper() and remedy.endswith('.'), remedy)
-
-    def test_every_waiting_stage_reads_as_paused_with_what_to_do(self):
-        for code in pr.STG_PAUSED:
-            with self.subTest(stg_cur=code):
-                snap = self.doc(stg_cur=code)
-                self.assertEqual(snap['state'], pr.PAUSED)
-                self.assertEqual(snap['waiting_for'], pr.PRINTER_STAGES[code][0])
-                self.assertEqual(snap['at_the_printer'], pr.PRINTER_VALUES[('stg_cur', code)][3])
-
-    def test_every_working_stage_reads_as_running(self):
-        for code, (kind, *_rest) in pr.STAGE_VALUES.items():
-            if kind == pr.GOING:
-                with self.subTest(stg_cur=code):
-                    self.assertEqual(self.doc(stg_cur=code)['state'], pr.RUNNING)
-
-    def test_the_waiting_cases_of_the_brief(self):
-        """Paused at the printer, door open, filament run out, an error code while paused
-        or running, a serious fault: each is the printer waiting, with its reason."""
-        cases = {
-            'paused at the printer': (dict(gcode_state='PAUSE', stg_cur=16), 'paused_by_user'),
-            'paused, no stage': (dict(gcode_state='PAUSE', stg_cur=0), 'paused'),
-            'door open': (dict(gcode_state='PAUSE', stg_cur=17, print_error=0x0500400E),
-                          'paused_cover_open'),
-            'filament run out': (dict(gcode_state='PAUSE', stg_cur=6, print_error=0x07008011),
-                                 'paused_filament_runout'),
-            'error code while paused': (dict(gcode_state='PAUSE', stg_cur=0,
-                                             print_error=0x07008011), 'printer_error'),
-            'error code while running': (dict(print_error=0x07008011), 'printer_error'),
-            'serious fault while running': (dict(hms=[{'attr': 0x07008000,
-                                                       'code': 0x00020001}]), 'printer_error'),
-        }
-        for name, (fields, reason) in cases.items():
-            with self.subTest(name):
-                snap = self.doc(**fields)
-                self.assertEqual((snap['state'], snap['waiting_for']), (pr.PAUSED, reason))
-                self.assertTrue(snap['at_the_printer'])
 
     def test_the_ends(self):
         self.assertEqual(self.doc(gcode_state='FINISH', stg_cur=255)['state'], pr.FINISHED)
         self.assertEqual(self.doc(gcode_state='FAILED', stg_cur=255)['state'], pr.ERROR)
         self.assertEqual(self.doc(gcode_state='FAILED', print_error=0x07008011)['state'],
                          pr.ERROR)
-        self.assertEqual(self.doc(gcode_state='IDLE', stg_cur=255,
-                                  print_error=0x07008011)['state'], pr.ERROR)
-        # A finish outranks a code left set.
+        # A finish outranks a code left set; an idle printer with a code set is idle.
         self.assertEqual(self.doc(gcode_state='FINISH', print_error=0x07008011)['state'],
                          pr.FINISHED)
+        self.assertEqual(self.doc(gcode_state='IDLE', stg_cur=255,
+                                  print_error=0x07008011)['state'], pr.IDLE)
 
-    def test_an_unknown_stage_under_a_going_state_is_going_and_kept(self):
-        for state, expected in (('RUNNING', pr.RUNNING), ('PREPARE', pr.RUNNING),
-                                ('PAUSE', pr.PAUSED)):
-            with self.subTest(gcode_state=state):
-                snap = self.doc(gcode_state=state, stg_cur=90)
-                self.assertEqual((snap['state'], snap['unrecognised']),
-                                 (expected, "stg_cur '90'"))
-                self.assertEqual(snap['stage'], 'stage_90')
-
-    def test_an_unknown_stage_under_idle_is_no_print_and_kept(self):
-        """The reviewer's case, `IDLE` with stage -1, and its neighbours."""
-        for stage in (-1, 90):
-            with self.subTest(stg_cur=stage):
-                snap = self.doc(gcode_state='IDLE', stg_cur=stage)
-                self.assertEqual((snap['state'], snap['unrecognised']),
-                                 (pr.IDLE, f"stg_cur '{stage}'"))
+    def test_a_main_state_in_lower_case_is_read_as_the_same(self):
+        self.assertEqual(self.doc(gcode_state='running')['state'], pr.RUNNING)
 
     def test_the_librarys_unknown_placeholder_is_unrecognised(self):
         snap = self.doc(gcode_state='UNKNOWN')
@@ -338,16 +267,14 @@ class TestWhatTheReportMeans(unittest.TestCase):
         self.assertIs(pr.map_status(H2S['idle'])['whole'], True)
         self.assertIs(pr.map_status({})['whole'], False)
 
-    def test_the_guide_prints_the_table(self):
+    def test_the_guide_names_every_main_state_and_its_class(self):
         guide = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                              'README-details.md')
         with open(guide, encoding='utf-8') as fh:
-            self.assertIn(pr.values_table(), fh.read())
-
-
-class TestHmsFormatting(unittest.TestCase):
-    def test_attr_and_code_become_the_four_group_form(self):
-        self.assertEqual(pr.format_hms(50331904, 65540), 'HMS_0300_0100_0001_0004')
+            text = fh.read()
+        for value, state in pr.GCODE_STATE_MAP.items():
+            with self.subTest(gcode_state=value):
+                self.assertIn(f'| `{value}` | `{state}` |', text)
 
 
 class TestFileNames(unittest.TestCase):

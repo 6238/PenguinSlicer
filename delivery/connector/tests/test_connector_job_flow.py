@@ -410,15 +410,20 @@ class TestTheStart(FlowTestCase):
         self.assertEqual(len(self.printer.starts), 1)
         self.assertTrue(self.lines('may not have reached the printer'))
 
-    def test_an_error_on_our_file_at_the_start_is_reported_with_its_code(self):
+    def test_an_error_on_our_file_at_the_start_is_reported_with_its_numbers(self):
+        """T9.1b: the connector names the printer's fault fields as reported; what they mean
+        is the relay's to read."""
         self.printer.starts_running = False
+        report = {'gcode_state': 'FAILED', 'print_error': 50336003,
+                  'hms': [{'attr': 50335008, 'code': 65539}]}
         self.sleeps = [lambda: self.printer.set(dict(IDLE, state=pr.ERROR, file=SUFFIXED[:-10],
                                                      job_name=SUFFIXED[:-10],
-                                                     error='HMS_0300_0D00_0001_0003'))]
+                                                     printer_report=report))]
         self.run_job()
         ok, reason, code = self.outcome()
         self.assertEqual((ok, code), (False, 'delivery.printer_error_at_start'))
-        self.assertIn('HMS_0300_0D00_0001_0003', reason)
+        self.assertEqual(reason, 'printer error: print_error 50336003; '
+                                 'hms [{"attr": 50335008, "code": 65539}]')
 
 
 class TestCancellation(FlowTestCase):

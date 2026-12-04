@@ -21,7 +21,7 @@ from penguin_delivery_connector import printer as pr
 
 bambulabs_api = pytest.importorskip('bambulabs_api')
 from bambulabs_api import ftp_client as library_ftp       # noqa: E402
-from bambulabs_api.states_info import GcodeState, PrintStatus  # noqa: E402
+from bambulabs_api.states_info import GcodeState  # noqa: E402
 
 pytestmark = pytest.mark.upstream
 
@@ -213,19 +213,6 @@ def test_status_documents_are_merged_into_mqtt_dump_print():
 def test_the_gcode_states_are_the_ones_map_status_knows():
     """PROTECTS: GCODE_STATE_MAP covers every GcodeState the library names."""
     assert {state.value for state in GcodeState} == set(pr.GCODE_STATE_MAP)
-
-
-def test_the_print_stages_are_the_ones_printer_stages_names():
-    """PROTECTS: PRINTER_STAGES and STG_PAUSED against the library's PrintStatus: the same
-    numbers, and every PAUSED_* (and M400_PAUSE) counted as paused."""
-    # UNKNOWN (None) is the library's answer for a number it does not know, which
-    # printer_stage names `stage_<n>` instead.
-    numbers = {status.value for status in PrintStatus if status.value is not None}
-    assert numbers == set(pr.PRINTER_STAGES)
-    paused = {s.value for s in PrintStatus
-              if s.name.startswith('PAUSED_') or s.name == 'M400_PAUSE'}
-    assert paused == set(pr.STG_PAUSED)
-    assert PrintStatus.IDLE.value == pr.STG_IDLE
 
 
 def test_the_start_command_names_the_plate_file_and_the_ftp_url():

@@ -1433,3 +1433,18 @@ print?" for a sender the status does not name, and Keep printing) are *proposed*
 asked becomes `current.print_stop` and rides on the delivery job's next report) with their own
 error reports, and `printer-cases.json` holds the shapes inline. When T11.5 lands, the
 `print_stop` kind can be added to the example rows of `printer-codes.json`.
+
+**T9.1b (PR-9): a print that ends badly at its start is acknowledged with the printer's
+fault fields as numbers, and an idle printer with a fault is no longer an end of a start.**
+The plan says `_settled` and `_snapshot_detail` "name the numbers": the acknowledgement's
+reason is `printer error: print_error <n>; hms [<the entries as JSON>]` (each part only
+when set, `unknown` when neither is), and the same text is its field `error`, read from
+the printer's report the snapshot carries; the relay's present pattern
+`printer error: (?P<error>.*)` still takes it. The hold now ends `ended` only on the
+printer's own `FINISH` or `FAILED`: an idle printer naming our print with a fault set
+counts towards the settle time like any picture without our print going, and ends
+`delivery.start_timeout` where it ended `delivery.printer_error_at_start` at once. Three
+start tests and one job-flow test changed for that reason only: their pictures carried the
+`error` text the connector no longer sends, and they now carry the printer's report and
+assert its numbers. The other way, the connector naming the code in the `HMS_` form, is a
+reading of the report, which is the relay's.
