@@ -213,6 +213,17 @@ the sentence is "The setting ... cannot be changed here." and the reason is in t
 only ([Every code and its kind](error-report.md#every-code-and-its-kind)). Only the process
 profile's values are ever replaced.
 
+The wizard checks a value the user types against the same entry before it sends it, so the
+two checks must agree. [examples/settings-at-bounds.json](examples/settings-at-bounds.json),
+written by `scripts/make_settings_bounds.py` from the slice service's real table, holds that:
+for every setting of the table, each choice and one value that is none, and for a number its
+least and greatest values and one past each (or 1 where it has neither) and one text of the
+wrong form, each with the value Orca is given, or `null` when the rules above refuse it. The
+verdicts are the script's own, from these rules. The slice service's suite holds its check
+to every one, sending the value, or the text when the value is `null`; the wizard's suite
+holds what it takes from each text to the same value. `--check` fails when the file is not
+what the script writes from the table as it is.
+
 **Supports are on** when `overrides` sets `enable_support` to `"1"`, or when it does not set
 it and the process profile's own value is `"1"`. That one question decides the spacing
 (`SPACING_SUPPORTS_MM`) and the supports factor of the estimates, as built. Other settings

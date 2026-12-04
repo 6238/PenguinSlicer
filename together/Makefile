@@ -1,4 +1,4 @@
-.PHONY: install wizard-build check-tests test test-orca
+.PHONY: install wizard-build check-tests test test-guard test-orca
 
 UV ?= uv
 # The real-Orca lock every agent and person on this machine shares: one real Orca at a time
@@ -59,8 +59,13 @@ TESTS_REFUSED = $(strip $(if $(strip $(TESTS)),$(filter-out tests tests/%,$(TEST
 check-tests:
 	$(if $(TESTS_REFUSED),$(error TESTS must name tests or paths under tests/, relative to together/; refused: $(TESTS_REFUSED)))
 	@:
-test: check-tests wizard-build
+test: check-tests test-guard wizard-build
 	$(PYTEST) --durations=10 $(addprefix $(CURDIR)/,$(TESTS))
+
+# The fast tests of this Makefile's TESTS guard (tests_guard/): dry runs of `make -n test`,
+# with no server and no build, ten cases in under a second; `test` runs them first.
+test-guard:
+	$(TIMED) $(PYTHON) $(PYTEST_ARGS) -q $(CURDIR)/tests_guard
 
 # The walks with the real Orca, under the real-Orca lock: one over HTTP, one in the browser to a
 # download, one in the browser from pairing to a finished print on the simulated printer.

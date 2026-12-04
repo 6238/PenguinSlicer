@@ -125,8 +125,9 @@ test('a problem carries what the Layout step\'s messages need: the edges crossed
 test('three corners nested by hand pass 5.5 mm apart, and the third moved to 4 mm from the second names that pair', () => {
   // The Layout step's drag of three L-shaped corners, each one's outer corner in the last
   // one's hollow (the owner's phase 2 review, item 14): their convex outlines overlap, their
-  // shadows are 5.5 mm apart. The shared plates nested-pass and nested-fail hold the same rule
-  // for two corners at the slice service too; this holds a third instance and a later pair.
+  // shadows are 5.5 mm apart. The slice service's suite answers the same places alike
+  // (slice/tests/test_placement_plates.py, test_three_corners_nested_by_hand_...), beside the
+  // shared plates nested-pass and nested-fail of two corners.
   const corner = geometryOf(readContractPart('corner.stl'));
   const at = (points) => ({
     parts: { p1: { name: 'corner' } },

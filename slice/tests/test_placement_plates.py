@@ -255,6 +255,25 @@ class TestThePlacementCheck:
         data = load(name)
         assert answer(data["plate_configuration"], tmp_path) == data["expected"]
 
+    def test_three_corners_nested_by_hand_pass_5_5_mm_apart_and_the_third_at_4_mm_names_that_pair(
+            self, tmp_path):
+        """The plate the wizard's Layout step makes from three dragged corners (the owner's
+        phase 2 review, item 14), each one's outer corner in the last one's hollow: the same
+        places as the wizard's own test of it (wizard/tests/geometry/placement.test.js), so the
+        two checks agree on a third instance and on a later pair, beyond the two corners of
+        nested-pass and nested-fail."""
+        base = load("nested-pass.json")["plate_configuration"]
+
+        def at(points):
+            configuration = json.loads(json.dumps(base))
+            configuration["instances"] = [{"ref": "corner", "orientation": "+z", "angle": 0, "x": x, "y": y}
+                                          for x, y in points]
+            return configuration
+
+        assert answer(at([(100.0, 100.0), (115.5, 115.5), (131.0, 131.0)]), tmp_path / "a") == {"accepted": True}
+        assert answer(at([(100.0, 100.0), (115.5, 115.5), (129.5, 129.5)]), tmp_path / "b") == {
+            "code": "slice.placement_too_close", "instance": "Corner #2", "other_instance": "Corner #3"}
+
     @pytest.mark.parametrize("name", [n for n in PLATES if not n.startswith("height")])
     def test_each_plate_is_a_hundredth_from_its_figure(self, tmp_path, name):
         """The distance that decides the plate, measured from the placed footprints for the

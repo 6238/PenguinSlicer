@@ -11,7 +11,8 @@ architecture's [Keeping it true](../docs/architecture.md#keeping-it-true).
 
 ```
 make -C together install     # once: this suite's environment, the servers', the wizard's tools and Chromium
-make -C together test        # the joined suite, with the slice service's stand-in Orca (builds the wizard first)
+make -C together test        # the joined suite, with the slice service's stand-in Orca (runs test-guard and builds the wizard first)
+make -C together test-guard  # the Makefile's guard on TESTS, with no server
 make -C together test-orca   # the three walks with the real Orca, under the real-Orca lock
 make -C together test TESTS=tests/test_browser_printer.py   # part of the suite, with the same limits and Chromium
 ```
@@ -130,5 +131,6 @@ slice service sets Orca's own.
 |---|---|
 | `joined/` | The fixtures: the servers, the page, the wizard in the browser, the printer's processes, the plates |
 | `tests/` | The joined suite, `make -C together test`: the HTTP tests, and the browser tests (`test_browser_*.py`) |
+| `tests_guard/` | The fast tests of the Makefile's guard on `TESTS` (`make -C together test-guard`, ten dry runs of `make -n`, under a second), which `make -C together test` runs before the joined run: no word of `TESTS` can make pytest collect `tests_orca/` and run the real Orca without its lock |
 | `tests_orca/` | The three walks with the real Orca, `make -C together test-orca`: over HTTP, in the browser to a download, and in the browser from pairing to a finished print on the simulated printer; the browser walks are marked `keep_sliced`, the wrapper running the pinned Orca as its child and keeping a copy of the sliced file to compare with the download and with the file the printer received |
 | `look_printer_walk.py` | The walk from pairing to a finished print with a picture of each step, against the five processes run by hand ([its pictures](../docs/orchestration/printer/look/final/index.html)) |

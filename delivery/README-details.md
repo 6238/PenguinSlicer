@@ -102,7 +102,7 @@ and no sentence, name or line of printer delivery says "student", "mentor" or "t
   printer's connection: its tests play the printer library's callbacks on a fake, and the
   joined suite's real connector sends its reports through the real front server on the same
   machine, about the simulated printer
-  (`together/tests/test_printer.py::test_the_connectors_telemetry_reaches_the_log_folder_and_tells_its_story_with_no_secret`).
+  (`together/tests/test_printer.py::test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret`).
 - **Never reached from another machine.** Nothing is hosted yet, so no held wait has
   passed through Cloudflare and Railway.
 - Not handled, by design: stopping a print that is already running (it is stopped at the
@@ -3376,11 +3376,12 @@ raises harms nothing). Both halves together, in `tests/test_telemetry_together.p
 telemetry reports and printer messages made in one interleaved order arrive whole, each in
 its own order, none twice, some heard before the pairing and with a `429` in the middle.
 The suite's guard (`tests/secret_guard.py`) reads every printer message offered for
-sending, raw bytes decoded, for the access code. Joined across the real processes, in
-`together/tests/test_printer.py`: every message of a print in the log folder as the
-simulated printer sent it; the first kept the whole report of a printer that sends only
-changes after (scenario `changes_only`); none kept before the pairing; none lost or kept
-twice across a restart of the front server; none with the setting off.
+sending, raw bytes decoded, for the access code. Across a restart of the front server,
+`tests/test_telemetry_together.py::test_across_a_restart_of_the_front_server_no_printer_message_is_lost_or_kept_twice`:
+the relay restarted after the first, second or third request that carried messages, each
+`seq` written once, in the printer's order, under one `boot`. Joined across the real
+processes, in `together/tests/test_printer.py`, only that the simulated printer's messages
+reach the log folder at all, in the connector's story.
 
 ### The words
 
