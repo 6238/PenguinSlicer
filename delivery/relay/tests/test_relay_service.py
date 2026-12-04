@@ -1629,6 +1629,50 @@ def test_a_record_that_cannot_be_read_is_refused(bench, broken):
     assert bench.log.events('record_unreadable')
 
 
+# The examples as they stood before the rename of the daemon to the connector
+# (`git show 039fdf4:contracts/examples/relay-caller/<file>`), the key `daemon` where the
+# relay now reads `connector`, at the same format 1. The paired-printer record is made to
+# wait for its token: a code hash kept, no token collected.
+OLD_DELIVERY_RECORD = {
+    'format': 1, 'id': 'j5b20e7c4', 'group': GROUP, 'daemon': 'd3f8a61c09b27e450',
+    'slice': '5e2b8c19', 'file': 'Gusset_Plate-20261128-1205.gcode.3mf',
+    'size_bytes': 9437184,
+    'sha256': '4b9e0c7d21f35a86e0d4c3b2a19f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7',
+    'sender': {'user_key': '5f0c2a9e1b7d4c3a8e6f1234', 'name': 'Alex Chen'},
+    'description': '8 instances of Gusset Plate', 'sent_at': '2026-11-28T18:12:30Z',
+    'collected_at': '2026-11-28T18:12:31Z', 'cancel_asked_at': None,
+    'start_allowed_at': '2026-11-28T18:12:44Z', 'start_allowed_to': 'shop-pc-4182-1732816300',
+    'start_sent_at': '2026-11-28T18:12:45Z', 'download': 'e1c94a07b3d25f68a0c71e93b4d2f586',
+    'sequence': 11, 'ended_at': None, 'ended': None, 'final_report': None}
+OLD_PAIRED_RECORD_WAITING = {
+    'format': 1, 'group': GROUP, 'daemon': 'd3f8a61c09b27e450', 'printer_name': 'Shop H2S',
+    'printer_model': 'H2S',
+    'paired_by': {'user_key': '5f0c2a9e1b7d4c3a8e6f1234', 'name': 'Alex Chen'},
+    'paired_at': '2026-11-21T16:04:52Z', 'code_hash': rec.code_hash(CODE),
+    'token_collected_at': None, 'token_key': None, 'silent_since': None}
+
+
+@pytest.mark.parametrize('name, old, offered', [
+    (f'printer/deliveries/{GROUP}/j5b20e7c4.json', OLD_DELIVERY_RECORD, 404),
+    (f'printer/paired/{GROUP}.json', OLD_PAIRED_RECORD_WAITING, 503)],
+    ids=['delivery job', 'paired printer waiting for its token'])
+def test_a_record_with_the_key_of_before_the_rename_is_unreadable_and_raises_nothing_else(
+        bench, name, old, offered):
+    """The renamed relay reads no old key: each old record is a `record_unreadable` line and
+    StoreUnavailable to every caller, the store left as it was. A connector's offer of the
+    code is 404 where no pairing waits, and 503 where the waiting pairing cannot be read."""
+    bench.store.records[name] = json.dumps(old).encode('utf-8')
+    bench.relay.tick()
+    assert bench.log.events('records_unread')
+    for call in (lambda: bench.relay.printer(ALEX), lambda: bench.relay.mine(ALEX),
+                 lambda: bench.relay.pair(ALEX, CODE)):
+        with pytest.raises(StoreUnavailable):
+            call()
+    assert bench.offer().status_code == offered
+    assert bench.log.events('record_unreadable')
+    assert bench.store.records[name] == json.dumps(old).encode('utf-8')
+
+
 def test_every_call_on_a_failing_store_raises_store_unavailable(bench):
     bench.paired()
     job = bench.send()
