@@ -10,7 +10,9 @@ phase 5 list). Without a package no relay is made, and no path under `/printer/`
 `make_relay` makes the one relay of an application with what the front server supplies: the
 store over the state bucket (`RelayStore`), the sliced files, the front server's clock, a
 `log` function, the relay's secret keys and `RelaySettings(printer_messages=...)`, from the
-setting `PENGUIN_PRINTER_MESSAGES`, with no other field set. With the development identity on and no key
+setting `PENGUIN_PRINTER_MESSAGES`, with `held_wait_s` and `stale_after_s`
+(`relay_intervals`) and the counts a minute (`relay_rate_limits`) only when the settings
+give them, and no other field set. With the development identity on and no key
 given, the current key is made here, 32 random bytes kept in memory only: a restart then
 makes every connector's token fail, which on one machine is accepted. The running server starts
 the relay before it serves and stops it first when asked to stop (`server.py`).
@@ -27,6 +29,7 @@ from .keeping import Use
 from .log import as_text, jsonable
 from .records import UnreadableRecord, read_record
 from .relay_store import RelayStore
+from .settings import SettingError
 
 #: The form of a slice job's id (as `asking` reads one).
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -308,9 +311,30 @@ def make_relay(relay_package, *, settings, bucket, clock, log):
         clock=clock,
         log=relay_log(log, keys=(keys.current, keys.previous)),
         secret_keys=keys,
-        settings=relay_package.RelaySettings(printer_messages=settings.printer_messages),
+        settings=relay_package.RelaySettings(printer_messages=settings.printer_messages,
+                                             **relay_intervals(settings),
+                                             **relay_rate_limits(relay_package, settings)),
     )
     return relay, made
+
+
+def relay_rate_limits(relay_package, settings):
+    """The relay's counts a minute the front server's settings raise
+    (PENGUIN_RELAY_RATE_LIMITS); a name the relay's settings do not hold stops the start."""
+    known = set(getattr(relay_package.RelaySettings, "__dataclass_fields__", ()))
+    unknown = sorted(set(settings.relay_rate_limits) - known)
+    if unknown:
+        raise SettingError("PENGUIN_RELAY_RATE_LIMITS",
+                           f"the relay has no count a minute named {', '.join(unknown)}")
+    return dict(settings.relay_rate_limits)
+
+
+def relay_intervals(settings):
+    """The relay's intervals the front server's settings give (PENGUIN_RELAY_HELD_WAIT_S,
+    PENGUIN_RELAY_STALE_AFTER_S); an interval not given is left at the relay's default."""
+    given = {"held_wait_s": settings.relay_held_wait_s,
+             "stale_after_s": settings.relay_stale_after_s}
+    return {name: value for name, value in given.items() if value is not None}
 
 
 def stop_relay(relay, log):

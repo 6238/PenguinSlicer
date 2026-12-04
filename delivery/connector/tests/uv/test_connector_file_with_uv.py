@@ -1,5 +1,13 @@
 """`connector.py` with the real `uv`: fetched, changed, and with the server not answering
-(`make -C delivery test-uv`, marker `uv`, never in the fast suite).
+(`make -C delivery test-uv`, marker `uv`; beside the fast suite as the simulated printer's
+tests are, since each starts real processes over loopback sockets; eight tests in about four
+seconds on an aarch64 Linux machine).
+
+What a fake of `uv` cannot show, and so why these run the real one: how the installed `uv`
+reads the file's metadata block, fetches a wheel named by its address again at each start,
+keeps the script's environment between starts, and what it does when the server or a package
+is out of reach. `connector.py`'s own logic around `uv` is held with a fake `uv` in the fast
+suite (test_connector_file.py).
 
 A toy (tests/uv/toy/) stands for the connector's package: the same name and version, packed
 by the relay's own `pack_connector` with the real template, one dependency, `toydep==1.0`, a
@@ -32,7 +40,7 @@ import pytest
 
 from penguin_delivery_relay import ADDRESS_PLACEHOLDER, WHEEL_NAME, pack_connector
 
-pytestmark = [pytest.mark.uv, pytest.mark.timeout(300)]
+pytestmark = [pytest.mark.uv]
 
 HERE = pathlib.Path(__file__).resolve().parent
 CONNECTOR = HERE.parents[1]
@@ -40,8 +48,10 @@ TOY = HERE / 'toy'
 UV = shutil.which('uv')
 FALLBACK = ("Could not fetch the printer connector's latest code; "
             "running the copy on this computer.")
-#: The longest one `uv` command may take: a bound against a hang, never a wait.
-UV_BOUND_S = 120
+#: The longest one `uv` command may take: a bound against a hang, never a wait. A command
+#: takes about a quarter of a second; the suite's limit for one test (30 s, pyproject.toml)
+#: ends a test of several.
+UV_BOUND_S = 20
 
 
 def wheel(name, version, modules, requires=()):
@@ -101,7 +111,10 @@ class Served:
 
         self.server = http.server.HTTPServer(('127.0.0.1', 0), Handler)
         self.address = f'http://127.0.0.1:{self.server.server_address[1]}'
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        # The poll interval is how long `shutdown` waits for the serving loop to see it; the
+        # default half second would be a real wait at every test's end.
+        self.thread = threading.Thread(target=self.server.serve_forever,
+                                       kwargs={'poll_interval': 0.01}, daemon=True)
         self.thread.start()
         self.running = True
 

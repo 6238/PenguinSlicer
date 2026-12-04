@@ -48,8 +48,8 @@ CONNECTION_LIMIT = 400
 
 #: The longest a stop waits for the sliced files being stored to be stored (*proposed*), or
 #: the stop's own bound (`PENGUIN_FRONT_STOP_S`) when that is shorter. Measured on one
-#: machine (together/tests/test_limits.py, 52,428,800 bytes): the stand-in's slice, the
-#: storing and the download back took 0.89 s together.
+#: machine across real processes, for a sliced file of 52,428,800 bytes: the stand-in's slice,
+#: the storing and the download back took 0.89 s together.
 FINISH_STORING_S = 10
 #: The longest a stop lets the answers to the connectors' requests in flight be sent once the
 #: relay has stopped (*proposed*), or the stop's own bound when that is shorter: the relay's

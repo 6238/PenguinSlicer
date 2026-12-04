@@ -46,8 +46,10 @@ from penguin_delivery_connector.printer import PrinterLink, discover
 from penguin_delivery_connector.printer_messages import PrinterMessages
 from penguin_delivery_connector.relay_client import (ChallengeDetected, RelayClient, RelayError,
                                                   TokenRejected, Unpaired)
-from penguin_delivery_connector.run_loop import (IDLE_LOG_EVERY, HeldThread,
-                                              RunLoop)
+from penguin_delivery_connector.run_loop import (BACKOFF_START, EXCHANGE_INTERVAL, IDLE_LOG_EVERY,
+                                              RESTART_JITTER_SECONDS, START_POLL_SECONDS,
+                                              SYNC_PRINTING_SECONDS, SYNC_TAKING_SECONDS,
+                                              TICK_SECONDS, HeldThread, RunLoop)
 
 #: The one model printer delivery supports so far (README.md, "Which printers are
 #: supported"). A printer reporting another is paired all the same, with a warning.
@@ -616,7 +618,14 @@ def _run_logged(args, *, telling, download_dir, clock, sleep, wall, boot):
                    start_record_path=args.start_record,
                    pairing_code_path=args.pairing_code,
                    held_executor=HeldThread(), telemetry=telemetry,
-                   commands=commands, telling=telling)
+                   commands=commands, telling=telling,
+                   exchange_interval=args.pairing_offer_seconds,
+                   sync_printing_seconds=args.sync_printing_seconds,
+                   restart_jitter_seconds=args.restart_jitter_seconds,
+                   tick_seconds=args.tick_seconds,
+                   sync_taking_seconds=args.sync_taking_seconds,
+                   start_poll_seconds=args.start_poll_seconds,
+                   retry_seconds=args.retry_seconds)
     log(f"The printer connector, version {VERSION}, is running for PenguinSlicer at "
         f"{config.backend_url}, for {_printer_named(config)}.")
     began = clock()
@@ -755,6 +764,29 @@ def _status_of_the_relay(config, waiting, *, say, commands):
     return 0
 
 
+def _seconds_above_zero(text):
+    """`run --pairing-offer-seconds`, `--sync-printing-seconds`, `--tick-seconds`,
+    `--sync-taking-seconds` and `--start-poll-seconds`: a number of seconds above zero."""
+    try:
+        seconds = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'not a number of seconds: {text!r}') from None
+    if not 0 < seconds < float('inf'):
+        raise argparse.ArgumentTypeError(f'not a number of seconds above zero: {text!r}')
+    return seconds
+
+
+def _seconds_zero_or_more(text):
+    """`run --restart-jitter-seconds`: a number of seconds, zero or more."""
+    try:
+        seconds = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'not a number of seconds: {text!r}') from None
+    if not 0 <= seconds < float('inf'):
+        raise argparse.ArgumentTypeError(f'not a number of seconds of zero or more: {text!r}')
+    return seconds
+
+
 def _common(parser):
     # Options of `python -m` for the suites: connector.py gives the settings folder itself.
     parser.add_argument('--home', default=None, help=argparse.SUPPRESS)
@@ -783,6 +815,27 @@ def build_parser(prog=None):
 
     run = sub.add_parser('run', help='run the printer connector until stopped')
     _common(run)
+    # The run's intervals, each a setting with its figure in run_loop.py as the default:
+    # settings for the suites on one machine, which wait on no real time and give figures
+    # near zero. A person has no use for them, so the help shows none of them, as it shows
+    # neither --home nor --backend.
+    for option, kind, default in (
+            # how often the pairing code is offered until it is typed
+            ('--pairing-offer-seconds', _seconds_above_zero, EXCHANGE_INTERVAL),
+            # how often PenguinSlicer is told about a print under way
+            ('--sync-printing-seconds', _seconds_above_zero, SYNC_PRINTING_SECONDS),
+            # the longest wait, drawn at random, after PenguinSlicer says it is restarting
+            ('--restart-jitter-seconds', _seconds_zero_or_more, RESTART_JITTER_SECONDS),
+            # how often the loop looks at the printer and at what PenguinSlicer said
+            ('--tick-seconds', _seconds_above_zero, TICK_SECONDS),
+            # how often PenguinSlicer is told about a print being sent to the printer
+            ('--sync-taking-seconds', _seconds_above_zero, SYNC_TAKING_SECONDS),
+            # how often the print is looked for on the printer after starting it
+            ('--start-poll-seconds', _seconds_above_zero, START_POLL_SECONDS),
+            # the first wait after a request that failed, doubled at each failure after it
+            ('--retry-seconds', _seconds_above_zero, BACKOFF_START)):
+        run.add_argument(option, type=kind, default=default, metavar='SECONDS',
+                         help=argparse.SUPPRESS)
 
     status = sub.add_parser('status', help='report on the config, the printer and PenguinSlicer')
     _common(status)

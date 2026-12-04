@@ -1104,3 +1104,71 @@ before the settings are read there is no telemetry, so the note reaches the log 
 The existing test of the ten-minute rhythm now reads that rhythm in the log file; the other
 way, `Telling.lasting`, needs an end line that a wait which ends by starting the connector
 does not have.
+
+**The batch joined with the tests' new design (pull requests 106 and 107): the offer's
+interval is a setting the help does not show.** The design says an unpaired connector
+offers its pairing code every six seconds with no option; the rule that no test waits on
+real time needs that interval to be a setting. Decided by the owner: it is a setting,
+`run --pairing-offer-seconds`, whose default is the six seconds (`EXCHANGE_INTERVAL`) and
+which the help a person reads does not show, so every person's connector offers every six
+seconds and the suites give a figure near zero. The same now holds for the connector's
+other six intervals (`--tick-seconds`, `--sync-taking-seconds`, `--sync-printing-seconds`,
+`--start-poll-seconds`, `--restart-jitter-seconds`, `--retry-seconds`): each keeps its
+production default, and none is in the help, held by
+`test_the_help_a_person_reads_shows_no_option_for_any_rhythm`; the other way, showing them
+with the words "shorter only for tests", puts seven options a person must never use into
+the one text a person reads. The page's asking every second after a pairing takes the
+page's own interval when the front server's setting gives a shorter one
+(`Math.min(PAIRED_POLL_S, pollS)` in the wizard's `printer.js`), so a joined run that asks
+every 50 ms is not slowed to a second by a pairing; no new setting was needed. The relay's
+settings keep no `dev` field (plain HTTP is always taken), with the fields the front server
+may give (`held_wait_s`, `stale_after_s`, the counts a minute) as on `main`.
+
+**The batch's joined tests under the rule "each behaviour once, at the lowest level".** Of
+the tests the batch added to the joined suite, one is kept and the others are held by fast
+tests that already existed. Kept:
+`test_connector_py_downloaded_from_the_front_server_runs_with_the_real_uv_and_pairs`,
+because only the real parts show that the wheel packed from the checkout holds everything
+the connector needs and that the real `uv` takes the real front server's file and wheel
+route; it stops at a paired connector, the print after it being the same code as the
+connector's story test. Dropped, with the fast test that holds each: a `pair` failing at
+the login read from the log folder (`test_a_wrong_access_code_fails_the_login` against the
+simulated printer, the six reports in `test_connector_cli.py`, and the relay's
+`test_a_connection_checked_report_without_a_token_is_kept`); the screen's one line for the
+server's silence and one for its end
+(`test_a_silence_of_the_server_is_one_line_at_its_start_and_one_at_its_end_however_many_tries`);
+every screen line dated with no route, id or file name
+(`test_every_screen_line_begins_with_a_date_and_a_time`,
+`test_no_screen_line_holds_a_route_a_delivery_jobs_id_or_a_files_name`); `connector.py`
+refused by a front server not told its address
+(`test_connector_py_is_not_served_when_the_address_was_not_set`); the changed code picked
+up after a restart and the copy run with the server stopped (the `uv` tests
+`test_started_again_with_the_code_changed_it_prints_the_new_mark` and
+`test_started_with_the_server_stopped_it_says_the_fallback_line_and_prints_the_last_mark`,
+with the front server's `test_after_a_start_with_the_folder_changed_the_wheel_has_changed`).
+The batch's edits to joined tests that `main` had already moved down went with them, and
+with them the wait on the log file through inotify and the holding up of the connector with
+`SIGSTOP`, which no test uses any more.
+
+**The joined test of `connector.py` reaches nothing but loopback.** `uv` needs the
+connector's five pinned dependencies. The other ways were the public package index (a test
+that reaches outside the container, which the rule forbids) and `uv`'s own cache with the
+network forbidden (it passes or fails by what the machine happens to have cached, and
+`UV_OFFLINE` would also forbid the front server on loopback). Chosen: `make -C together
+install` writes the wheels of the pins and of their dependencies into
+`together/.connector-wheels/` (the target `connector-dependencies`, with `pip wheel` run by
+the suite's own interpreter), and the test gives `uv` that folder in place of the index, as
+printer delivery's own `uv` tests give it a folder for their toy package. The cost: the
+folder must be written again when a pin changes, which `install` does.
+
+**The tests of `connector.py` with the real `uv` stay a target of their own, and wait on
+nothing.** `make -C delivery test-uv` is eight tests in about four seconds, over loopback
+only, beside the fast suite as `test-sim` is, since each starts real processes. Their test
+server's shutdown no longer waits half a second (its poll interval is a hundredth), and
+their limit is the suite's 30 s for one test in place of 300. One of them takes about a
+second: with the server stopped, the installed `uv` itself waits before its one more try,
+which no setting of ours shortens; it is the one test that shows the real `uv` falling back
+to the copy, so it is kept. Two tests of the connection check against the simulated
+printer waited one to two seconds for a first message that the test had arranged never to
+come; they now give that wait no time and wait on the simulated printer's own record of
+the subscription and the request instead.

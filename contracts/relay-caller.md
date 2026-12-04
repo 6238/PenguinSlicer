@@ -87,7 +87,15 @@ relay.stop()                      # when the front server is asked to stop
   as HTTPS, always. The front server passes `RelaySettings()` with its defaults, except
   `printer_messages` (`True` by default): whether the relay tells a connector to send
   printer messages and takes those it sends, which the front server sets from its setting
-  `PENGUIN_PRINTER_MESSAGES` (`on` or `off`, unset meaning `on`). It sets no other field.
+  `PENGUIN_PRINTER_MESSAGES` (`on` or `off`, unset meaning `on`). Two intervals are set only
+  when the front server's settings give them, for a joined run on one machine that waits on
+  no real time: `held_wait_s` (`PENGUIN_RELAY_HELD_WAIT_S`) and `stale_after_s`, the
+  connector's silence before a running print's report is stale, 40 seconds by default
+  (`PENGUIN_RELAY_STALE_AFTER_S`). The relay's counts of requests a minute (the fields whose
+  names end in `_per_minute`) are set likewise only when its setting
+  `PENGUIN_RELAY_RATE_LIMITS` names them, since such a run makes more requests a minute than
+  production does; a name the relay's settings do not hold stops the front server's start. It
+  sets no other field.
 - `SecretKeys(current: bytes, previous: bytes | None)` are the relay's secret keys, the
   current one that signs every new token and the previous one that is still accepted for a
   week after a replacement ([the architecture](../docs/architecture.md#security)). The front

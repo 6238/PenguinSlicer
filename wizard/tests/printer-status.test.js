@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createApi } from '../src/api.js';
 import { PAIRED_POLL_FOR_S, PAIRED_POLL_S, PRINTER_POLL_S, DETAILS_OPEN_MS, DETAILS_CLOSE_MS, LAST_PRINT_NOTE_H } from '../src/page-constants.js';
-import { createPrinterStatus } from '../src/printer.js';
+import { createPrinterStatus, pollSecondsOf } from '../src/printer.js';
 import { PRINTER_STATES, detailsOf, iconOf, isPrinter, timeOfDay } from '../src/printer-model.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
@@ -61,6 +61,24 @@ test('the page asks for the printer\'s status when it opens and every PRINTER_PO
   await clock.advance(PRINTER_POLL_S * 1000);
   assert.equal(asks(server), 3);
   assert.equal(store.get().printerStatus.printer.state, 'printing');
+});
+
+test('the seconds between two asks are the page tag\'s when the front server wrote one, else PRINTER_POLL_S', async () => {
+  assert.equal(pollSecondsOf('0.25'), 0.25);
+  assert.equal(pollSecondsOf('3'), 3);
+  for (const content of [null, '', '0', '0.0', '-1', 'soon', '1e3', ' 2']) {
+    assert.equal(pollSecondsOf(content), PRINTER_POLL_S, String(content));
+  }
+  const { clock, server, store, api } = setUp();
+  server.setPrinter(file('printer-free.json'));
+  const status = createPrinterStatus({ api, clock, store, pollS: 0.25 });
+  status.start();
+  await clock.advance(0);
+  assert.equal(asks(server), 1);
+  await clock.advance(249);
+  assert.equal(asks(server), 1);
+  await clock.advance(1);
+  assert.equal(asks(server), 2);
 });
 
 test('the next ask waits for the answer: a held answer is never asked over', async () => {
@@ -263,6 +281,20 @@ test('quickly() asks every PAIRED_POLL_S while the state is not_heard_from, for 
   assert.equal(asks(server), 1 + PAIRED_POLL_FOR_S, 'back to every PRINTER_POLL_S');
   await clock.advance(1);
   assert.equal(asks(server), 2 + PAIRED_POLL_FOR_S);
+});
+
+test('after quickly() a page whose own interval is under PAIRED_POLL_S keeps asking at its own interval, never slower', async () => {
+  const { clock, server, store, api } = setUp();
+  server.setPrinter(file('printer-paired.json'));
+  const status = createPrinterStatus({ api, clock, store, pollS: 0.25 });
+  status.start();
+  await clock.advance(0);
+  assert.equal(asks(server), 1);
+  status.quickly();
+  await clock.advance(250);
+  assert.equal(asks(server), 2);
+  await clock.advance(PAIRED_POLL_S * 1000);
+  assert.equal(asks(server), 2 + PAIRED_POLL_S * 4);
 });
 
 test('a 429 to the status keeps what the page showed, and is asked again after its Retry-After', async () => {

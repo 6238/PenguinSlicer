@@ -59,7 +59,25 @@ class Pages:
     assets: dict
 
 
-def load_pages(folder, version):
+#: The page's figure of seconds between its asks of the printer's status, written into the
+#: page only when the front server's setting PENGUIN_PRINTER_POLL_S gives one: the page reads
+#: it in place of its own (contracts/wizard-front-server.md, "The wizard's built files").
+POLL_META = '<meta name="penguinslicer-printer-poll-s" content="{seconds}">'
+#: The page's first wait of retrying, written only when PENGUIN_RETRY_FIRST_WAIT_S gives one,
+#: after the poll's tag when both are given.
+RETRY_META = '<meta name="penguinslicer-retry-first-wait-s" content="{seconds}">'
+
+
+def _figure(seconds):
+    """The seconds whole, in the page's form (digits, a point and digits): the setting allows
+    six whole digits and three decimals, which `g` would round or write with an exponent."""
+    return f"{seconds:.3f}".rstrip("0").rstrip(".")
+
+
+def load_pages(folder, version, printer_poll_s=None, retry_first_wait_s=None):
+    """`printer_poll_s`: when given, the page's asks of the printer's status come this many
+    seconds apart (`POLL_META`, after the version's tag). `retry_first_wait_s`: when given, the
+    page's first wait of retrying (`RETRY_META`, after those)."""
     index_path = folder / "index.html"
     try:
         text = index_path.read_bytes().decode("utf-8")
@@ -76,6 +94,17 @@ def load_pages(folder, version):
         for path in sorted(folder_of_assets.iterdir()):
             if path.is_file() and not path.name.startswith("."):
                 assets[path.name] = path.read_bytes()
+    tags = "".join(tag.format(seconds=_figure(seconds))
+                   for tag, seconds in ((POLL_META, printer_poll_s),
+                                        (RETRY_META, retry_first_wait_s))
+                   if seconds is not None)
+    if tags:
+        # Just after the tag that holds the placeholder.
+        end = text.find(">", text.index(PLACEHOLDER)) + 1
+        if end == 0:
+            raise PagesUnusable(f"{index_path} has no end to the tag that holds the version "
+                                f"placeholder, after which the page's settings are written")
+        text = text[:end] + tags + text[end:]
     return Pages(text.replace(PLACEHOLDER, version).encode("utf-8"), assets)
 
 

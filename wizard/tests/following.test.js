@@ -10,7 +10,8 @@ import assert from 'node:assert/strict';
 import { createApi } from '../src/api.js';
 import { createEventParser, followJob } from '../src/following.js';
 import { POLL_S, STREAM_REOPEN_FAIL_S, STREAM_SILENT_S } from '../src/page-constants.js';
-import { RETRY_MAX_WAIT_S, RETRY_QUIET_S } from '../src/page-constants.js';
+import { RETRY_FIRST_WAIT_S, RETRY_MAX_WAIT_S, RETRY_QUIET_S } from '../src/page-constants.js';
+import { setRetryFirstWaitS } from '../src/retry.js';
 import { FakeClock } from './fakes/clock.js';
 import { FakeFrontServer, errorReport, events, example, steps } from './fakes/front_server.js';
 
@@ -174,6 +175,28 @@ test('a stream that closes before saying anything is reopened with the waits of 
   assert.equal(server.made('GET', EVENTS).length, 2);
   await clock.advance(2_000);
   assert.equal(server.made('GET', EVENTS).length, 3);
+});
+
+test('a stream that closes before saying anything is reopened after the first wait the page is given', async () => {
+  // The page's tag `penguinslicer-retry-first-wait-s` (a joined run that waits on no real time),
+  // read at start by main.js: the page's stream after a restart of the front server is opened
+  // again that soon.
+  setRetryFirstWaitS(0.05);
+  try {
+    const { clock, server, follow } = setUp();
+    server.script('GET', EVENTS, ...Array.from({ length: 3 }, () => steps.stream([], { end: true })));
+    follow('stream');
+    await clock.advance(0);
+    assert.equal(server.made('GET', EVENTS).length, 1);
+    await clock.advance(49);
+    assert.equal(server.made('GET', EVENTS).length, 1);
+    await clock.advance(1);
+    assert.equal(server.made('GET', EVENTS).length, 2);
+    await clock.advance(100);
+    assert.equal(server.made('GET', EVENTS).length, 3);
+  } finally {
+    setRetryFirstWaitS(RETRY_FIRST_WAIT_S);
+  }
 });
 
 test('a stream that keeps closing after repeating the report the page holds is reopened with the waits of retrying', async () => {

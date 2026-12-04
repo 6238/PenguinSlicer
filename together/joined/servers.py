@@ -252,6 +252,25 @@ def page_files(folder):
     return folder
 
 
+#: The front server's intervals, shortened for the run so that no test waits on real time
+#: (front/README-details.md, "Secrets and settings"): the gathering of the slice service's lines
+#: (5 s by default), which a stopping slice service waits for; the relay's hold of an idle
+#: connector's sync (55 s); the page's asks of the printer's status (10 s); and the page's first
+#: wait before it tries a failed request again or opens a closed progress stream again, as it
+#: does across a restart of the front server (1 s, doubling); each 50 ms.
+#: At that rhythm a connector syncs and a page asks about twenty times a second, past the
+#: relay's counts a minute (120 syncs, 120 asks of the status, ten offers of a pairing code
+#: from one address, joined.printer), so the run raises those counts rather than wait
+#: (`PENGUIN_RELAY_RATE_LIMITS`). The relay's 40 s before a running print is stale is left as it
+#: is: it is a threshold, not a wait, so no test waits on it; and it must stay longer than the
+#: connector's silence while a front server restarts (a process's start-up, which no setting
+#: shortens), or the restart during a print would show the print gone quiet.
+FRONT_INTERVALS = {"PENGUIN_LOG_GATHER_S": "0.05", "PENGUIN_RELAY_HELD_WAIT_S": "0.05",
+                   "PENGUIN_PRINTER_POLL_S": "0.05", "PENGUIN_RETRY_FIRST_WAIT_S": "0.05",
+                   "PENGUIN_RELAY_RATE_LIMITS": "syncs_per_minute=100000,status_per_minute=100000,"
+                                                "offers_per_address_per_minute=100000"}
+
+
 class FrontServer:
     def __init__(self, folder, slice_url, *, wizard_dist=None, env=None,
                  with_its_address=False):
@@ -270,7 +289,6 @@ class FrontServer:
         # The relay's secret key, given like the cookie key, so that a restart keeps every
         # connector's token (with none given, the development identity makes one at each start).
         self.relay_key = secrets.token_hex(32)
-        self.relay_key_previous = None
         self.env = dict(env or {})
         self.port = 0
         self.running = None
@@ -310,10 +328,8 @@ class FrontServer:
             "PENGUIN_DEV_IDENTITY": "1", "PENGUIN_SLICE_URL": self.slice_url,
             "PENGUIN_STATE_DIR": self.state, "PENGUIN_LOG_DIR": self.log_dir,
             "PENGUIN_WIZARD_DIST": self.wizard_dist, "PENGUIN_COOKIE_KEY": self.cookie_key,
-            "PENGUIN_RELAY_SECRET_KEY": self.relay_key,
-            **({"PENGUIN_RELAY_SECRET_KEY_PREVIOUS": self.relay_key_previous}
-               if self.relay_key_previous else {}),
-            **told, **self.env})
+            "PENGUIN_RELAY_SECRET_KEY": self.relay_key, **FRONT_INTERVALS, **told,
+            **self.env})
         self.running = Running(f"front-{self.starts}", argv, cwd=ROOT, env=env,
                                log_path=self.folder / "front.log")
         started = self.running.wait_for_event("start")
@@ -338,24 +354,6 @@ class FrontServer:
 
     def restart(self):
         return self.start()
-
-    def replace_relay_key(self):
-        """For the next start: a new current relay key, the old one kept as the previous,
-        as a replacement of the relay's secret key does (the architecture's "Security")."""
-        self.relay_key_previous, self.relay_key = self.relay_key, secrets.token_hex(32)
-
-    def second_user_cookie(self, user_id="second-user", user_name="Second User"):
-        """A cookie for a second user of the development group, sealed with the cookie key
-        the suite gave this front server, by the front server's own code in its own
-        environment (`joined/seal_cookie.py`): the development identity is one user, and
-        stopping following from the sender only needs another."""
-        import subprocess
-
-        done = subprocess.run([FRONT_PYTHON, "-I", str(Path(__file__).with_name("seal_cookie.py")),
-                               user_id, user_name], input=self.cookie_key, capture_output=True,
-                              text=True, timeout=BACKSTOP_S, env=_clean_environ({}))
-        assert done.returncode == 0, done.stderr
-        return done.stdout.strip()
 
     def gathered(self):
         """Every line in the log folder's files, in the order of their `time`: two files of

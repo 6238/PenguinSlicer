@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createApi } from '../src/api.js';
-import { retryWaitS, isQuietRetry } from '../src/retry.js';
+import { RETRY_FIRST_WAIT_S } from '../src/page-constants.js';
+import { retryFirstWaitOf, retryWaitS, isQuietRetry, setRetryFirstWaitS } from '../src/retry.js';
 import { FakeClock } from './fakes/clock.js';
 import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
 
@@ -42,6 +43,24 @@ test('the waits double from 1 s to 30 s, each within its spread of a tenth', () 
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((i) => retryWaitS(i, () => 0.5)), [1, 2, 4, 8, 16, 30, 30, 30]);
   assert.deepEqual([0, 4, 5].map((i) => retryWaitS(i, () => 0)), [0.9, 14.4, 27]);
   assert.deepEqual([0, 4, 5].map((i) => retryWaitS(i, () => 1)), [1.1, 17.6, 33]);
+});
+
+test('a first wait the page is given replaces the second, the waits doubling from it to 30 s', () => {
+  // The page's tag `penguinslicer-retry-first-wait-s`, written by the front server only when its
+  // PENGUIN_RETRY_FIRST_WAIT_S is given (a joined run that waits on no real time).
+  assert.equal(RETRY_FIRST_WAIT_S, 1);
+  assert.equal(retryFirstWaitOf('0.05'), 0.05);
+  assert.equal(retryFirstWaitOf('2'), 2);
+  for (const content of [null, '', 'soon', '0', '-1', '1e3', ' 1']) {
+    assert.equal(retryFirstWaitOf(content), RETRY_FIRST_WAIT_S, String(content));
+  }
+  setRetryFirstWaitS(0.05);
+  try {
+    assert.deepEqual([0, 1, 2, 10].map((i) => retryWaitS(i, () => 0.5)), [0.05, 0.1, 0.2, 30]);
+  } finally {
+    setRetryFirstWaitS(RETRY_FIRST_WAIT_S);
+  }
+  assert.equal(retryWaitS(0, () => 0.5), 1);
 });
 
 test('a request that fails once and succeeds on the attempt at 1 s shows nothing', async () => {

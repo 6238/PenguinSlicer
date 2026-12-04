@@ -81,18 +81,8 @@ class Page:
         self._answer(answer, (302,))
         return self
 
-    def me(self):
-        return self._answer(self.client.get("/api/me", headers=self._headers(group=False)), (200,)).json()
-
     def configuration(self):
         return self._answer(self.client.get("/api/configuration", headers=self._headers()), (200,)).json()
-
-    def settings_table(self, gzip=True):
-        """The table of settings, and the answer's headers: compressed on the wire when
-        `gzip` (httpx undoes it), plain otherwise."""
-        headers = {**self._headers(group=False), "Accept-Encoding": "gzip" if gzip else "identity"}
-        answer = self._answer(self.client.get("/api/settings-table", headers=headers), (200,))
-        return answer.json(), answer.headers
 
     # Parts and slices.
 
@@ -158,29 +148,11 @@ class Page:
         self._answer(answer, range(100, 600))
         return answer.status_code, answer.json(), answer.headers
 
-    def printer(self):
-        return self._printer("GET", "/api/printer")
-
     def pair(self, code):
         return self._printer("POST", "/api/printer/pairing", {"code": code})
 
-    def unpair(self):
-        return self._printer("DELETE", "/api/printer/pairing")
-
     def send(self, slice_id):
         return self._printer("POST", "/api/printer/deliveries", {"slice": slice_id})
-
-    def delivery(self, delivery_id):
-        return self._printer("GET", f"/api/printer/deliveries/{delivery_id}")
-
-    def cancel(self, delivery_id):
-        return self._printer("POST", f"/api/printer/deliveries/{delivery_id}/cancel")
-
-    def stop_following(self, delivery_id):
-        return self._printer("POST", f"/api/printer/deliveries/{delivery_id}/stop-following")
-
-    def mine(self):
-        return self._printer("GET", "/api/printer/mine")
 
     def delivery_stream(self, delivery_id):
         """A delivery job's progress stream, opened now, read as a slice job's is."""
@@ -270,17 +242,6 @@ class Stream:
                 if self.closed:
                     stop.fail(f"it closed first ({self.failure or self.refusal or 'no failure'})",
                               self.reports[-5:])
-                if not self._changed.wait(stop.left()):
-                    stop.fail("not seen", self.reports[-5:])
-
-    def wait_for_comment(self, backstop_s=BACKSTOP_S):
-        """The next comment line: what the front server sends while there is nothing to report."""
-        stop = Backstop(backstop_s, f"a comment line on the stream of {self.slice_id}")
-        with self._changed:
-            seen = self.comments
-            while self.comments == seen:
-                if self.closed:
-                    stop.fail("it closed first", self.reports[-5:])
                 if not self._changed.wait(stop.left()):
                     stop.fail("not seen", self.reports[-5:])
 

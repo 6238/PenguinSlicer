@@ -872,8 +872,7 @@ deploy does. The result is the same, and the printer details call that connector
 throughout. At a replacement of the relay's secret key, that connector is given a new token
 like any other. In the joined suite, on
 one machine against the simulated printer, the real front server is stopped and started
-again while a print waits for its connector, while it prints and after it has ended, and the
-print goes on each time. The faults on the link between
+again while a print runs, and the print goes on. The faults on the link between
 the connector and the relay (a timeout, a reset, a proxy's page, a duplicate, a broken
 download and the rest) are run through the same relay, with deploys among them.
 
@@ -1136,7 +1135,7 @@ printer is a considered guess until the session at the H2S.
 | Every 10 seconds while printing (built; 5 seconds without the held wait) | The age of percent and time left on screen; six requests a minute for each printing connector | The design | A fake-clock test |
 | Online within 2 minutes (built) | When the icon says Offline and Send is disabled | Two missed rounds of an idle connector | A fake-clock test |
 | Stale after more than 40 seconds (built) | How long a connector that died mid-print goes unnoticed | Four missed syncs | A fake-clock test |
-| A pairing code offered every 6 seconds (built), with no setting | How long after a code is typed the connector has its token, and how soon after a restart of the front server a code can be typed | The fastest the relay's ten offers a minute from one address allows | A fake-clock test |
+| A pairing code offered every 6 seconds (built), the same for every person: a figure only the tests replace | How long after a code is typed the connector has its token, and how soon after a restart of the front server a code can be typed | The fastest the relay's ten offers a minute from one address allows | A fake-clock test |
 | About fifty idle connectors (the design) | How many printers one front server serves | One thread for each held wait, of 100 | On one machine, the front server's test of fifty idle connectors' held syncs beside forty progress streams, on 107 threads; the hosted front server's memory with fifty held syncs is still to be measured |
 | A comment line on a quiet progress stream every 15 seconds (built) | Keeps a page's connection open through Cloudflare and Railway | Their limits on a request without data | A test |
 | Retry waits from 5 to 60 seconds, each shortened by up to a quarter at random (built) | How hard connectors press a relay that is down, and that they do not return together | A proposal | Tests with a fixed random source |
@@ -1876,17 +1875,24 @@ whole messages.
 **Joined, on one machine against the simulated printer.** The front server's command runs
 the relay; the joined suite starts the real front server, the real slice service, the
 real connector and the simulated printer, each by its own command, and drives them over HTTP
-and with the real wizard in a browser: pairing from the code the connector shows, a plate
-sliced, sent and followed to a finished print, the refusals, cancels in time and too late,
-a print gone quiet and stopped following, unpairing, a connector switched off and on again,
-the connector's reports about itself in the log, the simulated printer's messages in the
-log folder as it sent them (none before the pairing, none lost or written twice across a
-restart of the front server, none with the setting off), restarts of the front server
-during a delivery job, and a replacement of the relay's secret key; a pairing that fails at
-the access code read from the log folder; the connector's screen across a restart of the
-front server; and the printer connector's file downloaded from the real front server and
-run with this machine's `uv`, pairing and printing, brought up to date by a restart of the
-front server, and running its copy with the front server stopped. On the wizard's side, the
+and with the real wizard in a browser. It is a short smoke run of only what real processes
+show: pairing from the code the connector shows, a plate sliced, sent and followed to a
+finished print, a restart of the front server while a print runs, the connector's
+reports about itself and the printer's messages in the log folder with no secret in them,
+and the printer connector's file downloaded from the real front server and run with this
+machine's own tool for running it, as far as a paired connector, with that tool given the
+connector's dependencies from a folder on the machine in place of the public package index.
+Every other rule (the refusals, cancels, a print gone quiet, unpairing, restarts, a
+replaced key, a pairing that fails at the access code, what the connector's screen holds
+across a restart of the front server, the file brought up to date and running its copy when
+the server is out of reach) is tested once, in this component's everyday tests on a fake
+clock or against the simulated printer. No joined
+test waits on real time: the connector's offer of its code, how often it looks at the printer,
+its syncs while it sends a print and while a print runs, its look for the print after starting
+it, its wait after a restart of the front server and its first wait after a request that failed
+are each a setting of the connector's that the joined run shortens to a few hundredths of a
+second, the defaults unchanged and none of them shown in the connector's help; the relay's
+limits on requests a minute are raised for that run to match. On the wizard's side, the
 printer-status icon, pairing in the printer details, Send, the print card and the
 last-print note are built and walked over that chain ([the wizard's guide](../wizard/README.md)).
 

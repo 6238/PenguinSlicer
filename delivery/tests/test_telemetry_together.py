@@ -15,6 +15,8 @@ import base64
 import json
 import os
 
+import pytest
+
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import pairing
 from penguin_delivery_connector import printer as pr
@@ -292,3 +294,70 @@ def test_reports_and_printer_messages_made_interleaved_both_arrive_whole_and_a_4
     assert slept == list(range(5, 45))
     assert story.telemetry.printer_messages.held_bytes() == 0
     assert [e for c, e, _f in story.bench.log if e == 'printer_messages_dropped'] == []
+
+
+class RestartingSession:
+    """The connector's session to the front server's address, which a restart moves to a new
+    process: the relay's marks of what it took were in the old one's memory."""
+
+    def __init__(self, app):
+        self.current = InProcessSession(app)
+
+    def use_app(self, app):
+        self.current = InProcessSession(app)
+
+    def post(self, url, **kwargs):
+        return self.current.post(url, **kwargs)
+
+    def get(self, url, **kwargs):
+        return self.current.get(url, **kwargs)
+
+
+@pytest.mark.parametrize('restart_after', [1, 2, 3])
+def test_across_a_restart_of_the_front_server_no_printer_message_is_lost_or_kept_twice(
+        tmp_path, restart_after):
+    """A paired connector passes on the printer's messages while the front server restarts
+    after its `restart_after`-th telemetry request that carried some: the new relay starts
+    with no mark, and still every message is written once, in the order the printer sent it,
+    some by each process, under the connector's one boot."""
+    story = Story(tmp_path, printer_messages=PrinterMessages(access_code='40917253'))
+    session = RestartingSession(story.relay.connector_app)
+    story.client._session = session
+    story.link.connect()
+    story.mqtt.attempt_connects()
+    story.mqtt._client.suppress_exceptions = True   # as the link sets it on the real client
+    story.tick()                                  # the code offered
+    assert story.relay.pair(ALEX, 'B6MQ-DN77').status == 201
+    story.ticks(31)                               # the next offer collects the token
+    benches = [story.bench]
+    sent = []
+    carried = 0
+
+    def told_through():
+        return [f for c, e, f in story.bench.log if e == 'connector_request'
+                and f['route'] == 'telemetry' and f.get('printer_messages')]
+
+    for i in range(40):
+        payload = json.dumps({'print': {'sequence_id': str(i), 'mc_percent': i}}).encode()
+        sent.append(payload)
+        story.mqtt.delivers(payload)
+        story.tick()
+        if len(benches) == 1 and len(told_through()) >= restart_after:
+            carried = len(told_through())
+            story.relay.stop()                    # the deploy: the old process stops,
+            story.bench = story.bench.restarted()  # the new one answers on the same store
+            story.relay = story.bench.relay
+            session.use_app(story.relay.connector_app)
+            benches.append(story.bench)
+    story.ticks(120)
+
+    assert len(benches) == 2 and carried >= restart_after
+    kept = [f for bench in benches for c, e, f in bench.log if (c, e) == ('connector', 'printer_message')]
+    first = [f for c, e, f in benches[0].log if (c, e) == ('connector', 'printer_message')]
+    second = [f for c, e, f in benches[1].log if (c, e) == ('connector', 'printer_message')]
+    assert first and second, 'each process of the front server keeps some'
+    assert len({f['boot'] for f in kept}) == 1
+    by_seq = sorted(kept, key=lambda f: f['seq'])
+    assert [f['seq'] for f in by_seq] == list(range(1, len(sent) + 1))
+    assert [f['message'] for f in by_seq] == [json.loads(p) for p in sent]
+    assert story.telemetry.printer_messages.held_bytes() == 0

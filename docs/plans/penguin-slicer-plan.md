@@ -315,7 +315,12 @@ ports, finishes in seconds, and passes in any order, any number of times. A test
 fails once is fixed at its cause, never retried, skipped or given a longer timeout. Every
 refusal, limit, timeout and state transition has a test that reaches it and asserts what
 the caller sees; branch coverage does not fall. Each test is written first and seen to
-fail. Once, when a change is finished and before it merges, a reviewer who did not write
+fail. No test in any suite waits on real time, across real processes included: an interval
+a test would wait through is a setting of its component, its default unchanged, which the
+test sets near zero. Each behaviour is tested once, at the lowest level that can show it;
+the joined suite is a smoke run of what fakes cannot show (the real parts agree, start, and
+survive a stop or a restart), each of its tests under a bound that fails it, and a test is
+added there only once what it shows that no fast test can is named. Once, when a change is finished and before it merges, a reviewer who did not write
 it reruns the suites in random order, breaks the riskiest changed checks on purpose and
 tries hostile inputs wherever the change reads something from outside.
 
@@ -414,14 +419,18 @@ As of Fri 2026-12-04:
   server's command runs, with the stop answering held syncs before it closes
   ([the seam of the two](../orchestration/printer/seam-front-relay.md)). What needs the H2S
   is not built. Its state is in [its guide](../../front/README.md).
-- **The joined suite** runs the front server and the slice service together and drives
-  the wizard in Chromium over them, through the phase's "Done when", every row of the
-  table of what a restart of the slice container does, and a walk of each with the real
-  Orca ([its README](../../together/README.md)); and the front server running the real relay
-  beside the real connector and the simulated printer, over HTTP from pairing to a finished
-  print, the refusals, cancels, unpairing, restarts and a replaced relay key, and with the real
-  wizard in Chromium from pairing in the printer details to a finished print and the common
-  cases around it, once with the real Orca
+- **The joined suite** is, from Fri 2026-12-04, a smoke run of eleven tests that wait on no
+  real interval ([its README](../../together/README.md)): the front server and the slice
+  service together over HTTP (the walk to a download, a slice service killed mid-slice, one
+  drained at a stop, a slice collected at start, the last lines gathered at a stop); the
+  wizard in Chromium over them (the walk to a download, signing in again across a restart);
+  and the front server running the real relay beside the real connector and the simulated
+  printer (the connector's story in the log folder with no secret, the browser walk from
+  pairing to a finished print, a restart of the front server during a print, and
+  `connector.py` downloaded from the front server and run with the machine's `uv` as far as a
+  paired connector). Every
+  other behaviour it once ran is held by a fast suite. The three walks run with the real Orca
+  too, outside the run
   ([the seam of the wizard and the front server for the printer](../orchestration/printer/seam-wizard-front-printer.md)).
 - **The Onshape integration** has no code.
 

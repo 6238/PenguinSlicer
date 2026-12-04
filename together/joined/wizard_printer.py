@@ -13,8 +13,6 @@ print card's model, and `seen(w)` gives both lists.
 
 import re
 
-from .waits import BACKSTOP_S
-
 PAIRED = re.compile(r"^Paired with (.+)\. Everyone in (.+) can now send to it\.$")
 
 
@@ -37,11 +35,6 @@ def watch(w):
 
 def seen(w):
     return w.run("return window.__seen;")
-
-
-def icon(w):
-    """The icon's word, as a user reads it."""
-    return w.page.locator("#pstat .ptext").inner_text()
 
 
 def wait_icon(w, test, what, backstop_ms=None):
@@ -78,7 +71,7 @@ def pair_in_the_details(w, front, connector):
     front.running.wait_for_event("token_collected", since=mark)
     connector.wait_for(r"paired with PenguinSlicer", "the connector's word that it is paired")
     # The icon shows the grey dot and "…" until the connector's first sync, then Free at the
-    # page's next ask (every 10 s).
+    # page's next ask (every second in the run, `PENGUIN_PRINTER_POLL_S`).
     wait_icon(w, "t === 'Free'", "the icon saying Free")
     close_details(w)
     name = w.run("return wizard.store.get().printerStatus.printer.name;")
@@ -101,10 +94,6 @@ def press_send(w):
     return w.run("return wizard.printing.model().card.id;")
 
 
-def card(w):
-    return w.run("return wizard.printing.model().card;")
-
-
 def wait_card(w, test, what, backstop_ms=None):
     """Wait until the print card's model `c` (null when there is none) passes `test`."""
     w.until(f"const c = wizard.printing.model().card; return {test};", what=what,
@@ -116,12 +105,3 @@ def last_print_note(w):
     w.until("const n = document.querySelector('#last-print'); return n && !n.hidden && n.textContent;",
             what="the last-print note")
     return w.page.locator("#last-print").inner_text()
-
-
-def notices(w):
-    return w.page.locator("#notices .n-what").all_inner_texts()
-
-
-#: A wait longer than the suite's backstop, for a real timer of the relay's that a test waits
-#: through as an event: a print gone quiet 40 s after the connector's last word.
-QUIET_BACKSTOP_MS = (BACKSTOP_S + 30) * 1000

@@ -67,13 +67,14 @@ JOB = {'id': 'j00000001', 'download_path': '/printer/download/j00000001/' + 'a' 
        'filename': 'Bracket.gcode.3mf', 'created_at': 0, 'size': 9, 'sha256': None}
 
 
-def make_loop(tmp_path, relay, printer=None, *, runner=None, executor=None, rand=None):
+def make_loop(tmp_path, relay, printer=None, *, runner=None, executor=None, rand=None,
+              **settings):
     clock = FakeClock()
     loop = RunLoop(ConnectorConfig(backend_url='https://relay.test', token='signed'), relay,
                    printer or FakePrinter(), clock=clock, sleep=clock.sleep,
                    log=lambda *a: None, executor=executor or InlineExecutor(),
                    download_dir=str(tmp_path), rand=rand or (lambda: 0.0),
-                   held_executor=runner)
+                   held_executor=runner, **settings)
     return loop, clock
 
 
@@ -308,6 +309,62 @@ def test_while_printing_the_connector_syncs_every_ten_seconds(tmp_path, relay, r
     assert runner.pending == [] and not any(relay.holds)
 
 
+def test_the_printing_rhythm_given_to_the_loop_replaces_the_ten_seconds(tmp_path, relay, runner):
+    # `run --sync-printing-seconds`: a setting for the joined suite, 10 s by default.
+    assert rl.SYNC_PRINTING_SECONDS == 10.0
+    assert make_loop(tmp_path, relay)[0].sync_printing_seconds == 10.0
+    loop, clock = make_loop(tmp_path, relay, FakePrinter(running('a.gcode.3mf')),
+                            runner=runner, sync_printing_seconds=2.0)
+    loop.tick()
+    ticks(loop, clock, 1)
+    assert len(relay.syncs) == 1
+    ticks(loop, clock, 1)
+    assert len(relay.syncs) == 2
+
+
+def test_the_taking_rhythm_given_to_the_loop_replaces_the_second(tmp_path, relay, runner):
+    # `run --sync-taking-seconds`: a setting for the joined suite, 1 s by default.
+    assert rl.SYNC_TAKING_SECONDS == 1.0
+    assert make_loop(tmp_path, relay)[0].sync_taking_seconds == 1.0
+    jobs = StepExecutor()                         # the job thread waits for a free printer
+    loop, clock = make_loop(tmp_path, relay, FakePrinter(running('Other.gcode.3mf')),
+                            runner=runner, executor=jobs, sync_taking_seconds=0.25)
+    relay.sync_job = dict(JOB)
+    loop.tick()
+    assert loop.running_job_id == JOB['id']
+    before = len(relay.syncs)
+    clock.advance(0.2)
+    loop.tick()
+    assert len(relay.syncs) == before             # not before its quarter of a second
+    clock.advance(0.05)
+    loop.tick()
+    assert len(relay.syncs) == before + 1
+
+
+def test_the_tick_given_to_the_loop_is_its_sleep_between_two_looks(tmp_path, relay):
+    # `run --tick-seconds`: a setting for the joined suite, 1 s by default. The loop sleeps
+    # it between two ticks, and a job's wait is cut into pieces no longer than it.
+    assert rl.TICK_SECONDS == 1.0
+    assert make_loop(tmp_path, relay)[0].tick_seconds == 1.0
+    loop, clock = make_loop(tmp_path, relay, tick_seconds=0.05)
+    slept = []
+
+    def sleep(seconds):
+        slept.append(seconds)
+        if len(slept) == 2:
+            loop.stop()
+
+    loop.sleep = sleep
+    loop.tick = lambda: None
+    loop.run_forever()
+    assert slept == [0.05, 0.05]
+    slept.clear()
+    loop.stopping.clear()
+    loop.sleep = lambda seconds: (slept.append(seconds), clock.advance(seconds))
+    assert loop._wait(JOB['id'], 0.12) is False
+    assert slept == pytest.approx([0.05, 0.05, 0.02])
+
+
 def test_a_paused_print_is_synced_every_ten_seconds_too(tmp_path, relay, runner):
     snapshot = dict(running('a.gcode.3mf'), state=printer_module.PAUSED)
     loop, clock = make_loop(tmp_path, relay, FakePrinter(snapshot), runner=runner)
@@ -375,6 +432,18 @@ def test_the_random_wait_is_kept_within_ten_seconds_whatever_the_source_gives(
     relay.answers.append({'stopping': True})
     loop.tick()
     assert loop.quiet_until == clock() + quiet
+
+
+def test_the_longest_random_wait_given_to_the_loop_replaces_the_ten_seconds(tmp_path, relay,
+                                                                            runner):
+    # `run --restart-jitter-seconds`: a setting for the joined suite, 10 s by default.
+    assert rl.RESTART_JITTER_SECONDS == 10.0
+    assert make_loop(tmp_path, relay)[0].restart_jitter_seconds == 10.0
+    loop, clock = make_loop(tmp_path, relay, FakePrinter(running('a.gcode.3mf')),
+                            runner=runner, rand=lambda: 0.5, restart_jitter_seconds=0.2)
+    relay.answers.append({'stopping': True})
+    loop.tick()
+    assert loop.quiet_until == clock() + 0.1
 
 
 def test_many_connectors_whose_held_syncs_close_together_do_not_all_sync_at_once(tmp_path):

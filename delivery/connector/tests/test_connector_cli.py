@@ -624,15 +624,77 @@ class TestRun(RunTestCase):
         self.run_run()
         self.assertEqual(self.loops[-1].exchange_interval, 6.0)
 
-    def test_run_takes_no_option_for_the_offers_rhythm(self):
-        """Only the connector sets its rhythm, and it is always six seconds: no option, for a
-        test or anyone else."""
-        for value in ('5', '30'):
+    def test_the_help_a_person_reads_shows_no_option_for_any_rhythm(self):
+        """The offer's rhythm is six seconds for every person; the rhythms are settings for
+        the suites only (they wait on no real time), so `run --help` names none of them."""
+        parser = main_mod.build_parser()
+        run = next(action for action in parser._actions
+                   if isinstance(action, argparse._SubParsersAction)).choices['run']
+        helped = parser.format_help() + run.format_help()
+        for option in ('--pairing-offer-seconds', '--sync-printing-seconds',
+                       '--restart-jitter-seconds', '--tick-seconds', '--sync-taking-seconds',
+                       '--start-poll-seconds', '--retry-seconds'):
+            self.assertNotIn(option, helped)
+        self.assertNotIn('SECONDS', helped)
+
+    def test_run_takes_the_offer_rhythm_a_test_gives_it(self):
+        self.write_config()
+        self.run_run(extra=['--pairing-offer-seconds', '5'])
+        self.assertEqual(self.loops[-1].exchange_interval, 5.0)
+
+    def test_run_takes_an_offer_rhythm_under_a_second(self):
+        # The relay's ten offers a minute from one address are the relay's to enforce; a
+        # joined run sets that limit higher with its offers (front server,
+        # PENGUIN_RELAY_RATE_LIMITS).
+        self.write_config()
+        self.run_run(extra=['--pairing-offer-seconds', '0.02'])
+        self.assertEqual(self.loops[-1].exchange_interval, 0.02)
+
+    def test_run_looks_syncs_while_taking_and_polls_after_a_start_at_its_defaults_unless_told(self):
+        self.write_config()
+        self.run_run()
+        loop = self.loops[-1]
+        self.assertEqual((loop.tick_seconds, loop.sync_taking_seconds, loop.start_poll_seconds,
+                          loop.retry_seconds), (1.0, 1.0, 2.0, 5.0))
+        self.run_run(extra=['--tick-seconds', '0.02', '--sync-taking-seconds', '0.03',
+                            '--start-poll-seconds', '0.04', '--retry-seconds', '0.05'])
+        loop = self.loops[-1]
+        self.assertEqual((loop.tick_seconds, loop.sync_taking_seconds, loop.start_poll_seconds,
+                          loop.retry_seconds), (0.02, 0.03, 0.04, 0.05))
+
+    def test_a_tick_taking_start_poll_or_retry_rhythm_of_zero_or_not_a_number_is_refused(self):
+        for option in ('--tick-seconds', '--sync-taking-seconds', '--start-poll-seconds',
+                       '--retry-seconds'):
+            for bad in ('0', '-1', 'inf', 'nan', 'soon'):
+                with self.assertRaises(SystemExit), mock.patch('sys.stderr', io.StringIO()):
+                    main_mod.build_parser().parse_args(['run', '--config', self.path, option,
+                                                        bad])
+
+    def test_an_offer_rhythm_of_zero_or_less_is_refused(self):
+        for bad in ('0', '-3', 'inf', 'soon'):
             with self.assertRaises(SystemExit), mock.patch('sys.stderr', io.StringIO()):
                 main_mod.build_parser().parse_args(
-                    ['run', '--config', self.path, '--pairing-offer-seconds', value])
-        run = main_mod.build_parser().parse_args(['run', '--config', self.path])
-        self.assertFalse(hasattr(run, 'pairing_offer_seconds'))
+                    ['run', '--config', self.path, '--pairing-offer-seconds', bad])
+
+    def test_run_syncs_a_print_and_waits_after_a_restart_ten_seconds_unless_told(self):
+        self.write_config()
+        self.run_run()
+        self.assertEqual((self.loops[-1].sync_printing_seconds,
+                          self.loops[-1].restart_jitter_seconds), (10.0, 10.0))
+
+    def test_run_takes_the_printing_and_restart_rhythms_a_test_gives_it(self):
+        self.write_config()
+        self.run_run(extra=['--sync-printing-seconds', '0.5', '--restart-jitter-seconds', '0'])
+        self.assertEqual((self.loops[-1].sync_printing_seconds,
+                          self.loops[-1].restart_jitter_seconds), (0.5, 0.0))
+
+    def test_a_printing_rhythm_of_zero_or_a_negative_wait_is_refused(self):
+        for option, bad in (('--sync-printing-seconds', '0'), ('--sync-printing-seconds', 'inf'),
+                            ('--sync-printing-seconds', 'soon'),
+                            ('--restart-jitter-seconds', '-1'),
+                            ('--restart-jitter-seconds', 'nan')):
+            with self.assertRaises(SystemExit), mock.patch('sys.stderr', io.StringIO()):
+                main_mod.build_parser().parse_args(['run', '--config', self.path, option, bad])
 
     def test_ctrl_c_shuts_the_executor_down_and_exits_zero(self):
         self.write_config()

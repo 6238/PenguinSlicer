@@ -102,7 +102,7 @@ and no sentence, name or line of printer delivery says "student", "mentor" or "t
   printer's connection: its tests play the printer library's callbacks on a fake, and the
   joined suite's real connector sends its reports through the real front server on the same
   machine, about the simulated printer
-  (`together/tests/test_printer.py::test_the_connectors_telemetry_reaches_the_log_folder_and_tells_its_story_with_no_secret`).
+  (`together/tests/test_printer.py::test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret`).
 - **Never reached from another machine.** Nothing is hosted yet, so no held wait has
   passed through Cloudflare and Railway.
 - Not handled, by design: stopping a print that is already running (it is stopped at the
@@ -479,7 +479,13 @@ On the connector's computer (Windows, macOS or Linux, on the printer's network):
 From the checkout, for development and the suites, the same commands are
 `python -m penguin_delivery_connector <command> --home <folder>`, and `pair` takes the
 address as `--backend <address>`; neither option is shown by `--help` or named by any
-sentence, since `connector.py` gives both itself.
+sentence, since `connector.py` gives both itself. `run` also takes its seven intervals as
+options for the suites, which wait on no real time and give figures near zero
+(`--pairing-offer-seconds`, `--tick-seconds`, `--sync-taking-seconds`,
+`--sync-printing-seconds`, `--start-poll-seconds`, `--restart-jitter-seconds`,
+`--retry-seconds`; [the table of intervals](#how-often-a-connector-talks-to-the-relay) has
+each default). `--help` shows none of them, and every person's connector runs at the
+defaults (`test_the_help_a_person_reads_shows_no_option_for_any_rhythm`).
 
 **Any address.** An address of PenguinSlicer is `http` or `https`, a host of letters,
 digits, dots and hyphens or a bracketed IPv6 literal, an optional port, and nothing else: no
@@ -538,8 +544,12 @@ no command: the command is what was typed after the file's name
 (`connector/tests/test_connector_file.py`, the template filled, loaded and called with the
 child process, the clock, the import and the screen injected).
 
-**`connector.py` with the real `uv`** (`make test-uv`, marker `uv`, never in the fast suite;
-`connector/tests/uv/test_connector_file_with_uv.py`). A toy package of the same name and
+**`connector.py` with the real `uv`** (`make test-uv`, marker `uv`, a target of its own
+beside the fast suite as `test-sim` is, since each test starts real processes over loopback;
+`connector/tests/uv/test_connector_file_with_uv.py`). They run the real `uv` for what a fake
+of it cannot show: how the installed `uv` reads the file's metadata block, fetches a wheel
+named by its address again at each start and keeps the script's environment between starts.
+A toy package of the same name and
 version (`connector/tests/uv/toy/`, one dependency `toydep==1.0`), packed by `pack_connector`
 with the real template, is served with the filled template from a loopback server on a port
 the system picks (with `Cache-Control: no-store`, as the front server serves it); a folder of
@@ -551,8 +561,11 @@ last code with the server stopped; the fallback line and a `fetch_error` with th
 answering and the packages' folder gone; a new wheel that adds a dependency; a file asking
 for `uv` `>=99` stopping with `uv`'s own sentence; `uv run connector.py` and `./connector.py`
 (the second skipped on Windows); and a folder with a space inside another project, whose
-`pyproject.toml` and folder are left as they were. First run, Fri 2026-12-04 with `uv` 0.8.14
-on an aarch64 Linux machine: 8 passed in 8.2 s. A later `uv` may keep a script's environment
+`pyproject.toml` and folder are left as they were. Fri 2026-12-04 with `uv` 0.8.14 on an
+aarch64 Linux machine: 8 passed in 3 to 4 s, nothing but loopback reached. Each test is under
+half a second but one: with the server stopped, `uv` itself waits before its one more try
+(about a second), which no setting of the connector's shortens; it is kept as the one test of
+the real `uv` falling back to the copy. A later `uv` may keep a script's environment
 otherwise; this target, run with whatever `uv` is installed, is the only check of it.
 
 **The commands in each system's form** (`commands.Commands(script, platform, executable)`,
@@ -1327,7 +1340,7 @@ clear.
 | `START_SLOW_SECONDS` | 60 s | After the command, when the stage becomes `start_not_shown` |
 | `START_SETTLE_SECONDS` | 5 min | Whole, fresh pictures without our print after the command, before "did not start" and before the printer is free for another start |
 | `LEFTOVER_END_SECONDS` | 2 min | How old a start command must be before an end naming our file, never seen going, can count at all; and how long without a whole, fresh picture makes the connector one that could not watch |
-| `START_POLL_SECONDS` | 2 s | How often the wait after the start command looks at the printer |
+| `START_POLL_SECONDS` | 2 s | How often the wait after the start command looks at the printer; `run --start-poll-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.02 s), the default unchanged |
 | `HOLD_CHECK_SECONDS` | 30 s | How often that wait asks the relay whether it still holds the job |
 
 Every figure is a guess until the real H2S is timed; the
@@ -1338,15 +1351,16 @@ asks for the measurements that set them. Every other time limit of printer deliv
 |---|---|---|---|
 | `SYNC_INTERVAL` | `run_loop.py` | 5 s | The connector's sync when nothing changes, with a relay that does not say it holds, and for an idle connector with no runner for a held sync |
 | `PROGRESS_SYNC_SECONDS` | `run_loop.py` | 1 s | With a relay that does not hold, the quickest sync while a job's progress moves |
-| `SYNC_TAKING_SECONDS` | `run_loop.py` | 1 s | With a relay that holds, the sync while the connector takes a delivery job |
-| `SYNC_PRINTING_SECONDS` | `run_loop.py` | 10 s | With a relay that holds, the sync while the printer prints or holds a paused print |
-| `RESTART_JITTER_SECONDS` | `run_loop.py` | 10 s | The longest random wait before the next sync after a relay answered that it is stopping |
+| `SYNC_TAKING_SECONDS` | `run_loop.py` | 1 s | With a relay that holds, the sync while the connector takes a delivery job; `run --sync-taking-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default unchanged |
+| `SYNC_PRINTING_SECONDS` | `run_loop.py` | 10 s | With a relay that holds, the sync while the printer prints or holds a paused print; `run --sync-printing-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default unchanged |
+| `RESTART_JITTER_SECONDS` | `run_loop.py` | 10 s | The longest random wait before the next sync after a relay answered that it is stopping; `run --restart-jitter-seconds SECONDS` (zero or more) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default unchanged |
+| `TICK_SECONDS` | `run_loop.py` | 1 s | The run loop's sleep between two looks at the printer and at the relay's answers, and the longest piece of a delivery job's wait; `run --tick-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.02 s), the default unchanged |
 | `RelayClient.HELD_SYNC_TIMEOUT` | `relay_client.py` | 75 s | How long a held sync waits for its answer |
 | `RelaySettings.held_wait_s` | `contract.py` | 55 s | How long the relay holds an idle connector's sync that asks to be held |
-| `EXCHANGE_INTERVAL` | `run_loop.py` | 6 s | How often the connector asks to trade its pairing code for a token, the fastest the relay's ten offers a minute from one address allows; no option changes it, and a `429` is waited out for its `Retry-After` |
-| `BACKOFF_START`, `BACKOFF_CAP` | `run_loop.py` | 5 s, 60 s | The first and the longest wait after a failure |
+| `EXCHANGE_INTERVAL` | `run_loop.py` | 6 s | How often the connector asks to trade its pairing code for a token, the fastest the relay's ten offers a minute from one address allows; a `429` is waited out for its `Retry-After`. Every person's connector offers every six seconds: `run --pairing-offer-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine that `--help` does not show (the joined suite gives 0.05 s, with the relay's ten offers a minute from one address raised by the front server's `PENGUIN_RELAY_RATE_LIMITS`) |
+| `BACKOFF_START`, `BACKOFF_CAP` | `run_loop.py` | 5 s, 60 s | The first and the longest wait after a failure; `run --retry-seconds SECONDS` (above zero) replaces the first for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default and the cap unchanged |
 | `LOG_EVERY`, `IDLE_LOG_EVERY` | `run_loop.py` | 1 min, 10 min | How often the connector repeats a waiting line, and its idle line |
-| `STALE_AFTER_SECONDS` | `deliveries.py` | 40 s | A connector not heard for longer than this makes the report stale |
+| `STALE_AFTER_SECONDS` | `deliveries.py` | 40 s | A connector not heard for longer than this makes the report stale; the default of `RelaySettings.stale_after_s`, which the front server sets only when its `PENGUIN_RELAY_STALE_AFTER_S` is given |
 | `PRINTER_QUIET_SECONDS` | `deliveries.py` | 60 s | A printer silent this long, past the gate, makes the report stale |
 | `PRINT_VANISH_SECONDS` | `deliveries.py` | 2 min | Reports of the print not under way, before `delivery.print_vanished` |
 | `RESTORED_VANISH_SECONDS` | `deliveries.py` | 5 min | The same, for a print taken up from its record after a restart, its start command said sent, until this process has seen it under way: the printer has the connector's `START_SETTLE_SECONDS` to show a print whose command went just before the restart |
@@ -1696,7 +1710,7 @@ connector's requests over plain HTTP as over HTTPS, always, and no field changes
 `connector_requests_per_minute` (60), `offers_per_minute` (60),
 `offers_per_address_per_minute` (10), `downloads_per_address_per_minute` (30),
 `online_s` (120), `offer_fresh_s` (90), `code_life_s` (900), `token_collection_s` (900), `record_keep_s`
-(86,400) and `tick_s` (5). No setting names a connector's version: no connector is refused
+(86,400), `tick_s` (5) and `stale_after_s` (40, `STALE_AFTER_SECONDS`). No setting names a connector's version: no connector is refused
 for its version, and whether it is out of date is decided by its abilities
 (`abilities.RELAYS`).
 
@@ -2252,8 +2266,8 @@ not collected after fifteen minutes on a fake clock is removed and the printer r
 `no_printer`, and at 14 minutes 59 seconds it is still `awaiting_connector`; `pair` with a
 model other than the H2S says so and pairs; the printer's name and model reach the record
 from the connector's settings, and a printer found by its typed address is named by the relay.
-One connector id in two groups (`relay/tests/test_relay_one_group_per_connector.py`, and joined,
-`together/tests/test_printer_one_group_per_connector.py`): a stranger offering her own code
+One connector id in two groups (`relay/tests/test_relay_one_group_per_connector.py`, and
+through the front server's cookie and routing, `front/tests/test_real_relay.py`): a stranger offering her own code
 under a paired connector's id, with no token or with a token of another group, is never on
 offer, and typing it pairs nothing; a stranger's offer made before a group paired the
 connector, typed into her own group after that pairing (its token collected or not), pairs
@@ -3641,11 +3655,12 @@ raises harms nothing). Both halves together, in `tests/test_telemetry_together.p
 telemetry reports and printer messages made in one interleaved order arrive whole, each in
 its own order, none twice, some heard before the pairing and with a `429` in the middle.
 The suite's guard (`tests/secret_guard.py`) reads every printer message offered for
-sending, raw bytes decoded, for the access code. Joined across the real processes, in
-`together/tests/test_printer.py`: every message of a print in the log folder as the
-simulated printer sent it; the first kept the whole report of a printer that sends only
-changes after (scenario `changes_only`); none kept before the pairing; none lost or kept
-twice across a restart of the front server; none with the setting off.
+sending, raw bytes decoded, for the access code. Across a restart of the front server,
+`tests/test_telemetry_together.py::test_across_a_restart_of_the_front_server_no_printer_message_is_lost_or_kept_twice`:
+the relay restarted after the first, second or third request that carried messages, each
+`seq` written once, in the printer's order, under one `boot`. Joined across the real
+processes, in `together/tests/test_printer.py`, only that the simulated printer's messages
+reach the log folder at all, in the connector's story.
 
 ### The words
 

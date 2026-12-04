@@ -61,7 +61,7 @@ says.
   [the progress report](contracts/progress-report.md). Each describes the code as built
   unless it says otherwise; a shape fixed and not yet built is written under a heading
   "To be built" in its contract, with its example under `contracts/examples/to-be-built/`
-  ([Shapes not yet built](contracts/README.md#shapes-not-yet-built)). Four scripts beside
+  ([Shapes not yet built](contracts/README.md#shapes-not-yet-built)). Five scripts beside
   them, standard library only, hold the components to the contracts:
   `python3 contracts/scripts/check_user_words.py` checks the error report's words (the
   service's two sentences for a failure of the service, no word of the inside of the
@@ -69,10 +69,15 @@ says.
   before its rename); `python3 contracts/scripts/check_to_be_built.py` holds the examples
   not yet built to their rules; `python3 contracts/scripts/check_no_old_name.py` fails when
   the printer connector's name of before its rename is in any tracked file's text or name,
-  but the dated records under `docs/`, the words tests and Python's thread flag; and
+  but the dated records under `docs/`, the words tests and Python's thread flag;
   `python3 contracts/scripts/make_nesting_plates.py --check` checks the shared plates of
   nested parts that hold the wizard's and the slice service's placement checks in
-  agreement (without `--check` it writes them). The fast suites run all four;
+  agreement (without `--check` it writes them); and
+  `python3 contracts/scripts/make_settings_bounds.py --check` checks the shared values of
+  every setting of the real table at its bounds, with the contract's verdict on each, which
+  hold the wizard's reading of what a user types and the slice service's check of the
+  overrides in agreement (without `--check` it writes them; run it again when the table
+  changes). The fast suites run all five;
   `check_to_be_built.py` and `check_no_old_name.py` also have a `--self-test` that plants
   the faults each must find.
 - **The wizard looks like the mockup.**
@@ -103,7 +108,7 @@ says.
 | `delivery/` (built, the front server running its relay, joined against the simulated printer and unproven at the H2S; of [printer delivery after the first prints](docs/plans/2026-12-04-printer-after-first-prints-plan.md), built through PR-7: the rename, the contracts, abilities, the printer's messages passed on in telemetry into the front server's log folder with the connector's log file and no `record` command, `connector.py` served by the front server and fetching the connector's code at each start, any address with no redirect followed, an offer every six seconds, the connection check, the connector's screen with everything else in its log file and `note` reports, and scenarios of whole messages cut from the log; the pull requests after it are not built, each named under "To be built" in its details; the command that prints the connectors still on the relay's previous key is the front server's) | `make -C delivery test` | `install`, `test-parallel`, `test-repeat`, `slowest`, `coverage`, `test-properties`, `test-sim` (simulated printer), `test-upstream`, `upgrade-printer-library`, `test-together`, `together`, `test-uv` (`connector.py` with the installed `uv` over loopback), `hardware-smoke`, `printer-messages LOG=<folder>` (a summary of the printer messages in a log folder, by connector, key path and hour), `printer-messages-secret LOG=<folder>` (fails when the printer's access code is in any of them), `scenario-from-log LOG= CONNECTOR= FROM= TO= OUT= [SETTINGS=] [SERIAL=]` (a stretch of one connector's printer messages as a scenario of the simulated printer) |
 | `wizard/` (phase 2 built but for the previous release's page against the new front server, which waits for a second release: its project, build, trials, geometry, retrying, the panel as a whole, who the user is and the configuration, the browser's storage, the worker's part pictures, the Parts step, the Layout step, the Settings step with advanced settings, the Preview step's submitting, following and failures, the layer preview with the result around it, a sliced plate that expires, the Send step with Download, coming back, reloading for a new version and the reports about itself; and of phase 5, every item but the paired printer's name on the Layout step's figures line (not built): the printer-status icon and its details, pairing, Send, the print card, the last-print note and coming back to the Send step, joined with the real front server and relay against the simulated printer and unproven at the H2S) | `make -C wizard test` (runs `check-node`, `test-page`, the page's tests on Node, and `test-tools`, the tools' tests in pytest) | `install` (runs `check-node`, `sync` and `install-browser`), `test-browser`, `build` (writes `wizard/dist/`), `look` (the panel's pictures beside the mockup's), `look-parts` (the kept parts' pictures), `look-parts-step` (the Parts step's pictures beside the mockup's), `look-layout-step` (the Layout step's), `look-settings-step` (the Settings step's and advanced settings' pictures beside the mockup's), `look-preview-step` (the slicing card's and the failures' pictures beside the mockup's; broken, as are `look-print-card` and `look-final-fixes`: each stops before its last picture, cause not found, [the closing record](docs/orchestration/printer/records/printer-closing-leftovers.md#targets-missed)), `look-result-send` (the result's, the expired message's and the Send step's pictures beside the mockup's), `look-printer` (the printer-status icon's and the printer details' pictures beside the mockup's), `look-pairing-send` (the Send step with a printer, pairing and unpairing, beside the mockup's), `look-print-card` (the print card after Send in each stage, and the screens the mockup never drew), `look-final-fixes` (the screens the final review's fixes changed, beside the mockup's nearest), `look-panel-feedback` (the Parts step's, the Settings step's and advanced settings' screens the owner's phase 2 review changed), `look-panel-2` (the slicing card, the sizes, a failure of the service and the Send step with no printer paired, as the same review changed them), `look-invalidation` (the screens item 22's review changed: a part waited for on the Preview step, the Send tab held after a slice that ended out of date, the configuration read again on the Send step), `look-final-slice` (two Preview failures and an instance beside the plate in the words "print the rest later", as the final review's round 1 changed them), `look-wizard-r1` (the Layout step's status line at the top and messages under the view, and the Parts step's red message kept in sight, as the same round changed them), `look-wizard-r2` (a slice still waiting when the slice service stops, without the line that it began again, and the Layout step after one of two too-close parts was removed, as round 2 changed them), `look-wizard-r3` (the Layout step with a tab held, the panel line drawn over the top of the step, as round 3 changed it), `look-layout-selection` (the Layout step's selection colour, one and several selected, a selected instance breaking a rule, and a lay carried to every instance of a part, items 29 and 30), `measure-layout` (the Layout view's frame rate at 150 instances), `measure-preview` (the layer preview's figures and test renders on the first trial's plates), `offered-faces` (the poses the slice service's real-Orca suite slices), `trials` (runs `trials-preview` and `trials-geometry`), `trials-parts`, `trials-serve` |
 | `front/` (phase 2 built but for the tests that run the previous release's page and the previous slice service against the new front server, which wait for a second release: the project, the buckets' folder form, the rules for every request, the log's writer, the development identity and the cookie, the pages, the current group's check, the configuration, the table of settings, the user key, uploading a part, submitting a plate configuration, following every slice job to its stored sliced file, asking about a slice job, progress streams, the sliced file and its details, the two-hour rule with its sweep, collecting at start, the log's gathering of the slice service's lines, the page's reports about itself and the tests across the whole; and of phase 5, against a stand-in relay only, items 1 to 9 of its details' list: the stand-in, the store for the relay's records, the relay's keys and its start and stop, routing the connector's requests, the page's printer requests, the description and SHA-256 with the send's checks, the sliced file's second rule, delivery jobs' progress streams, and the relay's lines and the connectors' telemetry in the log; and item 10, printer delivery's real relay joined, which the command now runs, built and tested against the simulated printer only, unproven at the H2S; and item 11, the command `python -m penguin_front previous-key-connectors` that prints the connectors still to be given a new token, with the development identity's warning on an address other than loopback) | `make -C front test` | `install`, `test-parallel`, `coverage`; the tests against R2 and against a hosted front server come with phase 3 and have no target yet |
-| `together/` (phase 2, built: the front server and the slice service run together over HTTP, and the wizard's build driven in Chromium over them, with a walk of each with the real Orca; and of phase 5, built and joined against the simulated printer, unproven at the H2S: the front server running the real relay beside the real connector and the simulated printer, over HTTP, `tests/test_printer.py`, and with the wizard in Chromium from pairing to a finished print, `tests/test_browser_printer.py`, the connector offering its pairing code every 6 s with no option; a pair failing at the login read from the log folder, and the connector's screen dated and across a restart; the connector's story in the front server's log folder, the simulated printer's messages in that folder as it sent them (none before the pairing, none lost or kept twice across a restart, none with `PENGUIN_PRINTER_MESSAGES=off`), one group per connector, and the print card's figures kept across a restart of the front server; the joined test of a connector of the previous version against the real front server was retired with the connector's rename, since the names on the wire changed with no old form kept and no version had been released, and old and new together are tested again with abilities, in printer delivery's suite and through the front server, a joined test against the real front server not being built ([the design of Thu 2026-12-03](docs/specs/2026-12-03-printer-after-first-prints-design.md), "Old and new together")) | none: it is the joined suite, `make -C together test` (builds the wizard first) | `install`, `wizard-build`, `test-orca` (the three walks with the real Orca; it takes the real-Orca lock itself), `test-connector-file` (`connector.py` downloaded from the real front server and run with this machine's `uv`; needs the package index or `uv`'s cache) |
+| `together/` (a smoke run of eleven tests, each for what only real processes show, waiting on no real interval, each bounded, [its README](together/README.md); phase 2, built: the front server and the slice service run together over HTTP, and the wizard's build driven in Chromium over them, with a walk of each with the real Orca; and of phase 5, built and joined against the simulated printer, unproven at the H2S: the front server running the real relay beside the real connector and the simulated printer, over HTTP, `tests/test_printer.py`, the connector's story in the front server's log folder with no secret, with the wizard in Chromium from pairing to a finished print and across a restart of the front server during a print, `tests/test_browser_printer.py`, and `connector.py` downloaded from the real front server and run with this machine's `uv` as far as a paired connector, `tests/test_connector_file.py`; the joined test of a connector of the previous version against the real front server was retired with the connector's rename, since the names on the wire changed with no old form kept and no version had been released, and old and new together are tested again with abilities, in printer delivery's suite and through the front server, a joined test against the real front server not being built ([the design of Thu 2026-12-03](docs/specs/2026-12-03-printer-after-first-prints-design.md), "Old and new together")) | `make -C together test-guard` (the Makefile's guard on `TESTS`, no server); the joined suite is `make -C together test` (runs `test-guard` and builds the wizard first; eleven tests in about 22 s, each under its bound of 10 s, the ten slowest printed) | `install` (also runs `connector-dependencies`, the wheels of the connector's pinned dependencies for the test of `connector.py`), `wizard-build`, `test-orca` (the three walks with the real Orca; it takes the real-Orca lock itself) |
 
 ## Terms
 
@@ -127,6 +132,16 @@ file, nothing else.
 - A test never sleeps and never waits a number of seconds to see whether something has
   happened: time passes through a fake clock that the test moves, and a test waits on an
   event, never on a duration.
+- No test waits on real time, across real processes included. An interval a joined test
+  would wait through (a component's poll, hold, offer, sync or step) is a setting of that
+  component, given the way it already takes settings, with its default unchanged and a fast
+  test of the setting; the joined suite sets it near zero
+  ([together/README.md, "No real waits"](together/README.md#no-real-waits)). A joined test
+  over its bound fails; find the wait, never raise the bound.
+- Each behaviour is tested once, at the lowest level that can show it. The joined suite is
+  a smoke run of what only real processes show (the real parts agree, start, and survive a
+  stop or a restart); before adding a joined test, name what it shows that no fast test can,
+  and otherwise write the fast test in the component that owns the behaviour.
 - Code that talks over a network or depends on the order of events is tested with fakes
   that let the test put the events in an exact order.
 - The fast suites use no real Orca, no real printer and no fixed ports, and must pass in
@@ -172,34 +187,48 @@ file, nothing else.
 - **A running slice service is one slice service process.** Its slice jobs live in that
   process's memory; a client keeps talking to the process that accepted its slice job,
   and a server with several worker processes behind one address loses slice jobs.
-- **A pairing across real processes takes up to six seconds.** The connector offers its
-  code at once when `run` starts and then every six seconds, with no option; the code typed
-  in between is collected only at the next offer. A joined test waits for the offer's line
-  in the front server's log before it types the code, then for `token_collected`. One
-  unpaired connector uses its address's whole ten offers a minute, so a test that needs the
-  connector to make no offer for a while (across a restart of the front server) holds it up
-  (`joined/printer.py`, `hold_up` and `let_go`). The page's tab that paired asks the
-  printer's status every second for up to thirty seconds, so its icon turns within a second
-  of the connector's first report.
+- **A pairing across real processes takes up to six seconds by default.** The connector
+  offers its code at once when `run` starts and then every six seconds; the code typed in
+  between is collected only at the next offer. A joined test waits for the offer's line in the
+  front server's log before it types the code, then for `token_collected`. The page's tab that
+  paired asks the printer's status every second for up to thirty seconds, so its icon turns
+  within a second of the connector's first report. The joined suite gives the connector
+  `run --pairing-offer-seconds 0.05`; an idle connector offering that often meets the relay's
+  ten offers a minute from one address within a second, so the run raises that count with the
+  front server's `PENGUIN_RELAY_RATE_LIMITS`, as it does the relay's 120 syncs and 120 asks of
+  the status a minute. A near-zero interval in a joined run needs every count a minute it
+  drives past raised the same way, never a longer interval.
+- **The connector's intervals are settings its help does not show.** Every person's connector
+  runs at the defaults (an offer every six seconds, as the design says). `run` takes
+  `--pairing-offer-seconds`, `--tick-seconds`, `--sync-taking-seconds`,
+  `--sync-printing-seconds`, `--start-poll-seconds`, `--restart-jitter-seconds` and
+  `--retry-seconds` for the suites only, which wait on no real time; `--help` names none of
+  them, and a fast test holds that. A new interval of the connector's is added the same way,
+  never hard-coded.
 - **The connector's screen holds only what a person needs; everything else is in its log
   file.** `run` writes each try, wait and step of a delivery job to `logs/connector.log` in
-  its home, not to the screen, and sends each as a `note` report. A joined test waits for
-  such a line with `Connector.wait_for_logged` (inotify on the log file), and on the screen
-  (`Connector.wait_for`) only for the lines the screen has: paired, unpaired, the server or
-  the printer silent and back, a print arrived, started and ended, stopping.
-- **The joined test of `connector.py` needs the package index.** `make -C together
-  test-connector-file` downloads `connector.py` from the real front server and runs it with
-  this machine's `uv`, which fetches the connector's five pinned dependencies from the
-  public Python package index, or from `uv`'s cache; it is kept out of `make -C together
-  test`. A front server hands out `connector.py` only when told its own address
-  (`PENGUIN_BASE_URL`) and asked at that host and port; the joined suite's
-  `FrontServer(with_its_address=True)` starts once to learn a port the system picks, then
-  again on it with the setting.
+  its home, not to the screen, and sends each as a `note` report. A joined test waits on the
+  screen (`Connector.wait_for`) only for the lines the screen has: paired, unpaired, the
+  server or the printer silent and back, a print arrived, started and ended, stopping.
+- **The joined test of `connector.py` takes the connector's dependencies from a folder, not
+  the package index.** `make -C together install` writes their wheels into
+  `together/.connector-wheels/` (the target `connector-dependencies`; run it again when a pin
+  in `delivery/connector/pyproject.toml` changes), and the test gives `uv` that folder with
+  `UV_NO_INDEX` and `UV_FIND_LINKS`, so the test reaches nothing but loopback. A front server
+  hands out `connector.py` only when told its own address (`PENGUIN_BASE_URL`) and asked at
+  that host and port; the joined suite's `FrontServer(with_its_address=True)` starts once to
+  learn a port the system picks, then again on it with the setting.
+- **A passing run is quiet.** A suite whose passing run prints a line per test or a warning
+  summary fills an agent's context: the wizard's Node suite prints one line through its own
+  reporter (`wizard/scripts/quiet-reporter.mjs`), and a warning is fixed at its source or
+  filtered by its exact category, message and module with the reason beside it (printer
+  delivery's `pyproject.toml`).
 - **An upload over loopback is over before anything can see it.** The kernel's buffers take a
   whole small sliced file at once, so the share sent jumps to 100. To see it rise, the
   simulated printer reads at a pace (`--upload-bytes-per-second`) and the file must be larger
   than the buffers (the joined suite pads it to 8 MB). The page asks the printer's status
-  every ten seconds, so the icon shows a share only for an upload longer than that.
+  every ten seconds (every 50 ms in the joined suite, `PENGUIN_PRINTER_POLL_S`), so the icon
+  shows a share only for an upload longer than that.
 - **A front server environment made before the relay joined cannot collect its tests.**
   The front server depends on `delivery/relay/` as a path dependency; a worktree whose
   `front/` environment was installed before that fails `make -C front test` at collection

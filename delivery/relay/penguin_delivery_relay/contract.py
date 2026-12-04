@@ -5,6 +5,8 @@ does any work."""
 from dataclasses import dataclass, field
 from typing import Optional
 
+from .deliveries import STALE_AFTER_SECONDS
+
 
 # -- the exceptions -------------------------------------------------------------------------
 
@@ -93,8 +95,9 @@ class SliceUse:
 @dataclass(frozen=True)
 class RelaySettings:
     """Every figure of the relay's, with its default. The front server sets
-    `printer_messages` and no other field. The connector's requests are taken over plain
-    HTTP as well as HTTPS, always."""
+    `printer_messages`, and `held_wait_s`, `stale_after_s` and the counts a minute only when
+    its settings give them (contracts/relay-caller.md). The connector's requests are taken
+    over plain HTTP as well as HTTPS, always."""
 
     #: The held wait: the longest the relay holds an idle connector's sync that asks to be held
     #: (connector_app.py, README-details.md "How often a connector talks to the relay").
@@ -113,7 +116,7 @@ class RelaySettings:
     #: A connector is online while its last sync is at most this old.
     online_s: float = 120.0
     #: An offer of a pairing code counts as made now while it was last repeated within
-    #: this many seconds (the connector repeats it every 30 s).
+    #: this many seconds (the connector repeats it every 6 s).
     offer_fresh_s: float = 90.0
     #: A pairing code is on offer for at most this long after its first offer, however
     #: often it is repeated (the connector makes a new code when it runs out).
@@ -125,6 +128,10 @@ class RelaySettings:
     record_keep_s: float = 24 * 60 * 60.0
     #: How often the relay's own thread does its round (`tick`).
     tick_s: float = 5.0
+    #: No word from the connector for longer than this while a print runs, and its report is
+    #: marked stale (deliveries.STALE_AFTER_SECONDS). Shorter only for a joined run whose
+    #: connector syncs a running print more often than its ten seconds.
+    stale_after_s: float = STALE_AFTER_SECONDS
     #: Connector telemetry's limits (README-details.md, "Connector telemetry"). A paired connector:
     #: requests a minute (`429` past them), reports kept a minute (the rest sent later) and
     #: reports kept a day (the rest dropped, with one line).

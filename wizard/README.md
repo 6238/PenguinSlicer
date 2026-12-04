@@ -3119,10 +3119,10 @@ joined suite runs it over the real chain (the last item below). Built:
   over the real front server, the real relay, the real connector and the simulated printer, on one
   machine: from a page with no printer paired, through pairing in the printer details, slicing
   and Send, to a finished print and the last-print note, the print card and the icon following
-  every stage; and the common cases around it (a send refused because another user's plate got
-  there first, Cancel sending in time and too late, a refresh, a restart of the front server and
-  the connector switched off during a print, unpairing), and once with the real
-  Orca. Where the two sides read the contract differently is recorded beside the build records
+  every stage; and a restart of the front server during a print; and once with the real
+  Orca. The common cases around it (a send refused because another user's plate got there
+  first, Cancel sending in time and too late, a refresh, the connector switched off during a
+  print, unpairing) are held by the wizard's own tests against its stand-in. Where the two sides read the contract differently is recorded beside the build records
   ([the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md)).
 - **Not built: the paired printer's name on the Layout step.** The line of printer and plate
   figures ([What is on the step](#what-is-on-the-step)) is to name the paired printer by the

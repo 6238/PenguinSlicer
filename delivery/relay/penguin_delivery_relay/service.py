@@ -322,7 +322,8 @@ class Relay:
         self._log_function = log
         self._keys = secret_keys
         self.settings = settings if settings is not None else RelaySettings()
-        self.engine = PrinterRelay(clock=clock.now, key=printer_key)
+        self.engine = PrinterRelay(clock=clock.now, key=printer_key,
+                                   stale_after_s=self.settings.stale_after_s)
         self.limiter = RateLimiter(clock.now)
         self._lock = threading.RLock()
         self._groups = {}               # group -> _Group, once its records are read

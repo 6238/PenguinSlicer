@@ -20,7 +20,9 @@ from simulator.printer import SimulatedPrinter, load_scenario
 pytestmark = pytest.mark.simulator
 
 ACCESS_CODE = '40917253'
-#: A short wait for the first message: the simulated printer answers at once or never.
+#: The bound on the wait for the first message where the simulated printer sends one: the
+#: wait ends when the message arrives, at once. Where the test has made it send none, the wait
+#: is given no time (`nothing_will_come`).
 FIRST_MESSAGE_WAIT_S = 1.0
 SENTENCES = {
     'ports': 'This computer cannot reach the printer at that address',
@@ -43,11 +45,15 @@ def nobody_listens():
 def status(tmp_path, monkeypatch):
     """`status(printer, serial=, access_code=)`: the screen of `status` on settings that name
     the simulated printer, and its exit status."""
-    monkeypatch.setattr(connector_main, 'run_check',
-                        functools.partial(connection_check.check,
-                                          first_message_wait_s=FIRST_MESSAGE_WAIT_S))
-
-    def run(printer, *, serial=None, access_code=None):
+    def run(printer, *, serial=None, access_code=None, nothing_will_come=False):
+        """`nothing_will_come`: the test has made the printer send no message, so the first
+        message's wait can only run out; it is given no time and turns of a hundredth of a
+        second, and the test then waits on the printer's own record, never on the clock."""
+        if nothing_will_come:
+            monkeypatch.setattr(connection_check, 'POLL_S', 0.01)
+        monkeypatch.setattr(connector_main, 'run_check', functools.partial(
+            connection_check.check,
+            first_message_wait_s=0.0 if nothing_will_come else FIRST_MESSAGE_WAIT_S))
         cfg.save_config(cfg.ConnectorConfig(
             backend_url=nobody_listens(), connector_id='d3f8a61c09b27e450',
             printer_ip='127.0.0.1', printer_serial=serial or printer.serial,
@@ -112,20 +118,21 @@ def test_a_wrong_access_code_fails_the_login(printer, status):
 
 def test_a_wrong_serial_fails_the_first_message(printer, status):
     sim = printer('whole_print')
-    _code, screen = status(sim, serial='0930SIM00000999')
+    _code, screen = status(sim, serial='0930SIM00000999', nothing_will_come=True)
     assert failed_step(screen) == 'first_message'
     assert SENTENCES['first_message'] in screen, screen
-    assert sim.subscriptions and all('0930SIM00000999' in topic for topic in sim.subscriptions)
+    assert sim.wait_for(lambda: sim.subscriptions)
+    assert all('0930SIM00000999' in topic for topic in sim.subscriptions)
 
 
 def test_a_printer_that_takes_the_login_and_sends_nothing_fails_the_first_message(
         printer, status):
     quiet = {**load_scenario('whole_print'), 'pushall': 'ignore'}
     sim = printer(quiet)
-    _code, screen = status(sim)
+    _code, screen = status(sim, nothing_will_come=True)
     assert failed_step(screen) == 'first_message'
     assert SENTENCES['first_message'] in screen, screen
-    assert sim.pushalls >= 1 and not sim.published
+    assert sim.wait_for(lambda: sim.pushalls >= 1) and not sim.published
 
 
 def test_a_file_port_that_refuses_the_login_fails_the_file_port(printer, status):

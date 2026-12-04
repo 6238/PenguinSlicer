@@ -13,10 +13,11 @@ ports the system chooses, with fresh folders.
   answers it (the printer's address, serial and access code), gives the pairing code it
   shows; then `run --home <folder>` is the connector itself, stopped by Ctrl-C (`SIGINT`) as a
   person stops it, and started again from the same folder. Its screen is the process's
-  output (`wait_for`, `screen`); every other line is in its log file (`wait_for_logged`).
+  output (`wait_for`, `screen`); every other line is in its log file.
 - `FetchedConnector`: the same, as a person gets it: `connector.py` downloaded from the
-  running front server and run with this machine's `uv` (`make -C together
-  test-connector-file`).
+  running front server and run with this machine's `uv`, which is told of no package index
+  and given the folder of wheels `make -C together install` filled, so that the connector's
+  code from the front server on loopback is the one thing it fetches over a network.
 
 Both run from printer delivery's environment (`make -C delivery install`), the fetched
 connector from the environment `uv` makes for it. Nothing here imports printer delivery's
@@ -24,46 +25,53 @@ code.
 """
 
 import os
-import platform
 import re
 import signal
 import subprocess
 from pathlib import Path
 
-from .file_changes import FileChanges
 from .paths import ROOT
 from .processes import Running
 from .servers import _clean_environ, _each
-from .waits import BACKSTOP_S, Backstop
+from .waits import BACKSTOP_S
 
 DELIVERY = ROOT / "delivery"
 DELIVERY_PYTHON = DELIVERY / ".venv" / "bin" / "python"
 LOOPBACK = "127.0.0.1"
 #: Seconds between the simulated printer's status documents once a print has started
-#: (`--step-seconds`; 3 by default): short, so a print of the scenario's seven documents
-#: takes a few seconds.
-STEP_S = 0.5
-#: Seconds between the connector's offers of its pairing code: its own rhythm, printer
-#: delivery's EXCHANGE_INTERVAL, which no option changes. A pairing waits at most this long for
-#: the offer after the code is typed.
-OFFER_S = 6
+#: (`--step-seconds`; 3 by default): short, so a print of the scenario's seven documents takes
+#: under a second, and several of the connector's looks at the printer long
+#: (`CONNECTOR_INTERVALS`), so that every stage reaches the relay and the page.
+STEP_S = 0.1
+#: Seconds between the connector's offers of its pairing code (`run --pairing-offer-seconds`, a
+#: setting the connector's help does not show; 6 by default, printer delivery's
+#: EXCHANGE_INTERVAL), so that a pairing waits at most that long for the offer after the code is
+#: typed. The relay's ten offers a minute from one address are raised for the run
+#: (joined.servers.FRONT_INTERVALS).
+OFFER_S = 0.05
 #: This machine's `uv`, which runs a downloaded `connector.py` (`$UV`, else `uv` on the path).
 UV = os.environ.get("UV") or "uv"
-#: The backstop of a command run with `uv`, which may fetch the printer connector's
-#: dependencies from the package index the first time.
-UV_BACKSTOP_S = 300
-
-
-def _futex_with_timeout(number):
-    """A test of `/proc/<pid>/task/<tid>/syscall`'s fields: the thread is in the system call
-    `futex` (numbered `number` on this machine) with a time limit, which is how CPython's
-    wait on an event with a timeout (the connector's loop between two passes) shows."""
-    return lambda fields: fields[0] == str(number) and len(fields) > 4 and fields[4] != "0x0"
-
-
-#: The futex system call's number by machine: a thread waiting on a timed event is in it.
-_MAIN_THREAD_IN_TIMED_WAIT = {"aarch64": _futex_with_timeout(98),
-                              "x86_64": _futex_with_timeout(202)}
+#: The folder `make -C together install` fills with the wheels of the printer connector's
+#: pinned dependencies and of theirs (`connector-dependencies`). A test gives `uv` this folder
+#: as its only place to find packages, in place of the public package index
+#: (`UV_NO_INDEX`, `UV_FIND_LINKS`), so the one thing it fetches over a network is the
+#: connector's code, from the front server on loopback.
+CONNECTOR_WHEELS = ROOT / "together" / ".connector-wheels"
+#: The interpreter `uv` runs the file with: the joined suite's own, the one the wheels were
+#: made for, and never one `uv` would download.
+UV_PYTHON = ROOT / "together" / ".venv" / "bin" / "python"
+#: The connector's other rhythms, shortened for the run so that no test waits on real time
+#: (delivery/README-details.md, "Running the connector"): its look at the printer and at the
+#: relay's answers (`--tick-seconds`, 1 s by default); its sync while it takes a delivery job
+#: (`--sync-taking-seconds`, 1 s), so the share sent is seen rising; its look at the printer
+#: after the start command (`--start-poll-seconds`, 2 s); its sync while the printer prints
+#: (`--sync-printing-seconds`, 10 s); its longest wait after a relay that says it is stopping
+#: (`--restart-jitter-seconds`, 10 s); and its first wait after a request that failed, as one
+#: does while the front server restarts (`--retry-seconds`, 5 s, doubled at each failure). The
+#: relay's counts a minute are raised to match (joined.servers.FRONT_INTERVALS).
+CONNECTOR_INTERVALS = ("--tick-seconds", 0.02, "--sync-taking-seconds", 0.05,
+                       "--start-poll-seconds", 0.02, "--sync-printing-seconds", 0.05,
+                       "--restart-jitter-seconds", 0.05, "--retry-seconds", 0.05)
 
 
 class SimulatedPrinter:
@@ -169,11 +177,13 @@ class Connector:
         self.code = found.group(1)
         return self.code
 
-    def start(self):
-        """`run`, the connector itself, from its home, offering its pairing code every six
-        seconds until it is typed."""
+    def start(self, offer_s=OFFER_S):
+        """`run`, the connector itself, from its home, offering its pairing code every `offer_s`
+        seconds until it is typed, with the run's shorter rhythms (`CONNECTOR_INTERVALS`)."""
         self.starts += 1
-        self.running = Running(f"connector-{self.starts}", self._command("run"),
+        self.running = Running(f"connector-{self.starts}",
+                               self._command("run", "--pairing-offer-seconds", offer_s,
+                                             *CONNECTOR_INTERVALS),
                                cwd=DELIVERY,
                                env=_clean_environ({}), log_path=self.home / "connector.log")
         return self
@@ -189,68 +199,17 @@ class Connector:
     def restart(self):
         return self.start()
 
-    def hold_up(self):
-        """Stop the connector where it stands (`SIGSTOP`, as a computer too busy to run it does),
-        once its loop's thread is in its wait between two passes, so that the wait it is in
-        is the one held up; `let_go` lets it run on. The monotonic clock the connector measures
-        its waits on keeps counting while it is stopped, and the wall clock with it."""
-        in_wait = _MAIN_THREAD_IN_TIMED_WAIT.get(platform.machine())
-        status = Path(f"/proc/{self.running.pid}/task/{self.running.pid}/syscall")
-        stop = Backstop(BACKSTOP_S, "the connector's loop in its wait between two passes")
-        while in_wait is not None:
-            try:
-                fields = status.read_text().split()
-            except OSError:
-                break                       # not readable here: stopped wherever it stands
-            if fields and in_wait(fields):
-                break
-            if not stop.left():
-                stop.fail("never in its wait", [" ".join(fields)])
-            os.sched_yield()                # give the processor to others between two reads
-        self.running.signal(signal.SIGSTOP)
-
-    def let_go(self):
-        self.running.signal(signal.SIGCONT)
-
-    def wait_for(self, pattern, what, since=0, backstop_s=BACKSTOP_S):
+    def wait_for(self, pattern, what, since=0):
         """The first line of its screen from `since` on matching `pattern`. The screen holds
-        only what a person needs; everything else is in its log file (`wait_for_logged`)."""
+        only what a person needs; everything else is in its log file, which no joined test
+        reads."""
         return self.running.wait_for_line(lambda line: re.search(pattern, line.text), what,
-                                          since=since, backstop_s=backstop_s)
+                                          since=since)
 
     def screen(self):
         """Every line the connector's processes have written to the screen, oldest first."""
         return [line.text for running in _each(self.previous, self.running)
                 for line in running.lines]
-
-    @property
-    def log_file(self):
-        return self.home / "logs" / "connector.log"
-
-    def logged(self):
-        """The lines of its log file (`logs/connector.log` in its settings folder), oldest
-        first; none before `run` has written one."""
-        try:
-            return self.log_file.read_text(encoding="utf-8", errors="replace").splitlines()
-        except FileNotFoundError:
-            return []
-
-    def log_mark(self):
-        """A place in the log file: a later `wait_for_logged(since=…)` looks only after it."""
-        return len(self.logged())
-
-    def wait_for_logged(self, pattern, what, since=0, backstop_s=BACKSTOP_S):
-        """The first line of its log file from `since` on matching `pattern`, woken by each
-        change of the file (inotify), behind the backstop."""
-        stop = Backstop(backstop_s, f"the connector's log file: {what}")
-        with FileChanges(self.home, self.log_file.parent) as changes:
-            while True:
-                lines = self.logged()
-                for text in lines[since:]:
-                    if re.search(pattern, text):
-                        return text
-                if not changes.wait(stop.left()):
-                    stop.fail("not seen", lines[-20:])
 
     def config_text(self):
         return (self.home / "config.toml").read_text()
@@ -263,10 +222,14 @@ class Connector:
 class FetchedConnector(Connector):
     """The printer connector as a person gets it: `connector.py` downloaded from the running
     front server with no sign-in, into a folder of its own, and started with `uv run`, which
-    fetches its code from that front server (and its dependencies from the package index) at
-    each start. Its settings folder is the one beside the file, `printer-connector`; the
-    address is the one the file names, so no command gives either. `uv` is this machine's,
-    with its own cache."""
+    fetches its code from that front server at each start. Its settings folder is the one
+    beside the file, `printer-connector`; the address is the one the file names, so no
+    command gives either.
+
+    `uv` is this machine's, and reaches nothing but loopback: it is told of no package index
+    (`UV_NO_INDEX`), so the connector's pinned dependencies come from the folder of wheels
+    that `make -C together install` filled (`CONNECTOR_WHEELS`), its cache is a fresh folder
+    of the test's, and the interpreter is the joined suite's own, never one downloaded."""
 
     #: The settings folder `connector.py` keeps beside itself.
     SETTINGS = "printer-connector"
@@ -276,6 +239,16 @@ class FetchedConnector(Connector):
         self.folder.mkdir(parents=True, exist_ok=True)
         self.front = front
         self.script = self.folder / "connector.py"
+        assert list(CONNECTOR_WHEELS.glob("*.whl")), (
+            f"{CONNECTOR_WHEELS} holds no wheel: run `make -C together install`, which fills "
+            "it with the printer connector's dependencies")
+        env = {k: v for k, v in _clean_environ({}).items()
+               if not k.startswith("UV_") and k != "VIRTUAL_ENV"}
+        env.update({"UV_NO_INDEX": "1", "UV_FIND_LINKS": str(CONNECTOR_WHEELS),
+                    "UV_CACHE_DIR": str(self.folder.parent / "uv-cache"),
+                    "UV_PYTHON": str(UV_PYTHON), "UV_PYTHON_DOWNLOADS": "never",
+                    "UV_NO_CONFIG": "1"})
+        self.env = env
         super().__init__(self.folder / self.SETTINGS, front.url, printer)
 
     def download(self):
@@ -291,10 +264,10 @@ class FetchedConnector(Connector):
     def _command(self, *args):
         return [UV, "run", "--quiet", str(self.script), *(str(a) for a in args)]
 
-    def command(self, *args, timeout=UV_BACKSTOP_S):
+    def command(self, *args):
         """One command of the file, as `uv run connector.py <args>`: the finished process."""
         return subprocess.run(self._command(*args), capture_output=True, text=True,
-                              cwd=self.folder, env=_clean_environ({}), timeout=timeout,
+                              cwd=self.folder, env=self.env, timeout=BACKSTOP_S,
                               stdin=subprocess.DEVNULL)
 
     def try_pair(self, *, fresh=False, access_code=None):
@@ -303,14 +276,17 @@ class FetchedConnector(Connector):
         answers = (f"{LOOPBACK}\n{self.printer.serial}\n"
                    f"{access_code or self.printer.access_code}\n")
         done = subprocess.run(argv, input=answers, capture_output=True, text=True,
-                              cwd=self.folder, env=_clean_environ({}), timeout=UV_BACKSTOP_S)
+                              cwd=self.folder, env=self.env, timeout=BACKSTOP_S)
         (self.folder / "pair.log").write_text(done.stdout + done.stderr)
         return done
 
-    def start(self):
+    def start(self, offer_s=OFFER_S):
+        """`uv run connector.py run`, with the run's shorter rhythms, as `Connector.start`."""
         self.starts += 1
-        self.running = Running(f"connector-{self.starts}", self._command("run"),
-                               cwd=self.folder, env=_clean_environ({}),
+        self.running = Running(f"connector-{self.starts}",
+                               self._command("run", "--pairing-offer-seconds", offer_s,
+                                             *CONNECTOR_INTERVALS),
+                               cwd=self.folder, env=self.env,
                                log_path=self.folder / "screen.log")
         return self
 
@@ -320,6 +296,6 @@ class FetchedConnector(Connector):
             os.killpg(self.running.pid, signal.SIGINT)
         except ProcessLookupError:
             pass
-        code = self.running.wait_for_exit(backstop_s=UV_BACKSTOP_S)
+        code = self.running.wait_for_exit()
         self.previous.append(self.running)
         return code

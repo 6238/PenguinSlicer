@@ -1599,29 +1599,24 @@ Rules a manager can hold the builder to:
   tests of such a place.
 
 Beside these everyday tests, one joined suite runs the real front server and the real
-slice service together on one machine, with the slice service's stand-in for Orca: from
-adding parts to downloading the sliced file, and through each row of the architecture's
-table of what a restart of the slice container does
-([Keeping it true](../docs/architecture.md#keeping-it-true)). Its first half is built: it
-makes the front server's requests as the wizard makes them, without a browser, and covers
-signing in, reading the configuration and the table of settings, uploading real parts of
-the robot, slicing, following the progress to its end, the sliced file's details and the
-download; a slice that fails, with the slice service's own report reaching the page
-unchanged; a part the part store has forgotten; the same plate sliced again; a submission sent
-twice; the slice service's lines in the gathered log; a quiet slice whose streams stay
-open; and the slice container's restart rows that need no page, with two of the front
-server's own. Beside it, one walk from upload to download runs with the real Orca, apart
-from the everyday tests and under the machine's one-Orca-at-a-time lock. Its second half
-is built too: the real wizard, as the front server serves it, driven in a browser with no
-graphics card over the same two servers. It walks the phase from adding real parts to the
-download, the downloaded bytes being the ones the slicer made and the layer preview drawing
-them; goes through each row of the slice container's restart table that needs a page, the
-slice service restarted at that row's moment; and adds five scenarios of common use: a slice
-that fails, shown with the slice service's own sentences and the right buttons; a plate
-changed while it slices and after; a page refreshed while its plate slices, coming back to
-the same slice and then its result; settings changed in advanced settings, with every setting of
-the real table tried at its limits on both sides; and an open page signing in again after
-the front server restarts on one machine with a new key. The same browser walk runs once
+slice service together on one machine, with the slice service's stand-in for Orca
+([Keeping it true](../docs/architecture.md#keeping-it-true)). It is a short smoke run, about
+twenty seconds as a whole, of only what real processes can show: that the real parts agree
+with each other, start, and survive a stop or a restart. Every other behaviour is tested once,
+in the everyday tests of the component that owns it. No test in it waits on real time: each
+interval it would wait through, such as how often this server gathers the slice service's
+lines, how often the page asks the printer's status or how long the page waits before it tries
+again, is a setting that the run sets to a few hundredths of a second, with the relay's limits
+on requests a minute raised to match, and a test that takes too long fails and says so. Over HTTP, as the wizard makes the
+requests, it walks once from uploading real parts of the robot to the download; and it
+kills the slice service mid-slice, stops it as a deploy does, and stops this server while a
+slice ends, each time checking that nothing is lost. Beside it, one walk from upload to
+download runs with the real Orca, apart from the everyday tests and under the machine's
+one-Orca-at-a-time lock. In a browser with no graphics card, the real wizard as this server
+serves it walks the phase from adding real parts to the download, the downloaded bytes
+being the ones the slicer made and the layer preview drawing them; and an open page
+following a slice signs in again after this server restarts on one machine with a new key,
+coming back to the same slice. The same browser walk runs once
 with the real Orca, so that a plate the page made is sliced by Orca itself. What the joining
 found, where two sides read their contract differently, is in the records of the two seams:
 [the front server and the slice service](../docs/orchestration/phase-2/seam-front-slice.md)
@@ -1842,26 +1837,14 @@ met the H2S. Joined:
   counts ([How many users at once](#how-many-users-at-once-and-what-happens-when-the-threads-run-out));
 - and, outside the everyday tests, the four processes together on one machine: the real
   front server running the relay, the real slice service with its stand-in for Orca, the
-  real connector and the simulated printer, each started by its own command. A user pairs from
-  the code the connector shows; a plate is sliced, sent and followed to a finished print, the
-  printer receiving the sliced file's own bytes; a send is refused for each reason these
-  four can produce; a cancel while sending and one too late; a print gone quiet, stopped
-  following by its sender and by nobody else; unpairing, after which the connector is refused;
-  a connector switched off and on with no pairing again; the connector's reports about itself
-  in the log folder, one connector's story readable from the log alone, with no secret in any
-  line: connecting to the printer, losing it, failing to reach it and finding it again;
-  every stage of sending a print; losing the front server across a restart; a failed
-  fetch of the sliced file, a failed upload and an exception raised in the connector on
-  purpose; running late, the connector held still for ten seconds by the test as a computer
-  too busy to run it would hold it; and being unpaired, which is every kind of report the
-  connector makes but two: the computer having slept, which needs its clock to jump, and
-  reports thrown away, which needs the front server out of reach for an hour and a half or
-  a request the connector never makes; the front
-  server restarted while a print waits for its connector, while it prints and
-  after it ended, the print going on and the page's stream coming back; the slice service
-  restarted while a print runs; a pairing code typed just before a restart and one typed
-  just after; and the relay's secret key replaced, the connector's old token still accepted
-  and replaced by a new one. The joined test of a connector of the previous version against
+  real connector and the simulated printer, each started by its own command. In the browser, a
+  user pairs from the code the connector shows, and a plate is sliced, sent and followed to a
+  finished print; and this server is restarted while a print runs, the print going on and the
+  page's stream coming back. Over HTTP, the connector's reports about itself reach the log
+  folder, one connector's story readable from the log alone, with no secret in any line.
+  Every refusal, cancel, restart and report of the relay and the connector is tested once, in
+  printer delivery's everyday tests, and this server's side of each in its own, against the
+  real relay. The joined test of a connector of the previous version against
   the real front server was retired with the connector's rename, since the names on the
   wire changed with no old form kept and no version had been released. Old and new
   together are tested again with abilities

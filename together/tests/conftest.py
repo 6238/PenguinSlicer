@@ -1,13 +1,20 @@
-"""The joined suite's fixtures: for each test, a slice service and a front server of its own,
-started from their start commands on ports the system chooses, with fresh folders, and the
-page that drives the front server over HTTP. A test that needs a setting of the slice
-service's own marks itself `@pytest.mark.slice_env(NAME="value")`, and one of the front
-server's own `@pytest.mark.front_env(NAME="value")`; one that compares a
-download with what the stand-in Orca made marks itself `@pytest.mark.keep_sliced`.
+"""The joined suite's fixtures, and its bound on each test.
 
-The browser tests take the same `slice_service`, and `wizard_front`, a front server serving the
-wizard's build (`make -C wizard build`, which `make -C together test` runs first), and drive it
-through Chromium with `wizard` in place of `page`.
+The tests that stop or restart no server share one slice service and one front server serving
+the wizard's build, started once for the run: `shared_slice_service`, `shared_front`, with
+`shared_page` (the front server over HTTP, as the wizard drives it) and `shared_wizard` (a tab
+of a fresh browser profile on it). Such a test sets what it needs of the shared stand-in Orca
+(`shared_slice_service` sets its mode to `ok` and no padding before each test) and reads the
+servers' lines and files from where it began, never whole.
+
+A test that stops or restarts a server has its own, started from their start commands on ports
+the system chooses with fresh folders: `slice_service`, `front_server` and `page`, and for the
+browser `wizard_front` and `wizard`; beside them the simulated printer and the connector. A test
+that needs a setting of the slice service's own marks itself `@pytest.mark.slice_env(NAME=
+"value")`, and one of the front server's own `@pytest.mark.front_env(NAME="value")`; one that
+compares a download with what the stand-in Orca made marks itself `@pytest.mark.keep_sliced`.
+
+Each test is bounded (`TEST_BOUND_S`): one that takes longer fails, naming the rule it broke.
 """
 
 import pytest
@@ -16,6 +23,19 @@ from playwright.sync_api import sync_playwright
 from joined.browser import WIZARD_DIST, Wizard
 from joined.page import Page
 from joined.servers import FrontServer, SliceService
+
+#: The longest one joined test may take, its own servers' start-ups included. The slowest tests
+#: of the run, the browser's two printer walks, took about 4 s each on an aarch64 Linux machine
+#: of 8 processors (Fri 2026-12-04, three runs), nearly all of it processes starting and
+#: Chromium drawing; the bound leaves over twice that for a slower or busier machine. A test that
+#: waits through one of the components' own intervals at its default (the relay's 55 s hold, the
+#: page's 10 s poll, the connector's 5 s first wait after a failure) is over it at once; one of
+#: a second or two may not be, so the ten slowest the run prints are read too.
+TEST_BOUND_S = 10
+#: What a test over the bound is told.
+BOUND_RULE = ("No test waits on real time. Every interval a joined test waits on is a setting "
+              "the run sets near zero (together/README.md, \"No real waits\"); find the wait "
+              "and give its component a setting, rather than raise the bound.")
 
 
 def pytest_configure(config):
@@ -28,10 +48,71 @@ def pytest_configure(config):
                                        "between the status documents of a print")
     config.addinivalue_line("markers", "upload_rate(bytes_per_second): the simulated printer "
                                        "reads an upload no faster")
-    config.addinivalue_line("markers", "connector_file: runs a downloaded connector.py with "
-                                       "this machine's uv and the package index "
-                                       "(make -C together test-connector-file only)")
 
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    """A test that passed but took longer than TEST_BOUND_S, its setup included, fails with
+    the rule it broke."""
+    report = (yield).get_result()
+    if call.when == "setup":
+        item.joined_setup_s = call.duration
+    elif call.when == "call" and report.passed:
+        took = getattr(item, "joined_setup_s", 0.0) + call.duration
+        if took > TEST_BOUND_S:
+            report.outcome = "failed"
+            report.longrepr = (f"{item.nodeid} took {took:.1f} s, over the joined suite's bound "
+                               f"of {TEST_BOUND_S} s for one test. {BOUND_RULE}")
+
+
+# The servers the tests that stop or restart none share.
+
+@pytest.fixture(scope="session")
+def shared_servers(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("shared")
+    service = SliceService(folder / "slice", keep_sliced=True)
+    front = None
+    try:
+        service.start()
+        front = FrontServer(folder / "front", service.url, wizard_dist=WIZARD_DIST)
+        front.start()
+        yield service, front
+    finally:
+        if front is not None:
+            front.close()
+        service.close()
+
+
+@pytest.fixture
+def shared_slice_service(shared_servers):
+    service, _front = shared_servers
+    service.orca_mode("ok")
+    service.pad_sliced_files(None)
+    return service
+
+
+@pytest.fixture
+def shared_front(shared_servers):
+    return shared_servers[1]
+
+
+@pytest.fixture
+def shared_page(shared_front, shared_slice_service):
+    page = Page(shared_front).sign_in()
+    try:
+        yield page
+    finally:
+        page.close()
+
+
+@pytest.fixture
+def shared_wizard(browser, shared_front, shared_slice_service):
+    """`shared_wizard(width=…)`: a tab of a fresh browser profile with the wizard opened on the
+    shared front server."""
+    yield from _tabs(browser, shared_front)
+
+
+# A test's own servers.
 
 @pytest.fixture
 def slice_service(tmp_path, request):
@@ -68,9 +149,7 @@ def page(front_server):
 def simulated_printer(tmp_path, request):
     """The simulated printer, from its start command, on ports the system chooses. A test
     marked `@pytest.mark.scenario("name")` plays that scenario (whole_print otherwise)."""
-    from joined.printer import SimulatedPrinter
-
-    from joined.printer import STEP_S
+    from joined.printer import STEP_S, SimulatedPrinter
 
     marker = request.node.get_closest_marker("scenario")
     step = request.node.get_closest_marker("printer_step")
@@ -137,13 +216,14 @@ def wizard_front(tmp_path, slice_service):
 def wizard(browser, wizard_front):
     """`wizard(width=…)`: a tab of a fresh browser profile with the wizard opened in it. A
     second call opens a second tab in the same profile."""
+    yield from _tabs(browser, wizard_front)
+
+
+def _tabs(browser, front):
     context = browser.new_context(accept_downloads=True)
-    tabs = []
 
     def open_tab(**size):
-        tab = Wizard(context, wizard_front, **size).open()
-        tabs.append(tab)
-        return tab
+        return Wizard(context, front, **size).open()
 
     try:
         yield open_tab

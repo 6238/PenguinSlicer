@@ -17,10 +17,25 @@ export function isQuietRetry(report, path) {
   return QUIET_CODES.has(report.code);
 }
 
+// The first wait: RETRY_FIRST_WAIT_S, unless the page's tag `penguinslicer-retry-first-wait-s`
+// gives another, which the front server writes only when its PENGUIN_RETRY_FIRST_WAIT_S is given
+// (a joined run that waits on no real time). main.js sets it once, at start.
+let firstWaitS = RETRY_FIRST_WAIT_S;
+
+// The tag's seconds; RETRY_FIRST_WAIT_S when there is none or it is not a number above zero.
+export function retryFirstWaitOf(content) {
+  const seconds = typeof content === 'string' && /^\d+(\.\d+)?$/.test(content) ? Number(content) : NaN;
+  return seconds > 0 ? seconds : RETRY_FIRST_WAIT_S;
+}
+
+export function setRetryFirstWaitS(seconds) {
+  firstWaitS = seconds;
+}
+
 // The wait after the attempt numbered `index` (from 0) failed, in seconds: 1, 2, 4, 8, 16, then
 // 30, each spread by up to a tenth either way so that many pages do not retry in step.
 export function retryWaitS(index, random) {
-  const plain = Math.min(RETRY_FIRST_WAIT_S * 2 ** index, RETRY_MAX_WAIT_S);
+  const plain = Math.min(firstWaitS * 2 ** index, RETRY_MAX_WAIT_S);
   return Math.round(plain * (1 + RETRY_SPREAD * (2 * random() - 1)) * 1e6) / 1e6;
 }
 

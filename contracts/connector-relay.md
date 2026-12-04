@@ -110,7 +110,7 @@ answered `401` or `403 {"error": "unpaired"}`.
 
 Offers are limited to 10 a minute from one address and 60 a minute for the whole relay
 (`429` as above). An offer stays on offer for 90 s after its last repeat and fifteen minutes
-after its first; the connector repeats it every thirty seconds until it has a token.
+after its first; the connector repeats it every six seconds until it has a token.
 
 ### `POST /printer/connector/sync`
 

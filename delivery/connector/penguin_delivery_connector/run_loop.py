@@ -354,8 +354,12 @@ class RunLoop:
                  save_token=config_module.save_token, rand=random.random, instance=None,
                  start_record_path=None, stopping=None, pairing_code_path=None,
                  new_code=pairing.generate_pairing_code, held_executor=None, telemetry=None,
-                 exchange_interval=EXCHANGE_INTERVAL, commands=commands_module.DEFAULT,
-                 telling=None):
+                 exchange_interval=EXCHANGE_INTERVAL,
+                 sync_printing_seconds=SYNC_PRINTING_SECONDS,
+                 restart_jitter_seconds=RESTART_JITTER_SECONDS,
+                 tick_seconds=TICK_SECONDS, sync_taking_seconds=SYNC_TAKING_SECONDS,
+                 start_poll_seconds=START_POLL_SECONDS, retry_seconds=BACKOFF_START,
+                 commands=commands_module.DEFAULT, telling=None):
         """`telling`: the one object that says everything (telling.py): the screen's lines
         and the notes of the log file and telemetry. None, which only a test may choose,
         makes one whose log file is `log`, called with every line's text (the screen's and
@@ -370,9 +374,27 @@ class RunLoop:
         self.sighting = print_sighting.PrintSighting(telling, clock)
         #: The commands as this computer takes them, for the lines that name one.
         self.commands = commands
-        #: How often the pairing code is offered for a token: EXCHANGE_INTERVAL (a test of the
-        #: loop alone may give another).
+        #: How often the pairing code is offered for a token: EXCHANGE_INTERVAL, six seconds,
+        #: unless `run --pairing-offer-seconds` gives another (a setting for the suites, which
+        #: wait on no real time; the help a person reads does not show it).
         self.exchange_interval = float(exchange_interval)
+        #: The sync's rhythm while the printer prints (SYNC_PRINTING_SECONDS), and the longest
+        #: wait after a relay that says it is stopping (RESTART_JITTER_SECONDS), unless
+        #: `run --sync-printing-seconds` and `run --restart-jitter-seconds` give others
+        #: (settings for the joined suite, which waits on no real time).
+        self.sync_printing_seconds = float(sync_printing_seconds)
+        self.restart_jitter_seconds = float(restart_jitter_seconds)
+        #: The loop's sleep between two looks at the printer, and the longest piece of a
+        #: job's wait (TICK_SECONDS); the sync's rhythm while the connector takes a delivery
+        #: job (SYNC_TAKING_SECONDS); and the look at the printer after the start command
+        #: (START_POLL_SECONDS); and the first wait after a failed request, doubling from
+        #: there to BACKOFF_CAP (BACKOFF_START); unless `run --tick-seconds`,
+        #: `run --sync-taking-seconds`, `run --start-poll-seconds` and `run --retry-seconds` give
+        #: others (settings for the joined suite).
+        self.tick_seconds = float(tick_seconds)
+        self.sync_taking_seconds = float(sync_taking_seconds)
+        self.start_poll_seconds = float(start_poll_seconds)
+        self.retry_seconds = float(retry_seconds)
         #: Connector telemetry (telemetry.py): the reports this loop notes and sends between
         #: its syncs. None notes nothing, which only a test may choose.
         self.telemetry = telemetry
@@ -434,7 +456,7 @@ class RunLoop:
         self.download_dir = download_dir or tempfile.gettempdir()
         self.save_token = save_token
 
-        self.backoff = BACKOFF_START
+        self.backoff = self.retry_seconds
         self.backoff_until = None
         self.last_error_kind = None
         self.last_exchange_at = None
@@ -546,7 +568,7 @@ class RunLoop:
         if self.last_error_kind is not None:
             self._tell('relay_answering', "PenguinSlicer is answering again",
                        failure=self.last_error_kind)
-        self.backoff = BACKOFF_START
+        self.backoff = self.retry_seconds
         self.backoff_until = None
         self.last_error_kind = None
         if self.relay_watch is not None:
@@ -789,9 +811,9 @@ class RunLoop:
             # Taking a delivery job outranks printing: while the job waits for a free
             # printer, or for evidence after its start, the printer reads `running`, and a
             # cancel must still reach the connector within a second.
-            return state_changed or self._due(self.last_sync_at, SYNC_TAKING_SECONDS)
+            return state_changed or self._due(self.last_sync_at, self.sync_taking_seconds)
         if state in _GOING:
-            return state_changed or self._due(self.last_sync_at, SYNC_PRINTING_SECONDS)
+            return state_changed or self._due(self.last_sync_at, self.sync_printing_seconds)
         if self.held_executor is None:
             return state_changed or self._due(self.last_sync_at, SYNC_INTERVAL)
         if self.held_in_flight:
@@ -899,7 +921,7 @@ class RunLoop:
             # no); the connector keeps no rule of its own about it.
             store.told(answer.get('printer_messages') is True)
         if answer.get('stopping') is True:
-            wait = RESTART_JITTER_SECONDS * max(0.0, min(1.0, self.rand()))
+            wait = self.restart_jitter_seconds * max(0.0, min(1.0, self.rand()))
             self.quiet_until = self.clock() + wait
             self._tell('relay_stopping', f"PenguinSlicer is stopping (a new version of it is "
                        f"starting); syncing again in {wait:.0f}s", wait_s=round(wait, 1))
@@ -999,9 +1021,9 @@ class RunLoop:
                 self._fail('unexpected', repr(e))
                 self._note_error(self._doing(), e)  # the traceback, in the log file only
             look = self.loop_watch.before() if self.loop_watch is not None else None
-            self.sleep(TICK_SECONDS)
+            self.sleep(self.tick_seconds)
             if look is not None:
-                self.loop_watch.after(look, TICK_SECONDS, self._doing())
+                self.loop_watch.after(look, self.tick_seconds, self._doing())
 
     # -- handing a job on --------------------------------------------------------------
 
@@ -1089,7 +1111,7 @@ class RunLoop:
             self._on_unpaired()
             return
         except RelayError as e:
-            wait = min((wait or BACKOFF_START / 2) * 2, BACKOFF_CAP)
+            wait = min((wait or self.retry_seconds / 2) * 2, BACKOFF_CAP)
             jittered = self._jittered(wait)
             with self._lock:
                 self.pending_acks[job_id] = {'ok': ok, 'reason': reason, 'code': code,
@@ -1202,7 +1224,7 @@ class RunLoop:
             self._check_stop()
             if self._cancelled(job_id):
                 return True
-            self.sleep(min(TICK_SECONDS, end - self.clock()))
+            self.sleep(min(self.tick_seconds, end - self.clock()))
         self._check_stop()
         return self._cancelled(job_id)
 
@@ -1518,7 +1540,7 @@ class RunLoop:
         def progress(received, total):
             self._stage(job_id, 'downloading', bytes_sent=received, bytes_total=total)
 
-        wait = BACKOFF_START
+        wait = self.retry_seconds
         attempt = 0
         tries = 0               # every try, answered or not, for telemetry's reports
         began = self.clock()
@@ -1600,7 +1622,7 @@ class RunLoop:
             self._stage(job_id, 'uploading', bytes_sent=sent, bytes_total=total)
 
         self._stage(job_id, 'uploading', bytes_sent=0, bytes_total=os.path.getsize(dest))
-        wait = BACKOFF_START
+        wait = self.retry_seconds
         began = self.clock()
         for attempt in range(1, UPLOAD_ATTEMPTS + 1):
             try:
@@ -1647,7 +1669,7 @@ class RunLoop:
         report, so its answer arrives while the gate's answer travels: the one look after
         the gate then finds a fresh picture whenever the printer is answering."""
         started = self.clock()
-        wait = BACKOFF_START
+        wait = self.retry_seconds
         while True:
             self._check_stop()
             self._await_free_printer(job_id, remote_name)
@@ -1852,7 +1874,7 @@ class RunLoop:
                                f"since the start command, {int(hold.counted)}s of fresh reports "
                                "without it)", delivery=job_id, answering=True,
                                waited_s=int(waited), counted_s=int(hold.counted))
-            self.sleep(START_POLL_SECONDS)
+            self.sleep(self.start_poll_seconds)
 
     def _note_first_status(self, job_id, remote_name, hold, snapshot, now, fresh):
         """`first_status_after_start`: the first whole, fresh status document the printer

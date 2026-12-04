@@ -309,6 +309,16 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
         tick(1)
         printer = relay.printer(USER).body['printer']
         self.assertEqual((printer['state'], printer['name']), ('free', 'Shop H2S'))
+        # The printer's word fresh on the fake clock before the send, as the printer's own
+        # reports keep it on a real one. The pairing's thirty seconds of the fake clock pass
+        # in no real time, so its last report reads as old; without this the job would wait
+        # for a fresh one, advancing the fake clocks a poll at a time until the printer's
+        # answer arrived on the library's thread, and the relay, hearing no sync from the
+        # inline job meanwhile, would mark the delivery job stale (an extra report, at an
+        # elapsed time that depended on that thread).
+        self.link.request_report()
+        self.wait_until(lambda: rl.RunLoop._fresh(self.link.snapshot()),
+                        "the printer's fresh report before the send")
 
         # The send, followed as a page's stream follows it.
         answer = relay.send(USER, caller.sliced.sliced_file())

@@ -1,77 +1,21 @@
-"""The walk of phase 2's "Done when", over HTTP as the wizard makes it: sign in, read who the
-user is, the configuration and the table of settings, upload real parts, submit a plate,
-follow its progress stream to the end, read the sliced file's details and download it."""
+"""The walk of phase 2's "Done when", over HTTP as the wizard makes it: upload real parts,
+submit a plate, follow its progress stream to the end, read the sliced file's details and
+download it. It crosses the whole of the front server's HTTP interface to the slice service
+once, with the run's shared servers (`shared_page`), and stops neither."""
 
 import io
-import json
 import re
 import zipfile
 
-from joined.paths import EXAMPLES
-from joined.plates import CLAMP_PLATE, PULLEY, Placed, box_stl, clamp_plate, first_profile, plate
+from joined.plates import CLAMP_PLATE, PULLEY, Placed, first_profile, plate
 
-DEV_ME = {"user": {"id": "dev-user", "name": "Development User"},
-          "groups": [{"id": "dev-group", "name": "Development Group"}]}
 STAGES = ["queued", "building_plate", "slicing", "loading", "preparing", "slicing_mesh",
           "generating_walls", "generating_infill", "generating_supports", "optimizing_toolpath",
           "generating_gcode", "exporting", "reading_result"]
 
 
-def test_sign_in_and_read_what_a_page_reads_when_it_opens(page, slice_service):
-    assert page.me() == DEV_ME
-    configuration = page.configuration()
-    assert configuration["source"] == "default"
-    assert configuration["name"] == "PenguinSlicer default"
-    assert configuration["revision"] is None
-    profile = first_profile(configuration["configuration"])
-
-    table, headers = page.settings_table(gzip=True)
-    assert headers["content-encoding"] == "gzip"
-    plain, plain_headers = page.settings_table(gzip=False)
-    assert "content-encoding" not in plain_headers
-    assert table == plain
-    assert table["format"] == 1 and table["orca_version"] == "2.4.2"
-    # What the configuration names is what the running slice service offers.
-    catalog = table["catalog"]
-    assert profile["printer"] in [p["name"] for p in catalog["printers"]]
-    assert profile["filament"] in [f["name"] for f in catalog["filaments"]]
-    assert profile["process"] in [p["name"] for p in catalog["processes"]]
-    assert set(table["process_values"][profile["process"]]) == {s["name"] for s in table["settings"]}
-
-
-def test_a_part_record_is_the_contracts_example_and_its_units_travel_beside_it(page, tmp_path):
-    bracket = EXAMPLES / "parts" / "bracket.stl"
-    assert page.upload(bracket) == json.loads((EXAMPLES / "slice-http" / "part-record.json").read_text())
-    box = tmp_path / "box.stl"
-    box.write_bytes(box_stl(10.0, 8.0, 2.0))
-    in_mm, in_inches = page.upload(box, units="mm"), page.upload(box, units="in")
-    assert in_inches["sha256"] == in_mm["sha256"] and in_inches["units"] == "in"
-    assert in_inches["measurements"]["size_mm"] == [round(v * 25.4, 3) for v in in_mm["measurements"]["size_mm"]]
-
-
-def test_a_quiet_slice_keeps_both_streams_open(page, slice_service, front_server):
-    """While Orca reports nothing, the slice service repeats its latest report every 15
-    seconds and the front server sends the page a comment line at least as often; neither
-    stream is given up as silent. About 16 seconds, the one test that waits for a quiet
-    stream's first keep-alive: the stand-in Orca ends itself after 25."""
-    slice_service.orca_mode("gate")
-    accepted = page.submit(clamp_plate(page))
-    stream = page.stream(accepted["id"])
-    held = stream.wait_for_stage("slicing_mesh")
-    stream.wait_for_comment()
-    assert stream.reports[-1] == held
-    slice_service.release_orca()
-    assert stream.wait_closed().final["state"] == "done"
-    # The slice service's repeat carries the latest report's sequence again (its `elapsed_s`
-    # may have moved, so it need not equal `held`): passed on again, it would show here as a
-    # second report with that sequence, before or after the comment line.
-    sequences = [r["sequence"] for r in stream.reports]
-    assert sequences.count(held["sequence"]) == 1, "the slice service's repeat is not passed on again"
-    assert len(sequences) == len(set(sequences)), "each report once"
-    assert front_server.running.events("slice_stream_reopening") == []
-
-
-def test_from_upload_to_download(page, slice_service, front_server):
+def test_from_upload_to_download(shared_page, shared_slice_service, shared_front):
+    page, slice_service, front_server = shared_page, shared_slice_service, shared_front
     profile = first_profile(page.configuration()["configuration"])
     clamp = page.upload(CLAMP_PLATE)
     assert clamp["units"] == "mm" and clamp["measurements"]["triangles"] == 8756

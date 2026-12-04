@@ -12,7 +12,8 @@
 // refusal (a sign-in that could not be made among them), and an answer that holds no printer the
 // page can show, shows the state as not known yet, the grey dot and "…", and the asking goes on.
 //
-// After a pairing in this tab (quickly()), the asking is every PAIRED_POLL_S instead, until an
+// After a pairing in this tab (quickly()), the asking is every PAIRED_POLL_S instead (or the
+// page's own interval, when the front server's setting gives a shorter one), until an
 // answer's state is other than not_heard_from, a change of group, or PAIRED_POLL_FOR_S have
 // passed; an answer that holds no printer the page can show does not end it.
 import { PAIRED_POLL_FOR_S, PAIRED_POLL_S, PRINTER_POLL_S } from './page-constants.js';
@@ -20,7 +21,15 @@ import { isPrinter } from './printer-model.js';
 
 const PATH = '/api/printer';
 
-export function createPrinterStatus({ api, clock, store }) {
+// The seconds between two asks, from the page's tag `penguinslicer-printer-poll-s` when the
+// front server wrote one (its setting PENGUIN_PRINTER_POLL_S, for a joined run that waits on no
+// real time); PRINTER_POLL_S when there is none or it is not a number of seconds above zero.
+export function pollSecondsOf(content) {
+  const seconds = typeof content === 'string' && /^\d+(\.\d+)?$/.test(content) ? Number(content) : NaN;
+  return seconds > 0 ? seconds : PRINTER_POLL_S;
+}
+
+export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S }) {
   let started = false;
   let asking = false;
   let again = false;
@@ -53,7 +62,9 @@ export function createPrinterStatus({ api, clock, store }) {
 
   function schedule() {
     if (timer !== null) clock.cancel(timer);
-    const s = quick() ? PAIRED_POLL_S : PRINTER_POLL_S;
+    // never slower after a pairing than at any other time: a front server whose setting gives
+    // an interval under PAIRED_POLL_S (a joined run) is asked at that interval throughout
+    const s = quick() ? Math.min(PAIRED_POLL_S, pollS) : pollS;
     timer = clock.after(s * 1000, () => { timer = null; ask(); });
   }
 

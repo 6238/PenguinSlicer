@@ -453,6 +453,60 @@ def test_a_stop_is_heard_from_before_the_start_line(tmp_path, clock):
     assert [json.loads(line)["event"] for line in stdout.getvalue().splitlines()][-1] == "stop"
 
 
+class _StopAtStart(io.StringIO):
+    """Standard output that sends the process a `SIGTERM` the moment the `start` line is
+    written, as a deploy that follows another at once does."""
+
+    def __init__(self):
+        super().__init__()
+        self.sent = False
+
+    def write(self, text):
+        written = super().write(text)
+        if not self.sent and '"event": "start"' in text:
+            self.sent = True
+            os.kill(os.getpid(), signal.SIGTERM)
+        return written
+
+
+def test_a_stop_sent_as_the_start_line_is_written_ends_the_serving_with_the_stop_line(
+        tmp_path, clock):
+    # The stop just after start-up that once killed the front server with no stop line and lost
+    # what its log had gathered. No real process is needed: the signal is the real one, sent to
+    # this process at the moment a watcher can first see the start line, and a SIGTERM that found
+    # no handler of the front server's would reach the one put here, which records it and ends
+    # the serving so that the test fails rather than hangs or kills pytest.
+    stdout = _StopAtStart()
+    servers, missed = [], []
+
+    def end_the_serving_if_missed():
+        if missed and servers:
+            threading.Thread(target=stop_server, args=(servers[0],)).start()
+
+    def not_the_front_servers(_signum, _frame):
+        missed.append("SIGTERM")
+        end_the_serving_if_missed()
+
+    def listening(server):
+        servers.append(server)
+        end_the_serving_if_missed()
+
+    before = signal.signal(signal.SIGTERM, not_the_front_servers)
+    try:
+        status = serve(parse_args(["serve", "--port", "0"]),
+                       environ=environ(tmp_path, PENGUIN_FRONT_THREADS="2"), stdout=stdout,
+                       stderr=io.StringIO(), clock=clock, on_listening=listening)
+    finally:
+        signal.signal(signal.SIGTERM, before)
+    assert stdout.sent and missed == []
+    assert status == 0
+    events = [json.loads(line)["event"] for line in stdout.getvalue().splitlines()]
+    assert events[0] == "start" and events[-1] == "stop"
+    written = [json.loads(line)["event"] for path in sorted((tmp_path / "log").rglob("*.jsonl"))
+               for line in path.read_text().splitlines()]
+    assert written[-1] == "stop"
+
+
 def test_a_stop_before_the_serving_begins_still_writes_the_stop_line(tmp_path, clock):
     # The signal's handler raises KeyboardInterrupt wherever the main thread is; before the
     # web server runs, that is outside it, and the stop is the same.
