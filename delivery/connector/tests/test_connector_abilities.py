@@ -1,4 +1,4 @@
-"""Abilities, the connector's side (contracts/connector-relay.md, the Abilities row; plan T3.2).
+"""Abilities, the connector's side (contracts/connector-relay.md, "Every request"; plan T3.2).
 
 Each half of printer delivery says what it can do in one header, `X-PenguinSlicer-Abilities`:
 the connector on every request it sends, the relay on every answer. The connector reads the

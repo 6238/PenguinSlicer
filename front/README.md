@@ -1795,11 +1795,13 @@ met the H2S. Joined:
   just after; and the relay's secret key replaced, the connector's old token still accepted
   and replaced by a new one. The joined test of a connector of the previous version against
   the real front server was retired with the connector's rename, since the names on the
-  wire changed with no old form kept and no version had been released; old and new
-  together are tested again when abilities are built
+  wire changed with no old form kept and no version had been released. Old and new
+  together are tested again with abilities
   ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
-  "Old and new together"). From then on, a connector that lists no abilities stands for an
-  older connector, across the two halves.
+  "Old and new together"): a connector that lists no abilities stands for an older
+  connector across the two halves of printer delivery, and is shown to pair, print and keep
+  working through a deploy while it is called out of date; the front server is shown to pass
+  each half's list of abilities to the other unchanged.
 
 **Not built of phase 5: printer delivery after the first prints at the H2S**
 ([the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md),

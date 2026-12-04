@@ -568,3 +568,20 @@ standing for a connector that lists no abilities. T3.3 still renames it `NoAbili
 abilities and its files table loses `Outdated`; the "Stopping" text, which still describes the
 connector naming an `outdated` refusal and `PreviousVersionClient` reading it, stays T3.15's,
 as the T3.1 entries say.
+
+**T3.3 (PR-3): the client that lists no abilities is the client as built without the header,
+and its module is renamed with it.** `NoAbilitiesClient` (in `delivery/tests/no_abilities_connector.py`,
+renamed from `previous_connector.py` so the module and the class say one thing) sends every
+request without `X-PenguinSlicer-Abilities` and answers no to `relay_can`; it reads every field
+of every answer, `token` and `holds` included, and names this version in its `User-Agent`. It
+stands for the connector a deploy of PR-3 leaves running, which reads those fields and has
+this version's number; the 1.0.0 client that kept only `job` stood for a connector the rename
+already retired. So the keys test of that client now shows that a connector listing no
+abilities is given the new token like any other, rather than that it keeps its old one. The
+other way, keeping the 1.0.0 reading under the new name, would test a connector that cannot
+exist against this relay. With the files renamed, printer delivery's details under "Stopping"
+were rewritten here ("An installed connector keeps working", "Connector versions and
+abilities" and their tests), since they named the two files and described the removed
+refusal; T3.15's "Stopping (versions)" item is therefore done, and its guide's "Connector
+versions" is still T3.15's. The contract's Abilities row moved into "Every request", and
+"To be built" keeps one row for the four names still to come, each with its pull request.

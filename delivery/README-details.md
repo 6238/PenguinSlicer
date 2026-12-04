@@ -2652,10 +2652,10 @@ settings file, moves the record, and after the previous key is removed the conne
 syncs and a send is printed, with no pairing again; a connector restarted after the renewal
 starts with the new token; two replacements in a row leave a connector that synced between
 them paired; after an emergency replacement the connector says it must be paired again, and
-unpairing and typing its new code pairs it under the new key; a connector with the client of
-the previous version goes on with its old token while the previous key is kept, a send is
-printed, it stays listed by `previous_key_connectors`, and once the previous key is removed it
-is refused `repair`.
+unpairing and typing its new code pairs it under the new key; a connector that lists no
+abilities (`tests/no_abilities_connector.NoAbilitiesClient`) is given the new token as any
+other, is no longer listed by `previous_key_connectors`, a send is printed, and it still
+syncs once the previous key is removed.
 
 ### Limits on the rate of requests
 
@@ -2749,43 +2749,33 @@ middle of a fetch never fails the delivery job.
 **An installed connector keeps working.** A change to the relay may add to what it sends a
 connector and never remove or change what an installed connector relies on: the sync's answer
 gained `holds`, `stopping` and `token`, each read by a connector of phase 5 only when present
-and ignored by a connector of an earlier version. The deploy tests run every deploy again with
-`tests/previous_connector.PreviousVersionClient`, a client that reads the sync's answer as the
-connector made for the previous version (1.0.0) does, its `job` only, and names itself
-`penguincam-printer/1.0.0`, and that reads a `403 {"error": "outdated"}` as a plain
-failure, as that version knew no such answer; the run loop driving it is this version's,
-since what the rule asks of the relay is that it never removes or changes what an
-installed connector reads. The connector built in phase 5 is version 1.1.0
-(`penguin_delivery_connector.VERSION` and `connector/pyproject.toml`), the version the relay names
-as current, so that the relay tells the two apart.
+and ignored by a connector of an earlier version. Each new thing since has its name among the
+abilities ([the contract](../contracts/connector-relay.md#every-request)), and each side
+uses it only once the other has listed it, so a connector left running across a deploy keeps
+working with the abilities it has. The deploy tests run every deploy again with
+`tests/no_abilities_connector.NoAbilitiesClient`, the client as built with its requests sent
+without the header `X-PenguinSlicer-Abilities` and `relay_can` saying no to every name: it
+stands for a connector started before the relay's deploy. The run loop driving it is this
+version's, since what the rule asks of the relay is that a connector keeps working with the
+abilities it has.
 
-**Connector versions,** built on the guide's recommendation
-([Connector versions](README.md#connector-versions)): the relay reads the connector's version from
-the `User-Agent` of each connector request (`penguinslicer-connector/<version>`, or
+**Connector versions and abilities.** The relay reads the connector's version from the
+`User-Agent` of each connector request (`penguinslicer-connector/<version>`, or
 `penguincam-printer/<version>` from a connector installed under the first attempt's name),
-keeps it in
-memory for each connector, writes it as `connector_version` on every `connector_request` line
-(`unknown` when the `User-Agent` names none), and answers it in the printer object's
-`connector` `{"version", "outdated"}`, `outdated` true below
-`RelaySettings.current_connector_version` (`1.1.0`) and for `unknown`. A connector below
-`RelaySettings.oldest_connector_version` is refused on every route with a token and on the
-offer of a pairing code, after the limits and the check of HTTPS and before the token:
-`403 {"error": "outdated", "version", "oldest"}`, with a `connector_request` line whose `code`
-is `outdated`; a version that cannot be read is never refused, since a proxy may rewrite
-the `User-Agent`; versions are compared as up to four numbers, a missing one counting as
-0. The fetch of a sliced file (`/printer/download/<delivery>/<download>`) is not refused
-for the version: it carries no token, its address is its whole authority, a connector refused
-at the sync is handed no delivery job to fetch, and one that holds a delivery job from
-before the setting was raised fetches it rather than failing a print already sent. The
-setting is `None`, refusing nothing; a value that is not a version refuses nothing either. A connector of phase 5 names the refusal on its screen as "outdated: PenguinSlicer
-accepts the printer connector from version Y on, and this one is X: install the new version
-of the printer connector on this computer", backs off and tries again, keeping its token; a connector of an
-earlier version reads it as a plain failure and tries again. Self-updating is left to the design of the
+keeps it in memory for each connector, writes it as `connector_version` on every
+`connector_request` line (`unknown` when the `User-Agent` names none), and answers it in the
+printer object's `connector` `{"version", "outdated"}`. The version decides nothing: no
+connector is refused for it, and `outdated` is true while the relay lists an ability the
+connector did not list in its last request heard (`abilities.RELAYS` against `_Heard`'s
+`abilities`). The connector built here is version 1.1.0 (`penguin_delivery_connector.VERSION`
+and `connector/pyproject.toml`), kept for display. Self-updating is left to the design of the
 single executable.
 
-*Tests* (`tests/test_deploys_together.py`, `tests/test_versions_together.py`,
-`relay/tests/test_relay_versions.py`,
-`connector/tests/test_connector_versions.py`, `connector/tests/test_connector_job_flow.py`, and those
+*Tests* (`tests/test_deploys_together.py`, `tests/test_abilities_together.py`,
+`tests/test_keys_together.py`, `relay/tests/test_relay_versions.py`,
+`relay/tests/test_relay_abilities.py`, `connector/tests/test_connector_versions.py`,
+`connector/tests/test_connector_abilities.py`, `connector/tests/test_connector_job_flow.py`,
+and those
 of the held wait in `relay/tests/test_relay_rhythms.py` and `tests/test_rhythms_together.py`):
 with the connector's real client and run loop, the stand-in printer and the contract's
 `Relay`, a delivery job with no deploy is whole; then the front server is stopped and a new
@@ -2798,26 +2788,30 @@ started once and runs to its end, the record ends `done` with its moments, no re
 group is left unended, the connector keeps its token, the page told `None` follows the
 delivery job again to `done` with `sliced_file_kept`, its sequences rising within each
 stream, and the printer takes the next send; the same deploys, both ways, with the client
-of the previous version, each as whole, every request of its delivery naming version
-1.0.0; two deploys in one delivery job; a
+that lists no abilities, each as whole, no request of its delivery carrying the header, and
+the connector called out of date; two deploys in one delivery job; a
 replacement that answers nothing for 90 s, at four moments, waited for; a deploy while the
 connector's computer is off during the print, the connector following it to its end once back.
 On the connector: a relay that does not answer the fetch is waited for and counts no attempt;
 a `5xx` on the fetch or a sync is `RelayUnreachable` (`test_connector_relay_client.py`); one
 unreachable for ten minutes fails the fetch with `delivery.download_failed` at the 14th
 fetch, before ten minutes and one capped wait; an answered fetch between two outages
-starts the ten minutes again. Versions:
-every connector line carries the version; by default no connector is refused; a connector below the
-oldest version is refused on each route with its line, and changes nothing; its fetch
-of a sliced file is answered; one at or above
-it, or naming none, passes; an oldest version that is not one refuses nothing; the printer
-object names the version and `outdated`; the connector's client names the refusal on each
-route, another `403` stays a plain failure, and the run loop says to install the new
-version and tries again. Together: this connector's `User-Agent` names the current version
-and is not shown outdated, while `penguincam-printer/1.0.0` is; with the oldest version set
-to the current one, the previous connector is refused and this one passes; and the client of
-the previous version, refused for ten minutes, reads a plain `403`, backs off to the cap
-(15 syncs, not 120), keeps its token, and goes on after a deploy that lowers the setting.
+starts the ten minutes again. Versions and abilities: every connector line carries the
+version, and a version in digits other than ASCII is not read; no version is refused; the
+printer object names the version, and `outdated` follows the abilities alone; the
+connector's `User-Agent` names its version, its client knows no refusal for a version, and
+any `403` but `unpaired` is a plain failure it backs off from. The abilities of each side
+are tested in its own suite ([Running the connector](#running-the-connector) and the relay's
+`test_relay_abilities.py`). Together (`tests/test_abilities_together.py`): a connector of
+this version and the relay each hear the other's list on every request and answer, and the
+connector is not out of date; a connector that lists none pairs, prints to `done`, sends the
+header on no request while every answer lists the relay's, is held to no ability by the
+relay, is called out of date with this version's number, and uses nothing the relay lists;
+started again with its abilities, it is no longer out of date at its next request. Through
+the front server (`front/tests/test_connector_routes.py`): the header passes both ways
+unchanged, names neither half knows included, and with the real relay behind the front
+server the connector's list reaches the relay and the relay's reaches the connector, on a
+refusal too.
 
 ### The log
 

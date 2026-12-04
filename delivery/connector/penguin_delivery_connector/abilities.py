@@ -1,4 +1,4 @@
-"""Abilities, the connector's side (contracts/connector-relay.md, the Abilities row).
+"""Abilities, the connector's side (contracts/connector-relay.md, "Every request").
 
 Each half of printer delivery says what it can do in one header: the connector on every
 request, the relay on every answer, its own abilities as names joined by commas in alphabetical

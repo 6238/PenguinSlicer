@@ -3223,9 +3223,12 @@ relay's key replaced, the previous key accepted and the connector given a new to
 joined test of a connector of the previous version against the real front server
 (the connector of version 1.0.0 at 69616ec) was retired
 with the connector's rename, since the names on the wire changed with no old form kept and
-no version had been released; old and new together are tested again when abilities are
-built ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
-"Old and new together"). What the
+no version had been released. Old and new together are tested again with abilities
+([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+"Old and new together"): a connector that lists no abilities stands for an older one, in
+printer delivery's suite (`delivery/tests/test_abilities_together.py` and its deploys and
+keys tests), and the header's passage through the front server is held by
+`tests/test_connector_routes.py`. What the
 joining found is in [the seam of the front server and the relay](../docs/orchestration/printer/seam-front-relay.md).
 The connector offers its pairing code every 6 s in the suite (`run --pairing-offer-seconds`,
 `joined.printer.OFFER_S`; 30 s by default), but for the test of a code typed across a restart,
@@ -3842,7 +3845,10 @@ named:
 
 12. **The connector's abilities through the front server, and a printer message in the log**:
     the relay's telemetry lines that carry a printer message written to the log folder, and the
-    log folder kept to ninety days and a size (PR-3, T3.3, T3.10, T3.11). Not built.
+    log folder kept to ninety days and a size (PR-3, T3.3, T3.10, T3.11). Built of it (T3.3):
+    the abilities header `X-PenguinSlicer-Abilities` passes through `connector_routes.routing`
+    unchanged in both directions, which `tests/test_connector_routes.py` holds against the
+    stand-in and against the real relay; `_to_relay` needed no change. The rest is not built.
 13. **`GET /connector.py` and `GET /connector/<wheel>`**, the connector's code served with no
     sign-in (PR-4, T4.5). Not built.
 14. **The printer object's new fields and the stand-in that follows them**: the stages seen,
