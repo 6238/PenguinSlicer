@@ -113,8 +113,18 @@ test('the page the Send step links to starts with what to do, names the Send ste
   // the unconfirmed steps stand in one section at the end
   const sections = [...page.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
   assert.equal(sections.at(-1), 'What has not been tried at a real printer');
-  // the install is one command a user can type
-  assert.match(page, /python -m pip install "https:\/\/github\.com\/6238\/PenguinSlicer\/archive\/refs\/heads\/main\.zip#subdirectory=delivery\/connector"/);
+  // the setup is uv, one download of connector.py from PenguinSlicer's own address, and the
+  // commands in each system's form, with no address typed into them
+  assert.match(page, /uv self update/);
+  assert.match(page, /curl -fLo connector\.py ADDRESS\/connector\.py && chmod \+x connector\.py/);
+  for (const command of ['pair', 'run', 'status', 'pair --fresh']) {
+    assert.ok(flat.includes(`uv run connector.py ${command}`), `uv run connector.py ${command}`);
+    assert.ok(flat.includes(`./connector.py ${command}`), `./connector.py ${command}`);
+  }
+  assert.doesNotMatch(flat, /pip install|python -m|--backend|--dev/);
+  for (const heading of ['## Bringing the printer connector up to date', '## When something is wrong']) {
+    assert.ok(page.includes(`\n${heading}\n`), heading);
+  }
   assert.doesNotMatch(flat, /not yet written: until they are|builders/);
   // nothing of the inside of the service, nor of one kind of user
   assert.doesNotMatch(flat, /server|keys|school|Popcorn|6238 \(/);

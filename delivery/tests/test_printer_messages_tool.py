@@ -376,12 +376,20 @@ def test_the_scenario_loads_and_plays_in_the_simulator(tmp_path, monkeypatch):
     monkeypatch.setattr(printer, 'SCENARIOS', str(folder))
     scenario = printer.load_scenario('from_the_log')
     simulated = printer.SimulatedPrinter(scenario, serial='SIM00H2S0001')   # never started
-    names = {'serial': simulated.serial, 'subtask': 'part', 'file': 'part.gcode.3mf',
-             'other': 'someone_elses_part'}
-    for each in scenario['messages_before_start'] + scenario['messages_after_start']:
-        simulated.publish_message(printer._fill(each['message'], names))
+    # Played by the simulated printer's own player: each message before the start at a
+    # step, the start's answer at once, then each message after it at a step.
+    before = len(scenario['messages_before_start'])
+    while simulated.step():
+        pass
+    assert len(simulated.published) == before
+    simulated.files['part.gcode.3mf'] = b'sliced'
+    simulated.received('part.gcode.3mf')
+    simulated._start_print({'command': 'project_file', 'file': 'part.gcode.3mf'})
+    assert simulated.started == ['part.gcode.3mf']
+    while simulated.step():
+        pass
     played = simulated.published
-    assert len(played) == 4
+    assert len(played) == 4 == before + len(scenario['messages_after_start'])
     assert played[0]['info']['module'][0]['sn'] == 'SIM00H2S0001'
     assert played[1]['print']['note'] == 'a {brace} and a dev SIM00H2S0001'
     assert played[2]['print']['subtask_name'] == 'part'

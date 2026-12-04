@@ -162,6 +162,36 @@ def test_the_telemetry_request_has_the_examples_shape(tmp_path):
     assert answer.get_json() == {'accepted_through': expected['reports'][-1]['n']}
 
 
+def test_the_connection_checks_report_has_the_examples_shape_and_is_taken_without_a_token(
+        tmp_path):
+    """The connector notes a step of the connection check as the example shows it, and the
+    relay takes that report from a connector with no token (that it is kept in the log is
+    `test_a_connection_checked_report_without_a_token_is_kept`, in the relay's suite)."""
+    shown = example('telemetry-connection-checked.json')
+    bench = Bench()
+    session = InProcessSession(bench.relay.connector_app)
+    sent = []
+    post = session.post
+
+    def recording(url, **kwargs):
+        sent.append(kwargs['json'])
+        return post(url, **kwargs)
+
+    session.post = recording
+    client = RelayClient('https://relay.test', session=session)
+    config = ConnectorConfig(backend_url='https://relay.test', connector_id='d3f8a61c09b27e450',
+                             path=str(tmp_path / 'config.toml'))
+    telemetry = tm.Telemetry(client, config, version='1.1.0',
+                             clock=connector_fakes.FakeClock(), wall=bench.clock.now,
+                             rand=lambda: 0.0)
+    telemetry.note(shown['event'], **shown['fields'])
+    telemetry.flush()
+    [report] = [r for r in sent[0]['reports'] if r['event'] == shown['event']]
+    same_shape(report, shown, 'connection check report')
+    assert report['level'] == shown['level'] and report['fields'] == shown['fields']
+    assert telemetry.last_answer == ('accepted', report['n'])
+
+
 def test_a_large_telemetry_body_is_refused_as_the_contract_says():
     """Telemetry decides its own limit from its token, before every route's limit: without a
     token that verifies, 400 over 32,768 bytes, whatever the size; with one, 400 over

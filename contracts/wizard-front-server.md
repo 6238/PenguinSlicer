@@ -1014,7 +1014,9 @@ names it.
 
   A progress stream counts toward the user's four progress streams, on slice jobs and
   delivery jobs together ([Progress streams](#progress-streams)), and not toward these. A page
-  that asks for the printer's status every 10 seconds in each of four tabs uses 24 of its 120.
+  that asks for the printer's status every 10 seconds in each of four tabs uses 24 of its 120
+  in a minute, and the tab that has just paired adds at most 30 in that minute, 54 of 120 in
+  all.
 - **Times and lengths of time.** A time is RFC 3339 in UTC to the second, as everywhere. A
   length of time the front server or the relay reckons (`silent_for_s`, `stale_age_s`,
   `waited_s`, `expires_in_s`) is whole seconds. A delivery job's progress report carries
@@ -1122,6 +1124,13 @@ either.
 Send step ([The printer-status icon](../wizard/README.md#the-printer-status-icon)). The page
 asks when it opens, every 10 seconds after while it is open, at once after each pairing,
 unpairing and send, after a refusal of a send, and when a delivery job it follows ends.
+
+After a `201` to `POST /api/printer/pairing`, and after the lost-answer recovery that finds a
+printer paired, the tab that paired asks every second until `state` is no longer
+`not_heard_from`, for at most thirty seconds, and then goes back to every 10 seconds, so that
+the icon turns within a second of the connector's first report. No other tab does so, and an
+unpairing or a refused code never starts it. A `429` while asking so is waited out and shows
+nothing.
 
 **Answers.** `200` `{"printer": <the printer object>}`. Examples, one for each kind of
 answer a page must draw:
@@ -1703,17 +1712,6 @@ again by itself, and `GET /api/printer` asked at once.
 | `delivery.upload_failed` | A final `failed` report, at the stage `uploading`, as today; its sentence now says the printer's storage may be full. `retryable` true | [`printer-delivery-upload-failed.json`](examples/to-be-built/wizard-front/printer-delivery-upload-failed.json) | PR-10 |
 
 The page shows each as it shows any other `delivery.*` failure in a report.
-
-#### Asking every second after a pairing
-
-Built in PR-4. After a `201` to `POST /api/printer/pairing`, and after the lost-answer
-recovery that finds a printer paired, the tab that paired asks `GET /api/printer` every
-second until `state` is no longer `not_heard_from`, for at most thirty seconds, and then goes
-back to every 10 seconds. No other tab does so, and an unpairing or a refused code never
-starts it. A `429` while asking so is waited out and shows nothing. The limit's sentence
-under [Rules for every printer request](#rules-for-every-printer-request) then reads: a page
-that asks every 10 seconds in each of four tabs uses 24 of its 120 in a minute, and the tab
-that has just paired adds at most 30 in that minute, 54 of 120 in all.
 
 #### A delivery job is its group's
 

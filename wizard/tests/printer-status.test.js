@@ -349,15 +349,15 @@ test('no printer paired: the note and the link to how to pair a printer', () => 
 });
 
 // The page "How to pair a printer" (docs/guides/how-to-pair-a-printer.md), read on GitHub since
-// nothing serves it, with its section on a printer connector that is out of date.
+// nothing serves it, with its section on bringing the printer connector up to date.
 const PAGE_ON_GITHUB = 'https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md';
 
 test('the two links lead to the page on how to pair a printer, which exists with the section the second names', () => {
   const page = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'guides', 'how-to-pair-a-printer.md'), 'utf8');
   assert.match(page, /^# How to pair a printer$/m);
-  assert.match(page, /^## When the printer connector is out of date$/m);
+  assert.match(page, /^## Bringing the printer connector up to date$/m);
   const old = details({ ...printerOf('printer-free.json'), connector: { version: '1.0.3', outdated: true } });
-  assert.equal(old.rows.at(-1).link.href, `${PAGE_ON_GITHUB}#when-the-printer-connector-is-out-of-date`);
+  assert.equal(old.rows.at(-1).link.href, `${PAGE_ON_GITHUB}#bringing-the-printer-connector-up-to-date`);
 });
 
 test('free after another user\'s print that finished: nothing printing, and the last print with its sender', () => {

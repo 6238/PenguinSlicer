@@ -343,7 +343,8 @@ def _pair_printer(args, existing, backend, fresh, connector_id, ports, identity,
     identity = snapshot.get('printer') or {}
     model = pairing.printer_text(identity.get('model') or model) or ''
     name = pairing.printer_text(identity.get('name') or name) or ''
-    say(f"Connected to {model or 'the printer'} {name} ({serial}).")
+    named = ' '.join(part for part in (model or 'the printer', name) if part)
+    say(f"Connected to {named} ({serial}).")
     if not _supported(model):
         say(f"Only the Bambu Lab {SUPPORTED_MODEL} is supported so far; this printer "
             f"reports itself as {model}. Pairing it all the same.")

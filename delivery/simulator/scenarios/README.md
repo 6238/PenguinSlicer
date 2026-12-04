@@ -35,22 +35,33 @@ its own `after_s`, and without it one every `--step-seconds`. In every value (ne
 doubled in the file (`{{` for `{`). A message's `print` part is merged into the whole status
 the printer answers a `pushall` with, so `idle` is still the status before the first message.
 
-## Replacing an invented sequence with a real one
+## Replacing an invented sequence with one from the log
 
 1. Run a connector paired with the printer and send a print (or start one on the
    printer's screen). Every message the printer sends reaches the front server's log
-   folder whole, as a printer message.
-2. Take the `print` part of each printer message of that print, in order, as the
-   scenario's `print` steps. The first one that names the print is where the start was
-   answered; cut what came before it. Then
-   replace the real print's name by `{subtask}` wherever it is the value of
-   `subtask_name` (and the whole file name, with `.gcode.3mf`, by `{file}` wherever it
-   stands): the simulated printer fills these with the name of the file it was sent, as
-   in the invented scenarios. Left as it came, the simulated printer reports a print of
-   the real file, the connector never sees its own, and the delivery job fails after
-   five minutes saying the printer started a different file (found by trying it, batch
-   printer-h2s-session-walk).
-3. Run `make -C delivery test-sim`, which checks that every scenario loads; then play the
+   folder whole, as a printer message. `make -C delivery printer-messages LOG=<folder>`
+   says which connector, and from when to when.
+2. Cut the stretch into a scenario:
+
+   ```
+   make -C delivery scenario-from-log LOG=<folder> CONNECTOR=<id> FROM=<time> TO=<time> \
+       OUT=simulator/scenarios/<name>.json SETTINGS=<the connector's settings folder>
+   ```
+
+   It splits the messages at the connector's `start_sent` report, writes `source: from the
+   log`, and replaces the serial by `{serial}`, the print's name by `{subtask}` and `{file}`
+   (another print's by `{other}`), unit and spool numbers by made-up ones and every address
+   by `192.0.2.1` ([its rules](../../README-details.md#supportable-from-the-server)). Left
+   with the real print's name, the simulated printer would report a print of the real file,
+   the connector would never see its own, and the delivery job would fail after five
+   minutes saying the printer started a different file (found by trying it, batch
+   printer-h2s-session-walk). It writes nothing when the access code is anywhere in the
+   stretch.
+3. **Read what it printed before the file is committed:** every key path whose value it
+   replaced and every text value it left as it was. A value that names a person, a place or
+   a secret the tables do not know of is replaced by hand, and the table at the top of
+   `delivery/scripts/printer_messages.py` gains its key.
+4. Run `make -C delivery test-sim`, which checks that every scenario loads; then play the
    scenario once by hand (`python -m simulator --scenario <name>`, then pair, run and send
    as in [Try it on one machine](../../README-details.md#try-it-on-one-machine)) and see
    the delivery job end `done`. Where the connector reads the real sequence differently from

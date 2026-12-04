@@ -1,4 +1,4 @@
-.PHONY: install wizard-build check-tests test test-orca
+.PHONY: install wizard-build check-tests test test-connector-file test-orca
 
 UV ?= uv
 # The real-Orca lock every agent and person on this machine shares: one real Orca at a time
@@ -65,7 +65,14 @@ check-tests:
 	$(if $(TESTS_REFUSED),$(error TESTS must name tests or paths under tests/, relative to together/; refused: $(TESTS_REFUSED)))
 	@:
 test: check-tests wizard-build
-	$(PYTEST) $(addprefix $(CURDIR)/,$(TESTS))
+	$(PYTEST) -m "not connector_file" $(addprefix $(CURDIR)/,$(TESTS))
+
+# The printer connector's file joined: `connector.py` downloaded from the real front server and
+# run with this machine's `uv` (0.8.14 or later), which fetches the connector's code from that
+# front server and its five pinned dependencies from the public package index, or from `uv`'s
+# cache when the index is not reached. Not part of `test`, which must not need the index.
+test-connector-file:
+	$(PYTEST) -m connector_file $(CURDIR)/tests/test_connector_file.py
 
 # The walks with the real Orca, under the real-Orca lock: one over HTTP, one in the browser to a
 # download, one in the browser from pairing to a finished print on the simulated printer.

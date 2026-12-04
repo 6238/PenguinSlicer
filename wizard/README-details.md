@@ -214,8 +214,8 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `PART_MISSING_TRIES` | 2 | The times one submission's missing parts are uploaded again; a third `slice.part_missing` is shown as a failure | This file |
 | `RECONNECTED_LINE_S` | 5 | The slicing card's line "Reconnected at …" stays this long | The mockup's |
 | `PRINTER_POLL_S` | 10 | Asking for the printer's status (phase 5), within the user's 120 status requests a minute | [The contract](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status) |
-| `PAIRED_POLL_S` | 1 | Asking for the printer's status in the tab that has just paired, until its state is no longer `not_heard_from` | [The contract](../contracts/wizard-front-server.md#asking-every-second-after-a-pairing) |
-| `PAIRED_POLL_FOR_S` | 30 | The longest the tab that paired asks every `PAIRED_POLL_S`; then every `PRINTER_POLL_S` again | [The contract](../contracts/wizard-front-server.md#asking-every-second-after-a-pairing) |
+| `PAIRED_POLL_S` | 1 | Asking for the printer's status in the tab that has just paired, until its state is no longer `not_heard_from` | [The contract](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status) |
+| `PAIRED_POLL_FOR_S` | 30 | The longest the tab that paired asks every `PAIRED_POLL_S`; then every `PRINTER_POLL_S` again | [The contract](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status) |
 | `RELOAD_IDLE_S` | 120 | Time since the user last interacted before a reload for a new version | The guide; the contract |
 | `PLATE_UNUSED_H` | 12 | A stored plate no tab holds, unused this long, is dropped; a new tab takes up only a plate used more recently | The guide |
 | `SLICED_FILE_KEEP_S` | 7,200 | Two hours: the page's rule for telling the two "unknown" rows of a returning page apart | The guide |
@@ -3632,7 +3632,7 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   print".
 - **"How to pair a printer" and "How to update it"** lead to
   [the page on how to pair a printer](../docs/guides/how-to-pair-a-printer.md) on GitHub
-  (`PAIRING_GUIDE`), the second at its section "When the printer connector is out of date" (`UPDATE_GUIDE`),
+  (`PAIRING_GUIDE`), the second at its section "Bringing the printer connector up to date" (`UPDATE_GUIDE`),
   in a new tab: no document says where the page belongs, so it lives under `docs/guides/` and
   nothing serves it (`tests/printer-status.test.js` holds both links and the page's two headings).
 - **Hover and click** follow the mockup's script: a touch pointer never opens the details by

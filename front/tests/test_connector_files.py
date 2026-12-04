@@ -232,6 +232,30 @@ def test_the_served_file_parses_as_python_and_its_metadata_block_names_the_wheel
         f"penguin-delivery-connector @ https://print.example.org/connector/{WHEEL}"]
 
 
+def test_the_real_relay_packs_the_checkouts_connector_and_both_files_agree(tmp_path, clock):
+    """The joined pair: printer delivery's real packing of the real `delivery/connector/`,
+    served as the contract says, its file naming the wheel this server hands out."""
+    import penguin_delivery_relay
+
+    from penguin_front.settings import CHECKOUT
+
+    settings = Settings.from_environ(environ(tmp_path, PENGUIN_BASE_URL="http://10.0.0.5:6230",
+                                             PENGUIN_CONNECTOR_DIR=None))
+    app = create_app(settings, clock=clock, log=Lines(), version=VERSION,
+                     relay_package=penguin_delivery_relay)
+    text = get(app, "/connector.py", host="10.0.0.5:6230").get_data(as_text=True)
+    ast.parse(text)
+    wheel_name = penguin_delivery_relay.WHEEL_NAME
+    assert wheel_name == WHEEL
+    assert metadata(text)["dependencies"] == [
+        f"penguin-delivery-connector @ http://10.0.0.5:6230/connector/{wheel_name}"]
+    assert 'ADDRESS = "http://10.0.0.5:6230"' in text
+    wheel = get(app, f"/connector/{wheel_name}", host="10.0.0.5:6230")
+    assert wheel.status_code == 200
+    assert wheel.get_data() == penguin_delivery_relay.pack_connector(
+        CHECKOUT / "delivery" / "connector").wheel
+
+
 # The wheel.
 
 def test_the_wheel_is_the_packing_of_the_folder_at_start_and_does_not_change_while_running(

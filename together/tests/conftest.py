@@ -28,6 +28,9 @@ def pytest_configure(config):
                                        "between the status documents of a print")
     config.addinivalue_line("markers", "upload_rate(bytes_per_second): the simulated printer "
                                        "reads an upload no faster")
+    config.addinivalue_line("markers", "connector_file: runs a downloaded connector.py with "
+                                       "this machine's uv and the package index "
+                                       "(make -C together test-connector-file only)")
 
 
 @pytest.fixture

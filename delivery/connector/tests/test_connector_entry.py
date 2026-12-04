@@ -32,7 +32,7 @@ from penguin_delivery_connector.commands import Commands
 from connector_fakes import FakeCheck, FakeClock, FakeRelay
 
 PACKAGE = pathlib.Path(penguin_delivery_connector.__file__).parent
-EXAMPLE = (PACKAGE.parents[2] / 'contracts' / 'examples' / 'to-be-built' / 'connector-relay'
+EXAMPLE = (PACKAGE.parents[2] / 'contracts' / 'examples' / 'connector-relay'
            / 'connector-entry.json')
 ADDRESS = 'https://print.penguinslicer.example'
 
@@ -265,6 +265,13 @@ class TestWhatTheCommandsSay(EntryTestCase):
     def test_pair_names_the_run_command_in_this_systems_form(self):
         self.assertEqual(self.main(['pair'], answers=['10.0.0.42', '01P00A', '12345678']), 0)
         self.assertIn('  `./connector.py run`', self.out.getvalue())
+
+    def test_a_printer_that_named_nothing_is_said_without_a_gap(self):
+        self.assertEqual(self.main(['pair'], answers=['10.0.0.42', '01P00A', '12345678']), 0)
+        connected = [line for line in self.out.getvalue().splitlines()
+                     if 'Connected to' in line]
+        self.assertEqual(len(connected), 1, self.out.getvalue())
+        self.assertNotIn('  ', connected[0].split('Connected to', 1)[1])
 
     def test_no_sentence_names_python_m_or_backend(self):
         """Every string of the package a person can read (not a docstring, not an option's

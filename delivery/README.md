@@ -110,8 +110,8 @@ own accord: it can only answer when the connector asks. Everything in
 from that.
 
 **How the code is divided.** The two halves are separate projects with separate
-dependencies. The connector must install alone on a stranger's computer with Python and a
-handful of libraries (three of its own choosing and two the printer library needs) and
+dependencies. The connector must install alone on a stranger's computer, through `uv`, with
+a handful of libraries (three of its own choosing and two the printer library needs) and
 nothing of the server's; the relay needs a web framework and nothing of the connector's.
 Tests keep the wall up: one fails if the connector imports anything beyond itself, the
 standard library and the three libraries it chose. All of the connector's dealings with the
@@ -147,45 +147,98 @@ services, for example) is not yet known
 
 **At the connector's computer.** The administrator:
 
-1. installs Python, version 3.11 or newer;
-2. installs the connector from a terminal window, with one command that fetches it from
-   PenguinSlicer's repository on GitHub (tried on Linux, not yet on Windows), or from a
-   download of the repository or a packed copy of the connector alone;
-3. runs the connector's pair command, also in a terminal. The connector listens on the local
-   network for five seconds for printers announcing themselves and lists those it
+1. installs `uv`, a small program from its maker that runs Python programs and brings what
+   they need, version 0.8.14 or later; it finds or installs a suitable Python itself;
+2. downloads the printer connector, one file, from PenguinSlicer's own address followed by
+   "/connector.py", into a folder of its own that is not synced to a cloud (the settings
+   kept beside the file hold the printer's access code). Nobody signs in to download it,
+   and the file already carries the address it came from, so no address is ever typed;
+3. runs the connector's pair command in a terminal window. The connector listens on the
+   local network for five seconds for printers announcing themselves and lists those it
    hears, to choose from by number. If it hears none, which is usual on a network that
-   keeps its computers apart, it asks for the printer's address and serial number to be typed. It then
-   asks for the access code, connects to the printer and waits up to twenty seconds
-   for the printer's first status document. A printer that does not answer gets the
-   advice above (check the mode and the access code) and nothing is saved. On success
-   the connector shows the pairing code ([Pairing](#pairing));
+   keeps its computers apart, it asks for the printer's address and checks at once that
+   it can reach the printer there, then asks for the serial number. It then asks for the
+   access code, connects to the printer and waits up to twenty seconds for the printer's
+   first status document. A printer that does not answer gets the connection check's one
+   sentence for the first thing that is wrong, and nothing is saved
+   ([The connection check](#the-connection-check)). On success the connector shows the
+   pairing code ([Pairing](#pairing));
 4. runs the connector's run command and leaves that terminal window open. The connector runs
    only while that window and that computer do; nothing starts it again after a
    restart ([A connector that was switched off](#a-connector-that-was-switched-off)).
 
-A third command, status, says what the connector sees (its settings without its secrets,
-whether the printer answers, whether the relay answers) and disturbs nothing, so it can
-be run beside a running connector when the wizard says the printer is offline.
+The commands are given in the form the person's own system takes, read from how the file
+was saved: on Windows the file is started through `uv`, and on macOS and Linux the file
+itself is run once its execute bit is set. A browser that saved the file under another name
+("connector (1).py") is followed, and a name no system can quote is not printed: the
+command says to rename the file first.
 
-**What the connector's screen shows while it runs.** Lines of plain words, one for each
-thing it does or waits for. Every sentence the connector shows an administrator, on its
-screen, in its help and in its failure reasons, calls the relay "PenguinSlicer", the name
-the administrator knows it by. When it starts: its version, the relay it talks to, the
-printer's address and the folder it keeps its files in. Until it is paired: the pairing
-code to type into PenguinSlicer, once a minute that it is waiting for it, and a new code
-when the old one has run out. With no code at all (never paired, or unpaired), every ten
-minutes that it is not paired and that its pair command is to be run. Once unpaired: one
-line saying that it has been unpaired and how to pair it again. Then that it is paired, and every ten
-minutes while nothing is happening one line saying the printer's state, that the relay
-is answering and that it is waiting for a print. During a delivery job: what it is
-waiting for at each stage (the printer to answer, the relay's permission, the printer
-to show the print). A failure of the network is named in plain words ("PenguinSlicer
-closed the connection before answering (it may be restarting)"), and a real error is
-one line beginning "error", never a page of program trace. Stopping it with the
-keyboard prints "stopping".
+**Each start brings it up to date.** At every start, the file fetches the printer
+connector's latest code from the PenguinSlicer it came from, and the few programs that code
+needs from the public Python package index. Bringing the connector up to date is stopping
+it and starting it again. When PenguinSlicer or the package index cannot be reached, the
+file says so in one line and runs the copy already on that computer, so a connector that
+was working keeps working; only the very first start needs both.
 
-A program installed with a double click, with no Python and no terminal, is not built
-and not designed; the plan names a connector that is a single file as possible later work.
+A third command, status, runs the connection check and says what the connector sees (its
+settings without its secrets, each step of the check, whether PenguinSlicer hears it) and
+disturbs nothing, so it can be run beside a running connector when the wizard says the
+printer is offline.
+
+**What the connector's screen shows while it runs.** Only what the person at that computer
+needs, each line beginning with the date and the time. Every sentence the connector shows
+an administrator, on its screen, in its help and in its failure reasons, calls the relay
+"PenguinSlicer", the name the administrator knows it by, and calls itself "the printer
+connector". The screen says: that it started, for which PenguinSlicer and which printer;
+the pairing code to type into PenguinSlicer, and a new one when the old has run out; that
+it is paired, or that it has been unpaired and how to pair it again; that PenguinSlicer, or
+the printer, has stopped answering, said once with the time it began, and once more when it
+answers again, with how long it was out; that a print arrived from PenguinSlicer; that the
+print could not be sent to the printer, and at which step; for a print it sent, that the
+print started, and then that it finished, was ended at the printer, or that the connector
+lost sight of it; and that it is stopping. Everything else (each try, each wait, each step
+of a delivery job, the line every ten minutes that it is waiting for a print, and the
+details of any error) goes to its log file and, as a short report, to PenguinSlicer
+([The log, and connector telemetry](#the-log-and-connector-telemetry)), so the screen of a
+connector that has run for a week is still readable. No screen line names a web address
+inside PenguinSlicer, a delivery job's number or a file's name.
+
+A program installed with a double click, with no terminal, is not built and not designed.
+
+### The connection check
+
+When the printer connector cannot talk to the printer, it finds the first thing in the way
+and says that one thing, in place of one paragraph of every possible cause. The pair
+command runs it when the printer does not answer, and the status command every time. It
+takes six steps, in order, and stops at the first that fails:
+
+1. **The ports.** It opens the printer's two network ports, its status port and its file
+   port, each within five seconds. If either fails: this computer cannot reach the printer at
+   that address, because the printer is off, the address is wrong or has changed, or this
+   computer is on a network other than the printer's.
+2. **This computer.** Only when the ports failed: is something on this computer in the way?
+   Some systems keep a program from the local network until the person allows it. The
+   connector blames the system only on evidence, by trying the same port with the system's
+   own tool, which the system lets through. On macOS, seen on Thu 2026-12-03, that is the
+   "Local Network" permission of the terminal app, and the sentence says where to allow it
+   and to open a new window. What Windows does is not known yet, so on Windows, as on
+   Linux, this step finds nothing and the first step's sentence is said; the first run on
+   Windows fills it in.
+3. **The secure connection** on the status port. If it fails, the sentence names what failed.
+4. **The access code.** The printer must accept the access code typed. If it refuses: check
+   it against the one on the printer's screen, and type it again at the next pair.
+5. **The first message.** Asked for its whole report under the serial number typed, the
+   printer must send one message within ten seconds. If it accepts the code and sends
+   nothing: check the serial number, then that the printer is in LAN-only mode with Developer
+   Mode on.
+6. **The file port.** The same login on the port files are sent through, and one listing of
+   the printer's files. If it fails, a send would fail at the upload.
+
+Each step's outcome is also sent to PenguinSlicer as a short report, without the connector's
+token and even when the connector is paired, so that support can read from the server's log
+alone which step failed, how long it took and on which system, for a pairing that never
+succeeded ([Connector telemetry](#connector-telemetry)). The check is the printer
+connector's and not PenguinSlicer's, since only that computer can reach the printer.
 
 ## Pairing
 
@@ -197,10 +250,10 @@ Pairing needs someone at the connector's computer and a signed-in user; they may
 person or two people on the telephone.
 
 1. **The connector makes the code.** Someone runs the connector's pair command on the connector's
-   computer, giving it PenguinSlicer's address, the one the group opens PenguinSlicer at.
-   The connector has no address of its own: run without one the first time, the command says
-   in plain words that it needs it, with an example, and changes nothing; run again later,
-   it uses the address it was paired with. The connector finds the printer, asks for its access code, and makes two
+   computer, from the file downloaded from the PenguinSlicer the group uses, which carries
+   that address; nobody types it. A connector paired with one PenguinSlicer and started from
+   a file of another says so and asks to be paired again before it does anything. The
+   connector finds the printer, asks for its access code, and makes two
    things: a **pairing code**, eight letters and digits shown as two groups of four
    (forty random bits, with the letters that are easily misread left out), and a **connector
    id**, a random id it keeps for good. It also reads **the printer's name**: the name
@@ -237,7 +290,9 @@ for each signed-in user ([Limits on the rate of requests](#limits-on-the-rate-of
 
 The pairing code is no longer kept anywhere once used: not in the configuration, not in
 the connector's settings, and in the state bucket only as a hash, from the moment the code
-is typed until the connector collects its token, normally under half a minute.
+is typed until the connector collects its token, normally a few seconds: the connector
+offers its code every six seconds, the fastest the relay's ten offers a minute from one
+address allows.
 
 **What a user sees.** With no printer paired, the printer-status icon reads "No
 printer" and the printer details hold the pairing form. The Send step has no form of its
@@ -245,7 +300,8 @@ own and offers no Send: it says that the sliced file cannot be sent directly to 
 printer, links to the instructions for pairing a printer, which say that the code is typed
 in the printer details, and offers the download of the sliced file. Once a right code is
 typed the form goes, and the icon shows a grey dot and "…" until the connector's first
-sync, within about half a minute. The form, its words and what it shows for a wrong
+sync, within a few seconds: the tab that paired asks every second for up to thirty seconds,
+so the icon turns within a second of the connector's first report. The form, its words and what it shows for a wrong
 code are the wizard's ([its guide](../wizard/README.md#pairing-a-printer)).
 
 **Unpairing** removes the paired-printer record. It is offered in the printer details
@@ -322,8 +378,8 @@ the connector is started again it reconnects and works, with no pairing again.
 
 ### What the connector keeps on its computer
 
-Everything the connector keeps is in one folder of its own, in the home of the user who runs
-it:
+Everything the connector keeps is in one folder, made beside the downloaded file and named
+for the printer connector:
 
 | What | Why it is there | How long |
 |---|---|---|
@@ -331,7 +387,8 @@ it:
 | The pairing code being offered | So that the run command offers the code the pair command showed, and shows a new one when it runs out | From the pair command until the connector collects its token; each code lasts fifteen minutes |
 | The start note: which print the connector was about to start, or has started, and has not yet seen settle | So that a restart can never lead to a second start | The minutes between a start command and the printer showing what became of it |
 | The sliced file being delivered | It is fetched from the relay, then uploaded to the printer | The length of one delivery; anything left by a connector that stopped is removed when it next starts |
-| Log files: every line the running connector shows on its screen, each with its date and time, the pairing code it offers among them; readable only by the connector's own user. Never a printer message | So that what the connector said can be read after its window was closed, on a computer nobody was watching | Five files of two megabytes each, the oldest removed as a new one begins |
+| Log files: every line the running connector shows on its screen and every line it notes beside it, each with its date and time, the pairing code it offers among them; readable only by the connector's own user. Never a printer message | So that what the connector said can be read after its window was closed, on a computer nobody was watching | Five files of two megabytes each, the oldest removed as a new one begins |
+| The printer connector's code and the programs it needs, fetched by `uv` at each start, kept in `uv`'s own place on that computer | So that a start whose fetch fails runs the copy already there | Until `uv`'s own cleaning removes it |
 | A one-word marker of the last run: running, or stopped on purpose. Never a secret | So that the next start reports whether the previous run was cut off ([Connector telemetry](#connector-telemetry)) | Rewritten at each start and stop |
 
 The settings file is readable only by the connector's own user. It is not protected further:
@@ -414,7 +471,7 @@ is in [Stop following](#stop-following).
 
 **A printer not yet heard from.** A paired connector from which the relay has had no sync
 at all is neither online nor offline: the relay knows nothing of its printer. That is so
-for up to half a minute after pairing, and for the seconds after a restart of the front
+for a few seconds after pairing, and for the seconds after a restart of the front
 server until each connector syncs again. The printer-status icon then shows a grey dot and
 "…", and Send is off with one line saying that PenguinSlicer is waiting to hear from the
 printer. If two minutes pass with no sync, the connector is offline.
@@ -983,8 +1040,8 @@ the moment a user types the pairing code until the connector collects its token,
 that code. It is kept until the group unpairs.
 
 **Pairing codes on offer** stay in the relay's memory only. A restart loses them, and
-each unpaired connector offers again within half a minute; a user who types a code in that
-half minute is told, as for any wrong code, to try again in a moment.
+each unpaired connector offers again within six seconds; a user who types a code in those
+seconds is told, as for any wrong code, to try again in a moment.
 
 ### How long a printer has been silent
 
@@ -1132,7 +1189,12 @@ sign-in without the user asking ([the front server's guide](../front/README.md))
 connector's requests must carry the connector's token. They are taken over a plain
 connection as over a secure one: a connector given an address that begins `http://` sends
 its token and fetches sliced files unencrypted, which the owner accepts for whoever sets
-one up; the hosted service's address is a secure one. One request carries neither: an unpaired connector's offer
+one up; the hosted service's address is a secure one. Over such a plain address the
+printer connector's own code is fetched unencrypted too, at each start, so whoever can see
+the connection can change the code the connector runs next; a plain address is for a
+network trusted end to end, such as a tailnet. The connector follows no redirect, so
+neither its token nor its code is ever asked of another address than the one it was
+given. One request carries neither: an unpaired connector's offer
 of its pairing code.
 
 **What the relay trusts, and what its caller must do.** The relay trusts its caller for
@@ -1326,12 +1388,16 @@ refusal with its reason, for every change of a delivery job's state or stage, an
 print going quiet (the moment the page starts saying it has had no news from the printer)
 and for its word coming back, so that the change is readable from the log alone, even
 when the connector's computer went to sleep and said nothing. The
-connector writes its own log on its own
-computer, on its screen and, while it runs, into log files in its own folder
+connector keeps its own log on its own
+computer, in log files in its own folder while it runs
 ([What the connector keeps on its computer](#what-the-connector-keeps-on-its-computer)),
-in plain words and in PenguinSlicer's name: what it is doing, what it is
-waiting for, once when the printer stops answering and once when it answers again, and
-nothing that looks like an error unless something failed. A log file that cannot be
+in plain words and in PenguinSlicer's name: what it is doing and what it is waiting for,
+and nothing that looks like an error unless something failed. Its screen holds only what
+the person at that computer needs
+([What the administrator does, once](#what-the-administrator-does-once)); every line of
+the log file that no report of its own names is sent to the server as a short report of
+its kind and its few facts, never its text, so the server's log tells a connector's story
+without its log file. A log file that cannot be
 written never stops the connector. The printer library's own alarming lines are
 taken over and turned into one calm line each.
 
@@ -1410,6 +1476,17 @@ can send one too:
 - **Errors and exceptions:** every error and every unexpected failure, with what the connector
   was doing at the time, the kind of failure, its message and where in the connector's code it
   arose, and the delivery job it concerns.
+- **The connection check:** each of its six steps, at every pair and status command, with
+  its outcome, a word for why it failed, how long it took, the system (macOS, Windows,
+  Linux or other) and which command ran it ([The connection check](#the-connection-check)).
+- **Everything else it writes in its log file:** each try, each wait and each smaller step,
+  as a report of its kind with up to eight short facts, never the line's text. These are
+  many more reports than before, still far inside the limits below for a connector at
+  work; whether a long outage of PenguinSlicer reaches the day's figure has not been
+  measured.
+- **Which code it runs:** at its start, whether its fetch of the latest code succeeded, the
+  last lines of what went wrong when it did not, and a mark of the code it runs, so that the
+  log says whether a connector runs the code the server now hands out.
 
 **What a report never holds.** The printer's access code, the connector's token, a pairing
 code, the contents of any file (the sliced file, the settings file, the start note), the
@@ -1580,15 +1657,21 @@ under another serial number hears nothing. Its serial number begins as an H2S's 
 scenario says whether it is invented or cut from the log, and one cut from the log is a list
 of the printer's whole messages, those before a start and those after it, each with the
 seconds since the message before it, so that it can be played step by step in a test or,
-by hand, at the pace the printer sent it.
+by hand, at the pace the printer sent it. A command cuts such a scenario from a stretch of
+one connector's messages in the server's log folder: it replaces the printer's serial
+number, each unit's and spool's own number, the print's name and every network address,
+refuses to write anything when the printer's access code is anywhere in the stretch, and
+prints every value it replaced and every text it left as it was, which the owner reads
+before the scenario is kept. What it replaces is a table believed from the messages seen so
+far, corrected when the H2S shows otherwise.
 
 **What it can prove.** That the real connector, with the real printer library, works over
 real connections, which fakes inside the process cannot show. Only this suite can show a
 deadlock in the connector's handling of the library's log, or an upload that loses its end
 under the newer version of TLS; both are covered.
 
-**What it cannot prove.** Anything about the real printer. Every sequence it plays is
-invented. It shows that the connector does the right thing if the H2S behaves as imagined,
+**What it cannot prove.** Anything about the real printer. Every sequence it plays so far is
+invented; none has yet been cut from the H2S's messages. It shows that the connector does the right thing if the H2S behaves as imagined,
 and nothing about whether it does.
 
 ### No test waits on the wall clock
@@ -1774,6 +1857,18 @@ printer; and a standing check, run by every component's fast suite, that the con
 name of before its rename is in no file of the repository but the dated records and the
 tests that look for it.
 
+**Built: setting up, the screen, and from the log to a test.** The first part of
+[the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md)
+after the printer's own messages: the printer connector downloaded as one file from
+PenguinSlicer with no sign-in, run with `uv`, fetching its code from PenguinSlicer at each
+start and running its copy when it cannot; any address, plain or secure, with no redirect
+followed; a pairing collected within six seconds, and the page asking every second for the
+first report; the connection check with its six steps and its one sentence, its steps
+reported to the server; the screen holding only what the person needs, dated, with
+everything else in the log file and the server's log; and a stretch of the printer's own
+messages from the server's log cut into a scenario of the simulated printer, which plays
+whole messages.
+
 **Joined, on one machine against the simulated printer.** The front server's command runs
 the relay; the joined suite starts the real front server, the real slice service, the
 real connector and the simulated printer, each by its own command, and drives them over HTTP
@@ -1783,7 +1878,11 @@ a print gone quiet and stopped following, unpairing, a connector switched off an
 the connector's reports about itself in the log, the simulated printer's messages in the
 log folder as it sent them (none before the pairing, none lost or written twice across a
 restart of the front server, none with the setting off), restarts of the front server
-during a delivery job, and a replacement of the relay's secret key. On the wizard's side, the
+during a delivery job, and a replacement of the relay's secret key; a pairing that fails at
+the access code read from the log folder; the connector's screen across a restart of the
+front server; and the printer connector's file downloaded from the real front server and
+run with this machine's `uv`, pairing and printing, brought up to date by a restart of the
+front server, and running its copy with the front server stopped. On the wizard's side, the
 printer-status icon, pairing in the printer details, Send, the print card and the
 last-print note are built and walked over that chain ([the wizard's guide](../wizard/README.md)).
 
@@ -1791,10 +1890,9 @@ last-print note are built and walked over that chain ([the wizard's guide](../wi
 
 - The session at the H2S, and the printer's real messages in place of invented scenarios.
 - The rest of the work of [the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
-  whose contracts are written and whose code is not (its first part, the printer's own
-  messages kept in the log, is built): the connector set up with a download and two short commands, from a file the
-  front server serves; the connection check; the connector's screen while it runs; a
-  printer message from the log turned into a test; the printer's own words for its faults,
+  whose contracts are written and whose code is not (its first parts, the printer's own
+  messages kept in the log, and setting up, the screen and from the log to a test, are
+  built): the printer's own words for its faults,
   read from tables taken from Orca; the relay reading stages, faults and this print's
   figures from the printer's report; the print card for every user of the group, and how a
   print ended; stopping a print from the page; printed files removed from the printer;
@@ -2002,8 +2100,14 @@ do, with every answer the relay names its own, and each uses a new thing only wh
 other has named it. One such thing exists so far, passing on the printer's messages. A
 connector that names fewer than the relay keeps pairing and printing exactly as before and
 is called out of date in the printer details, with how to bring it up to date; a connector
-the relay has not heard from since it started is not called out of date. How a connector is
-brought up to date without installing again is the design's next part and is not built.
+the relay has not heard from since it started is not called out of date. A connector is
+brought up to date without installing again, as built: the downloaded file fetches the
+connector's code from the PenguinSlicer it came from at every start, so stopping it and
+starting it again is all there is to it, and each start reports a mark of the code it runs.
+The fetch is the self-updating the list above weighs, decided by the owner: the code
+comes only from the address the administrator downloaded the file from, never from a
+redirect, and over a plain address it is fetched unencrypted
+([Security](#security)).
 
 #### Which printers are supported
 
@@ -2201,10 +2305,12 @@ that depends on it: whether the connector's requests need an exception at Cloudf
 
 To be learned at the session at the H2S: whether the connector installs, pairs, runs and
 finds the printer on Windows, where nothing of it has run. Why it matters: Windows is
-the likely system of the connector's computer. The known risks are the installation, the
-folder the connector keeps its files in, file names that the printer or Windows will not
-accept, and finding the printer through the Windows firewall, for which a typed address
-is the fallback. The decision that depends on it: whether Windows can be named as
+the likely system of the connector's computer. The known risks are `uv` and the
+downloaded file under Windows, the folder the connector keeps its files in, file names
+that the printer or Windows will not accept, what Windows does to a program reaching the
+local network (the connection check's second step has no evidence for Windows yet, and the
+first run there fills it in), and finding the printer through the Windows firewall, for
+which a typed address is the fallback. The decision that depends on it: whether Windows can be named as
 supported when the first group pairs, and how much of the administrator's setup must
 change for it.
 

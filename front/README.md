@@ -132,7 +132,7 @@ What it never holds:
 - **Anything that is lost by restarting it,** with three small exceptions: the log
   lines of the last minute before a crash; from phase 5 the printers' latest status,
   which each connector sends again within seconds; and from phase 5 the pairing codes
-  connectors are offering, which each connector offers again within half a minute.
+  connectors are offering, which each connector offers again within six seconds.
 
 ### What it exchanges, and under which contract
 
@@ -974,7 +974,7 @@ the relay's memory.
 | Finished a slice | The state bucket | Untouched |
 | Edited the configuration | The state bucket | Untouched |
 | Paired a printer; sent a print (phase 5) | The state bucket | Untouched; the print goes on, and the printer's status is not known until the connector's next sync, within about ten seconds. The wizard shows a grey dot and "…" on the printer-status icon meanwhile |
-| Typed a pairing code in the half minute after a restart (phase 5) | The relay's memory, which the restart emptied | Told that no connector is showing that code; typing it again a moment later works, because each unpaired connector offers its code again within half a minute |
+| Typed a pairing code in the seconds after a restart (phase 5) | The relay's memory, which the restart emptied | Told that no connector is showing that code; typing it again a moment later works, because each unpaired connector offers its code again within six seconds |
 
 **When it starts,** the front server asks the slice service for all its slice jobs, and
 asks again until the slice service answers. It follows the unfinished ones again, and

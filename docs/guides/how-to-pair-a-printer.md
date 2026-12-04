@@ -11,8 +11,8 @@ two places: first at the computer the printer connector runs on, then in Penguin
 the **printer details**, which open from the printer's status at the top right of the panel
 on every step.
 
-This page has not yet been tried at a real printer. A few of its steps are therefore
-unconfirmed; they are marked, and listed at the end under
+This page has not yet been tried at a real printer from start to end. A few of its steps are
+therefore unconfirmed; they are marked, and listed at the end under
 [What has not been tried at a real printer](#what-has-not-been-tried-at-a-real-printer).
 
 ## What you need
@@ -28,71 +28,105 @@ unconfirmed; they are marked, and listed at the end under
 
 ## At the printer
 
-1. On the printer's own screen, put the printer in its **LAN-only mode** and switch on its
-   **Developer Mode**. (Unconfirmed: which menus these are in on the H2S is not yet written
-   down here.)
-2. Note the printer's **access code**: the password the printer shows on its screen for
-   programs on its network. You will type it into the printer connector in a moment. If the
-   printer connector cannot find the printer by itself, you will also need the printer's
-   network address and its serial number.
+1. On the printer's own screen, open the settings page **LAN Only**. Switch on the
+   printer's **LAN-only mode** and its **Developer Mode**, both on that page. The page says
+   that the mode ends the printer's connection with Bambu's cloud and its telephone app.
+2. On the same page, note the printer's **access code** (the password the printer shows for
+   programs on its network) and its **address** on the network. On the page **Device and
+   Serial Number**, note its **serial number**. You will type them into the printer connector
+   in a moment, the address and serial number only if the printer connector cannot find the
+   printer by itself.
 
 ## At the computer the printer connector runs on
 
-1. **Install Python**, version 3.11 or newer, from python.org. On Windows, tick "Add
-   python.exe to PATH" while installing.
-2. **Install the printer connector.** Open a terminal window (on Windows, the Command
-   Prompt) and type this one line, which fetches the printer connector and installs it:
+1. **Install uv.** The printer connector runs with uv, a small free program that runs
+   Python programs and fetches what they need; it brings its own Python, so nothing else is
+   installed by hand. It must be version 0.8.14 or later. Open a terminal window (on Windows,
+   PowerShell) and type the one line for your computer, from uv's maker:
+
+   - Windows:
+
+     ```
+     powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+     ```
+
+   - macOS and Linux:
+
+     ```
+     curl -LsSf https://astral.sh/uv/install.sh | sh
+     ```
+
+   Then close that window and open a new one. If uv is already installed, this line brings
+   it up to date:
 
    ```
-   python -m pip install "https://github.com/6238/PenguinSlicer/archive/refs/heads/main.zip#subdirectory=delivery/connector"
+   uv self update
    ```
 
-   It takes a minute or so and ends with a line beginning "Successfully installed".
-3. **Start the pairing.** In the terminal window, type the command below, with
-   PenguinSlicer's address in place of `ADDRESS`: the address you open PenguinSlicer at in
-   your browser, such as `https://` followed by its name:
+2. **Download the printer connector.** It is one file, `connector.py`, at PenguinSlicer's
+   address followed by `/connector.py`: the address you open PenguinSlicer at in your
+   browser, such as `https://` followed by its name, then `/connector.py`. No sign-in is
+   needed. Put it in a new directory of its own on that computer, made for it, and **not**
+   in one that is synced to a cloud (such as OneDrive, iCloud Drive, Dropbox or Google
+   Drive): the printer connector keeps its settings beside the file, and they hold the
+   printer's access code.
 
-   ```
-   python -m penguin_delivery_connector pair --backend ADDRESS
-   ```
+   - Windows: open that address in the browser and save the file into that directory. Then,
+     in the terminal window, go to it (`cd` followed by its path).
+   - macOS and Linux: in the terminal window, go to that directory and type this one line,
+     with PenguinSlicer's address in place of `ADDRESS`; it downloads the file and lets it
+     be run:
 
-   The address is required the first time: without it the printer connector says so and
-   pairs nothing. A later pairing on the same computer reuses the address given before. An
-   address that starts with `http://` rather than `https://` is refused unless `--dev` is
-   added at the end of the command: such an address is for trying PenguinSlicer out, not
-   for everyday use.
+     ```
+     curl -fLo connector.py ADDRESS/connector.py && chmod +x connector.py
+     ```
 
+   The file already knows the PenguinSlicer it came from, so you never type that address
+   into the printer connector.
+3. **Start the pairing.** In the terminal window, in that directory, type:
+
+   - Windows:
+
+     ```
+     uv run connector.py pair
+     ```
+
+   - macOS and Linux:
+
+     ```
+     ./connector.py pair
+     ```
+
+   The first start takes a little longer: it fetches the printer connector and what it needs.
    The printer connector listens on the network for five seconds for printers announcing
    themselves, and lists those it hears, each with a number: type the number of yours. If
    it hears none, which is usual on a network that keeps its computers apart, it asks you
-   to type the printer's address and serial number. It then asks for the access code,
-   connects to the printer and waits up to twenty seconds for the printer to answer.
+   to type the printer's address, checks at once that this computer can reach the printer
+   there, and asks for its serial number. It then asks for the access code, connects to the
+   printer and waits up to twenty seconds for the printer to answer.
 
-   - If the printer does not answer, the printer connector says so, advises you to check
-     the printer's mode and the access code, and saves nothing. Check both and start the
+   - If something is in the way, the printer connector says what it found, in one sentence
+     for the first thing that is wrong, and saves nothing
+     ([When something is wrong](#when-something-is-wrong)). Fix that one thing and start the
      pairing again.
    - If the printer answers, the printer connector shows a **pairing code**: eight letters
      and digits in two groups of four, such as `B6MQ-DN77`.
 
-4. **Start the printer connector and leave it running.** In the terminal window, type:
-
-   ```
-   python -m penguin_delivery_connector run
-   ```
+   The printer connector always tells you its next command as your computer takes it, so
+   if the browser saved the file under another name, such as `connector (1).py`, follow
+   what it says.
+4. **Start the printer connector and leave it running.** In the terminal window, type
+   `uv run connector.py run` on Windows, or `./connector.py run` on macOS and Linux.
 
    Leave that window open. Until the pairing is finished the printer connector shows the
-   pairing code too, says once a minute that it is waiting for it to be typed into
-   PenguinSlicer, and shows a new code when the old one has run out. Nothing starts the
-   printer connector again after the computer restarts: whoever uses that computer starts
-   it again the same way.
+   pairing code, and a new code when the old one has run out. Each line it shows begins
+   with the date and the time. Nothing starts the printer connector again after the
+   computer restarts: whoever uses that computer starts it again the same way.
 
 If you had to type the printer's address, the printer has not told the printer connector
 its name, and PenguinSlicer calls it "Bambu Lab printer". If the printer connector found the
 printer by itself, PenguinSlicer uses the name the printer reports, the one its owner gave
 it at the printer.
-
-The printer connector keeps the address of PenguinSlicer given when it was first paired, and
-uses it from then on.
 
 ## In PenguinSlicer
 
@@ -109,8 +143,8 @@ What you see next:
 
 | What happened | What you see |
 |---|---|
-| The code is right | The form goes, and a message says, for example, "Paired with Shop H2S. Everyone in Maker Club can now send to it.", with your printer's name as the printer itself reports it and your group's name. For up to about half a minute the printer's status shows a grey dot and "…", while it waits to hear from the printer connector; then it shows the printer's state, such as **Free** |
-| No printer connector is showing that code | "No printer connector is showing that code right now. Check the code and try again in a moment." This is the one answer to every wrong code: mistyped, run out after its fifteen minutes, or already used. Now and then, for up to half a minute, it is also the answer to a right code; so if you are sure of the code, wait half a minute and type it again |
+| The code is right | The form goes, and a message says, for example, "Paired with Shop H2S. Everyone in Maker Club can now send to it.", with your printer's name as the printer itself reports it and your group's name. For a few seconds the printer's status shows a grey dot and "…", while it waits to hear from the printer connector; then it shows the printer's state, such as **Free** |
+| No printer connector is showing that code | "No printer connector is showing that code right now. Check the code and try again in a moment." This is the one answer to every wrong code: mistyped, run out after its fifteen minutes, or already used. Now and then, for a few seconds, it is also the answer to a right code; so if you are sure of the code, wait ten seconds and type it again |
 | Too many wrong codes | The field and the button are switched off, with a sentence saying how long to wait, such as "Too many wrong codes. Wait a minute, then try again." |
 | Your group already has a printer paired | "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code." |
 
@@ -134,66 +168,67 @@ printer connector runs on, and type the new code in PenguinSlicer.
 
 Starting the pairing on a printer connector that is already paired changes nothing: it says
 that it is already paired and names the printer. To pair it afresh on purpose, first unpair
-the printer in PenguinSlicer, then type at the computer the printer connector runs on:
-
-```
-python -m penguin_delivery_connector pair --fresh
-```
-
-It shows a new code; type it in PenguinSlicer.
+the printer in PenguinSlicer, then type at the computer the printer connector runs on
+`uv run connector.py pair --fresh` on Windows, or `./connector.py pair --fresh` on macOS and
+Linux. It shows a new code; type it in PenguinSlicer.
 
 If the printer connector says that it must be paired again and shows a new code by itself
 (this can happen when it was switched off for more than a week), unpair the printer in
 PenguinSlicer and type the new code.
 
-## When the printer connector is out of date
+## Bringing the printer connector up to date
 
-When the printer connector is older than the current one, the printer details say "The
-printer connector for Shop H2S is out of date." To bring it up to date, stop the
-printer connector (close its window), type the install command of
-**Install the printer connector** again with `--force-reinstall` added after `install`,
-then start the printer connector again. It keeps its pairing on that computer, so no pairing again should be needed; this
-too is unconfirmed.
+The printer connector brings itself up to date each time it starts: it fetches its latest
+code from PenguinSlicer, and what that code needs from the public Python package index.
+When the printer details say "The printer connector for Shop H2S is out of date.", stop the
+printer connector (close its window, or press Ctrl-C in it) and start it again with its
+run command. It keeps its pairing, so no pairing again is needed.
+
+When PenguinSlicer or the package index cannot be reached at a start, the printer connector
+says in one line that it could not fetch its latest code and runs the copy already on that
+computer, so a printer connector that was working keeps working. Only its very first start
+needs both.
 
 ## When something is wrong
 
+- **The printer connector says what is in the way.** When it cannot talk to the printer,
+  the printer connector checks, step by step, whether it can reach the printer's address,
+  whether something on this computer is in the way, the secure connection, the access code,
+  the serial number, and the port the plates are sent through, and says what it found at the
+  first step that fails, in one sentence that says what to do. On a Mac, for example, it
+  may say that macOS is keeping it from the printer, and where in System Settings to allow
+  it. Do what that sentence says, then start the pairing again.
 - **The printer's status reads Offline.** Nothing has been heard from the printer connector
   for two minutes. Check that the computer is on, that the printer connector's window is
   still open, and that the computer is on the network. The printer connector has a third
-  command, which says what it sees (whether the printer answers, whether PenguinSlicer
-  answers) without disturbing it:
-
-  ```
-  python -m penguin_delivery_connector status
-  ```
-
+  command, which runs the same check and says what it sees (each step, and whether
+  PenguinSlicer hears it) without disturbing it: `uv run connector.py status` on Windows,
+  or `./connector.py status` on macOS and Linux.
 - **The printer's status reads Offline and the details say the printer does not answer the
   computer the printer connector runs on.** The printer connector is running but cannot
-  reach the printer. Check that the printer is switched on and on its network.
-- **The printer connector stops with a line beginning "error".** That line says what went
-  wrong. What to do for each such line is not yet written down here.
+  reach the printer, and its screen says since when. Check that the printer is switched on
+  and on its network, and that its address has not changed: an address that changes needs
+  the pairing started again, with the new address.
 
 ## What has not been tried at a real printer
 
 The whole chain (PenguinSlicer in a browser, PenguinSlicer itself and the printer connector)
 has been tried together on one computer, against a simulated printer, as PenguinSlicer
-stands on Wed 2026-12-02. It has never been tried at a real printer, nor with the
-printer connector on a computer of its own. These steps can be confirmed only at a real Bambu Lab
-H2S, in a session planned for that purpose ([the walk for that session](session-at-the-h2s.md)
-says how each will be confirmed):
+stands on Fri 2026-12-04, with the printer connector downloaded and run as this page says.
+The first setup at a real Bambu Lab H2S, on Thu 2026-12-03, with the printer connector of
+before this page's commands, found where the printer shows its values and paired it. These
+steps are still to be confirmed at the H2S
+([the walk for that session](session-at-the-h2s.md) says how each will be confirmed):
 
 - **The printer's mode.** PenguinSlicer expects the printer to be in its LAN-only mode
-  with Developer Mode switched on. When the printer does not answer, the printer connector
-  states as a fact that Developer Mode is required, because the printer refuses a print
-  started by other programs in any other mode; that is what PenguinSlicer expects, and it
-  is not yet known whether the H2S really does refuse. It is also not yet known what the
-  printer stops doing in that mode; Bambu's own online services are the likely loss.
+  with Developer Mode switched on, because the printer is believed to refuse a print
+  started by other programs in any other mode.
 - **Finding the printer on the network.** Whether the printer connector can find the
   printer by itself, or whether you will have to type its address and serial number.
-- **Where the printer shows its access code, address and serial number** on its own
-  screen.
 - **Windows.** The printer connector has never been run on Windows, the likely system of the
-  computer it runs on. Installing it, pairing, running it and getting past the computer's
-  firewall are all untried there. The install command has been tried on Linux.
+  computer it runs on. Installing uv, downloading the file, pairing, running it and getting
+  past the computer's firewall are all untried there; what Windows does to a program
+  reaching the local network is not known, so the printer connector cannot yet say so when
+  that is what is in the way. Everything else has been tried on Linux, and on macOS with
+  the printer connector of before.
 - **How long the printer takes to answer** the printer connector the first time.
-- **Updating the printer connector** while keeping its pairing.

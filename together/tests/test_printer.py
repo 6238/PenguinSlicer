@@ -71,6 +71,29 @@ def test_pairing_from_the_connectors_code_to_a_paired_printer(page, front_server
     assert not (connector.home / "pairing-code.json").exists()
 
 
+def test_a_pair_that_fails_at_the_login_is_read_from_the_log_folder(
+        front_server, connector, simulated_printer):
+    """A wrong access code: `pair` says the login step's sentence and writes no settings, and
+    the connection check's reports, sent with no token, are in the front server's log
+    folder, one for each step, the login failed and the steps after it not reached."""
+    wrong = "0" * len(simulated_printer.access_code)
+    assert wrong != simulated_printer.access_code
+    done = connector.try_pair(access_code=wrong)
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "The printer refused the access code." in done.stdout, done.stdout
+    assert not (connector.home / "config.toml").exists()
+    front_server.running.wait_for_event("connector_request", route="telemetry")
+    front_server.stop()
+    checked = [line for line in front_server.gathered()
+               if (line.get("component"), line.get("event")) == ("connector",
+                                                                 "connection_checked")]
+    outcomes = {line["step"]: line["outcome"] for line in checked}
+    assert outcomes == {"ports": "ok", "system": "ok", "tls": "ok", "login": "failed",
+                        "first_message": "not_reached", "file_port": "not_reached"}, checked
+    assert all(line["command"] == "pair" and line["system"] == "linux" for line in checked)
+    no_secret_in(checked, simulated_printer.access_code, wrong)
+
+
 def sliced(page):
     """A plate sliced to its end; gives (the slice job's id, the sliced file's bytes)."""
     accepted = page.submit(clamp_plate(page))
@@ -238,7 +261,7 @@ def test_a_cancel_while_sending_ends_the_delivery_job_cancelled(
     stream = page.delivery_stream(delivery["id"])
     # The printer refuses each upload, so the connector holds the job, trying again; each
     # failed try is the connector's report "upload_failed" in the front server's log.
-    connector.wait_for(r"upload", "the connector's first try at the upload")
+    connector.wait_for_logged(r"upload", "the connector's first try at the upload")
     failed = told(front_server, "upload_failed", since=mark, delivery=delivery["id"])
     assert failed["attempt"] >= 1 and failed["reason"], failed
     assert simulated_printer.access_code not in json.dumps(failed)
@@ -323,7 +346,8 @@ def test_a_connector_switched_off_and_on_again_needs_no_pairing_again(page, fron
                                         state="idle", since=mark)
     _status, body, _ = page.printer()
     assert body["printer"]["state"] == "free", body
-    assert not any("pairing code:" in line.text for line in connector.running.lines)
+    # The run started again shows no pairing code (in any case of its words).
+    assert not any("pairing code" in line.text.lower() for line in connector.running.lines)
     slice_id, _data = sliced(page)
     stream = page.delivery_stream(sent(page, slice_id)["id"]).wait_closed()
     assert stream.final["state"] == "done"
@@ -366,6 +390,8 @@ ACROSS = {
     "error": "test_an_exception_raised_in_the_connector_on_purpose_is_told_in_the_log_folder",
     "connector_unpaired": "test_unpairing_refuses_the_connector_after_it",
     "connector_late": "test_a_connector_held_up_past_its_wait_says_it_ran_late",
+    "connection_checked": "test_a_pair_that_fails_at_the_login_is_read_from_the_log_folder",
+    "note": "test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret",
 }
 #: The events of the first set the four processes cannot be made to produce, and why: each
 #: is held only in printer delivery's own suite, on its fake clock and its fake relay.
@@ -505,8 +531,12 @@ def test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret(
     assert started["previous_run"] == "first"
     connected = next(line for line in told_lines if line["event"] == "printer_connected")
     assert connected["attempt"] >= 1
-    # Every stage of sending the delivery job, each with its delivery job's id, in order.
-    job = [line for line in told_lines if line.get("delivery") == delivery["id"]]
+    # Every stage of sending the delivery job, each with its delivery job's id, in order; and
+    # beside them the connector's notes of its smaller steps, each a `note` with its `kind`.
+    of_job = [line for line in told_lines if line.get("delivery") == delivery["id"]]
+    notes = [line for line in of_job if line["event"] == "note"]
+    assert notes and all(line["kind"] for line in notes), notes
+    job = [line for line in of_job if line["event"] != "note"]
     assert [line["event"] for line in job] == list(STORY), [line["event"] for line in job]
     assert sorted(job, key=lambda line: line["n"]) == job
     by_event = {line["event"]: line for line in job}
@@ -540,10 +570,10 @@ def test_the_connectors_story_of_losing_the_printer_and_the_relay_and_finding_th
     # The front server stopped, as at a deploy, and started again once a request of the
     # connector's has failed (its screen says when it will try again); once the relay answers
     # again the connector says for how long it was out.
-    seen = connector.running.mark()
+    seen = connector.log_mark()
     front_server.stop()
-    connector.wait_for(r"retrying in \d+s", "the connector's word that the relay did not answer",
-                    since=seen)
+    connector.wait_for_logged(r"retrying in \d+s",
+                              "the connector's word that the relay did not answer", since=seen)
     front_server.restart()
     # The connector's next try may be a whole backoff away (it doubles from 5 s to its cap of
     # 60 s while the front server is down, and a slow restart on a busy machine lets it grow):
@@ -559,6 +589,53 @@ def test_the_connectors_story_of_losing_the_printer_and_the_relay_and_finding_th
         assert event in events, (event, events)
     assert events.index("printer_connection_lost") < events.index("printer_reconnected")
     no_secret_in(lines, *secrets_of(front_server, connector, simulated_printer, code))
+
+
+#: How a line of the connector's screen begins: the date and the time on its computer's clock.
+SCREEN_DATE = r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d "
+
+
+def test_across_a_restart_of_the_front_server_the_screen_has_one_line_for_the_silence_and_one_for_its_end(
+        page, front_server, connector):
+    paired(page, front_server, connector)
+    seen = connector.running.mark()
+    logged = connector.log_mark()
+    front_server.stop()
+    connector.wait_for(r"PenguinSlicer has not answered since",
+                       "the screen's line that PenguinSlicer does not answer", since=seen)
+    # Several requests fail while it is stopped; the screen says it once, the log file each.
+    connector.wait_for_logged(r"retrying in \d+s", "a second failed request",
+                              since=connector.log_mark())
+    front_server.restart()
+    connector.wait_for(r"PenguinSlicer is answering again, after \d+ (second|minute)s?\.",
+                       "the screen's line that PenguinSlicer answers again", since=seen,
+                       backstop_s=CONNECTOR_BACKOFF_CAP_S + BACKSTOP_S)
+    screen = connector.screen()[seen:]
+    assert len([text for text in screen if "has not answered since" in text]) == 1, screen
+    assert len([text for text in screen if "is answering again" in text]) == 1, screen
+    assert len([text for text in connector.logged()[logged:]
+                if re.search(r"retrying in \d+s", text)]) >= 2
+
+
+def test_every_line_of_a_real_runs_screen_is_dated_and_holds_no_route_id_or_file_name(
+        page, front_server, connector, simulated_printer):
+    paired(page, front_server, connector)
+    slice_id, _data = sliced(page)
+    delivery = sent(page, slice_id)
+    assert page.delivery_stream(delivery["id"]).wait_closed().final["state"] == "done"
+    connector.wait_for(r"The print finished\.", "the screen's line that the print finished")
+    assert connector.stop() == 0
+    screen = connector.screen()
+    assert screen and len(screen) < len(connector.logged()), (screen, connector.logged())
+    for text in screen:
+        assert re.match(SCREEN_DATE, text), text
+        assert "/api/" not in text and "/connector" not in text, text
+        assert delivery["id"] not in text and slice_id not in text, text
+        assert not re.search(r"\.(gcode|3mf|part)\b", text), text
+    for said in ("The printer connector is paired with PenguinSlicer.",
+                 "A print arrived from PenguinSlicer.", "The print started.",
+                 "The print finished.", "The printer connector is stopping."):
+        assert any(said in text for text in screen), (said, screen)
 
 
 def test_a_fetch_that_fails_in_the_connector_is_told_in_the_log_folder(
@@ -911,7 +988,8 @@ def test_the_relays_secret_key_replaced_keeps_the_connector_with_the_previous_ke
     front_server.replace_relay_key()
     front_server.restart()
     front_server.running.wait_for_event("previous_key_used")
-    connector.wait_for(r"saved the new token", "the connector's word that it saved its new token")
+    connector.wait_for_logged(r"saved the new token",
+                              "the connector's word that it saved its new token")
     new_token = re.search(r'token = "([^"]+)"', connector.config_text()).group(1)
     assert new_token != old_token
     front_server.running.wait_for_event("token_key_moved")
