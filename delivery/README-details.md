@@ -3343,6 +3343,13 @@ plays the print's status documents one at a time; every wait is on the library's
 message callback, which `PrinterLink` hands on through `on_document`, and the library
 reconnects after a drop only when the test lets it
 ([The fakes for threads and the network](#the-fakes-for-threads-and-the-network)).
+The simulated printer sends whole messages: `publish_message(message)` sends a dict with any
+top-level keys as its JSON, or bytes as they are, and merges a dict's `print` part into the
+status a `pushall` is answered with; `published` keeps every message sent, whole. A
+scenario's `reports` says how a status document goes out: `whole` (the default) as the
+whole status, `changes` as the whole status only in answer to a `pushall` and after that
+only the keys that changed, so a test shows the whole report heard at the connection is
+kept. `python -m simulator` prints each message as the JSON it sent (`message: {...}`).
 `python -m simulator` plays a document every `--step-seconds` once started, measured on the
 `clock` its `run` is given; with `--keep-files DIR` it also writes each file it receives,
 whole, into `DIR`, and writes it again when the same name is received again (a retry after a

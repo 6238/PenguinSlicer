@@ -14,6 +14,7 @@ rest follows the first hardware test's notes and what the printer library reads.
 | `start` | `accept` (the default) starts the uploaded file; `ignore` does nothing |
 | `tls` | `1.2` (the default) caps both servers at TLS 1.2; `1.3` makes them speak only TLS 1.3 |
 | `pushall` | `answer` (the default) answers the library's `pushall` with the whole status; `ignore` says nothing, as a printer whose stream went quiet (a test can also switch it with `answer_pushall`) |
+| `reports` | `whole` (the default) sends every status document as the whole status; `changes` sends the whole status only in answer to the library's `pushall`, which it sends at each connection, and after that only the keys that changed. Either way each message is `{"print": {...}}`; a test sends a message with other top-level keys, or bytes that are not JSON, with `publish_message` |
 | `print` | The status documents sent once the print starts, one per `step()`. Each is merged into the last, as the printer's own updates are. `{subtask}` is the uploaded name without `.gcode.3mf`, `{file}` the whole name, `{other}` the scenario's `other_subtask` |
 
 ## Replacing an invented sequence with a real one

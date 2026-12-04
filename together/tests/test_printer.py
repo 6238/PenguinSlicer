@@ -600,14 +600,14 @@ def test_a_connector_held_up_past_its_wait_says_it_ran_late(
     # passes of its loop.
     front_server.running.wait_for_event("connector_request", route="ack", since=sending)
     playing = simulated_printer.running.mark()
-    simulated_printer.wait_for(r"'stg_cur': 14", "the print's second running document",
+    simulated_printer.wait_for(r'"stg_cur": 14', "the print's second running document",
                                since=playing)
     # The connector stopped where it stands, as a computer too busy to run it holds it up,
     # until the printer has sent the print's last document four steps later.
     mark = front_server.running.mark()
     connector.hold_up()
     try:
-        simulated_printer.wait_for(r"'gcode_state': 'FINISH'", "the print's last document",
+        simulated_printer.wait_for(r'"gcode_state": "FINISH"', "the print's last document",
                                    since=playing)
     finally:
         connector.let_go()
